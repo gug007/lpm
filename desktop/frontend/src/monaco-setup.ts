@@ -14,6 +14,7 @@ import repoSchema from "./schemas/repo-config.schema.json";
 import { templateSchema } from "./schemas/templateSchema";
 import { markMonacoLoaded } from "./monaco-loaded";
 import { withLegacyWorkerOptions } from "./monacoLegacyWorkers";
+import { registerRubyGrammar } from "./monacoRuby";
 import {
   ACTION_MODEL_URI,
   ACTION_SCHEMA_URI,
@@ -41,6 +42,7 @@ export function setupMonaco(): typeof monaco {
   if (configured) return monaco;
   configured = true;
   markMonacoLoaded(monaco);
+  registerRubyGrammar(monaco);
 
   const getWorker = (label: WorkerLabel) => {
     if (label === "yaml") return new YamlWorker();

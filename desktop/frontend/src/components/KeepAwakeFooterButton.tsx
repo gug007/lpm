@@ -13,13 +13,9 @@ const TONE = {
 } as const;
 
 // The footer's own button while Keep awake is on and its row is folded into
-// More, so the state isn't hidden behind a menu. Holding, the cup is the text
-// color with coffee that drains with the time left; it turns amber only in the
-// last five minutes, with the heads-up toast. Only the cup shows: the agents
-// and time left are in the card. An empty gray cup is on but not holding:
-// waiting for an agent, or with a battery or "!" on its corner when it can't.
-// It speaks for this machine only: connected computers are in `card`, shown on
-// rest, and in the menu a click opens.
+// More, so the state isn't hidden behind a menu. Only the cup shows: the agents
+// and time left are in the card. It speaks for this machine only: connected
+// computers are in `card`, shown on rest, and in the menu a click opens.
 export function KeepAwakeFooterButton({
   session,
   card,

@@ -66,7 +66,7 @@ describe("keepAwakeCup", () => {
       level: null,
       mark: "battery",
     });
-    expect(keepAwakeCup(with_({ mode: "agents", power: "low", floor: 30 }), null, null)).toMatchObject({
+    expect(keepAwakeCup(with_({ mode: "agents", power: "low" }), null, null)).toMatchObject({
       mark: "battery",
     });
     expect(keepAwakeCup(with_({ mode: "timed", power: "failed" }), 60_000, HOUR)).toMatchObject({

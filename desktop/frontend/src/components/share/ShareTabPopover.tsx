@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
-import { SetClipboardText } from "../../../bridge/commands";
+import { copyToClipboard } from "../../copyToClipboard";
 import { ShareLinkRow } from "./ShareLinkRow";
 import { ShareQrCode } from "./ShareQrCode";
 import { ShareAccessPicker } from "./ShareAccessPicker";
@@ -56,7 +56,8 @@ export function ShareTabPopover() {
   useEffect(() => watchTabShares(), []);
 
   const copy = (invite: string) => {
-    void SetClipboardText(shareLink(invite)).then(() => {
+    void copyToClipboard(shareLink(invite)).then((ok) => {
+      if (!ok) return;
       setCopied(true);
       window.clearTimeout(copiedTimer.current);
       copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_FOR_MS);

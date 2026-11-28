@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { SetClipboardText } from "../../../bridge/commands";
+import { copyToClipboard } from "../../copyToClipboard";
 
 // Over the last screen of a shared tab that ended, which stays readable until
 // it's removed.
@@ -24,7 +24,7 @@ export function SharedTabEndedCard({
         <button
           type="button"
           onClick={() => {
-            void SetClipboardText(onCopy()).then(() => setCopied(true));
+            void copyToClipboard(onCopy()).then((ok) => ok && setCopied(true));
           }}
           className="flex h-[34px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
         >

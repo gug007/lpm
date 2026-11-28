@@ -23,20 +23,13 @@ export function keepAwakeCup(
   left: number | null,
   total: number | null,
 ): KeepAwakeCupLook | null {
-  const empty = (tone: KeepAwakeCupLook["tone"], mark: KeepAwakeCupLook["mark"] = null): KeepAwakeCupLook => ({
-    tone,
-    level: null,
-    mark,
-  });
-
   if (!state || state.mode === "off") return null;
   if (keepAwakeStopped(state)) {
-    return empty("stopped", state.power === "failed" ? "error" : "battery");
+    return { tone: "stopped", level: null, mark: state.power === "failed" ? "error" : "battery" };
   }
-  if (!state.active) return empty("ready");
+  if (!state.active) return { tone: "ready", level: null, mark: null };
 
-  const working = state.mode === "agents" && state.agents > 0;
-  const counting = working || left === null ? null : left;
+  const counting = state.mode === "agents" && state.agents > 0 ? null : left;
   return {
     tone: counting !== null && counting <= ENDING_MS ? "ending" : "held",
     level: counting !== null && total ? Math.min(1, counting / total) : 1,
