@@ -247,6 +247,13 @@ const LESSONS = {
       "Choose what each project row in lpm's sidebar shows: the Git branch, the pull request and its checks, lines changed, the last commit, unpushed commits, ports and more. Drag details onto a real copy of the row, on up to four lines, left or right.",
     uploadDate: "2026-11-22T09:00:00+00:00",
   },
+  "talk-start-agent": {
+    id: "EOjNrue4WD8",
+    name: "Talk in lpm: Put an Agent to Work With One Sentence",
+    description:
+      "Say one sentence in lpm, like \"in a duplicate of saas-app, add dark mode to the settings page\", check the three-line plan it makes, and approve: lpm makes the copy, starts Claude Code in it and sends the task. Type the sentence instead, pick a project when you didn't name one, or do it all from your iPhone with lpm Link.",
+    uploadDate: "2026-11-28T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

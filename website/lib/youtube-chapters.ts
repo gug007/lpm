@@ -379,4 +379,14 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [63, "Fine-tune and finish"],
     ],
   },
+  "talk-start-agent": {
+    seconds: 145,
+    chapters: [
+      [0, "Say it"],
+      [33, "Check the plan"],
+      [62, "Run it"],
+      [79, "Type it, pick a project"],
+      [107, "On your iPhone"],
+    ],
+  },
 };

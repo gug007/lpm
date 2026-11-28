@@ -108,6 +108,7 @@ const LESSONS: Record<YouTubeLessonId, { topic: TopicId; title: string }> = {
     topic: "agents",
     title: "Organize skills in folders",
   },
+  "talk-start-agent": { topic: "agents", title: "Start an agent with one sentence" },
 };
 
 export type LessonCardData = { lesson: YouTubeLessonId; title: string };

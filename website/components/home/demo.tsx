@@ -173,6 +173,10 @@ const LESSON_CAPTION: Record<
     heading: "See each project's branch, pull request and changes at a glance",
     blurb: "A short video: open the row builder, start from a preset, and drag details onto your project rows.",
   },
+  "talk-start-agent": {
+    heading: "Say one sentence, and an agent gets to work",
+    blurb: "A short video: press Talk, check the three-line plan, approve, and do the same from your iPhone.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

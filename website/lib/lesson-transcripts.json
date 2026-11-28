@@ -4646,5 +4646,207 @@
    75.3,
    "pull request and changes at a glance."
   ]
+ ],
+ "talk-start-agent": [
+  [
+   0.5,
+   "How to use Talk in lpm."
+  ],
+  [
+   3.8,
+   "Say one sentence, check the plan,"
+  ],
+  [
+   6.3,
+   "and an agent gets to work."
+  ],
+  [
+   8.5,
+   "Talk is the button at the bottom of the sidebar,"
+  ],
+  [
+   11.4,
+   "so it's there whatever project you have open."
+  ],
+  [
+   14,
+   "Press it, and the card starts listening."
+  ],
+  [
+   17.2,
+   "Say which project, whether you want a copy, and what to do."
+  ],
+  [
+   21.4,
+   "For example: in a duplicate of saas-app,"
+  ],
+  [
+   24.5,
+   "add dark mode to the settings page."
+  ],
+  [
+   26.9,
+   "Then press Done."
+  ],
+  [
+   28.7,
+   "Your words are written down,"
+  ],
+  [
+   30.4,
+   "and your AI tool turns them into a plan."
+  ],
+  [
+   33.3,
+   "The plan has three lines."
+  ],
+  [
+   35.4,
+   "Make a duplicate of saas-app,"
+  ],
+  [
+   37,
+   "start Claude Code in it, and send it the task,"
+  ],
+  [
+   39.6,
+   "without the part about where to run it."
+  ],
+  [
+   41.6,
+   "Above them is what you said."
+  ],
+  [
+   44.4,
+   "If a word came out wrong,"
+  ],
+  [
+   46,
+   "press Edit to fix it, or Say again."
+  ],
+  [
+   48.9,
+   "Each part is a menu."
+  ],
+  [
+   51.4,
+   "Run it in the project itself,"
+  ],
+  [
+   53.5,
+   "in a duplicate, or in a worktree,"
+  ],
+  [
+   55.9,
+   "and pick any agent you have."
+  ],
+  [
+   58.7,
+   "The task is a text box, so you can add to it as well."
+  ],
+  [
+   62.8,
+   "Nothing runs until you approve."
+  ],
+  [
+   65.3,
+   "Press Approve, or just Return."
+  ],
+  [
+   68.1,
+   "lpm makes the copy, starts Claude Code in it,"
+  ],
+  [
+   71.3,
+   "and sends the task."
+  ],
+  [
+   72.8,
+   "You stay where you were, in saas-app."
+  ],
+  [
+   75.2,
+   "Open the copy whenever you like,"
+  ],
+  [
+   77.3,
+   "to watch Claude work."
+  ],
+  [
+   79.8,
+   "You can type instead of talking."
+  ],
+  [
+   81.8,
+   "That's how it works on Linux and Windows,"
+  ],
+  [
+   84,
+   "and on a Mac without VoiceToText."
+  ],
+  [
+   86.5,
+   "This time the sentence names no project: fix the flaky login test."
+  ],
+  [
+   92.5,
+   "So the first line asks which project,"
+  ],
+  [
+   95,
+   "and Approve waits until you pick one. The likeliest are at the top."
+  ],
+  [
+   99.3,
+   "This plan runs in the project itself."
+  ],
+  [
+   102.4,
+   "Claude Code opens in a new tab there, and you still stay put."
+  ],
+  [
+   107.9,
+   "lpm Link, the iPhone app,"
+  ],
+  [
+   110.3,
+   "has the same Talk button, at the bottom of your projects."
+  ],
+  [
+   113.9,
+   "Tap it, tap the microphone,"
+  ],
+  [
+   116.5,
+   "and say what to do."
+  ],
+  [
+   118.1,
+   "In a copy of saas-app, fix the login bug."
+  ],
+  [
+   121.7,
+   "Tap Stop, and your computer makes the plan."
+  ],
+  [
+   124.8,
+   "The phone shows the same three steps, with Change on each one."
+  ],
+  [
+   129,
+   "Tap Approve, and the copy starts on your computer,"
+  ],
+  [
+   132.6,
+   "with Claude Code already working in it."
+  ],
+  [
+   135.1,
+   "So press Talk, say what you want,"
+  ],
+  [
+   138.9,
+   "check the three lines, and approve."
+  ]
  ]
 }
