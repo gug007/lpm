@@ -16,6 +16,12 @@ export interface ClaudeAccountStatus {
   sameAs?: string;
 }
 
+// The other profile signed in as the same Claude account as `id`: the earlier
+// one it names, or a later one that names it.
+export function sameLoginOf(id: string, statuses: Record<string, ClaudeAccountStatus>): string | undefined {
+  return statuses[id]?.sameAs ?? Object.keys(statuses).find((other) => statuses[other].sameAs === id);
+}
+
 export function normalizeAccounts(raw: unknown): ClaudeAccount[] {
   const list = (raw as { accounts?: unknown })?.accounts;
   if (!Array.isArray(list)) return [];

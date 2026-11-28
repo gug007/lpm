@@ -5,7 +5,7 @@ import { InteractivePane } from "./InteractivePane";
 import { ClaudeLoginStatusStrip } from "./ClaudeLoginStatusStrip";
 import { BTN_SECONDARY } from "./ui/buttons";
 import { StopTerminal } from "../../bridge/commands";
-import type { ClaudeLoginStatus } from "../claudeLoginStatus";
+import { signedInAlone, type ClaudeLoginStatus } from "../claudeLoginStatus";
 import type { ClaudeAccount } from "../types";
 
 const POLL_MS = 2000;
@@ -26,16 +26,19 @@ interface ClaudeLoginModalProps {
   onClose: () => void;
 }
 
-// Hosts a live login terminal running `claude /login` under the account's
-// isolated config dir. Mounted only while signing in (parent renders it
-// conditionally), so the PTY's lifetime is the mount's: started on mount, killed
-// on unmount, with statuses refreshed afterwards to reflect a completed login.
+// Hosts a live login terminal signing Claude in under the account's isolated
+// config dir. Mounted only while signing in (parent renders it conditionally), so
+// the PTY's lifetime is the mount's: started on mount (and again on Sign in
+// again), killed on unmount, with statuses refreshed afterwards to reflect a
+// completed login. A login another profile also holds is not done: the modal
+// keeps waiting for a different account.
 export function ClaudeLoginModal({ account, startLogin, status, refresh, onClose }: ClaudeLoginModalProps) {
   const [terminalId, setTerminalId] = useState<string | null>(null);
   const idRef = useRef<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
-  const signedIn = status.signedIn;
+  const done = signedInAlone(status);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,23 +67,28 @@ export function ClaudeLoginModal({ account, startLogin, status, refresh, onClose
     };
     // account.id is stable for the mount; the callbacks are read once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [account.id]);
+  }, [account.id, attempt]);
 
   useEffect(() => {
-    if (signedIn) {
+    if (done) {
       void refreshRef.current();
       return;
     }
     const timer = window.setInterval(() => void refreshRef.current(), POLL_MS);
     return () => window.clearInterval(timer);
-  }, [signedIn]);
+  }, [done]);
+
+  const retry = () => {
+    setTerminalId(null);
+    setAttempt((n) => n + 1);
+  };
 
   return (
     <Modal
       open
       onClose={onClose}
-      closeOnBackdrop={signedIn}
-      closeOnEscape={signedIn}
+      closeOnBackdrop={done}
+      closeOnEscape={done}
       zIndexClassName="z-[60]"
       contentClassName="flex h-[560px] w-[820px] max-w-[92vw] flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-xl"
     >
@@ -93,14 +101,14 @@ export function ClaudeLoginModal({ account, startLogin, status, refresh, onClose
             Finish in your browser. If it asks for a code, paste it below.
           </p>
         </div>
-        <button onClick={onClose} className={signedIn ? BTN_PRIMARY : BTN_SECONDARY}>
-          {signedIn ? "Done" : "Cancel"}
+        <button onClick={onClose} className={done ? BTN_PRIMARY : BTN_SECONDARY}>
+          {done ? "Done" : "Cancel"}
         </button>
       </div>
-      <ClaudeLoginStatusStrip status={status} />
+      <ClaudeLoginStatusStrip status={status} onRetry={retry} />
       <div className="flex min-h-0 flex-1 flex-col bg-[var(--terminal-bg)]">
         {terminalId ? (
-          <InteractivePane terminalId={terminalId} visible />
+          <InteractivePane key={terminalId} terminalId={terminalId} visible />
         ) : (
           <div className="flex flex-1 items-center justify-center text-xs text-[var(--text-muted)]">
             Starting sign-in…

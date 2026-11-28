@@ -4,13 +4,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClaudeLoginStatus } from "../claudeLoginStatus";
 
-vi.mock("../../bridge/commands", () => ({ StopTerminal: vi.fn(() => Promise.resolve()) }));
+const stopTerminal = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock("../../bridge/commands", () => ({ StopTerminal: stopTerminal }));
 vi.mock("./InteractivePane", () => ({ InteractivePane: () => null }));
 
 import { ClaudeLoginModal } from "./ClaudeLoginModal";
 
 const WAITING: ClaudeLoginStatus = { signedIn: false, email: "", planLabel: "" };
 const SIGNED_IN: ClaudeLoginStatus = { signedIn: true, email: "ada@example.com", planLabel: "Max 20x" };
+const SAME_AS_MAIN: ClaudeLoginStatus = { ...SIGNED_IN, sameAsName: "Main login" };
 const account = { id: "work", label: "Work" };
 
 let container: HTMLDivElement;
@@ -29,12 +31,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function render(status: ClaudeLoginStatus, refresh = vi.fn(() => Promise.resolve()), onClose = vi.fn()) {
+function render(
+  status: ClaudeLoginStatus,
+  refresh = vi.fn(() => Promise.resolve()),
+  onClose = vi.fn(),
+  startLogin: (id: string) => Promise<string> = () => new Promise(() => {}),
+) {
   act(() =>
     root.render(
       <ClaudeLoginModal
         account={account}
-        startLogin={() => new Promise(() => {})}
+        startLogin={startLogin}
         status={status}
         refresh={refresh}
         onClose={onClose}
@@ -87,5 +94,50 @@ describe("ClaudeLoginModal", () => {
     expect(onClose).toHaveBeenCalledOnce();
     act(() => button("Done")!.click());
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps waiting while the login is the same Claude account as another profile", () => {
+    const { refresh, onClose } = render(SAME_AS_MAIN);
+    expect(document.body.textContent).toContain(
+      "Signed in as ada@example.com, the same Claude account as Main login",
+    );
+    expect(document.body.textContent).toContain("Switch accounts on claude.ai");
+    expect(document.body.textContent).not.toContain("Signed in as ada@example.com · Max 20x");
+    expect(button("Done")).toBeUndefined();
+    pressEscape();
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(4000));
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("is done once the profile signs in as an account of its own", () => {
+    const refresh = vi.fn(() => Promise.resolve());
+    const onClose = vi.fn();
+    render(SAME_AS_MAIN, refresh, onClose);
+    render(SIGNED_IN, refresh, onClose);
+    expect(document.body.textContent).toContain("Signed in as ada@example.com · Max 20x");
+    expect(document.body.textContent).not.toContain("Switch accounts on claude.ai");
+    act(() => button("Done")!.click());
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("starts the sign-in over from Sign in again, stopping the first terminal", async () => {
+    let n = 0;
+    const startLogin = vi.fn(() => Promise.resolve(`claude-login-${++n}`));
+    stopTerminal.mockClear();
+    render(SAME_AS_MAIN, undefined, undefined, startLogin);
+    await act(async () => {});
+    expect(startLogin).toHaveBeenCalledOnce();
+    await act(async () => button("Sign in again")!.click());
+    expect(startLogin).toHaveBeenCalledTimes(2);
+    expect(stopTerminal).toHaveBeenCalledWith("claude-login-1");
+    expect(stopTerminal).not.toHaveBeenCalledWith("claude-login-2");
+  });
+
+  it("offers Sign in again only while the login is shared", () => {
+    render(WAITING);
+    expect(button("Sign in again")).toBeUndefined();
+    render(SIGNED_IN);
+    expect(button("Sign in again")).toBeUndefined();
   });
 });

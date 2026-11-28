@@ -3,6 +3,8 @@ import type { ClaudeAccount } from "../../../types";
 import { ClaudeAddAccountModal } from "../../ClaudeAddAccountModal";
 import { ClaudeLoginModal } from "../../ClaudeLoginModal";
 import { useClaudeAccountsSource } from "../../settings/useClaudeAccountsSource";
+import { accountLabel } from "../../../claudePoolText";
+import { sameLoginOf } from "../../../store/accounts";
 
 export type JobAccountDialog = { kind: "add" } | { kind: "signIn"; account: ClaudeAccount } | null;
 
@@ -40,6 +42,7 @@ export function JobAccountDialogs({
 
   const { account } = dialog;
   const pooled = source.pool?.accounts.find((a) => a.id === account.id);
+  const sameAs = sameLoginOf(account.id, source.statuses);
   return (
     <ClaudeLoginModal
       account={account}
@@ -48,6 +51,7 @@ export function JobAccountDialogs({
         signedIn: pooled?.signedIn ?? source.statuses[account.id]?.signedIn ?? false,
         email: pooled?.email || source.statuses[account.id]?.email || "",
         planLabel: pooled?.planLabel ?? "",
+        sameAsName: sameAs ? accountLabel(sameAs, source.pool, source.accounts) : undefined,
       }}
       refresh={source.refresh}
       onClose={onClose}

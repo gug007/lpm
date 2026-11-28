@@ -68,6 +68,7 @@ mod claude_choice;
 mod claude_dirs;
 mod claude_limit_hits;
 mod claude_limit_stops;
+mod claude_login_cmd;
 mod claude_pool;
 mod claude_pool_members;
 mod claude_trust;

@@ -28,7 +28,7 @@ export interface ClaudeAccountsSource extends MachineClaudeAccounts {
   updatePool: (patch: PoolPatch) => Promise<void>;
   resumePool: () => Promise<void>;
   askConsent: (request: ConsentRequest) => void;
-  // Starts `claude /login` for an account and answers with its terminal.
+  // Starts signing an account in and answers with its terminal.
   startLogin: (id: string) => Promise<string>;
 }
 
@@ -43,7 +43,11 @@ function useLocalSource(): ClaudeAccountsSource {
   const remove = useAccountsStore((s) => s.remove);
   const pool = useClaudePoolStore((s) => s.pool);
   const dismissed = useClaudePoolStore((s) => s.dismissed);
-  const refresh = useClaudePoolStore((s) => s.hydrate);
+  const hydratePool = useClaudePoolStore((s) => s.hydrate);
+  const refreshStatuses = useAccountsStore((s) => s.refreshStatuses);
+  const refresh = useCallback(async () => {
+    await Promise.all([hydratePool(), refreshStatuses()]);
+  }, [hydratePool, refreshStatuses]);
   const updatePool = useClaudePoolStore((s) => s.update);
   const resumePool = useClaudePoolStore((s) => s.resume);
   const askConsent = useClaudePoolStore((s) => s.askConsent);

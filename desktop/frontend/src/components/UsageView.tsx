@@ -10,7 +10,7 @@ import type { ProviderLimits } from "../hooks/useAgentLimits";
 import { useNow } from "../hooks/useNow";
 import { useTokensToday } from "../hooks/useTokensToday";
 import { useSettingsStore } from "../store/settings";
-import { useAccountsStore, type ClaudeAccountStatus } from "../store/accounts";
+import { sameLoginOf, useAccountsStore, type ClaudeAccountStatus } from "../store/accounts";
 import { tokensToday } from "../sidebarUsage";
 import { providerMeta } from "./stats/limitsFormat";
 import { UsageProviderCard } from "./UsageProviderCard";
@@ -105,6 +105,11 @@ export function UsageView({ onClose }: UsageViewProps) {
   const hasSnapshot = Object.keys(map).length > 0;
 
   // Only an added account signs in here; the main login is Claude Code's own.
+  const sameAsNameOf = (id: string) => {
+    const other = sameLoginOf(id, statuses);
+    return other ? titleOf(other, accounts) : undefined;
+  };
+
   const signInAgain = (id: string) => {
     const account = accounts.find((a) => a.id === id);
     return account ? () => setLoginAccount(account) : undefined;
@@ -307,6 +312,7 @@ export function UsageView({ onClose }: UsageViewProps) {
             signedIn: statuses[loginAccount.id]?.signedIn ?? false,
             email: statuses[loginAccount.id]?.email ?? "",
             planLabel: "",
+            sameAsName: sameAsNameOf(loginAccount.id),
           }}
           refresh={hydrateAccounts}
           onClose={() => {

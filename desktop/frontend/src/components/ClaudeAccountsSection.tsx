@@ -21,6 +21,7 @@ import { BTN_SECONDARY } from "./ui/buttons";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { useRowReach } from "./settings/settingsTarget";
 import type { ClaudeAccountsSource } from "./settings/useClaudeAccountsSource";
+import { sameLoginOf } from "../store/accounts";
 
 const BTN_SIGN_IN =
   "rounded-md bg-[var(--text-primary)] px-3 py-1.5 text-[11px] font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-85";
@@ -63,6 +64,11 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
   const poolAccount = (id: string) => pool?.accounts.find((a) => a.id === id);
   const extraAccount = (id: string) => accounts.find((a) => a.id === id);
   const signedInOf = (id: string) => poolAccount(id)?.signedIn ?? statuses[id]?.signedIn ?? false;
+
+  const sameAsName = (id: string) => {
+    const other = sameLoginOf(id, statuses);
+    return other ? accountLabel(other, pool, accounts) : undefined;
+  };
 
   const copyId = async (id: string) => {
     try {
@@ -234,6 +240,7 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
             signedIn: signedInOf(loginAccount.id),
             email: poolAccount(loginAccount.id)?.email || statuses[loginAccount.id]?.email || "",
             planLabel: poolAccount(loginAccount.id)?.planLabel ?? "",
+            sameAsName: sameAsName(loginAccount.id),
           }}
           refresh={refresh}
           onClose={() => setLoginAccount(null)}

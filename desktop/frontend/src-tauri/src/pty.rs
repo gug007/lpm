@@ -959,7 +959,7 @@ pub fn start_terminal_for_config(
 
 /// Spawn a login terminal for a Claude account: an interactive login shell in
 /// the home dir with `CLAUDE_CONFIG_DIR` pinned to the account's isolated dir,
-/// running `claude /login`. The id uses a synthetic "claude-login" session so
+/// running `claude_login_cmd::LOGIN_LINE`. The id uses a synthetic "claude-login" session so
 /// its Tauri event ids don't collide with any project's. Bypasses project
 /// resolution but reuses the shared PTY plumbing so the frontend terminal
 /// component attaches unchanged.
@@ -983,7 +983,7 @@ pub fn start_claude_login(
     // Interactive login shell that runs the login command and exits, so the
     // account's profile (PATH etc.) is sourced before `claude` is resolved.
     builder.arg("-ilc");
-    builder.arg("claude /login");
+    builder.arg(crate::claude_login_cmd::LOGIN_LINE);
     builder.cwd(&home);
     if cfg!(unix) && env_lacks_locale(std::env::vars()) {
         builder.env("LC_CTYPE", "UTF-8");

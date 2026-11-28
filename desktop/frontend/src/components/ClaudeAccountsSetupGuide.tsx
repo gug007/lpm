@@ -15,7 +15,7 @@ const NONE: string[] = [];
 
 const STEPS = [
   { title: "Add an account", hint: "A name is enough — Work, Personal, Client." },
-  { title: "Sign in", hint: "Opens a terminal running claude /login." },
+  { title: "Sign in", hint: "Opens a terminal that signs Claude in." },
   {
     title: "Put it to work",
     hint: "Project menu → Claude account, or turn it on in Turn order below.",
