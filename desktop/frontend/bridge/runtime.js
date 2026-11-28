@@ -9,6 +9,7 @@ import { subscribePeerGlobalEvent, GLOBAL_PEER_EVENTS } from "../src/peer/route"
 import { isMac, isWindows } from "../src/platform";
 import { interfaceZoom } from "../src/interfaceZoom";
 import { installWebviewGuards } from "../src/webviewGuards";
+import { keepTauriCallbackIdsUnique } from "../src/tauriCallbackIds";
 
 // Tauri's listen() is async (returns Promise<UnlistenFn>) but callers expect a
 // synchronous unsubscribe, so bridge the race: if unsubscribed before the
@@ -159,4 +160,7 @@ function initWindowDrag() {
 }
 
 initWindowDrag();
-if (typeof window !== "undefined") installWebviewGuards();
+if (typeof window !== "undefined") {
+  keepTauriCallbackIdsUnique();
+  installWebviewGuards();
+}
