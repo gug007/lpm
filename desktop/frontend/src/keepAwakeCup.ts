@@ -1,5 +1,4 @@
-import { count } from "./count";
-import { keepAwakeStopped, shortLeft, type KeepAwakeState } from "./keepAwake";
+import { keepAwakeStopped, type KeepAwakeState } from "./keepAwake";
 
 /** How near its end a countdown turns the cup amber: when keepawake_headsup.rs
  *  sends its "can sleep in 5 min" toast. */
@@ -13,9 +12,6 @@ export interface KeepAwakeCupLook {
   /** How full the coffee is while it holds, draining with a countdown; null
    *  for an empty cup. */
   level: number | null;
-  /** Beside the cup: how many agents hold it, the time left, or the battery
-   *  floor it stopped at. */
-  text: string | null;
   /** On the cup's corner: paused by power, or couldn't hold. */
   mark: "battery" | "error" | null;
 }
@@ -27,16 +23,15 @@ export function keepAwakeCup(
   left: number | null,
   total: number | null,
 ): KeepAwakeCupLook | null {
-  const empty = (
-    tone: KeepAwakeCupLook["tone"],
-    mark: KeepAwakeCupLook["mark"] = null,
-    text: string | null = null,
-  ): KeepAwakeCupLook => ({ tone, level: null, text, mark });
+  const empty = (tone: KeepAwakeCupLook["tone"], mark: KeepAwakeCupLook["mark"] = null): KeepAwakeCupLook => ({
+    tone,
+    level: null,
+    mark,
+  });
 
   if (!state || state.mode === "off") return null;
   if (keepAwakeStopped(state)) {
-    if (state.power === "failed") return empty("stopped", "error");
-    return empty("stopped", "battery", state.power === "low" ? `${state.floor}%` : null);
+    return empty("stopped", state.power === "failed" ? "error" : "battery");
   }
   if (!state.active) return empty("ready");
 
@@ -45,7 +40,6 @@ export function keepAwakeCup(
   return {
     tone: counting !== null && counting <= ENDING_MS ? "ending" : "held",
     level: counting !== null && total ? Math.min(1, counting / total) : 1,
-    text: working ? count(state.agents, "agent", "agents") : counting !== null ? shortLeft(counting) : null,
     mark: null,
   };
 }

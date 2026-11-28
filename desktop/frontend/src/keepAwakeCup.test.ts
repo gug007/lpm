@@ -29,7 +29,6 @@ describe("keepAwakeCup", () => {
     expect(keepAwakeCup(with_({ mode: "agents" }), null, null)).toEqual({
       tone: "ready",
       level: null,
-      text: null,
       mark: null,
     });
   });
@@ -38,29 +37,25 @@ describe("keepAwakeCup", () => {
     expect(keepAwakeCup(with_({ mode: "agents", active: true, agents: 2 }), null, null)).toEqual({
       tone: "held",
       level: 1,
-      text: "2 agents",
       mark: null,
     });
     expect(keepAwakeCup(with_({ mode: "always", active: true }), null, null)).toEqual({
       tone: "held",
       level: 1,
-      text: null,
       mark: null,
     });
   });
 
-  it("drains with a countdown and says what is left", () => {
+  it("drains with a countdown", () => {
     const look = keepAwakeCup(with_({ mode: "timed", active: true }), 1.7 * HOUR, 2 * HOUR);
     expect(look?.tone).toBe("held");
     expect(look?.level).toBeCloseTo(0.85);
-    expect(look?.text).toBe("1h 42m");
-    expect(keepAwakeCup(with_({ mode: "agents", active: true }), 12 * 60_000, 30 * 60_000)?.text).toBe("12m");
+    expect(keepAwakeCup(with_({ mode: "agents", active: true }), 12 * 60_000, 30 * 60_000)?.level).toBeCloseTo(0.4);
   });
 
   it("turns amber in the last five minutes", () => {
     expect(keepAwakeCup(with_({ mode: "timed", active: true }), 272_000, 2 * HOUR)).toMatchObject({
       tone: "ending",
-      text: "4:32",
     });
     expect(keepAwakeCup(with_({ mode: "timed", active: true }), 6 * 60_000, 2 * HOUR)?.tone).toBe("held");
   });
@@ -70,11 +65,9 @@ describe("keepAwakeCup", () => {
       tone: "stopped",
       level: null,
       mark: "battery",
-      text: null,
     });
     expect(keepAwakeCup(with_({ mode: "agents", power: "low", floor: 30 }), null, null)).toMatchObject({
       mark: "battery",
-      text: "30%",
     });
     expect(keepAwakeCup(with_({ mode: "timed", power: "failed" }), 60_000, HOUR)).toMatchObject({
       tone: "stopped",

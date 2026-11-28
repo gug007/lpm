@@ -12,18 +12,11 @@ const TONE = {
   stopped: "text-[var(--text-muted)]",
 } as const;
 
-const TEXT_TONE = {
-  held: "font-semibold text-[var(--text-secondary)]",
-  ending: "font-semibold",
-  ready: "font-medium",
-  stopped: "font-medium",
-} as const;
-
 // The footer's own button while Keep awake is on and its row is folded into
 // More, so the state isn't hidden behind a menu. Holding, the cup is the text
-// color with coffee that drains with the time left, and beside it how many
-// agents hold it or the time left; it turns amber only in the last five
-// minutes, with the heads-up toast. An empty gray cup is on but not holding:
+// color with coffee that drains with the time left; it turns amber only in the
+// last five minutes, with the heads-up toast. Only the cup shows: the agents
+// and time left are in the card. An empty gray cup is on but not holding:
 // waiting for an agent, or with a battery or "!" on its corner when it can't.
 // It speaks for this machine only: connected computers are in `card`, shown on
 // rest, and in the menu a click opens.
@@ -45,7 +38,6 @@ export function KeepAwakeFooterButton({
   const total = useKeepAwakeSpan(endsAt);
   const look = keepAwakeCup(state, left, total);
   if (!state || !look) return null;
-  const wide = look.text !== null;
 
   return (
     <Tooltip content={card} side="top" wide interactive delay={150} triggerClassName="inline-flex shrink-0">
@@ -54,7 +46,7 @@ export function KeepAwakeFooterButton({
         onClick={(e) => onToggleMenu(e.currentTarget)}
         aria-expanded={menuOpen}
         aria-label={`Keep awake: ${keepAwakeCupLabel(state, left)}`}
-        className={`${className} gap-1.5 ${wide ? "w-auto min-w-9 px-2" : ""} ${TONE[look.tone]} ${
+        className={`${className} ${TONE[look.tone]} ${
           menuOpen ? "bg-[var(--bg-active)]" : "hover:bg-[var(--bg-hover)]"
         }`}
       >
@@ -80,11 +72,6 @@ export function KeepAwakeFooterButton({
             </span>
           )}
         </span>
-        {look.text && (
-          <span aria-hidden className={`text-[11px] leading-none tabular-nums ${TEXT_TONE[look.tone]}`}>
-            {look.text}
-          </span>
-        )}
       </button>
     </Tooltip>
   );

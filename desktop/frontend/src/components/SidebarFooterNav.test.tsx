@@ -327,23 +327,23 @@ describe("SidebarFooterNav Keep awake in the More menu", () => {
     expect(cup()!.className).not.toContain("accent-amber");
   });
 
-  it("counts the agents that hold it on the button", async () => {
+  it("shows only the cup while agents hold it", async () => {
     mocks.keepAwakeState.mockResolvedValue({ ...KEEP_AWAKE, mode: "agents", active: true, agents: 2 });
     renderNav();
     await act(async () => {});
 
     expect(cup()!.getAttribute("aria-label")).toBe("Keep awake: 2 agents working");
-    expect(cup()!.textContent).toBe("2 agents");
+    expect(cup()!.textContent).toBe("");
     expect(coffee()).toBe(true);
   });
 
-  it("fills the cup and says the time left while a set time runs", async () => {
+  it("fills the cup while a set time runs", async () => {
     mocks.keepAwakeState.mockResolvedValue({ ...KEEP_AWAKE, mode: "timed", active: true, endsIn: 42 * 60_000 });
     renderNav();
     await act(async () => {});
 
     expect(cup()!.getAttribute("aria-label")).toBe("Keep awake: 42 min left");
-    expect(cup()!.textContent).toBe("42m");
+    expect(cup()!.textContent).toBe("");
     expect(coffee()).toBe(true);
   });
 
@@ -469,12 +469,12 @@ describe("SidebarFooterNav Keep awake in the More menu", () => {
     expect(coffee()).toBe(false);
   });
 
-  it("shows the time left after the last agent beside the cup", async () => {
+  it("turns the cup amber near the end of the time after the last agent", async () => {
     mocks.keepAwakeState.mockResolvedValue({ ...KEEP_AWAKE, mode: "agents", active: true, endsIn: 4 * 60_000 + 32_000 });
     renderNav();
     await act(async () => {});
 
-    expect(cup()!.textContent).toMatch(/^4:3[12]$/);
+    expect(cup()!.textContent).toBe("");
     expect(cup()!.className).toContain("accent-amber");
   });
 
