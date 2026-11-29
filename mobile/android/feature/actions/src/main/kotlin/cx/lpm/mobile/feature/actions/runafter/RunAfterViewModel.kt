@@ -44,7 +44,11 @@ class RunAfterViewModel @AssistedInject constructor(
 
     val uiState: StateFlow<RunAfterUiState> = (store?.state ?: flowOf(RunAfterState()))
         .map(::uiState)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), uiState(store?.state?.value))
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            uiState(store?.state?.value)
+        )
 
     init {
         store?.loadOptions(project, action.name)

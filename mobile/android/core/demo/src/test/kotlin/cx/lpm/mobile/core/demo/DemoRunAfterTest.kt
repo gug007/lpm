@@ -48,7 +48,12 @@ class DemoRunAfterTest {
         arm("feat/checkout-redesign")
         assertEquals(listOf("feat/checkout-redesign"), demo.waits().map { it.string("target") })
 
-        val ended = demo.exchange(0.2, "runAfterCancel", "project" to "storefront", "action" to "lint")
+        val ended = demo.exchange(
+            0.2,
+            "runAfterCancel",
+            "project" to "storefront",
+            "action" to "lint"
+        )
         assertEquals(listOf("runAfter", "runAfterCancel"), ended.map { it.t })
         assertTrue(demo.waits().isEmpty())
     }

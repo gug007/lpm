@@ -38,7 +38,8 @@ data class RunAfterState(
 ) {
     fun canWait(action: Action): Boolean = available && action.canRunAfter
 
-    fun wait(project: String, action: String): RunAfterWait? = waits[RunAfterWait.key(project, action)]
+    fun wait(project: String, action: String): RunAfterWait? =
+        waits[RunAfterWait.key(project, action)]
 }
 
 /**
@@ -68,7 +69,15 @@ class RunAfterStore(private val session: MacSession) : SessionStore {
 
     override fun onReady(client: LpmClient) {
         val available = client.hostFeatures.contains(LpmClient.RUN_AFTER_FEATURE)
-        mutable.update { if (available) it.copy(available = true) else it.copy(available = false, waits = emptyMap()) }
+        mutable.update {
+            if (available) {
+                it.copy(
+                    available = true
+                )
+            } else {
+                it.copy(available = false, waits = emptyMap())
+            }
+        }
         if (available) client.requestRunAfterList()
     }
 
@@ -89,7 +98,12 @@ class RunAfterStore(private val session: MacSession) : SessionStore {
         client?.requestRunAfterOptions(project, action)
     }
 
-    fun arm(project: String, action: Action, option: RunAfterOption, inputValues: Map<String, String>) {
+    fun arm(
+        project: String,
+        action: Action,
+        option: RunAfterOption,
+        inputValues: Map<String, String>
+    ) {
         mutable.update { it.copy(errors = it.errors - RunAfterWait.key(project, action.name)) }
         arming[project] = action.name
         client?.runAfterArm(RunAfterWait.of(project, action, option, inputValues))
@@ -111,7 +125,8 @@ class RunAfterStore(private val session: MacSession) : SessionStore {
         mutable.update { s ->
             s.copy(
                 options = s.options + (key to named),
-                optionErrors = reply.error?.let { s.optionErrors + (key to it) } ?: (s.optionErrors - key)
+                optionErrors =
+                    reply.error?.let { s.optionErrors + (key to it) } ?: (s.optionErrors - key)
             )
         }
     }

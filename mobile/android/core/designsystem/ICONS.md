@@ -233,3 +233,6 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `waveform` (Talk) | `graphic_eq` | 28 dp on a 56 dp tint circle | the Talk button over the projects list | "Talk" |
 | `plus.square.on.square` / `sparkle` / `paperplane` (Talk plan) | `library_add` / `auto_awesome` (fill) / `send` | 19 dp / 18 dp / 22 dp on a 36 dp tile | a Talk plan's steps: where, Start, Send | |
 | `mic.circle.fill` (Talk) | `mic` on a label-colored circle (`DictationMicDisc`) | 20 dp on a 30 dp circle | the Talk sheet's mic | "Dictate" |
+| `clock` / `play.fill` / `xmark` (Run after menu) | `schedule` / `play_arrow` (fill) / `close` | 22 dp | an action's long-press "Run After…", "Wait for Something Else…", the waiting header, "Run Now", "Don't Run" | |
+| `clock` (Run after chip, note) | `schedule` | 12 dp on the chip, 16 dp in the inputs sheet's note | a waiting action's "after CI" chip; "Runs once, after …" over its questions | |
+| `sparkle` / `bolt` (Run After rows) | `auto_awesome` (fill) / `bolt` | 22 dp | the Run After sheet's agent and action rows (CI rows use `CiStateIcon`) | |

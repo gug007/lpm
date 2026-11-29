@@ -20,16 +20,26 @@ data class RunAfterOptionsReply(
 data class RunAfterArmReply(val project: String, val error: String?) : Inbound
 
 internal val runAfterParsers = parsers {
-    put("runAfter") { o -> RunAfterList(o.objects("waits").orEmpty().mapNotNull(RunAfterWait::parse)) }
+    put("runAfter") { o ->
+        RunAfterList(o.objects("waits").orEmpty().mapNotNull(RunAfterWait::parse))
+    }
     put("runAfterOptions") { o ->
         RunAfterOptionsReply(
             project = o.str("project"),
             action = o.str("action"),
             options = o.objects("options").orEmpty().mapNotNull(RunAfterOption::parse),
-            error = if (o.ok) null else o.string("error") ?: "The Mac couldn't say what it can wait for."
+            error = if (o.ok) {
+                null
+            } else {
+                o.string("error")
+                    ?: "The Mac couldn't say what it can wait for."
+            }
         )
     }
     put("runAfterArm") { o ->
-        RunAfterArmReply(project = o.str("project"), error = o.failure("That change didn't go through."))
+        RunAfterArmReply(
+            project = o.str("project"),
+            error = o.failure("That change didn't go through.")
+        )
     }
 }

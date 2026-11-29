@@ -14,10 +14,10 @@ import cx.lpm.mobile.core.protocol.LpmCommandsInbound
 import cx.lpm.mobile.core.protocol.PrDiscussionReply
 import cx.lpm.mobile.core.protocol.RepoIssueReply
 import cx.lpm.mobile.core.protocol.RepoIssuesReply
-import cx.lpm.mobile.core.protocol.SecretScanReply
 import cx.lpm.mobile.core.protocol.RunAfterArmReply
 import cx.lpm.mobile.core.protocol.RunAfterList
 import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
+import cx.lpm.mobile.core.protocol.SecretScanReply
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
 

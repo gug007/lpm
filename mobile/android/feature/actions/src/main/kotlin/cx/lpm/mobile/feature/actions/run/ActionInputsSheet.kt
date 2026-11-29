@@ -98,8 +98,13 @@ fun ActionInputsSheet(
                 trailing = {
                     GlassCapsuleButton(
                         text = when {
-                            runAfter != null -> stringResource(ActionsR.string.run_after_submit, runAfter.chip)
+                            runAfter != null -> stringResource(
+                                ActionsR.string.run_after_submit,
+                                runAfter.chip
+                            )
+
                             action.confirm -> stringResource(ActionsR.string.actions_next)
+
                             else -> stringResource(ActionsR.string.actions_run)
                         },
                         onClick = {
@@ -157,7 +162,10 @@ private fun RunAfterNote(option: RunAfterOption) {
                 .fillMaxWidth()
                 .clip(ListDefaults.CardShape)
                 .background(RunAfterAmber.wash())
-                .padding(horizontal = ListDefaults.RowPadding, vertical = ListDefaults.RowVerticalPadding),
+                .padding(
+                    horizontal = ListDefaults.RowPadding,
+                    vertical = ListDefaults.RowVerticalPadding
+                ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -174,7 +182,11 @@ private fun RunAfterNote(option: RunAfterOption) {
                 modifier = Modifier.weight(1f)
             )
             if (option.now.isNotEmpty()) {
-                Text(option.now, style = LpmTheme.typography.footnote, color = colors.secondaryLabel)
+                Text(
+                    option.now,
+                    style = LpmTheme.typography.footnote,
+                    color = colors.secondaryLabel
+                )
             }
         }
         Spacer(Modifier.height(25.6.dp))

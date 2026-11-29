@@ -111,7 +111,13 @@ private fun RunAfterList(state: RunAfterUiState, onPick: (RunAfterOption) -> Uni
         Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(start = ListDefaults.Margin, end = ListDefaults.Margin, top = 20.dp, bottom = 20.dp)
+            // Where iOS's list starts under the sheet's bar (measured).
+            .padding(
+                start = ListDefaults.Margin,
+                end = ListDefaults.Margin,
+                top = 43.dp,
+                bottom = 20.dp
+            )
     ) {
         val options = state.options
         when {

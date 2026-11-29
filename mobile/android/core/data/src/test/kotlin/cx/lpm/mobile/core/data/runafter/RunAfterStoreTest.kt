@@ -39,14 +39,18 @@ class RunAfterStoreTest {
     }
 
     private val lint = Action.parse(
-        Json.parseToJsonElement("""{"name":"lint","label":"Lint","cmd":"npm run lint"}""") as JsonObject
+        Json.parseToJsonElement(
+            """{"name":"lint","label":"Lint","cmd":"npm run lint"}"""
+        ) as JsonObject
     )
 
-    private val ci = RunAfterOption("ciPassed", "main", "CI passes on main", "after CI", "4 running")
+    private val ci =
+        RunAfterOption("ciPassed", "main", "CI passes on main", "after CI", "4 running")
 
     private fun waitFrame(target: String) =
-        """{"project":"web","action":"lint","actionLabel":"Lint","on":"ciPassed","target":"$target",""" +
-            """"label":"CI passes on $target","chip":"after CI","now":"","inputValues":{}}"""
+        """{"project":"web","action":"lint","actionLabel":"Lint","on":"ciPassed",""" +
+            """"target":"$target","label":"CI passes on $target","chip":"after CI",""" +
+            """"now":"","inputValues":{}}"""
 
     @Test
     fun `a Mac that holds waits is asked for them once it's ready`() = runTest {
@@ -79,7 +83,8 @@ class RunAfterStoreTest {
     fun `an action option is worded with its button's name`() = runTest {
         val f = ready()
         f.receive(
-            """{"t":"projects","projects":[{"name":"web","actions":[{"name":"group","children":[""" +
+            """{"t":"projects","projects":[{"name":"web","actions":[""" +
+                """{"name":"group","children":[""" +
                 """{"name":"release","emoji":"🚀","label":"Release · v2","cmd":"x"}]}]}]}"""
         )
         f.store.loadOptions("web", "lint")
@@ -87,7 +92,8 @@ class RunAfterStoreTest {
         assertNull(f.state.options[RunAfterWait.key("web", "lint")])
         f.receive(
             """{"t":"runAfterOptions","project":"web","action":"lint","ok":true,"options":[""" +
-                """{"on":"actionFinished","target":"run-1","action":"release","label":"release finishes",""" +
+                """{"on":"actionFinished","target":"run-1","action":"release",""" +
+                """"label":"release finishes",""" +
                 """"chip":"after release","now":"running"}]}"""
         )
         val option = f.state.options[RunAfterWait.key("web", "lint")]!!.single()
@@ -104,7 +110,9 @@ class RunAfterStoreTest {
         assertEquals("Lint", sent.string("actionLabel"))
         assertEquals("yes", sent.obj("inputValues")?.string("fix"))
 
-        f.receive("""{"t":"runAfterArm","project":"web","ok":false,"error":"Nothing to wait for."}""")
+        f.receive(
+            """{"t":"runAfterArm","project":"web","ok":false,"error":"Nothing to wait for."}"""
+        )
         assertEquals("Nothing to wait for.", f.state.errors[RunAfterWait.key("web", "lint")])
         assertEquals(Haptic.Error, f.state.feedback?.haptic)
         f.store.clearError("web", "lint")

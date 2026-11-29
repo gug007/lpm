@@ -99,4 +99,28 @@ class ActionRunViewModelTest {
         t.settle(3_000)
         assertEquals(listOf("Lint"), spawned.map { it.label })
     }
+
+    @Test
+    fun `run now on a waiting action runs it with its answers, asking nothing`() = runTest {
+        val t = demoSession()
+        val vm = runner(t, "blog")
+        picks.pick(
+            SessionKey.Live,
+            "blog",
+            t.demoAction("blog", "new-post"),
+            mapOf("title" to "Later")
+        )
+        t.settle()
+
+        vm.runPicked(onSpawn)
+        t.settle()
+        val run = vm.uiState.value.step as RunStep.Background
+        assertEquals("New post", run.label)
+        assertEquals(
+            listOf(run.runId),
+            t.store<ActionsStore>().state.value.runs("blog").map {
+                it.runId
+            }
+        )
+    }
 }

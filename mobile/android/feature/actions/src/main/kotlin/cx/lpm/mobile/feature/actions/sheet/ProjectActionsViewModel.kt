@@ -44,10 +44,13 @@ data class ProjectActionsUiState(
         if (runAfter.canWait(action)) runAfter.wait(project, action.name) else null
 
     /** Why the Mac didn't set one of this project's actions to wait, and which. */
-    val runAfterError: Pair<String, String>? get() = runAfter.errors.entries.firstNotNullOfOrNull { (key, error) ->
-        val prefix = RunAfterWait.key(project, "")
-        if (key.startsWith(prefix)) key.removePrefix(prefix) to error else null
-    }
+    val runAfterError: Pair<String, String>?
+        get() {
+            val prefix = RunAfterWait.key(project, "")
+            return runAfter.errors.entries.firstNotNullOfOrNull { (key, error) ->
+                if (key.startsWith(prefix)) key.removePrefix(prefix) to error else null
+            }
+        }
 
     /** The open list among a zone's [lists]: the remembered layer, else the first. */
     fun openIndex(zone: String, lists: List<ZoneList>): Int {

@@ -28,7 +28,11 @@ internal fun DemoServer.registerRunAfterHandlers() {
     register("runAfterArm") { o ->
         val project = o.string("project").orEmpty()
         val error = armRunAfter(o)
-        val reply = mutableMapOf<String, Any?>("t" to "runAfterArm", "ok" to (error == null), "project" to project)
+        val reply = mutableMapOf<String, Any?>(
+            "t" to "runAfterArm",
+            "ok" to (error == null),
+            "project" to project
+        )
         if (error != null) reply["error"] = error
         pushAfter(0.2, reply)
         if (error == null) pushRunAfter()

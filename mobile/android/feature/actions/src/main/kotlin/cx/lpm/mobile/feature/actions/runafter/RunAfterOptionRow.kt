@@ -1,16 +1,14 @@
 package cx.lpm.mobile.feature.actions.runafter
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
+import cx.lpm.mobile.core.designsystem.component.ListLeadingSlot
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.CiCheck
@@ -24,9 +22,8 @@ internal fun RunAfterOptionRow(option: RunAfterOption, onPick: () -> Unit) {
     ListRow(
         onClick = onPick,
         enabled = !option.disabled,
-        leading = {
-            Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) { OptionIcon(option) }
-        },
+        leading = { OptionIcon(option) },
+        leadingSlot = OptionSlot,
         trailing = {
             Text(option.now, style = LpmTheme.typography.footnote, color = colors.secondaryLabel)
         }
@@ -39,6 +36,9 @@ internal fun RunAfterOptionRow(option: RunAfterOption, onPick: () -> Unit) {
         )
     }
 }
+
+// iOS's 22 pt icon frame and 10 pt gap, inside its wider row inset.
+private val OptionSlot = ListLeadingSlot(width = 26.dp, spacing = 12.dp)
 
 @Composable
 private fun OptionIcon(option: RunAfterOption) {
@@ -53,7 +53,13 @@ private fun OptionIcon(option: RunAfterOption) {
 
         else -> Icon(
             painter = painterResource(
-                if (option.on == "agentFinished") R.drawable.ic_auto_awesome_fill else R.drawable.ic_bolt
+                if (option.on ==
+                    "agentFinished"
+                ) {
+                    R.drawable.ic_auto_awesome_fill
+                } else {
+                    R.drawable.ic_bolt
+                }
             ),
             contentDescription = null,
             tint = LpmTheme.colors.secondaryLabel,

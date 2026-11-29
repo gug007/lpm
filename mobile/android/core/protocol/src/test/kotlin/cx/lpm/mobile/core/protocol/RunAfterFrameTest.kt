@@ -6,7 +6,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** `runAfterList`, `runAfterOptions`, `runAfterArm`, `runAfterCancel` and `runAfter` (PROTOCOL.md, Run after). */
+/**
+ * `runAfterList`, `runAfterOptions`, `runAfterArm`, `runAfterCancel` and `runAfter`
+ * (PROTOCOL.md, Run after).
+ */
 class RunAfterFrameTest {
     @Test
     fun theRequestsCarryTheirKeys() {
@@ -36,9 +39,10 @@ class RunAfterFrameTest {
             armedAt = 99
         )
         assertFrame(
-            """{ "t": "runAfterArm", "project": "lpm", "action": "release", "actionLabel": "🚀 Release",
-                 "on": "ciPassed", "target": "main", "label": "CI passes on main", "chip": "after CI",
-                 "now": "4 running", "inputValues": { "bump": "patch" } }""",
+            """{ "t": "runAfterArm", "project": "lpm", "action": "release",
+                 "actionLabel": "🚀 Release", "on": "ciPassed", "target": "main",
+                 "label": "CI passes on main", "chip": "after CI", "now": "4 running",
+                 "inputValues": { "bump": "patch" } }""",
             Wire.runAfterArm(wait)
         )
     }
@@ -47,9 +51,10 @@ class RunAfterFrameTest {
     fun theListDropsWaitsItCantRead() {
         val f = decode<RunAfterList>(
             """{ "t": "runAfter", "waits": [
-                 { "project": "lpm", "action": "release", "actionLabel": "🚀 Release", "on": "agentFinished",
-                   "target": "pty-3", "label": "Claude finishes in Fix tests", "chip": "after Claude",
-                   "now": "working", "inputValues": { "bump": "minor" }, "armedAt": 1760000000000, "state": null },
+                 { "project": "lpm", "action": "release", "actionLabel": "🚀 Release",
+                   "on": "agentFinished", "target": "pty-3", "label": "Claude finishes in Fix tests",
+                   "chip": "after Claude", "now": "working", "inputValues": { "bump": "minor" },
+                   "armedAt": 1760000000000, "state": null },
                  { "project": "lpm", "on": "ciPassed", "target": "main" } ] }"""
         )
         val wait = f.waits.single()
@@ -61,11 +66,12 @@ class RunAfterFrameTest {
     @Test
     fun optionsNeedATargetAndFailuresSayWhy() {
         val f = decode<RunAfterOptionsReply>(
-            """{ "t": "runAfterOptions", "project": "lpm", "action": "deploy", "ok": true, "options": [
-                 { "on": "ciPassed", "target": "main", "label": "CI passes on main", "chip": "after CI",
-                   "now": "passed", "disabled": true },
-                 { "on": "actionFinished", "target": "run-1", "action": "release", "label": "release finishes",
-                   "chip": "after release", "now": "running" },
+            """{ "t": "runAfterOptions", "project": "lpm", "action": "deploy", "ok": true,
+                 "options": [
+                 { "on": "ciPassed", "target": "main", "label": "CI passes on main",
+                   "chip": "after CI", "now": "passed", "disabled": true },
+                 { "on": "actionFinished", "target": "run-1", "action": "release",
+                   "label": "release finishes", "chip": "after release", "now": "running" },
                  { "on": "agentFinished", "target": "" } ] }"""
         )
         assertEquals(listOf("ciPassed:main", "actionFinished:run-1"), f.options.map { it.id })
@@ -78,11 +84,20 @@ class RunAfterFrameTest {
 
     @Test
     fun armingRepliesSayWhetherItWentThrough() {
-        assertNull(decode<RunAfterArmReply>("""{ "t": "runAfterArm", "project": "lpm", "ok": true }""").error)
+        assertNull(
+            decode<RunAfterArmReply>(
+                """{ "t": "runAfterArm", "project": "lpm", "ok": true }"""
+            ).error
+        )
         val refused = decode<RunAfterArmReply>(
-            """{ "t": "runAfterArm", "project": "lpm", "ok": false, "error": "Nothing to wait for." }"""
+            """{ "t": "runAfterArm", "project": "lpm", "ok": false,
+                 "error": "Nothing to wait for." }"""
         )
         assertEquals("Nothing to wait for.", refused.error)
-        assertFalse(decode<RunAfterArmReply>("""{ "t": "runAfterArm", "ok": false }""").error.isNullOrEmpty())
+        assertFalse(
+            decode<RunAfterArmReply>(
+                """{ "t": "runAfterArm", "ok": false }"""
+            ).error.isNullOrEmpty()
+        )
     }
 }
