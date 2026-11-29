@@ -13,6 +13,8 @@ struct FilePreviewContent: View {
     let line: Int
     var codeView: CodeViewHandle? = nil
     var onMention: ((String) -> Void)? = nil
+    /// Steps to the folder's previous (-1) or next (1) image on a sideways swipe.
+    var onSwipe: ((Int) -> Void)? = nil
     // One choice for every Markdown file, remembered, like the desktop's.
     @AppStorage("filePreviewMarkdownSource") private var markdownSource = false
     @State private var text: String?
@@ -40,7 +42,7 @@ struct FilePreviewContent: View {
                 .ignoresSafeArea(edges: .bottom)
         case .document:
             if QLPreviewController.canPreview(url as NSURL) {
-                QuickLookView(url: url)
+                QuickLookView(url: url, onSwipe: onSwipe)
                     .ignoresSafeArea(edges: .bottom)
             } else {
                 ContentUnavailableView {

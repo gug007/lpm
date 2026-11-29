@@ -261,6 +261,15 @@ class FileFetchTest {
         testScheduler.runCurrent()
         assertFalse(stale.exists())
     }
+
+    @Test
+    fun `keeps the path the Mac resolved the file to`() = runTest {
+        val h = harness()
+        val fetch = h.fetch("~/shots/a.png")
+        assertEquals(null, fetch.state.value.absolutePath)
+        h.reply(h.requests.single(), binary(64), path = "/Users/me/shots/a.png")
+        assertEquals("/Users/me/shots/a.png", fetch.state.value.absolutePath)
+    }
 }
 
 private fun JsonObject.withReqId(reqId: String) =

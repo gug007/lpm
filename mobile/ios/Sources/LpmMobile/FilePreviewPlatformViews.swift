@@ -26,25 +26,58 @@ struct MediaPlayerView: UIViewControllerRepresentable {
 }
 
 /// Images (with pinch zoom), PDFs, office documents — anything Quick Look reads.
+/// `onSwipe` (-1 for the previous file, 1 for the next) takes a sideways swipe
+/// across a file that isn't zoomed in.
 struct QuickLookView: UIViewControllerRepresentable {
     let url: URL
+    var onSwipe: ((Int) -> Void)? = nil
 
     func makeUIViewController(context: Context) -> QLPreviewController {
         let ql = QLPreviewController()
         ql.dataSource = context.coordinator
+        for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
+            let swipe = UISwipeGestureRecognizer(target: context.coordinator,
+                                                 action: #selector(Coordinator.swiped(_:)))
+            swipe.direction = direction
+            swipe.delegate = context.coordinator
+            ql.view.addGestureRecognizer(swipe)
+        }
         return ql
     }
 
-    func updateUIViewController(_ ql: QLPreviewController, context: Context) {}
+    func updateUIViewController(_ ql: QLPreviewController, context: Context) {
+        context.coordinator.onSwipe = onSwipe
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator(url: url) }
 
-    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+    final class Coordinator: NSObject, QLPreviewControllerDataSource, UIGestureRecognizerDelegate {
         let url: URL
+        var onSwipe: ((Int) -> Void)?
         init(url: URL) { self.url = url }
         func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
         func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
             url as NSURL
+        }
+
+        @objc func swiped(_ swipe: UISwipeGestureRecognizer) {
+            onSwipe?(swipe.direction == .left ? 1 : -1)
+        }
+
+        // A swipe across a zoomed-in image pans it instead.
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard onSwipe != nil, let view = gesture.view else { return false }
+            return !Self.zoomedIn(view)
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
+        }
+
+        private static func zoomedIn(_ view: UIView) -> Bool {
+            if let scroll = view as? UIScrollView, scroll.zoomScale > scroll.minimumZoomScale + 0.01 { return true }
+            return view.subviews.contains { zoomedIn($0) }
         }
     }
 }

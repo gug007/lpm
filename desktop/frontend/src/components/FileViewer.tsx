@@ -4,6 +4,7 @@ import { useEventListener } from "../hooks/useEventListener";
 import { FileViewerCompactHeader } from "./FileViewerCompactHeader";
 import { FileViewerContent } from "./FileViewerContent";
 import { FileViewerHeader } from "./FileViewerHeader";
+import { ImageStepArrows } from "./ImageStepArrows";
 import { MINI_AUDIO, miniSize, type FileViewerLayout } from "./fileViewerLayout";
 import { isSourceImage } from "./fileMedia";
 import { canDownloadFrom, downloadFile } from "./files/downloadFile";
@@ -16,6 +17,7 @@ import { DiffConflictBanner } from "./review/DiffConflictBanner";
 import { useFileViewerFile } from "./useFileViewerFile";
 import { useHostFile } from "./useHostFile";
 import { useFileViewerView } from "./useFileViewerView";
+import type { ImageSteps } from "./useImageSteps";
 import { matchesChord } from "../keys";
 import { useAppStore } from "../store/app";
 
@@ -24,6 +26,15 @@ const CLOSE_CHORD = { key: "w", meta: true };
 // Monaco's own popups (find, palette, go to line, context menu) take Escape
 // first; with none open it reaches the dialog and closes it.
 const MONACO_UI = ".monaco-editor, .quick-input-widget, .context-view, .monaco-menu-container";
+
+// Where ← and → already move something: a caret, or Monaco.
+const TAKES_ARROWS = `input, textarea, select, [contenteditable]:not([contenteditable="false"]), ${MONACO_UI}`;
+
+function plainArrow(e: KeyboardEvent): -1 | 1 | 0 {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return 0;
+  if (e.target instanceof Element && e.target.closest(TAKES_ARROWS)) return 0;
+  return e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+}
 
 interface FileViewerProps {
   absPath: string;
@@ -35,6 +46,8 @@ interface FileViewerProps {
   onEditingChange: (editing: boolean) => void;
   // Minimize and dock are offered only when the host lays the viewer out.
   layout?: FileViewerLayout;
+  // The other images in this image's folder, and how to show one.
+  steps?: ImageSteps | null;
   onClose: () => void;
 }
 
@@ -49,6 +62,7 @@ export function FileViewer({
   editing,
   onEditingChange,
   layout,
+  steps,
   onClose,
 }: FileViewerProps) {
   const mode = layout?.mode ?? "open";
@@ -86,6 +100,8 @@ export function FileViewer({
     !media &&
     !previewing &&
     (textView.view === "diff" ? file.original !== null : file.text);
+  const nav = showImage && !editing ? (steps ?? null) : null;
+  const position = nav ? `${nav.position} / ${nav.total}` : null;
   const textZoom = useContentZoom(zoomsText);
   const editorZoom = useEditorZoom(inEditor);
 
@@ -138,6 +154,15 @@ export function FileViewer({
         if (!editing) onClose();
         return;
       }
+      const arrow = nav ? plainArrow(e) : 0;
+      if (nav && arrow) {
+        e.preventDefault();
+        e.stopPropagation();
+        // A held arrow would start a full read of every image it passes.
+        const to = e.repeat ? null : arrow < 0 ? nav.prev : nav.next;
+        if (to) nav.go(to);
+        return;
+      }
       if (e.key !== "Escape" || editing) return;
       // Escape out of a fullscreen video belongs to the webview; closing the
       // modal here would leave the app stuck fullscreen.
@@ -166,6 +191,7 @@ export function FileViewer({
           absPath={absPath}
           hostName={host?.name}
           meta={meta}
+          position={position}
           mode={mode}
           onModeChange={layout.onModeChange}
           onClose={onClose}
@@ -178,6 +204,7 @@ export function FileViewer({
           line={line}
           col={col}
           meta={meta}
+          position={position}
           statusLabel={file.statusLabel}
           views={
             textView.options
@@ -210,7 +237,7 @@ export function FileViewer({
       )}
       <div
         ref={zoomed?.zoom.surfaceRef}
-        className="min-h-0 flex-1 overflow-hidden bg-[var(--bg-primary)]"
+        className="group/stage relative min-h-0 flex-1 overflow-hidden bg-[var(--bg-primary)]"
       >
         <FileViewerContent
           absPath={absPath}
@@ -235,6 +262,7 @@ export function FileViewer({
           onChange={buffer.setDraft}
           onSave={() => void save()}
         />
+        {nav && <ImageStepArrows steps={nav} compact={mode === "minimized"} />}
       </div>
       {layout && mode === "docked" && (
         <div

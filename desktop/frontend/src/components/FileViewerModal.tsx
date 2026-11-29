@@ -5,6 +5,7 @@ import { FileViewer } from "./FileViewer";
 import { FileViewerChoices } from "./FileViewerChoices";
 import type { FileViewerLayout } from "./fileViewerLayout";
 import { Modal } from "./ui/Modal";
+import { useImageSteps } from "./useImageSteps";
 
 interface FileViewerModalProps {
   open: boolean;
@@ -16,6 +17,9 @@ interface FileViewerModalProps {
   choices?: string[];
   layout?: FileViewerLayout;
   overDialog?: boolean;
+  // Set when the host can swap in another file, which steps through a folder's
+  // images.
+  onNavigate?: (absPath: string) => void;
   onClose: () => void;
 }
 
@@ -50,6 +54,7 @@ export function FileViewerModal({
   choices,
   layout,
   overDialog,
+  onNavigate,
   onClose,
 }: FileViewerModalProps) {
   const path = normalizePath(absPath);
@@ -58,6 +63,9 @@ export function FileViewerModal({
   useEffect(() => setEditing(false), [target, open]);
   const mode = layout?.mode ?? "open";
   const placement = PLACEMENT[mode];
+  const choosing = !!choices && choices.length > 1;
+  // Lives here, above the per-file viewer, so a step keeps the folder's listing.
+  const steps = useImageSteps(path, projectRoot, !!onHost, onNavigate, open && !!absPath && !choosing);
 
   return (
     <Modal
@@ -72,7 +80,7 @@ export function FileViewerModal({
       containerClassName={placement.container}
       contentClassName={placement.content}
     >
-      {choices && choices.length > 1 ? (
+      {choosing ? (
         <FileViewerChoices
           choices={choices}
           line={line}
@@ -92,6 +100,7 @@ export function FileViewerModal({
           editing={editing}
           onEditingChange={setEditing}
           layout={layout}
+          steps={steps}
           onClose={onClose}
         />
       )}

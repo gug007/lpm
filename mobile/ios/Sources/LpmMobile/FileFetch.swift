@@ -50,6 +50,8 @@ final class FileFetch {
     /// Where the Mac says the file sits in the project, "" outside it; nil until
     /// the file arrives, or from a Mac that doesn't say.
     private(set) var projectPath: String?
+    /// The file's absolute path as the Mac resolved it; nil until the file arrives.
+    private(set) var absolutePath: String?
     private(set) var phase: Phase = .loading
     private(set) var received: Int64 = 0
     /// Bytes this preview will fetch — the whole file, or the head of a long text.
@@ -97,6 +99,7 @@ final class FileFetch {
         close()
         self.path = path
         projectPath = nil
+        absolutePath = nil
         token = UUID().uuidString
         phase = .loading
         received = 0
@@ -158,6 +161,7 @@ final class FileFetch {
         size = chunk.size
         mtime = chunk.mtime
         projectPath = chunk.projectPath
+        absolutePath = chunk.path.isEmpty ? nil : chunk.path
         let name = ((chunk.path.isEmpty ? path : chunk.path) as NSString).lastPathComponent
         kind = FilePreviewKind.classify(name: name, head: chunk.data)
         if kind.isText {

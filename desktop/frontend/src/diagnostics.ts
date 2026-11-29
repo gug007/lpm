@@ -275,13 +275,29 @@ function isEditorLeakWarning(error: unknown): boolean {
   return error instanceof Error && EDITOR_LEAK_WARNING.test(error.message);
 }
 
+// When a resize observer's callback resizes something it watches, the webview
+// holds the rest of that frame's notifications for the next one and says so with
+// an error event that carries no Error. Nothing threw and nothing is lost.
+const RESIZE_OBSERVER_LOOP =
+  /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/;
+
+function isResizeObserverLoop(event: ErrorEvent): boolean {
+  return event.error == null && RESIZE_OBSERVER_LOOP.test(event.message ?? "");
+}
+
 export function initializeDiagnostics(surface: string): void {
   currentSurface = surface;
   if (initialized || typeof window === "undefined") return;
   initialized = true;
 
   window.addEventListener("error", (event) => {
-    if (isTerminalRendererGpuLoss(event.error) || isEditorLeakWarning(event.error)) return;
+    if (
+      isTerminalRendererGpuLoss(event.error) ||
+      isEditorLeakWarning(event.error) ||
+      isResizeObserverLoop(event)
+    ) {
+      return;
+    }
     reportError("window.error", event.error ?? event.message, {
       filename: event.filename,
       line: event.lineno,

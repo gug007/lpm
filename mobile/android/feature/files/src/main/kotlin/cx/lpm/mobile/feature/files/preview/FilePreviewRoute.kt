@@ -82,7 +82,8 @@ fun FilePreviewRoute(
                 viewModel.deviceNoun,
                 share,
                 viewModel.renderDispatcher,
-                documentModifier
+                documentModifier,
+                onSwipe = viewModel::step
             )
         },
         media = { file, mediaModifier -> MediaPlayer(file, mediaModifier) }
@@ -93,6 +94,7 @@ fun FilePreviewRoute(
         onShare = share,
         onRetry = viewModel::retry,
         modifier = modifier,
+        onStep = viewModel::step,
         nextSteps = {
             FilePreviewActionBar(
                 onMention = if (state.canMention) {
@@ -116,7 +118,7 @@ fun FilePreviewRoute(
             )
         }
     ) { ready ->
-        FilePreviewContent(ready = ready, state = state, line = key.line, actions = actions)
+        FilePreviewContent(ready = ready, state = state, line = state.line, actions = actions)
     }
 }
 

@@ -2,17 +2,21 @@ package cx.lpm.mobile.feature.files.preview
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
@@ -20,12 +24,14 @@ import kotlinx.coroutines.withContext
 
 /**
  * An image fitted to the sheet, pinch or double tap to zoom (iOS Quick Look), or
- * [fallback] when the phone can't decode it.
+ * [fallback] when the phone can't decode it. [onSwipe] takes a sideways swipe across
+ * an image that isn't zoomed in: -1 for the previous image, 1 for the next.
  */
 @Composable
 internal fun ImagePreview(
     file: File,
     dispatcher: CoroutineDispatcher,
+    onSwipe: (delta: Int) -> Unit,
     modifier: Modifier = Modifier,
     fallback: @Composable () -> Unit
 ) {
@@ -33,6 +39,7 @@ internal fun ImagePreview(
         value = withContext(dispatcher) { decode(file) }?.let(Decoded::Image) ?: Decoded.Failed
     }
     val zoom = rememberZoomState()
+    val swipe by rememberUpdatedState(onSwipe)
     Box(modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.Center) {
         when (val decoded = image) {
             Decoded.Loading -> ActivityIndicator()
@@ -45,6 +52,18 @@ internal fun ImagePreview(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
+                    .pointerInput(zoom) {
+                        val far = SWIPE_DISTANCE.toPx()
+                        var dragged = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragged = 0f },
+                            onDragEnd = {
+                                if (!zoom.zoomed && kotlin.math.abs(dragged) > far) {
+                                    swipe(if (dragged < 0) 1 else -1)
+                                }
+                            }
+                        ) { _, amount -> dragged += amount }
+                    }
                     .zoomable(zoom, panWithOneFinger = true)
             )
         }
@@ -58,6 +77,8 @@ private sealed interface Decoded {
 
     class Image(val bitmap: ImageBitmap) : Decoded
 }
+
+private val SWIPE_DISTANCE = 56.dp
 
 // About 8 megapixels: sharp at full zoom on a phone, 32 MB at most in memory.
 private const val MAX_PIXELS = 8_000_000L

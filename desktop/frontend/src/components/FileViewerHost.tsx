@@ -9,6 +9,7 @@ export function FileViewerHost() {
   const current = useFileViewerStore((s) => s.current);
   const mode = useFileViewerStore((s) => s.mode);
   const close = useFileViewerStore((s) => s.close);
+  const swap = useFileViewerStore((s) => s.swap);
   const setMode = useFileViewerStore((s) => s.setMode);
   const setDockInset = useFileViewerStore((s) => s.setDockInset);
   const dock = useResizableWidth({
@@ -38,6 +39,7 @@ export function FileViewerHost() {
         onModeChange: setMode,
         onDockResizeStart: dock.handleResizeStart,
       }}
+      onNavigate={swap}
       onClose={close}
     />
   );

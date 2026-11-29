@@ -15,7 +15,8 @@ fun DocumentPreview(
     noun: String,
     onShare: (File) -> Unit,
     dispatcher: CoroutineDispatcher,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSwipe: (delta: Int) -> Unit = {}
 ) {
     val type = remember(file) {
         MimeTypeMap.getSingleton().getMimeTypeFromExtension(pathExtension(file.name).lowercase())
@@ -23,7 +24,10 @@ fun DocumentPreview(
     val fallback: @Composable () -> Unit = { NoPreview(file, noun, onShare, modifier) }
     when {
         type == "application/pdf" -> PdfPreview(file, dispatcher, modifier, fallback)
-        type?.startsWith("image/") == true -> ImagePreview(file, dispatcher, modifier, fallback)
+
+        type?.startsWith("image/") == true ->
+            ImagePreview(file, dispatcher, onSwipe, modifier, fallback)
+
         else -> fallback()
     }
 }

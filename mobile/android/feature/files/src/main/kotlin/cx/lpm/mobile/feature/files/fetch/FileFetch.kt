@@ -44,7 +44,9 @@ class FileFetch internal constructor(
          * Where the Mac says the file sits in the project, "" outside it; null until the
          * file arrives, or from a Mac that doesn't say.
          */
-        val projectPath: String? = null
+        val projectPath: String? = null,
+        /** The file's absolute path as the Mac resolved it; null until the file arrives. */
+        val absolutePath: String? = null
     )
 
     private val mutable = MutableStateFlow(State(candidates.firstOrNull().orEmpty()))
@@ -164,7 +166,13 @@ class FileFetch internal constructor(
 
             else -> size
         }
-        mutable.update { it.copy(total = total, projectPath = chunk.projectPath) }
+        mutable.update {
+            it.copy(
+                total = total,
+                projectPath = chunk.projectPath,
+                absolutePath = chunk.path.ifEmpty { null }
+            )
+        }
         nextOffset = chunk.offset + CHUNK_SIZE
         val token = token
         scratch = router.scratch(token, name.ifEmpty { "file" }) {

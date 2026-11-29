@@ -26,7 +26,9 @@ data class FilePreviewUiState(
     /** Mention puts the file in the prompt of the terminal it was opened from. */
     val canMention: Boolean = false,
     /** A whole, small text file in the project, on a Mac that saves edits: Edit shows. */
-    val editable: Boolean = false
+    val editable: Boolean = false,
+    /** An image's neighbours in its folder, when it has any. */
+    val steps: ImageSteps? = null
 ) {
     val filename: String get() = lastPathComponent(path)
 

@@ -35,11 +35,14 @@ struct FilePreviewSheet: View {
     @State private var codeView = CodeViewHandle()
     @State private var showDiff = false
     @State private var editing: URL?
+    /// The tapped path's line, until the sheet steps to another image.
+    @State private var line: Int
 
     init(target: FilePreviewTarget, onMention: ((String) -> Void)? = nil) {
         self.target = target
         self.onMention = onMention
         _fetch = State(initialValue: FileFetch(project: target.project, candidates: target.paths))
+        _line = State(initialValue: target.line)
     }
 
     private var filename: String { (fetch.path as NSString).lastPathComponent }
@@ -60,11 +63,35 @@ struct FilePreviewSheet: View {
     /// The name to mention or copy: the project's, else the path on the Mac.
     private var shownPath: String { projectPath ?? fetch.path }
 
-    private var subtitle: String {
+    private func subtitle(_ steps: ImageSteps?) -> String {
         let folder = (shownPath as NSString).deletingLastPathComponent
-        return [folder, target.line > 0 ? "line \(target.line)" : ""]
+        return [folder, line > 0 ? "line \(line)" : "", steps?.label ?? ""]
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
+    }
+
+    /// The folder an image's neighbours are listed from; nil for any other file.
+    private var imageFolder: String? {
+        guard ImageSteps.isImage(filename),
+              let project = model.projects.first(where: { $0.name == target.project }),
+              model.canBrowseFiles(project) else { return nil }
+        return ImageSteps.folder(projectPath: projectPath, absolutePath: fetch.absolutePath ?? fetch.path,
+                                 outside: model.projectFiles.canLocatePaths)
+    }
+
+    private var steps: ImageSteps? {
+        guard let folder = imageFolder,
+              let entries = model.projectFiles.folder(target.project, folder).entries else { return nil }
+        return ImageSteps.make(entries: entries, folder: folder, name: filename)
+    }
+
+    private func step(by delta: Int) {
+        guard let steps, let path = delta < 0 ? steps.previous : steps.next else { return }
+        fetch.close()
+        let next = FileFetch(project: target.project, candidates: [path])
+        fetch = next
+        line = 0
+        next.start(model: model)
     }
 
     private var isReady: Bool {
@@ -81,6 +108,7 @@ struct FilePreviewSheet: View {
     }
 
     var body: some View {
+        let steps = self.steps
         NavigationStack {
             Group {
                 switch fetch.phase {
@@ -90,9 +118,17 @@ struct FilePreviewSheet: View {
                     errorState(message)
                 case .ready(let url, let kind, let truncated):
                     FilePreviewContent(url: url, project: target.project, path: fetch.path,
-                                       kind: kind, truncated: truncated, line: target.line,
-                                       codeView: codeView, onMention: onMention)
+                                       kind: kind, truncated: truncated, line: line,
+                                       codeView: codeView, onMention: onMention,
+                                       onSwipe: steps == nil ? nil : { step(by: $0) })
                 }
+            }
+            .overlay {
+                if let steps { ImageStepArrows(steps: steps) { step(by: $0) } }
+            }
+            // Listed again on each step, so images written since join the set.
+            .task(id: [imageFolder, fetch.path]) {
+                if let folder = imageFolder { model.projectFiles.load(target.project, folder) }
             }
             .navigationTitle(filename)
             .navigationBarTitleDisplayMode(.inline)
@@ -128,8 +164,9 @@ struct FilePreviewSheet: View {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
                         Text(filename).font(.headline).lineLimit(1)
-                        if !subtitle.isEmpty {
-                            Text(subtitle)
+                        let caption = subtitle(steps)
+                        if !caption.isEmpty {
+                            Text(caption)
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -152,8 +189,8 @@ struct FilePreviewSheet: View {
     }
 
     private func mentionFile(_ mention: (String) -> Void) {
-        let line = target.line > 0 ? ":\(target.line)" : ""
-        mention("@\(shownPath)\(line)")
+        let suffix = line > 0 ? ":\(line)" : ""
+        mention("@\(shownPath)\(suffix)")
         Haptics.tap()
         dismiss()
     }

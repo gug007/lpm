@@ -21,6 +21,8 @@ interface FileViewerHeaderProps {
   line: number;
   col: number;
   meta: string | null;
+  // Where an image sits among its folder's, e.g. "7 / 12".
+  position?: string | null;
   statusLabel: string | null;
   views: {
     value: FileViewerView;
@@ -52,6 +54,7 @@ export function FileViewerHeader({
   line,
   col,
   meta,
+  position,
   statusLabel,
   views,
   zoom,
@@ -73,6 +76,7 @@ export function FileViewerHeader({
             </span>
           )}
           {meta && <span className={CHIP}>{meta}</span>}
+          {position && <span className={CHIP}>{position}</span>}
           {statusLabel && (
             <span className="rounded bg-[var(--accent-cyan)]/15 px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-cyan)]">
               {statusLabel}

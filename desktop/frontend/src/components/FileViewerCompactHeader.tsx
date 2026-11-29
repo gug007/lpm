@@ -10,6 +10,7 @@ interface FileViewerCompactHeaderProps {
   // The SSH host the file is on.
   hostName?: string;
   meta: string | null;
+  position?: string | null;
   mode: "minimized" | "docked";
   onModeChange: (mode: FileViewerMode) => void;
   onClose: () => void;
@@ -21,6 +22,7 @@ export function FileViewerCompactHeader({
   absPath,
   hostName,
   meta,
+  position,
   mode,
   onModeChange,
   onClose,
@@ -41,6 +43,9 @@ export function FileViewerCompactHeader({
       )}
       {meta && !minimized && (
         <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">{meta}</span>
+      )}
+      {position && (
+        <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">{position}</span>
       )}
       <span className="flex-1" />
       {minimized ? (

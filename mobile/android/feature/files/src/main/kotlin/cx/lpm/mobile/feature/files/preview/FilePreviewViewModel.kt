@@ -2,11 +2,14 @@ package cx.lpm.mobile.feature.files.preview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.files.ProjectFilesState
+import cx.lpm.mobile.core.data.files.ProjectFilesStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.composerPrompts
 import cx.lpm.mobile.core.model.FileWriteResult
@@ -16,19 +19,23 @@ import cx.lpm.mobile.feature.files.di.PreviewDispatcher
 import cx.lpm.mobile.feature.files.fetch.FileFetch
 import cx.lpm.mobile.feature.files.fetch.FileFetches
 import cx.lpm.mobile.feature.files.fetch.FilePreviewKind
+import cx.lpm.mobile.feature.files.fetch.lastPathComponent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,8 +45,9 @@ import kotlinx.coroutines.withContext
  * progress, then shows it by kind; reads a text file's contents, remembers Markdown's
  * Preview / Source choice, and fetches the images a Markdown file names. It knows the
  * file by its path in the project, as the Mac names it, for the next steps: Mention,
- * Diff and Copy Path.
+ * Diff and Copy Path. An image steps to the others in its folder in place.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = FilePreviewViewModel.Factory::class)
 class FilePreviewViewModel @AssistedInject constructor(
     @Assisted private val key: FilePreviewKey,
@@ -64,23 +72,33 @@ class FilePreviewViewModel @AssistedInject constructor(
     private val extras = session?.store<GitExtrasStore>()
     private val prompts = key.promptTerminal?.let { session?.composerPrompts() }
     private val fetches: FileFetches? = session?.store()
-    private val fetch: FileFetch? = fetches?.fetch(key.project, key.paths)
+    private val files: ProjectFilesStore? = session?.store()
+    private val projects: ProjectsStore? = session?.store()
+
+    /** The file on show and the line its tapped path named, until a step to another image. */
+    private class Opened(val fetch: FileFetch?, val line: Int)
+
+    private val current = MutableStateFlow(Opened(fetches?.fetch(key.project, key.paths), key.line))
+    private val fetch: FileFetch? get() = current.value.fetch
     private val text = MutableStateFlow<Loaded?>(null)
     private val images = mutableListOf<FileFetch>()
 
-    private val fetchState = fetch?.state ?: flowOf(
-        FileFetch.State(
-            path = key.paths.firstOrNull().orEmpty(),
-            phase = FileFetch.Phase.Failed(GONE)
+    private val fetchState = current.flatMapLatest { opened ->
+        opened.fetch?.state ?: flowOf(
+            FileFetch.State(
+                path = key.paths.firstOrNull().orEmpty(),
+                phase = FileFetch.Phase.Failed(GONE)
+            )
         )
-    )
+    }
 
     val uiState: StateFlow<FilePreviewUiState> = combine(
         fetchState,
         text,
         prefs.data.map { prefs.bool(PreferenceKeys.FILE_PREVIEW_MARKDOWN_SOURCE) ?: false },
-        git?.state?.map { it.snapshots[key.project] }?.distinctUntilChanged() ?: flowOf(null)
-    ) { f, loaded, source, snapshot ->
+        git?.state?.map { it.snapshots[key.project] }?.distinctUntilChanged() ?: flowOf(null),
+        files?.state ?: flowOf(ProjectFilesState())
+    ) { f, loaded, source, snapshot, folders ->
         val inProject = projectPath(f.path, f.projectPath)
         FilePreviewUiState(
             path = f.path,
@@ -91,9 +109,14 @@ class FilePreviewViewModel @AssistedInject constructor(
             markdownSource = source,
             changedPath = changedPath(inProject, snapshot),
             projectPath = inProject ?: f.path,
-            line = key.line,
+            line = current.value.line,
             canMention = prompts != null,
-            editable = editable(f, inProject)
+            editable = editable(f, inProject),
+            steps = imageFolder(f)?.let { folder ->
+                folders.folder(key.project, folder).entries?.let { entries ->
+                    ImageSteps.of(entries, folder, lastPathComponent(f.path))
+                }
+            }
         )
     }.stateIn(
         viewModelScope,
@@ -112,6 +135,13 @@ class FilePreviewViewModel @AssistedInject constructor(
         fetch?.start()
         if (git?.state?.value?.snapshots?.containsKey(key.project) == false) git.load(key.project)
         viewModelScope.launch {
+            // Listed again on each step, so images written since join the set.
+            fetchState
+                .mapNotNull { f -> imageFolder(f)?.let { it to f.path } }
+                .distinctUntilChanged()
+                .collect { (folder, _) -> files?.load(key.project, folder) }
+        }
+        viewModelScope.launch {
             fetchState.map { it.phase }.distinctUntilChanged().collect { phase ->
                 if (phase is FileFetch.Phase.Ready && phase.kind.isText) {
                     text.value = Loaded(phase.file, withContext(io) { read(phase) })
@@ -124,10 +154,37 @@ class FilePreviewViewModel @AssistedInject constructor(
         fetch?.retry()
     }
 
+    /** Steps to the folder's previous (-1) or next (1) image. */
+    fun step(delta: Int) {
+        val steps = uiState.value.steps ?: return
+        val path = (if (delta < 0) steps.previous else steps.next) ?: return
+        val next = fetches?.fetch(key.project, listOf(path)) ?: return
+        fetch?.close()
+        text.value = null
+        current.value = Opened(next, line = 0)
+        next.start()
+    }
+
+    /** The folder an image's neighbours are listed from; null for any other file. */
+    private fun imageFolder(f: FileFetch.State): String? {
+        val store = files ?: return null
+        val project = projects?.state?.value?.project(key.project) ?: return null
+        if (!ImageSteps.isImage(lastPathComponent(f.path)) ||
+            !store.canBrowseFiles(project)
+        ) {
+            return null
+        }
+        return ImageSteps.folder(
+            projectPath = projectPath(f.path, f.projectPath),
+            absolutePath = f.absolutePath ?: f.path,
+            outside = store.canLocatePaths
+        )
+    }
+
     /** `@path[:line] ` at the end of the prompt of the terminal the file was opened from. */
     fun mention() {
         val terminal = key.promptTerminal ?: return
-        val line = if (key.line > 0) ":${key.line}" else ""
+        val line = current.value.line.let { if (it > 0) ":$it" else "" }
         prompts?.append(terminal, "@${uiState.value.projectPath}$line ")
     }
 

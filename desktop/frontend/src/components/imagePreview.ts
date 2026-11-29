@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import { useContentZoom, type ContentZoom } from "../hooks/useContentZoom";
 import type { HostFile } from "../sshProjects";
 import { formatBytes } from "../syncApi";
-import { readFileBytes } from "./fileBytes";
+import { readAhead, readImageBytes } from "./imageReadAhead";
 import {
   base64ByteLength,
   formatImageMeta,
@@ -10,9 +10,16 @@ import {
   type Size,
 } from "./imageFit";
 
+export { forgetReadAhead } from "./imageReadAhead";
+
 // The same as a PDF preview's. An image on a paired machine comes a chunk at a
 // time; a host too old for that still caps it at 8 MB and says to update it.
 export const IMAGE_PREVIEW_MAX_BYTES = 64 * 1024 * 1024;
+
+// `host` as `useImagePreview` gets it for that image, so the preview finds the read.
+export function readAheadImage(path: string, host: HostFile | null): void {
+  readAhead(path, host, IMAGE_PREVIEW_MAX_BYTES);
+}
 
 export interface ImagePreview {
   dataUrl: string | null;
@@ -56,7 +63,7 @@ export function useImagePreview(
     setDataUrl(null);
     setBytes(0);
     setReadError(null);
-    readFileBytes(path, host, IMAGE_PREVIEW_MAX_BYTES)
+    readImageBytes(path, host, IMAGE_PREVIEW_MAX_BYTES)
       .then((input) => {
         if (cancelled) return;
         setBytes(base64ByteLength(input.data));

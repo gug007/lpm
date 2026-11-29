@@ -47,6 +47,7 @@ fun FilePreviewSheet(
     onShare: (File) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onStep: (delta: Int) -> Unit = {},
     nextSteps: @Composable () -> Unit = {},
     content: @Composable (FileFetch.Phase.Ready) -> Unit
 ) {
@@ -86,6 +87,9 @@ fun FilePreviewSheet(
                 is FileFetch.Phase.Failed -> ErrorState(phase.message, state.path, onRetry)
                 is FileFetch.Phase.Ready -> content(phase)
             }
+            state.steps?.let { steps ->
+                ImageStepArrows(steps, onStep, Modifier.align(Alignment.Center))
+            }
         }
         if (state.ready) nextSteps()
     }
@@ -95,7 +99,9 @@ fun FilePreviewSheet(
 @Composable
 private fun PreviewTitle(state: FilePreviewUiState) {
     val line = if (state.line > 0) stringResource(R.string.files_line, state.line) else ""
-    val subtitle = listOf(state.folder, line).filter { it.isNotEmpty() }.joinToString(" · ")
+    val subtitle = listOf(state.folder, line, state.steps?.label.orEmpty())
+        .filter { it.isNotEmpty() }
+        .joinToString(" · ")
     if (subtitle.isEmpty()) {
         TopBarTitle(title = state.filename)
         return

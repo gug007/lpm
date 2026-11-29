@@ -191,6 +191,19 @@ describe("uncaught errors", () => {
     rethrown("[001] REFUSES to accept new listeners because it exceeded its threshold by far (40001 vs 200)");
     expect(heard).toHaveBeenCalledTimes(1);
   });
+
+  it("reports errors, except the webview deferring resize notifications", () => {
+    const dispatch = (error: Error | null, message: string) =>
+      window.dispatchEvent(Object.assign(new Event("error"), { error, message }));
+
+    dispatch(null, "ResizeObserver loop completed with undelivered notifications.");
+    dispatch(null, "ResizeObserver loop limit exceeded");
+    expect(heard).not.toHaveBeenCalled();
+
+    dispatch(new Error("ResizeObserver loop completed with undelivered notifications."), "x");
+    dispatch(null, "Script error.");
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("formatDiagnosticsReport", () => {

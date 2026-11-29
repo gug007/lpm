@@ -27,6 +27,8 @@ interface FileViewerState {
   // shrinks by it so nothing sits under the panel.
   dockInset: number;
   open: (req: FileViewerRequest) => void;
+  // Shows another file where the viewer already is: open, minimized or docked.
+  swap: (absPath: string) => void;
   close: () => void;
   setMode: (mode: FileViewerMode) => void;
   setDockInset: (width: number) => void;
@@ -37,6 +39,10 @@ export const useFileViewerStore = create<FileViewerState>((set) => ({
   mode: "open",
   dockInset: 0,
   open: (req) => set({ current: req, mode: "open" }),
+  swap: (absPath) =>
+    set((s) =>
+      s.current ? { current: { ...s.current, absPath, line: 0, col: 0, choices: undefined } } : s,
+    ),
   close: () => set({ current: null, mode: "open" }),
   setMode: (mode) => set({ mode }),
   setDockInset: (dockInset) => set({ dockInset }),
