@@ -11,6 +11,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from "../icons";
+import type { ReactNode } from "react";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
@@ -48,6 +49,8 @@ interface ActionContextMenuProps {
   onUngroup: () => void;
   onDelete: () => void;
   onClose: () => void;
+  // What comes first: Run after, or what the button waits for.
+  runAfter?: ReactNode;
 }
 
 export function ActionContextMenu({
@@ -69,6 +72,7 @@ export function ActionContextMenu({
   onUngroup,
   onDelete,
   onClose,
+  runAfter,
 }: ActionContextMenuProps) {
   const close = (fn: () => void) => () => {
     fn();
@@ -76,6 +80,7 @@ export function ActionContextMenu({
   };
   return (
     <ContextMenuShell x={x} y={y} onClose={onClose}>
+      {runAfter}
       <ContextMenuItem label="Edit action" icon={<PencilIcon />} onClick={close(onEdit)} />
       <ContextMenuSubmenu label="Move" icon={<MoveIcon />}>
         <ContextMenuItem

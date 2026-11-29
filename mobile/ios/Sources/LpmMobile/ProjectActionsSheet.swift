@@ -7,6 +7,8 @@ import SwiftUI
 struct ProjectActionsSheet: View {
     let project: Project
     let onPick: (Action) -> Void
+    /// Run Now on a waiting action: run with the answers it was given.
+    var onPickWith: ((Action, [String: String]) -> Void)? = nil
     @Environment(AppModel.self) private var model
     @State private var editor: ActionEditorContext?
 
@@ -58,10 +60,10 @@ struct ProjectActionsSheet: View {
                         switch item {
                         case .action(let action):
                             DesktopActionButton(action: action, project: project.name, compact: compact,
-                                                onEdit: edit, onRun: onPick)
+                                                onEdit: edit, onRunWith: onPickWith, onRun: onPick)
                         case .zone(let zone, let lists):
                             ActionZoneView(zone: zone, lists: lists, project: project.name, compact: compact,
-                                           onEdit: edit, onRun: onPick)
+                                           onEdit: edit, onRunWith: onPickWith, onRun: onPick)
                         }
                     }
                 }

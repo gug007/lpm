@@ -838,4 +838,21 @@
 {"at": 98500, "frame": {"t": "git", "project": "mobile-app"}}
 {"at": 98500, "frame": {"t": "gitMergeAbort", "project": "mobile-app"}}
 {"at": 99500, "frame": {"t": "terminals", "project": "storefront"}}
-{"at": 100000}
+{"at": 100000, "frame": {"t": "runAfterList"}}
+{"at": 100000, "frame": {"t": "runActionBackground", "project": "api-gateway", "action": "release", "inputValues": {}, "runId": "run-ra"}}
+{"at": 100100, "frame": {"t": "runAfterOptions", "project": "storefront", "action": "lint"}}
+{"at": 100100, "frame": {"t": "runAfterOptions", "project": "api-gateway", "action": "test"}}
+{"at": 100100, "frame": {"t": "runAfterOptions", "project": "api-gateway", "action": "release"}}
+{"at": 100100, "frame": {"t": "runAfterOptions", "project": "blog", "action": "new-post"}}
+{"at": 100100, "frame": {"t": "runAfterOptions", "project": "nope", "action": "x"}}
+{"at": 100600, "frame": {"t": "runAfterArm", "project": "storefront", "action": "lint", "actionLabel": "Lint", "on": "ciPassed", "target": "feat/checkout-redesign", "label": "CI passes on feat/checkout-redesign", "chip": "after CI", "now": "1 failed", "inputValues": {}}}
+{"at": 100600, "frame": {"t": "runAfterArm", "project": "api-gateway", "action": "test", "actionLabel": "Test", "on": "actionFinished", "target": "run-ra", "label": "\ud83d\ude80 Release finishes", "chip": "after \ud83d\ude80 Release", "now": "running", "inputValues": {"env": "staging"}, "armedAt": 1792089000000}}
+{"at": 100700, "frame": {"t": "runAfterArm", "project": "storefront", "action": "lint", "actionLabel": "Lint", "on": "agentFinished", "target": "demo-storefront-1", "label": "Claude finishes", "chip": "after Claude", "now": "working", "inputValues": {}}}
+{"at": 100700, "frame": {"t": "runAfterArm", "project": "blog", "action": "new-post", "on": "tagPushed", "target": "main"}}
+{"at": 100700, "frame": {"t": "runAfterArm", "project": "blog", "action": "", "on": "ciPassed", "target": "main"}}
+{"at": 100700, "frame": {"t": "runAfterArm", "project": "blog", "action": "new-post", "on": "ciPassed"}}
+{"at": 101000, "frame": {"t": "runAfterList"}}
+{"at": 101200, "frame": {"t": "runAfterCancel", "project": "storefront", "action": "lint"}}
+{"at": 101200, "frame": {"t": "runAfterCancel", "project": "storefront", "action": "nope"}}
+{"at": 101500, "frame": {"t": "runAfterList"}}
+{"at": 102000}

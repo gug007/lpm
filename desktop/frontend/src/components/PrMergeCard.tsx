@@ -29,7 +29,7 @@ export function PrMergeCard({ pr, branch, projectName, projectPath, onClose }: P
   const base = info?.merge.base;
 
   return (
-    <div className="w-[300px]">
+    <div className="w-[380px]">
       <div className="px-3 pb-2.5 pt-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <look.Icon size={13} className="shrink-0" style={{ color: look.color }} />

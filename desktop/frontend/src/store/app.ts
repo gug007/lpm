@@ -324,24 +324,10 @@ interface AppState {
   pendingGeneratorRun: { projectName: string; spec: GeneratorRunSpec } | null;
   runGenerator: (opts: { folder: string; name: string; spec: GeneratorRunSpec }) => Promise<void>;
   clearPendingGeneratorRun: () => void;
-  // A run-action / new-terminal request relayed from the mobile app. `action` is
-  // the action's (possibly composite) name, or null for a plain new terminal.
-  // `nonce` lets an already-mounted ProjectDetail re-fire on repeat requests.
-  pendingRemoteAction: {
-    projectName: string;
-    action: string | null;
-    nonce: number;
-    // Relayed from mobile after it ran the inputs + confirm gauntlet on the phone.
-    inputValues?: Record<string, string>;
-    confirmed?: boolean;
-    // Run without putting the project on screen: nothing here asks the person
-    // at this Mac anything, so they keep their place.
-    background: boolean;
-    // A new tab the phone asked for: an agent to start, or a past
-    // conversation to continue, instead of a plain shell; or the first
-    // prompt for the agent `action` opens.
-    tab?: RemoteTabRequest;
-  } | null;
+  // Run-action / new-terminal requests (the mobile app's, or an action set to
+  // run after something) waiting for their project's ProjectDetail, oldest
+  // first, so several made at once each run.
+  pendingRemoteActions: RemoteActionRequest[];
   triggerRemoteAction: (
     projectName: string,
     action: string | null,
@@ -349,7 +335,7 @@ interface AppState {
     confirmed?: boolean,
     tab?: RemoteTabRequest,
   ) => void;
-  clearPendingRemoteAction: () => void;
+  clearPendingRemoteActions: (nonces: number[]) => void;
   // A "switch to config/notes/AI view" request from the sidebar context menu,
   // or an Automations tab for `lpm automations open`.
   // Selects+mounts the project, then parks the target view for the mounted
@@ -647,6 +633,23 @@ async function runProjectRemoval(
 // derived nonce would restart at 1 and match the consumer's already-consumed
 // latch — silently dropping every request after the first.
 let remoteRequestNonce = 0;
+
+export interface RemoteActionRequest {
+  projectName: string;
+  // The action's (possibly composite) name, or null for a plain new terminal.
+  action: string | null;
+  nonce: number;
+  // Relayed from mobile after it ran the inputs + confirm gauntlet on the phone.
+  inputValues?: Record<string, string>;
+  confirmed?: boolean;
+  // Run without putting the project on screen: nothing here asks the person
+  // at this Mac anything, so they keep their place.
+  background: boolean;
+  // A new tab the phone asked for: an agent to start, or a past
+  // conversation to continue, instead of a plain shell; or the first
+  // prompt for the agent `action` opens.
+  tab?: RemoteTabRequest;
+}
 
 // Monotonic id for queued spawn tasks. Kept separate from the pending slot so a
 // consumed-then-recreated entry never restarts below the consumer's latch and
@@ -1317,7 +1320,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   clearPendingGeneratorRun: () => set({ pendingGeneratorRun: null }),
 
-  pendingRemoteAction: null,
+  pendingRemoteActions: [],
 
   // Mount/activate the target project (only a mounted ProjectDetail has a live
   // TerminalView to run in), then park the request for its consumer effect.
@@ -1327,22 +1330,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   triggerRemoteAction: (projectName, action, inputValues, confirmed, tab) =>
     set((s) => {
       const background = !tab?.focus && (!action || confirmed === true);
+      const request = { projectName, action, nonce: ++remoteRequestNonce, inputValues, confirmed, background, tab };
+      // Only one project can be on screen: the newest request for that wins.
+      const kept = background ? s.pendingRemoteActions : s.pendingRemoteActions.filter((r) => r.background);
       return {
         ...(background ? {} : { selected: projectName, view: "projects" as const }),
         visited: s.visited.has(projectName) ? s.visited : new Set([...s.visited, projectName]),
-        pendingRemoteAction: {
-          projectName,
-          action,
-          nonce: ++remoteRequestNonce,
-          inputValues,
-          confirmed,
-          background,
-          tab,
-        },
+        pendingRemoteActions: [...kept, request],
       };
     }),
 
-  clearPendingRemoteAction: () => set({ pendingRemoteAction: null }),
+  clearPendingRemoteActions: (nonces) =>
+    set((s) => ({ pendingRemoteActions: s.pendingRemoteActions.filter((r) => !nonces.includes(r.nonce)) })),
 
   pendingDetailView: null,
 

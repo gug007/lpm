@@ -6,8 +6,11 @@ import cx.lpm.mobile.core.data.actions.ActionMemory
 import cx.lpm.mobile.core.data.actions.ActionMemoryState
 import cx.lpm.mobile.core.data.actions.ActionPopupStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.runafter.RunAfterState
+import cx.lpm.mobile.core.data.runafter.RunAfterStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.Action
+import cx.lpm.mobile.core.model.RunAfterWait
 import cx.lpm.mobile.core.model.Zone
 import cx.lpm.mobile.core.navigation.ProjectActionsKey
 import cx.lpm.mobile.feature.actions.layout.ActionRows
@@ -33,8 +36,19 @@ data class ProjectActionsUiState(
     val actionErrors: List<String> = emptyList(),
     val memory: ActionMemoryState = ActionMemoryState(),
     /** The Mac makes action popups: a long press offers "Show Popup". */
-    val popups: Boolean = false
+    val popups: Boolean = false,
+    /** Actions waiting to run after something else, and whether the Mac holds them. */
+    val runAfter: RunAfterState = RunAfterState()
 ) {
+    fun wait(action: Action): RunAfterWait? =
+        if (runAfter.canWait(action)) runAfter.wait(project, action.name) else null
+
+    /** Why the Mac didn't set one of this project's actions to wait, and which. */
+    val runAfterError: Pair<String, String>? get() = runAfter.errors.entries.firstNotNullOfOrNull { (key, error) ->
+        val prefix = RunAfterWait.key(project, "")
+        if (key.startsWith(prefix)) key.removePrefix(prefix) to error else null
+    }
+
     /** The open list among a zone's [lists]: the remembered layer, else the first. */
     fun openIndex(zone: String, lists: List<ZoneList>): Int {
         val stored = memory.openLayer(project, zone)
@@ -47,17 +61,20 @@ data class ProjectActionsUiState(
 @HiltViewModel(assistedFactory = ProjectActionsViewModel.Factory::class)
 class ProjectActionsViewModel @AssistedInject constructor(
     @Assisted val key: ProjectActionsKey,
-    sessions: MacSessions,
+    private val sessions: MacSessions,
     private val memory: ActionMemory,
     private val picks: ActionPicks
 ) : ViewModel() {
+    private val runAfter: RunAfterStore? get() = sessions[key.session]?.store()
+
     val uiState: StateFlow<ProjectActionsUiState> = sessions.session(
         key.session
     ).flatMapLatest { session ->
         combine(
             session?.store<ProjectsStore>()?.state ?: flowOf(null),
-            memory.state
-        ) { projects, remembered ->
+            memory.state,
+            session?.store<RunAfterStore>()?.state ?: flowOf(RunAfterState())
+        ) { projects, remembered, waits ->
             val project = projects?.project(key.project)
             ProjectActionsUiState(
                 project = key.project,
@@ -65,7 +82,8 @@ class ProjectActionsViewModel @AssistedInject constructor(
                 rows = ActionRows.of(project?.actions.orEmpty(), project?.zones.orEmpty()),
                 actionErrors = project?.actionErrors.orEmpty(),
                 memory = remembered,
-                popups = session?.store<ActionPopupStore>()?.available == true
+                popups = session?.store<ActionPopupStore>()?.available == true,
+                runAfter = waits
             )
         }
     }.stateIn(
@@ -75,7 +93,17 @@ class ProjectActionsViewModel @AssistedInject constructor(
     )
 
     /** Hand the picked action to the screen under the sheet, which runs it. */
-    fun pick(action: Action) = picks.pick(key.session, key.project, action)
+    fun pick(action: Action, values: Map<String, String>? = null) =
+        picks.pick(key.session, key.project, action, values)
+
+    /** Don't Run, and Run Now before it runs the action: the wait ends without running anything. */
+    fun endWait(action: Action) {
+        runAfter?.cancel(key.project, action.name)
+    }
+
+    fun clearRunAfterError(action: String) {
+        runAfter?.clearError(key.project, action)
+    }
 
     fun showLayer(zone: String, layer: String) = memory.showLayer(key.project, zone, layer)
 

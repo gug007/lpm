@@ -487,7 +487,7 @@ extension DemoServer {
             let (duration, lines) = self.bgRunScript(cmd: cmd, project: project, values: values)
             self.world.backgroundRuns.append(DemoWorld.BgRun(
                 runId: runId, project: project, label: label,
-                startedAt: Int(now), startedRef: now, duration: duration, lines: lines))
+                startedAt: Int(now), startedRef: now, duration: duration, lines: lines, action: actionName))
             self.push(["t": "runActionBackground", "ok": true])
         }
         register("actionBgOutput") { [weak self] o in

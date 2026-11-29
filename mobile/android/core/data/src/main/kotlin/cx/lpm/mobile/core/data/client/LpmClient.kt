@@ -488,6 +488,10 @@ class LpmClient internal constructor(
         // `talkPlan` and `talkRun`: the Talk button.
         const val TALK_FEATURE = "talk"
 
+        // `runAfterList`, `runAfterOptions`, `runAfterArm`, `runAfterCancel` and
+        // `runAfter` frames.
+        const val RUN_AFTER_FEATURE = "runAfter"
+
         const val OFFLINE_HINT =
             "Can't reach your Mac. On cellular, make sure Tailscale is connected on both devices."
 

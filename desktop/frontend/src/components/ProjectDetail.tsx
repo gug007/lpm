@@ -12,6 +12,8 @@ import { ConfigErrorView } from "./project-detail/ConfigErrorView";
 import { Controls } from "./project-detail/Controls";
 import { ActionWizard } from "./project-detail/ActionWizard";
 import { ActionContextMenu } from "./project-detail/ActionContextMenu";
+import { ActionRunAfterItems } from "./project-detail/ActionRunAfterItems";
+import { canRunAfter } from "../runAfter/options";
 import { Header } from "./project-detail/Header";
 import { HeaderActions } from "./project-detail/HeaderActions";
 import { Modals } from "./project-detail/Modals";
@@ -311,51 +313,51 @@ export function ProjectDetail({
   // Run an action / open a terminal on behalf of the mobile app, on screen or
   // not (see triggerRemoteAction); run once per `nonce` (a repeat request bumps
   // it) with a ref latch so StrictMode's double-invoke doesn't spawn twice.
-  const pendingRemoteAction = useAppStore((s) => s.pendingRemoteAction);
-  const clearPendingRemoteAction = useAppStore((s) => s.clearPendingRemoteAction);
+  const pendingRemoteActions = useAppStore((s) => s.pendingRemoteActions);
+  const clearPendingRemoteActions = useAppStore((s) => s.clearPendingRemoteActions);
   const selectedProject = useAppStore((s) => s.selected);
-  const remoteActionConsumed = useRef(0);
+  const remoteActionsConsumed = useRef(new Set<number>());
   useEffect(() => {
-    if (
-      !pendingRemoteAction ||
-      pendingRemoteAction.projectName !== project.name ||
-      (!pendingRemoteAction.background && selectedProject !== project.name) ||
-      remoteActionConsumed.current === pendingRemoteAction.nonce
-    ) {
-      return;
-    }
-    remoteActionConsumed.current = pendingRemoteAction.nonce;
-    const { action, inputValues, confirmed, background, tab } = pendingRemoteAction;
-    clearPendingRemoteAction();
-    if (!background) switchDetailView("terminal");
-    if (action) {
-      const found = resolveRunnableAction(project.actions ?? [], action);
-      if (found)
-        handleRunAction(found, {
-          inputValues: inputValues ?? {},
-          skipPrompts: confirmed ?? false,
-          background,
-          prompt: tab?.prompt,
-        });
-      else
-        toast.error(
-          `Couldn't run "${action}" in ${project.name} — no matching action.`,
-        );
-    } else if (tab?.agent) {
-      launchRemoteAgent(terminalRef.current, project.actions ?? [], tab.agent, background);
-    } else if (tab?.resume) {
-      resumeRemoteSession(terminalRef.current, project.name, tab.resume);
-    } else {
-      terminalRef.current?.createTerminal(background);
+    const due = pendingRemoteActions.filter(
+      (r) =>
+        r.projectName === project.name &&
+        (r.background || selectedProject === project.name) &&
+        !remoteActionsConsumed.current.has(r.nonce),
+    );
+    if (!due.length) return;
+    for (const r of due) remoteActionsConsumed.current.add(r.nonce);
+    clearPendingRemoteActions(due.map((r) => r.nonce));
+    for (const { action, inputValues, confirmed, background, tab } of due) {
+      if (!background) switchDetailView("terminal");
+      if (action) {
+        const found = resolveRunnableAction(project.actions ?? [], action);
+        if (found)
+          handleRunAction(found, {
+            inputValues: inputValues ?? {},
+            skipPrompts: confirmed ?? false,
+            background,
+            prompt: tab?.prompt,
+          });
+        else
+          toast.error(
+            `Couldn't run "${action}" in ${project.name} — no matching action.`,
+          );
+      } else if (tab?.agent) {
+        launchRemoteAgent(terminalRef.current, project.actions ?? [], tab.agent, background);
+      } else if (tab?.resume) {
+        resumeRemoteSession(terminalRef.current, project.name, tab.resume);
+      } else {
+        terminalRef.current?.createTerminal(background);
+      }
     }
   }, [
-    pendingRemoteAction,
+    pendingRemoteActions,
     selectedProject,
     project.name,
     project.actions,
     handleRunAction,
     switchDetailView,
-    clearPendingRemoteAction,
+    clearPendingRemoteActions,
   ]);
 
   // Sidebar context menu asked to open this project's config/notes/AI/memory
@@ -997,6 +999,17 @@ export function ProjectDetail({
               onUngroup={() => handleStructural({ kind: "ungroup", path: actionMenu.action.name })}
               onDelete={() => setActionToDelete(actionMenu.action)}
               onClose={() => setActionMenu(null)}
+              runAfter={
+                canRunAfter(actionMenu.action) && (
+                  <ActionRunAfterItems
+                    key={actionMenu.action.name}
+                    projectName={project.name}
+                    projectRoot={project.root}
+                    action={actionMenu.action}
+                    onClose={() => setActionMenu(null)}
+                  />
+                )
+              }
             />
           )}
 

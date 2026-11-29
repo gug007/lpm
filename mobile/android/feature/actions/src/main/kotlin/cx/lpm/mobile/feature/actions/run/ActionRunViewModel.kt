@@ -60,9 +60,14 @@ class ActionRunViewModel @AssistedInject constructor(
             ActionRunUiState(picked = picked != null, step = s)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActionRunUiState())
 
-    /** Start the action the ⚡ sheet picked. */
+    /**
+     * Start the action the ⚡ sheet picked; one picked with its answers (Run Now on a
+     * waiting action) runs with them, asking nothing.
+     */
     fun runPicked(onSpawn: (TerminalInfo) -> Unit) {
-        picks.take(sessionKey, project)?.let { run(it, onSpawn) }
+        val pick = picks.take(sessionKey, project) ?: return
+        val values = pick.values
+        if (values != null) dispatch(pick.action, values, onSpawn) else run(pick.action, onSpawn)
     }
 
     fun run(action: Action, onSpawn: (TerminalInfo) -> Unit) {

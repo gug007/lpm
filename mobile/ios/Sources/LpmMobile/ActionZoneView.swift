@@ -10,6 +10,7 @@ struct ActionZoneView: View {
     let project: String
     var compact = false
     var onEdit: ((Action) -> Void)? = nil
+    var onRunWith: ((Action, [String: String]) -> Void)? = nil
     let onRun: (Action) -> Void
 
     private static let gap: CGFloat = 4
@@ -65,7 +66,7 @@ struct ActionZoneView: View {
         ZoneGridLayout(rows: zone.rows, spacing: Self.gap) {
             ForEach(actions) { action in
                 DesktopActionButton(action: action, project: project, compact: compact, fill: true,
-                                    onEdit: onEdit, onRun: onRun)
+                                    onEdit: onEdit, onRunWith: onRunWith, onRun: onRun)
             }
         }
     }

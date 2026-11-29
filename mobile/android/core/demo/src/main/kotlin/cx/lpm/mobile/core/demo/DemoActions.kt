@@ -71,7 +71,8 @@ internal fun DemoServer.registerActionHandlers() {
                 startedAt = now.toLong(),
                 startedRef = now,
                 duration = duration,
-                lines = lines
+                lines = lines,
+                action = actionName
             )
         )
         push(mapOf("t" to "runActionBackground", "ok" to true))

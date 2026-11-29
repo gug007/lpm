@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { Check, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { GithubMark } from "@/components/github-mark";
 import { useRelease } from "@/components/release-context";
+import { trackGithubVisit } from "@/lib/analytics";
 import type { DesktopOs } from "@/lib/downloads";
 import { REPO_URL, SECURITY_PATH } from "@/lib/links";
 import { DotRow } from "./dot-row";
@@ -38,9 +40,16 @@ export function HeroTrustLine({
               className={ITEM}
             />
           ),
-          <a key="license" href={REPO_URL} className={ITEM}>
-            <Check className={ICON} strokeWidth={2.5} aria-hidden />
-            Free and MIT-licensed
+          <a
+            key="license"
+            href={REPO_URL}
+            target="_blank"
+            rel="noopener"
+            onClick={() => trackGithubVisit({ source: "hero-license", href: REPO_URL })}
+            className={ITEM}
+          >
+            <GithubMark className={ICON} />
+            Free, open source on GitHub
           </a>,
           os && (
             <Link

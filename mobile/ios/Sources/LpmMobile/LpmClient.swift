@@ -113,6 +113,9 @@ final class LpmClient: NSObject {
     var onGitMergeRun: ((GitMergeRun) -> Void)?
     var onAgentDialog: ((_ read: AgentDialogRead) -> Void)?
     var onActionPopup: ((_ reply: ActionPopupReply) -> Void)?
+    var onRunAfter: ((_ waits: [RunAfterWait]) -> Void)?
+    var onRunAfterOptions: ((_ project: String, _ action: String, _ options: [RunAfterOption], _ error: String?) -> Void)?
+    var onRunAfterArm: ((_ project: String, _ error: String?) -> Void)?
     var onGitChanged: ((_ project: String) -> Void)?
     var onGitHistory: ((_ project: String, _ skip: Int, _ page: HistoryPage?, _ error: String?) -> Void)?
     var onGitChecks: ((_ project: String, _ checks: GitChecks?, _ error: String?) -> Void)?
@@ -351,6 +354,9 @@ final class LpmClient: NSObject {
     static let gitCheckLogFeature = "gitCheckLog"
     static let writeFileFeature = "writeFile"
     static let talkFeature = "talk"
+    // `runAfterList`, `runAfterOptions`, `runAfterArm`, `runAfterCancel` and
+    // `runAfter` frames.
+    static let runAfterFeature = "runAfter"
 
     // Requests made while the link is down or half-dead, delivered on the next
     // `ready`. iOS kills the socket seconds after backgrounding and the
@@ -602,7 +608,8 @@ final class LpmClient: NSObject {
                              Self.actionAppFeature,
                              Self.gitScanSecretsFeature, Self.gitBranchDiffFeature, Self.gitPrDiscussionFeature,
                              Self.gitIssuesFeature,
-                             Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature],
+                             Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature,
+                             Self.runAfterFeature],
             ]))
         }
     }
@@ -1334,6 +1341,12 @@ final class LpmClient: NSObject {
         send(Wire.gitMergePrWhenReady(project: project, watch: watch))
     }
     func requestGitMergePrCancel(project: String) { send(Wire.gitMergePrCancel(project: project)) }
+    func requestRunAfterList() { send(Wire.runAfterList()) }
+    func requestRunAfterOptions(project: String, action: String) {
+        send(Wire.runAfterOptions(project: project, action: action))
+    }
+    func runAfterArm(_ wait: RunAfterWait) { send(Wire.runAfterArm(wait)) }
+    func runAfterCancel(project: String, action: String) { send(Wire.runAfterCancel(project: project, action: action)) }
     func requestGitCommitFiles(project: String, hash: String) {
         send(Wire.gitCommitFiles(project: project, hash: hash))
     }
@@ -1758,6 +1771,10 @@ final class LpmClient: NSObject {
                 self.onGitDiscardFiles?(proj, paths, undo, error)
             case .agentDialog(let read): self.onAgentDialog?(read)
             case .actionPopup(let reply): self.onActionPopup?(reply)
+            case .runAfter(let waits): self.onRunAfter?(waits)
+            case .runAfterOptions(let proj, let action, let options, let error):
+                self.onRunAfterOptions?(proj, action, options, error)
+            case .runAfterArm(let proj, let error): self.onRunAfterArm?(proj, error)
             case .gitScanSecrets(let reply): self.onGitScanSecrets?(reply)
             case .gitBranchFiles(let reply): self.onGitBranchFiles?(reply)
             case .gitBranchDiffs(let proj, let entries, let error):

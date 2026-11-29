@@ -891,6 +891,21 @@ export function SendLaterRemove(id) {
 export function SendLaterSent(id) {
   return invoke("send_later_sent", { id });
 }
+export function RunAfterList() {
+  return invoke("run_after_list");
+}
+export function RunAfterArm(wait) {
+  return invoke("run_after_arm", { wait });
+}
+export function RunAfterUpdate(project, action, now, state) {
+  return invoke("run_after_update", { project, action, now, state });
+}
+export function RunAfterTake(project, action) {
+  return invoke("run_after_take", { project, action });
+}
+export function BackgroundActionRuns(projectName) {
+  return invoke("background_action_runs", { projectName });
+}
 export function TerminalForegroundCommand(id) {
   return invoke("terminal_foreground_command", { id });
 }

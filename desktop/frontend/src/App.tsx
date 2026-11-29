@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { RunAfterArmDialog } from "./components/RunAfterArmDialog";
+import { startRunAfterRunner } from "./runAfter/runner";
 import { Sidebar } from "./components/Sidebar";
 import { ProjectColumns } from "./components/ProjectColumns";
 import { GlobalTerminalsView } from "./components/GlobalTerminalsView";
@@ -193,6 +195,7 @@ export default function App() {
   useAttentionBadge();
   useAppEvents();
   useEffect(() => startSendLaterRunner(), []);
+  useEffect(() => startRunAfterRunner(), []);
   useEffect(() => startOpenLinks(), []);
   useEffect(() => startTabHistory(), []);
   usePeerDispatcher();
@@ -317,6 +320,7 @@ export default function App() {
       <AppToaster theme={theme} dockInset={dockInset} />
       <ClaudeAccountPoolDialog />
       <DictationOverlay />
+      <RunAfterArmDialog />
       {DICTATION_AVAILABLE && <DictationShortcut />}
       <ClaudePoolConsentDialog />
       <ClaudeTabAccountQuestion />

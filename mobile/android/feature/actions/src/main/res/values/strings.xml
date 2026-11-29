@@ -23,6 +23,18 @@
     <string name="popup_refresh">Refresh</string>
     <string name="popup_retry">Retry</string>
 
+    <!-- Run after: an action waiting to run once something else happens -->
+    <string name="run_after_menu">Run After…</string>
+    <string name="run_after_title">Run After</string>
+    <string name="run_after_runs_after">Runs after %1$s</string>
+    <string name="run_after_run_now">Run Now</string>
+    <string name="run_after_wait_else">Wait for Something Else…</string>
+    <string name="run_after_dont_run">Don\'t Run</string>
+    <string name="run_after_nothing">Nothing is running to wait for</string>
+    <string name="run_after_runs_once">Runs once, after %1$s</string>
+    <string name="run_after_submit">Run %1$s</string>
+    <string name="run_after_failed">Couldn\'t set it to wait</string>
+
     <!-- Running one -->
     <string name="actions_run_confirm">Run %1$s?</string>
 

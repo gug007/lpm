@@ -38,6 +38,7 @@ class DemoServer(
         registerTerminalsHandlers()
         registerAgentHandlers()
         registerTalkHandlers()
+        registerRunAfterHandlers()
         registerFilesHandlers()
         registerTabMenuHandlers()
         registerConversationHandlers()

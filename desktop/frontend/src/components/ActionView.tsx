@@ -15,6 +15,8 @@ import { ActionRunMarkBadge } from "./ActionRunMarkBadge";
 import { ActionPopupHover } from "../popup/ActionPopupHover";
 import { appRunOf, runsOnClick } from "../popup/appTab";
 import { ActionFace } from "./ActionFace";
+import { RunAfterChip } from "./RunAfterChip";
+import { useRunAfterWait } from "../store/runAfter";
 
 const FLAT_BASE =
   "relative flex cursor-grab select-none items-center rounded-md border text-[11px] font-medium transition-all duration-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40";
@@ -42,6 +44,16 @@ interface ActionViewProps {
 export function ActionView({ action, size, disabled, onRun, onContextMenu, scope }: ActionViewProps) {
   const handleContextMenu = onContextMenu ? (e: MouseEvent) => onContextMenu(e, action) : undefined;
   const project = scope ?? GLOBAL_TERMINALS_KEY;
+  // A button waiting to run opens its menu on a click, which says what it waits
+  // for, rather than running a second time.
+  const waiting = !!useRunAfterWait(project, action.name);
+  const click = (e: MouseEvent) => {
+    if (!waiting || !handleContextMenu) return onRun(action);
+    if (e.detail > 0) return handleContextMenu(e);
+    // From the keyboard there's no pointer to open it at: open it at the button.
+    const r = e.currentTarget.getBoundingClientRect();
+    handleContextMenu({ ...e, clientX: r.left, clientY: r.top, preventDefault: () => e.preventDefault() });
+  };
   const handleHover = () => refreshLabelOnHover(project, action);
   const zoneFit = size === "zone" || size === "footerZone";
   const parsedShortcut =
@@ -80,12 +92,18 @@ export function ActionView({ action, size, disabled, onRun, onContextMenu, scope
   }
   const runKey = actionRunKey(project, action.name);
   const displayLabel = withEmoji(action.emoji, action.label);
-  const face = <ActionFace action={action} padding={size === "default" ? "px-3.5" : "px-2.5"} />;
+  const face = (
+    <ActionFace
+      action={action}
+      padding={size === "default" ? "px-3.5" : "px-2.5"}
+      after={<RunAfterChip project={project} action={action.name} />}
+    />
+  );
   const title = shortcutLabel ? `${displayLabel}  ·  ${shortcutLabel}` : displayLabel;
   if (size !== "default") {
     return withPopup(
       <button
-        onClick={() => onRun(action)}
+        onClick={click}
         onContextMenu={handleContextMenu}
         onMouseEnter={handleHover}
         disabled={disabled}
@@ -101,7 +119,7 @@ export function ActionView({ action, size, disabled, onRun, onContextMenu, scope
   }
   const button = (
     <ActionButton
-      onClick={() => onRun(action)}
+      onClick={click}
       onContextMenu={handleContextMenu}
       onMouseEnter={handleHover}
       disabled={disabled}

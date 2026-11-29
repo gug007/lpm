@@ -599,6 +599,19 @@ enum Wire {
         return json(o)
     }
 
+    // MARK: run after (a Mac whose `features` has "runAfter")
+
+    static func runAfterList() -> String { json(["t": "runAfterList"]) }
+    static func runAfterOptions(project: String, action: String) -> String {
+        json(["t": "runAfterOptions", "project": project, "action": action])
+    }
+    static func runAfterArm(_ wait: RunAfterWait) -> String {
+        json(wait.wire.merging(["t": "runAfterArm"]) { $1 })
+    }
+    static func runAfterCancel(project: String, action: String) -> String {
+        json(["t": "runAfterCancel", "project": project, "action": action])
+    }
+
     // MARK: lock or sleep (a Mac whose `features` has "power")
 
     static func power() -> String { json(["t": "power"]) }
@@ -928,6 +941,11 @@ enum Wire {
         case gitMergeRun(GitMergeRun)
         case agentDialog(AgentDialogRead)
         case actionPopup(ActionPopupReply)
+        // Every action waiting to run after something, and the answers to asking
+        // what one can wait for, arming one and ending one.
+        case runAfter([RunAfterWait])
+        case runAfterOptions(project: String, action: String, options: [RunAfterOption], error: String?)
+        case runAfterArm(project: String, error: String?)
         case gitScanSecrets(SecretScanReply)
         case gitBranchFiles(BranchFilesReply)
         case gitBranchDiffs(project: String, entries: [GitDiffEntry], error: String?)
@@ -1413,6 +1431,17 @@ enum Wire {
             case "gitMergeRun": return .gitMergeRun(GitMergeRun(obj))
             case "agentDialog": return .agentDialog(AgentDialogRead(obj))
             case "actionPopup", "actionApp": return .actionPopup(ActionPopupReply(obj))
+            case "runAfter":
+                return .runAfter((obj["waits"] as? [[String: Any]] ?? []).compactMap(RunAfterWait.init))
+            case "runAfterOptions":
+                let ok = obj["ok"] as? Bool ?? false
+                return .runAfterOptions(project: obj["project"] as? String ?? "", action: obj["action"] as? String ?? "",
+                                        options: (obj["options"] as? [[String: Any]] ?? []).compactMap(RunAfterOption.init),
+                                        error: ok ? nil : (obj["error"] as? String ?? "The Mac couldn't say what it can wait for."))
+            case "runAfterArm":
+                let ok = obj["ok"] as? Bool ?? false
+                return .runAfterArm(project: obj["project"] as? String ?? "",
+                                    error: ok ? nil : (obj["error"] as? String ?? "That change didn't go through."))
             case "gitScanSecrets": return .gitScanSecrets(SecretScanReply(obj))
             case "gitBranchFiles": return .gitBranchFiles(BranchFilesReply(obj))
             case "gitBranchDiffs":

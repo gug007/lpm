@@ -55,7 +55,7 @@ export function PrMergeArmed({
           {error}
         </p>
       )}
-      <div className="mt-3 flex items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <button type="button" onClick={cancel} disabled={cancelling} className={BTN_SECONDARY_SM}>
           Cancel
         </button>

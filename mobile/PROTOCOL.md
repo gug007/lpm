@@ -154,6 +154,8 @@ requests that work through it (**Merge conflicts**); `"gitChecks"` — a branch'
 `gitChecks`' `pr`; `"gitMergeWhenReady"` — `gitMergePrWhenReady` and
 `gitMergePrCancel`, the Mac merging once checks pass, `bypass` on `gitMergePr`,
 `mergeWatch` and `merge.canBypass` on `gitChecks`, and `gitMergeWatch` frames;
+`"runAfter"` — `runAfterList`, `runAfterOptions`, `runAfterArm`, `runAfterCancel` and
+`runAfter` frames, an action waiting to run after something else (**Run after**);
 `"ciFixLoop"` — `ciFixLoop`, Keep fixing until green, and
 `fixLoop` / `fixLoopPrompt` on `gitChecks`; `"gitScanSecrets"` — `gitScanSecrets`, the commit sheet's look
 for secrets; `"gitBranchDiff"` — `gitBranchFiles` and `gitBranchDiffs`, the
@@ -1145,6 +1147,22 @@ Only when `features` has `"actionApp"`. An action whose `ActionInfo` carries `ap
 - Never send `runAction` for an action with `app`: there is no command to run. A Mac without `"actionApp"` never sends `app`.
 - Its page runs the project's actions with `lpm.run` as a popup's does (see [Action popups](#action-popups)), presenting the inputs sheet, the confirmation and a background run's output over the mini app.
 - A config's `app: true` (or `type: app` with no `app`) shows the popup's page: the Mac resolves that, and `actionApp` answers with the popup's page and data.
+
+### Run after
+
+Only when `features` has `"runAfter"`. An action can wait to run once something else happens, as its right-click menu's Run after › offers on the desktop: CI passing on the checked-out branch, an agent at work in one of the project's tabs finishing, or another of its actions running in the background ending. The Mac keeps the list and its main window watches for each event, then runs the action as a click would, with the input values given when it was armed; when the event can't happen any more (a check fails, the run fails or is stopped, the agent's tab closes or it stops on a problem, the checkout moves to another branch, checks still run after 6 hours) it doesn't run, and the desktop says why. One wait per action; a new one takes its place. Waits last as long as lpm runs.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "runAfterList" }` | `{ "t": "runAfter", "waits": [RunAfterWait] }`. Async (worker) |
+| `{ "t": "runAfterOptions", "project": "<name>", "action": "<action id>" }` | `{ "t": "runAfterOptions", "project": "<name>", "action": "<action id>", "ok": true, "options": [RunAfterOption] }` — what the action can wait for right now, CI first, then agents at work, then other actions running. Empty when there's nothing to wait for: say "Nothing is running to wait for". Async (worker): CI is asked of GitHub |
+| `{ "t": "runAfterArm", ...RunAfterWait }` | `{ "t": "runAfterArm", "project": "<name>", "ok": true }` / `{ …, "ok": false, "error": "…" }` — arms it: `project`, `action`, `actionLabel`, `inputValues`, and the option's `on`, `target`, `label`, `chip`, `now`. Ask the action's inputs first (its confirmation isn't asked: arming is the decision). Async (worker) |
+| `{ "t": "runAfterCancel", "project": "<name>", "action": "<action id>" }` | `{ "t": "runAfterCancel", "project": "<name>", "ok": true }` — ends the wait without running anything. Run Now is this, then `runAction` / `runActionBackground` with the wait's `inputValues`. Async (worker) |
+| *(server push)* | `{ "t": "runAfter", "waits": [RunAfterWait] }` — every wait the Mac holds, to every phone, whenever one is armed, changes how it stands (`now`) or ends, wherever it was armed |
+
+`RunAfterOption`: `{ on, target, label, chip, now, disabled?, action? }`. `on` is `"ciPassed"`, `"agentFinished"` or `"actionFinished"`; `target` is the branch, the agent's terminal id, or the background run's `runId`. `label` reads as the menu row ("CI passes on main", "Claude finishes in Fix the login", "deploy finishes"), `chip` as what the action's button wears while it waits ("after CI", "after Claude"), `now` as the row's trailing state ("4 running", "1 failed", "passed", "working", "needs you", "running"). `disabled` (CI that already passed on this commit) shows the row greyed. On an `actionFinished` option `action` names the action that runs: word the row and chip with that action's label (emoji, then the label up to its first " · ") in place of the name.
+
+`RunAfterWait`: a `RunAfterOption` without `disabled`, plus `{ project, action, actionLabel, inputValues, armedAt, state }`: `armedAt` in Unix milliseconds, `state` the Mac's own notes (ignore it). While an action has a wait, its button wears `chip`, a tap opens its menu rather than running it, and the menu starts with "Runs after <label>" over `now`, then Run Now, Wait for Something Else… and Don't Run.
 
 ### lpm skills
 

@@ -72,6 +72,12 @@ const LOCAL_ONLY_EXACT = new Set<string>([
   "send_later_reschedule",
   "send_later_send_now",
   "send_later_remove",
+  // So do the actions waiting to run after something: this Mac watches for it
+  // and runs the action, a paired machine's project's too.
+  "run_after_list",
+  "run_after_arm",
+  "run_after_update",
+  "run_after_take",
   "notify_unattended",
   // An app opens where the person is. These take a paired machine's path and
   // handle it here: Remote-SSH, or a read-only copy fetched over the peer.

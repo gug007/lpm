@@ -125,7 +125,8 @@ struct ProjectMenuHost: ViewModifier {
             .sheet(isPresented: $showingConfig) {
                 ProjectConfigView(project: project).environment(model)
             }
-            .projectActionsSheet(project: project, isPresented: $showActions, onRun: beginRun)
+            .projectActionsSheet(project: project, isPresented: $showActions, onRun: beginRun,
+                                 onRunWith: { dispatch($0, inputValues: $1, deferred: false) })
             .sheet(item: $appAction) { action in
                 ActionAppScreen(project: project.name, action: action, onSpawnedTerminal: onSpawnedTerminal)
                     .environment(model)

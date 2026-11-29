@@ -70,6 +70,9 @@ import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
+import cx.lpm.mobile.core.protocol.RunAfterArmReply
+import cx.lpm.mobile.core.protocol.RunAfterList
+import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
 import java.time.Instant
@@ -248,6 +251,12 @@ abstract class LpmClientCallbacks {
     // The Talk button: the plan the Mac made of a sentence, and whether it ran it.
     var onTalkPlan: ((reply: TalkPlanReply) -> Unit)? = null
     var onTalkRun: ((reply: TalkRunReply) -> Unit)? = null
+
+    // Run after: every wait the Mac holds (pushed), what an action can wait for, and
+    // whether arming one went through.
+    var onRunAfter: ((reply: RunAfterList) -> Unit)? = null
+    var onRunAfterOptions: ((reply: RunAfterOptionsReply) -> Unit)? = null
+    var onRunAfterArm: ((reply: RunAfterArmReply) -> Unit)? = null
 
     // The open pull request merged, and whether its branch went with it.
     var onGitMergePr: (

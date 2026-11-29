@@ -9,6 +9,9 @@ struct ActionInputsSheet: View {
     let action: Action
     /// Values to start with, ahead of the defaults (a page's `lpm.run`).
     var initial: [String: String] = [:]
+    /// Asked as the action is set to wait for this, so nothing waits on an
+    /// answer later; it has no confirmation, since setting it is the decision.
+    var runAfter: RunAfterOption? = nil
     let onSubmit: ([String: String]) -> Void
 
     @State private var values: [String: String] = [:]
@@ -23,6 +26,21 @@ struct ActionInputsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let runAfter {
+                    Section {
+                        HStack(spacing: 8) {
+                            Image(systemName: "clock")
+                                .foregroundStyle(RunAfterChip.amber)
+                            Text("Runs once, after \(runAfter.label)")
+                            Spacer(minLength: 8)
+                            if !runAfter.now.isEmpty {
+                                Text(runAfter.now).foregroundStyle(.secondary)
+                            }
+                        }
+                        .font(.footnote)
+                        .listRowBackground(RunAfterChip.wash)
+                    }
+                }
                 ForEach(action.inputs) { input in
                     Section {
                         if input.isSelect {
@@ -58,7 +76,7 @@ struct ActionInputsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(action.confirm ? "Next" : "Run") { submit() }.disabled(!canSubmit)
+                    Button(submitLabel) { submit() }.disabled(!canSubmit)
                 }
             }
         }
@@ -75,6 +93,11 @@ struct ActionInputsSheet: View {
                 }
             }
         }
+    }
+
+    private var submitLabel: String {
+        if let runAfter { return "Run \(runAfter.chip)" }
+        return action.confirm ? "Next" : "Run"
     }
 
     private func binding(for input: ActionInput) -> Binding<String> {

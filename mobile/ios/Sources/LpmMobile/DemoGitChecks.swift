@@ -105,7 +105,7 @@ extension DemoServer {
         return loop
     }
 
-    private func demoChecksReply(_ project: String) -> [String: Any] {
+    func demoChecksReply(_ project: String) -> [String: Any] {
         var reply: [String: Any] = ["t": "gitChecks", "project": project, "ok": true,
                                     "branch": world.git[project]?.branch ?? "", "pr": NSNull(), "commit": NSNull()]
         switch project {

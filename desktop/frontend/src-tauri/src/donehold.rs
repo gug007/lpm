@@ -372,6 +372,15 @@ pub fn idle(project: &str, key: &str) -> bool {
         .is_some_and(|p| !p.why.drawing)
 }
 
+/// Whether the Done held for `key` waits on a background shell.
+pub fn waits_on_shell(project: &str, key: &str) -> bool {
+    pending()
+        .lock()
+        .unwrap()
+        .get(&id(project, key))
+        .is_some_and(|p| p.why.waits)
+}
+
 /// The user interrupted the session: whatever its held Done was waiting for
 /// was cut short, and nothing finished.
 pub fn cancel(project: &str, key: &str) {

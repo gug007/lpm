@@ -37,6 +37,7 @@ import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionEnvironment
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.runafter.RunAfterStore
 import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
@@ -127,7 +128,8 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::ProjectFilesStore),
             SessionStore.Factory { PushStore(it, registrar, answers) },
             SessionStore.Factory(::WaitingHeadsUp),
-            SessionStore.Factory(::TalkStore)
+            SessionStore.Factory(::TalkStore),
+            SessionStore.Factory(::RunAfterStore)
         )
     )
     val session = MacSession(env, visitHost = null)

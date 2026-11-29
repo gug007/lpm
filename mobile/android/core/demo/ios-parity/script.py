@@ -786,7 +786,31 @@ at(97500, 'talkRun', reqId='tr14', plan={'kind': 'agent', 'project': 'blog', 'wh
 at(99500, 'terminals', project='storefront')
 at(95500, 'terminals', project='storefront'); at(95500, 'git', project='talk')
 at(95500, 'talkPlan', reqId='tp8', text='look at talk-2 here')
-steps.append({'at': 100000})
+# Run after: what an action can wait for (CI, agents at work, other actions running),
+# one wait per action (a new one taking its place), refusals, and ending one
+at(100000, 'runAfterList')
+at(100000, 'runActionBackground', project='api-gateway', action='release', inputValues={}, runId='run-ra')
+at(100100, 'runAfterOptions', project='storefront', action='lint')
+at(100100, 'runAfterOptions', project='api-gateway', action='test')
+at(100100, 'runAfterOptions', project='api-gateway', action='release')
+at(100100, 'runAfterOptions', project='blog', action='new-post')
+at(100100, 'runAfterOptions', project='nope', action='x')
+at(100600, 'runAfterArm', project='storefront', action='lint', actionLabel='Lint', on='ciPassed',
+   target='feat/checkout-redesign', label='CI passes on feat/checkout-redesign', chip='after CI',
+   now='1 failed', inputValues={})
+at(100600, 'runAfterArm', project='api-gateway', action='test', actionLabel='Test', on='actionFinished',
+   target='run-ra', label='🚀 Release finishes', chip='after 🚀 Release', now='running',
+   inputValues={'env': 'staging'}, armedAt=1792089000000)
+at(100700, 'runAfterArm', project='storefront', action='lint', actionLabel='Lint', on='agentFinished',
+   target='demo-storefront-1', label='Claude finishes', chip='after Claude', now='working', inputValues={})
+at(100700, 'runAfterArm', project='blog', action='new-post', on='tagPushed', target='main')
+at(100700, 'runAfterArm', project='blog', action='', on='ciPassed', target='main')
+at(100700, 'runAfterArm', project='blog', action='new-post', on='ciPassed')
+at(101000, 'runAfterList')
+at(101200, 'runAfterCancel', project='storefront', action='lint')
+at(101200, 'runAfterCancel', project='storefront', action='nope')
+at(101500, 'runAfterList')
+steps.append({'at': 102000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:
     print(json.dumps(s))

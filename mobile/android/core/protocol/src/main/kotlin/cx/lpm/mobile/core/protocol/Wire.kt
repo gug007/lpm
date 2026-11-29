@@ -28,7 +28,8 @@ object Wire :
     WireCommands,
     WireGitExtras,
     WireConversation,
-    WireTalk {
+    WireTalk,
+    WireRunAfter {
     fun json(obj: JsonObject): String = obj.toString()
 
     /**

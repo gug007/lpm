@@ -46,7 +46,7 @@ export function BranchPrLink({ pr, branch, projectName, projectPath }: BranchPrL
         </span>
       </button>
       {open && isOpen && buttonRef.current && (
-        <ContextMenuShell anchor={buttonRef.current} align="end" side="top" minWidth={300} onClose={() => setOpen(false)}>
+        <ContextMenuShell anchor={buttonRef.current} align="end" side="top" minWidth={380} onClose={() => setOpen(false)}>
           <PrMergeCard
             pr={pr}
             branch={branch}

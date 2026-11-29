@@ -1,5 +1,7 @@
 package cx.lpm.mobile.feature.actions.run
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +26,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -43,15 +47,19 @@ import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.ActionInput
+import cx.lpm.mobile.core.model.RunAfterOption
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import cx.lpm.mobile.feature.actions.R as ActionsR
+import cx.lpm.mobile.feature.actions.button.RunAfterAmber
 import cx.lpm.mobile.feature.actions.editor.PlainKeyboard
 
 /**
  * Collects an action's declared inputs before it runs (iOS `ActionInputsSheet`, the
  * desktop's inputs modal). Values go to the Mac as typed; it fills them into the
  * command's `{{key}}` tokens. An action that also asks for confirmation reads "Next".
- * [initial] values start ahead of the defaults (a page's `lpm.run`).
+ * [initial] values start ahead of the defaults (a page's `lpm.run`). Asked as the
+ * action is set to wait for [runAfter], so nothing waits on an answer later, it says
+ * so and has no confirmation, since setting it is the decision.
  */
 @Composable
 fun ActionInputsSheet(
@@ -59,7 +67,8 @@ fun ActionInputsSheet(
     onSubmit: (Map<String, String>) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    initial: Map<String, String> = emptyMap()
+    initial: Map<String, String> = emptyMap(),
+    runAfter: RunAfterOption? = null
 ) {
     val sheet = rememberModalSheetState()
     var values by rememberSaveable { mutableStateOf(initialValues(action) + initial) }
@@ -88,13 +97,11 @@ fun ActionInputsSheet(
                 },
                 trailing = {
                     GlassCapsuleButton(
-                        text = stringResource(
-                            if (action.confirm) {
-                                ActionsR.string.actions_next
-                            } else {
-                                ActionsR.string.actions_run
-                            }
-                        ),
+                        text = when {
+                            runAfter != null -> stringResource(ActionsR.string.run_after_submit, runAfter.chip)
+                            action.confirm -> stringResource(ActionsR.string.actions_next)
+                            else -> stringResource(ActionsR.string.actions_run)
+                        },
                         onClick = {
                             val out = action.inputs.associate {
                                 it.key to
@@ -114,6 +121,7 @@ fun ActionInputsSheet(
                     .verticalScroll(rememberScrollState())
                     .padding(top = FirstHeaderTopPadding)
             ) {
+                if (runAfter != null) RunAfterNote(runAfter)
                 action.inputs.forEach { input ->
                     InputSection(input, values[input.key] ?: input.defaultValue) {
                         values = values + (input.key to it)
@@ -136,6 +144,40 @@ internal fun initialValues(action: Action): Map<String, String> = action.inputs.
         it.options.firstOrNull()?.value.orEmpty()
     } else {
         it.defaultValue
+    }
+}
+
+/** "Runs once, after CI passes on main" over the questions, in the waiting amber. */
+@Composable
+private fun RunAfterNote(option: RunAfterOption) {
+    val colors = LpmTheme.colors
+    Column(Modifier.padding(horizontal = ListDefaults.Margin)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(ListDefaults.CardShape)
+                .background(RunAfterAmber.wash())
+                .padding(horizontal = ListDefaults.RowPadding, vertical = ListDefaults.RowVerticalPadding),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_schedule),
+                contentDescription = null,
+                tint = RunAfterAmber.text(),
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                stringResource(ActionsR.string.run_after_runs_once, option.label),
+                style = LpmTheme.typography.footnote,
+                color = colors.label,
+                modifier = Modifier.weight(1f)
+            )
+            if (option.now.isNotEmpty()) {
+                Text(option.now, style = LpmTheme.typography.footnote, color = colors.secondaryLabel)
+            }
+        }
+        Spacer(Modifier.height(25.6.dp))
     }
 }
 

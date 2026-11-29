@@ -437,6 +437,8 @@ final class AppModel {
     var conversations = ConversationStore()
     // The action popup on screen (`model.actionPopups`), same split.
     var actionPopups = ActionPopupStore()
+    // Actions waiting to run after something else (`model.runAfter`), same split.
+    var runAfter = RunAfterStore()
     // The other machines saved here, while the list shows them all.
     let machineFeeds = PairedMachineFeeds()
 
@@ -532,6 +534,7 @@ final class AppModel {
         headsUp.model = self
         conversations.model = self
         actionPopups.model = self
+        runAfter.model = self
         pushRegistrar.onIdentity = { [weak self] localId, serverId, serverName, platform in
             self?.learnIdentity(of: localId, serverId: serverId, serverName: serverName,
                                 platform: platform)
@@ -1511,6 +1514,8 @@ final class AppModel {
         conversations.model = self
         actionPopups = ActionPopupStore()
         actionPopups.model = self
+        runAfter = RunAfterStore()
+        runAfter.model = self
         fileFetches.cancelAll()
         answerRequests.failAll()
         pendingAgentPrompt = [:]
@@ -2556,6 +2561,7 @@ final class AppModel {
         agentDialogs.handleConnectionReset()
         headsUp.handleConnectionReset()
         conversations.handleConnectionReset()
+        runAfter.handleConnectionReset()
         answerRequests.failAll()
         historyPending = []
         historyLoadingMore = false
@@ -2778,6 +2784,7 @@ final class AppModel {
         wireGitDiscardFiles(c)
         wireGitConflicts(c)
         wireActionPopups(c)
+        wireRunAfter(c)
     }
 
     private func wireConnection(_ c: LpmClient) {
@@ -2832,6 +2839,7 @@ final class AppModel {
                 self.power.noteReady(features: c.hostFeatures)
                 self.generate.noteReady(features: c.hostFeatures)
                 self.talk.noteReady(features: c.hostFeatures)
+                self.runAfter.noteReady(features: c.hostFeatures)
                 // Demo Mode has no APNs identity and no relay — skip push registration.
                 if !self.demoMode && !self.isVisit {
                     self.requestPushRegistration()

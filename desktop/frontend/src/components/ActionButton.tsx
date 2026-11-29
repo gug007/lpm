@@ -23,7 +23,7 @@ export function ActionButton({
   color,
   runKey,
 }: {
-  onClick: () => void;
+  onClick: (e: MouseEvent) => void;
   onContextMenu?: (e: MouseEvent) => void;
   onMouseEnter?: () => void;
   disabled: boolean;

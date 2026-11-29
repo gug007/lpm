@@ -87,12 +87,17 @@ internal class DemoWorld(val clock: Clock) {
         val startedRef: Double,
         val duration: Double,
         val lines: List<BgRunLine>,
-        var cancelledAt: Double? = null
+        var cancelledAt: Double? = null,
+        // The action it runs, by name.
+        val action: String = ""
     )
 
     // In-flight and recently finished background action runs (reaped after ~5 min,
     // mirroring the desktop registry's retention).
     val backgroundRuns = mutableListOf<BgRun>()
+
+    // Actions waiting to run after something, as the Mac holds them (run_after.rs).
+    val runAfterWaits = mutableListOf<Dict>()
 
     // Limit reminders set from the Usage screen.
     val limitReminders = mutableListOf<Dict>()

@@ -1,0 +1,55 @@
+# Run after: a long press on an action offers to run it once something else
+# happens. storefront's pull request has a failing check, so Lint can wait for CI
+# to pass on its branch; waiting, the button wears "after CI" and its menu says
+# what it waits for, with Run Now, Wait for Something Else… and Don't Run.
+appId: cx.lpm.mobile
+name: 200-run-after
+tags: [demo, actions, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "Actions"
+- extendedWaitUntil:
+    visible: "Lint"
+    timeout: 5000
+- longPressOn: "Lint"
+- extendedWaitUntil:
+    visible: "Run After…"
+    timeout: 5000
+- assertVisible: "Edit Action…"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-long-press
+- tapOn: "Run After…"
+- extendedWaitUntil:
+    visible: "CI passes on feat/checkout-redesign.*"
+    timeout: 10000
+- assertVisible: "1 failed"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-options
+- tapOn: "CI passes on feat/checkout-redesign.*"
+- extendedWaitUntil:
+    visible: ".*after CI.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-waiting
+- longPressOn: "Lint.*"
+- extendedWaitUntil:
+    visible: "Runs after CI passes on feat/checkout-redesign.*1 failed"
+    timeout: 5000
+- assertVisible: "Run Now"
+- assertVisible: "Wait for Something Else…"
+- assertVisible: "Don't Run"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-waiting-menu
+- tapOn: "Don't Run"
+- extendedWaitUntil:
+    notVisible: ".*after CI.*"
+    timeout: 5000
+- assertVisible: "Lint"

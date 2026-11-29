@@ -80,11 +80,15 @@ struct DemoWorld {
         var duration: Double
         var lines: [BgRunLine]
         var cancelledAt: Double? = nil
+        // The action it runs, by name.
+        var action = ""
     }
 
     // In-flight + recently finished background action runs (reaped after ~5 min,
     // mirroring the desktop registry's retention).
     var backgroundRuns: [BgRun] = []
+    // Actions waiting to run after something, as the Mac holds them (run_after.rs).
+    var runAfterWaits: [[String: Any]] = []
     var limitReminders: [[String: Any]] = []
     // Keep awake: the demo Mac starts kept awake while its agents work.
     var keepAwakeMode = "agents"

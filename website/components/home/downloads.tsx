@@ -9,6 +9,7 @@ import {
   Package,
   Server,
   Smartphone,
+  Star,
 } from "lucide-react";
 import { trackGithubVisit } from "@/lib/analytics";
 import { PHONE_APP_LABEL } from "@/lib/app-facts";
@@ -18,7 +19,12 @@ import {
   type DownloadEntry,
   type ReleaseSummary,
 } from "@/lib/downloads";
-import { LINUX_HOST_PATH, MOBILE_PATH, RELEASES_URL } from "@/lib/links";
+import {
+  LINUX_HOST_PATH,
+  MOBILE_PATH,
+  RELEASES_URL,
+  REPO_URL,
+} from "@/lib/links";
 import {
   detectedOs,
   isDownloadPlatform,
@@ -178,6 +184,21 @@ export function Downloads({
           >
             View all downloads
             <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+          </a>
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noopener"
+            onClick={() =>
+              trackGithubVisit({ source: "downloads-star", href: REPO_URL })
+            }
+            className="group inline-flex min-h-11 items-center gap-1.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+          >
+            <Star
+              className="w-3.5 h-3.5 transition-colors group-hover:fill-amber-400 group-hover:text-amber-400"
+              aria-hidden
+            />
+            Star on GitHub
           </a>
           <Link
             href={LINUX_HOST_PATH}

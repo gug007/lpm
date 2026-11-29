@@ -140,7 +140,7 @@ private fun DemoServer.demoFixLoop(project: String): Dict? {
     )
 }
 
-private fun DemoServer.demoChecksReply(project: String): Dict {
+internal fun DemoServer.demoChecksReply(project: String): Dict {
     val reply = mutableMapOf<String, Any?>(
         "t" to "gitChecks",
         "project" to project,

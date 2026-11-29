@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { Modal } from "../ui/Modal";
 import type { ActionInfo } from "../../types";
 
@@ -7,6 +7,9 @@ interface ActionInputsModalProps {
   action: ActionInfo;
   // Values to start with, ahead of the last ones picked (a page's `lpm.run`).
   initial?: Record<string, string> | null;
+  // A line under the title about when it runs, and the button's word for it.
+  note?: ReactNode;
+  submitLabel?: string;
   onCancel: () => void;
   onSubmit: (values: Record<string, string>) => void;
 }
@@ -17,7 +20,15 @@ function persistKey(projectName: string, actionName: string, inputKey: string) {
   return `lpm:input-last:${projectName}:${actionName}:${inputKey}`;
 }
 
-export function ActionInputsModal({ projectName, action, initial, onCancel, onSubmit }: ActionInputsModalProps) {
+export function ActionInputsModal({
+  projectName,
+  action,
+  initial,
+  note,
+  submitLabel = "Run",
+  onCancel,
+  onSubmit,
+}: ActionInputsModalProps) {
   const inputs = action.inputs ?? [];
   const [values, setValues] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
@@ -64,6 +75,7 @@ export function ActionInputsModal({ projectName, action, initial, onCancel, onSu
       <form onSubmit={handleSubmit}>
         <div className="px-5 pt-5 pb-1">
           <h3 className="text-base font-semibold text-[var(--text-primary)]">{action.label}</h3>
+          {note}
         </div>
         <div className="flex flex-col gap-4 px-5 py-4">
           {inputs.map((inp, i) => (
@@ -127,7 +139,7 @@ export function ActionInputsModal({ projectName, action, initial, onCancel, onSu
             disabled={!canSubmit}
             className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-sm font-medium text-[var(--bg-primary)] transition-all hover:opacity-90 disabled:opacity-40"
           >
-            Run
+            {submitLabel}
           </button>
         </div>
       </form>

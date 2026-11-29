@@ -158,7 +158,9 @@ export type GithubLinkSource =
   | "vs-cta"
   | "download-releases"
   | "downloads-releases"
-  | "download-star";
+  | "downloads-star"
+  | "download-star"
+  | "hero-license";
 
 type TrackGithubVisitParams = {
   source: GithubLinkSource;

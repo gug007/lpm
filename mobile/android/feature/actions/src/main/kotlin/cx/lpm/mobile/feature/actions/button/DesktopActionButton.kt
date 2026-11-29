@@ -28,15 +28,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
+import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.ContextMenuSubmenu
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Action
+import cx.lpm.mobile.core.model.RunAfterWait
 import cx.lpm.mobile.feature.actions.R as ActionsR
 
 /**
- * What an action button does: run, offer "Show Popup" and "Edit Action…", and remember
- * a group's last child.
+ * What an action button does: run, offer "Run After…", "Show Popup" and "Edit Action…",
+ * and remember a group's last child.
  */
 @Immutable
 class ActionCallbacks(
@@ -47,7 +49,22 @@ class ActionCallbacks(
     val popup: ((Action) -> Unit)? = null,
     /** The child a `last-used` group ran last on this phone. */
     val lastUsed: (group: String) -> String? = { null },
-    val remember: (group: String, child: String) -> Unit = { _, _ -> }
+    val remember: (group: String, child: String) -> Unit = { _, _ -> },
+    /** Long-press offers "Run After…" when set: the Mac holds waits. */
+    val runAfter: RunAfterCallbacks? = null
+)
+
+/** An action that can wait to run after something else, and what its menu does about it. */
+@Immutable
+class RunAfterCallbacks(
+    val canWait: (Action) -> Boolean,
+    /** What the action waits for now, if it waits. */
+    val wait: (Action) -> RunAfterWait?,
+    /** Run After… and Wait for Something Else…: what it can wait for. */
+    val pick: (Action) -> Unit,
+    /** Run it now with the answers it was given, asking nothing. */
+    val runNow: (Action, RunAfterWait) -> Unit,
+    val dontRun: (Action) -> Unit
 )
 
 /**
@@ -68,7 +85,9 @@ internal fun DesktopActionButton(
     var longPressMenu by remember { mutableStateOf(false) }
     val edit = callbacks.edit
     val popup = callbacks.popup?.takeIf { action.popup != null }
-    val longPress: (() -> Unit)? = if (edit != null || popup != null) {
+    val runAfter = callbacks.runAfter?.takeIf { it.canWait(action) }
+    val wait = runAfter?.wait(action)
+    val longPress: (() -> Unit)? = if (edit != null || popup != null || runAfter != null) {
         { longPressMenu = true }
     } else {
         null
@@ -80,6 +99,11 @@ internal fun DesktopActionButton(
     Box(modifier) {
         val primary = action.primaryChild(callbacks.lastUsed(action.name))
         when {
+            // Waiting, a tap opens its menu, which says what it waits for, rather
+            // than running it a second time.
+            action.isRunnable && wait != null ->
+                PlainButton(action, compact, fill, { longPressMenu = true }, longPress, wait.chip)
+
             action.isRunnable -> PlainButton(action, compact, fill, {
                 callbacks.run(action)
             }, longPress)
@@ -92,6 +116,16 @@ internal fun DesktopActionButton(
         }
         if (longPress != null) {
             ContextMenu(expanded = longPressMenu, onDismissRequest = { longPressMenu = false }) {
+                if (runAfter != null) {
+                    RunAfterMenuItems(
+                        action = action,
+                        wait = wait,
+                        onPick = { runAfter.pick(action) },
+                        onRunNow = { runAfter.runNow(action, it) },
+                        onDontRun = { runAfter.dontRun(action) }
+                    )
+                    if (popup != null || edit != null) ContextMenuDivider()
+                }
                 if (popup != null) {
                     ContextMenuItem(
                         title = stringResource(ActionsR.string.actions_show_popup),
@@ -118,7 +152,8 @@ private fun PlainButton(
     compact: Boolean,
     fill: Boolean,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)?
+    onLongClick: (() -> Unit)?,
+    chip: String? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -138,6 +173,7 @@ private fun PlainButton(
         horizontalPadding = 14.dp
     ) { style ->
         FaceLabel(action, style)
+        if (chip != null) RunAfterChip(chip, Modifier.padding(start = 6.dp))
     }
 }
 

@@ -210,6 +210,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_ci::MERGE_FEATURE,
     crate::remote_ci::FIX_LOOP_FEATURE,
     crate::remote_ci::MERGE_WATCH_FEATURE,
+    crate::remote_run_after::FEATURE,
     crate::remote_popup::FEATURE,
     crate::remote_popup::APP_FEATURE,
     review::SECRETS_FEATURE,
@@ -4834,6 +4835,9 @@ fn handle_msg(
         "ciFixLoop" => crate::remote_ci::handle_fix_loop(app, out, &v),
         "gitMergePrWhenReady" | "gitMergePrCancel" => {
             crate::remote_ci::handle_merge_watch(app, out, t, &v)
+        }
+        "runAfterList" | "runAfterOptions" | "runAfterArm" | "runAfterCancel" => {
+            crate::remote_run_after::handle(app, out, t, &v)
         }
         "actionPopup" => crate::remote_popup::handle(out, &v, crate::config::popup::View::Popup),
         "actionApp" => crate::remote_popup::handle(out, &v, crate::config::popup::View::App),

@@ -60,7 +60,7 @@ const SILENCE_MS: i64 = 30_000;
 const TOOL_SILENCE_MS: i64 = 600_000;
 /// While any background agent or teammate works, Claude redraws its footer
 /// every second: a pane silent this long has none left, whatever their stops
-/// said — Ctrl+C at the prompt stops them all without one. (Codex's sub-agents
+/// said — Ctrl+C at the prompt can stop them all without one. (Codex's sub-agents
 /// work without drawing anything.)
 const CHILDREN_SILENCE_MS: i64 = 120_000;
 const SWEEP_EVERY: Duration = Duration::from_secs(5);
@@ -70,8 +70,9 @@ enum Key {
     /// Stops a working agent: Esc and Ctrl+C, raw or in the kitty keyboard
     /// encoding Claude Code switches the terminal to.
     Interrupt,
-    /// Ctrl+C, which at Claude's idle prompt also stops every background agent
-    /// — without a SubagentStop.
+    /// Ctrl+C, which at Claude's idle prompt also stops every background agent,
+    /// not always with a SubagentStop — unless Claude holds a selection, which
+    /// it copies instead. The pane tells the two apart (`settle`).
     CtrlC,
     /// Picks an answer in a dialog: Enter or an option number.
     Answer,
@@ -112,7 +113,7 @@ fn concerns(key: Key, entry: &StatusEntry) -> bool {
 
 /// Whether `key` leaves `entry` alone because its session is idle at the prompt
 /// while its finish is held for background work: Esc interrupts nothing there.
-/// Ctrl+C does — it stops the background agents.
+/// Ctrl+C can — it stops the background agents, when it doesn't copy.
 fn idle_key(key: Key, project: &str, entry: &StatusEntry) -> bool {
     key == Key::Interrupt && entry.value == crate::status::STATUS_RUNNING && crate::donehold::idle(project, &entry.key)
 }
@@ -122,6 +123,7 @@ struct Watch {
     since: i64,
     seen: Vec<StatusEntry>,
     click: bool,
+    ctrl_c: bool,
 }
 
 fn watches() -> &'static Mutex<HashMap<String, Watch>> {
@@ -160,11 +162,6 @@ pub fn on_input(app: &AppHandle, sess: &PtySession, input: &[u8]) {
         .into_iter()
         .filter(|e| concerns(key, e) && !idle_key(key, &project, e))
         .collect();
-    if key == Key::CtrlC {
-        for e in seen.iter().filter(|e| crate::donehold::idle(&project, &e.key)) {
-            crate::agentchildren::forget(&project, &e.key);
-        }
-    }
     if seen.is_empty() {
         return;
     }
@@ -173,6 +170,7 @@ pub fn on_input(app: &AppHandle, sess: &PtySession, input: &[u8]) {
         since: now,
         seen,
         click: key == Key::Click,
+        ctrl_c: key == Key::CtrlC,
     };
     let fresh = watches()
         .lock()
@@ -276,6 +274,16 @@ fn follow(app: &AppHandle, pane: &str) {
     }
 }
 
+/// Whether a Ctrl+C that left the pane quiet ended nothing but the background
+/// agents `entry`'s finish was held for: that finish then goes out by itself
+/// (donehold.rs), where one that waits on a shell too is cut short with it.
+fn stops_agents(ctrl_c: bool, project: &str, entry: &StatusEntry) -> bool {
+    ctrl_c
+        && entry.value == STATUS_RUNNING
+        && crate::donehold::idle(project, &entry.key)
+        && !crate::donehold::waits_on_shell(project, &entry.key)
+}
+
 fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
     let store = app.state::<Arc<StatusStore>>();
     let project = &watch.project;
@@ -291,7 +299,16 @@ fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
             continue;
         }
         changed |= match outcome {
+            // Ctrl+C at the idle prompt stopped the background agents: their
+            // footer went quiet. One still drawing means the key only copied.
+            Outcome::Ended if stops_agents(watch.ctrl_c, project, seen) => {
+                crate::agentchildren::forget(project, &seen.key);
+                false
+            }
             Outcome::Ended => {
+                if watch.ctrl_c && crate::donehold::idle(project, &seen.key) {
+                    crate::agentchildren::forget(project, &seen.key);
+                }
                 let cleared = store.clear_if_unchanged(project, &seen.key, seen);
                 // An interrupted turn: whatever its held finish waited on was
                 // cut short. A dismissed question leaves the finish to come.
@@ -489,6 +506,22 @@ mod tests {
         let now = since + WINDOW_MS;
         let footer = every(since + 970, 1_000, now);
         assert!(matches!(outcome(since, *footer.last().unwrap(), &footer, false, now), Some(Outcome::Resumed)));
+    }
+
+    // Text selected in Claude and copied with ⌘C, which reaches it as Ctrl+C:
+    // the background agent worked on, its footer drawing as timed here, and
+    // the tab read finished.
+    #[test]
+    fn a_ctrl_c_that_only_copied_leaves_the_footer_drawing() {
+        let since = 1_000;
+        let footer = [100, 300, 1_200, 1_300, 2_200, 2_300, 3_200, 3_300, 4_100].map(|at| since + at);
+        for now in (since..=since + WINDOW_MS).step_by(50) {
+            let drew = footer.iter().copied().filter(|at| *at <= now).max().unwrap_or(since);
+            assert!(!matches!(outcome(since, drew, &footer, false, now), Some(Outcome::Ended)), "at {now}");
+        }
+        assert!(matches!(outcome(since, since + 4_100, &footer, false, since + 4_100), Some(Outcome::Resumed)));
+        // One that stopped the agent: the footer redrawn without it, then nothing.
+        assert!(matches!(outcome(since, since + 800, &[], false, since + 800 + QUIET_MS), Some(Outcome::Ended)));
     }
 
     #[test]

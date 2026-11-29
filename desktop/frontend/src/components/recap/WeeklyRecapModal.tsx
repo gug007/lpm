@@ -7,6 +7,7 @@ import { SegmentedControl } from "../ui/SegmentedControl";
 import { RecapCardSkeleton } from "./RecapCardSkeleton";
 import { RecapRowPicks } from "./RecapRowPicks";
 import { RecapShareBar } from "./RecapShareBar";
+import { RecapStarLink } from "./RecapStarLink";
 import { RecapThemePicks } from "./RecapThemePicks";
 import { useRecapLook } from "./useRecapLook";
 import { useWeeklyRecap } from "./useWeeklyRecap";
@@ -149,14 +150,17 @@ export function WeeklyRecapModal() {
             <p>Names no projects, and nothing is uploaded: you add the card to the post yourself.</p>
             {recap?.missing && recap.missing.length > 0 && <p>{missingNote(recap.missing, period)}</p>}
           </div>
-          <button
-            type="button"
-            onClick={openStats}
-            className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            Open Stats
-            <ArrowRight size={12} />
-          </button>
+          <div className="flex shrink-0 items-center gap-4">
+            {view && !view.empty && <RecapStarLink />}
+            <button
+              type="button"
+              onClick={openStats}
+              className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              Open Stats
+              <ArrowRight size={12} />
+            </button>
+          </div>
         </div>
       </div>
     </Modal>

@@ -325,6 +325,7 @@ mod pr_watch_text;
 mod pull_request;
 mod pull_request_merge;
 mod pr_merge_watch;
+mod run_after;
 mod pull_request_review;
 mod githost;
 mod branch_links;
@@ -340,6 +341,7 @@ mod releasesite;
 mod remote;
 mod remotepresence;
 mod remote_ci;
+mod remote_run_after;
 mod remote_popup;
 mod remote_claude;
 mod remote_git_auto;
@@ -564,6 +566,9 @@ use pr_merge_watch::{
     cancel_pull_request_merge, merge_pull_request_when_ready, pull_request_merge_watch,
 };
 use ci_fix_loop::{cancel_ci_fix_loop, ci_fix_loop_state, start_ci_fix_loop};
+use run_after::{
+    background_action_runs, run_after_arm, run_after_list, run_after_take, run_after_update,
+};
 use gitfollow::{follow_list, follow_pause, follow_resume, follow_stop};
 use gitautopull::{git_auto_pull, git_auto_pull_last, git_auto_pull_undo, set_auto_pull};
 use gitlines::{git_diff_stat, git_file_line_counts};

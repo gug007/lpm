@@ -5,8 +5,10 @@ extension View {
     /// button: a sheet presented from inside the bar takes the bar's color scheme,
     /// which the terminal screen forces dark.
     func projectActionsSheet(project: Project, isPresented: Binding<Bool>,
-                             onRun: @escaping (Action) -> Void) -> some View {
-        modifier(ProjectActionsSheetHost(project: project, isPresented: isPresented, onRun: onRun))
+                             onRun: @escaping (Action) -> Void,
+                             onRunWith: @escaping (Action, [String: String]) -> Void) -> some View {
+        modifier(ProjectActionsSheetHost(project: project, isPresented: isPresented, onRun: onRun,
+                                         onRunWith: onRunWith))
     }
 }
 
@@ -16,15 +18,22 @@ private struct ProjectActionsSheetHost: ViewModifier {
     let project: Project
     @Binding var isPresented: Bool
     let onRun: (Action) -> Void
+    let onRunWith: (Action, [String: String]) -> Void
     @Environment(AppModel.self) private var model
     @State private var picked: Action?
+    @State private var pickedValues: [String: String]?
 
     func body(content: Content) -> some View {
         content.sheet(isPresented: $isPresented, onDismiss: runPicked) {
-            ProjectActionsSheet(project: project) { action in
+            ProjectActionsSheet(project: project, onPick: { action in
                 picked = action
+                pickedValues = nil
                 isPresented = false
-            }
+            }, onPickWith: { action, values in
+                picked = action
+                pickedValues = values
+                isPresented = false
+            })
             .environment(model)
         }
     }
@@ -32,6 +41,11 @@ private struct ProjectActionsSheetHost: ViewModifier {
     private func runPicked() {
         guard let action = picked else { return }
         picked = nil
-        onRun(action)
+        if let values = pickedValues {
+            pickedValues = nil
+            onRunWith(action, values)
+        } else {
+            onRun(action)
+        }
     }
 }

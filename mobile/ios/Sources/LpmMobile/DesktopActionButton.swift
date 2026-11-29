@@ -13,31 +13,30 @@ struct DesktopActionButton: View {
     var fill = false
     /// Long-press offers Edit Action… when set.
     var onEdit: ((Action) -> Void)? = nil
+    /// Runs it with these answers, asking nothing: Run Now on a waiting action.
+    var onRunWith: ((Action, [String: String]) -> Void)? = nil
     let onRun: (Action) -> Void
 
     @Environment(AppModel.self) private var model
     @State private var showsPopup = false
+    @State private var showsRunAfter = false
 
     private var memory: ActionPrimaryMemory { .shared }
 
     /// Long-press offers Show Popup for an action with a popup, on a Mac that makes them.
     private var hasPopup: Bool { action.popup != nil && model.actionPopups.available }
+    private var canWait: Bool { model.runAfter.canWait(action) }
+    private var wait: RunAfterWait? { canWait ? model.runAfter.wait(project: project, action: action.name) : nil }
+    private var waitError: Binding<Bool> {
+        let key = RunAfterWait.key(project, action.name)
+        return Binding(get: { model.runAfter.errors[key] != nil },
+                       set: { if !$0 { model.runAfter.errors[key] = nil } })
+    }
 
     var body: some View {
         Group {
-            if onEdit != nil || hasPopup {
-                button.contextMenu {
-                    if hasPopup {
-                        Button { showsPopup = true } label: {
-                            Label("Show Popup", systemImage: "chart.bar.xaxis")
-                        }
-                    }
-                    if let onEdit {
-                        Button { onEdit(action) } label: {
-                            Label("Edit Action…", systemImage: "pencil")
-                        }
-                    }
-                }
+            if onEdit != nil || hasPopup || canWait {
+                button.contextMenu { menuItems }
             } else {
                 button
             }
@@ -45,11 +44,56 @@ struct DesktopActionButton: View {
         .sheet(isPresented: $showsPopup) {
             ActionPopupSheet(project: project, action: action).environment(model)
         }
+        .sheet(isPresented: $showsRunAfter) {
+            RunAfterSheet(project: project, action: action, current: wait).environment(model)
+        }
+        .alert("Couldn't set it to wait", isPresented: waitError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.runAfter.errors[RunAfterWait.key(project, action.name)] ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private var menuItems: some View {
+        if canWait {
+            RunAfterMenuItems(action: action, wait: wait, onPick: { showsRunAfter = true }, onRunNow: runNow,
+                              onDontRun: { model.runAfter.cancel(project: project, action: action.name) })
+        }
+        if hasPopup {
+            Button { showsPopup = true } label: {
+                Label("Show Popup", systemImage: "chart.bar.xaxis")
+            }
+        }
+        if let onEdit {
+            Button { onEdit(action) } label: {
+                Label("Edit Action…", systemImage: "pencil")
+            }
+        }
+    }
+
+    private func runNow(_ wait: RunAfterWait) {
+        model.runAfter.cancel(project: project, action: action.name)
+        if let onRunWith { onRunWith(action, wait.inputValues) } else { onRun(action) }
     }
 
     @ViewBuilder
     private var button: some View {
-        if action.isRunnable {
+        if action.isRunnable, let wait {
+            Menu {
+                menuItems
+            } label: {
+                HStack(spacing: 6) {
+                    face(action).lineLimit(1)
+                    RunAfterChip(chip: wait.chip)
+                }
+                .padding(.horizontal, 14)
+                .frame(maxWidth: fill ? .infinity : nil)
+                .desktopActionFace(ActionTint(action.color), compact: compact)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+        } else if action.isRunnable {
             Button { onRun(action) } label: {
                 face(action)
                     .lineLimit(1)
