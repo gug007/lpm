@@ -9,8 +9,8 @@ import { GitHubMarkIcon, GitLabMarkIcon } from "./icons";
 const HALF = "flex items-center gap-1 px-1.5 text-[11px] tabular-nums transition-colors";
 const LIVE = "hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)]";
 
-// A branch row's way to GitHub: the left half opens the branch, the right half
-// its pull request when it has one.
+// A branch row's way to GitHub: its pull request first when it has one, then
+// the branch.
 export function BranchWebPill({ web }: { web: BranchWeb }) {
   const words = forgeWords(web.kind);
   const Mark = web.kind === "gitlab" ? GitLabMarkIcon : GitHubMarkIcon;
@@ -34,6 +34,18 @@ export function BranchWebPill({ web }: { web: BranchWeb }) {
 
   return (
     <span className="mr-1 flex h-5 items-stretch overflow-hidden rounded-md border border-[var(--border)]">
+      {pr && look && (
+        <button
+          type="button"
+          title={prTitle ?? undefined}
+          aria-label={prTitle ?? undefined}
+          onClick={open(pr.url)}
+          className={`${HALF} border-r border-[var(--border)] text-[var(--text-secondary)] ${LIVE}`}
+        >
+          <look.Icon size={11} style={{ color: look.color }} />
+          {words.ref(pr.number)}
+        </button>
+      )}
       <button
         type="button"
         title={branchTitle}
@@ -44,18 +56,6 @@ export function BranchWebPill({ web }: { web: BranchWeb }) {
       >
         <Mark size={13} />
       </button>
-      {pr && look && (
-        <button
-          type="button"
-          title={prTitle ?? undefined}
-          aria-label={prTitle ?? undefined}
-          onClick={open(pr.url)}
-          className={`${HALF} border-l border-[var(--border)] text-[var(--text-secondary)] ${LIVE}`}
-        >
-          <look.Icon size={11} style={{ color: look.color }} />
-          {words.ref(pr.number)}
-        </button>
-      )}
     </span>
   );
 }
