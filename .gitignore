@@ -22,3 +22,5 @@ lpm.cx-Performance-*
 CLAUDE.local.md
 
 x265_2pass.log*
+
+__pycache__/

@@ -1,5 +1,4 @@
-// Shared formatting for the usage-limit meters — used by both the compact
-// sidebar rows (SidebarLimitRow) and the full Usage page (UsageProviderCard).
+// Shared formatting for the usage-limit meters and the full Usage page.
 
 import type { LimitWindow } from "../../hooks/useAgentLimits";
 import { providerMeta as statsProviderMeta } from "./statsDerive";

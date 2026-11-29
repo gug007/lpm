@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import { LoadGenerators, SaveGenerators } from "../../bridge/commands";
 import type {
-  Generator,
   GeneratorOverride,
   GeneratorsConfig,
   GeneratorDraft,
@@ -68,11 +67,6 @@ export const useGeneratorsStore = create<GeneratorsState>((set, get) => ({
   deleteCustom: async (id) => get().persist(applyDeleteCustom(get().config, id)),
   savePromptActions: async (actions) => get().persist({ ...get().config, promptActions: actions }),
 }));
-
-export function useResolvedGenerators(): Generator[] {
-  const config = useGeneratorsStore((s) => s.config);
-  return useMemo(() => resolveGenerators(config), [config]);
-}
 
 export function usePromptActions(): ComposerAction[] {
   const v = useGeneratorsStore((s) => s.config.promptActions);

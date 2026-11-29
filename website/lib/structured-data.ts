@@ -84,24 +84,6 @@ const SCREEN_RECORDINGS = {
       "Starting a project in lpm: all services launch in parallel with live terminal output side by side.",
     uploadDate: "2026-06-12T09:00:00+00:00",
   },
-  "add-action": {
-    name: "Add an action in lpm",
-    description:
-      "Adding a one-shot action to a project in lpm — linters, test runners, or deploy scripts become buttons you trigger without leaving the app.",
-    uploadDate: "2026-06-12T09:00:00+00:00",
-  },
-  "run-profile-project": {
-    name: "Switch between profiles in lpm",
-    description:
-      "Running a project with multiple profiles in lpm and toggling between subsets of services with the profile switcher in the header.",
-    uploadDate: "2026-06-12T09:00:00+00:00",
-  },
-  "start-project-claude": {
-    name: "Launch Claude Code on a project in lpm",
-    description:
-      "Launching Claude Code on a project in lpm: one click opens a terminal with the agent already running in the right directory.",
-    uploadDate: "2026-06-12T09:00:00+00:00",
-  },
   "duplicate-project": {
     name: "Duplicate a project in lpm",
     description:
