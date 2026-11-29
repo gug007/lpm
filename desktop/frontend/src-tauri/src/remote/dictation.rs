@@ -26,11 +26,6 @@ const OUTDATED: &str = "Update VoiceToText to dictate from your phone.";
 const START_ID: u64 = 1;
 #[cfg(target_os = "macos")]
 const STOP_ID: u64 = 2;
-// About three minutes of the phone's audio, far past any VoiceToText start.
-#[cfg(target_os = "macos")]
-const MAX_WAITING: usize = 8 * 1024 * 1024;
-#[cfg(target_os = "macos")]
-const TOO_SLOW: &str = "VoiceToText is taking too long to start. Try again in a moment.";
 
 // `Started` and `Over` come from VoiceToText's side of a take.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -113,7 +108,6 @@ fn end(watches: &mut HashMap<String, RemoteWatch>) {
     }
 }
 
-#[derive(Clone)]
 struct Phone {
     id: String,
     out: SyncSender<String>,
@@ -166,22 +160,15 @@ fn run_take(
         return phone.refuse("unavailable", "Could not reach VoiceToText.");
     };
     let stopped = stop.clone();
-    let caller = phone.clone();
     std::thread::spawn(move || read_events(events, phone, feed, stopped));
-    write_steps(&stream, &steps, &stop, &caller);
+    write_steps(&stream, &steps, &stop);
     let _ = stream.shutdown(std::net::Shutdown::Both);
 }
 
 // Audio waits here until VoiceToText says it is recording, which can take as long
 // as launching it and loading its model, so the phone can start talking at once.
-// A VoiceToText that never starts ends the take once MAX_WAITING is held.
 #[cfg(target_os = "macos")]
-fn write_steps(
-    mut stream: &crate::ipc::UnixStream,
-    steps: &Receiver<Step>,
-    stop: &AtomicBool,
-    phone: &Phone,
-) {
+fn write_steps(mut stream: &crate::ipc::UnixStream, steps: &Receiver<Step>, stop: &AtomicBool) {
     use std::io::Write;
     use std::sync::mpsc::RecvTimeoutError;
     use std::time::Duration;
@@ -197,19 +184,11 @@ fn write_steps(
         return;
     }
     let mut waiting = Vec::new();
-    let mut held = 0;
     let mut started = false;
     let mut stopping = false;
     while !stop.load(Ordering::SeqCst) {
         match steps.recv_timeout(POLL) {
-            Ok(Step::Audio(pcm)) => {
-                held += pcm.len();
-                if held > MAX_WAITING {
-                    stop.store(true, Ordering::SeqCst);
-                    return phone.refuse("busy", TOO_SLOW);
-                }
-                waiting.push(audio(&pcm));
-            }
+            Ok(Step::Audio(pcm)) => waiting.push(audio(&pcm)),
             Ok(Step::Stop) => stopping = true,
             Ok(Step::Started) => started = true,
             Ok(Step::Over) | Err(RecvTimeoutError::Disconnected) => return,
@@ -226,7 +205,6 @@ fn write_steps(
                 return;
             }
         }
-        held = 0;
     }
 }
 
@@ -388,24 +366,6 @@ mod tests {
             .shutdown(std::net::Shutdown::Both)
             .unwrap();
         assert_eq!(h.frame()["code"], "disconnected");
-    }
-
-    #[test]
-    fn audio_waiting_on_a_start_that_never_comes_is_capped() {
-        let mut h = take();
-        h.request();
-        let chunk = "a".repeat(64 * 1024);
-        for _ in 0..=MAX_WAITING / chunk.len() {
-            if h.feed.send(Step::Audio(chunk.clone())).is_err() {
-                break;
-            }
-        }
-        let frame = h.frame();
-        assert_eq!(frame["code"], "busy");
-        assert_eq!(frame["message"], TOO_SLOW);
-        let mut line = String::new();
-        assert_eq!(h.voice.read_line(&mut line).unwrap(), 0, "the socket closes");
-        assert!(h.phone.recv_timeout(Duration::from_millis(200)).is_err());
     }
 
     #[test]
