@@ -52,8 +52,8 @@ export function repoLayer(projectName: string): ConfigLayer {
 }
 
 export const globalLayer: ConfigLayer = {
-  read: ReadGlobalConfig,
-  save: SaveGlobalConfig,
+  read: () => ReadGlobalConfig(),
+  save: (content) => SaveGlobalConfig(content),
   queueKey: GLOBAL_QUEUE_KEY,
 };
 
