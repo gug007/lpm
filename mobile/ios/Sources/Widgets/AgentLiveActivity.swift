@@ -11,7 +11,8 @@ struct AgentLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: AgentActivityAttributes.self) { context in
             let snapshot = LiveSnapshot.open(blob: context.state.blob)
-            AgentLiveLockScreen(macName: context.attributes.macName, snapshot: snapshot)
+            AgentLiveLockScreen(macName: context.attributes.macName, serverId: context.attributes.serverId,
+                                snapshot: snapshot)
                 .activityBackgroundTint(Self.card)
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(link(snapshot?.lead, context.attributes))
@@ -20,7 +21,8 @@ struct AgentLiveActivity: Widget {
             let lead = snapshot?.lead
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
-                    AgentLiveLockScreen(macName: context.attributes.macName, snapshot: snapshot)
+                    AgentLiveLockScreen(macName: context.attributes.macName, serverId: context.attributes.serverId,
+                                        snapshot: snapshot)
                         .padding(.horizontal, -8)
                 }
             } compactLeading: {

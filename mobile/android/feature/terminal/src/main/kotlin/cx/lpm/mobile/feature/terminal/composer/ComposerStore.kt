@@ -30,7 +30,7 @@ class ComposerStore internal constructor(
     internal val media: ComposerMedia,
     parent: CoroutineScope,
     internal val io: CoroutineDispatcher,
-    private val now: () -> Long
+    internal val now: () -> Long
 ) {
     private val mutable = MutableStateFlow(ComposerState())
     val state: StateFlow<ComposerState> = mutable.asStateFlow()

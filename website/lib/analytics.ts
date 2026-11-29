@@ -21,6 +21,7 @@ export type DownloadSource =
   | "stats-footer"
   | "config-cta"
   | "docs-install"
+  | "docs-quickstart"
   | "downloads"
   | "checksums"
   | "best-mac-hero"
@@ -180,6 +181,7 @@ export function trackGithubVisit({
 
 export type AppStoreSource =
   | "mobile-hero"
+  | "mobile-hero-phone"
   | "mobile-cta"
   | "home-devices"
   | "home-hero"

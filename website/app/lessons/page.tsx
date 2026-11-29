@@ -18,7 +18,7 @@ import {
 import { TopicNav } from "./_components/topic-nav";
 
 const TITLE = "Video Lessons for Dev Servers, Claude Code & Codex";
-const DESCRIPTION = `${LESSON_IDS.length} short lpm lessons, recorded in the real app: add a project, start its dev servers, run Claude Code and Codex in parallel, automate, and drive it all from a server or your iPhone.`;
+const DESCRIPTION = `${LESSON_IDS.length} short lpm lessons, recorded in the real app: add a project, start its dev servers, run Claude Code and Codex in parallel, automate, and drive it all from a server or your phone.`;
 
 export const metadata: Metadata = {
   title: TITLE,

@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.navigation.ProjectsKey
+import cx.lpm.mobile.core.navigation.ProjectsListPane
 import cx.lpm.mobile.feature.projects.detail.ProjectDetailRoute
 import cx.lpm.mobile.feature.projects.list.ProjectsRoute
 import cx.lpm.mobile.feature.projects.visit.MachineVisitRoute
@@ -18,7 +19,9 @@ fun EntryProviderScope<NavKey>.projectsEntries(
     navigator: Navigator,
     slots: ProjectsSlots = ProjectsSlots()
 ) {
-    entry<ProjectsKey> { ProjectsRoute(onNavigate = navigator::navigate, slots = slots) }
+    entry<ProjectsKey>(metadata = ProjectsListPane.metadata) {
+        ProjectsRoute(onNavigate = navigator::openFromList, slots = slots)
+    }
     entry<ProjectKey> { key ->
         if (key.session is SessionKey.Visit) {
             MachineVisitRoute(

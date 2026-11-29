@@ -29,7 +29,7 @@ const CHANNELS: Channel[] = [
   },
   {
     icon: Smartphone,
-    title: "A push on your iPhone",
+    title: "A push on your phone",
     body: (
       <>
         Pair the{" "}
@@ -37,7 +37,7 @@ const CHANNELS: Channel[] = [
           href={MOBILE_PATH}
           className="font-medium text-gray-700 dark:text-gray-300 underline underline-offset-2 hover:text-gray-900 dark:hover:text-white"
         >
-          lpm Link iPhone app
+          lpm Link phone app
         </Link>{" "}
         and get an encrypted push when an agent needs input, finishes, or
         errors, then open that terminal on your phone and answer it.

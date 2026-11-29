@@ -121,6 +121,57 @@ class ComposerViewModelTest {
         assertNull(s.vm.uiState.value.sendWarning)
     }
 
+    private fun TestScope.sendWhileAway(s: Setup, text: String) {
+        s.socket.fail()
+        testScheduler.runCurrent()
+        type(s.vm, text)
+        assertTrue(s.vm.send())
+        testScheduler.runCurrent()
+    }
+
+    @Test
+    fun `a send while the Mac is away waits, then goes in once the screen comes back`() = runTest {
+        val s = setup()
+        sendWhileAway(s, "run the tests")
+        assertEquals(emptyList<String>(), submitted)
+        assertEquals(listOf("run the tests"), s.vm.uiState.value.composer.waiting.map { it.text })
+        assertEquals("", s.vm.input.text.toString())
+        assertNull(s.vm.uiState.value.sendWarning)
+
+        testScheduler.advanceTimeBy(2_000)
+        testScheduler.runCurrent()
+        val next = s.t.transport.last
+        next.open()
+        testScheduler.runCurrent()
+        next.receive("""{"t":"ready","serverId":"srv-1","serverName":"Studio Mac"}""")
+        next.receive("""{"t":"seed","id":"t1","data":"screen"}""")
+        testScheduler.advanceTimeBy(600)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf("run the tests"), submitted)
+        assertTrue(s.vm.uiState.value.composer.waiting.isEmpty())
+        assertEquals("run the tests", next.sentOf("historyAdd").single().string("text"))
+        assertEquals("run the tests", s.vm.uiState.value.composer.lastSent)
+    }
+
+    @Test
+    fun `a waiting prompt stops after two minutes and Edit puts it back in the field`() = runTest {
+        val s = setup()
+        sendWhileAway(s, "run the tests")
+        testScheduler.advanceTimeBy(120_001)
+        testScheduler.runCurrent()
+        val prompt = s.vm.uiState.value.composer.waiting.single()
+        assertTrue(prompt.expired)
+
+        type(s.vm, "something else")
+        s.vm.editWaiting(prompt.id)
+        testScheduler.runCurrent()
+        assertTrue(s.vm.uiState.value.composer.waiting.isEmpty())
+        assertEquals("run the tests", s.vm.input.text.toString())
+        assertEquals(2, s.vm.uiState.value.composer.tabs.size)
+        assertEquals(emptyList<String>(), submitted)
+    }
+
     @Test
     fun `a draft from the Mac fills the field without echoing back`() = runTest {
         val s = setup()

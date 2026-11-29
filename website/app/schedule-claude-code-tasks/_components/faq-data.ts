@@ -30,9 +30,9 @@ export const FAQS = [
       "Claude Code, Codex, Gemini CLI and OpenCode, or whichever agent lpm uses by default. For Claude Code and Codex you can also pick the model and a reasoning effort level. A job can run a shell command or one of the project's saved actions instead of a prompt. Run cost is shown for Claude Code runs.",
   },
   {
-    question: "Can I get notified on my iPhone when a job finishes?",
+    question: "Can I get notified on my phone when a job finishes?",
     answer:
-      "Yes, with the free lpm link app. A paired iPhone can get a push notification when a job starts, finishes, or fails or times out, and you choose which ones. Pushes arrive while the app isn't open on the phone, and jobs with no project aren't pushed. On your computer, lpm raises a system notification for the same moments whenever it isn't the app in front.",
+      "Yes, with the free lpm Link app. A paired phone can get a push notification when a job starts, finishes, or fails or times out, and you choose which ones. Pushes arrive while the app isn't open on the phone, and jobs with no project aren't pushed. On your computer, lpm raises a system notification for the same moments whenever it isn't the app in front.",
   },
   {
     question: "Can a script or another agent trigger an automation?",

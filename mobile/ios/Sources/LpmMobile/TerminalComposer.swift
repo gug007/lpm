@@ -291,6 +291,7 @@ struct TerminalComposer: View {
             .animation(.easeOut(duration: 0.12), value: hasMentionContent)
             .animation(.easeOut(duration: 0.15), value: store.transforming)
             .animation(.easeOut(duration: 0.15), value: answerOn)
+            .animation(.easeOut(duration: 0.2), value: store.waiting)
             .onAppear {
                 if terminalTools {
                     model.loadSlash(termId, project: project)
@@ -381,6 +382,7 @@ struct TerminalComposer: View {
                     previewColorScheme: systemColorScheme)
                 Divider().opacity(0.5)
             }
+            WaitingPromptsView(store: store)
             ComposerTabStrip(items: tabStripItems, activeIndex: store.activeIndex,
                              onSwitch: { store.switchTab($0) },
                              onClose: { store.closeTab($0) })
@@ -878,19 +880,18 @@ struct TerminalComposer: View {
         answerKind?.request(cli: terminalCli, prompt: body) ?? body
     }
 
-    /// Deliver a composed body and reset the active tab (closing it if others exist).
+    /// Deliver a composed body and reset the active tab (closing it if others
+    /// exist). Sent while the Mac is away, it waits above the composer instead.
     private func deliver(_ body: String) {
-        if let onSend { onSend(body) }
-        else if !model.submit(termId, body) {
+        if sendNow(body) {
+            store.noteSent(body, label: label)
+        } else if model.promptCanWait(termId) {
+            store.queue(body)
+        } else {
             toast = ComposerToast(text: Self.notSentWarning)
             return
         }
         Haptics.tap()
-        if !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            model.recordHistory(project: project, id: termId, label: label, text: body)
-        }
-        noteSentCommand(body)
-        store.lastSent = body
         store.afterSend()
         store.answer = nil
         dictation.noteSent()
@@ -901,24 +902,19 @@ struct TerminalComposer: View {
     /// tab (used by "Send now" from history and the duplicate flow's current copy).
     private func sendRaw(_ text: String) {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        if let onSend { onSend(text) }
-        else if !model.submit(termId, text) {
+        guard sendNow(text) else {
             toast = ComposerToast(text: Self.notSentWarning)
             return
         }
-        model.recordHistory(project: project, id: termId, label: label, text: text)
-        noteSentCommand(text)
-        store.lastSent = text
+        store.noteSent(text, label: label)
     }
 
-    /// Counts a sent message that runs one of the agent's commands, for the menu's
-    /// Most used. An lpm skill is counted when it expands.
-    private func noteSentCommand(_ text: String) {
-        guard let name = LpmCommandRules.parseRun(text)?.name,
-              let row = (model.slashCommands[termId] ?? []).first(where: {
-                  $0.name.caseInsensitiveCompare(name) == .orderedSame
-              }), !row.isLpm else { return }
-        model.noteCommandUsed(project: project, name: row.name)
+    private func sendNow(_ text: String) -> Bool {
+        if let onSend {
+            onSend(text)
+            return true
+        }
+        return model.submit(termId, text)
     }
 
     private static let notSentWarning = "Not sent — lpm isn't connected to your Mac right now. Your message is still here."

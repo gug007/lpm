@@ -14,8 +14,8 @@ const TABS: {
 }[] = [
   {
     id: "iphone",
-    label: "iPhone",
-    short: "iPhone",
+    label: "Phone",
+    short: "Phone",
     line: "Answer an agent from a push, then pick it up at your desk.",
     icon: Smartphone,
   },

@@ -5,6 +5,7 @@ import WidgetKit
 /// Agents widget draws them. No counts — the rows say it.
 struct AgentLiveLockScreen: View {
     let macName: String
+    let serverId: String
     let snapshot: LiveSnapshot?
 
     var body: some View {
@@ -13,7 +14,7 @@ struct AgentLiveLockScreen: View {
                 .font(.system(size: 14, weight: .semibold))
                 .lineLimit(1)
             if let agents = snapshot?.agents, !agents.isEmpty {
-                AgentLiveList(agents: agents)
+                AgentLiveList(agents: agents, serverId: serverId)
             } else {
                 Text("Agents at work")
                     .font(.system(size: 15))

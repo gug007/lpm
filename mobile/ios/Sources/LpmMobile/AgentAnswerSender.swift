@@ -53,23 +53,38 @@ final class AgentAnswerSender {
 
     func send(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?,
               notification: UNNotification) async {
-        let background = UIApplication.shared.beginBackgroundTask(withName: "lpm.answer")
-        defer {
-            if background != .invalid { UIApplication.shared.endBackgroundTask(background) }
-        }
-        let outcome: Outcome
-        if let live, let sent = await live(answer) {
-            outcome = sent
-        } else {
-            outcome = await viaErrand(answer)
-        }
+        let outcome = await deliver(answer, live: live)
         let center = UNUserNotificationCenter.current()
         switch outcome {
         case .sent:
             center.removeDeliveredNotifications(withIdentifiers: [notification.request.identifier])
         case .failed(let reason):
-            try? await center.add(failureNotice(reason, for: answer, replacing: notification))
+            let original = notification.request.content
+            try? await center.add(failureNotice(reason, for: answer, identifier: notification.request.identifier,
+                                                userInfo: original.userInfo, thread: original.threadIdentifier))
         }
+    }
+
+    /// Allow or Deny from the Live Activity. The Mac's next update takes the
+    /// buttons away once the agent moves on; one that didn't take says why in a
+    /// notification of its own, whose tap opens the tab.
+    func send(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?) async {
+        guard case .failed(let reason) = await deliver(answer, live: live) else { return }
+        var info: [AnyHashable: Any] = ["project": answer.project, "target": "terminal",
+                                        "terminalId": answer.terminalId]
+        if let serverId = answer.serverId { info["serverId"] = serverId }
+        let notice = failureNotice(reason, for: answer, identifier: "lpm.live.answer.\(answer.terminalId)",
+                                   userInfo: info)
+        try? await UNUserNotificationCenter.current().add(notice)
+    }
+
+    private func deliver(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?) async -> Outcome {
+        let background = UIApplication.shared.beginBackgroundTask(withName: "lpm.answer")
+        defer {
+            if background != .invalid { UIApplication.shared.endBackgroundTask(background) }
+        }
+        if let live, let sent = await live(answer) { return sent }
+        return await viaErrand(answer)
     }
 
     private func viaErrand(_ answer: AgentAnswer) async -> Outcome {
@@ -91,16 +106,15 @@ final class AgentAnswerSender {
         return error.map(Outcome.failed) ?? .sent
     }
 
-    private func failureNotice(_ reason: String, for answer: AgentAnswer,
-                               replacing notification: UNNotification) -> UNNotificationRequest {
-        let original = notification.request.content
+    private func failureNotice(_ reason: String, for answer: AgentAnswer, identifier: String,
+                               userInfo: [AnyHashable: Any], thread: String = "") -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = answer.title
         content.body = "Not sent: \(reason)"
         content.sound = .default
-        content.threadIdentifier = original.threadIdentifier
+        content.threadIdentifier = thread
         // The tap still goes to the tab; no buttons, since the answer didn't take.
-        content.userInfo = original.userInfo
-        return UNNotificationRequest(identifier: notification.request.identifier, content: content, trigger: nil)
+        content.userInfo = userInfo
+        return UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
     }
 }

@@ -3,28 +3,34 @@ import UIKit
 
 /// A terminal a task row opens, addressed before the project's tab list has
 /// loaded — the same pair `NotificationTerminalDestination` takes.
-private struct TerminalTarget: Hashable, Identifiable {
+struct TerminalTarget: Hashable, Identifiable {
     let project: String
     let terminalId: String
 
     var id: String { "\(project):\(terminalId)" }
 }
 
-private enum NotificationRoute: Hashable {
+/// A screen the projects list or a notification tap opens past a project's own.
+enum NotificationRoute: Hashable {
     case automations
     case terminal(project: String, id: String)
     case automation(project: String, id: String)
     case weeklyRecap
     case changes(project: String)
     case usage
+    case stats
 }
 
 // Root view: show pairing until at least one Mac is saved, then the projects list.
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.verticalSizeClass) private var heightClass
     // Nav path so a notification tap can deep-link straight to its destination.
+    // In two columns it is the detail column's, over the project picked there.
     @State private var path = NavigationPath()
+    @State private var picked: String?
     // A notification target whose project the list doesn't have yet.
     @State private var awaitedProject: NotificationOpenTarget?
 
@@ -33,9 +39,18 @@ struct ContentView: View {
             if model.macs.isEmpty {
                 NavigationStack { PairingView() }
                     .modifier(SessionAlerts())
+            } else if twoColumns {
+                ProjectsSplitView(selection: $picked, path: $path)
             } else {
                 NavigationStack(path: $path) { ProjectsView() }
             }
+        }
+        // A path built for one layout means nothing in the other; the project
+        // picked beside the list stays open on its own.
+        .onChange(of: twoColumns) { _, now in
+            var next = NavigationPath()
+            if !now, let picked { next.append(picked) }
+            path = next
         }
         .modifier(ConnectionSheets())
         .modifier(GenerateSheets())
@@ -92,6 +107,10 @@ struct ContentView: View {
         }
     }
 
+    /// iPad and an open iPhone Duo. A large iPhone on its side is wide too, but
+    /// short: it keeps one column, so turning it never drops what's open.
+    private var twoColumns: Bool { widthClass == .regular && heightClass == .regular }
+
     private func consumePendingOpen() {
         guard let target = model.pendingNotificationTarget else { return }
         if let serverId = target.serverId, model.activeRecord?.serverId != serverId {
@@ -121,34 +140,41 @@ struct ContentView: View {
         guard model.projectsLoaded else { return }
 
         let known = model.projects.contains(where: { $0.name == target.project })
-        var next = NavigationPath()
+        var project: String?
+        var routes: [NotificationRoute] = []
         switch target.kind {
         case .project:
             guard known else { awaitedProject = target; return }
-            next.append(target.project)
+            project = target.project
         case .terminal:
             guard let id = target.itemId, known else { awaitedProject = target; return }
-            next.append(target.project)
-            next.append(NotificationRoute.terminal(project: target.project, id: id))
+            project = target.project
+            routes = [.terminal(project: target.project, id: id)]
         case .automation:
             guard let id = target.itemId else { return }
-            next.append(NotificationRoute.automations)
-            next.append(NotificationRoute.automation(project: target.project, id: id))
+            routes = [.automations, .automation(project: target.project, id: id)]
         case .recap:
-            next.append(NotificationRoute.weeklyRecap)
+            routes = [.weeklyRecap]
         case .changes:
             guard known else { awaitedProject = target; return }
-            next.append(target.project)
-            next.append(NotificationRoute.changes(project: target.project))
+            project = target.project
+            routes = [.changes(project: target.project)]
         case .usage:
-            next.append(NotificationRoute.usage)
+            routes = [.usage]
         case .newTab:
             guard known else { awaitedProject = target; return }
-            next.append(target.project)
+            project = target.project
             model.pendingNewTab = target.project
         case .keepAwake, .generate:
             return
         }
+        var next = NavigationPath()
+        if twoColumns {
+            picked = project
+        } else if let project {
+            next.append(project)
+        }
+        for route in routes { next.append(route) }
         path = next
         model.notificationOpens += 1
         model.pendingNotificationTarget = nil
@@ -157,6 +183,9 @@ struct ContentView: View {
 
 struct ProjectsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.detailOpener) private var opener
+    /// In two columns: the project open beside the list.
+    var selection: Binding<String?>?
     @State private var expandedOverride: [String: Bool] = [:]
     @State private var showingSettings = false
     @State private var addingProject = false
@@ -250,7 +279,7 @@ struct ProjectsView: View {
         let agents = agentRows(row.project, tabTitles: [:])
         let indent: CGFloat = 0
         Button {
-            visiting = model.beginVisit(section, project: row.project.name)
+            visit(model.beginVisit(section, project: row.project.name))
         } label: {
             HStack {
                 ProjectRow(project: row.project, agentCount: agents.count, stale: isStale, showsQueued: false)
@@ -269,7 +298,7 @@ struct ProjectsView: View {
             ProjectTerminalDeck(project: row.project.name, rows: agents, machine: section.id,
                                 indent: indent) { agent in
                 if let terminal = agent.terminalId {
-                    visiting = model.beginVisit(section, project: row.project.name, terminal: terminal)
+                    visit(model.beginVisit(section, project: row.project.name, terminal: terminal))
                 }
             }
             .disabled(!section.canOpen)
@@ -282,7 +311,7 @@ struct ProjectsView: View {
         let agents = listedAgents(row.project)
         let fold = foldSeenAgents(agents, shown: model.seenAgentsShown, expanded: seenExpanded.contains(name))
         let indent: CGFloat = indented ? 20 : 0
-        NavigationLink(value: name) {
+        rowLink(name) {
             ProjectRow(project: row.project,
                        pending: model.pendingRun[name] != nil,
                        agentCount: agents.filter { !$0.seen }.count,
@@ -303,9 +332,52 @@ struct ProjectsView: View {
                                 archivable: model.canArchiveAgents,
                                 finishesPaused: model.canFinishPausedAgents, indent: indent) { agent in
                 if let terminal = agent.terminalId {
-                    openTerminal = TerminalTarget(project: name, terminalId: terminal)
+                    if let opener {
+                        opener.route(.terminal(project: name, id: terminal))
+                    } else {
+                        openTerminal = TerminalTarget(project: name, terminalId: terminal)
+                    }
                 }
             }
+        }
+    }
+
+    /// A project's row: pushes the project, or in two columns picks it to show
+    /// beside the list.
+    @ViewBuilder
+    private func rowLink<Label: View>(_ name: String, @ViewBuilder label: () -> Label) -> some View {
+        if let selection {
+            Button { selection.wrappedValue = name } label: {
+                label().frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .tag(name)
+        } else {
+            NavigationLink(value: name, label: label)
+        }
+    }
+
+    private func visit(_ visit: MachineVisit?) {
+        guard let visit else { return }
+        if let opener { opener.visit(visit) } else { visiting = visit }
+    }
+
+    @ViewBuilder
+    private func projectList<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        if let selection {
+            List(selection: selection, content: content)
+        } else {
+            List(content: content)
+        }
+    }
+
+    /// A screen from the toolbar's menu: pushed here, or beside the list.
+    @ViewBuilder
+    private func menuLink(_ title: String, systemImage: String, _ route: NotificationRoute) -> some View {
+        if let opener {
+            Button { opener.route(route) } label: { Label(title, systemImage: systemImage) }
+        } else {
+            NavigationLink(value: route) { Label(title, systemImage: systemImage) }
         }
     }
 
@@ -356,7 +428,7 @@ struct ProjectsView: View {
     /// A pinned project above the list: a way back to it, so it carries its light
     /// and how many agents it has, and leaves their rows to its place below.
     private func pinnedLink(_ project: Project) -> some View {
-        NavigationLink(value: project.name) {
+        rowLink(project.name) {
             ProjectRow(project: project,
                        pending: model.pendingRun[project.name] != nil,
                        agentCount: listedAgents(project).filter { !$0.seen }.count,
@@ -369,7 +441,7 @@ struct ProjectsView: View {
 
     var body: some View {
         let pinned = model.pinnedProjects
-        List {
+        projectList {
             TipSection(tip: model.projects.isEmpty ? nil : TipsStore.shared.first([.projectMenu]))
             if !pinned.isEmpty {
                 Section("Pinned") {
@@ -432,11 +504,8 @@ struct ProjectsView: View {
         .task(id: model.projects.filter(\.hasAgentStatus).map(\.name)) {
             model.loadAgentTabTitles()
         }
-        .navigationDestination(item: $openTerminal) { target in
-            NotificationTerminalDestination(projectName: target.project,
-                                            terminalId: target.terminalId)
-        }
-        .navigationDestination(item: $visiting) { MachineVisitScreen(visit: $0) }
+        .modifier(ProjectsStackDestinations(enabled: selection == nil, openTerminal: $openTerminal,
+                                            visiting: $visiting))
         .onChange(of: visiting) { _, now in if now == nil { model.leaveVisit() } }
         .onChange(of: model.visitSession == nil) { _, ended in if ended { visiting = nil } }
         // Whatever was opened on another machine is off screen once the list is back.
@@ -459,24 +528,14 @@ struct ProjectsView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    NavigationLink(value: NotificationRoute.automations) {
-                        // A menu row can't carry a badge, so the count rides in
-                        // the label — the dot on the button is what says the menu
-                        // is worth opening at all.
-                        Label(model.automationsUnread > 0
-                              ? "Automations (\(model.automationsUnread))" : "Automations",
-                              systemImage: "clock.arrow.circlepath")
-                    }
-                    NavigationLink {
-                        StatsScreen()
-                    } label: {
-                        Label("Stats", systemImage: "chart.bar")
-                    }
-                    NavigationLink {
-                        UsageScreen()
-                    } label: {
-                        Label("Usage", systemImage: "speedometer")
-                    }
+                    // A menu row can't carry a badge, so the count rides in the
+                    // label — the dot on the button is what says the menu is worth
+                    // opening at all.
+                    menuLink(model.automationsUnread > 0
+                             ? "Automations (\(model.automationsUnread))" : "Automations",
+                             systemImage: "clock.arrow.circlepath", .automations)
+                    menuLink("Stats", systemImage: "chart.bar", .stats)
+                    menuLink("Usage", systemImage: "speedometer", .usage)
                     Button { showingSettings = true } label: {
                         Label("Settings", systemImage: "gearshape")
                     }
@@ -510,29 +569,6 @@ struct ProjectsView: View {
                                             ? "More — automations have new messages"
                                             : "More")
                 }
-            }
-        }
-        .navigationDestination(for: String.self) { name in
-            if let p = model.projects.first(where: { $0.name == name }) {
-                ProjectDetail(project: p)
-            }
-        }
-        .navigationDestination(for: NotificationRoute.self) { route in
-            switch route {
-            case .automations:
-                AutomationsView()
-            case .terminal(let project, let id):
-                NotificationTerminalDestination(projectName: project, terminalId: id)
-            case .automation(let project, let id):
-                AutomationDetailView(project: project, jobId: id)
-            case .weeklyRecap:
-                WeeklyRecapScreen()
-            case .changes(let name):
-                if let p = model.projects.first(where: { $0.name == name }) {
-                    GitReviewView(project: p)
-                }
-            case .usage:
-                UsageScreen()
             }
         }
         // A bar above the list only for a problem with a fix on this iPhone. A

@@ -16,6 +16,13 @@ const GROUPS = [
     title: "Get started",
     pages: [
       {
+        slug: "quickstart",
+        title: "Quickstart",
+        description:
+          "From the download to two Claude Code or Codex agents working in one project, in about five minutes and with no account.",
+        source: "components/docs/guides/quickstart-guide.tsx",
+      },
+      {
         slug: "install",
         title: "Install lpm",
         description:
@@ -176,6 +183,25 @@ const GROUPS = [
         description:
           "Reuse a set of actions and terminals across some of your projects with templates in ~/.lpm/templates and extends.",
         source: `${SECTIONS}/templates-section.tsx`,
+      },
+    ],
+  },
+  {
+    title: "Reference",
+    pages: [
+      {
+        slug: "cli",
+        title: "lpm CLI",
+        description:
+          "Every lpm command with its usage, subcommands and options, from the CLI's own help: start and stop projects, read logs, wait on ports, and duplicate.",
+        source: "components/docs/cli-reference.tsx",
+      },
+      {
+        slug: "shortcuts",
+        title: "Keyboard shortcuts",
+        description:
+          "Every built-in lpm shortcut and the defaults of the ones you can change, for macOS, Windows and Linux.",
+        source: "components/docs/shortcuts-reference.tsx",
       },
     ],
   },

@@ -32,6 +32,15 @@ rebuild it with `npm run demo-app`. `npm run build` always rebuilds it.
   `lib/sitemap-dates.json`
 - `node scripts/import-lesson-transcripts.mjs`: copy each lesson's captions into
   `lib/lesson-transcripts.json`
+- `node scripts/import-cli-help.mjs`: copy the lpm CLI's help into
+  `lib/cli-reference.json` for `/docs/cli`. Rerun after changing the CLI's
+  commands or flags
+- `node scripts/import-shortcuts.mjs`: copy the desktop app's shortcuts from
+  `desktop/frontend/src` into `lib/shortcuts-reference.json` for
+  `/docs/shortcuts`. Rerun after changing `builtinShortcuts.ts` or `hotkeys.ts`
+- `node scripts/check-rival-facts.mjs`: check that the pages `lib/rival-facts.ts`
+  quotes still say what its facts rest on. The Rival facts workflow runs it every
+  Monday and opens an issue when one doesn't
 
 ## Where things are
 

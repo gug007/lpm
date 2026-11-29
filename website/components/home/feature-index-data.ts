@@ -32,7 +32,13 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import { OTHER_RESUME_AGENT_NAMES, OTHER_STATUS_AGENT_NAMES } from "@/lib/app-facts";
+import {
+  OTHER_RESUME_AGENT_NAMES,
+  OTHER_STATUS_AGENT_NAMES,
+  PHONE_APP_DEVICES,
+  PHONE_APP_LABEL,
+  PHONE_APP_NAME,
+} from "@/lib/app-facts";
 import { docsPath } from "@/lib/docs-pages";
 import {
   AI_AGENTS_PATH,
@@ -250,8 +256,8 @@ export const FEATURE_INDEX: IndexGroup[] = [
     items: [
       {
         icon: Smartphone,
-        title: "iPhone app",
-        body: "lpm link mirrors your terminals live, shows who needs you, and sends push alerts.",
+        title: PHONE_APP_LABEL,
+        body: `${PHONE_APP_NAME} mirrors your terminals live on ${PHONE_APP_DEVICES}, shows who needs you, and sends push alerts.`,
         href: MOBILE_PATH,
       },
       {

@@ -11,12 +11,12 @@ const ROWS: MatrixRow[] = [
   {
     label: "Start, stop and restart a project's services",
     lpm: "one click, or lpm service web restart",
-    competitor: "not documented — you run the commands in a tab",
+    competitor: "a workspace command opens the stack, a pane per process; stopping or restarting one service is not documented",
   },
   {
     label: "Bring up only the services one task needs",
     lpm: "a named profile per subset",
-    competitor: "not documented",
+    competitor: "a separate workspace command for each set",
   },
   {
     label: "Ports checked before the stack starts",
@@ -41,7 +41,7 @@ const ROWS: MatrixRow[] = [
   {
     label: "Isolated checkout per agent",
     lpm: "linked Git worktree or standalone copy",
-    competitor: "not documented",
+    competitor: "none built in; a custom command can script a worktree",
   },
   {
     label: "Fan one prompt out to N agents",
@@ -62,7 +62,7 @@ const ROWS: MatrixRow[] = [
   {
     label: "Review the diff before you keep it",
     lpm: "side-by-side diff pane",
-    competitor: "no diff view documented",
+    competitor: "a diff viewer",
   },
   {
     label: "From changed files to an open pull request",

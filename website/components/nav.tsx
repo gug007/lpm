@@ -1,10 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import { PHONE_APP_LABEL } from "@/lib/app-facts";
 import {
   AI_AGENTS_PATH,
   CHANGELOG_PATH,
   DOCS_PATH,
   FEATURES_PATH,
+  MOBILE_PATH,
 } from "@/lib/links";
 import { GitHubStarButton } from "./github-star-button";
 import { NavGet } from "./nav-get";
@@ -56,6 +58,12 @@ export function Nav() {
             className={`hidden md:inline-flex whitespace-nowrap ${linkClass}`}
           >
             AI agents
+          </NavLink>
+          <NavLink
+            href={MOBILE_PATH}
+            className={`hidden lg:inline-flex whitespace-nowrap ${linkClass}`}
+          >
+            {PHONE_APP_LABEL}
           </NavLink>
           <NavLink href={CHANGELOG_PATH} className={`hidden md:inline-flex ${linkClass}`}>
             Changelog

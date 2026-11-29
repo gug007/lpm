@@ -104,6 +104,15 @@ class ComposerViewModel @AssistedInject constructor(
 
     private val answers = ComposerAnswers(target, session, store)
 
+    private val waiting = ComposerWaiting(
+        store,
+        terminals,
+        target.termId,
+        viewModelScope,
+        linkReady = { session?.state?.value?.isReady == true },
+        onSent = ::noteSent
+    )
+
     private val issues = ComposerIssues(
         session?.store<GitExtrasStore>(),
         target.project,
@@ -269,18 +278,18 @@ class ComposerViewModel @AssistedInject constructor(
 
     private fun slashRows() = terminals?.state?.value.slashRows(target)
 
+    /** Sent while the Mac is away, the prompt waits above the composer instead. */
     private fun deliver(body: String, onSend: ((String) -> Unit)?): Boolean {
-        if (!submit(body, onSend)) return false
-        if (body.isNotBlank()) {
-            terminals?.recordHistory(
-                target.project,
-                target.termId,
-                target.label,
-                body
-            )
+        when {
+            sendNow(body, onSend) -> noteSent(body)
+
+            waiting.queueIfAway(body) -> Unit
+
+            else -> {
+                warning.value = R.string.composer_not_sent
+                return false
+            }
         }
-        noteSentCommand(body)
-        store?.rememberSent(body)
         store?.afterSend()
         answers.turnOff()
         historyPicks.dismiss()
@@ -288,22 +297,37 @@ class ComposerViewModel @AssistedInject constructor(
         return true
     }
 
-    private fun submit(text: String, onSend: ((String) -> Unit)?): Boolean {
+    private fun sendNow(text: String, onSend: ((String) -> Unit)?): Boolean {
         if (onSend != null) {
             onSend(text)
             return true
         }
-        if (terminals?.submit(target.termId, text) == true) return true
+        return terminals?.submit(target.termId, text) == true
+    }
+
+    private fun submit(text: String, onSend: ((String) -> Unit)?): Boolean {
+        if (sendNow(text, onSend)) return true
         warning.value = R.string.composer_not_sent
         return false
     }
 
+    /** What a prompt that went out leaves behind: history, Most used, the prompt to recall. */
+    private fun noteSent(body: String) {
+        if (body.isNotBlank()) {
+            terminals?.recordHistory(target.project, target.termId, target.label, body)
+        }
+        noteSentCommand(body)
+        store?.rememberSent(body)
+    }
+
+    fun editWaiting(id: String) = waiting.edit(id)
+
+    fun retryWaiting(id: String) = waiting.retry(id)
+
     /** Text straight into the terminal, leaving the tab alone ("Send now", the duplicates' first copy). */
     fun sendRaw(text: String, onSend: ((String) -> Unit)? = null) {
         if (text.isBlank() || !submit(text, onSend)) return
-        terminals?.recordHistory(target.project, target.termId, target.label, text)
-        noteSentCommand(text)
-        store?.rememberSent(text)
+        noteSent(text)
     }
 
     /** Counts a sent message that runs one of the agent's commands; an lpm skill counts on expanding. */

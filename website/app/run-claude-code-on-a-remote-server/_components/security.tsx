@@ -54,7 +54,7 @@ export default function Security() {
         </div>
         <p className="mt-6 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
           The one port you can choose to open is for your phone. Pairing the lpm
-          iPhone app with the server turns on phone access there, which listens
+          Link phone app with the server turns on phone access there, which listens
           on the server&rsquo;s network interfaces. The connection is encrypted
           and only paired devices get in, but on a public server, reach it over
           a tailnet or limit the port with a firewall.

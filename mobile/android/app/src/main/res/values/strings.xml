@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">lpm</string>
+    <string name="panes_no_project">No project open</string>
+    <string name="panes_no_project_detail">Pick a project for its tabs, changes and services.</string>
     <string name="lock_title">lpm Link is locked</string>
     <string name="lock_message">Unlock to see your projects and terminals.</string>
     <string name="lock_unlock">Unlock</string>

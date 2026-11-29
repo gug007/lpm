@@ -1,0 +1,923 @@
+{
+  "groups": [
+    {
+      "id": "projects",
+      "title": "Projects",
+      "shortcuts": [
+        {
+          "id": "shortcuts",
+          "macos": {
+            "id": "shortcuts",
+            "label": "Show the shortcuts",
+            "description": "Opens this page. Press again to go back",
+            "keys": "⌘/"
+          },
+          "windows": {
+            "id": "shortcuts",
+            "label": "Show the shortcuts",
+            "description": "Opens this page. Press again to go back",
+            "keys": "Ctrl+/"
+          },
+          "linux": {
+            "id": "shortcuts",
+            "label": "Show the shortcuts",
+            "description": "Opens this page. Press again to go back",
+            "keys": "Ctrl+/"
+          }
+        },
+        {
+          "id": "jump-project",
+          "macos": {
+            "id": "jump-project",
+            "label": "Jump to a project",
+            "description": "The first nine in the sidebar, in order",
+            "keys": "⌘1 – ⌘9"
+          },
+          "windows": {
+            "id": "jump-project",
+            "label": "Jump to a project",
+            "description": "The first nine in the sidebar, in order",
+            "keys": "Ctrl+1 – Ctrl+9"
+          },
+          "linux": {
+            "id": "jump-project",
+            "label": "Jump to a project",
+            "description": "The first nine in the sidebar, in order",
+            "keys": "Ctrl+1 – Ctrl+9"
+          }
+        },
+        {
+          "id": "sidebar",
+          "macos": {
+            "id": "sidebar",
+            "label": "Show or hide the sidebar",
+            "description": "Gives the terminals the whole window",
+            "keys": "⌘B"
+          },
+          "windows": {
+            "id": "sidebar",
+            "label": "Show or hide the sidebar",
+            "description": "Gives the terminals the whole window",
+            "keys": "Ctrl+Shift+B"
+          },
+          "linux": {
+            "id": "sidebar",
+            "label": "Show or hide the sidebar",
+            "description": "Gives the terminals the whole window",
+            "keys": "Ctrl+Shift+B"
+          }
+        },
+        {
+          "id": "config",
+          "macos": {
+            "id": "config",
+            "label": "Edit the project's config",
+            "description": "Press again to go back to its terminals",
+            "keys": "⌘E"
+          },
+          "windows": {
+            "id": "config",
+            "label": "Edit the project's config",
+            "description": "Press again to go back to its terminals",
+            "keys": "Ctrl+Shift+E"
+          },
+          "linux": {
+            "id": "config",
+            "label": "Edit the project's config",
+            "description": "Press again to go back to its terminals",
+            "keys": "Ctrl+Shift+E"
+          }
+        },
+        {
+          "id": "notes",
+          "macos": {
+            "id": "notes",
+            "label": "Project notes",
+            "description": "Press again to go back to its terminals",
+            "keys": "⌘⇧N"
+          },
+          "windows": {
+            "id": "notes",
+            "label": "Project notes",
+            "description": "Press again to go back to its terminals",
+            "keys": "Ctrl+Alt+Shift+N"
+          },
+          "linux": {
+            "id": "notes",
+            "label": "Project notes",
+            "description": "Press again to go back to its terminals",
+            "keys": "Ctrl+Alt+Shift+N"
+          }
+        },
+        {
+          "id": "ports",
+          "macos": {
+            "id": "ports",
+            "label": "Every listening port",
+            "description": "Press again to go back to your projects",
+            "keys": "⌘Y"
+          },
+          "windows": {
+            "id": "ports",
+            "label": "Every listening port",
+            "description": "Press again to go back to your projects",
+            "keys": "Ctrl+Shift+Y"
+          },
+          "linux": {
+            "id": "ports",
+            "label": "Every listening port",
+            "description": "Press again to go back to your projects",
+            "keys": "Ctrl+Shift+Y"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tabs",
+      "title": "Tabs and panes",
+      "shortcuts": [
+        {
+          "id": "new-tab",
+          "macos": {
+            "id": "new-tab",
+            "label": "New terminal tab",
+            "description": "Opens in the focused pane",
+            "keys": "⌘T"
+          },
+          "windows": {
+            "id": "new-tab",
+            "label": "New terminal tab",
+            "description": "Opens in the focused pane",
+            "keys": "Ctrl+Shift+T"
+          },
+          "linux": {
+            "id": "new-tab",
+            "label": "New terminal tab",
+            "description": "Opens in the focused pane",
+            "keys": "Ctrl+Shift+T"
+          }
+        },
+        {
+          "id": "close-tab",
+          "macos": {
+            "id": "close-tab",
+            "label": "Close tab",
+            "description": "Asks first while its agent works. A pinned tab stays open",
+            "keys": "⌘W"
+          },
+          "windows": {
+            "id": "close-tab",
+            "label": "Close tab",
+            "description": "Asks first while its agent works. A pinned tab stays open",
+            "keys": "Ctrl+Shift+W"
+          },
+          "linux": {
+            "id": "close-tab",
+            "label": "Close tab",
+            "description": "Asks first while its agent works. A pinned tab stays open",
+            "keys": "Ctrl+Shift+W"
+          }
+        },
+        {
+          "id": "archive-agent",
+          "macos": {
+            "id": "archive-agent",
+            "label": "Archive the agent on screen",
+            "description": "Takes its sidebar row away, the tab stays open",
+            "keys": "⌘⇧A"
+          },
+          "windows": {
+            "id": "archive-agent",
+            "label": "Archive the agent on screen",
+            "description": "Takes its sidebar row away, the tab stays open",
+            "keys": "Ctrl+Alt+Shift+A"
+          },
+          "linux": {
+            "id": "archive-agent",
+            "label": "Archive the agent on screen",
+            "description": "Takes its sidebar row away, the tab stays open",
+            "keys": "Ctrl+Alt+Shift+A"
+          }
+        },
+        {
+          "id": "mini-view",
+          "macos": {
+            "id": "mini-view",
+            "label": "Keep the tab in a mini view",
+            "description": "It shows in the corner while you work elsewhere. Press again to take it out",
+            "keys": "⌘⌥K"
+          },
+          "windows": {
+            "id": "mini-view",
+            "label": "Keep the tab in a mini view",
+            "description": "It shows in the corner while you work elsewhere. Press again to take it out",
+            "keys": "Ctrl+Alt+K"
+          },
+          "linux": {
+            "id": "mini-view",
+            "label": "Keep the tab in a mini view",
+            "description": "It shows in the corner while you work elsewhere. Press again to take it out",
+            "keys": "Ctrl+Alt+K"
+          }
+        },
+        {
+          "id": "split-right",
+          "macos": {
+            "id": "split-right",
+            "label": "Split sideways",
+            "description": "A new pane to the right",
+            "keys": "⌘D"
+          },
+          "windows": {
+            "id": "split-right",
+            "label": "Split sideways",
+            "description": "A new pane to the right",
+            "keys": "Ctrl+Shift+D"
+          },
+          "linux": {
+            "id": "split-right",
+            "label": "Split sideways",
+            "description": "A new pane to the right",
+            "keys": "Ctrl+Shift+D"
+          }
+        },
+        {
+          "id": "split-down",
+          "macos": {
+            "id": "split-down",
+            "label": "Split stacked",
+            "description": "A new pane below",
+            "keys": "⌘⇧D"
+          },
+          "windows": {
+            "id": "split-down",
+            "label": "Split stacked",
+            "description": "A new pane below",
+            "keys": "Ctrl+Alt+Shift+D"
+          },
+          "linux": {
+            "id": "split-down",
+            "label": "Split stacked",
+            "description": "A new pane below",
+            "keys": "Ctrl+Alt+Shift+D"
+          }
+        },
+        {
+          "id": "search",
+          "macos": {
+            "id": "search",
+            "label": "Search the output",
+            "description": "↵ for the next match, ⇧↵ for the previous",
+            "keys": "⌘F"
+          },
+          "windows": {
+            "id": "search",
+            "label": "Search the output",
+            "description": "Enter for the next match, Shift+Enter for the previous",
+            "keys": "Ctrl+Shift+F"
+          },
+          "linux": {
+            "id": "search",
+            "label": "Search the output",
+            "description": "Enter for the next match, Shift+Enter for the previous",
+            "keys": "Ctrl+Shift+F"
+          }
+        },
+        {
+          "id": "zoom",
+          "macos": {
+            "id": "zoom",
+            "label": "Bigger or smaller text",
+            "description": "In the terminal",
+            "keys": "⌘+  ⌘−"
+          },
+          "windows": {
+            "id": "zoom",
+            "label": "Bigger or smaller text",
+            "description": "In the terminal",
+            "keys": "Ctrl++  Ctrl+-"
+          },
+          "linux": {
+            "id": "zoom",
+            "label": "Bigger or smaller text",
+            "description": "In the terminal",
+            "keys": "Ctrl++  Ctrl+-"
+          }
+        },
+        {
+          "id": "skills",
+          "macos": {
+            "id": "skills",
+            "label": "Agent setup",
+            "description": "Opens or closes the tab",
+            "keys": "⌘⇧K"
+          },
+          "windows": {
+            "id": "skills",
+            "label": "Agent setup",
+            "description": "Opens or closes the tab",
+            "keys": "Ctrl+Alt+Shift+K"
+          },
+          "linux": {
+            "id": "skills",
+            "label": "Agent setup",
+            "description": "Opens or closes the tab",
+            "keys": "Ctrl+Alt+Shift+K"
+          }
+        },
+        {
+          "id": "memory",
+          "macos": {
+            "id": "memory",
+            "label": "Memory",
+            "description": "Opens or closes the tab",
+            "keys": "⌘⇧M"
+          },
+          "windows": {
+            "id": "memory",
+            "label": "Memory",
+            "description": "Opens or closes the tab",
+            "keys": "Ctrl+Alt+Shift+M"
+          },
+          "linux": {
+            "id": "memory",
+            "label": "Memory",
+            "description": "Opens or closes the tab",
+            "keys": "Ctrl+Alt+Shift+M"
+          }
+        },
+        {
+          "id": "automations",
+          "macos": {
+            "id": "automations",
+            "label": "Automations",
+            "description": "Opens or closes the tab",
+            "keys": "⌘⇧J"
+          },
+          "windows": {
+            "id": "automations",
+            "label": "Automations",
+            "description": "Opens or closes the tab",
+            "keys": "Ctrl+Alt+Shift+J"
+          },
+          "linux": {
+            "id": "automations",
+            "label": "Automations",
+            "description": "Opens or closes the tab",
+            "keys": "Ctrl+Alt+Shift+J"
+          }
+        },
+        {
+          "id": "commands",
+          "macos": {
+            "id": "commands",
+            "label": "Skills",
+            "description": "Opens or closes the tab",
+            "keys": "⌘⇧O"
+          },
+          "windows": {
+            "id": "commands",
+            "label": "Skills",
+            "description": "Opens or closes the tab",
+            "keys": "Ctrl+Alt+Shift+O"
+          },
+          "linux": {
+            "id": "commands",
+            "label": "Skills",
+            "description": "Opens or closes the tab",
+            "keys": "Ctrl+Alt+Shift+O"
+          }
+        }
+      ]
+    },
+    {
+      "id": "files",
+      "title": "Files and changes",
+      "shortcuts": [
+        {
+          "id": "review",
+          "macos": {
+            "id": "review",
+            "label": "Review every change",
+            "description": "All uncommitted changes as one diff",
+            "keys": "⌘⇧R"
+          },
+          "windows": {
+            "id": "review",
+            "label": "Review every change",
+            "description": "All uncommitted changes as one diff",
+            "keys": "Ctrl+Alt+Shift+R"
+          },
+          "linux": {
+            "id": "review",
+            "label": "Review every change",
+            "description": "All uncommitted changes as one diff",
+            "keys": "Ctrl+Alt+Shift+R"
+          }
+        },
+        {
+          "id": "files",
+          "macos": {
+            "id": "files",
+            "label": "Browse project files",
+            "description": "Opens or closes the Files tab",
+            "keys": "⌘⇧E"
+          },
+          "windows": {
+            "id": "files",
+            "label": "Browse project files",
+            "description": "Opens or closes the Files tab",
+            "keys": "Ctrl+Alt+Shift+E"
+          },
+          "linux": {
+            "id": "files",
+            "label": "Browse project files",
+            "description": "Opens or closes the Files tab",
+            "keys": "Ctrl+Alt+Shift+E"
+          }
+        },
+        {
+          "id": "go-to-file",
+          "macos": {
+            "id": "go-to-file",
+            "label": "Jump to a file by name",
+            "description": "Opens the Files tab with its filter ready",
+            "keys": "⌘P"
+          },
+          "windows": {
+            "id": "go-to-file",
+            "label": "Jump to a file by name",
+            "description": "Opens the Files tab with its filter ready",
+            "keys": "Ctrl+Shift+P"
+          },
+          "linux": {
+            "id": "go-to-file",
+            "label": "Jump to a file by name",
+            "description": "Opens the Files tab with its filter ready",
+            "keys": "Ctrl+Shift+P"
+          }
+        },
+        {
+          "id": "search-files",
+          "macos": {
+            "id": "search-files",
+            "label": "Search in files",
+            "description": "Every occurrence in the project, in the Files tab",
+            "keys": "⌘⇧F"
+          },
+          "windows": {
+            "id": "search-files",
+            "label": "Search in files",
+            "description": "Every occurrence in the project, in the Files tab",
+            "keys": "Ctrl+Alt+Shift+F"
+          },
+          "linux": {
+            "id": "search-files",
+            "label": "Search in files",
+            "description": "Every occurrence in the project, in the Files tab",
+            "keys": "Ctrl+Alt+Shift+F"
+          }
+        },
+        {
+          "id": "save",
+          "macos": {
+            "id": "save",
+            "label": "Save the file",
+            "description": "In the Files tab",
+            "keys": "⌘S"
+          },
+          "windows": {
+            "id": "save",
+            "label": "Save the file",
+            "description": "In the Files tab",
+            "keys": "Ctrl+S"
+          },
+          "linux": {
+            "id": "save",
+            "label": "Save the file",
+            "description": "In the Files tab",
+            "keys": "Ctrl+S"
+          }
+        },
+        {
+          "id": "preview",
+          "macos": {
+            "id": "preview",
+            "label": "Markdown preview or source",
+            "description": "In the Files tab",
+            "keys": "⌘⇧V"
+          },
+          "windows": {
+            "id": "preview",
+            "label": "Markdown preview or source",
+            "description": "In the Files tab",
+            "keys": "Ctrl+Alt+Shift+V"
+          },
+          "linux": {
+            "id": "preview",
+            "label": "Markdown preview or source",
+            "description": "In the Files tab",
+            "keys": "Ctrl+Alt+Shift+V"
+          }
+        },
+        {
+          "id": "step-files",
+          "macos": {
+            "id": "step-files",
+            "label": "Next or previous file",
+            "description": "In the Files and review tabs",
+            "keys": "⌃⌥↓  ⌃⌥↑"
+          },
+          "windows": {
+            "id": "step-files",
+            "label": "Next or previous file",
+            "description": "In the Files and review tabs",
+            "keys": "Ctrl+Alt+PgDn  Ctrl+Alt+PgUp"
+          },
+          "linux": {
+            "id": "step-files",
+            "label": "Next or previous file",
+            "description": "In the Files and review tabs",
+            "keys": "Ctrl+Alt+PgDn  Ctrl+Alt+PgUp"
+          }
+        },
+        {
+          "id": "reveal",
+          "macos": {
+            "id": "reveal",
+            "label": "Reveal in Finder",
+            "description": "The open file",
+            "keys": "⌘⌥R"
+          },
+          "windows": {
+            "id": "reveal",
+            "label": "Show in File Explorer",
+            "description": "The open file",
+            "keys": "Ctrl+Alt+R"
+          },
+          "linux": {
+            "id": "reveal",
+            "label": "Show in Files",
+            "description": "The open file",
+            "keys": "Ctrl+Alt+R"
+          }
+        },
+        {
+          "id": "copy-path",
+          "macos": {
+            "id": "copy-path",
+            "label": "Copy the file's path",
+            "description": "Add ⇧ for the path inside the project",
+            "keys": "⌘⌥C"
+          },
+          "windows": {
+            "id": "copy-path",
+            "label": "Copy the file's path",
+            "description": "Add ⇧ for the path inside the project",
+            "keys": "Ctrl+Alt+C"
+          },
+          "linux": {
+            "id": "copy-path",
+            "label": "Copy the file's path",
+            "description": "Add ⇧ for the path inside the project",
+            "keys": "Ctrl+Alt+C"
+          }
+        }
+      ]
+    },
+    {
+      "id": "input",
+      "title": "Message input",
+      "shortcuts": [
+        {
+          "id": "toggle-input",
+          "macos": {
+            "id": "toggle-input",
+            "label": "Show or hide the input",
+            "description": "Under the focused terminal",
+            "keys": "⌘I"
+          },
+          "windows": {
+            "id": "toggle-input",
+            "label": "Show or hide the input",
+            "description": "Under the focused terminal",
+            "keys": "Ctrl+Shift+I"
+          },
+          "linux": {
+            "id": "toggle-input",
+            "label": "Show or hide the input",
+            "description": "Under the focused terminal",
+            "keys": "Ctrl+Shift+I"
+          }
+        },
+        {
+          "id": "newline",
+          "macos": {
+            "id": "newline",
+            "label": "New line",
+            "description": "Without sending",
+            "keys": "⇧↵"
+          },
+          "windows": {
+            "id": "newline",
+            "label": "New line",
+            "description": "Without sending",
+            "keys": "Shift+Enter"
+          },
+          "linux": {
+            "id": "newline",
+            "label": "New line",
+            "description": "Without sending",
+            "keys": "Shift+Enter"
+          }
+        },
+        {
+          "id": "send-later",
+          "macos": {
+            "id": "send-later",
+            "label": "Send later",
+            "description": "Pick a time to send the message",
+            "keys": "⌥↵"
+          },
+          "windows": {
+            "id": "send-later",
+            "label": "Send later",
+            "description": "Pick a time to send the message",
+            "keys": "Alt+Enter"
+          },
+          "linux": {
+            "id": "send-later",
+            "label": "Send later",
+            "description": "Pick a time to send the message",
+            "keys": "Alt+Enter"
+          }
+        },
+        {
+          "id": "send-when-done",
+          "macos": {
+            "id": "send-when-done",
+            "label": "Send when done",
+            "description": "Sends once the agent finishes its turn",
+            "keys": "⌥⇧↵"
+          },
+          "windows": {
+            "id": "send-when-done",
+            "label": "Send when done",
+            "description": "Sends once the agent finishes its turn",
+            "keys": "Alt+Shift+Enter"
+          },
+          "linux": {
+            "id": "send-when-done",
+            "label": "Send when done",
+            "description": "Sends once the agent finishes its turn",
+            "keys": "Alt+Shift+Enter"
+          }
+        },
+        {
+          "id": "agent-mode",
+          "macos": {
+            "id": "agent-mode",
+            "label": "Switch the agent's mode",
+            "description": "Plan, accept edits and the rest, as in the terminal",
+            "keys": "⇧⇥"
+          },
+          "windows": {
+            "id": "agent-mode",
+            "label": "Switch the agent's mode",
+            "description": "Plan, accept edits and the rest, as in the terminal",
+            "keys": "Shift+Tab"
+          },
+          "linux": {
+            "id": "agent-mode",
+            "label": "Switch the agent's mode",
+            "description": "Plan, accept edits and the rest, as in the terminal",
+            "keys": "Shift+Tab"
+          }
+        },
+        {
+          "id": "recall",
+          "macos": {
+            "id": "recall",
+            "label": "Recall past messages",
+            "description": "At the start of the input",
+            "keys": "↑"
+          },
+          "windows": {
+            "id": "recall",
+            "label": "Recall past messages",
+            "description": "At the start of the input",
+            "keys": "↑"
+          },
+          "linux": {
+            "id": "recall",
+            "label": "Recall past messages",
+            "description": "At the start of the input",
+            "keys": "↑"
+          }
+        },
+        {
+          "id": "back-to-terminal",
+          "macos": {
+            "id": "back-to-terminal",
+            "label": "Back to the terminal",
+            "description": "The input stays open",
+            "keys": "Esc"
+          },
+          "windows": {
+            "id": "back-to-terminal",
+            "label": "Back to the terminal",
+            "description": "The input stays open",
+            "keys": "Esc"
+          },
+          "linux": {
+            "id": "back-to-terminal",
+            "label": "Back to the terminal",
+            "description": "The input stays open",
+            "keys": "Esc"
+          }
+        }
+      ]
+    }
+  ],
+  "changeable": [
+    {
+      "id": "tabSwitchNext",
+      "macos": {
+        "id": "tabSwitchNext",
+        "label": "Next tab",
+        "description": "Move to the next terminal or service in the pane",
+        "keys": "⌘⌥→"
+      },
+      "windows": {
+        "id": "tabSwitchNext",
+        "label": "Next tab",
+        "description": "Move to the next terminal or service in the pane",
+        "keys": "Ctrl+PageDown"
+      },
+      "linux": {
+        "id": "tabSwitchNext",
+        "label": "Next tab",
+        "description": "Move to the next terminal or service in the pane",
+        "keys": "Ctrl+PageDown"
+      }
+    },
+    {
+      "id": "tabSwitchPrev",
+      "macos": {
+        "id": "tabSwitchPrev",
+        "label": "Previous tab",
+        "description": "Move to the previous terminal or service in the pane",
+        "keys": "⌘⌥←"
+      },
+      "windows": {
+        "id": "tabSwitchPrev",
+        "label": "Previous tab",
+        "description": "Move to the previous terminal or service in the pane",
+        "keys": "Ctrl+PageUp"
+      },
+      "linux": {
+        "id": "tabSwitchPrev",
+        "label": "Previous tab",
+        "description": "Move to the previous terminal or service in the pane",
+        "keys": "Ctrl+PageUp"
+      }
+    },
+    {
+      "id": "paneFocusNext",
+      "macos": {
+        "id": "paneFocusNext",
+        "label": "Next pane",
+        "description": "Move the focus to the next pane",
+        "keys": "⌘⌥↓"
+      },
+      "windows": {
+        "id": "paneFocusNext",
+        "label": "Next pane",
+        "description": "Move the focus to the next pane",
+        "keys": "Ctrl+Shift+PageDown"
+      },
+      "linux": {
+        "id": "paneFocusNext",
+        "label": "Next pane",
+        "description": "Move the focus to the next pane",
+        "keys": "Ctrl+Shift+PageDown"
+      }
+    },
+    {
+      "id": "paneFocusPrev",
+      "macos": {
+        "id": "paneFocusPrev",
+        "label": "Previous pane",
+        "description": "Move the focus to the previous pane",
+        "keys": "⌘⌥↑"
+      },
+      "windows": {
+        "id": "paneFocusPrev",
+        "label": "Previous pane",
+        "description": "Move the focus to the previous pane",
+        "keys": "Ctrl+Shift+PageUp"
+      },
+      "linux": {
+        "id": "paneFocusPrev",
+        "label": "Previous pane",
+        "description": "Move the focus to the previous pane",
+        "keys": "Ctrl+Shift+PageUp"
+      }
+    },
+    {
+      "id": "renameProject",
+      "macos": {
+        "id": "renameProject",
+        "label": "Rename project",
+        "description": "Rename the project or duplicate selected in the sidebar",
+        "keys": "⌘R"
+      },
+      "windows": {
+        "id": "renameProject",
+        "label": "Rename project",
+        "description": "Rename the project or duplicate selected in the sidebar",
+        "keys": "Ctrl+Shift+R"
+      },
+      "linux": {
+        "id": "renameProject",
+        "label": "Rename project",
+        "description": "Rename the project or duplicate selected in the sidebar",
+        "keys": "Ctrl+Shift+R"
+      }
+    },
+    {
+      "id": "duplicateProject",
+      "macos": {
+        "id": "duplicateProject",
+        "label": "Duplicate project",
+        "description": "Open the Duplicate dialog for the project selected in the sidebar",
+        "keys": "⌘N"
+      },
+      "windows": {
+        "id": "duplicateProject",
+        "label": "Duplicate project",
+        "description": "Open the Duplicate dialog for the project selected in the sidebar",
+        "keys": "Ctrl+Shift+N"
+      },
+      "linux": {
+        "id": "duplicateProject",
+        "label": "Duplicate project",
+        "description": "Open the Duplicate dialog for the project selected in the sidebar",
+        "keys": "Ctrl+Shift+N"
+      }
+    },
+    {
+      "id": "pinProject",
+      "macos": {
+        "id": "pinProject",
+        "label": "Pin project",
+        "description": "Keep the project selected in the sidebar at its top. Press again to unpin",
+        "keys": "⌘⌥P"
+      },
+      "windows": {
+        "id": "pinProject",
+        "label": "Pin project",
+        "description": "Keep the project selected in the sidebar at its top. Press again to unpin",
+        "keys": "Ctrl+Alt+P"
+      },
+      "linux": {
+        "id": "pinProject",
+        "label": "Pin project",
+        "description": "Keep the project selected in the sidebar at its top. Press again to unpin",
+        "keys": "Ctrl+Alt+P"
+      }
+    },
+    {
+      "id": "deleteProject",
+      "macos": {
+        "id": "deleteProject",
+        "label": "Delete project",
+        "description": "Remove the project or duplicate selected in the sidebar, after a confirmation",
+        "keys": "⌘⇧⌫"
+      },
+      "windows": {
+        "id": "deleteProject",
+        "label": "Delete project",
+        "description": "Remove the project or duplicate selected in the sidebar, after a confirmation",
+        "keys": "Ctrl+Shift+Backspace"
+      },
+      "linux": {
+        "id": "deleteProject",
+        "label": "Delete project",
+        "description": "Remove the project or duplicate selected in the sidebar, after a confirmation",
+        "keys": "Ctrl+Shift+Backspace"
+      }
+    },
+    {
+      "id": "dictate",
+      "macos": {
+        "id": "dictate",
+        "label": "Dictate",
+        "description": "Speak into the focused input or terminal with VoiceToText. Press again to insert",
+        "keys": "⌘⌥V"
+      },
+      "windows": null,
+      "linux": null
+    }
+  ]
+}

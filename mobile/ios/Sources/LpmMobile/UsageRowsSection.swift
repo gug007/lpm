@@ -10,6 +10,7 @@ import SwiftUI
 /// Claude account row switches the project to it.
 struct UsageRowsSection: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.detailOpener) private var opener
     var project: Project?
     var rest = UsageRest(shown: true)
     @State private var expanded: Set<String> = []
@@ -62,10 +63,16 @@ struct UsageRowsSection: View {
                     .textCase(.uppercase)
                     .foregroundStyle(.secondary)
                 Spacer()
-                NavigationLink {
-                    UsageScreen()
-                } label: {
-                    Text("Details")
+                Group {
+                    if let opener {
+                        Button("Details") { opener.route(.usage) }
+                    } else {
+                        NavigationLink {
+                            UsageScreen()
+                        } label: {
+                            Text("Details")
+                        }
+                    }
                 }
                 .font(.subheadline)
                 .textCase(nil)

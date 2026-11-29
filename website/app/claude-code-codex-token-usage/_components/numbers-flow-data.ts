@@ -81,7 +81,7 @@ export const FLOW_STAGES: FlowStage[] = [
       },
       {
         icon: Smartphone,
-        lead: "lpm iPhone app",
+        lead: "lpm Link phone app",
         href: MOBILE_PATH,
         detail:
           "straight from your computer over your network or tailnet, no cloud relay",

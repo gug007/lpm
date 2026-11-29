@@ -11,7 +11,7 @@ const STEPS = [
   },
   {
     when: "One finishes or needs you",
-    body: "While your laptop is connected, the chime and the banner go to it, the Mac you used last. With the laptop shut, lpm Link on your iPhone can tell you instead.",
+    body: "While your laptop is connected, the chime and the banner go to it, the Mac you used last. With the laptop shut, lpm Link on your phone can tell you instead.",
   },
   {
     when: "You come back",

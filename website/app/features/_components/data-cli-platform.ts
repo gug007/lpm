@@ -86,7 +86,7 @@ export const CLI_AREA: FeatureArea = {
     },
     {
       title: "lpm pair · lpm mobile pair",
-      body: "Pair a headless server with your computer or an iPhone from its terminal. The phone's QR code draws right in the shell.",
+      body: "Pair a headless server with your computer or a phone from its terminal. The phone's QR code draws right in the shell.",
       mono: true,
     },
     {
@@ -111,8 +111,8 @@ export const PLATFORM_AREA: FeatureArea = {
     {
       icon: ShieldCheck,
       title: "No tracking in the apps",
-      body: "The CLI and the iPhone app include no analytics. The desktop app sends crash reports and a daily usage ping with no ID on it, and both can be turned off in Settings. It also checks GitHub for updates; otherwise the apps go online only for features you turn on and things you start.",
-      note: "Paired-iPhone pushes pass through lpm's relay, encrypted.",
+      body: "The CLI and lpm Link include no analytics. The desktop app sends crash reports and a daily usage ping with no ID on it, and both can be turned off in Settings. It also checks GitHub for updates; otherwise the apps go online only for features you turn on and things you start.",
+      note: "Pushes to a paired phone pass through lpm's relay, encrypted.",
     },
     {
       icon: BadgeCheck,

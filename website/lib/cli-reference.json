@@ -1,0 +1,716 @@
+{
+  "version": "0.7.68",
+  "commands": [
+    {
+      "name": "config",
+      "about": "Resolve, validate, and safely apply lpm YAML configuration",
+      "usage": "lpm config <COMMAND>",
+      "subcommands": [
+        {
+          "name": "resolve",
+          "about": "Resolve a directory to the deepest matching lpm project root"
+        },
+        {
+          "name": "validate",
+          "about": "Validate an lpm project, repo, global, or template YAML file"
+        },
+        {
+          "name": "get",
+          "about": "Read one config layer with a revision for a safe later apply"
+        },
+        {
+          "name": "apply",
+          "about": "Validate and atomically apply a config candidate through the running app"
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "automations",
+      "about": "Create, edit, run, pause, and inspect automations",
+      "usage": "lpm automations <COMMAND>",
+      "subcommands": [
+        {
+          "name": "list",
+          "about": "List automations and their current state"
+        },
+        {
+          "name": "run",
+          "about": "Run an automation immediately"
+        },
+        {
+          "name": "stop",
+          "about": "Stop an automation's current run"
+        },
+        {
+          "name": "take-over",
+          "about": "Stop a running Claude automation and carry its conversation on in a terminal"
+        },
+        {
+          "name": "enable",
+          "about": "Enable a scheduled automation"
+        },
+        {
+          "name": "disable",
+          "about": "Disable a scheduled automation"
+        },
+        {
+          "name": "history",
+          "about": "Show an automation's run and conversation history"
+        },
+        {
+          "name": "output",
+          "about": "Print an automation's current live output"
+        },
+        {
+          "name": "show",
+          "about": "Print an automation's definition"
+        },
+        {
+          "name": "open",
+          "about": "Open an automation's page in the app"
+        },
+        {
+          "name": "add",
+          "about": "Create an automation"
+        },
+        {
+          "name": "edit",
+          "about": "Change an automation's definition"
+        },
+        {
+          "name": "remove",
+          "about": "Delete an automation and its run history [alias: rm]"
+        },
+        {
+          "name": "answer",
+          "about": "Answer or dismiss the question an automation is waiting on"
+        },
+        {
+          "name": "remove-run",
+          "about": "Remove one run (or one message of it) from an automation's history"
+        },
+        {
+          "name": "mark-read",
+          "about": "Mark an automation's runs read, or every automation's"
+        },
+        {
+          "name": "test-check",
+          "about": "Try an automation's check command now, the way a scheduled run would"
+        },
+        {
+          "name": "reply",
+          "about": "Continue an AI automation conversation"
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "skills",
+      "about": "List, show, add, edit, and remove /name skills every agent can read",
+      "usage": "lpm skills <COMMAND>",
+      "subcommands": [
+        {
+          "name": "list",
+          "about": "List skills made in lpm, the project's and the global ones"
+        },
+        {
+          "name": "show",
+          "about": "Print a skill's prompt"
+        },
+        {
+          "name": "add",
+          "about": "Save a new skill"
+        },
+        {
+          "name": "edit",
+          "about": "Change a skill"
+        },
+        {
+          "name": "remove",
+          "about": "Delete a skill [alias: rm]"
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "ask",
+      "about": "Ask the user a question from inside an automation run",
+      "usage": "lpm ask [OPTIONS] [QUESTION]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--confirm",
+          "about": "A yes/no question"
+        },
+        {
+          "flags": "--choice <LABEL>",
+          "about": "An option to pick from; repeat for each one"
+        },
+        {
+          "flags": "--text",
+          "about": "A question answered in the user's own words"
+        },
+        {
+          "flags": "--multiple",
+          "about": "Allow picking more than one option"
+        },
+        {
+          "flags": "--other",
+          "about": "Also take an answer that isn't one of the options"
+        },
+        {
+          "flags": "--multiline",
+          "about": "A larger box for a longer answer"
+        },
+        {
+          "flags": "--placeholder <TEXT>",
+          "about": "Hint shown in an empty answer box"
+        },
+        {
+          "flags": "--yes-label <LABEL>",
+          "about": "Label for the yes button"
+        },
+        {
+          "flags": "--no-label <LABEL>",
+          "about": "Label for the no button"
+        },
+        {
+          "flags": "--default <ANSWER>",
+          "about": "The answer used if nobody answers before --timeout"
+        },
+        {
+          "flags": "--optional",
+          "about": "The user may leave it unanswered"
+        },
+        {
+          "flags": "--timeout <DURATION>",
+          "about": "Stop waiting after this long, e.g. 30m, 4h, 2d (a minute to a year)"
+        },
+        {
+          "flags": "--form <JSON>",
+          "about": "Several questions at once, as JSON ({\"questions\":[...]}); `-` reads it from stdin"
+        },
+        {
+          "flags": "--key <KEY>",
+          "about": "File the question under KEY: one open question per key, and its answer goes to the automation's onAnswer command"
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "about": "List every project with its running state, service counts, and agents",
+      "usage": "lpm list [OPTIONS]",
+      "subcommands": [],
+      "options": []
+    },
+    {
+      "name": "project",
+      "about": "Show everything about one project: services, terminals, actions, live status",
+      "usage": "lpm project [OPTIONS] [NAME]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--full",
+          "about": "With --json, include env maps, full action details, and terminal history"
+        }
+      ]
+    },
+    {
+      "name": "logs",
+      "about": "Print a running service pane's recent output (its scrollback)",
+      "usage": "lpm logs [OPTIONS] [SERVICE]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to read from; omit to infer from the environment / cwd"
+        },
+        {
+          "flags": "-n, --lines <LINES>",
+          "about": "Number of trailing lines to capture (1..=10000) [default: 200]"
+        },
+        {
+          "flags": "--pane <PANE>",
+          "about": "Capture pane by index instead of by service (0-based)"
+        }
+      ]
+    },
+    {
+      "name": "status",
+      "about": "Show live agent status (Running / Waiting / Done / Error) across projects",
+      "usage": "lpm status [OPTIONS] [NAME]",
+      "subcommands": [],
+      "options": []
+    },
+    {
+      "name": "start",
+      "about": "Start a project's services via the running app",
+      "usage": "lpm start [OPTIONS] [NAME]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--profile <PROFILE>",
+          "about": "Start only a named profile's subset of services"
+        }
+      ]
+    },
+    {
+      "name": "stop",
+      "about": "Stop a project's services via the running app",
+      "usage": "lpm stop [OPTIONS] [NAME]",
+      "subcommands": [],
+      "options": []
+    },
+    {
+      "name": "service",
+      "about": "Start, stop, or restart one service via the running app",
+      "usage": "lpm service [OPTIONS] <SERVICE> <OP>",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to act on; omit to infer from the environment / cwd"
+        }
+      ]
+    },
+    {
+      "name": "wait",
+      "about": "Wait until a project / service / port is ready, or its agents settle",
+      "usage": "lpm wait [OPTIONS] [NAME]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "The project, as a flag like the other commands take it"
+        },
+        {
+          "flags": "--service <SERVICE>",
+          "about": "Wait for this declared service to be running"
+        },
+        {
+          "flags": "--port <PORT>",
+          "about": "Wait for this TCP port to be listening (needs no project)"
+        },
+        {
+          "flags": "--agent",
+          "about": "Wait until the project's AI agents settle: one reports after the wait starts and none is still working, ignoring the calling tab's own agent (needs the app running)"
+        },
+        {
+          "flags": "--timeout <TIMEOUT>",
+          "about": "Give up after this many seconds (1..=3600) [default: 60]"
+        }
+      ]
+    },
+    {
+      "name": "set-status",
+      "about": "Set an agent-status key on a project (via the running app)",
+      "usage": "lpm set-status [OPTIONS] <KEY> <VALUE>",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--icon <ICON>",
+          "about": ""
+        },
+        {
+          "flags": "--color <COLOR>",
+          "about": ""
+        },
+        {
+          "flags": "--priority <PRIORITY>",
+          "about": ""
+        },
+        {
+          "flags": "--pane <PANE>",
+          "about": "Terminal tab the status belongs to; defaults to the tab this runs in"
+        },
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to set on; omit to infer from the environment / cwd"
+        }
+      ]
+    },
+    {
+      "name": "pair",
+      "about": "Mint an invite so another machine can control this one",
+      "usage": "lpm pair [OPTIONS]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--cancel",
+          "about": "Withdraw the outstanding invite instead of minting one"
+        },
+        {
+          "flags": "--lan",
+          "about": "Accept connections on every network interface, not just this machine. Needed on a LAN; unsafe on a public IP without a firewall"
+        },
+        {
+          "flags": "--bind <ADDRESS>",
+          "about": "Listen on this address only — e.g. a tailnet IP. Safer than --lan on a server, which would also expose the port to the public internet"
+        }
+      ]
+    },
+    {
+      "name": "awake",
+      "about": "Keep this machine awake while agents work, for a set time, or until turned off",
+      "usage": "lpm awake [OPTIONS] [WHAT]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--then <TIME>",
+          "about": "After the last agent finishes, stay awake this long (e.g. 10m; 0 to let it sleep)"
+        }
+      ]
+    },
+    {
+      "name": "ports",
+      "about": "List every listening TCP port with the project and service holding it",
+      "usage": "lpm ports [OPTIONS]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--computers",
+          "about": "Include each connected paired computer's ports"
+        }
+      ]
+    },
+    {
+      "name": "connections",
+      "about": "Show what this machine hosts and what it's connected to",
+      "usage": "lpm connections [OPTIONS]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--activity",
+          "about": "List the latest copies agents made between computers instead"
+        }
+      ]
+    },
+    {
+      "name": "cp",
+      "about": "Copy files between this computer and one it connects to",
+      "usage": "lpm cp [OPTIONS] <SRC> <DST>",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--force",
+          "about": "Replace files that are already there"
+        }
+      ]
+    },
+    {
+      "name": "exec",
+      "about": "Run a command on a computer this one connects to",
+      "usage": "lpm exec [OPTIONS] --on <NAME[:PATH]> <COMMAND>...",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--on <NAME[:PATH]>",
+          "about": "The computer, and optionally the folder there: NAME or NAME:PATH"
+        }
+      ]
+    },
+    {
+      "name": "generate",
+      "about": "Make an image or an audio file with the keys saved in lpm",
+      "usage": "lpm generate <COMMAND>",
+      "subcommands": [
+        {
+          "name": "image",
+          "about": "Make an image from a prompt"
+        },
+        {
+          "name": "speech",
+          "about": "Speak text into an audio file"
+        },
+        {
+          "name": "models",
+          "about": "List the models, whose key each needs and whether one is saved"
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "mobile",
+      "about": "Pair a phone with this machine, and manage the phones already paired",
+      "usage": "lpm mobile <COMMAND>",
+      "subcommands": [
+        {
+          "name": "pair",
+          "about": "Mint a single-use invite for the iOS app to scan"
+        },
+        {
+          "name": "devices",
+          "about": "List the phones paired with this machine"
+        },
+        {
+          "name": "revoke",
+          "about": "Unpair a phone, by the id `lpm mobile devices` prints"
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "clear-status",
+      "about": "Clear an agent-status key on a project (via the running app)",
+      "usage": "lpm clear-status [OPTIONS] <KEY>",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to clear on; omit to infer from the environment / cwd"
+        }
+      ]
+    },
+    {
+      "name": "rename",
+      "about": "Rename a project or duplicate as lpm shows it (via the running app)",
+      "usage": "lpm rename [OPTIONS] [NAME]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--clear",
+          "about": "Go back to showing the project's own name"
+        },
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to rename; omit for the current one (in an automation run, the copy it works in)"
+        }
+      ]
+    },
+    {
+      "name": "work-status",
+      "about": "Set the status on a project or duplicate, as its Status menu does: In progress, Review, Blocked, Done, and so on. For an agent's own status, see set-status",
+      "usage": "lpm work-status [OPTIONS] [STATUS]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--note <NOTE>",
+          "about": "A line shown under the project's name, such as a ticket or a reason"
+        },
+        {
+          "flags": "--emoji <EMOJI>",
+          "about": "The emoji for a status of your own"
+        },
+        {
+          "flags": "--clear",
+          "about": "Take the status off"
+        },
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to set it on; omit for the current one (in an automation run, the copy it works in)"
+        }
+      ]
+    },
+    {
+      "name": "duplicate",
+      "about": "Duplicate a project into standalone copies",
+      "usage": "lpm duplicate [OPTIONS] [NAME]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "-n, --count <COUNT>",
+          "about": "Number of copies to create (1..=50) [default: 1]"
+        },
+        {
+          "flags": "--label <LABEL>",
+          "about": "Display label in <project-name>-<short-description> form. Repeat in creation order"
+        },
+        {
+          "flags": "--group <GROUP>",
+          "about": "Group the copies under this sidebar folder"
+        },
+        {
+          "flags": "--run <RUN>",
+          "about": "Action to queue on each copy (conflicts with --command)"
+        },
+        {
+          "flags": "--command <COMMAND>",
+          "about": "Command to queue on each copy (conflicts with --run)"
+        },
+        {
+          "flags": "--prompt <PROMPT>",
+          "about": "Prompt to send to the queued action/command"
+        },
+        {
+          "flags": "--exclude-uncommitted",
+          "about": "Strip uncommitted changes from each copy (overrides the app setting)"
+        },
+        {
+          "flags": "--include-uncommitted",
+          "about": "Keep uncommitted changes in each copy (overrides the app setting)"
+        },
+        {
+          "flags": "--reinstall-deps",
+          "about": "Reinstall dependencies in each copy"
+        },
+        {
+          "flags": "--no-pull",
+          "about": "Do not git-pull latest in each copy (overrides the app default)"
+        }
+      ]
+    },
+    {
+      "name": "worktree",
+      "about": "Create linked Git worktrees of a project via the running app",
+      "usage": "lpm worktree [OPTIONS] [NAME]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "-n, --count <COUNT>",
+          "about": "Number of worktrees to create (1..=50) [default: 1]"
+        },
+        {
+          "flags": "--label <LABEL>",
+          "about": "Display label in <project-name>-<short-description> form. Repeat in creation order"
+        },
+        {
+          "flags": "--group <GROUP>",
+          "about": "Group the worktrees under this sidebar folder"
+        },
+        {
+          "flags": "--run <RUN>",
+          "about": "Action to queue on each worktree (conflicts with --command)"
+        },
+        {
+          "flags": "--command <COMMAND>",
+          "about": "Command to queue on each worktree (conflicts with --run)"
+        },
+        {
+          "flags": "--prompt <PROMPT>",
+          "about": "Prompt to send to the queued action/command"
+        },
+        {
+          "flags": "--issue <NUMBER>",
+          "about": "Start from this open GitHub or GitLab issue: the branch is named from it, its pull request closes it, and --run or --command gets it as the prompt unless --prompt is given"
+        },
+        {
+          "flags": "--reinstall-deps",
+          "about": "Reinstall dependencies in each worktree"
+        }
+      ]
+    },
+    {
+      "name": "archive",
+      "about": "Archive a project (via the running app): it leaves the app's lists, its services stop and its automations pause; its config, notes and folder stay",
+      "usage": "lpm archive [OPTIONS] <NAME>",
+      "subcommands": [],
+      "options": []
+    },
+    {
+      "name": "unarchive",
+      "about": "Bring an archived project back (via the running app); its automations resume from now",
+      "usage": "lpm unarchive [OPTIONS] <NAME>",
+      "subcommands": [],
+      "options": []
+    },
+    {
+      "name": "remove",
+      "about": "Remove a project (via the running app). Originals and SSH projects require --force",
+      "usage": "lpm remove [OPTIONS] <NAME>",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--force",
+          "about": "Allow removing an original project (its source folder is kept)"
+        }
+      ]
+    },
+    {
+      "name": "auto-pull",
+      "about": "Show or set whether the app fast-forwards a project from origin by itself",
+      "usage": "lpm auto-pull [OPTIONS] [NAME]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--set <STATE>",
+          "about": "Set this project's own auto pull via the running app; `default` removes it so the project follows its parent (for a duplicate or worktree) or the Settings mode [possible values: on, off, default]"
+        },
+        {
+          "flags": "--all",
+          "about": "List every project instead of one"
+        }
+      ]
+    },
+    {
+      "name": "close",
+      "about": "Close a terminal tab (via the running app)",
+      "usage": "lpm close [OPTIONS] [TAB]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to look in; omit to infer from the environment / cwd. A tab's id is found wherever it is"
+        },
+        {
+          "flags": "--when-done",
+          "about": "Close it once its agent's turn ends, instead of now"
+        },
+        {
+          "flags": "--force",
+          "about": "Close it even if its agent, a command or an unsent message goes with it"
+        }
+      ]
+    },
+    {
+      "name": "run",
+      "about": "Queue an action/command in a new terminal in the app (fire-and-forget)",
+      "usage": "lpm run [OPTIONS] [ACTION]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--command <COMMAND>",
+          "about": "Shell command to run instead of a declared action"
+        },
+        {
+          "flags": "--prompt <PROMPT>",
+          "about": "Prompt to send to the action/command; `/name args` sends that saved command's prompt with the arguments filled in"
+        },
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to run in; omit to infer from the environment / cwd"
+        }
+      ]
+    },
+    {
+      "name": "update",
+      "about": "Check for and install lpm updates through the running app",
+      "usage": "lpm update [OPTIONS]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "--check",
+          "about": "Report the installed and available versions, and whether services still run on an older lpm, without installing anything"
+        },
+        {
+          "flags": "--now",
+          "about": "Install right away, even if agents are mid-turn"
+        },
+        {
+          "flags": "--stable",
+          "about": "From a Beta build, install the latest stable release instead"
+        },
+        {
+          "flags": "--cancel",
+          "about": "Call off an install that is waiting, or still downloading"
+        },
+        {
+          "flags": "--restart-services",
+          "about": "Stop every service and start it again on this lpm. Services keep running through an update, on the build they started on"
+        }
+      ]
+    },
+    {
+      "name": "refresh-label",
+      "about": "Rerun an action's label commands now (or every one in the project) and redraw labels built from git, via the running app",
+      "usage": "lpm refresh-label [OPTIONS] [ACTION]",
+      "subcommands": [],
+      "options": [
+        {
+          "flags": "-p, --project <PROJECT>",
+          "about": "Project to refresh; omit to infer from the environment / cwd"
+        }
+      ]
+    }
+  ]
+}

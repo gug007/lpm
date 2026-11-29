@@ -15,6 +15,7 @@ import { TerminalsSection } from "@/components/config/sections/terminals-section
 import { ValidationSection } from "@/components/config/sections/validation-section";
 import { ZonesSection } from "@/components/config/sections/zones-section";
 import type { DocsSlug } from "@/lib/docs-pages";
+import { CliReference } from "./cli-reference";
 import { ConceptsGuide } from "./concepts-guide";
 import { AccountsGuide } from "./guides/accounts-guide";
 import { AgentsGuide } from "./guides/agents-guide";
@@ -22,10 +23,13 @@ import { AutomationsGuide } from "./guides/automations-guide";
 import { ComputersGuide } from "./guides/computers-guide";
 import { CopiesGuide } from "./guides/copies-guide";
 import { PhoneGuide } from "./guides/phone-guide";
+import { QuickstartGuide } from "./guides/quickstart-guide";
 import { ReviewGuide } from "./guides/review-guide";
 import { InstallGuide } from "./install-guide";
+import { ShortcutsReference } from "./shortcuts-reference";
 
 export const DOCS_CONTENT: Record<DocsSlug, ComponentType> = {
+  quickstart: QuickstartGuide,
   install: InstallGuide,
   concepts: ConceptsGuide,
   "ask-your-agent": AgentSection,
@@ -47,6 +51,8 @@ export const DOCS_CONTENT: Record<DocsSlug, ComponentType> = {
   layers: LayersSection,
   "global-config": GlobalSection,
   templates: TemplatesSection,
+  cli: CliReference,
+  shortcuts: ShortcutsReference,
   recipes: RecipesSection,
   "path-resolution": PathSection,
   validation: ValidationSection,

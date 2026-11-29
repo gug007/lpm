@@ -3191,6 +3191,7 @@ final class AppModel {
     private func wireTerminalStreams(_ c: LpmClient) {
         c.onSeed = { [weak self] id, cols, rows, data, reset in
             self?.terminalScreens.current(id)?.seed(cols, rows, data, reset)
+            self?.composerStores[id]?.screenCameBack()
         }
         c.onOutput = { [weak self] id, data in self?.terminalScreens.current(id)?.output(data) }
         c.onControl = { [weak self] id, owner in self?.setControlOwner(id, owner) }

@@ -102,7 +102,9 @@ data class ComposerState(
     /** The last prompt this phone sent here, offered back in the empty field. */
     val lastSent: String? = null,
     /** What the next prompt asks the agent for instead of a text answer. */
-    val answer: AnswerKind? = null
+    val answer: AnswerKind? = null,
+    /** Prompts sent while the Mac was away, in the order they were sent. */
+    val waiting: List<WaitingPrompt> = emptyList()
 ) {
     val activeTab: ComposerTab get() = tabs.getOrNull(activeIndex) ?: ComposerTab()
     val text: String get() = tabs.getOrNull(activeIndex)?.text.orEmpty()

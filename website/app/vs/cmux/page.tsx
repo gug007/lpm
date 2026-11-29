@@ -117,7 +117,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "How do I move a cmux setup to lpm?",
     answer:
-      "There is nothing to convert: cmux.json describes your terminal, not your stack. Add the folder in lpm and it lists the services it finds in the repo — package.json scripts, a Procfile or Gemfile, compose files — for you to prune, with Generate with AI in the config editor if you want another draft. A command you kept as a cmux action becomes an lpm action: one click, or lpm run.",
+      "Not much. A cmux workspace command can open your processes in panes, but lpm reads the stack from the repo itself. Add the folder in lpm and it lists the services it finds in the repo — package.json scripts, a Procfile or Gemfile, compose files — for you to prune, with Generate with AI in the config editor if you want another draft. A command you kept as a cmux action becomes an lpm action: one click, or lpm run.",
   },
   {
     question: "Does lpm need tmux?",
@@ -279,7 +279,7 @@ lpm status --json`}
           },
           {
             href: MOBILE_PATH,
-            title: "lpm on your iPhone",
+            title: "lpm on your phone",
             description:
               "Open a terminal tab running on your computer, type into it, and get a push when Claude Code, Codex or Gemini CLI is waiting on you.",
           },

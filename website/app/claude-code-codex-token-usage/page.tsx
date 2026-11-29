@@ -143,9 +143,9 @@ export default function ClaudeCodeCodexTokenUsagePage() {
           },
           {
             href: MOBILE_PATH,
-            title: "Usage and Stats on your iPhone",
+            title: "Usage and Stats on your phone",
             description:
-              "Check limits and token totals from the lpm iPhone app, straight from your computer.",
+              "Check limits and token totals from lpm Link on your phone, straight from your computer.",
           },
           {
             href: AI_AGENTS_PATH,

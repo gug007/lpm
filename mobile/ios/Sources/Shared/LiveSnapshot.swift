@@ -16,8 +16,18 @@ struct LiveSnapshot: Codable, Equatable {
         var since: Int
         var turnStart: Int
         var endedAt: Int
+        /// Only on the first agent, while it waits on a permission prompt the Mac
+        /// could read off its screen, as a Waiting alert's `dialog` names it; the
+        /// Mac's own updates carry it.
+        var dialog: AgentAlertDialog?
 
         var id: String { project + "\u{0}" + key }
+
+        /// What Allow and Deny on the Live Activity answer, when they can.
+        var ask: AgentAlertDialog? {
+            guard agentState == .needsYou, !terminalId.isEmpty, since > 0 else { return nil }
+            return dialog
+        }
         var agentState: AgentState { AgentState.of(state) }
         var projectName: String { projectLabel.isEmpty ? project : projectLabel }
         var tabName: String { terminal.isEmpty ? agentProviderLabel(forStatusKey: key) : terminal }
@@ -59,6 +69,7 @@ struct LiveSnapshot: Codable, Equatable {
             since = try c.decodeIfPresent(Int.self, forKey: .since) ?? 0
             turnStart = try c.decodeIfPresent(Int.self, forKey: .turnStart) ?? 0
             endedAt = try c.decodeIfPresent(Int.self, forKey: .endedAt) ?? 0
+            dialog = try? c.decodeIfPresent(AgentAlertDialog.self, forKey: .dialog)
         }
     }
 

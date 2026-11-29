@@ -195,7 +195,9 @@ internal fun ComposerHost(
                     historyStart = HistoryFilter.All
                     showHistory = true
                 },
-                onAnswerOff = viewModel::answerOff
+                onAnswerOff = viewModel::answerOff,
+                onEditWaiting = viewModel::editWaiting,
+                onRetryWaiting = viewModel::retryWaiting
             ),
             dictationStrip = { stripModifier ->
                 DictationStrip(

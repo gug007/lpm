@@ -366,7 +366,7 @@ export default function LpmVsIterm2Page() {
           },
           {
             href: MOBILE_PATH,
-            title: "Your Mac's terminals on an iPhone",
+            title: "Your Mac's terminals on your phone",
             description:
               "The lpm Link app mirrors a tab running on the Mac, takes typing, and pings you when Claude Code, Codex or Gemini CLI needs an answer.",
           },

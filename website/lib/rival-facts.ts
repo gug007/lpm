@@ -10,7 +10,7 @@ type RivalFacts = {
 // the site repeats lives here with the day it was last read from its source.
 // Re-read the sources, then move `checked` forward, in the same change.
 export const CMUX_FACTS = {
-  checked: "2026-11-19",
+  checked: "2026-11-29",
   sources: [
     { href: "https://cmux.com/docs", label: "cmux's documentation" },
     {

@@ -3,7 +3,12 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { FaqAsk } from "@/components/home/faq-ask";
 import { SectionHeader } from "@/components/section-header";
-import { OTHER_RESUME_AGENT_NAMES, OTHER_STATUS_AGENT_NAMES } from "@/lib/app-facts";
+import {
+  OTHER_RESUME_AGENT_NAMES,
+  OTHER_STATUS_AGENT_NAMES,
+  PHONE_APP_DEVICES,
+  PHONE_APP_NAME,
+} from "@/lib/app-facts";
 import {
   LINUX_HOST_PATH,
   MAC_MINI_PATH,
@@ -63,14 +68,13 @@ const FAQS: QA[] = [
       "It can replace your terminal: every project gets tabs, split panes, search, a Files tab with an editor, diff review and, on macOS and Windows, a built-in browser tab. It works alongside your code editor, and one click opens a project in Cursor, VS Code, Zed and others.",
   },
   {
-    question: "Is there an iPhone app?",
-    short:
-      "Yes. lpm link pairs by QR code, mirrors your terminals live and tells you when an agent needs you.",
+    question: "Is there a phone app?",
+    short: `Yes, for ${PHONE_APP_DEVICES}. ${PHONE_APP_NAME} pairs by QR code, mirrors your terminals live and tells you when an agent needs you.`,
     answer: (
       <>
-        Yes.{" "}
+        Yes, for {PHONE_APP_DEVICES}.{" "}
         <Link href={MOBILE_PATH} className={LINK}>
-          lpm link
+          {PHONE_APP_NAME}
         </Link>{" "}
         pairs with your computer by QR code. It mirrors your terminals live so
         you can type into them, shows which agent needs you, sends encrypted
@@ -78,8 +82,7 @@ const FAQS: QA[] = [
         and run automations. Everything still runs on your computer.
       </>
     ),
-    answerText:
-      "Yes. lpm link pairs with your computer by QR code. It mirrors your terminals live so you can type into them, shows which agent needs you, sends encrypted push notifications, and lets you start projects, review diffs, commit and run automations. Everything still runs on your computer.",
+    answerText: `Yes, for ${PHONE_APP_DEVICES}. ${PHONE_APP_NAME} pairs with your computer by QR code. It mirrors your terminals live so you can type into them, shows which agent needs you, sends encrypted push notifications, and lets you start projects, review diffs, commit and run automations. Everything still runs on your computer.`,
   },
   {
     question: "Does lpm work with remote servers?",
@@ -119,7 +122,7 @@ const FAQS: QA[] = [
         reports and a daily usage ping with no ID on it, and both can be turned
         off in Settings. It checks
         GitHub for updates, and AI features such as commit messages run through
-        your own agent CLI. If you pair an iPhone and turn on push
+        your own agent CLI. If you pair a phone and turn on push
         notifications, they are sealed on your computer and relayed through lpm.cx,
         which can&apos;t read them. Only this website uses visitor analytics;
         see the{" "}
@@ -130,7 +133,7 @@ const FAQS: QA[] = [
       </>
     ),
     answerText:
-      "Never your code. The desktop app has no account. It sends crash reports and a daily usage ping with no ID on it, and both can be turned off in Settings. It checks GitHub for updates, and AI features such as commit messages run through your own agent CLI. If you pair an iPhone and turn on push notifications, they are sealed on your computer and relayed through lpm.cx, which can't read them. Only this website uses visitor analytics; see the privacy policy.",
+      "Never your code. The desktop app has no account. It sends crash reports and a daily usage ping with no ID on it, and both can be turned off in Settings. It checks GitHub for updates, and AI features such as commit messages run through your own agent CLI. If you pair a phone and turn on push notifications, they are sealed on your computer and relayed through lpm.cx, which can't read them. Only this website uses visitor analytics; see the privacy policy.",
   },
   {
     question: "How does lpm update?",

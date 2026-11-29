@@ -40,5 +40,20 @@ struct AgentAnswer: Equatable {
         option = action == .allow ? shown?.allowKey : nil
     }
 
+    /// Allow or Deny from the Live Activity, for the prompt its first agent waits on.
+    init(_ intent: LiveAnswerIntent) {
+        serverId = intent.serverId.isEmpty ? nil : intent.serverId
+        project = intent.project
+        projectLabel = intent.projectLabel
+        terminal = intent.terminal
+        terminalId = intent.terminalId
+        key = intent.key
+        ts = intent.ts
+        action = intent.allow ? .allow : .deny
+        text = nil
+        dialog = intent.allow ? intent.dialog : nil
+        option = intent.allow ? intent.option : nil
+    }
+
     var title: String { projectLabel.isEmpty ? project : projectLabel }
 }

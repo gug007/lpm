@@ -83,7 +83,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "Does lpm send my prompts or usage anywhere?",
     answer:
-      "No. Stats reads only the usage fields in Claude Code and Codex session files, not prompts or responses, and the limit meters use what the two CLIs report while they run. lpm doesn't contact Anthropic or OpenAI for these numbers and needs no account. If you pair the lpm iPhone app, it gets the same numbers straight from your computer over your network or tailnet, with no cloud relay.",
+      "No. Stats reads only the usage fields in Claude Code and Codex session files, not prompts or responses, and the limit meters use what the two CLIs report while they run. lpm doesn't contact Anthropic or OpenAI for these numbers and needs no account. If you pair the lpm Link phone app, it gets the same numbers straight from your computer over your network or tailnet, with no cloud relay.",
   },
   {
     question: "Why doesn't All time go further back?",

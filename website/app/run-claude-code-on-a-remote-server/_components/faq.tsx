@@ -71,7 +71,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Does adding a Linux host expose anything to the internet?",
     answer:
-      "No. The server keeps listening only to itself, and lpm reaches it by forwarding that port over the SSH connection you already had, so no new port is opened and no firewall rule changes. The pairing secret travels over that same SSH channel, and the server's certificate fingerprint is pinned at pairing: if the identity ever changes, lpm refuses to connect rather than falling back. The one exception is a phone: pairing the iPhone app with the server turns on phone access there, which listens on the server's network interfaces, so reach a public server over a tailnet or limit that port with a firewall.",
+      "No. The server keeps listening only to itself, and lpm reaches it by forwarding that port over the SSH connection you already had, so no new port is opened and no firewall rule changes. The pairing secret travels over that same SSH channel, and the server's certificate fingerprint is pinned at pairing: if the identity ever changes, lpm refuses to connect rather than falling back. The one exception is a phone: pairing lpm Link with the server turns on phone access there, which listens on the server's network interfaces, so reach a public server over a tailnet or limit that port with a firewall.",
   },
   {
     question: "Can I run several agents on one server at the same time?",
@@ -79,9 +79,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       "Yes. Open a terminal per agent, or duplicate the project into copies and queue the same prompt in each. Both the copying and the running happen on the server, so a fan-out that would have pinned your laptop's fans costs you nothing locally — the limit is the server's cores and how many diffs you are willing to read.",
   },
   {
-    question: "Can I check on a server agent from my iPhone?",
+    question: "Can I check on a server agent from my phone?",
     answer:
-      "Yes. Pair the lpm iPhone app with the server itself: right-click the server in your Mac's sidebar and choose Pair a phone, or run lpm mobile pair on the server and scan the QR code it prints. The phone then connects straight to the server, so it works while your Mac is off, and the app switches between your Mac and the server from its title menu. The phone needs a route to the server, such as a Tailscale tailnet.",
+      "Yes. Pair the lpm Link phone app with the server itself: right-click the server in your Mac's sidebar and choose Pair a phone, or run lpm mobile pair on the server and scan the QR code it prints. The phone then connects straight to the server, so it works while your Mac is off, and the app switches between your Mac and the server from its title menu. The phone needs a route to the server, such as a Tailscale tailnet.",
   },
   {
     question: "Can I send a screenshot or file to an agent on the server?",

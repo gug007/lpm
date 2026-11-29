@@ -5,7 +5,7 @@
 //! at work here under the phone's push key and sends it through the push relay.
 //! The snapshot that finds nothing left at work ends it.
 use super::{
-    clear_push_token, load_config, make_push_device, on_screen_devices, post_relay, relay_client,
+    answer, clear_push_token, dialog, load_config, make_push_device, on_screen_devices, post_relay, relay_client,
     relay_envelope, scoped_devices, seal_push, Delivery, PushDevice, RemoteHub, PUSH_PLATFORM_FCM,
 };
 use crate::remotestore::Device;
@@ -133,7 +133,12 @@ fn send_all(hub: &RemoteHub, app: &AppHandle) {
     let server_id = cfg.flavor_server_id();
     let entries = app.state::<Arc<StatusStore>>().agent_entries();
     let labels = hub.inner.labels.lock().unwrap().clone();
-    let snap = snapshot(&entries, &labels, now_millis());
+    let mut snap = snapshot(&entries, &labels, now_millis());
+    if let Some(lead) = lead_permission_prompt(&entries, &snap) {
+        if let Some(read) = lead_dialog(hub, app, lead) {
+            snap["agents"][0]["dialog"] = read;
+        }
+    }
     let digest = snap.to_string();
     let waiting = snap["waiting"].as_u64().unwrap_or(0);
     let ended = snap["live"] == json!(false);
@@ -237,6 +242,35 @@ fn snapshot(
     })
 }
 
+/// The agent heading the snapshot when it waits on a permission prompt a
+/// Waiting alert would offer Allow and Deny for. Its `dialog`, read off its
+/// terminal's screen as the alert reads it, lets the Lock Screen offer them.
+fn lead_permission_prompt<'a>(
+    entries: &'a [(String, StatusEntry)],
+    snap: &Value,
+) -> Option<&'a StatusEntry> {
+    let lead = snap["agents"].get(0)?;
+    let (project, key) = (lead["project"].as_str()?, lead["key"].as_str()?);
+    let (_, entry) = entries.iter().find(|(p, e)| p == project && e.key == key)?;
+    let asks = entry.value == STATUS_WAITING && answer::offers_allow(&answer::actions(entry));
+    (asks && !entry.pane_id.is_empty()).then_some(entry)
+}
+
+/// The screen is read once per Waiting: the updates other agents set off while
+/// the prompt stays up reuse that read.
+fn lead_dialog(hub: &RemoteHub, app: &AppHandle, lead: &StatusEntry) -> Option<Value> {
+    static LAST: Mutex<Option<(String, i64, Option<Value>)>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((pane, since, read)) = last.as_ref() {
+        if *pane == lead.pane_id && *since == lead.timestamp {
+            return read.clone();
+        }
+    }
+    let read = dialog::for_alert(hub, app, &lead.pane_id);
+    *last = Some((lead.pane_id.clone(), lead.timestamp, read.clone()));
+    read
+}
+
 fn finished_at(e: &StatusEntry) -> i64 {
     if e.ended_at > 0 {
         e.ended_at
@@ -318,6 +352,30 @@ mod tests {
         assert_eq!(agents[0]["agent"], "codex");
         assert_eq!(agents[1]["state"], STATUS_RUNNING);
         assert_eq!(agents[2]["state"], STATUS_DONE);
+    }
+
+    #[test]
+    fn only_a_lead_waiting_on_a_permission_prompt_is_read_for_allow() {
+        let waiting = [
+            entry("claude_code_a", STATUS_WAITING, "t1", 200),
+            entry("claude_code_b", STATUS_WAITING, "t2", 100),
+        ];
+        let snap = snapshot(&waiting, &HashMap::new(), 1_000);
+        let lead = lead_permission_prompt(&waiting, &snap);
+        assert_eq!(lead.map(|e| e.pane_id.as_str()), Some("t1"));
+
+        let mut form = waiting.clone();
+        form[0].1.form = true;
+        let snap = snapshot(&form, &HashMap::new(), 1_000);
+        assert!(lead_permission_prompt(&form, &snap).is_none());
+
+        let working = [entry("claude_code_a", STATUS_RUNNING, "t1", 200)];
+        let snap = snapshot(&working, &HashMap::new(), 1_000);
+        assert!(lead_permission_prompt(&working, &snap).is_none());
+
+        let other_agent = [entry("gemini_a", STATUS_WAITING, "t1", 200)];
+        let snap = snapshot(&other_agent, &HashMap::new(), 1_000);
+        assert!(lead_permission_prompt(&other_agent, &snap).is_none());
     }
 
     #[test]

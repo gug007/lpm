@@ -1,6 +1,9 @@
 package cx.lpm.mobile.core.push
 
+import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.LiveSnapshot
+import cx.lpm.mobile.core.data.push.PushAlert
+import cx.lpm.mobile.core.data.push.PushKind
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.agentProviderLabel
 import cx.lpm.mobile.core.model.shortDuration
@@ -27,7 +30,9 @@ data class LiveCard(
     /** Millis the final card is stamped with: when the lead stopped. */
     val at: Long?,
     /** The tab a tap opens: the lead's. */
-    val open: Open?
+    val open: Open?,
+    /** The permission prompt the lead waits on, answered from the card. */
+    val ask: Ask? = null
 ) {
     /** What the accent color says: someone needs you, work goes on, or it's over. */
     enum class Tone { NeedsYou, Working, Done }
@@ -42,6 +47,12 @@ data class LiveCard(
     )
 
     data class Open(val project: String, val terminalId: String?)
+
+    /**
+     * What the lead asks (iOS `AgentAlertDialog.subject`), and the alert its Allow
+     * and Deny answer, as a Waiting notification's buttons would.
+     */
+    data class Ask(val subject: String, val alert: PushAlert)
 
     val lead: Entry? get() = entries.firstOrNull()
 
@@ -76,8 +87,29 @@ data class LiveCard(
                 entries = entries,
                 countingFrom = lead?.takeIf { !ended && counting }?.let(::startedAt),
                 at = lead?.takeIf { ended }?.let { it.endedAt.positive() ?: startedAt(it) },
-                open = lead?.let { Open(it.project, it.terminalId.ifEmpty { null }) }
+                open = lead?.let { Open(it.project, it.terminalId.ifEmpty { null }) },
+                ask = lead?.takeIf { !ended }?.let { ask(snapshot.serverId ?: macId, it) }
             )
+        }
+
+        private fun ask(serverId: String, agent: LiveSnapshot.Agent): Ask? {
+            val dialog = agent.ask ?: return null
+            val alert = PushAlert(
+                serverId = serverId,
+                project = agent.project,
+                title = agent.projectLabel.ifEmpty { agent.project },
+                body = dialog.headline(agent.terminal),
+                kind = PushKind.Waiting,
+                target = "terminal",
+                terminalId = agent.terminalId,
+                automationId = null,
+                statusKey = agent.key,
+                status = "Waiting",
+                ts = agent.since,
+                actions = listOf(AgentAnswerAction.Allow, AgentAnswerAction.Deny),
+                dialog = dialog
+            )
+            return Ask(dialog.subject, alert)
         }
 
         /** When the work it shows began: the turn, else the state. */

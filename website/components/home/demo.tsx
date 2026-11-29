@@ -33,7 +33,7 @@ const LESSON_CAPTION: Record<
   { heading: string; blurb: string }
 > = {
   "connect-iphone": {
-    heading: "Pair your iPhone once, use it from anywhere",
+    heading: "Pair your phone once, use it from anywhere",
     blurb: "A short video: pair lpm Link, set up Built-in Tailscale, and run Claude Code from your phone.",
   },
   "create-an-automation": {
@@ -175,7 +175,7 @@ const LESSON_CAPTION: Record<
   },
   "talk-start-agent": {
     heading: "Say one sentence, and an agent gets to work",
-    blurb: "A short video: press Talk, check the three-line plan, approve, and do the same from your iPhone.",
+    blurb: "A short video: press Talk, check the three-line plan, approve, and do the same from your phone.",
   },
 };
 

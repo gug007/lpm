@@ -11,7 +11,7 @@ const STEPS = [
   },
   {
     title: "It carries on where it stopped",
-    body: "Claude Code picks up in the same conversation and finishes the job. The free lpm link app on your iPhone shows the question too.",
+    body: "Claude Code picks up in the same conversation and finishes the job. The free lpm Link app on your phone shows the question too.",
   },
 ];
 

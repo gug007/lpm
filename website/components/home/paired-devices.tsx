@@ -23,7 +23,7 @@ const SCENE_MS: Record<DeviceTab, number> = {
 };
 
 type Props = {
-  // false on the iPhone page itself, which keeps only the mirror, drops
+  // false on the phone app page itself, which keeps only the mirror, drops
   // everything that would point back at that page, and tells the handoff in
   // its own words so the two pages don't share a block of copy.
   companionLink?: boolean;
@@ -35,7 +35,7 @@ const COPY = {
     eyebrow: "Across devices",
     title: "The same terminal, on your Mac and in your pocket",
     description:
-      "When Claude Code, Codex or Gemini CLI needs you, your iPhone gets a notification. Allow, deny or reply right from it, or open the terminal there — one session, running on your Mac the whole time.",
+      "When Claude Code, Codex or Gemini CLI needs you, your phone gets a notification. Allow, deny or reply right from it, or open the terminal there — one session, running on your Mac the whole time.",
     summary:
       "An illustration of one Claude Code session on a Mac and an iPhone. The agent tightens a login rate limiter in lpm on the Mac, then stops to ask before committing, and the locked iPhone gets a notification with the question. It opens to show Reply, Review Changes and Open Tab. Open Tab brings up the same terminal on the phone, which takes control, so the Mac shows “Active in iPhone” with a Take control button. From the phone you answer “yes — commit & open the PR” and the agent carries on. Then the Mac takes control back and the phone shows the terminal is active there.",
   },
@@ -43,7 +43,7 @@ const COPY = {
   homePc: {
     title: "The same terminal, on your computer and in your pocket",
     description:
-      "When Claude Code, Codex or Gemini CLI needs you, your iPhone gets a notification. Allow, deny or reply right from it, or open the terminal there — one session, running on your computer the whole time.",
+      "When Claude Code, Codex or Gemini CLI needs you, your phone gets a notification. Allow, deny or reply right from it, or open the terminal there — one session, running on your computer the whole time.",
   },
   computer: {
     title: "Your other computers, in the same sidebar",
@@ -56,10 +56,10 @@ const COPY = {
       "Type user@server and lpm sets itself up there. Services and agents keep running after your laptop closes.",
   },
   mobile: {
-    eyebrow: "Desktop + iPhone",
+    eyebrow: "Desktop + phone",
     title: "Watch one session change hands",
     description:
-      "A Claude Code turn stops for approval on the Mac, the push lands on your iPhone, and you answer there. The Mac then takes the terminal back; the session itself never leaves the Mac.",
+      "A Claude Code turn stops for approval on the Mac, the push lands on your phone, and you answer there. The Mac then takes the terminal back; the session itself never leaves the Mac.",
     summary:
       "An animation of one Claude Code session handed between a Mac and an iPhone. The agent pauses before it commits, and a push with its question reaches the locked phone, with Reply, Review Changes and Open Tab under it. Open Tab moves the terminal to the phone, so the Mac tab reads “Active in iPhone” and offers Take control. The reply goes in from the phone, the agent keeps working, and then the Mac takes the terminal back.",
   },
@@ -67,7 +67,7 @@ const COPY = {
 
 export function PairedDevices({ companionLink = true, flush = false }: Props) {
   const [paused, setPaused] = useState(false);
-  // The iPhone page only ever shows the phone.
+  // The phone app page only ever shows the phone.
   const { stageRef, tab, run, rotating, playing, select, advance, stop } =
     useDeviceRotation(companionLink);
   const onPhoneTab = tab === "iphone";

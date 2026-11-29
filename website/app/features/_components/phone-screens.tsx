@@ -3,17 +3,17 @@ import Image from "next/image";
 const SCREENS = [
   {
     src: "/lpm-link/projects.jpg",
-    alt: "lpm link listing a computer's projects, with a Claude Code session waiting and Codex running",
+    alt: "lpm Link listing a computer's projects, with a Claude Code session waiting and Codex running",
     tilt: "sm:-rotate-6 sm:translate-y-6",
   },
   {
     src: "/lpm-link/agent.jpg",
-    alt: "A Claude Code session in lpm link, waiting for a reply, with the composer at the bottom",
+    alt: "A Claude Code session in lpm Link, waiting for a reply, with the composer at the bottom",
     tilt: "z-10",
   },
   {
     src: "/lpm-link/diff.jpg",
-    alt: "The Changes screen in lpm link showing a diff of four changed files",
+    alt: "The Changes screen in lpm Link showing a diff of four changed files",
     tilt: "sm:rotate-6 sm:translate-y-6",
   },
 ];

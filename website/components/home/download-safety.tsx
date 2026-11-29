@@ -49,7 +49,7 @@ const OTHER_ITEMS: SafetyItem[] = [
       <>
         No account or tracking. Crash reports and a daily usage ping with no
         ID can be turned off in Settings, and besides those and GitHub update
-        checks, only optional iPhone push leaves your computer by itself.{" "}
+        checks, only optional phone push leaves your computer by itself.{" "}
         <a href={PRIVACY_PATH} className={LINK}>
           Privacy
         </a>

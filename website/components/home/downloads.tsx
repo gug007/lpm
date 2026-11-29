@@ -11,6 +11,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { trackGithubVisit } from "@/lib/analytics";
+import { PHONE_APP_LABEL } from "@/lib/app-facts";
 import {
   DOWNLOAD_ENTRIES,
   type DesktopOs,
@@ -102,7 +103,7 @@ export function Downloads({
                 prefetch={false}
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-700 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-gray-900 dark:text-gray-200 dark:decoration-gray-600 dark:hover:text-white"
               >
-                Meanwhile — get the iPhone companion
+                Meanwhile — get the phone app
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden />
               </Link>
             </div>
@@ -193,7 +194,7 @@ export function Downloads({
               className="inline-flex min-h-11 items-center gap-1.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
             >
               <Smartphone className="w-3.5 h-3.5" aria-hidden />
-              iPhone companion
+              {PHONE_APP_LABEL}
             </Link>
           )}
         </div>

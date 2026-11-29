@@ -11,7 +11,7 @@ const SUGGESTIONS = [
   "worktree",
   "notification",
   "SSH",
-  "iPhone",
+  "phone",
   "shortcuts",
   "Windows",
   "resume",

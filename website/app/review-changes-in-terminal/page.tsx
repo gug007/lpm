@@ -127,7 +127,7 @@ export default function ReviewChangesInTerminalPage() {
           },
           {
             href: MOBILE_PATH,
-            title: "Review from your iPhone",
+            title: "Review from your phone",
             description:
               "Read diffs, mark files viewed, and commit from the lpm Link app while your computer does the work.",
           },

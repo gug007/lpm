@@ -24,7 +24,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "How do I know which agent needs me?",
     answer:
-      `${STATUS_AGENT_NAMES} tabs show Working, Needs you, Done or Problem, and so do the rows under each project in the sidebar, with how long each state has lasted. Click a row to open that tab. lpm also plays a sound, shows a system notification when it isn't in front, and can push to your iPhone through the lpm link app.`,
+      `${STATUS_AGENT_NAMES} tabs show Working, Needs you, Done or Problem, and so do the rows under each project in the sidebar, with how long each state has lasted. Click a row to open that tab. lpm also plays a sound, shows a system notification when it isn't in front, and can push to your phone through the lpm Link app.`,
   },
   {
     question: "Does running agents in parallel use more of my plan?",

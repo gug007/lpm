@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.list
 import cx.lpm.mobile.core.model.long
+import cx.lpm.mobile.core.model.obj
 import cx.lpm.mobile.core.model.string
 import kotlinx.serialization.json.JsonObject
 
@@ -37,8 +38,19 @@ data class LiveSnapshot(
         /** Millis the turn began; 0 when unseen. */
         val turnStart: Long,
         /** Millis the turn ended; 0 while it runs. */
-        val endedAt: Long
-    )
+        val endedAt: Long,
+        /**
+         * The permission prompt it waits on, as a Waiting alert's `dialog` names it:
+         * only on the first agent, from the Mac's own updates.
+         */
+        val dialog: PushDialog? = null
+    ) {
+        /** What Allow and Deny on the live card answer, when they can. */
+        val ask: PushDialog?
+            get() = dialog.takeIf {
+                state == AgentState.NeedsYou && terminalId.isNotEmpty() && since > 0
+            }
+    }
 
     fun ended(): LiveSnapshot = copy(live = false)
 
@@ -63,7 +75,8 @@ data class LiveSnapshot(
                     state = AgentState.of(a.string("state").orEmpty()),
                     since = a.long("since") ?: 0,
                     turnStart = a.long("turnStart") ?: 0,
-                    endedAt = a.long("endedAt") ?: 0
+                    endedAt = a.long("endedAt") ?: 0,
+                    dialog = PushDialog.parse(a.obj("dialog"))
                 )
             }
         )

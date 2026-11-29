@@ -34,6 +34,7 @@ import {
   WORKTREE_ALTERNATIVE_PATH,
   type VsSlug,
 } from "./links";
+import { PHONE_APP_LABEL } from "./app-facts";
 
 export type FooterLink = { href: string; label: string };
 
@@ -109,7 +110,7 @@ export const FOOTER_GROUPS: FooterGroup[] = [
       { href: FEATURES_PATH, label: "All features" },
       { href: DOCS_PATH, label: "Docs" },
       { href: LESSONS_PATH, label: "Lessons" },
-      { href: MOBILE_PATH, label: "iPhone companion" },
+      { href: MOBILE_PATH, label: PHONE_APP_LABEL },
       { href: CHANGELOG_PATH, label: "Changelog" },
       { href: STATS_PATH, label: "Download stats" },
       { href: SECURITY_PATH, label: "Security" },

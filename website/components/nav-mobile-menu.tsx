@@ -23,6 +23,7 @@ import {
   WORKTREE_AGENTS_PATH,
   vsPath,
 } from "@/lib/links";
+import { PHONE_APP_LABEL } from "@/lib/app-facts";
 import { NavMobileGet } from "./nav-mobile-get";
 import { NavMobileGroup, type NavMobileGroupSpec } from "./nav-mobile-group";
 
@@ -34,7 +35,7 @@ const PRODUCT: MenuLink[] = [
   { href: FEATURES_PATH, label: "Features" },
   { href: DOCS_PATH, label: "Docs" },
   { href: LESSONS_PATH, label: "Lessons" },
-  { href: MOBILE_PATH, label: "iPhone app" },
+  { href: MOBILE_PATH, label: PHONE_APP_LABEL },
   { href: CHANGELOG_PATH, label: "Changelog" },
 ];
 

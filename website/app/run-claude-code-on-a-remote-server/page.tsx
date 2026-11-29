@@ -148,7 +148,7 @@ export default function RunOnRemoteServerPage() {
           },
           {
             href: MOBILE_PATH,
-            title: "Your agents on your iPhone",
+            title: "Your agents on your phone",
             description:
               "Pair the phone with your Mac or with the server itself, then watch a run and answer a prompt from anywhere.",
           },

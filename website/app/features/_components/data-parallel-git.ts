@@ -87,7 +87,7 @@ export const PARALLEL_AREA: FeatureArea = {
     },
     {
       title: "From the CLI or your phone",
-      body: "lpm duplicate and lpm worktree make 1 to 50 copies from any terminal or agent, and the iPhone app can make folder copies too.",
+      body: "lpm duplicate and lpm worktree make 1 to 50 copies from any terminal or agent, and lpm Link on your phone can make folder copies too.",
     },
   ],
 };

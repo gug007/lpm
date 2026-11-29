@@ -1,7 +1,9 @@
 package cx.lpm.mobile
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,15 +18,18 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.get
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import cx.lpm.mobile.core.data.projects.ProjectOpens
 import cx.lpm.mobile.core.data.push.NotificationOpens
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.navigation.LocalOpenProject
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.PairingKey
 import cx.lpm.mobile.core.navigation.ProjectsKey
+import cx.lpm.mobile.core.navigation.SheetPresentation
 import cx.lpm.mobile.core.web.TerminalWebPool
 import cx.lpm.mobile.feature.actions.actionsEntries
 import cx.lpm.mobile.feature.automations.automationsEntries
@@ -142,20 +147,30 @@ private fun RootStack(
     val backStack = rememberNavBackStack(root)
     val navigator = remember(backStack) { Navigator(backStack) }
     val sheets = remember { SheetSceneStrategy<NavKey>() }
-    NavDisplay(
-        backStack = backStack,
-        modifier = modifier,
-        onBack = navigator::back,
-        sceneStrategies = listOf(sheets),
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator()
-        ),
-        entryProvider = entryProvider(
-            fallback = { key ->
-                NavEntry(key) { UnportedScreen(title = key.toString(), onBack = navigator::back) }
-            }
-        ) { entries(navigator) }
-    )
+    val twoPanes = hasRoomForTwoPanes()
+    val panes = remember(twoPanes) { ProjectsPaneStrategy<NavKey>(twoPanes) }
+    val provider = entryProvider(
+        fallback = { key ->
+            NavEntry(key) { UnportedScreen(title = key.toString(), onBack = navigator::back) }
+        }
+    ) { entries(navigator) }
+    SideEffect {
+        navigator.besideList = twoPanes
+        navigator.isSheet = { provider(it).metadata[SheetPresentation] == true }
+    }
+    val open = if (twoPanes) navigator.openProject?.project else null
+    CompositionLocalProvider(LocalOpenProject provides open) {
+        NavDisplay(
+            backStack = backStack,
+            modifier = modifier,
+            onBack = navigator::back,
+            sceneStrategies = listOf(sheets, panes),
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator()
+            ),
+            entryProvider = provider
+        )
+    }
     overlay(navigator)
 }

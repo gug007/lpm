@@ -5,6 +5,12 @@ export const APP_DESCRIPTION =
 export const OPERATING_SYSTEMS =
   "macOS 12 or later, Windows 11 (x64), Linux (x86-64, glibc 2.35 or later)";
 
+// lpm Link is one app on both stores (mobile/AGENTS.md keeps them at parity),
+// so every label names the phone, never only the iPhone.
+export const PHONE_APP_NAME = "lpm Link";
+export const PHONE_APP_DEVICES = "iPhone, iPad and Android";
+export const PHONE_APP_LABEL = "Phone app";
+
 // The agents that report Working, Needs you and Done to lpm on their own: the
 // status hooks in desktop/frontend/src-tauri/src/hooks/mod.rs. Claude Code and
 // Codex lead because they also get fork and the model picker.

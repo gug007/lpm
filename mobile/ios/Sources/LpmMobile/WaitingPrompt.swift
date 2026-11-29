@@ -1,0 +1,167 @@
+import SwiftUI
+
+/// A prompt sent while the Mac wasn't connected. It waits above the composer, as
+/// a Start or Stop waits on its project, and goes in once the Mac sends the
+/// terminal's screen again; after `QueuedAction.lifetime` it stops waiting.
+struct WaitingPrompt: Identifiable, Equatable {
+    let id = UUID()
+    let text: String
+    var queuedAt = Date()
+    var expired = false
+}
+
+extension AppModel {
+    /// A send that failed only because the link is down or still being checked:
+    /// the terminal is still open on the Mac, so the prompt can wait for it.
+    func promptCanWait(_ id: String) -> Bool {
+        guard !demoMode, endedTerminals[id] == nil else { return false }
+        return connection != .ready || client?.isVerifying == true
+    }
+
+    /// Counts a sent message that runs one of the agent's commands, for the slash
+    /// menu's Most used. An lpm skill is counted when it expands.
+    func noteSentCommand(_ text: String, termId: String, project: String) {
+        guard let name = LpmCommandRules.parseRun(text)?.name,
+              let row = (slashCommands[termId] ?? []).first(where: {
+                  $0.name.caseInsensitiveCompare(name) == .orderedSame
+              }), !row.isLpm else { return }
+        noteCommandUsed(project: project, name: row.name)
+    }
+}
+
+extension ComposerStore {
+    /// How long after the terminal's screen comes back a waiting prompt goes in:
+    /// time for the page to apply it, which turns on the running program's
+    /// bracketed paste, before the paste lands.
+    private static let afterSeed: TimeInterval = 0.5
+
+    func queue(_ text: String) {
+        let prompt = WaitingPrompt(text: text)
+        waiting.append(prompt)
+        armWaitingExpiry(prompt.id)
+    }
+
+    /// The Mac sent the terminal's screen: send what waits, oldest first.
+    func screenCameBack() {
+        guard waiting.contains(where: { !$0.expired }) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.afterSeed) { [weak self] in
+            self?.sendWaiting()
+        }
+    }
+
+    /// Take a prompt back into the field, after anything typed there since.
+    func editWaiting(_ id: UUID) {
+        guard let prompt = waiting.first(where: { $0.id == id }) else { return }
+        waiting.removeAll { $0.id == id }
+        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { newTab() }
+        text = prompt.text
+    }
+
+    func retryWaiting(_ id: UUID) {
+        guard let index = waiting.firstIndex(where: { $0.id == id }) else { return }
+        waiting[index].expired = false
+        waiting[index].queuedAt = Date()
+        armWaitingExpiry(id)
+        sendWaiting()
+    }
+
+    /// While the link is up but a check or the screen is still on its way, try
+    /// again shortly; the link coming back sends the screen again in any case.
+    private func sendWaiting() {
+        guard let model else { return }
+        while let prompt = waiting.first(where: { !$0.expired }) {
+            guard model.submit(termId, prompt.text) else {
+                if model.connection == .ready {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.sendWaiting() }
+                }
+                return
+            }
+            waiting.removeAll { $0.id == prompt.id }
+            noteSent(prompt.text, label: label)
+            Haptics.tap()
+        }
+    }
+
+    /// What a prompt that went out leaves behind: history, the slash menu's Most
+    /// used, the prompt to recall. `label` is the tab's name as it shows now.
+    func noteSent(_ text: String, label: String) {
+        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            model?.recordHistory(project: project, id: termId, label: label, text: text)
+        }
+        model?.noteSentCommand(text, termId: termId, project: project)
+        lastSent = text
+    }
+
+    private func armWaitingExpiry(_ id: UUID) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + QueuedAction.lifetime) { [weak self] in
+            guard let self, let index = self.waiting.firstIndex(where: { $0.id == id }),
+                  Date().timeIntervalSince(self.waiting[index].queuedAt) >= QueuedAction.lifetime - 1 else { return }
+            self.waiting[index].expired = true
+        }
+    }
+}
+
+/// The prompts waiting for the Mac, above the composer: each as the bubble it
+/// will be, under it the line a waiting Start or Stop shows on its project.
+struct WaitingPromptsView: View {
+    @ObservedObject var store: ComposerStore
+
+    var body: some View {
+        if !store.waiting.isEmpty {
+            VStack(alignment: .trailing, spacing: 8) {
+                ForEach(store.waiting) { prompt in
+                    WaitingPromptRow(prompt: prompt,
+                                     onEdit: { store.editWaiting(prompt.id) },
+                                     onRetry: { store.retryWaiting(prompt.id) })
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.horizontal, 12)
+            .padding(.top, 8)
+            .transition(.opacity)
+        }
+    }
+}
+
+private struct WaitingPromptRow: View {
+    let prompt: WaitingPrompt
+    let onEdit: () -> Void
+    let onRetry: () -> Void
+
+    private var tint: Color { prompt.expired ? .red : .orange }
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            Text(prompt.text)
+                .font(.body)
+                .lineLimit(3)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(tint.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                }
+                .frame(maxWidth: 320, alignment: .trailing)
+                .accessibilityLabel("Waiting prompt: \(prompt.text)")
+            HStack(spacing: 4) {
+                Image(systemName: prompt.expired ? "exclamationmark.circle" : "clock")
+                Text(prompt.expired ? "Prompt wasn't sent" : "Prompt · waiting for the Mac")
+                Text("·")
+                if prompt.expired {
+                    Button("Try again", action: onRetry)
+                        .buttonStyle(.borderless)
+                        .fontWeight(.semibold)
+                    Text("·")
+                }
+                Button(prompt.expired ? "Edit" : "Cancel", action: onEdit)
+                    .buttonStyle(.borderless)
+                    .fontWeight(.semibold)
+            }
+            .font(.caption)
+            .foregroundStyle(tint)
+            .tint(tint)
+        }
+    }
+}

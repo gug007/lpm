@@ -18,7 +18,7 @@ export default function StayInLoop() {
       <div className="mx-auto max-w-6xl px-6">
         <SectionHeader
           eyebrow="Stay in the loop"
-          title="Hear back on your computer, your iPhone, or in a terminal"
+          title="Hear back on your computer, your phone, or in a terminal"
           description="You don't have to keep the Automations screen open to know how the night went."
           className="mb-12"
         />
@@ -45,10 +45,10 @@ export default function StayInLoop() {
               <Smartphone className="h-5 w-5" aria-hidden />
             </span>
             <h3 className="mt-5 text-base font-semibold text-gray-900 dark:text-gray-100">
-              On your iPhone
+              On your phone
             </h3>
             <p className={BODY}>
-              The free lpm link app lists your automations with their unread
+              The free lpm Link app lists your automations with their unread
               messages. Run or stop one, pause its schedule, create or edit a
               job, open any run&apos;s transcript and answer it. Push
               notifications can tell you when a job starts, finishes, or fails
@@ -58,7 +58,7 @@ export default function StayInLoop() {
               href={MOBILE_PATH}
               className="mt-2 inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-medium text-gray-900 transition-colors hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 dark:text-gray-100 dark:hover:text-gray-300 dark:focus-visible:ring-white"
             >
-              More about lpm link
+              More about lpm Link
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
             <div className="mt-auto pt-6">

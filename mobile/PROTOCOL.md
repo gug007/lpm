@@ -1660,12 +1660,19 @@ last update said the same. The plaintext, sealed under the device's push key
 exactly like an alert:
 ```
 { "serverId": "<uuid>", "ts": <unix millis>, "live": bool, "waiting": N, "working": N,
-  "agents": [ { "project": "<name>", "projectLabel": "<display name>", "terminal": "<tab label>", "terminalId": "<id>", "key": "<status key>", "agent": "claude"|"codex"|"gemini"|"cursor"|"opencode"|"omp", "state": "Waiting"|"Running"|"Done"|"Error", "since": <ms>, "turnStart": <ms|0>, "endedAt": <ms|0> }… ] }
+  "agents": [ { "project": "<name>", "projectLabel": "<display name>", "terminal": "<tab label>", "terminalId": "<id>", "key": "<status key>", "agent": "claude"|"codex"|"gemini"|"cursor"|"opencode"|"omp", "state": "Waiting"|"Running"|"Done"|"Error", "since": <ms>, "turnStart": <ms|0>, "endedAt": <ms|0>, "dialog"?: { … } }… ] }
 ```
 `agents` holds at most four, most urgent first: every `Waiting`, then every
 `Running`, then `Done` / `Error` from the last 30 minutes; newest first within
 each. `waiting` and `working` count all of them. `since` is when the state
 began, `turnStart` when the turn did (0 when unseen), `endedAt` when it ended.
+The first agent carries `dialog` while it is a `Waiting` that a Waiting alert
+would offer Allow and Deny for and the Mac could read its prompt off the screen —
+the same object and the same rules as that alert's `dialog` (Answering from a
+notification). The phone shows Allow and Deny under it, each needing the phone
+unlocked, and sends them as `answerAgent` with that agent's `terminalId`, `key`,
+`since` as `ts`, and for Allow the dialog's `id` and `allowKey`; the Mac's next
+update takes them away once the agent moves on.
 `live: false` means nothing is at work any more: that update **ends** the
 activity, left up for 15 minutes — or taken down at once when `agents` is empty,
 so no blank card stays up — and the Mac forgets an iPhone's activity token

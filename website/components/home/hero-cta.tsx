@@ -2,8 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Play } from "lucide-react";
-import { AppStoreButton } from "@/components/app-store-button";
-import { GooglePlayButton } from "@/components/google-play-button";
+import { PhoneStoreButton } from "@/components/phone-store-button";
 import { useRelease } from "@/components/release-context";
 import type { AppStoreSource, DownloadSource } from "@/lib/analytics";
 import { DEMO_ANCHOR, LESSONS_ANCHOR } from "@/lib/links";
@@ -11,7 +10,6 @@ import {
   isDownloadPlatform,
   isMobilePlatform,
   primaryDownload,
-  useIsAndroid,
   usePlatform,
 } from "@/lib/use-platform";
 import { DownloadSplitButton } from "./download-split-button";
@@ -78,19 +76,13 @@ export function HeroCta({
   const platform = usePlatform();
   const { release } = useRelease();
   const onMobile = isMobilePlatform(platform);
-  const android = useIsAndroid();
   const trust = <HeroTrustLine os={null} />;
 
   if (onMobile) {
     return (
       <div className={SHELL}>
         <SendLinkCta />
-        {appStoreSource &&
-          (android ? (
-            <GooglePlayButton source={appStoreSource} variant="outline" />
-          ) : (
-            <AppStoreButton source={appStoreSource} variant="outline" />
-          ))}
+        {appStoreSource && <PhoneStoreButton source={appStoreSource} variant="outline" />}
         {trust}
       </div>
     );

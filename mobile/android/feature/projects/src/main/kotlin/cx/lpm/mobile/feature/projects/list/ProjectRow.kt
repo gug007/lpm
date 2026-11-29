@@ -38,6 +38,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.crashedServices
 import cx.lpm.mobile.core.model.isUp
+import cx.lpm.mobile.core.navigation.LocalOpenProject
 import cx.lpm.mobile.feature.projects.R
 import cx.lpm.mobile.feature.projects.detail.crashSummaryText
 
@@ -64,6 +65,8 @@ fun ProjectRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    // Open beside the list, in two panes: picked, as iOS's sidebar shows it.
+    val picked = enabled && LocalOpenProject.current == project.name
     ListRow(
         modifier = modifier
             .combinedClickable(
@@ -74,7 +77,13 @@ fun ProjectRow(
                 onLongClick = onLongPress,
                 onClick = onOpen
             )
-            .background(if (pressed) LpmTheme.colors.gray4 else Color.Transparent),
+            .background(
+                when {
+                    picked -> LpmTheme.colors.tint
+                    pressed -> LpmTheme.colors.gray4
+                    else -> Color.Transparent
+                }
+            ),
         leading = { ProjectStateDot(project, pending, stale) },
         leadingSlot = ListDefaults.DotSlot,
         indent = indent,
@@ -88,10 +97,10 @@ fun ProjectRow(
             Text(
                 text = project.label,
                 style = LpmTheme.typography.body,
-                color = if (project.configError == null && enabled) {
-                    LpmTheme.colors.label
-                } else {
-                    LpmTheme.colors.secondaryLabel
+                color = when {
+                    picked -> Color.White
+                    project.configError == null && enabled -> LpmTheme.colors.label
+                    else -> LpmTheme.colors.secondaryLabel
                 }
             )
             project.workStatus?.let { WorkStatusLine(it) }

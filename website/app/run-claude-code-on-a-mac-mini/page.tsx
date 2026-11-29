@@ -119,7 +119,7 @@ export default function RunOnMacMiniPage() {
           },
           {
             href: MOBILE_PATH,
-            title: "Your agents on your iPhone",
+            title: "Your agents on your phone",
             description:
               "Pair lpm Link with the Mac mini and answer Claude Code or Codex with your laptop shut.",
           },

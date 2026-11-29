@@ -20,7 +20,7 @@ const SURVIVES = [
   },
   {
     title: "Your Mac being off, for your phone",
-    body: "Pair the lpm iPhone app with the server itself and it connects straight there, so you can check on an agent or answer it while your Mac is asleep.",
+    body: "Pair the lpm Link phone app with the server itself and it connects straight there, so you can check on an agent or answer it while your Mac is asleep.",
   },
 ];
 

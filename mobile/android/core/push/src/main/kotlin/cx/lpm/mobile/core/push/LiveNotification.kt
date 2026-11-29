@@ -53,7 +53,11 @@ internal object LiveNotification {
             .setLocalOnly(true)
             .addExtras(Bundle().apply { putBoolean(ENDED, card.ended) })
         if (card.entries.isNotEmpty()) {
-            builder.setStyle(NotificationCompat.BigTextStyle().bigText(context.list(card.entries)))
+            builder.setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    context.list(card.entries, card.ask?.subject)
+                )
+            )
         }
         val counting = card.countingFrom
         val at = counting ?: card.at
@@ -67,6 +71,12 @@ internal object LiveNotification {
             .setRequestPromotedOngoing(true)
             .setDeleteIntent(dismissIntent(context, card.macId))
         lead?.let { builder.setShortCriticalText(listOfNotNull(it.tab, it.time).joinToString(" ")) }
+        card.ask?.let { ask ->
+            context.answerActions(
+                ask.alert,
+                "live-answer|${card.macId}"
+            ).forEach(builder::addAction)
+        }
         if (card.tone == LiveCard.Tone.NeedsYou) {
             builder.addAction(0, context.getString(R.string.live_open), open)
         }
@@ -82,13 +92,15 @@ internal object LiveNotification {
         return listOfNotNull(problem, entry.time).joinToString(SEPARATOR).ifEmpty { null }
     }
 
-    private fun Context.list(entries: List<LiveCard.Entry>): CharSequence =
+    // The lead's question goes right under it, over its Allow and Deny.
+    private fun Context.list(entries: List<LiveCard.Entry>, asked: String?): CharSequence =
         SpannableStringBuilder().apply {
-            for (entry in entries) {
+            entries.forEachIndexed { index, entry ->
                 if (isNotEmpty()) append('\n')
                 entry.project?.let { append(it).append('\n') }
                 append(entry.tab, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 detail(entry)?.let { append(SEPARATOR).append(it) }
+                if (index == 0 && !asked.isNullOrEmpty()) append('\n').append(asked)
             }
         }
 

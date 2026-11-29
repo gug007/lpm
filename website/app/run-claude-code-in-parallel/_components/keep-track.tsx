@@ -42,7 +42,7 @@ const ITEMS: { icon: typeof BellRing; title: string; body: ReactNode }[] = [
         and get a system notification naming the tab and project when lpm
         isn’t in front. Pair the free{" "}
         <Link href={MOBILE_PATH} className={LINK}>
-          lpm link iPhone app
+          lpm Link phone app
         </Link>{" "}
         and the same moments arrive as push notifications.
       </>

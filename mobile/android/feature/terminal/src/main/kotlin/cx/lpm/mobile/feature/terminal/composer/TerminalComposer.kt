@@ -58,7 +58,11 @@ internal class ComposerCallbacks(
     /** History, from the last prompt's long-press menu. */
     val onRecallHistory: () -> Unit = {},
     /** Back to a text answer, from the picked answer's chip. */
-    val onAnswerOff: () -> Unit = {}
+    val onAnswerOff: () -> Unit = {},
+    /** A prompt waiting for the Mac, back into the field. */
+    val onEditWaiting: (String) -> Unit = {},
+    /** A prompt that wasn't sent, waiting again. */
+    val onRetryWaiting: (String) -> Unit = {}
 )
 
 /**
@@ -120,6 +124,7 @@ internal fun TerminalComposer(
                 ComposerDivider()
             }
         }
+        WaitingPrompts(composer.waiting, callbacks.onEditWaiting, callbacks.onRetryWaiting)
         ComposerTabStrip(
             items = composer.tabStripItems,
             activeIndex = composer.activeIndex,

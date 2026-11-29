@@ -16,7 +16,7 @@ export function CtaBand({ source = "home-cta" }: { source?: DownloadSource }) {
             </p>
           </div>
           <div className="shrink-0 lg:[&>div]:min-h-0">
-            <HeroDownload source={source} />
+            <HeroDownload source={source} brief />
           </div>
         </div>
       </div>

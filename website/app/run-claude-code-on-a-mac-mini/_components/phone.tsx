@@ -22,7 +22,7 @@ export default function Phone() {
       <div className="max-w-4xl mx-auto px-6">
         <SectionHeader
           eyebrow="On your phone"
-          title="Answer Claude Code from your iPhone, laptop shut"
+          title="Answer Claude Code from your phone, laptop shut"
           description="lpm Link, the lpm app for iPhone, iPad and Android, shows the Mac mini's Claude Code and Codex sessions, tells you when one needs you or finishes, and lets you reply in its terminal."
         />
         <div className="grid gap-4 sm:grid-cols-2">

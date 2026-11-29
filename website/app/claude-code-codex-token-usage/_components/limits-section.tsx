@@ -34,7 +34,7 @@ export default function LimitsSection() {
           </Link>
           , and the{" "}
           <Link href={MOBILE_PATH} className={TEXT_LINK}>
-            lpm iPhone app
+            lpm Link phone app
           </Link>{" "}
           shows the same meters. To check a number without the app, use the{" "}
           <Link href={LIMIT_CALCULATOR_PATH} className={TEXT_LINK}>

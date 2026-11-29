@@ -96,13 +96,13 @@ export function PhoneScene({
             <StoreScan />
           </div>
           <p className="text-pretty text-[13px] text-gray-500 dark:text-gray-400">
-            lpm link for iPhone, iPad and Android. Scan one QR code to pair it with your
+            lpm Link for iPhone, iPad and Android. Scan one QR code to pair it with your
             computer.{" "}
             <Link
               href={MOBILE_PATH}
               className="font-medium text-gray-700 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-gray-900 hover:decoration-current dark:text-gray-300 dark:decoration-gray-600 dark:hover:text-white"
             >
-              See the iPhone app
+              See the phone app
             </Link>
           </p>
         </div>

@@ -106,7 +106,7 @@ export default function ShareTerminalPage() {
           },
           {
             href: MOBILE_PATH,
-            title: "Your agents on your iPhone",
+            title: "Your agents on your phone",
             description:
               "Pair lpm Link with your computer and keep your own Claude Code sessions going from your phone.",
           },

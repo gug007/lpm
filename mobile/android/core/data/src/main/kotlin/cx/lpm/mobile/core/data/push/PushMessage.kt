@@ -205,12 +205,20 @@ data class PushDialog(
 
     /** The lines about what is asked, and what Allow picks when that isn't a plain "Yes". */
     val text: String
+        get() = lines.joinToString("\n")
+
+    /** The live card's one line, which falls back on the question when no line is about it. */
+    val subject: String
         get() {
-            val lines = details.toMutableList()
-            if (allow.isNotEmpty() && !allow.equals("yes", ignoreCase = true)) {
-                lines += "Allow picks “$allow”"
-            }
-            return lines.joinToString("\n")
+            val asked = question.takeIf { details.isEmpty() && it.isNotEmpty() }
+            return (listOfNotNull(asked) + lines).joinToString(" · ")
+        }
+
+    private val lines: List<String>
+        get() = if (allow.isNotEmpty() && !allow.equals("yes", ignoreCase = true)) {
+            details + "Allow picks “$allow”"
+        } else {
+            details
         }
 
     companion object {

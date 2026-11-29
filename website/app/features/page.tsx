@@ -29,7 +29,7 @@ import Requirements from "./_components/requirements";
 
 const TITLE = "Features: Dev Servers, Claude Code & Codex on Your Desktop";
 const DESCRIPTION =
-  "What lpm does, on one page: dev servers, terminals, live Claude Code and Codex status, parallel copies, Git review, automations, and control from iPhone.";
+  "What lpm does, on one page: dev servers, terminals, live Claude Code and Codex status, parallel copies, Git review, automations, and control from your phone.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: TITLE,
     description:
-      "Projects and dev servers, Claude Code and Codex terminals with live status, parallel copies, Git review, automations, and iPhone control, all on one page.",
+      "Projects and dev servers, Claude Code and Codex terminals with live status, parallel copies, Git review, automations, and phone control, all on one page.",
     type: "website",
     url: FEATURES_PATH,
     siteName: "lpm",
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: TITLE,
     description:
-      "What lpm does: dev servers, Claude Code and Codex terminals, parallel copies, Git review, automations, and iPhone control.",
+      "What lpm does: dev servers, Claude Code and Codex terminals, parallel copies, Git review, automations, and phone control.",
   },
 };
 
@@ -136,7 +136,7 @@ export default function FeaturesPage() {
           },
           {
             href: MOBILE_PATH,
-            title: "lpm link for iPhone",
+            title: "lpm Link for iPhone and Android",
             description:
               "Mirror terminals, send prompts, and get push alerts from your phone.",
           },

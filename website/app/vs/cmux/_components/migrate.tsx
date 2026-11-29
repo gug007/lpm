@@ -63,9 +63,11 @@ export default function Migrate() {
         />
 
         <p className="text-sm sm:text-base leading-relaxed text-gray-600 dark:text-gray-400">
-          Not much to convert — the two files describe different things.{" "}
-          <code className={CODE}>cmux.json</code> configures your terminal;{" "}
-          <code className={CODE}>.lpm.yml</code> describes your stack.
+          Not much to convert.{" "}
+          <code className={CODE}>cmux.json</code> configures your terminal and
+          can open a workspace whose panes run your processes;{" "}
+          <code className={CODE}>.lpm.yml</code> describes the stack itself, so
+          each service starts, stops and restarts on its own.
         </p>
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">

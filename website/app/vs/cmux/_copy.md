@@ -592,3 +592,22 @@ What moved since 2026-09-23, and where each new cell comes from:
 
 Counts after this pass: **eighteen rows, two to cmux** — matrix description only. The
 phone row label repeats on no other /vs page.
+
+## Facts pass — 2026-11-29
+
+All four sources re-read. Price, license and phone-app facts still hold: Plus is $15 a month
+(one saved VM), Pro $50 brings the iOS beta, and the README still says GPL-3.0-or-later with
+commercial terms on request. Four cmux cells and two pieces of copy no longer did:
+
+| Change on the page | Source, read 2026-11-29 |
+| --- | --- |
+| Services row, cmux: "a workspace command opens the stack, a pane per process; stopping or restarting one service is not documented" (was "not documented — you run the commands in a tab") | https://cmux.com/docs/custom-commands — "Commands that open a workspace": a layout of panes, each with its own `command`; `restart` only decides what happens when a workspace of that name is already open |
+| Profiles row, cmux: "a separate workspace command for each set" (was "not documented") | same page |
+| Isolated checkout row, cmux: "none built in; a custom command can script a worktree" (was "not documented") | same page, the "Agents in New Worktree" example ("Branch off a new Git worktree, then run Codex and Claude Code in it side by side") |
+| Diff row, cmux: "a diff viewer" (was "no diff view documented") | https://cmux.com/docs/configuration — "Diff Viewer", `openDiffViewer` (⌃⌘⇧D) and its file and hunk keys |
+| FAQ "How do I move a cmux setup to lpm?" opens "Not much. A cmux workspace command can open your processes in panes, but lpm reads the stack from the repo itself." (was "There is nothing to convert: cmux.json describes your terminal, not your stack.") | custom-commands, as above |
+| Migration lede: cmux.json "can open a workspace whose panes run your processes; .lpm.yml describes the stack itself, so each service starts, stops and restarts on its own" | custom-commands, as above |
+
+Still true: opening a pull request is not documented (`sidebar.makePullRequestsClickable` only
+opens an existing PR's link), and there is no fan-out of one prompt. Counts after this pass:
+**eighteen rows, two to cmux**, unchanged.

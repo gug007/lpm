@@ -40,7 +40,7 @@ const TOPICS: Topic[] = [
   {
     id: "devices",
     title: "Servers, phones and other computers",
-    description: "Keep agents running on a server, drive them from your iPhone, and share a terminal.",
+    description: "Keep agents running on a server, drive them from your phone, and share a terminal.",
   },
 ];
 

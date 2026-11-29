@@ -55,7 +55,7 @@ const FEATURES = [
           href={MOBILE_PATH}
           className="font-medium text-gray-900 underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:text-gray-100 dark:decoration-gray-700 dark:hover:decoration-gray-100"
         >
-          lpm iPhone app
+          lpm Link phone app
         </Link>{" "}
         with the server itself and check on an agent, or answer it, while your
         Mac is off.

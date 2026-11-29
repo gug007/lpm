@@ -26,7 +26,7 @@ export function Hero() {
           see which one needs you.
         </p>
 
-        <div className="mx-auto mt-[clamp(1.25rem,3vh,1.75rem)] max-w-4xl">
+        <div className="mx-auto mt-[clamp(1.25rem,3vh,1.75rem)] max-w-5xl">
           <HeroCta appStoreSource="home-hero" />
         </div>
       </div>

@@ -24,6 +24,26 @@ class LiveSnapshotTest {
             """"turnStart":${at - 1_000},"endedAt":$ended}"""
 
     @Test
+    fun theWaitingLeadCarriesThePromptItsAllowApproves() {
+        val snapshot = LiveSnapshot.parse(
+            json(
+                """{"live":true,"agents":[{"project":"api","terminalId":"t-1",""" +
+                    """"key":"claude_code_t-1","state":"Waiting","since":10,""" +
+                    """"dialog":{"id":"d1","question":"Do you want to proceed?",""" +
+                    """"details":["Bash command","npm run db:migrate"],""" +
+                    """"allow":"Yes","allowKey":"1"}},""" +
+                    """{"project":"web","state":"Running","since":5,""" +
+                    """"dialog":{"id":"d2","allowKey":"1"}}]}"""
+            )
+        )
+        val ask = snapshot.agents[0].ask
+        assertEquals("d1", ask?.id)
+        assertEquals("1", ask?.allowKey)
+        assertEquals(listOf("Bash command", "npm run db:migrate"), ask?.details)
+        assertNull(snapshot.agents[1].ask)
+    }
+
+    @Test
     fun opensTheMacsUpdate() {
         val snapshot = LiveSnapshot.parse(
             json(

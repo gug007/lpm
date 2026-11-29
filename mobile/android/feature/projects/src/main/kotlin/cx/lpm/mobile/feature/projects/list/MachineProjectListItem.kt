@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.listSeparator
+import cx.lpm.mobile.core.navigation.LocalOpenProject
 
 /**
  * A project of one of the Mac's machines. It lives on that machine, so it opens in a
@@ -28,13 +30,16 @@ fun MachineProjectListItem(
                 ListDefaults.DotSlot.spacing
         )
     ) {
-        ProjectRow(
-            project = project,
-            onOpen = { actions.open(entry.slug, project.name) },
-            stale = entry.stale,
-            agentCount = entry.agents.size,
-            enabled = entry.canOpen
-        )
+        // Another machine's project, even one named like the project open beside the list.
+        CompositionLocalProvider(LocalOpenProject provides null) {
+            ProjectRow(
+                project = project,
+                onOpen = { actions.open(entry.slug, project.name) },
+                stale = entry.stale,
+                agentCount = entry.agents.size,
+                enabled = entry.canOpen
+            )
+        }
         if (entry.agents.isNotEmpty()) {
             ProjectTerminalDeck(
                 rows = entry.agents,

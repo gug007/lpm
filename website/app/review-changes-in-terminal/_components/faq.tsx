@@ -34,9 +34,9 @@ const FAQS: QA[] = [
       "Yes. In the Commit dialog, Generate with AI hands the selected files to whichever coding agent you use (Claude Code, Codex, Gemini CLI, or OpenCode) and it returns a conventional-commit message. No model runs on lpm's side; the agent uses your own sign-in, and you can add style instructions of your own.",
   },
   {
-    question: "Can I review changes from my iPhone?",
+    question: "Can I review changes from my phone?",
     answer:
-      "Yes, with the lpm Link iPhone app paired to your computer. It shows every changed file's diff with syntax highlighting, lets you mark files as viewed, and can commit the selected files or create a pull request, while the git work itself runs on your computer.",
+      "Yes, with the lpm Link phone app paired to your computer. It shows every changed file's diff with syntax highlighting, lets you mark files as viewed, and can commit the selected files or create a pull request, while the git work itself runs on your computer.",
   },
   {
     question: "Is the diff viewer part of the desktop app or a browser page?",

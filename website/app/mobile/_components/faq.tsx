@@ -99,7 +99,7 @@ export default function Faq() {
       <div className="max-w-3xl mx-auto px-6">
         <SectionHeader
           eyebrow="FAQ"
-          title="Questions about the lpm iOS companion"
+          title="Questions about lpm Link"
         />
         <ul className="space-y-3">
           {FAQS.map(({ question, answer }) => (

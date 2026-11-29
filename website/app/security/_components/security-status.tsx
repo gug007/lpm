@@ -31,7 +31,7 @@ const STATUSES: Status[] = [
   },
   {
     icon: LockKeyhole,
-    text: "iPhone push alerts are sealed on your computer before they reach the relay",
+    text: "Phone push alerts are sealed on your computer before they reach the relay",
     chip: "Sealed",
   },
   {

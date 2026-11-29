@@ -22,7 +22,7 @@ export default function CalculatorSection() {
           </Link>
           , and the same meters in the{" "}
           <Link href={MOBILE_PATH} className={TEXT_LINK}>
-            lpm iPhone app
+            lpm Link phone app
           </Link>
           .
         </p>

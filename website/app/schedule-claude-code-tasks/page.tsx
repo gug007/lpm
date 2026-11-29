@@ -125,7 +125,7 @@ export default function ScheduleClaudeCodeTasksPage() {
           },
           {
             href: MOBILE_PATH,
-            title: "lpm link for iPhone",
+            title: "lpm Link for iPhone and Android",
             description:
               "Check on agents and automations, get push notifications, and reply from your phone.",
           },

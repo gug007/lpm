@@ -27,7 +27,7 @@ type Props = {
 
 const KEYS = ["esc", "tab", "⌃C", "⏎"];
 
-// iPhone 17 Pro proportions, running lpm link: the lock screen until the push
+// iPhone 17 Pro proportions, running lpm Link: the lock screen until the push
 // arrives, then the terminal it opens, with the app's composer under it while
 // the phone is the one in control.
 export function PhoneReplica({

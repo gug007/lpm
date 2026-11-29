@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { HeroDownload } from "@/components/home/hero-download";
+import { PHONE_APP_LABEL } from "@/lib/app-facts";
 import {
   AI_AGENTS_PATH,
   DOCS_PATH,
@@ -19,7 +20,7 @@ const LINKS = [
   { href: FEATURES_PATH, label: "Everything lpm does" },
   { href: AI_AGENTS_PATH, label: "lpm for Claude Code & Codex" },
   { href: DOCS_PATH, label: "Docs and config reference" },
-  { href: MOBILE_PATH, label: "The iPhone companion" },
+  { href: MOBILE_PATH, label: PHONE_APP_LABEL },
 ];
 
 export default function NotFound() {

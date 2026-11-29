@@ -127,14 +127,11 @@ export default function DocsPage() {
         </p>
         <LatestRelease source="docs-latest" className="mt-6" />
         <p className="mt-6 mb-8 text-[15px] leading-relaxed text-gray-600 dark:text-gray-400">
-          New here?{" "}
-          <Link
-            href={docsPath("install")}
-            className={LINK}
-          >
-            Install lpm
+          New here? The{" "}
+          <Link href={docsPath("quickstart")} className={LINK}>
+            five-minute quickstart
           </Link>{" "}
-          and add a project folder, then see{" "}
+          takes you from the download to two agents in one project, then see{" "}
           <Link href={docsPath("concepts")} className={LINK}>
             how lpm is organized
           </Link>

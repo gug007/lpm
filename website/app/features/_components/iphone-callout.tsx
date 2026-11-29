@@ -12,7 +12,7 @@ export default function IphoneCallout() {
       </span>
       <div className="flex-1">
         <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
-          lpm link is free on the App Store and Google Play
+          lpm Link is free on the App Store and Google Play
         </h3>
         <p className="mt-1.5 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
           In lpm on your computer, click + above your projects, then Phone.
@@ -22,7 +22,7 @@ export default function IphoneCallout() {
           href={MOBILE_PATH}
           className="group mt-1 inline-flex min-h-11 items-center gap-1 text-[13px] font-medium text-gray-900 underline-offset-4 hover:underline dark:text-gray-100"
         >
-          Tour the iPhone app
+          Tour the phone app
           <ArrowRight
             className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
             aria-hidden

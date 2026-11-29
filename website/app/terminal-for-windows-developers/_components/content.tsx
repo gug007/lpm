@@ -109,7 +109,7 @@ export const NOTES: OsNote[] = [
   },
   {
     title: "Your phone and your other computers",
-    body: "lpm Link on iPhone pairs with a Windows PC as it does with a Mac. Allow control asks for a firewall permission the first time.",
+    body: "lpm Link on your phone pairs with a Windows PC as it does with a Mac. Allow control asks for a firewall permission the first time.",
   },
   {
     title: "What isn't on Windows",
@@ -144,9 +144,9 @@ export const FAQS: FaqItem[] = [
       "Yes. Install them and sign in as usual. lpm's buttons open them in the project folder and show whether each one is working, done or waiting for you, with a sound and a notification when one needs you.",
   },
   {
-    question: "Can I drive lpm on my Windows PC from another computer or my iPhone?",
+    question: "Can I drive lpm on my Windows PC from another computer or my phone?",
     answer:
-      "Yes. Turn on Allow control under + above your projects → Another computer, and a paired computer can run the PC's projects; Windows asks for a firewall permission the first time. lpm Link on iPhone pairs with the PC too.",
+      "Yes. Turn on Allow control under + above your projects → Another computer, and a paired computer can run the PC's projects; Windows asks for a firewall permission the first time. lpm Link on your phone pairs with the PC too.",
   },
   {
     question: "Is lpm free on Windows?",

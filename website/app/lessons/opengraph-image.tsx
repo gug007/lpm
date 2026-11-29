@@ -8,7 +8,7 @@ export const contentType = OG_CONTENT_TYPE;
 export default function Image() {
   return ogImage({
     headline: ["Learn lpm in", "short videos."],
-    subline: `${YOUTUBE_LESSON_COUNT} lessons recorded in the real app: dev servers, Claude Code and Codex in parallel, automations, servers and your iPhone.`,
+    subline: `${YOUTUBE_LESSON_COUNT} lessons recorded in the real app: dev servers, Claude Code and Codex in parallel, automations, servers and your phone.`,
     eyebrow: "Lessons",
   });
 }

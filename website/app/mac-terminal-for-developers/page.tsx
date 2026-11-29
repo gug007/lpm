@@ -123,7 +123,7 @@ export default function MacTerminalForDevelopersPage() {
             href: FEATURES_PATH,
             title: "Every lpm feature",
             description:
-              "The full tour: services, terminals, agents, git, automations, and the iPhone app.",
+              "The full tour: services, terminals, agents, git, automations, and the phone app.",
           },
         ]}
       />

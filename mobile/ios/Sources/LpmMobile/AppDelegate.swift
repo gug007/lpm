@@ -83,11 +83,21 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     private var pendingToken: String?
     private var pendingTarget: NotificationOpenTarget?
     private let answers = MainActor.assumeIsolated { AgentAnswerSender() }
+    /// How an answer goes over the live session, while the app has one.
+    @MainActor private var answerLive: ((AgentAnswer) async -> AgentAnswerSender.Outcome?)? {
+        model.map { model in { (answer: AgentAnswer) in await model.answerLive(answer) } }
+    }
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
-        MainActor.assumeIsolated { AgentAnswerSender.registerCategories() }
+        MainActor.assumeIsolated {
+            AgentAnswerSender.registerCategories()
+            LiveAnswerIntent.handler = { [weak self] intent in
+                guard let self else { return }
+                await self.answers.send(AgentAnswer(intent), live: self.answerLive)
+            }
+        }
         Self.shared = self
         return true
     }
@@ -202,7 +212,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 return
             }
             MainActor.assumeIsolated {
-                let live = model.map { model in { (answer: AgentAnswer) in await model.answerLive(answer) } }
+                let live = answerLive
                 Task { @MainActor in
                     await answers.send(answer, live: live, notification: response.notification)
                     completionHandler()

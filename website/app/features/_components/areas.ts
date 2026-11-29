@@ -30,7 +30,7 @@ export const AREAS: AreaMeta[] = [
   { id: "automations", label: "Automations", eyebrow: "Automations & usage", icon: CalendarClock },
   { id: "agent-setup", label: "Agent setup", eyebrow: "Accounts, skills & memory", icon: SlidersHorizontal },
   { id: "devices", label: "Devices", eyebrow: "Across devices", icon: Network },
-  { id: "iphone", label: "iPhone", eyebrow: "lpm link for iPhone", icon: Smartphone },
+  { id: "iphone", label: "Phone", eyebrow: "lpm Link on your phone", icon: Smartphone },
   { id: "cli", label: "CLI", eyebrow: "CLI & integrations", icon: SquareTerminal },
   { id: "platform", label: "Platform", eyebrow: "Privacy, platform & updates", icon: ShieldCheck },
 ];

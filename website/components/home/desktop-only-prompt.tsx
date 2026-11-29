@@ -50,7 +50,7 @@ export function DesktopOnlyPrompt({
           href={MOBILE_PATH}
           className="text-[12px] text-[#919191] underline decoration-[#4a4a4a] underline-offset-4 transition-colors hover:text-white hover:decoration-current"
         >
-          Or check your computers from your iPhone
+          Or check your computers from your phone
         </Link>
       </div>
     </div>

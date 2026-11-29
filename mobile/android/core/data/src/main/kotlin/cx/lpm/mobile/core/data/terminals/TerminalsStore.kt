@@ -49,6 +49,11 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
     /** Terminals closed from this phone, so per-terminal state elsewhere can go too. */
     val closedTerminals: SharedFlow<String> = closed.asSharedFlow()
 
+    private val seeded = MutableSharedFlow<String>(extraBufferCapacity = CLOSED_BUFFER)
+
+    /** Terminals whose screen the Mac just sent, on opening or after the link came back. */
+    val screensSent: SharedFlow<String> = seeded.asSharedFlow()
+
     // Ids present when a create was requested; a list with an id outside it means
     // the new terminal landed.
     private val creatingBaseline = mutableMapOf<String, Set<String>>()
@@ -93,6 +98,7 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         }
         c.onSeed = { id, cols, rows, data, reset ->
             screens.current(id)?.seed?.invoke(cols, rows, data, reset)
+            seeded.tryEmit(id)
         }
         c.onOutput = { id, data -> screens.current(id)?.output?.invoke(data) }
         c.onControl = { id, owner ->
@@ -237,6 +243,16 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         screen.submit(text)
         onSubmitted?.invoke(id, text)
         return true
+    }
+
+    /**
+     * A send that failed only because the link is down or still being checked: the
+     * terminal is still open on the Mac, so the prompt can wait for it.
+     */
+    fun promptCanWait(id: String): Boolean {
+        val link = session.state.value
+        if (link.demoMode || id in state.value.endedTerminals) return false
+        return !link.isReady || client?.isVerifying == true
     }
 
     /** Submit [prompt] into the terminal once a screen shows it. */

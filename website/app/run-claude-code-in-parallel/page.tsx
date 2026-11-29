@@ -140,7 +140,7 @@ export default function RunClaudeCodeInParallelPage() {
           },
           {
             href: MOBILE_PATH,
-            title: "Control Claude Code from your iPhone",
+            title: "Control Claude Code from your phone",
             description:
               "A push when an agent needs you, and a prompt box to answer it from your phone.",
           },

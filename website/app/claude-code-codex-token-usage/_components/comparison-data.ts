@@ -237,7 +237,7 @@ export const ROWS: ComparisonRow[] = [
       lpm: {
         verdict: "neutral",
         value: "Free, MIT",
-        detail: "macOS, Windows and 64-bit x86 Linux, with an iPhone app",
+        detail: "macOS, Windows and 64-bit x86 Linux, with a phone app for iPhone and Android",
       },
     },
   },

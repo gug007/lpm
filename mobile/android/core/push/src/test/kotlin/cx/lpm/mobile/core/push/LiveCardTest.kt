@@ -1,6 +1,8 @@
 package cx.lpm.mobile.core.push
 
+import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.LiveSnapshot
+import cx.lpm.mobile.core.data.push.PushDialog
 import cx.lpm.mobile.core.model.AgentState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,6 +50,30 @@ class LiveCardTest {
         project = "storefront",
         since = now - 120_000
     )
+
+    @Test
+    fun aLeadWaitingOnAPermissionPromptIsAnsweredFromTheCard() {
+        val dialog =
+            PushDialog("d1", "Do you want to proceed?", listOf("npm run db:migrate"), "Yes", "1")
+        val card = card(rateLimiting.copy(dialog = dialog), checkout)
+        val ask = card.ask!!
+        assertEquals("npm run db:migrate", ask.subject)
+        assertEquals("t-Rate limiting", ask.alert.terminalId)
+        assertEquals(now - 40_000, ask.alert.ts)
+        val allow = ask.alert.answer(AgentAnswerAction.Allow)!!
+        assertEquals("srv-1", allow.serverId)
+        assertEquals("d1", allow.dialog)
+        assertEquals("1", allow.option)
+        assertNull(ask.alert.answer(AgentAnswerAction.Deny)!!.dialog)
+
+        val picks = PushDialog("d1", "Proceed?", emptyList(), "Yes, and don't ask again", "2")
+        assertEquals(
+            "Proceed? · Allow picks “Yes, and don't ask again”",
+            card(rateLimiting.copy(dialog = picks)).ask?.subject
+        )
+        assertNull(card(checkout.copy(dialog = dialog)).ask)
+        assertNull(card(rateLimiting.copy(dialog = dialog), live = false).ask)
+    }
 
     @Test
     fun theMostUrgentComeFirstAndTheProjectShowsOncePerRun() {

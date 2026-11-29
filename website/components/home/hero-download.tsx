@@ -34,9 +34,17 @@ type Props = {
   // For a row that names the release itself: the button alone, with no trust
   // line and no reserved height.
   compact?: boolean;
+  // Beside a heading: the license and signing only, so the heading keeps its
+  // width.
+  brief?: boolean;
 };
 
-export function HeroDownload({ source = "hero", focus, compact = false }: Props) {
+export function HeroDownload({
+  source = "hero",
+  focus,
+  compact = false,
+  brief = false,
+}: Props) {
   const platform = usePlatform();
   const { release } = useRelease();
   const shell = compact ? COMPACT_SHELL : SHELL;
@@ -72,7 +80,7 @@ export function HeroDownload({ source = "hero", focus, compact = false }: Props)
         source={source}
         className={compact ? COMPACT_BUTTON : BUTTON}
       />
-      {!compact && <HeroTrustLine os={primary.os} />}
+      {!compact && <HeroTrustLine os={primary.os} brief={brief} />}
     </div>
   );
 }
