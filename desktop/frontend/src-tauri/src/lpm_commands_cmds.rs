@@ -418,6 +418,17 @@ pub(crate) fn answer(app: &AppHandle, kind: &str, args: &Value) -> Result<Value,
     dispatch(app, &project, Request::parse(kind, args)?)?.to_value()
 }
 
+/// Whether `lpm_commands <kind> --payload-hex=JSON` changes no skill, as
+/// [`Request::touches`] tells. One that can't be read counts as a change.
+pub(crate) fn reads_only(args: &[String]) -> bool {
+    let Some(kind) = args.first() else {
+        return false;
+    };
+    crate::socketsrv::decode_payload(args)
+        .and_then(|fields| Request::parse(kind, &fields))
+        .is_ok_and(|request| request.touches().is_empty())
+}
+
 /// `lpm_commands <kind> --payload-hex=JSON`: [`answer`] as a socket verb, its
 /// reply as JSON or `ERROR: <msg>`.
 pub(crate) fn cmd_lpm_commands(args: &[String], app: &AppHandle) -> String {

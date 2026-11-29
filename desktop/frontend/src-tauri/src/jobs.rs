@@ -1370,9 +1370,13 @@ struct ActiveRun {
     asks: Vec<Ask>,
     #[serde(default, rename = "answerTo", skip_serializing_if = "Option::is_none")]
     answer_to: Option<String>,
-    /// What a terminal passes `claude --resume` to carry this run on as it was.
-    #[serde(default, rename = "terminalFlags", skip_serializing_if = "String::is_empty")]
-    terminal_flags: String,
+    /// The model and effort the agent ran with, for carrying the run on in a
+    /// terminal. Kept as values: this file is the run's to write, so the
+    /// command is only put together, quoted, when it's used.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    model: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    effort: String,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -2455,7 +2459,8 @@ struct CaptureSpec {
     answer_to: Option<String>,
     /// The job's own Claude account; None leaves it to the project.
     account: Option<String>,
-    terminal_flags: String,
+    model: String,
+    effort: String,
 }
 
 impl CaptureSpec {
@@ -2476,7 +2481,8 @@ impl CaptureSpec {
             manual: false,
             answer_to: None,
             account: None,
-            terminal_flags: String::new(),
+            model: String::new(),
+            effort: String::new(),
         }
     }
 
@@ -2485,8 +2491,9 @@ impl CaptureSpec {
         self
     }
 
-    fn with_terminal_flags(mut self, flags: String) -> Self {
-        self.terminal_flags = flags;
+    fn with_model(mut self, model: &str, effort: &str) -> Self {
+        self.model = model.to_string();
+        self.effort = effort.to_string();
         self
     }
 
@@ -2625,7 +2632,8 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
         manual,
         answer_to,
         account: own_account,
-        terminal_flags,
+        model,
+        effort,
     } = spec;
     let token = uuid::Uuid::new_v4().simple().to_string();
     env.push(("LPM_RUN_ID".to_string(), token.clone()));
@@ -2671,7 +2679,8 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
                     token: Some(token),
                     asks: Vec::new(),
                     answer_to: answer_to.clone(),
-                    terminal_flags,
+                    model,
+                    effort,
                 });
             });
             let app2 = app.clone();
@@ -2895,7 +2904,7 @@ fn dispatch_run(
                 .with_env(env)
                 .with_quiet(*quiet, trigger)
                 .with_account(claude_account.as_deref())
-                .with_terminal_flags(claude_terminal_flags(model, effort, *full_access)),
+                .with_model(model, effort),
             )
         }
     }
@@ -4520,7 +4529,6 @@ fn start_followup(
         tail.elsewhere(),
     );
     let browser = browser_tools(full_access);
-    let terminal_flags = claude_terminal_flags(&model, &effort, full_access);
     let said = answers_in_words.then(|| message.clone());
     let spec = match resume {
         Some(sid) => CaptureSpec {
@@ -4546,7 +4554,8 @@ fn start_followup(
             manual: false,
             answer_to: answer_to.clone(),
             account: claude_account.clone(),
-            terminal_flags: terminal_flags.clone(),
+            model: model.clone(),
+            effort: effort.clone(),
         },
         None => CaptureSpec {
             cmdline: agent_prompt_cmdline(&agent, &model, &effort, full_access, browser, &condensed),
@@ -4564,7 +4573,8 @@ fn start_followup(
             manual: false,
             answer_to,
             account: claude_account,
-            terminal_flags,
+            model,
+            effort,
         },
     };
     match spawn_captured(app, &key, &root, spec) {
@@ -6272,7 +6282,8 @@ mod tests {
             token: None,
             asks: Vec::new(),
             answer_to: None,
-            terminal_flags: String::new(),
+            model: String::new(),
+            effort: String::new(),
         };
         let clean =
             "noise\n{\"result\":\"Did the work.\",\"session_id\":\"s-9\",\"total_cost_usd\":0.05}";
@@ -6719,7 +6730,8 @@ mod tests {
             token: None,
             asks: Vec::new(),
             answer_to: None,
-            terminal_flags: String::new(),
+            model: String::new(),
+            effort: String::new(),
         });
         assert!(job_is_live(&st, "quiet/job"));
     }

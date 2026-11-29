@@ -1,7 +1,8 @@
 //! A repo's own `.lpm.yml` runs no command by itself until its user allows it.
 //! Labels, `labelSvg`, popups and apps run their `$(…)` commands without a
 //! click (an app's tab refreshes on its own), a popup's or app's page can run
-//! the project's actions, and its automations run on their schedule, so a repo cloned from someone
+//! the project's actions and gets the file its data is read from, and its
+//! automations run on their schedule, so a repo cloned from someone
 //! else would otherwise run its code as soon as its project is open. Until
 //! they're allowed for the folder, they're held: a label reads as if its
 //! command printed nothing, a popup says why it's empty, and an automation

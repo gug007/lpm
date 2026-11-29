@@ -360,6 +360,7 @@ mod remotestore;
 mod remotetls;
 mod remoteshell;
 mod runguard;
+mod runguard_starts;
 #[cfg(windows)]
 mod runjob;
 mod send_later;

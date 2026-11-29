@@ -218,3 +218,61 @@ mod live {
         crate::osproc::kill(leftover);
     }
 }
+
+#[test]
+fn a_run_reads_lpm_skills_but_cant_change_them() {
+    let request = |kind: &str, payload: &str| {
+        vec![kind.to_string(), format!("--payload-hex={}", hex::encode(payload))]
+    };
+    let line = |kind: &str| request(kind, "{}");
+    for kind in ["list", "expand", "used", "folds"] {
+        assert!(!refused_line("lpm_commands", &line(kind)), "{kind}");
+    }
+    let fold = request("fold", r#"{"scope":"project","open":true}"#);
+    assert!(!refused_line("lpm_commands", &fold));
+    assert!(refused_line("lpm_commands", &line("fold")), "unreadable counts as a change");
+    for kind in [
+        "save",
+        "delete",
+        "createFolder",
+        "renameFolder",
+        "deleteFolder",
+        "moveOther",
+        "convert",
+        "import",
+        "new",
+    ] {
+        assert!(refused_line("lpm_commands", &line(kind)), "{kind}");
+    }
+    assert!(refused_line("lpm_commands", &[]));
+    assert!(refused_line("answer_job_question", &[]));
+    assert!(!refused_line("start_service", &["app".into(), "api".into()]));
+    assert!(refusal("lpm_commands").starts_with("ERROR: An automation run can't change lpm skills"));
+}
+
+#[test]
+fn a_pane_a_run_started_belongs_to_that_run_with_what_runs_in_it() {
+    let t = table(&[
+        (100, 1, 5),
+        (200, 100, 6),
+        (500, 1, 3),
+        (510, 500, 7),
+        (520, 510, 8),
+        (600, 1, 4),
+    ]);
+    let mut marks = vec![
+        mark((100, 5), &[]),
+        Mark {
+            id: 1,
+            ..mark((900, 2), &[])
+        },
+    ];
+    assert_eq!(owner(200, &t, &marks, Some(200), gone), Some(0));
+    assert_eq!(owner(520, &t, &marks, Some(500), gone), None);
+
+    add_seen(&mut marks[0], &[500, 4242], |pid| t.get(&pid).map(|&(_, start)| start));
+    assert_eq!(owner(520, &t, &marks, Some(500), gone), Some(0));
+    assert!(belongs(510, &t, &marks, Some(500), gone));
+    assert!(!belongs(600, &t, &marks, Some(600), gone));
+    assert!(!marks[0].seen.iter().any(|&(pid, _)| pid == 4242));
+}

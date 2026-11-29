@@ -190,3 +190,41 @@ fn a_held_page_from_a_file_waits_too() {
     held_site.held.clear();
     assert_eq!(make("p", "a", &held_site).html.as_deref(), Some("<p>run</p>"));
 }
+
+#[test]
+fn a_held_data_file_says_so_and_reads_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    std::fs::write(tmp.path().join("id"), "key").unwrap();
+    let def = PopupDef {
+        data: PopupData::Source("id".into()),
+        ..html("<p>hi</p>")
+    };
+    let mut held_site = site(tmp.path(), def);
+    held_site.held.insert("data file id".into());
+    let out = make("p", "a", &held_site);
+    assert!(out.error.contains("reads id"), "{}", out.error);
+    assert_eq!(out.html, None);
+    assert_eq!(out.data, Value::Null);
+}
+
+#[test]
+fn a_repo_popup_cant_read_a_file_outside_the_project() {
+    let outside = tempfile::tempdir().unwrap();
+    let secret = outside.path().join("id");
+    std::fs::write(&secret, "key").unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let def = PopupDef {
+        data: PopupData::Source(secret.to_string_lossy().into_owned()),
+        ..html("<p>hi</p>")
+    };
+    let repo = PopupDef {
+        repo: true,
+        ..def.clone()
+    };
+    let out = make("p", "a", &site(project.path(), repo));
+    assert!(out.data_error.contains("outside the project"), "{}", out.data_error);
+    assert_eq!(out.text, "");
+
+    let out = make("p", "a", &site(project.path(), def));
+    assert_eq!(out.text, "key");
+}

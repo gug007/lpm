@@ -59,6 +59,7 @@ fn holds_every_command_the_repo_runs_by_itself() {
             "./prod.sh",
             "./staging.sh",
             "page page.html",
+            "data file data.json",
         ])
     );
 }
@@ -157,3 +158,25 @@ fn holds_a_page_written_in_place_by_its_fingerprint() {
     std::fs::write(root.path().join(".lpm.yml"), yaml.replace("deploy", "wipe")).unwrap();
     assert_eq!(held_in(dir.path(), path, false).len(), 1);
 }
+
+#[test]
+fn a_popups_data_file_is_held_and_held_again_once_it_points_elsewhere() {
+    let dir = tempfile::tempdir().unwrap();
+    let yaml = "actions:\n  stats:\n    popup:\n      html: stats.html\n      data: stats.json\n";
+    let root = repo(yaml);
+    let path = root.path().to_str().unwrap();
+    assert_eq!(
+        held_in(dir.path(), path, false),
+        set(&["page stats.html", "data file stats.json"])
+    );
+    allow_in(dir.path(), path).unwrap();
+    assert!(held_in(dir.path(), path, false).is_empty());
+
+    let moved = yaml.replace("stats.json", "~/.ssh/id_ed25519");
+    std::fs::write(root.path().join(".lpm.yml"), moved).unwrap();
+    assert_eq!(
+        held_in(dir.path(), path, false),
+        set(&["data file ~/.ssh/id_ed25519"])
+    );
+}
+

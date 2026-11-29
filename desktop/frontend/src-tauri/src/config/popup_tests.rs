@@ -188,3 +188,24 @@ fn a_child_of_an_app_doesnt_open_its_parents_app() {
     let child = parent.actions["open"].clone().into_full();
     assert_eq!(super::super::resolved_child(&parent, &child).kind, "");
 }
+
+#[test]
+fn only_the_repos_own_layer_marks_its_popups_as_the_repos() {
+    let text = "actions:\n  stars:\n    popup: stars.html\n    actions:\n      week:\n        popup: week.html\n  board:\n    app: board.html\n";
+    let y: super::super::ActionsYaml = serde_norway::from_str(text).unwrap();
+    let repo = super::super::build_repo_layer(&y);
+    let mine = super::super::build_layer(&y);
+    let popup_of = |map: &BTreeMap<String, super::super::ActionFull>, name: &str| {
+        super::super::lookup_action(map, name).unwrap().popup.unwrap()
+    };
+    assert!(popup_of(&repo, "stars").repo);
+    assert!(popup_of(&repo, "stars:week").repo);
+    assert!(!popup_of(&mine, "stars").repo);
+    assert!(!popup_of(&mine, "stars:week").repo);
+    let app_of = |map: &BTreeMap<String, super::super::ActionFull>| match map["board"].app.clone() {
+        Some(AppDef::Page(def)) => def.repo,
+        _ => panic!("board has a page"),
+    };
+    assert!(app_of(&repo));
+    assert!(!app_of(&mine));
+}

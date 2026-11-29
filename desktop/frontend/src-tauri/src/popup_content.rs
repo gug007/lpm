@@ -4,13 +4,16 @@
 //! can't be made, or data that can't be read, comes back as words the card
 //! shows. Only a missing project or action is an error. An action's app, the
 //! page its tab shows, is made the same way.
-use crate::config::popup::{command_of, is_inline_page, popup_site, PopupData, PopupSite, View, SHOWN};
+use crate::config::popup::{
+    command_of, data_part, is_inline_page, popup_site, PopupData, PopupSite, View, SHOWN,
+};
 use crate::action_exec::{action_place, size_words};
 use crate::popup_cache;
 use crate::popup_run;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const MAX_PAGE: usize = 1536 * 1024;
@@ -133,6 +136,12 @@ fn make(project: &str, action: &str, site: &PopupSite) -> PopupContent {
         out.error = "This page runs commands from the repo's .lpm.yml, which wait until you allow them in lpm.".into();
         return out;
     }
+    if let Some(file) = def.data_file().filter(|file| site.held.contains(&data_part(file))) {
+        out.error = format!(
+            "This page reads {file}, which the repo's .lpm.yml names, so it waits until you allow it in lpm."
+        );
+        return out;
+    }
     if def.held_parts().any(|part| site.held.contains(&part)) {
         out.error = "This page comes from the repo's .lpm.yml and can run its actions, so it waits until you allow it in lpm.".into();
         return out;
@@ -174,6 +183,8 @@ struct Runner<'a> {
     site: &'a PopupSite,
     dir: String,
     env: BTreeMap<String, String>,
+    /// The project folder a repo's popup reads only inside of.
+    within: Option<PathBuf>,
 }
 
 impl<'a> Runner<'a> {
@@ -181,7 +192,12 @@ impl<'a> Runner<'a> {
         let (dir, mut env) =
             action_place(project, &site.root, site.ssh.is_some(), &site.cwd, &site.env);
         env.insert("LPM_ACTION".into(), action.to_string());
-        Self { site, dir, env }
+        let within = site.def.repo.then(|| {
+            Path::new(&site.root)
+                .canonicalize()
+                .unwrap_or_else(|_| PathBuf::from(&site.root))
+        });
+        Self { site, dir, env, within }
     }
 
     fn run(&self, cmd: &str, max: usize) -> Result<String, String> {
@@ -190,7 +206,7 @@ impl<'a> Runner<'a> {
     }
 
     fn read(&self, path: &str, max: usize) -> Result<(String, Option<String>), String> {
-        popup_run::read_file(self.site.ssh.as_ref(), &self.dir, path, max)
+        popup_run::read_file(self.site.ssh.as_ref(), &self.dir, path, max, self.within.as_deref())
     }
 
     /// The page: what a `$(command)` prints, the page written in the config

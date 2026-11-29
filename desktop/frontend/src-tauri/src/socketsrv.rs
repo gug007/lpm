@@ -191,18 +191,6 @@ fn remote_allowed(command: &str) -> bool {
     )
 }
 
-/// A duplicate that runs a task in its copies, which an automation run is
-/// refused like run_task (runguard.rs).
-fn duplicate_runs_task(verb: &str, line: &str) -> bool {
-    if !matches!(verb, "duplicate_project" | "duplicate_worktree") {
-        return false;
-    }
-    let (_, options) = parse_options(&shell_split(line)[1..]);
-    ["run-action", "run-command"]
-        .iter()
-        .any(|k| options.get(*k).is_some_and(|v| !v.is_empty()))
-}
-
 /// Messages an SSH host kept while the forward was down (fwdspool.rs), taken as
 /// if they had just come through it.
 pub(crate) fn replay_remote(app: &AppHandle, frames: &str) {
@@ -229,29 +217,30 @@ fn handle_client(stream: UnixStream, store: &StatusStore, app: &AppHandle, restr
         }
         // Duplicate commands stream their own PROGRESS lines + final JSON; every
         // other verb maps one request line to exactly one reply line.
-        let first = shell_split(&line)
-            .into_iter()
-            .next()
-            .unwrap_or_default()
-            .to_lowercase();
+        let parts = shell_split(&line);
+        let first = parts.first().map(|s| s.to_lowercase()).unwrap_or_default();
+        let args = parts.get(1..).unwrap_or_default();
         let write_result = if restricted && !remote_allowed(&first) {
             writeln!(writer, "ERROR: not allowed on remote socket")
-        } else if (crate::runguard::refused(&first) || duplicate_runs_task(&first, &line))
-            && crate::runguard::from_run(peer)
-        {
+        } else if crate::runguard::refused_line(&first, args) && crate::runguard::from_run(peer) {
             writeln!(writer, "{}", crate::runguard::refusal(&first))
         } else if first == "duplicate_project" || first == "duplicate_worktree" {
             cmd_duplicate_project(&line, app, &mut writer, first == "duplicate_worktree")
         } else if first == "update_install" {
-            crate::updatesocket::cmd_update_install(&shell_split(&line)[1..], app, &mut writer)
+            crate::updatesocket::cmd_update_install(args, app, &mut writer)
         } else if first == "agent_cp" {
-            crate::agentcp::cmd_agent_cp(&shell_split(&line)[1..], app, peer, &mut writer)
+            crate::agentcp::cmd_agent_cp(args, app, peer, &mut writer)
         } else if first == "agent_exec" {
-            crate::agentexec::cmd_agent_exec(&shell_split(&line)[1..], app, peer, &mut writer)
+            crate::agentexec::cmd_agent_exec(args, app, peer, &mut writer)
         } else if first == "agent_generate" {
-            crate::generate::cmd_agent_generate(&shell_split(&line)[1..], app, peer, &mut writer)
+            crate::generate::cmd_agent_generate(args, app, peer, &mut writer)
         } else {
-            writeln!(writer, "{}", process_command(&line, store, app))
+            let starting = crate::runguard_starts::before(&first, args, peer);
+            let reply = process_command(&line, store, app);
+            if let Some(starting) = starting {
+                starting.after();
+            }
+            writeln!(writer, "{reply}")
         };
         if write_result.is_err() {
             break;
@@ -1585,8 +1574,9 @@ mod tests {
 
     #[test]
     fn only_a_duplicate_that_runs_a_task_counts_as_one() {
-        let runs =
-            |verb: &str, rest: &str| duplicate_runs_task(verb, &format!("{verb} 'p' {rest}"));
+        let runs = |verb: &str, rest: &str| {
+            crate::runguard::refused_line(verb, &shell_split(&format!("{verb} 'p' {rest}"))[1..])
+        };
         assert!(runs("duplicate_project", "--run-action=claude"));
         let answer = hex("lpm automations answer x --yes");
         assert!(runs(
@@ -1595,7 +1585,7 @@ mod tests {
         ));
         assert!(!runs("duplicate_project", "--count=2 --prompt=hi"));
         assert!(!runs("duplicate_project", "--run-action="));
-        assert!(!runs("run_task", "--run-action=claude"));
+        assert!(!runs("close_tab", "--run-action=claude"));
     }
 
     #[test]

@@ -1983,14 +1983,41 @@ fn build_base_layer(y: &ActionsYaml) -> BTreeMap<String, ActionFull> {
 /// A layer + one flatten pass of its `extends` templates (declaring layer wins).
 fn build_layer(y: &ActionsYaml) -> BTreeMap<String, ActionFull> {
     let mut m = build_base_layer(y);
+    extend_layer(&mut m, y);
+    m
+}
+
+fn extend_layer(m: &mut BTreeMap<String, ActionFull>, y: &ActionsYaml) {
     for tref in &y.extends {
         if let Some(tp) = template_actions_path(tref) {
             if let Some(ty) = load_actions_yaml(&tp) {
-                merge_action_fallback(&mut m, build_base_layer(&ty));
+                merge_action_fallback(m, build_base_layer(&ty));
             }
         }
     }
+}
+
+/// The repo's `.lpm.yml` layer, its own popups and apps marked as the repo's
+/// (the user's templates it extends are not).
+fn build_repo_layer(y: &ActionsYaml) -> BTreeMap<String, ActionFull> {
+    let mut m = build_base_layer(y);
+    m.values_mut().for_each(mark_repo);
+    extend_layer(&mut m, y);
     m
+}
+
+fn mark_repo(action: &mut ActionFull) {
+    if let Some(def) = action.popup.as_mut() {
+        def.repo = true;
+    }
+    if let Some(popup::AppDef::Page(def)) = action.app.as_mut() {
+        def.repo = true;
+    }
+    for child in action.actions.values_mut() {
+        if let ActionDef::Full(full) = child {
+            mark_repo(full);
+        }
+    }
 }
 
 /// `dst` (higher precedence) wins; missing keys come from `src`, present keys
@@ -2107,7 +2134,7 @@ fn resolve_action_map(file_name: &str) -> BTreeMap<String, ActionFull> {
     if let Ok((root, is_remote)) = project_root(file_name) {
         if !is_remote && !root.is_empty() {
             if let Some(ry) = load_actions_yaml(&std::path::Path::new(&root).join(".lpm.yml")) {
-                merge_action_fallback(&mut map, build_layer(&ry));
+                merge_action_fallback(&mut map, build_repo_layer(&ry));
             }
         }
     }

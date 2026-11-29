@@ -10,8 +10,8 @@ interface HeldCommandsBarProps {
 }
 
 // The commands the repo's .lpm.yml would run by itself (button labels,
-// labelSvg, popups, automations) and its pages, which can run its actions,
-// held until they're allowed: a repo from someone else mustn't run its code
+// labelSvg, popups, automations), its pages, which can run its actions, and
+// the files those pages read, held until they're allowed: a repo from someone else mustn't run its code
 // just because its project is open.
 export function HeldCommandsBar({ projectName, commands }: HeldCommandsBarProps) {
   const [reviewing, setReviewing] = useState(false);

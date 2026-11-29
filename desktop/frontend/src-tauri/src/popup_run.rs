@@ -23,12 +23,15 @@ pub(crate) fn run(
 }
 
 /// A file's text and, when it's on this machine, where it is so a page can
-/// load its own files beside it. A relative path is from `dir`.
+/// load its own files beside it. A relative path is from `dir`. With `within`,
+/// a resolved folder, a file on this machine is read only from inside it,
+/// wherever a link in the path leads.
 pub(crate) fn read_file(
     ssh: Option<&SshSettings>,
     dir: &str,
     path: &str,
     max: usize,
+    within: Option<&Path>,
 ) -> Result<(String, Option<String>), String> {
     if let Some(ssh) = ssh {
         let script = format!("cat -- {}", crate::config::quote_remote_path(path));
@@ -36,9 +39,16 @@ pub(crate) fn read_file(
             .map(|text| (text, None))
             .map_err(|e| format!("Couldn't read {path} on the host: {e}."));
     }
-    let expanded = crate::config::expand_home(path);
-    let full = Path::new(dir).join(&expanded);
-    let meta = std::fs::metadata(&full).map_err(|_| format!("Can't find {path}."))?;
+    let file = Path::new(dir)
+        .join(crate::config::expand_home(path))
+        .canonicalize()
+        .map_err(|_| format!("Can't find {path}."))?;
+    if within.is_some_and(|root| !file.starts_with(root)) {
+        return Err(format!(
+            "{path} is outside the project, and a popup from the repo's .lpm.yml reads only the repo's own files."
+        ));
+    }
+    let meta = std::fs::metadata(&file).map_err(|_| format!("Can't find {path}."))?;
     if !meta.is_file() {
         return Err(format!("{path} isn't a file."));
     }
@@ -49,9 +59,11 @@ pub(crate) fn read_file(
             size_words(max)
         ));
     }
-    let bytes = std::fs::read(&full).map_err(|e| format!("Couldn't read {path}: {e}."))?;
-    let at = full.canonicalize().ok().map(|p| p.to_string_lossy().into_owned());
-    Ok((String::from_utf8_lossy(&bytes).into_owned(), at))
+    let bytes = std::fs::read(&file).map_err(|e| format!("Couldn't read {path}: {e}."))?;
+    Ok((
+        String::from_utf8_lossy(&bytes).into_owned(),
+        Some(file.to_string_lossy().into_owned()),
+    ))
 }
 
 #[cfg(all(test, unix))]
@@ -100,10 +112,37 @@ mod tests {
         let tmp = dir();
         std::fs::write(tmp.path().join("page.html"), "<p>hi</p>").unwrap();
         let root = tmp.path().to_string_lossy().into_owned();
-        let (text, at) = read_file(None, &root, "page.html", 1024).unwrap();
+        let (text, at) = read_file(None, &root, "page.html", 1024, None).unwrap();
         assert_eq!(text, "<p>hi</p>");
         assert!(at.unwrap().ends_with("page.html"));
-        assert!(read_file(None, &root, "page.html", 4).unwrap_err().contains("up to"));
-        assert_eq!(read_file(None, &root, "gone.html", 1024).unwrap_err(), "Can't find gone.html.");
+        assert!(read_file(None, &root, "page.html", 4, None).unwrap_err().contains("up to"));
+        assert_eq!(
+            read_file(None, &root, "gone.html", 1024, None).unwrap_err(),
+            "Can't find gone.html."
+        );
+    }
+
+    #[test]
+    fn a_repo_popup_reads_inside_the_project_only() {
+        let outside = dir();
+        let secret = outside.path().join("id_ed25519");
+        std::fs::write(&secret, "key").unwrap();
+        let project = dir();
+        std::fs::create_dir(project.path().join("popups")).unwrap();
+        std::fs::write(project.path().join("popups/data.json"), "{}").unwrap();
+        std::os::unix::fs::symlink(&secret, project.path().join("link.json")).unwrap();
+        let root = project.path().to_string_lossy().into_owned();
+        let sub = project.path().join("popups").to_string_lossy().into_owned();
+        let resolved = project.path().canonicalize().unwrap();
+        let within = Some(resolved.as_path());
+
+        assert_eq!(read_file(None, &sub, "data.json", 1024, within).unwrap().0, "{}");
+        assert_eq!(read_file(None, &root, "popups/data.json", 1024, within).unwrap().0, "{}");
+        let secret_path = secret.to_string_lossy().into_owned();
+        for path in [secret_path.clone(), format!("../../../../../../..{secret_path}"), "link.json".into()] {
+            let err = read_file(None, &root, &path, 1024, within).unwrap_err();
+            assert!(err.contains("outside the project"), "{path}: {err}");
+        }
+        assert_eq!(read_file(None, &root, "link.json", 1024, None).unwrap().0, "key");
     }
 }

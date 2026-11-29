@@ -52,6 +52,9 @@ pub(crate) struct PopupDef {
     /// nothing, and later it shows the saved result while running again.
     pub cache: u64,
     pub problem: String,
+    /// It's the repo's own, from its `.lpm.yml`, so it reads only files inside
+    /// the project. Set where the repo's layer is built (config.rs).
+    pub repo: bool,
 }
 
 impl AppDef {
@@ -75,10 +78,19 @@ impl PopupDef {
             .filter_map(command_of)
     }
 
+    /// The file the data is read from, when it isn't a command's output.
+    pub(crate) fn data_file(&self) -> Option<&str> {
+        match &self.data {
+            PopupData::Source(source) if command_of(source).is_none() => Some(source),
+            _ => None,
+        }
+    }
+
     /// What a repo's `.lpm.yml` needs allowed before the page shows: the
-    /// commands behind it, and the page itself, which can run the project's
-    /// actions (`lpm.run`). A page a command makes is allowed with its command,
-    /// and one written in place by a fingerprint, so a change to it asks again.
+    /// commands behind it, the page itself, which can run the project's
+    /// actions (`lpm.run`), and the file its data is read from, which the page
+    /// gets. A page a command makes is allowed with its command, and one
+    /// written in place by a fingerprint, so a change to it asks again.
     pub(crate) fn held_parts(&self) -> impl Iterator<Item = String> + '_ {
         let page = if command_of(&self.source).is_some() || self.source.is_empty() {
             None
@@ -89,8 +101,16 @@ impl PopupDef {
         } else {
             Some(format!("page {}", self.source))
         };
-        self.commands().map(str::to_string).chain(page)
+        self.commands()
+            .map(str::to_string)
+            .chain(page)
+            .chain(self.data_file().map(data_part))
     }
+}
+
+/// How a data file shows among what a repo's `.lpm.yml` waits on.
+pub(crate) fn data_part(file: &str) -> String {
+    format!("data file {file}")
 }
 
 /// A page written in the config itself rather than a file's name.
