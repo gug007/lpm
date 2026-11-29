@@ -9,3 +9,6 @@ export const TALK_VALUE_MENU = `inline-flex h-7 min-w-0 max-w-full items-center 
 export const TALK_QUIET_ACTION = `inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] ${FOCUS_RING}`;
 
 export const TALK_KEYCAP = "rounded border border-[var(--border)] px-1 text-[10px] leading-[14px] text-[var(--text-muted)]";
+
+// A time field in a row's value, boxed like the menus beside it.
+export const TALK_TIME_FIELD = `h-7 min-w-0 rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-2 text-[13px] text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--text-muted)] ${FOCUS_RING}`;

@@ -3,6 +3,7 @@ import type { SeedChange } from "../seed/types";
 import { emitEvent } from "../ipc";
 import { projectAt, record, type Project } from "./state";
 import { branchFileDiffs } from "./history";
+import type { BranchLinksInfo } from "../../branchWeb";
 
 const now = () => Date.now();
 
@@ -95,6 +96,21 @@ export const gitCommands: CommandMap = {
         committerDate: Math.floor((now() - b.ageMs) / 1000),
         ...(b.remote ? { remote: b.remote } : {}),
       }));
+  },
+  branch_links: ({ cwd }): BranchLinksInfo => {
+    const p = repo(cwd);
+    if (!p) return { kind: "", repoUrl: "", local: [] };
+    const onOrigin = new Set(
+      p.git.branches.filter((b) => b.remote === "origin").map((b) => b.name.replace("origin/", "")),
+    );
+    const local = p.git.branches
+      .filter((b) => !b.remote)
+      .map((b) => {
+        const pushed = onOrigin.has(b.name) || (b.name === p.git.branch && p.git.upstream);
+        return { name: b.name, remoteName: pushed ? b.name : "", gone: false };
+      });
+    const repoUrl = p.git.pr?.url.replace(/\/pull\/\d+$/, "") ?? `https://github.com/acme/${p.parentName ?? p.name}`;
+    return { kind: "github", repoUrl, local };
   },
   checkout_branch: ({ cwd, branch }) => {
     const p = repo(cwd);

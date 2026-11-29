@@ -413,7 +413,7 @@ struct ProjectsView: View {
                        ready: model.projectsLoaded) { await model.refreshProjects() }
         .feedsUsageRows()
         .showsAgentEdges(rows: edgeRows, inView: rowsInView)
-        .safeAreaInset(edge: .bottom) { TalkButton() }
+        .modifier(TalkSheetPresenter())
         .safeAreaInset(edge: .bottom) {
             UndoBar(message: model.pendingAgentArchive?.message) { model.undoAgentArchive() }
         }
@@ -449,6 +449,11 @@ struct ProjectsView: View {
         .navigationTitle("Projects")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if model.talkOffered {
+                ToolbarItem(placement: .topBarLeading) {
+                    TalkButton()
+                }
+            }
             ToolbarItem(placement: .principal) {
                 MacTitle(screenWidth: screenWidth)
             }

@@ -34,9 +34,11 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.TalkKind
 import cx.lpm.mobile.core.model.TalkPlan
-import cx.lpm.mobile.core.ui.providerMeta
-import cx.lpm.mobile.core.ui.tint
+import cx.lpm.mobile.core.model.TalkVerb
+import cx.lpm.mobile.core.model.TalkWhen
+import cx.lpm.mobile.core.model.TalkWhenChoice
 import cx.lpm.mobile.feature.projects.R
 
 /** What the plan's rows and buttons do. */
@@ -45,13 +47,17 @@ internal class TalkPlanActions(
     val setProject: (String) -> Unit = {},
     val setAgent: (String) -> Unit = {},
     val setPrompt: (String) -> Unit = {},
+    val setTab: (String) -> Unit = {},
+    val setWhen: (TalkWhenChoice) -> Unit = {},
+    val setAt: (Long) -> Unit = {},
+    val setStepVerb: (Int, TalkVerb) -> Unit = { _, _ -> },
+    val removeStep: (Int) -> Unit = {},
     val approve: () -> Unit = {}
 )
 
 /**
- * The plan the Mac made of the sentence, a step a row (iOS `TalkPlanView`): which
- * project, which agent and what it's told, each open to a change before Approve sends
- * it back.
+ * The plan the Mac made of the sentence, a step a row (iOS `TalkPlanView`), each open to
+ * a change before Approve sends it back.
  */
 @Composable
 internal fun TalkPlanView(
@@ -64,7 +70,6 @@ internal fun TalkPlanView(
     val colors = LpmTheme.colors
     val type = LpmTheme.typography
     val running = state.talk.running
-    var editing by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -82,75 +87,10 @@ internal fun TalkPlanView(
                 modifier = Modifier.alignByBaseline()
             )
         }
-        Column {
-            TalkPlanRow(
-                icon = painterResource(DesignR.drawable.ic_library_add),
-                iconSize = 19.dp,
-                title = plan.placeTitle,
-                change = {
-                    ChangeMenu(
-                        choices = state.projects,
-                        picked = plan.project,
-                        enabled = !running,
-                        onPick = actions.setProject
-                    )
-                }
-            ) {
-                if (plan.project.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.talk_which_project),
-                        style = TalkPlanValueStyle,
-                        color = colors.orange
-                    )
-                } else {
-                    Text(
-                        state.projectTitle(plan.project),
-                        style = TalkPlanValueStyle,
-                        color = colors.label
-                    )
-                }
-            }
-            TalkPlanRow(
-                icon = painterResource(DesignR.drawable.ic_auto_awesome_fill),
-                iconSize = 18.dp,
-                title = stringResource(R.string.talk_start),
-                tint = providerMeta(plan.agent).tint,
-                change = {
-                    ChangeMenu(
-                        choices = state.agents,
-                        picked = plan.agent,
-                        enabled = !running && state.agents.isNotEmpty(),
-                        onPick = actions.setAgent
-                    )
-                }
-            ) {
-                Text(
-                    text = plan.startLine(state.agentLabel(plan.agent)),
-                    style = TalkPlanValueStyle,
-                    color = colors.label
-                )
-            }
-            TalkPlanRow(
-                icon = painterResource(DesignR.drawable.ic_send),
-                iconSize = 22.dp,
-                title = stringResource(R.string.talk_send),
-                connects = false,
-                change = {
-                    TalkPlanRowLabel(
-                        title = stringResource(
-                            if (editing) R.string.talk_done else R.string.talk_edit
-                        ),
-                        onClick = { editing = !editing },
-                        enabled = !running
-                    )
-                }
-            ) {
-                if (editing) {
-                    PromptField(plan.prompt, actions.setPrompt, enabled = !running)
-                } else {
-                    Text(plan.prompt, style = TalkPlanValueStyle, color = colors.label)
-                }
-            }
+        when (plan.kind) {
+            TalkKind.Agent -> TalkAgentRows(plan, state, actions)
+            TalkKind.Send -> TalkSendRows(plan, state, actions)
+            TalkKind.Steps -> TalkStepRows(plan, state, actions)
         }
         Column(
             Modifier.fillMaxWidth(),
@@ -161,13 +101,15 @@ internal fun TalkPlanView(
                 Text(it, style = type.footnote, color = colors.red, textAlign = TextAlign.Center)
             }
             Text(
-                text = stringResource(R.string.talk_nothing_runs),
+                text = footnote(plan, state),
                 style = type.footnote,
                 color = colors.secondaryLabel,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             TalkSheetButton(
-                text = stringResource(R.string.talk_approve),
+                text = stringResource(
+                    if (plan.later) R.string.talk_schedule else R.string.talk_approve
+                ),
                 onClick = actions.approve,
                 prominent = true,
                 enabled = plan.canRun && !running
@@ -177,13 +119,34 @@ internal fun TalkPlanView(
     }
 }
 
-/** "Change" over a menu of [choices], the one in the plan checked. */
+/** The line over Approve: what Approve will do when it isn't plain. */
 @Composable
-private fun ChangeMenu(
+private fun footnote(plan: TalkPlan, state: TalkUiState): String = when {
+    plan.kind == TalkKind.Agent && plan.whenRun == TalkWhen.At -> if (plan.project.isEmpty()) {
+        stringResource(R.string.talk_saves_automation)
+    } else {
+        stringResource(R.string.talk_saves_automation_in, state.projectTitle(plan.project))
+    }
+
+    plan.kind == TalkKind.Send && plan.whenRun == TalkWhen.Done -> stringResource(
+        R.string.talk_waits_turn
+    )
+
+    plan.kind == TalkKind.Send && plan.whenRun == TalkWhen.At -> stringResource(
+        R.string.talk_waits_send_later
+    )
+
+    else -> stringResource(R.string.talk_nothing_runs)
+}
+
+/** "Change" over a menu of [choices], the one in the plan checked, and Remove when given. */
+@Composable
+internal fun ChangeMenu(
     choices: List<TalkChoice>,
     picked: String,
     enabled: Boolean,
-    onPick: (String) -> Unit
+    onPick: (String) -> Unit,
+    onRemove: (() -> Unit)? = null
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -205,6 +168,39 @@ private fun ChangeMenu(
                     iconDescription = stringResource(R.string.auto_pull_selected)
                 )
             }
+            onRemove?.let {
+                ContextMenuItem(
+                    title = stringResource(R.string.talk_remove),
+                    onClick = it,
+                    destructive = true
+                )
+            }
+        }
+    }
+}
+
+/** The Send row: the prompt, or a field while Edit is on. */
+@Composable
+internal fun TalkPromptRow(prompt: String, running: Boolean, onChange: (String) -> Unit) {
+    val colors = LpmTheme.colors
+    var editing by rememberSaveable { mutableStateOf(false) }
+    TalkPlanRow(
+        icon = painterResource(DesignR.drawable.ic_send),
+        iconSize = 22.dp,
+        title = stringResource(R.string.talk_send),
+        connects = false,
+        change = {
+            TalkPlanRowLabel(
+                title = stringResource(if (editing) R.string.talk_done else R.string.talk_edit),
+                onClick = { editing = !editing },
+                enabled = !running
+            )
+        }
+    ) {
+        if (editing) {
+            PromptField(prompt, onChange, enabled = !running)
+        } else {
+            Text(prompt, style = TalkPlanValueStyle, color = colors.label)
         }
     }
 }

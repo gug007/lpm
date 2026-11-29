@@ -11,6 +11,9 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.talk.TalkState
 import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.TalkStep
+import cx.lpm.mobile.core.model.TalkVerb
+import cx.lpm.mobile.core.model.TalkWhenChoice
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,6 +40,28 @@ data class TalkUiState(
     fun projectTitle(name: String): String = projects.firstOrNull { it.id == name }?.title ?: name
 
     fun agentLabel(id: String): String = agents.firstOrNull { it.id == id }?.title ?: id
+
+    /** A send plan's tab, as the desktop names it: its project, then its own name. */
+    fun tabTitle(key: String): String {
+        val tab = talk.tabs.firstOrNull { it.key == key } ?: return "Which agent?"
+        return "${projectTitle(tab.project)} · ${tab.label.ifEmpty { agentLabel(tab.agent) }}"
+    }
+
+    val tabs: List<TalkChoice> get() = talk.tabs.map { TalkChoice(it.key, tabTitle(it.key)) }
+
+    /** A step's project and what it acts on, as one line. */
+    fun stepLine(step: TalkStep): String {
+        val project = projectTitle(step.project)
+        if (step.verb == TalkVerb.Action) return "${step.label.ifEmpty { step.action }} · $project"
+        val services = if (step.services.isEmpty()) {
+            "every service"
+        } else {
+            step.services.joinToString(
+                ", "
+            )
+        }
+        return "$project · $services"
+    }
 }
 
 /** The Talk button on the live Mac's projects list and its sheet (iOS `TalkButton`). */
@@ -90,6 +115,16 @@ class TalkViewModel @Inject constructor(
     fun setAgent(id: String) = talk.setAgent(id)
 
     fun setPrompt(prompt: String) = talk.setPrompt(prompt)
+
+    fun setTab(key: String) = talk.setTab(key)
+
+    fun setWhen(choice: TalkWhenChoice) = talk.setWhen(choice)
+
+    fun setAt(at: Long) = talk.setAt(at)
+
+    fun setStepVerb(index: Int, verb: TalkVerb) = talk.setStepVerb(index, verb)
+
+    fun removeStep(index: Int) = talk.removeStep(index)
 
     fun approve() = talk.approve()
 

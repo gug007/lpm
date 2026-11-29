@@ -2,6 +2,7 @@ import type { CommandMap } from "../backend";
 import type { SeedPullRequest } from "../seed/types";
 import { emitEvent } from "../ipc";
 import { projectAt } from "./state";
+import type { BranchPull } from "../../branchWeb";
 import {
   PR_MERGE_WATCH_EVENT,
   type PrMergeMethod,
@@ -63,6 +64,13 @@ export const pullRequestCommands: CommandMap = {
   branch_pull_request: ({ cwd }) => {
     const found = find(cwd);
     return found ? info(found.pr, found.state) : null;
+  },
+  branch_pulls: ({ cwd }): BranchPull[] => {
+    const found = find(cwd);
+    if (!found) return [];
+    const { pr, branch, state } = found;
+    const { number, url, title, isDraft, state: prState } = info(pr, state);
+    return [{ branch, number, url, title, isDraft, state: prState, others: [] }];
   },
   pull_request_merge_offer: ({ cwd }): PullRequestMergeInfo | null => {
     const found = find(cwd);

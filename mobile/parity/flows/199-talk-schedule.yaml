@@ -1,0 +1,32 @@
+# The Talk button with a time: a new agent every weekday is saved as an automation of
+# its project, and the plan says so before Schedule.
+appId: cx.lpm.mobile
+name: 199-talk-schedule
+tags: [demo, projects, talk]
+---
+- runFlow: subflows/enter-demo.yaml
+- extendedWaitUntil:
+    visible: "Talk"
+    timeout: 5000
+- tapOn: "Talk"
+- extendedWaitUntil:
+    visible: "What should I do\\?"
+    timeout: 5000
+- tapOn: "Say or type what to do"
+- inputText: "update the deps in storefront every weekday"
+- tapOn: "Make a plan"
+- extendedWaitUntil:
+    visible: "Run this plan\\?"
+    timeout: 10000
+- assertVisible: "3 steps"
+- assertVisible: "When"
+- assertVisible: "Weekdays at .*"
+- assertVisible: "Saves an automation in storefront"
+- assertVisible: "Schedule"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-schedule-plan
+- tapOn: "Schedule"
+- extendedWaitUntil:
+    notVisible: "Run this plan\\?"
+    timeout: 5000

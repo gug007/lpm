@@ -327,6 +327,7 @@ mod pull_request_merge;
 mod pr_merge_watch;
 mod pull_request_review;
 mod githost;
+mod branch_links;
 mod gitlab_ci;
 mod gitlab_issues;
 mod gitlab_merge;
@@ -553,6 +554,7 @@ use popup_view::{
     popup_view_close, popup_view_open, popup_view_place, popup_view_push, popup_view_reply,
 };
 use pull_request::*;
+use branch_links::{branch_links, branch_pulls};
 use pull_request_review::pull_request_discussion;
 use issues::{open_issues, read_issue};
 use issue_branch::branch_issue;

@@ -12,10 +12,81 @@ enum class TalkPlace(val wire: String) {
     Here("here")
 }
 
+/** A new agent with a task, a prompt for an agent already open in a tab, or services and actions in order. */
+enum class TalkKind(val wire: String) {
+    Agent("agent"),
+    Send("send"),
+    Steps("steps")
+}
+
+/** When a plan runs: now, once the tab's agent finishes its turn, or at `at`. */
+enum class TalkWhen(val wire: String) {
+    Now("now"),
+    Done("done"),
+    At("at")
+}
+
+/** A new agent's plan run again; [Once] is "". */
+enum class TalkRepeat(val wire: String) {
+    Once(""),
+    Daily("daily"),
+    Weekdays("weekdays"),
+    Weekly("weekly")
+}
+
+enum class TalkVerb(val wire: String, val title: String) {
+    Start("start", "Start"),
+    Stop("stop", "Stop"),
+    Restart("restart", "Restart"),
+    Action("action", "Run");
+
+    companion object {
+        val serviceVerbs = listOf(Start, Stop, Restart)
+    }
+}
+
+/** One step of a steps plan. Empty [services] means every service the project has. */
+data class TalkStep(
+    val verb: TalkVerb,
+    val project: String,
+    val services: List<String> = emptyList(),
+    val action: String = "",
+    /** The action's button label. */
+    val label: String = ""
+) {
+    companion object {
+        fun parse(o: JsonObject): TalkStep? {
+            val verb = TalkVerb.entries.firstOrNull { it.wire == o.string("do") } ?: return null
+            return TalkStep(
+                verb = verb,
+                project = o.string("project").orEmpty(),
+                services = o.strings("services").orEmpty(),
+                action = o.string("action").orEmpty(),
+                label = o.string("label").orEmpty()
+            )
+        }
+    }
+}
+
+/** An agent's tab open on the Mac, which a send plan may go to. */
+data class TalkTab(val key: String, val project: String, val label: String, val agent: String) {
+    companion object {
+        fun parse(o: JsonObject): TalkTab? {
+            val key = o.string("key").orEmpty().ifEmpty { return null }
+            return TalkTab(
+                key = key,
+                project = o.string("project").orEmpty(),
+                label = o.string("label").orEmpty(),
+                agent = o.string("agent").orEmpty()
+            )
+        }
+    }
+}
+
 /**
  * What the Mac made of one spoken or typed request (`talkPlan`). The phone may change
- * the project, the agent and the prompt, and sends the whole plan back with `talkRun`.
- * Only from a Mac whose `features` has "talk".
+ * most of it and sends the whole plan back with `talkRun`. Only from a Mac whose
+ * `features` has "talk"; one that predates the kinds sends an agent plan that runs now.
  */
 data class TalkPlan(
     /** Empty when the Mac couldn't tell which project was meant. */
@@ -23,12 +94,39 @@ data class TalkPlan(
     val place: TalkPlace,
     val agent: String,
     val prompt: String,
-    val label: String
+    val label: String,
+    val kind: TalkKind = TalkKind.Agent,
+    /** A send plan's tab key. */
+    val tab: String = "",
+    val whenRun: TalkWhen = TalkWhen.Now,
+    /** Epoch milliseconds, for [TalkWhen.At]. */
+    val at: Long = 0,
+    val repeat: TalkRepeat = TalkRepeat.Once,
+    val steps: List<TalkStep> = emptyList()
 ) {
-    /** Approve waits for a project and something to tell the agent. */
-    val canRun: Boolean get() = project.isNotEmpty() && prompt.trimmingWhitespace().isNotEmpty()
+    /** Approve waits for what the plan acts on and something to tell the agent. */
+    val canRun: Boolean
+        get() {
+            val told = prompt.trimmingWhitespace().isNotEmpty()
+            return when (kind) {
+                TalkKind.Agent -> project.isNotEmpty() && told
+                TalkKind.Send -> tab.isNotEmpty() && told
+                TalkKind.Steps -> steps.isNotEmpty()
+            }
+        }
 
-    val stepCount: String get() = if (place == TalkPlace.Here) "2 steps" else "3 steps"
+    /** Saved as an automation (a new agent) or left in Send later (a message). */
+    val later: Boolean get() = kind != TalkKind.Steps && whenRun == TalkWhen.At
+
+    val stepCount: String
+        get() {
+            val n = when (kind) {
+                TalkKind.Agent -> (if (place == TalkPlace.Here) 2 else 3) + (if (later) 1 else 0)
+                TalkKind.Send -> 3
+                TalkKind.Steps -> steps.size
+            }
+            return if (n == 1) "1 step" else "$n steps"
+        }
 
     val placeTitle: String
         get() = when (place) {
@@ -47,13 +145,25 @@ data class TalkPlan(
     companion object {
         fun parse(o: JsonObject): TalkPlan? {
             val where = o.string("where")
-            val place = TalkPlace.entries.firstOrNull { it.wire == where } ?: return null
+            val place = TalkPlace.entries.firstOrNull { it.wire == where }
+                ?: TalkPlace.Here.takeIf { o.containsKey("kind") }
+                ?: return null
             return TalkPlan(
                 project = o.string("project").orEmpty(),
                 place = place,
                 agent = o.string("agent").orEmpty(),
                 prompt = o.string("prompt").orEmpty(),
-                label = o.string("label").orEmpty()
+                label = o.string("label").orEmpty(),
+                kind =
+                    TalkKind.entries.firstOrNull { it.wire == o.string("kind") } ?: TalkKind.Agent,
+                tab = o.string("tab").orEmpty(),
+                whenRun =
+                    TalkWhen.entries.firstOrNull { it.wire == o.string("when") } ?: TalkWhen.Now,
+                at = o.numberLong("at") ?: 0,
+                repeat =
+                    TalkRepeat.entries.firstOrNull { it.wire == o.string("repeat") }
+                        ?: TalkRepeat.Once,
+                steps = o.objects("steps").orEmpty().mapNotNull(TalkStep::parse)
             )
         }
     }

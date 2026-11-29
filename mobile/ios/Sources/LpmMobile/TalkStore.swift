@@ -28,6 +28,8 @@ final class TalkStore {
     var plan: TalkPlan?
     /// The projects the sentence could mean, when the plan names none.
     private(set) var candidates: [String] = []
+    /// The agents' tabs open on the Mac, which a send plan may be changed to.
+    private(set) var tabs: [TalkTab] = []
     private(set) var running = false
     private(set) var runError: String?
 
@@ -65,6 +67,7 @@ final class TalkStore {
         text = ""
         plan = nil
         candidates = []
+        tabs = []
         runError = nil
         open = true
         model?.agentLaunch.loadOptions()
@@ -109,6 +112,7 @@ final class TalkStore {
                 if let plan = reply.plan {
                     self.plan = plan
                     candidates = reply.candidates
+                    tabs = reply.tabs
                     runError = nil
                     phase = .plan
                 } else {
@@ -186,5 +190,41 @@ extension TalkStore {
 
     func agentLabel(_ id: String) -> String {
         agentChoices.first { $0.id == id }?.label ?? id
+    }
+
+    /// A send plan's tab, as the desktop names it: its project, then its own name.
+    func tabTitle(_ key: String) -> String {
+        guard let tab = tabs.first(where: { $0.key == key }) else { return "Which agent?" }
+        return "\(projectTitle(tab.project)) · \(tab.label.isEmpty ? agentLabel(tab.agent) : tab.label)"
+    }
+
+    func pickTab(_ key: String) {
+        guard let tab = tabs.first(where: { $0.key == key }) else { return }
+        plan?.tab = key
+        plan?.project = tab.project
+        plan?.agent = tab.agent
+    }
+
+    /// A step's project and what it acts on, as one line.
+    func stepLine(_ step: TalkStep) -> String {
+        let project = projectTitle(step.project)
+        if step.verb == .action { return "\(step.label.isEmpty ? step.action : step.label) · \(project)" }
+        return "\(project) · \(step.services.isEmpty ? "every service" : step.services.joined(separator: ", "))"
+    }
+
+    func removeStep(at index: Int) {
+        guard plan?.steps.indices.contains(index) == true else { return }
+        plan?.steps.remove(at: index)
+    }
+
+    /// The line over Approve: what Approve will do when it isn't plain.
+    var footnote: String {
+        guard let plan else { return "" }
+        if plan.kind == .agent && plan.when == .at {
+            return plan.project.isEmpty ? "Saves an automation" : "Saves an automation in \(projectTitle(plan.project))"
+        }
+        if plan.kind == .send && plan.when == .done { return "Waits for the agent to finish its turn" }
+        if plan.kind == .send && plan.when == .at { return "Waits in Send later until then" }
+        return "Nothing runs until you approve"
     }
 }

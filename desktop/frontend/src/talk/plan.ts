@@ -1,30 +1,61 @@
 import { findParentProject, projectDisplayName } from "../components/ProjectNameDisplay";
 import { peerSlugOf } from "../peer/markers";
-import { startPromptInNewTab } from "../sendToNewTab";
-import { useAppStore } from "../store/app";
-import { useSettingsStore } from "../store/settings";
 import { AI_CLI_OPTIONS, type ProjectInfo } from "../types";
 
 export type TalkPlace = "copy" | "worktree" | "here";
+// A new agent with a task, a prompt for an agent already open in a tab, or
+// services and actions in order.
+export type TalkKind = "agent" | "send" | "steps";
+// "done": once the tab's agent finishes the turn it's on.
+export type TalkWhen = "now" | "done" | "at";
+export type TalkRepeat = "" | "daily" | "weekdays" | "weekly";
+export type TalkVerb = "start" | "stop" | "restart" | "action";
+
+export interface TalkStep {
+  do: TalkVerb;
+  project: string;
+  // Empty for every service the project has.
+  services: string[];
+  action: string;
+  // The action's button label.
+  label: string;
+}
 
 // What the Talk button made of one sentence (talkplan.rs, PROTOCOL.md "Talk").
-// `project` is "" until the owner says which one was meant.
+// `project` is "" until the owner says which one was meant; `tab` is the open
+// tab's historyKey a "send" plan goes to; `at` is epoch ms for `when` "at".
 export interface TalkPlan {
+  kind: TalkKind;
   project: string;
   where: TalkPlace;
   agent: string;
   prompt: string;
   label: string;
+  tab: string;
+  when: TalkWhen;
+  at: number;
+  repeat: TalkRepeat;
+  steps: TalkStep[];
+}
+
+// An agent's tab open on this computer, which a sentence may send to.
+export interface TalkTab {
+  key: string;
+  project: string;
+  label: string;
+  agent: string;
 }
 
 export type TalkReply =
-  | { ok: true; plan: TalkPlan; candidates: string[] }
+  | { ok: true; plan: TalkPlan; candidates: string[]; tabs: TalkTab[] }
   | { ok: false; error: string; unsupported: boolean };
 
 export interface TalkProjectOption {
   name: string;
   label: string;
   parent: string;
+  services: string[];
+  actions: { name: string; label: string }[];
 }
 
 export interface TalkAgentOption {
@@ -42,6 +73,9 @@ export interface TalkPlaceOption {
 
 export const WHICH_PROJECT = "Which project?";
 
+// Every kind of plan this window shows, sent with each sentence.
+export const TALK_CAN = ["send", "steps", "when"];
+
 export const TALK_AGENTS: TalkAgentOption[] = AI_CLI_OPTIONS.map((cli) => ({ id: cli.value, label: cli.label }));
 
 export const TALK_PLACES: TalkPlaceOption[] = [
@@ -50,6 +84,26 @@ export const TALK_PLACES: TalkPlaceOption[] = [
   { id: "worktree", label: "Worktree", choice: "In a worktree" },
 ];
 
+export const TALK_VERBS: { id: TalkVerb; label: string }[] = [
+  { id: "start", label: "Start" },
+  { id: "stop", label: "Stop" },
+  { id: "restart", label: "Restart" },
+];
+
+const BLANK: TalkPlan = {
+  kind: "agent",
+  project: "",
+  where: "here",
+  agent: "",
+  prompt: "",
+  label: "",
+  tab: "",
+  when: "now",
+  at: 0,
+  repeat: "",
+  steps: [],
+};
+
 // `machines` names each paired computer by slug, so a project that lives on
 // one reads apart from this computer's project of the same name.
 export function talkProjects(projects: ProjectInfo[], machines: Record<string, string>): TalkProjectOption[] {
@@ -57,7 +111,13 @@ export function talkProjects(projects: ProjectInfo[], machines: Record<string, s
     const parent = findParentProject(p, projects);
     const machine = machines[peerSlugOf(p.name) ?? ""];
     const label = projectDisplayName(p, parent);
-    return { name: p.name, label: machine ? `${label} on ${machine}` : label, parent: parent?.name ?? "" };
+    return {
+      name: p.name,
+      label: machine ? `${label} on ${machine}` : label,
+      parent: parent?.name ?? "",
+      services: (p.allServices ?? []).map((s) => s.name),
+      actions: (p.actions ?? []).map((a) => ({ name: a.name, label: a.label })),
+    };
   });
 }
 
@@ -73,7 +133,20 @@ export function talkPlaceLabel(where: TalkPlace): string {
   return TALK_PLACES.find((p) => p.id === where)?.label ?? where;
 }
 
+export function talkVerbLabel(verb: TalkVerb): string {
+  return verb === "action" ? "Run" : (TALK_VERBS.find((v) => v.id === verb)?.label ?? verb);
+}
+
+// The tab a "send" plan goes to, as the sidebar and its strip name it.
+export function talkTabLabel(key: string, tabs: TalkTab[], projects: TalkProjectOption[]): string {
+  const tab = tabs.find((t) => t.key === key);
+  if (!tab) return "Which agent?";
+  return `${talkProjectLabel(tab.project, projects)} · ${tab.label || talkAgentLabel(tab.agent)}`;
+}
+
 export function talkPlanReady(plan: TalkPlan): boolean {
+  if (plan.kind === "steps") return plan.steps.length > 0;
+  if (plan.kind === "send") return plan.tab !== "" && plan.prompt.trim() !== "";
   return plan.project !== "" && plan.prompt.trim() !== "";
 }
 
@@ -84,34 +157,20 @@ export function talkProjectChoices(projects: TalkProjectOption[], candidates: st
   return [...first, ...projects.filter((p) => !candidates.includes(p.name))];
 }
 
-export function readTalkReply(raw: unknown): TalkReply {
-  const r = (raw ?? {}) as Partial<{ ok: boolean; plan: TalkPlan; candidates: string[]; error: string; unsupported: boolean }>;
-  if (r.ok && r.plan) return { ok: true, plan: r.plan, candidates: r.candidates ?? [] };
-  return { ok: false, error: r.error || "Couldn't make a plan.", unsupported: r.unsupported === true };
+// A plan as the backend wrote it, with anything an older one left out filled in.
+export function fullTalkPlan(raw: Partial<TalkPlan>): TalkPlan {
+  return { ...BLANK, ...raw, steps: raw.steps ?? [] };
 }
 
-// Runs an approved plan behind whatever is on screen: the copy is made as the
-// Duplicate dialog makes one, then the agent starts in it with the prompt the
-// way a phone's New Tab starts one. False when the copy couldn't be made, which
-// bulkDuplicate has already said in its own toast.
-export async function runTalkPlan(plan: TalkPlan): Promise<boolean> {
-  let target = plan.project;
-  if (plan.where !== "here") {
-    const settings = useSettingsStore.getState();
-    target = "";
-    await useAppStore.getState().bulkDuplicate(plan.project, 1, {
-      mode: plan.where,
-      labels: [plan.label],
-      excludeUncommitted: settings.duplicateExcludeUncommitted ?? false,
-      reinstallDeps: settings.duplicateReinstallDeps ?? false,
-      pullLatest: settings.duplicatePullLatest ?? true,
-      keepSelection: true,
-      onCreated: (name) => {
-        target = name;
-      },
-    });
-    if (!target) return false;
-  }
-  startPromptInNewTab(target, { agent: plan.agent }, plan.prompt, {});
-  return true;
+export function readTalkReply(raw: unknown): TalkReply {
+  const r = (raw ?? {}) as Partial<{
+    ok: boolean;
+    plan: Partial<TalkPlan>;
+    candidates: string[];
+    tabs: TalkTab[];
+    error: string;
+    unsupported: boolean;
+  }>;
+  if (r.ok && r.plan) return { ok: true, plan: fullTalkPlan(r.plan), candidates: r.candidates ?? [], tabs: r.tabs ?? [] };
+  return { ok: false, error: r.error || "Couldn't make a plan.", unsupported: r.unsupported === true };
 }

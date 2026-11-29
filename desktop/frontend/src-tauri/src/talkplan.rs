@@ -6,16 +6,36 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
-const PROGRESS_EVENT: &str = "talk-plan-progress";
-const LABEL_MAX: usize = 40;
+mod instruction;
+mod reply;
+#[cfg(test)]
+mod tests;
 
-#[derive(Debug, Clone, Deserialize)]
+use instruction::instruction;
+pub(crate) use reply::checked;
+#[cfg(test)]
+pub(crate) use reply::read_reply;
+
+const PROGRESS_EVENT: &str = "talk-plan-progress";
+
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct TalkProject {
     pub name: String,
     #[serde(default)]
     pub label: String,
     #[serde(default)]
     pub parent: String,
+    #[serde(default)]
+    pub services: Vec<String>,
+    #[serde(default)]
+    pub actions: Vec<TalkAction>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct TalkAction {
+    pub name: String,
+    #[serde(default)]
+    pub label: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -25,26 +45,143 @@ pub struct TalkAgent {
     pub label: String,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+/// An agent's tab open on this machine, which a sentence may send to. `key` is
+/// the tab's own identity, the same across restarts.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct TalkTab {
+    pub key: String,
+    pub project: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub agent: String,
+}
+
+/// What the asker shows and runs besides an agent started now. An lpm Link
+/// that predates them names none, and its sentences stay that one kind.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TalkCan {
+    pub send: bool,
+    pub steps: bool,
+    pub when: bool,
+}
+
+impl TalkCan {
+    pub const ALL: TalkCan = TalkCan { send: true, steps: true, when: true };
+
+    pub fn named(names: &[String]) -> Self {
+        let has = |n: &str| names.iter().any(|x| x == n);
+        TalkCan { send: has("send"), steps: has("steps"), when: has("when") }
+    }
+}
+
+/// Everything a sentence is matched against.
+#[derive(Debug, Clone, Default)]
+pub struct TalkContext {
+    pub projects: Vec<TalkProject>,
+    pub agents: Vec<TalkAgent>,
+    pub tabs: Vec<TalkTab>,
+    pub can: TalkCan,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum TalkKind {
+    /// A new agent with a task.
+    #[default]
+    Agent,
+    /// A prompt for an agent already open in a tab.
+    Send,
+    /// Services started, stopped or restarted, and actions run, in order.
+    Steps,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum TalkPlace {
     Copy,
     Worktree,
+    #[default]
     Here,
 }
 
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum TalkWhen {
+    #[default]
+    Now,
+    /// Once the tab's agent finishes the turn it's on.
+    Done,
+    At,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
+pub enum TalkRepeat {
+    #[default]
+    #[serde(rename = "")]
+    Once,
+    #[serde(rename = "daily")]
+    Daily,
+    #[serde(rename = "weekdays")]
+    Weekdays,
+    #[serde(rename = "weekly")]
+    Weekly,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum TalkVerb {
+    Start,
+    Stop,
+    Restart,
+    Action,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct TalkPlan {
+pub struct TalkStep {
+    #[serde(rename = "do")]
+    pub verb: TalkVerb,
     pub project: String,
-    #[serde(rename = "where")]
-    pub place: TalkPlace,
-    pub agent: String,
-    pub prompt: String,
+    /// Empty for every service the project has.
+    #[serde(default)]
+    pub services: Vec<String>,
+    #[serde(default)]
+    pub action: String,
+    /// The action's button label.
     #[serde(default)]
     pub label: String,
 }
 
-fn failed(error: impl Into<String>, unsupported: bool) -> Value {
+/// What a sentence became (PROTOCOL.md "Talk"). `project` is "" until the
+/// owner says which one was meant. `at` is epoch milliseconds when `when` is
+/// `at`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct TalkPlan {
+    #[serde(default)]
+    pub kind: TalkKind,
+    #[serde(default)]
+    pub project: String,
+    #[serde(rename = "where", default)]
+    pub place: TalkPlace,
+    #[serde(default)]
+    pub agent: String,
+    #[serde(default)]
+    pub prompt: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub tab: String,
+    #[serde(default)]
+    pub when: TalkWhen,
+    #[serde(default)]
+    pub at: i64,
+    #[serde(default)]
+    pub repeat: TalkRepeat,
+    #[serde(default)]
+    pub steps: Vec<TalkStep>,
+}
+
+pub(crate) fn failed(error: impl Into<String>, unsupported: bool) -> Value {
     json!({ "ok": false, "error": error.into(), "unsupported": unsupported })
 }
 
@@ -56,140 +193,17 @@ fn small_model(cli: &str) -> &'static str {
     }
 }
 
-fn instruction(projects: &[TalkProject], agents: &[TalkAgent]) -> String {
-    let project_lines: Vec<String> = projects
-        .iter()
-        .map(|p| {
-            let mut line = format!("- {}", p.name);
-            if !p.label.is_empty() && p.label != p.name {
-                line.push_str(&format!(" (shown as \"{}\")", p.label));
-            }
-            if !p.parent.is_empty() {
-                line.push_str(&format!(" (a copy of {})", p.parent));
-            }
-            line
-        })
-        .collect();
-    let agent_lines: Vec<String> = agents
-        .iter()
-        .enumerate()
-        .map(|(i, a)| {
-            let default = if i == 0 { ", the default" } else { "" };
-            format!("- {} ({}{default})", a.id, a.label)
-        })
-        .collect();
-    format!(
-        r#"You turn one spoken request into a plan for lpm, an app that runs AI coding agents in local projects. The request was dictated, so a project or agent name may be misheard: match it to the closest name below. Reply with one JSON object and nothing else. Do not run tools.
-
-Fields:
-- "project": the exact name of one project from the list, or null when none fits or more than one fits equally.
-- "candidates": the project names that could be meant when "project" is null; otherwise [].
-- "where": "copy" when the request asks for a duplicate or a separate copy of the project, "worktree" when it asks for a git worktree, otherwise "here".
-- "agent": the id of one agent from the list; the default when none is named.
-- "prompt": the task for the agent, in the speaker's words, without the parts that say which project, copy or agent. Do not solve, expand or look anything up.
-- "label": for "copy" and "worktree", two or three plain words that name the task; otherwise "".
-- "unsupported": null, or one short sentence when the request asks for anything other than giving an agent a task in a project (deleting, settings, several projects at once).
-
-Projects:
-{}
-
-Agents:
-{}"#,
-        project_lines.join("\n"),
-        agent_lines.join("\n"),
-    )
-}
-
-fn text_of(v: &Value, key: &str) -> String {
-    v.get(key)
-        .and_then(Value::as_str)
-        .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
-        .unwrap_or_default()
-}
-
-fn match_project(said: &str, projects: &[TalkProject]) -> Option<String> {
-    if said.is_empty() {
-        return None;
-    }
-    let exact = projects.iter().find(|p| p.name == said);
-    let loose = || {
-        let lower = said.to_lowercase();
-        let mut hits = projects
-            .iter()
-            .filter(|p| p.name.to_lowercase() == lower || p.label.to_lowercase() == lower);
-        let first = hits.next()?;
-        hits.next().is_none().then_some(first)
-    };
-    exact.or_else(loose).map(|p| p.name.clone())
-}
-
-/// The CLI's reply as a plan, or why there is none. Pure, so it is tested
-/// without a CLI.
-pub(crate) fn read_reply(raw: &str, projects: &[TalkProject], agents: &[TalkAgent]) -> Value {
-    let answer = crate::aigen_split::json_object(raw).and_then(|s| serde_json::from_str::<Value>(s).ok());
-    let Some(v) = answer else {
-        return failed("The AI CLI didn't answer with a plan. Try again.", false);
-    };
-    let unsupported = text_of(&v, "unsupported");
-    if !unsupported.is_empty() {
-        return failed(unsupported, true);
-    }
-    let prompt = v
-        .get("prompt")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .unwrap_or_default()
-        .to_string();
-    if prompt.is_empty() {
-        return failed("I didn't catch what the agent should do. Say the task too.", false);
-    }
-    let project = match_project(&text_of(&v, "project"), projects).unwrap_or_default();
-    let mut candidates: Vec<String> = Vec::new();
-    if project.is_empty() {
-        for said in v["candidates"].as_array().into_iter().flatten() {
-            let name = said.as_str().and_then(|s| match_project(s, projects));
-            if let Some(name) = name.filter(|n| !candidates.contains(n)) {
-                candidates.push(name);
-            }
-        }
-    }
-    let place = match text_of(&v, "where").as_str() {
-        "copy" | "duplicate" => TalkPlace::Copy,
-        "worktree" => TalkPlace::Worktree,
-        _ => TalkPlace::Here,
-    };
-    let said_agent = text_of(&v, "agent").to_lowercase();
-    let agent = agents
-        .iter()
-        .find(|a| a.id.to_lowercase() == said_agent)
-        .or(agents.first())
-        .map(|a| a.id.clone())
-        .unwrap_or_else(|| "claude".into());
-    let label = if place == TalkPlace::Here {
-        String::new()
-    } else {
-        text_of(&v, "label").chars().take(LABEL_MAX).collect::<String>().trim().to_string()
-    };
-    let plan = TalkPlan { project, place, agent, prompt, label };
-    json!({ "ok": true, "plan": plan, "candidates": candidates })
-}
-
-pub(crate) fn plan(
-    app: &AppHandle,
-    text: &str,
-    projects: &[TalkProject],
-    agents: &[TalkAgent],
-    gen_id: &str,
-) -> Value {
+pub(crate) fn plan(app: &AppHandle, text: &str, ctx: &TalkContext, gen_id: &str) -> Value {
     let text = text.trim();
     if text.is_empty() {
         return failed("Say or type what to do first.", false);
     }
-    if projects.is_empty() {
+    if ctx.projects.is_empty() {
         return failed("Add a project to lpm first.", false);
     }
+    let now = chrono::Local::now().naive_local();
     let cli = crate::jobs::default_ai_cli();
-    let prompt = format!("{}\n\nRequest: {text}", instruction(projects, agents));
+    let prompt = format!("{}\n\nRequest: {text}", instruction(ctx, now));
     let cwd = std::env::temp_dir();
     let answer = crate::aigen::run_ai(
         app,
@@ -201,14 +215,18 @@ pub(crate) fn plan(
         gen_id,
     );
     match answer {
-        Ok(raw) => read_reply(&raw, projects, agents),
+        Ok(raw) => reply::read_reply(&raw, ctx, now),
         Err(error) => failed(error, false),
     }
 }
 
-/// This machine's own projects and the agents its window offers: what a phone's
-/// sentence is matched against.
-pub(crate) fn local_context(app: &AppHandle) -> (Vec<TalkProject>, Vec<TalkAgent>) {
+fn names_of(p: &Value, key: &str) -> Vec<Value> {
+    p.get(key).and_then(Value::as_array).cloned().unwrap_or_default()
+}
+
+/// This machine's own projects, with their services and actions, and the
+/// agents its window offers: what a phone's sentence is matched against.
+pub(crate) fn local_projects(app: &AppHandle) -> (Vec<TalkProject>, Vec<TalkAgent>) {
     let svc = app.state::<crate::services::ServiceState>();
     let projects = crate::config::list_projects(&svc.snapshot())
         .unwrap_or_default()
@@ -217,6 +235,16 @@ pub(crate) fn local_context(app: &AppHandle) -> (Vec<TalkProject>, Vec<TalkAgent
             name: string_of(p, "name"),
             label: string_of(p, "label"),
             parent: string_of(p, "parentName"),
+            services: names_of(p, "allServices")
+                .iter()
+                .map(|s| string_of(s, "name"))
+                .filter(|n| !n.is_empty())
+                .collect(),
+            actions: names_of(p, "actions")
+                .iter()
+                .map(|a| TalkAction { name: string_of(a, "name"), label: string_of(a, "label") })
+                .filter(|a| !a.name.is_empty())
+                .collect(),
         })
         .filter(|p| !p.name.is_empty())
         .collect();
@@ -227,20 +255,23 @@ pub(crate) fn local_context(app: &AppHandle) -> (Vec<TalkProject>, Vec<TalkAgent
     (projects, agents)
 }
 
-/// A plan a phone approved, checked again before the window runs it.
-pub(crate) fn checked(v: &Value, projects: &[TalkProject], agents: &[TalkAgent]) -> Result<TalkPlan, String> {
-    let plan: TalkPlan =
-        serde_json::from_value(v.clone()).map_err(|_| "That plan can't be read.".to_string())?;
-    if !projects.iter().any(|p| p.name == plan.project) {
-        return Err("Pick a project for the plan first.".into());
-    }
-    if !agents.is_empty() && !agents.iter().any(|a| a.id == plan.agent) {
-        return Err(format!("This {} doesn't offer that agent.", crate::sys::MACHINE));
-    }
-    if plan.prompt.trim().is_empty() {
-        return Err("The plan has no prompt to send.".into());
-    }
-    Ok(plan)
+/// The open agent tabs of `projects`, as this machine's window last reported them.
+pub(crate) fn open_tabs(app: &AppHandle, projects: &[TalkProject]) -> Vec<TalkTab> {
+    let hub = app.state::<crate::remote::RemoteHub>();
+    projects
+        .iter()
+        .flat_map(|p| {
+            crate::remote::project_terminals(app, &hub, &p.name)
+                .into_iter()
+                .filter_map(|t| {
+                    let agent = t["cli"].as_str().filter(|c| !c.is_empty())?.to_string();
+                    let key = t["tabKey"].as_str().filter(|k| !k.is_empty())?.to_string();
+                    let label = t["label"].as_str().unwrap_or_default().to_string();
+                    Some(TalkTab { key, project: p.name.clone(), label, agent })
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 #[tauri::command(async)]
@@ -249,90 +280,11 @@ pub fn talk_plan(
     text: String,
     projects: Vec<TalkProject>,
     agents: Vec<TalkAgent>,
+    can: Option<Vec<String>>,
     gen_id: String,
 ) -> Value {
-    plan(&app, &text, &projects, &agents, &gen_id)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn projects() -> Vec<TalkProject> {
-        ["glimpse", "glimpse-api", "saas-app"]
-            .iter()
-            .map(|n| TalkProject { name: n.to_string(), label: String::new(), parent: String::new() })
-            .collect()
-    }
-
-    fn agents() -> Vec<TalkAgent> {
-        [("claude", "Claude Code"), ("codex", "Codex")]
-            .iter()
-            .map(|(id, label)| TalkAgent { id: id.to_string(), label: label.to_string() })
-            .collect()
-    }
-
-    #[test]
-    fn a_reply_becomes_a_plan() {
-        let raw = r#"```json
-{"project": "glimpse", "candidates": [], "where": "copy", "agent": "claude", "prompt": "fix the latest github issue assigned to me", "label": "latest  issue", "unsupported": null}
-```"#;
-        let r = read_reply(raw, &projects(), &agents());
-        assert_eq!(r["ok"], true);
-        assert_eq!(r["plan"]["project"], "glimpse");
-        assert_eq!(r["plan"]["where"], "copy");
-        assert_eq!(r["plan"]["agent"], "claude");
-        assert_eq!(r["plan"]["label"], "latest issue");
-        assert_eq!(r["candidates"], json!([]));
-    }
-
-    #[test]
-    fn an_unknown_project_is_asked_about() {
-        let raw = r#"{"project": "glimps", "candidates": ["glimpse", "glimpse-api", "nope"], "where": "here", "agent": "cursor", "prompt": "add tests", "label": "tests"}"#;
-        let r = read_reply(raw, &projects(), &agents());
-        assert_eq!(r["plan"]["project"], "");
-        assert_eq!(r["candidates"], json!(["glimpse", "glimpse-api"]));
-        assert_eq!(r["plan"]["agent"], "claude");
-        assert_eq!(r["plan"]["label"], "");
-    }
-
-    #[test]
-    fn a_label_names_the_project_it_shows_as() {
-        let mut list = projects();
-        list[2].label = "Storefront".into();
-        let raw = r#"{"project": "storefront", "where": "worktree", "agent": "CODEX", "prompt": "bump deps"}"#;
-        let r = read_reply(raw, &list, &agents());
-        assert_eq!(r["plan"]["project"], "saas-app");
-        assert_eq!(r["plan"]["where"], "worktree");
-        assert_eq!(r["plan"]["agent"], "codex");
-    }
-
-    #[test]
-    fn what_a_plan_cannot_do_is_said() {
-        let raw = r#"{"project": null, "prompt": "", "unsupported": "A plan can't delete projects."}"#;
-        let r = read_reply(raw, &projects(), &agents());
-        assert_eq!(r["ok"], false);
-        assert_eq!(r["unsupported"], true);
-        assert_eq!(r["error"], "A plan can't delete projects.");
-        assert_eq!(read_reply("no json here", &projects(), &agents())["unsupported"], false);
-    }
-
-    #[test]
-    fn an_approved_plan_is_checked_again() {
-        let plan = json!({ "project": "glimpse", "where": "copy", "agent": "claude", "prompt": "fix it", "label": "fix" });
-        assert!(checked(&plan, &projects(), &agents()).is_ok());
-        let mut wrong = plan.clone();
-        wrong["project"] = json!("elsewhere");
-        assert!(checked(&wrong, &projects(), &agents()).is_err());
-        let mut blank = plan.clone();
-        blank["prompt"] = json!("  ");
-        assert!(checked(&blank, &projects(), &agents()).is_err());
-        let mut place = plan.clone();
-        place["where"] = json!("elsewhere");
-        assert!(checked(&place, &projects(), &agents()).is_err());
-        let mut agent = plan;
-        agent["agent"] = json!("cursor");
-        assert!(checked(&agent, &projects(), &agents()).is_err());
-        assert!(checked(&agent, &projects(), &[]).is_ok());
-    }
+    let can = can.map(|names| TalkCan::named(&names)).unwrap_or_default();
+    let tabs = if can.send { open_tabs(&app, &projects) } else { Vec::new() };
+    let ctx = TalkContext { projects, agents, tabs, can };
+    plan(&app, &text, &ctx, &gen_id)
 }

@@ -1,19 +1,20 @@
 import { create } from "zustand";
 import { CancelAIGenerate, FocusMainWindow, PeerState, TalkPlan as RequestTalkPlan } from "../../bridge/commands";
 import { IS_MIRROR_WINDOW } from "../mirror";
-import { toast } from "../notifications/toast";
 import { peerAliasMap, type PeerClient } from "../peer/usePeerState";
 import {
   readTalkReply,
-  runTalkPlan,
   TALK_AGENTS,
-  talkAgentLabel,
+  TALK_CAN,
   talkPlanReady,
-  talkProjectLabel,
   talkProjects,
   type TalkPlan,
   type TalkProjectOption,
+  type TalkStep,
+  type TalkTab,
 } from "../talk/plan";
+import { runTalkPlan } from "../talk/run";
+import { announceTalkRun } from "../talk/announce";
 import { useAppStore } from "./app";
 
 // The Talk button's panel: one sentence in, a plan to approve, then the run.
@@ -27,6 +28,8 @@ interface TalkState {
   // The projects the sentence was matched against, named as the sidebar names
   // them, a paired computer's with that computer's name.
   projects: TalkProjectOption[];
+  // The agents' tabs open when the plan was made, which a "send" plan picks from.
+  tabs: TalkTab[];
   // The running plan has finished.
   done: boolean;
   failure: { title: string; message: string } | null;
@@ -36,6 +39,8 @@ interface TalkState {
   setText: (text: string) => void;
   submit: (text?: string) => Promise<void>;
   edit: (patch: Partial<TalkPlan>) => void;
+  editStep: (index: number, patch: Partial<TalkStep>) => void;
+  removeStep: (index: number) => void;
   approve: () => Promise<void>;
   askAgain: () => void;
   sayAgain: () => void;
@@ -47,6 +52,7 @@ const RESTING = {
   plan: null,
   candidates: [] as string[],
   projects: [] as TalkProjectOption[],
+  tabs: [] as TalkTab[],
   done: false,
   failure: null,
 };
@@ -85,13 +91,13 @@ export const useTalkStore = create<TalkState>()((set, get) => ({
     const projects = talkProjects(useAppStore.getState().projects, peerAliasMap(paired?.peers ?? []));
     let reply;
     try {
-      reply = readTalkReply(await RequestTalkPlan(text, projects, TALK_AGENTS, genId(mine)));
+      reply = readTalkReply(await RequestTalkPlan(text, projects, TALK_AGENTS, TALK_CAN, genId(mine)));
     } catch (err) {
       reply = readTalkReply({ ok: false, error: String(err) });
     }
     if (mine !== asked || get().phase !== "planning") return;
     if (reply.ok) {
-      set({ phase: "plan", plan: reply.plan, candidates: reply.candidates, projects });
+      set({ phase: "plan", plan: reply.plan, candidates: reply.candidates, tabs: reply.tabs, projects });
       return;
     }
     set({
@@ -106,6 +112,17 @@ export const useTalkStore = create<TalkState>()((set, get) => ({
   edit: (patch) => {
     const { plan, phase } = get();
     if (plan && phase === "plan") set({ plan: { ...plan, ...patch } });
+  },
+
+  editStep: (index, patch) => {
+    const { plan } = get();
+    if (!plan?.steps[index]) return;
+    get().edit({ steps: plan.steps.map((s, i) => (i === index ? { ...s, ...patch } : s)) });
+  },
+
+  removeStep: (index) => {
+    const { plan } = get();
+    if (plan) get().edit({ steps: plan.steps.filter((_, i) => i !== index) });
   },
 
   approve: async () => {
@@ -124,9 +141,7 @@ export const useTalkStore = create<TalkState>()((set, get) => ({
       return;
     }
     set({ done: true });
-    if (plan.where === "here") {
-      toast.success(`Started ${talkAgentLabel(plan.agent)} in ${talkProjectLabel(plan.project, projects)}`);
-    }
+    announceTalkRun(plan, projects, get().tabs);
     setTimeout(() => {
       if (get().phase === "running") set(RESTING);
     }, DONE_VISIBLE_MS);

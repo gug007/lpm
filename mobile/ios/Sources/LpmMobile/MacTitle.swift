@@ -7,7 +7,7 @@ struct MacTitle: View {
     @Environment(AppModel.self) private var model
     var screenWidth: CGFloat = 0
 
-    /// Room kept free on each side for the bar's trailing button. A title wider
+    /// Room kept free on each side for the bar's buttons. A title wider
     /// than the space left between them is slid off-center by the bar, leaving the
     /// status line out of line with the name.
     private static let barItemInset: CGFloat = 72

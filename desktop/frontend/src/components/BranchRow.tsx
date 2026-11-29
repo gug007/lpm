@@ -1,7 +1,9 @@
 import { Check } from "lucide-react";
 import { main } from "../../bridge/models";
 import { relativeTime } from "../relativeTime";
+import type { BranchWeb } from "../branchWeb";
 import { BranchActionButton } from "./BranchActionButton";
+import { BranchWebPill } from "./BranchWebPill";
 import { branchKeyLabel } from "./branchKeys";
 import { RemoteBadge } from "./branchUtils";
 import { BranchIcon, CloudBranchIcon, CloudOffIcon, CopyIcon, PencilIcon, TrashIcon } from "./icons";
@@ -13,6 +15,8 @@ interface BranchRowProps {
   isCurrent: boolean;
   uncommitted: number;
   busy: boolean;
+  // Where the branch and its pull request are on GitHub or GitLab.
+  web: BranchWeb | null;
   renaming: boolean;
   copied: boolean;
   renameValue: string;
@@ -33,6 +37,7 @@ export function BranchRow({
   isCurrent,
   uncommitted,
   busy,
+  web,
   renaming,
   copied,
   renameValue,
@@ -124,6 +129,7 @@ export function BranchRow({
                 active ? "opacity-100" : "opacity-0"
               }`}
             >
+              {web && <BranchWebPill web={web} />}
               <BranchActionButton
                 title={copied ? "Copied" : `Copy branch name (${branchKeyLabel("copy")})`}
                 onClick={onCopy}

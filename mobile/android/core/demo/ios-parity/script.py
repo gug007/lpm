@@ -768,6 +768,22 @@ at(94500, 'talkRun', reqId='tr9', plan={'project': 'talk', 'where': 'worktree', 
 at(95500, 'projects'); at(95500, 'sidebar'); at(95500, 'terminals', project='talk')
 at(95500, 'terminals', project='talk-2'); at(95500, 'terminals', project='talk-3')
 at(95500, 'terminals', project='api-gateway-2')
+# Talk kinds: services and actions, a message for an open tab, and a new agent later
+at(96000, 'talkPlan', reqId='tp10', text='stop worker in storefront', can=['send', 'steps', 'when'])
+at(96000, 'talkPlan', reqId='tp11', text='run Test in api-gateway')
+at(96000, 'talkPlan', reqId='tp12', text="tell the storefront agent to add tests when it's done")
+at(96000, 'talkPlan', reqId='tp13', text='update the deps in blog tonight')
+at(96000, 'talkPlan', reqId='tp14', text='bump node in blog every weekday')
+at(97500, 'talkRun', reqId='tr10', plan={'kind': 'steps', 'where': 'here', 'steps': [
+    {'do': 'stop', 'project': 'storefront', 'services': ['worker'], 'action': '', 'label': ''}]})
+at(97500, 'talkRun', reqId='tr11', plan={'kind': 'send', 'project': 'storefront', 'where': 'here', 'agent': 'claude',
+                                         'prompt': 'Add tests', 'tab': 'demo-storefront-2', 'when': 'done'})
+at(97500, 'talkRun', reqId='tr12', plan={'kind': 'send', 'where': 'here', 'tab': 'nope', 'prompt': 'x'})
+at(97500, 'talkRun', reqId='tr13', plan={'kind': 'steps', 'where': 'here', 'steps': []})
+at(97500, 'talkRun', reqId='tr14', plan={'kind': 'agent', 'project': 'blog', 'where': 'copy', 'agent': 'claude',
+                                         'prompt': 'Update deps', 'label': 'deps', 'when': 'at',
+                                         'at': 1792200000000, 'repeat': 'weekdays'})
+at(99500, 'terminals', project='storefront')
 at(95500, 'terminals', project='storefront'); at(95500, 'git', project='talk')
 at(95500, 'talkPlan', reqId='tp8', text='look at talk-2 here')
 steps.append({'at': 100000})

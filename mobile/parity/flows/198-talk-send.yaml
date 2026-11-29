@@ -1,0 +1,33 @@
+# The Talk button with an agent already open: the message goes to its tab once the
+# agent finishes its turn, and the tab can be changed before it's sent.
+appId: cx.lpm.mobile
+name: 198-talk-send
+tags: [demo, projects, talk]
+---
+- runFlow: subflows/enter-demo.yaml
+- extendedWaitUntil:
+    visible: "Talk"
+    timeout: 5000
+- tapOn: "Talk"
+- extendedWaitUntil:
+    visible: "What should I do\\?"
+    timeout: 5000
+- tapOn: "Say or type what to do"
+- inputText: "tell the storefront agent to add tests when it's done"
+- tapOn: "Make a plan"
+- extendedWaitUntil:
+    visible: "Run this plan\\?"
+    timeout: 10000
+- assertVisible: "3 steps"
+- assertVisible: "Send to"
+- assertVisible: "storefront · Claude"
+- assertVisible: "When"
+- assertVisible: "After its turn"
+- assertVisible: "Waits for the agent to finish its turn"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-send-plan
+- tapOn: "Approve"
+- extendedWaitUntil:
+    notVisible: "Run this plan\\?"
+    timeout: 5000

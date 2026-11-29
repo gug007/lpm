@@ -31,7 +31,6 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.link.clockStamp
 import cx.lpm.mobile.core.data.projects.PendingAgentArchive
@@ -47,7 +46,6 @@ import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R as ProjectsR
-import cx.lpm.mobile.feature.projects.talk.TalkButtonInset
 import cx.lpm.mobile.feature.projects.ui.TipCard
 import cx.lpm.mobile.feature.projects.ui.UndoBar
 import java.time.Instant
@@ -62,9 +60,10 @@ class FolderActions(
 
 /**
  * The projects list (iOS `ProjectsView`): the Mac's name and status over the list,
- * the purple Demo Mode banner, folders and projects as the desktop sidebar arranges
- * them with the Mac's machines at their slots, pull to refresh, the usage rows at the
- * foot, the Talk button over it, and the duplicate progress HUD over the lpm update bar.
+ * with the Talk button at the bar's leading end, the purple Demo Mode banner, folders
+ * and projects as the desktop sidebar arranges them with the Mac's machines at their
+ * slots, pull to refresh, the usage rows at the foot, and the duplicate progress HUD
+ * over the lpm update bar.
  */
 @Composable
 fun ProjectsScreen(
@@ -88,7 +87,7 @@ fun ProjectsScreen(
             .fillMaxSize()
             .background(LpmTheme.colors.systemGroupedBackground)
     ) {
-        ProjectsHeader(state, menuActions, macActions, onExitDemo)
+        ProjectsHeader(state, menuActions, macActions, onExitDemo, talkButton)
         if (!state.listIsEmpty) slots.connectionStatusBar(SessionKey.Live)
         Box(
             Modifier
@@ -100,8 +99,7 @@ fun ProjectsScreen(
                 refreshing = refreshing,
                 onRefresh = onRefresh,
                 actions = ListActions(rowActions, folderActions, machineActions, onCloseTip),
-                slots = slots,
-                bottomInset = if (talkButton != null) TalkButtonInset else 0.dp
+                slots = slots
             )
             if (state.listIsEmpty) {
                 val issue = state.issue
@@ -123,13 +121,6 @@ fun ProjectsScreen(
 
                     else -> ProjectListSkeleton(Modifier.fillMaxSize())
                 }
-            }
-            talkButton?.let { button ->
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 8.dp)
-                ) { button() }
             }
         }
         UndoBar(message = state.pendingArchive?.let { archivedMessage(it) }, onUndo = onUndoArchive)
@@ -161,10 +152,12 @@ private fun ProjectsHeader(
     menuActions: ProjectsMenuActions,
     macActions: MacSwitcherActions,
     onExitDemo: () -> Unit,
+    talkButton: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.background(LpmTheme.colors.systemGroupedBackground)) {
         LpmTopBar(
+            leading = talkButton?.let { button -> { button() } },
             trailing = {
                 ProjectsMoreButton(
                     automationsUnread = state.automationsUnread,
@@ -207,8 +200,7 @@ private fun ProjectsList(
     onRefresh: () -> Unit,
     actions: ListActions,
     slots: ProjectsSlots,
-    modifier: Modifier = Modifier,
-    bottomInset: Dp = 0.dp
+    modifier: Modifier = Modifier
 ) {
     val scroll = rememberScrollState()
     val edgeRows = remember { AgentEdgeRows() }
@@ -224,7 +216,7 @@ private fun ProjectsList(
                     .verticalScroll(scroll)
                     .onPlaced { edgeRows.content = it }
                     .heightIn(min = maxHeight)
-                    .padding(top = ListTopPadding, bottom = bottomInset)
+                    .padding(top = ListTopPadding)
             ) {
                 state.tip?.let { tip ->
                     ListSection { TipCard(tip, onClose = { actions.closeTip(tip) }) }

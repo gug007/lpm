@@ -4,8 +4,16 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "../../bridge/models";
 
-vi.mock("../hooks/useBranchSearch", () => ({ useBranchSearch: () => null }));
+const mocks = vi.hoisted(() => ({
+  open: vi.fn(),
+  web: null as import("../branchWeb").BranchWebIndex | null,
+}));
 
+vi.mock("../hooks/useBranchSearch", () => ({ useBranchSearch: () => null }));
+vi.mock("../hooks/useBranchWeb", () => ({ useBranchWeb: () => mocks.web }));
+vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: (url: string) => mocks.open(url) }));
+
+import { indexBranchWeb } from "../branchWeb";
 import { BranchSearchMenu } from "./BranchSearchMenu";
 
 const b = (name: string, remote?: string) =>
@@ -26,6 +34,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  mocks.web = null;
+  mocks.open.mockReset();
 });
 
 function render() {
@@ -117,6 +127,28 @@ describe("BranchSearchMenu", () => {
     press(input, "r", { metaKey: true });
     const rename = container.querySelectorAll("input")[1];
     expect(rename?.value).toBe("feat-login");
+  });
+
+  it("opens the highlighted branch and its pull request on GitHub", () => {
+    mocks.web = indexBranchWeb(
+      {
+        kind: "github",
+        repoUrl: "https://github.com/acme/web",
+        local: [
+          { name: "main", remoteName: "main", gone: false },
+          { name: "feat-login", remoteName: "feat-login", gone: false },
+        ],
+      },
+      [{ branch: "feat-login", number: 7, url: "https://github.com/acme/web/pull/7", state: "OPEN", isDraft: false, title: "Login", others: [] }],
+    );
+    const { input } = render();
+    press(input, "ArrowDown");
+    press(input, "o", { metaKey: true });
+    expect(mocks.open).toHaveBeenLastCalledWith("https://github.com/acme/web/tree/feat-login");
+    press(input, "ø", { metaKey: true, altKey: true, code: "KeyO" });
+    expect(mocks.open).toHaveBeenLastCalledWith("https://github.com/acme/web/pull/7");
+    expect(container.querySelector('[data-branch-index="1"] [aria-label^="Open pull request #7"]')).not.toBeNull();
+    expect(container.querySelector('[data-branch-index="0"] [aria-label^="Open pull request"]')).toBeNull();
   });
 
   it("confirms a copy on that row's own copy button", async () => {

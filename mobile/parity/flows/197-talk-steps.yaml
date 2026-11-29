@@ -1,0 +1,40 @@
+# The Talk button with services: a sentence that restarts a project becomes a plan of
+# one step, which changes between start, stop and restart before it runs.
+appId: cx.lpm.mobile
+name: 197-talk-steps
+tags: [demo, projects, talk]
+---
+- runFlow: subflows/enter-demo.yaml
+- extendedWaitUntil:
+    visible: "Talk"
+    timeout: 5000
+- tapOn: "Talk"
+- extendedWaitUntil:
+    visible: "What should I do\\?"
+    timeout: 5000
+- tapOn: "Say or type what to do"
+- inputText: "restart storefront"
+- tapOn: "Make a plan"
+- extendedWaitUntil:
+    visible: "Run this plan\\?"
+    timeout: 10000
+- assertVisible: "1 step"
+- assertVisible: "Restart"
+- assertVisible: "storefront · every service"
+- assertVisible: "Nothing runs until you approve"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-steps-plan
+- tapOn: "Change"
+- assertVisible: "Stop"
+- assertVisible: "Remove"
+- takeScreenshot: 2-step-menu
+- tapOn: "Stop"
+- extendedWaitUntil:
+    visible: "storefront · every service"
+    timeout: 3000
+- assertVisible: "Stop"
+- tapOn: "Approve"
+- extendedWaitUntil:
+    notVisible: "Run this plan\\?"
+    timeout: 5000

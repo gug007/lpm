@@ -822,24 +822,46 @@ approved, the machine runs it. The phone records with its own dictation (the
 [Dictation](#dictation) requests where the machine has VoiceToText, its own recognizer
 where not) or takes typed text; either way `talkPlan` gets the words as text.
 
+A plan is one of three kinds: a new agent with a task (`"agent"`), a prompt for an agent
+already open in a tab (`"send"`), or services started, stopped or restarted and actions
+run, in order (`"steps"`). An agent plan or a send plan may also run later: a new agent
+later or on a schedule is saved as an automation of its project, and a send plan waits
+in the tab's Send later list. `can` on `talkPlan` names what the phone shows besides an
+agent started now — `"send"`, `"steps"` and `"when"` — and the machine plans nothing
+else for it: a phone that predates `can` gets only agent plans that run at once, and a
+sentence asking for more is answered `unsupported`. A machine that predates `can`
+ignores it and plans that one kind.
+
 | Request | Reply |
 |---|---|
-| `{ "t": "talkPlan", "reqId": "<id>", "text": "<the sentence>" }` | `{ "t": "talkPlan", "reqId": "<id>", "ok": true, "plan": TalkPlan, "candidates": ["<project>"…] }` / `{ "t": "talkPlan", "reqId": "<id>", "ok": false, "error": "…", "unsupported": bool }` — asks the machine's AI CLI (the one set in Settings, with its small model) to sort the sentence into a plan; nothing runs. It takes several seconds, so the phone shows that it is working and may wait up to two minutes. `unsupported: true` means the sentence asks for something a plan can't do, and `error` says so in a sentence to show as is; without it `error` is a failure to show and offer again. Async (worker) |
-| `{ "t": "talkRun", "reqId": "<id>", "plan": TalkPlan }` | `{ "t": "talkRun", "reqId": "<id>", "ok": true }` / `{ "t": "talkRun", "reqId": "<id>", "ok": false, "error": "…" }` — relay; the machine's main window runs the plan exactly as its own Approve does. With `where` `"copy"` or `"worktree"` it makes one copy of `project` (a worktree for `"worktree"`) with the desktop's duplicate defaults and `label` as its name, then opens `agent` in a new tab there with `prompt`; with `"here"` it opens that tab in `project` itself. `ok: true` means it has started: the copy arrives on the projects list and the tab on `terminals`, behind whatever the machine shows. Refused when the window is closed, `project` isn't listed, `agent` isn't one the machine offers or `prompt` is blank |
+| `{ "t": "talkPlan", "reqId": "<id>", "text": "<the sentence>", "can": ["send", "steps", "when"] }` | `{ "t": "talkPlan", "reqId": "<id>", "ok": true, "plan": TalkPlan, "candidates": ["<project>"…], "tabs": [TalkTab…] }` / `{ "t": "talkPlan", "reqId": "<id>", "ok": false, "error": "…", "unsupported": bool }` — asks the machine's AI CLI (the one set in Settings, with its small model) to sort the sentence into a plan; nothing runs. It takes several seconds, so the phone shows that it is working and may wait up to two minutes. `unsupported: true` means the sentence asks for something a plan can't do, and `error` says so in a sentence to show as is; without it `error` is a failure to show and offer again. `tabs` (only when `can` has `"send"`) lists the agents' tabs open on the machine, which a send plan's tab may be changed to. Async (worker) |
+| `{ "t": "talkRun", "reqId": "<id>", "plan": TalkPlan }` | `{ "t": "talkRun", "reqId": "<id>", "ok": true }` / `{ "t": "talkRun", "reqId": "<id>", "ok": false, "error": "…" }` — relay; the machine's main window runs the plan exactly as its own Approve does. An agent plan with `where` `"copy"` or `"worktree"` makes one copy of `project` (a worktree for `"worktree"`) with the desktop's duplicate defaults and `label` as its name, then opens `agent` in a new tab there with `prompt`; with `"here"` it opens that tab in `project` itself; with `when` `"at"` it saves an automation of `project` instead, which runs `agent` with `prompt` at `at` (once, or on `repeat`'s days at that time), in a fresh copy or worktree each time when `where` asks for one. A send plan puts `prompt` in Send later for `tab`: sent at once, once the agent finishes its turn (`"done"`) or at `at`, never typed into a question the agent is asking. A steps plan runs each step in order, as the project's own buttons do. `ok: true` means it has started: a copy arrives on the projects list, a tab on `terminals`, an automation on the automations list. Refused when the window is closed, `project`, `tab`, a service or an action isn't there, `agent` isn't one the machine offers, `prompt` is blank or a one-time `at` has passed |
 
-**TalkPlan**: `{ "project": "<name>", "where": "copy" | "worktree" | "here", "agent": "<agent id>", "prompt": "<text>", "label": "<text>" }`
+**TalkPlan**: `{ "kind": "agent" | "send" | "steps", "project": "<name>", "where": "copy" | "worktree" | "here", "agent": "<agent id>", "prompt": "<text>", "label": "<text>", "tab": "<tab key>", "when": "now" | "done" | "at", "at": <epoch ms>, "repeat": "" | "daily" | "weekdays" | "weekly", "steps": [TalkStep…] }`. A machine that predates the kinds sends only the first six fields; read a missing `kind` as `"agent"` and a missing `when` as `"now"`.
 
-`project` is a project's `name` from the projects list, or `""` when the sentence named
-none the machine could match for sure. Then `candidates` lists the names it could mean
-(often two, sometimes none) and the phone asks which before it lets the plan run.
-`agent` is an `id` from `agentOptions`: the one the sentence named, else the machine's
-default. `prompt` is the task in the speaker's words, without the part that says where
-to run it; the machine doesn't solve or look anything up. `label` is a short name for
-the copy and `""` for `"here"`.
+**TalkStep**: `{ "do": "start" | "stop" | "restart" | "action", "project": "<name>", "services": ["<service>"…], "action": "<action name>", "label": "<the action's button label>" }`. Empty `services` means every service the project has.
 
-The phone may change `project`, `where`, `agent` and `prompt` before `talkRun`, and
-sends the whole plan back. A `where` changed to `"copy"` or `"worktree"` may keep an
-empty `label`; the copy then gets the machine's default name. It never sends a plan nobody approved.
+**TalkTab**: `{ "key": "<tab key>", "project": "<name>", "label": "<the tab's name>", "agent": "<agent id>" }`. `key` is the tab's `tabKey` on `terminals`.
+
+An agent plan: `project` is a project's `name` from the projects list, or `""` when the
+sentence named none the machine could match for sure. Then `candidates` lists the names
+it could mean (often two, sometimes none) and the phone asks which before it lets the
+plan run. `agent` is an `id` from `agentOptions`: the one the sentence named, else the
+machine's default. `prompt` is the task in the speaker's words, without the part that
+says where or when to run it; the machine doesn't solve or look anything up. `label` is
+a short name for the copy and `""` for `"here"`. Its `when` is `"now"` or `"at"`, and
+only it repeats.
+
+A send plan: `tab` is a key from `tabs`, `project` and `agent` are that tab's, and its
+`when` is `"now"`, `"done"` or `"at"`, never repeating. A steps plan: `steps` holds at
+least one step, each naming a project, its services and its actions as the projects
+list does; the other fields keep their defaults.
+
+The phone may change an agent plan's `project`, `where`, `agent`, `prompt`, `when`, `at`
+and `repeat`; a send plan's `tab` (with its `project` and `agent`), `when`, `at` and
+`prompt`; and a steps plan's `do` for a service step, or drop a step. It sends the whole
+plan back. A `where` changed to `"copy"` or `"worktree"` may keep an empty `label`; the
+copy then gets the machine's default name. It never sends a plan nobody approved.
 
 ### Machines this Mac connects to
 

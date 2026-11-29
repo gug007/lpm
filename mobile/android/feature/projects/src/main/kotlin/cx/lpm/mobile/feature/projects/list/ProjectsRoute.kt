@@ -169,8 +169,7 @@ fun ProjectsRoute(
                     onClick = {
                         tap()
                         talkViewModel.begin()
-                    },
-                    hidden = talk.value.open
+                    }
                 )
             }
         } else {

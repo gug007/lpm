@@ -116,7 +116,7 @@ fn info(mr: Mr, checks: Vec<PrCheck>) -> PullRequestInfo {
 }
 
 /// GitLab keeps a draft's marker in its title; GitHub shows it apart.
-fn plain_title(title: &str, draft: bool) -> &str {
+pub(crate) fn plain_title(title: &str, draft: bool) -> &str {
     if !draft {
         return title;
     }

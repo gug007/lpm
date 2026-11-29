@@ -90,6 +90,8 @@ export function StartDuplicateWorktreeProject(...args: any[]): Promise<any>;
 export function DuplicateStatus(...args: any[]): Promise<any>;
 export function GitHostInfo(cwd: string): Promise<{ kind: "github" | "gitlab"; host: string; cliFound: boolean } | null>;
 export function BranchPullRequest(cwd: string): Promise<{ number: number; url: string; state: string; title: string; isDraft: boolean } | null>;
+export function BranchLinks(cwd: string): Promise<import("../src/branchWeb").BranchLinksInfo>;
+export function BranchPulls(cwd: string): Promise<import("../src/branchWeb").BranchPull[]>;
 export function BranchCommitChecks(cwd: string): Promise<import("../src/types").CommitChecksInfo | null>;
 export function RecentCommitChecks(cwd: string): Promise<import("../src/types").CommitCi[]>;
 export function RerunFailedChecks(cwd: string, runIds: string[]): Promise<void>;

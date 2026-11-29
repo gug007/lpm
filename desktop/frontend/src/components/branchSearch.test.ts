@@ -71,6 +71,15 @@ describe("branch shortcuts", () => {
     expect(branchKeyAction(key("c", { ctrl: true }), false)).toBeNull();
   });
 
+  it("opens the branch with ⌘O and its pull request with ⌘⌥O, by the key under ⌥", () => {
+    expect(branchKeyAction(key("o", { meta: true }), true)).toBe("openBranch");
+    expect(branchKeyAction({ ...key("ø", { meta: true }), altKey: true, code: "KeyO" }, true)).toBe("openPr");
+    expect(branchKeyAction(key("o", { meta: true, shift: true }), true)).toBeNull();
+    expect(branchKeyAction(key("O", { ctrl: true, shift: true }), false)).toBe("openBranch");
+    expect(branchKeyAction({ ...key("o", { ctrl: true }), altKey: true, code: "KeyO" }, false)).toBe("openPr");
+    expect(branchKeyAction(key("o", { ctrl: true }), false)).toBeNull();
+  });
+
   it("labels the hints for the platform", () => {
     const text = (mac: boolean) => branchKeyHints(mac).map((h) => `${h.keys} ${h.label}`).join(" · ");
     expect(text(true)).toBe("↵ switch · ⌘R rename · ⌘⌫ delete · ⌘C copy name");

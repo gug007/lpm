@@ -4,8 +4,9 @@ import { dictationLevel } from "../../store/dictation";
 const BAR = 2.5;
 const STEP = 4.5;
 const DOT = 2.5;
-// Room on the right for the record head the trace scrolls out of.
-const HEAD = 14;
+// Room on the right for the record head the trace scrolls out of, wide
+// enough that the head at its loudest doesn't touch the newest bar.
+const HEAD = 18;
 const FADE = 36;
 const SAMPLE_MS = 70;
 const MAX_BARS = 160;
@@ -18,12 +19,14 @@ interface DictationWaveformProps {
   frozen: boolean;
   // The trace's height: a composer row's unless the host gives it more room.
   className?: string;
+  // The red record head; off where the host already shows it's recording.
+  head?: boolean;
 }
 
 // The level trace of the recording, as if leaving a tape head: sound enters
 // at the red dot and scrolls left. Silence is a dotted line; speech rises
 // into bars.
-export function DictationWaveform({ frozen, className = "h-7" }: DictationWaveformProps) {
+export function DictationWaveform({ frozen, className = "h-7", head = true }: DictationWaveformProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const headRef = useRef<HTMLSpanElement>(null);
   const frozenRef = useRef(frozen);
@@ -37,6 +40,7 @@ export function DictationWaveform({ frozen, className = "h-7" }: DictationWavefo
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
+    const room = head ? HEAD : 0;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let shown = 0;
     let lastPush = performance.now();
@@ -74,7 +78,7 @@ export function DictationWaveform({ frozen, className = "h-7" }: DictationWavefo
       const list = bars.current;
       for (let i = list.length - 1; i >= 0; i--) {
         const age = list.length - 1 - i;
-        const x = w - HEAD - BAR - age * STEP - offset;
+        const x = w - room - BAR - age * STEP - offset;
         if (x < -BAR) break;
         const amp = Math.min(1, list[i]);
         const bh = Math.max(DOT, amp * (h - 2));
@@ -86,36 +90,38 @@ export function DictationWaveform({ frozen, className = "h-7" }: DictationWavefo
       }
 
       if (frozenNow && !still) {
-        drawSweep(ctx, list, w, h, ((now % SWEEP_MS) / SWEEP_MS) * (w + 2 * SWEEP_HALF) - SWEEP_HALF);
+        drawSweep(ctx, list, w, h, room, ((now % SWEEP_MS) / SWEEP_MS) * (w + 2 * SWEEP_HALF) - SWEEP_HALF);
       }
       ctx.globalAlpha = 1;
 
-      const head = headRef.current;
-      if (head) head.style.transform = `translateY(-50%) scale(${frozenNow ? 1 : 1 + shown * 0.9})`;
+      const dot = headRef.current;
+      if (dot) dot.style.transform = `translateY(-50%) scale(${frozenNow ? 1 : 1 + shown * 0.9})`;
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [head]);
 
   return (
     <div className={`relative min-w-0 flex-1 ${className}`}>
       <canvas ref={canvasRef} aria-hidden className="block h-full w-full text-[var(--dictation-ink)]" />
-      <span
-        ref={headRef}
-        aria-hidden
-        data-frozen={frozen || undefined}
-        className="dictation-head absolute right-1 top-1/2 h-2 w-2 rounded-full"
-      />
+      {head && (
+        <span
+          ref={headRef}
+          aria-hidden
+          data-frozen={frozen || undefined}
+          className="dictation-head absolute right-1 top-1/2 h-2 w-2 rounded-full"
+        />
+      )}
     </div>
   );
 }
 
 // The light passing over a frozen trace: the bars under it drawn again in
 // full ink, fading out toward the light's edges.
-function drawSweep(ctx: CanvasRenderingContext2D, list: number[], w: number, h: number, center: number) {
+function drawSweep(ctx: CanvasRenderingContext2D, list: number[], w: number, h: number, room: number, center: number) {
   for (let i = list.length - 1; i >= 0; i--) {
-    const x = w - HEAD - BAR - (list.length - 1 - i) * STEP;
+    const x = w - room - BAR - (list.length - 1 - i) * STEP;
     if (x < -BAR) break;
     const distance = Math.abs(x - center);
     if (distance > SWEEP_HALF) continue;

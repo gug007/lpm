@@ -18,7 +18,8 @@ import { getSettings, useSettingsStore } from "../store/settings";
 import { applySettingsOutsideStore } from "../settingsEffects";
 import type { SpawnTask } from "../types";
 import { useTalkStore } from "../store/talk";
-import { runTalkPlan, type TalkPlan } from "../talk/plan";
+import { fullTalkPlan, type TalkPlan } from "../talk/plan";
+import { runTalkPlan } from "../talk/run";
 import { displayNameForProjectName } from "../components/ProjectNameDisplay";
 import { announceJobResult } from "../jobResultToast";
 import { isPeerName, peerSlugOf, stripMarker } from "../peer/markers";
@@ -187,7 +188,7 @@ export function useAppEvents(): void {
         } & RemoteTabRequest
       > = (await RemoteTakeRunActions().catch(() => [])) ?? [];
       for (const req of pending) {
-        if (req?.talk) void runTalkPlan(req.talk);
+        if (req?.talk) void runTalkPlan(fullTalkPlan(req.talk));
         else if (req?.project)
           triggerRemoteAction(req.project, req.action ?? null, req.inputValues, req.confirmed, {
             agent: req.agent,

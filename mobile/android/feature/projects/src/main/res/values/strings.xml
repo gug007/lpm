@@ -484,4 +484,14 @@
     <string name="talk_done">Done</string>
     <string name="talk_nothing_runs">Nothing runs until you approve</string>
     <string name="talk_approve">Approve</string>
+    <string name="talk_schedule">Schedule</string>
+    <string name="talk_when">When</string>
+    <string name="talk_send_to">Send to</string>
+    <string name="talk_remove">Remove</string>
+    <string name="talk_pick_date">Date</string>
+    <string name="talk_pick_time">Time</string>
+    <string name="talk_saves_automation">Saves an automation</string>
+    <string name="talk_saves_automation_in">Saves an automation in %1$s</string>
+    <string name="talk_waits_turn">Waits for the agent to finish its turn</string>
+    <string name="talk_waits_send_later">Waits in Send later until then</string>
 </resources>

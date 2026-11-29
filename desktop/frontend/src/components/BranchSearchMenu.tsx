@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Plus } from "lucide-react";
 import { main } from "../../bridge/models";
+import { BrowserOpenURL } from "../../bridge/runtime";
+import { branchWeb } from "../branchWeb";
 import { useBranchSearch } from "../hooks/useBranchSearch";
+import { useBranchWeb } from "../hooks/useBranchWeb";
 import { useConfirmFlashFor } from "../hooks/useConfirmFlash";
 import { BranchRow } from "./BranchRow";
 import { enterHint } from "../shortcutHints";
@@ -52,6 +55,7 @@ export function BranchSearchMenu({
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const searchResults = useBranchSearch(projectPath, query, true);
+  const web = useBranchWeb(projectPath, pruning);
 
   const rows = useMemo(
     () => branchSearchRows(query, orderBranches(branches, query, searchResults, current), branches),
@@ -150,9 +154,14 @@ export function BranchSearchMenu({
     } else if (action === "rename") {
       e.preventDefault();
       if (!activeBranch.remote) startRename(activeBranch);
-    } else {
+    } else if (action === "delete") {
       e.preventDefault();
       remove(activeBranch);
+    } else {
+      e.preventDefault();
+      const target = branchWeb(activeBranch, web);
+      const url = action === "openBranch" ? target?.branchUrl : target?.pr?.url;
+      if (url) BrowserOpenURL(url);
     }
   };
 
@@ -169,6 +178,7 @@ export function BranchSearchMenu({
         isCurrent={b.name === current}
         uncommitted={uncommitted}
         busy={busy}
+        web={branchWeb(b, web)}
         renaming={renamingKey === key}
         copied={copiedKey === key}
         renameValue={renameValue}

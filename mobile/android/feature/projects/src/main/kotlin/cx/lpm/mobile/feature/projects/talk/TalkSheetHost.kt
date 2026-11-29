@@ -66,6 +66,11 @@ internal fun TalkSheetHost(viewModel: TalkViewModel = hiltViewModel()) {
                     setProject = viewModel::setProject,
                     setAgent = viewModel::setAgent,
                     setPrompt = viewModel::setPrompt,
+                    setTab = viewModel::setTab,
+                    setWhen = viewModel::setWhen,
+                    setAt = viewModel::setAt,
+                    setStepVerb = viewModel::setStepVerb,
+                    removeStep = viewModel::removeStep,
                     approve = viewModel::approve
                 )
             ),

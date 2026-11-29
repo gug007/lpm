@@ -127,6 +127,8 @@ macro_rules! all_command_handlers {
             duplicate_status,
             create_pull_request,
             branch_pull_request,
+            branch_links,
+            branch_pulls,
             git_host_info,
             branch_commit_checks,
             recent_commit_checks,

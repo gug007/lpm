@@ -13,7 +13,11 @@ import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.Haptic
 import cx.lpm.mobile.core.model.HapticCue
 import cx.lpm.mobile.core.model.TalkPlan
+import cx.lpm.mobile.core.model.TalkTab
+import cx.lpm.mobile.core.model.TalkVerb
+import cx.lpm.mobile.core.model.TalkWhenChoice
 import cx.lpm.mobile.core.model.next
+import cx.lpm.mobile.core.model.pickWhen
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
@@ -46,6 +50,8 @@ data class TalkState(
     val plan: TalkPlan? = null,
     /** The projects the sentence could mean, when the plan names none. */
     val candidates: List<String> = emptyList(),
+    /** The agents' tabs open on the Mac, which a send plan may be changed to. */
+    val tabs: List<TalkTab> = emptyList(),
     val running: Boolean = false,
     val runError: String? = null,
     /** How the last run went, for the screen to play. */
@@ -99,6 +105,7 @@ class TalkStore(private val session: MacSession) : SessionStore {
                 text = "",
                 plan = null,
                 candidates = emptyList(),
+                tabs = emptyList(),
                 runError = null,
                 open = true
             )
@@ -126,6 +133,35 @@ class TalkStore(private val session: MacSession) : SessionStore {
     fun setAgent(id: String) = editPlan { it.copy(agent = id) }
 
     fun setPrompt(prompt: String) = editPlan { it.copy(prompt = prompt) }
+
+    fun setTab(key: String) {
+        val tab = state.value.tabs.firstOrNull { it.key == key } ?: return
+        editPlan { it.copy(tab = key, project = tab.project, agent = tab.agent) }
+    }
+
+    fun setWhen(choice: TalkWhenChoice) = editPlan {
+        it.pickWhen(choice, System.currentTimeMillis())
+    }
+
+    fun setAt(at: Long) = editPlan { it.copy(at = at) }
+
+    fun setStepVerb(index: Int, verb: TalkVerb) = editPlan { plan ->
+        plan.copy(
+            steps = plan.steps.mapIndexed { i, s ->
+                if (i ==
+                    index
+                ) {
+                    s.copy(verb = verb)
+                } else {
+                    s
+                }
+            }
+        )
+    }
+
+    fun removeStep(index: Int) = editPlan { plan ->
+        plan.copy(steps = plan.steps.filterIndexed { i, _ -> i != index })
+    }
 
     private fun editPlan(change: (TalkPlan) -> TalkPlan) {
         mutable.update { it.copy(plan = it.plan?.let(change)) }
@@ -193,6 +229,7 @@ class TalkStore(private val session: MacSession) : SessionStore {
         return copy(
             plan = plan,
             candidates = reply.candidates,
+            tabs = reply.tabs,
             runError = null,
             phase = TalkPhase.Plan
         )
