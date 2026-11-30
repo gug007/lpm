@@ -41,6 +41,7 @@ import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.component.ToggleRow
 import cx.lpm.mobile.core.designsystem.component.ValueRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 
 /**
  * Built-in Tailscale: puts this phone on the user's tailnet without the Tailscale
@@ -91,7 +92,7 @@ fun TailnetSettingsContent(
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
     SheetForm(modifier) {
-        ListSection(footer = stringResource(R.string.tailnet_footer)) {
+        ListSection(footer = stringResource(R.string.tailnet_footer, LocalMachineNoun.current)) {
             ToggleRow(
                 title = stringResource(R.string.tailnet_title),
                 checked = state.enabled,
@@ -106,9 +107,9 @@ fun TailnetSettingsContent(
             headerStyle = ListHeaderStyle.Title,
             footer = stringResource(R.string.tailnet_how_footer, state.deviceName)
         ) {
-            Step(1, stringResource(R.string.tailnet_step_1))
+            Step(1, stringResource(R.string.tailnet_step_1, LocalMachineNoun.current))
             Step(2, stringResource(R.string.tailnet_step_2))
-            Step(3, stringResource(R.string.tailnet_step_3))
+            Step(3, stringResource(R.string.tailnet_step_3, LocalMachineNoun.current))
         }
     }
     if (confirmSignOut) {

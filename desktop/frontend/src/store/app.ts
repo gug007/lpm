@@ -132,7 +132,8 @@ export type RemoteTerminalOp =
   | "keepOpen"
   | "copyAnswer"
   | "account"
-  | "move";
+  | "move"
+  | "continueIn";
 
 export type View =
   | "projects"

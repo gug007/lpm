@@ -39,7 +39,8 @@ data class LinkUiState(
                 view.macNoun
             },
             device = device,
-            canOpenLpm = canOpenLpm
+            canOpenLpm = canOpenLpm,
+            noun = view.noun
         )
         val sent = link.wakeSentAt?.let { System.currentTimeMillis() - it < WAKE_NOTE_MS } == true
         return IssueContentState(
@@ -51,7 +52,8 @@ data class LinkUiState(
             trying = link.trying,
             tailscaleWorking = link.tailscaleWorking,
             wakeSent = sent && IssueAction.Wake in copy.actions,
-            openingLpm = link.openingLpm && IssueAction.OpenLpm in copy.actions
+            openingLpm = link.openingLpm && IssueAction.OpenLpm in copy.actions,
+            noun = view.noun
         )
     }
 
@@ -74,7 +76,9 @@ data class IssueContentState(
     /** A wake signal went out in the last minute. */
     val wakeSent: Boolean = false,
     /** The login helper is starting lpm. */
-    val openingLpm: Boolean = false
+    val openingLpm: Boolean = false,
+    /** What the machine is ("Mac", "PC", "Linux host", or "computer"). */
+    val noun: String = "Mac"
 )
 
 /** Follows `session`'s link for the connection UI. */

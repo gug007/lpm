@@ -76,7 +76,7 @@ struct EnterCodeView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { focus = .port }
             } header: {
-                Text("Mac address")
+                Text("Computer address")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Shown under the code in lpm (+ above your projects → Phone).")

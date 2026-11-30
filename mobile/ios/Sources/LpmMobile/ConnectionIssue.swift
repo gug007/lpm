@@ -92,8 +92,8 @@ struct IssueCopy: Equatable {
 extension ConnectionIssue {
     /// `mac` is how the machine is named in a sentence ("MacBook Pro", or "your
     /// Mac" while its name is still an address). `canOpenLpm`: its login helper
-    /// can start lpm from here.
-    func copy(mac: String, canOpenLpm: Bool = false) -> IssueCopy {
+    /// can start lpm from here. `noun` is what it is ("Mac", "PC", "Linux host").
+    func copy(mac: String, noun: String = "Mac", canOpenLpm: Bool = false) -> IssueCopy {
         let Mac = mac.hasPrefix("your ") ? "Your " + mac.dropFirst(5) : mac
         switch self {
         case .connecting(let reason):
@@ -135,16 +135,16 @@ extension ConnectionIssue {
                                  icon: "network", tone: .problem, actions: [.tailscaleSettings, .details])
             case .macSetup:
                 return IssueCopy(title: "\(Mac) only answers on its home network",
-                                 message: "Set up Tailscale on the Mac and this \(ThisDevice.noun) to use lpm from anywhere.",
+                                 message: "Set up Tailscale on the \(noun) and this \(ThisDevice.noun) to use lpm from anywhere.",
                                  icon: "network", tone: .problem, actions: [.tailscaleSettings, .details])
             case .app:
                 return IssueCopy(title: "Can't reach \(mac) over Tailscale",
-                                 message: "Check that the Tailscale app is connected on this \(ThisDevice.noun) and the Mac is awake.",
+                                 message: "Check that the Tailscale app is connected on this \(ThisDevice.noun) and the \(noun) is awake.",
                                  icon: "network", tone: .problem, actions: [.retry, .details])
             }
         case .lpmNotRunning:
             return IssueCopy(title: "lpm isn't running on \(mac)",
-                             message: "Open lpm on the Mac, then try again.",
+                             message: "Open lpm on the \(noun), then try again.",
                              icon: "app.dashed", tone: .problem, actions: [.retry, .details])
         case .secureFailed:
             return IssueCopy(title: "Couldn't connect securely",
@@ -157,7 +157,7 @@ extension ConnectionIssue {
                              icon: "macbook.and.iphone", tone: .problem, actions: [.pairAgain])
         case .removedOnMac:
             return IssueCopy(title: "This \(ThisDevice.noun) was removed on \(mac)",
-                             message: "Pair it on that Mac itself to use it here again.",
+                             message: "Pair it on that \(noun) itself to use it here again.",
                              icon: "iphone.slash", tone: .problem, actions: [.pairAgain])
         case .identityChanged:
             return IssueCopy(title: "Check that it's \(mac)",
@@ -176,7 +176,7 @@ extension ConnectionIssue {
                                  icon: "moon.fill", tone: .waiting, actions: [.wake, .retry])
             case .quit:
                 return IssueCopy(title: "lpm was closed on \(mac)",
-                                 message: canOpenLpm ? "Open it from here to keep going." : "Open lpm on the Mac to keep going.",
+                                 message: canOpenLpm ? "Open it from here to keep going." : "Open lpm on the \(noun) to keep going.",
                                  icon: "app.dashed", tone: .waiting,
                                  actions: canOpenLpm ? [.openLpm, .retry] : [.retry])
             case .off:
@@ -196,10 +196,10 @@ extension ConnectionIssue {
                              icon: "key.slash", tone: .problem, actions: [.enterNewCode])
         case .pairingUnavailable:
             return IssueCopy(title: "\(Mac) couldn't save this pairing",
-                             message: "lpm on the Mac shows what to fix under + above your projects → Phone. Then pair again.",
+                             message: "lpm on the \(noun) shows what to fix under + above your projects → Phone. Then pair again.",
                              icon: "exclamationmark.triangle", tone: .problem, actions: [.retry])
         case .qrMismatch:
-            return IssueCopy(title: "This QR code doesn't match the Mac",
+            return IssueCopy(title: "This QR code doesn't match the \(noun)",
                              message: "Show a fresh code in lpm (+ above your projects → Phone), then scan again.",
                              icon: "qrcode", tone: .problem, actions: [.enterNewCode])
         case .relayOffline(let via):
@@ -305,21 +305,32 @@ struct LinkStatusLine: Equatable {
     let text: String
     let tone: Tone
     var pulse = false
+    /// The words after "Connected ·" or "Demo ·" ("over Tailscale", "sample projects").
+    var detail: String? = nil
 
     /// `slow` is a connect that has gone on long enough to say so, `route` how
     /// the phone expects to reach the Mac from its network, and `found` a Mac
-    /// just found at a new address on this network.
+    /// just found at a new address on this network. `latency` is the live link's
+    /// round trip, from its heartbeat pings.
     static func make(ready: Bool, demo: Bool, kind: AddressKind?, issue: ConnectionIssue?,
                      slow: Bool = false, route: AddressKind? = nil, found: Bool = false,
-                     via: String? = nil) -> LinkStatusLine {
-        if demo { return LinkStatusLine(text: "Demo · sample projects", tone: .live) }
-        if ready, let via { return LinkStatusLine(text: "Connected · through \(via)", tone: .live) }
+                     via: String? = nil, latency: LinkLatency = LinkLatency(),
+                     noun: String = "Mac") -> LinkStatusLine {
+        if demo { return LinkStatusLine(text: "Demo · sample projects", tone: .live, detail: "sample projects") }
         if ready {
-            switch kind {
-            case .tailscale: return LinkStatusLine(text: "Connected · over Tailscale", tone: .live)
-            case .internet: return LinkStatusLine(text: "Connected · over the internet", tone: .live)
-            default: return LinkStatusLine(text: "Connected · on your network", tone: .live)
+            let how: String
+            if let via {
+                how = "through \(via)"
+            } else {
+                switch kind {
+                case .tailscale: how = "over Tailscale"
+                case .internet: how = "over the internet"
+                default: how = "on your network"
+                }
             }
+            guard let ms = latency.ms else { return LinkStatusLine(text: "Connected · \(how)", tone: .live, detail: how) }
+            if latency.isSlow { return LinkStatusLine(text: "Slow link · \(how) · \(ms) ms", tone: .waiting, detail: how) }
+            return LinkStatusLine(text: "Connected · \(how) · \(ms) ms", tone: .live, detail: how)
         }
         switch issue {
         case .connecting, nil:
@@ -337,7 +348,7 @@ struct LinkStatusLine: Equatable {
         case .awayNeedsTailscale(.app): return LinkStatusLine(text: "Can't reach it over Tailscale", tone: .problem)
         case .phoneOffline: return LinkStatusLine(text: "\(ThisDevice.noun) is offline", tone: .problem)
         case .notRecognized, .identityRejected: return LinkStatusLine(text: "Not paired", tone: .problem)
-        case .removedOnMac: return LinkStatusLine(text: "Removed on that Mac", tone: .problem)
+        case .removedOnMac: return LinkStatusLine(text: "Removed on that \(noun)", tone: .problem)
         case .identityChanged: return LinkStatusLine(text: "Check its identity", tone: .problem)
         case .relayOffline(let via): return LinkStatusLine(text: "Not connected to \(via)", tone: .problem)
         case .relayUnsupported: return LinkStatusLine(text: "Needs an lpm update", tone: .problem)

@@ -22,7 +22,7 @@ struct MacTitle: View {
                     LinkStatusLabel(line: model.link.statusLine, detail: detail)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Shows how this \(ThisDevice.noun) reaches the Mac")
+                .accessibilityHint("Shows how this \(ThisDevice.noun) reaches the \(model.link.noun)")
             }
         }
     }

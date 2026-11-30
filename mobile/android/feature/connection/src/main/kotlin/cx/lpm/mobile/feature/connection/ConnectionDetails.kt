@@ -30,6 +30,7 @@ import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.NavigationRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import java.time.Instant
 
 /** The connection sheet's sections, top to bottom. */
@@ -65,7 +66,7 @@ internal fun ConnectionDetails(
         ListSection(
             header = stringResource(R.string.connection_this_phone),
             headerStyle = ListHeaderStyle.Title,
-            footer = stringResource(R.string.connection_this_phone_footer)
+            footer = stringResource(R.string.connection_this_phone_footer, LocalMachineNoun.current)
         ) {
             NavigationRow(
                 title = stringResource(R.string.tailnet_title),
@@ -110,7 +111,8 @@ private fun Header(record: MacRecord, state: ConnectionSheetUiState) {
     val link = state.link
     val colors = LpmTheme.colors
     val ready = link?.isReady == true
-    ListSection {
+    val slow = ready && link.link.latency.isSlow
+    ListSection(footer = if (slow) stringResource(R.string.connection_slow_link_hint) else null) {
         ListRow(
             leadingSlot = ListLeadingSlot(width = 44.dp, spacing = 14.dp),
             verticalPadding = 15.dp,
@@ -167,7 +169,12 @@ private fun Addresses(state: ConnectionSheetUiState, onTestAgain: () -> Unit) {
     val via = state.via
     val footer = when {
         via != null -> stringResource(R.string.connection_via_footer, via.displayName)
-        !state.hasAwayAddress -> stringResource(R.string.connection_home_only_footer)
+
+        !state.hasAwayAddress -> stringResource(
+            R.string.connection_home_only_footer,
+            state.record?.noun ?: LocalMachineNoun.current
+        )
+
         else -> stringResource(R.string.connection_away_footer)
     }
     ListSection(

@@ -242,6 +242,7 @@ export function useTabCreation({
           actionName: opts.actionName,
           emoji: opts.emoji,
           color: opts.color,
+          memory: opts.memory,
         });
         addTerminal(term, opts.paneId, opts.background);
         if (launch.startCmd) {

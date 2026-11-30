@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.projects.R
 
 /**
@@ -49,7 +50,7 @@ fun QueuedActionLine(
             text = if (action.expired) {
                 stringResource(R.string.queued_expired, action.verb)
             } else {
-                stringResource(R.string.queued_waiting, action.verb)
+                stringResource(R.string.queued_waiting, action.verb, LocalMachineNoun.current)
             },
             style = style,
             color = color,

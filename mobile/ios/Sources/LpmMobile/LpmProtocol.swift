@@ -303,6 +303,11 @@ enum Wire {
     static func forkTerminalCopy(project: String, id: String) -> String {
         json(["t": "forkTerminalCopy", "project": project, "id": id])
     }
+    /// A tab's conversation continued by another agent, through session memory;
+    /// only when `features` has "continueInAgent".
+    static func continueInAgent(project: String, id: String, agent: String) -> String {
+        json(["t": "continueInAgent", "project": project, "id": id, "agent": agent])
+    }
     static func titleTerminal(project: String, id: String) -> String {
         json(["t": "titleTerminal", "project": project, "id": id])
     }
@@ -2442,6 +2447,7 @@ struct TerminalInfo: Identifiable, Hashable {
     // What the desktop's tab menu offers for this tab; false from an older server.
     let canFork: Bool
     let canForkCopy: Bool
+    let canContinueIn: Bool
     let canTitle: Bool
     // Waits for its agent to finish, then closes by itself.
     let closesWhenDone: Bool
@@ -2470,6 +2476,7 @@ struct TerminalInfo: Identifiable, Hashable {
         cli = o["cli"] as? String ?? ""
         canFork = o["canFork"] as? Bool ?? false
         canForkCopy = o["canForkCopy"] as? Bool ?? false
+        canContinueIn = o["canContinueIn"] as? Bool ?? false
         canTitle = o["canTitle"] as? Bool ?? false
         closesWhenDone = o["closesWhenDone"] as? Bool ?? false
         canSwitchAccount = o["canSwitchAccount"] as? Bool ?? false

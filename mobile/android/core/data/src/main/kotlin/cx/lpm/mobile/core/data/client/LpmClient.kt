@@ -73,8 +73,18 @@ class LpmClient internal constructor(
         clock = env.clock,
         current = { socket },
         fail = { error -> transientFailure(error) },
-        alive = { noteStillThere() }
+        alive = { noteStillThere() },
+        latency = { ms -> onLatency?.invoke(ms) }
     )
+
+    /**
+     * A round trip to the Mac took this many milliseconds: `auth` to `ready` as a link
+     * opens, then each heartbeat ping.
+     */
+    var onLatency: ((Int) -> Unit)? = null
+
+    // When `auth` or `relay` went out, so `ready` can time the first round trip.
+    internal var authSentAt: Instant? = null
 
     // What the most recent transport failure looked like, reported once retries
     // stop being patient.
@@ -298,6 +308,7 @@ class LpmClient internal constructor(
         connectWatchdog = null
         heartbeat.stop()
         pendingHandshakeFrame = null
+        authSentAt = null
         socket?.close()
         socket = null
     }
@@ -368,6 +379,9 @@ class LpmClient internal constructor(
 
         // `moveTerminal`: a tab to another project on the Mac.
         const val MOVE_TAB_FEATURE = "moveTab"
+
+        // `continueInAgent`: a tab's conversation continued by another agent.
+        const val CONTINUE_IN_AGENT_FEATURE = "continueInAgent"
 
         // `whenDone` on a close, and `keepTerminal`.
         const val CLOSE_WHEN_DONE_FEATURE = "closeWhenDone"

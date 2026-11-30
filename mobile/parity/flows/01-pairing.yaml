@@ -5,13 +5,13 @@ tags: [pairing]
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Connect to your Mac"
+    visible: "Connect to your computer"
     timeout: 15000
 - assertVisible: "Use lpm anywhere"
 - assertVisible: "Set up Built-in Tailscale"
 - assertVisible: "I use the Tailscale app"
 - assertVisible: "Pair for this Wi-Fi only"
-- assertVisible: "No Mac nearby? Try the demo"
+- assertVisible: "No computer nearby? Try the demo"
 - takeScreenshot: 1-connect
 - tapOn: "Pair for this Wi-Fi only"
 - extendedWaitUntil:

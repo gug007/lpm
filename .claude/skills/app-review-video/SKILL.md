@@ -57,7 +57,7 @@ and every tap and click is a real one made with computer use.
    title card if they matter.
 2. `request_access(["iPhone Mirroring"])`, `open_application("iPhone Mirroring")`, screenshot.
    "iPhone in Use" means the user has the phone: ask them to lock it. Bring lpm Link to its
-   first screen ("Connect to your Mac"): ⌘2 (App Switcher), swipe its card up, ⌘3 (Spotlight),
+   first screen ("Connect to your computer"): ⌘2 (App Switcher), swipe its card up, ⌘3 (Spotlight),
    type `lpm Link`, open the top hit. If it lists saved Macs instead, ask the user before
    removing any.
 3. `node scripts/review.js setup`, then `request_access(["cx.lpm.appreview"])` and a
@@ -88,7 +88,7 @@ with a short hold and drops the waits between actions, so about 1:20 plus the ca
    at those seconds at full size, then `--cut` them or add a `--redact` pattern.
 2. Clean up the phone (it would keep MacBook Pro as an offline Mac): back to the projects
    list, title **MacBook Pro ⌄ → Manage machines… → MacBook Pro → Remove from this iPhone →
-   Remove → Done**; the app is on "Connect to your Mac" again. Then
+   Remove → Done**; the app is on "Connect to your computer" again. Then
    `node scripts/review.js teardown`.
 3. Give the user the MP4 path and the step times. Uploading it (unlisted YouTube, as before)
    and editing App Review Information in App Store Connect publish or change things outside
@@ -104,7 +104,7 @@ with a short hold and drops the waits between actions, so about 1:20 plus the ca
   stretch (or `checkpoint`/`cut` around it).
 - The phone's Wi-Fi list shows every lpm Mac on the network, the user's own included (their
   names are blurred in the render), and an entry from an earlier `setup` can linger for a
-  minute. Tap the one with the `--name` name and "Tap, then approve on the Mac".
+  minute. Tap the one with the `--name` name and "Tap, then approve it there".
 - Anything that changes the screen on its own keeps footage: periodic log output, a scrolling
   log, a spinner. The seed servers print one line and stay quiet; keep demos that way. An
   output sheet left open on the phone while a server logs scrolls on every line.

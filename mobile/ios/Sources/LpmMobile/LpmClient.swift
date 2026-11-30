@@ -158,6 +158,10 @@ final class LpmClient: NSObject {
     // A reconnect reached `ready` carrying the Mac's identity, so the active
     // record can learn/refresh its serverId and name. Absent on older Macs.
     var onIdentity: ((_ serverId: String?, _ serverName: String?, _ platform: String?) -> Void)?
+    // A round trip to the Mac took this many milliseconds: `auth` to `ready` as a
+    // link opens, then each heartbeat ping. Not sent for a ping whose wait the app
+    // was suspended through.
+    var onLatency: ((_ ms: Int) -> Void)?
     // A `ready` frame carried the Mac's current candidate address list. Keyed by
     // the frame's serverId — never the active record, which a pairing connection
     // hasn't been assigned to yet when `ready` lands.
@@ -311,6 +315,7 @@ final class LpmClient: NSObject {
     static let locatePathFeature = "locatePath"
     static let tabMenuFeature = "tabMenu"
     static let moveTabFeature = "moveTab"
+    static let continueInAgentFeature = "continueInAgent"
     static let closeWhenDoneFeature = "closeWhenDone"
     static let tabAccountFeature = "tabAccount"
     static let answerAgentFeature = "answerAgent"
@@ -494,6 +499,10 @@ final class LpmClient: NSObject {
     // The auth/pair frame for the current attempt, transmitted only once the
     // socket reports open (see startAttempt for why it can't be sent earlier).
     private var pendingHandshakeFrame: String?
+    // The handshake is `auth` or `relay`, whose `ready` times the first round
+    // trip, and when it went out.
+    private var handshakeIsAuth = false
+    private var authSentAt: Date?
 
     /// This device's id (once paired/authenticated), for comparing against a
     /// terminal's control owner.
@@ -595,7 +604,7 @@ final class LpmClient: NSObject {
                              Self.agentConversationFeature,
                              Self.restartTerminalFeature, Self.agentLaunchFeature, Self.agentSessionsFeature,
                              Self.actionPromptFeature, Self.listDirFeature, Self.locatePathFeature, Self.tabMenuFeature,
-                             Self.moveTabFeature, Self.closeWhenDoneFeature,
+                             Self.moveTabFeature, Self.continueInAgentFeature, Self.closeWhenDoneFeature,
                              Self.tabAccountFeature,
                              Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature,
                              Self.limitRemindersFeature, Self.readUsageFeature, Self.projectPinsFeature, Self.gitHistoryFeature,
@@ -733,6 +742,7 @@ final class LpmClient: NSObject {
         // while the TLS handshake is still in flight can fail and tear down a
         // connection that was about to succeed — the exact away-from-home case.
         let phoneId = Keychain.phoneId
+        handshakeIsAuth = pairRequestName == nil && pairingCode == nil && credential != nil
         if let name = pairRequestName {
             pendingHandshakeFrame = Wire.pairRequest(name: name, phoneId: phoneId, replaces: replacesDeviceId)
         } else if let code = pairingCode {
@@ -904,13 +914,18 @@ final class LpmClient: NSObject {
             self.heartbeatDeadline = deadline
             self.heartbeatArmedAt = Date()
             DispatchQueue.main.asyncAfter(deadline: .now() + self.heartbeatPongTimeout, execute: deadline)
+            let sentAt = Date()
             t.sendPing { [weak self] err in
+                let ms = Int((Date().timeIntervalSince(sentAt) * 1000).rounded())
                 self?.main {
                     guard let self, t === self.task else { return }
+                    let suspended = self.wasSuspendedSinceArming
                     self.heartbeatDeadline?.cancel()
                     self.heartbeatDeadline = nil
                     self.heartbeatArmedAt = nil
-                    if let err { self.transientFailure("ping failed", error: err) } else { self.noteStillThere() }
+                    if let err { self.transientFailure("ping failed", error: err); return }
+                    self.noteStillThere()
+                    if !suspended { self.onLatency?(ms) }
                 }
             }
         }
@@ -953,6 +968,7 @@ final class LpmClient: NSObject {
         probeDeadline?.cancel(); probeDeadline = nil
         stopHeartbeat()
         pendingHandshakeFrame = nil
+        authSentAt = nil
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
     }
@@ -965,6 +981,7 @@ final class LpmClient: NSObject {
                   let frame = self.pendingHandshakeFrame else { return }
             self.pendingHandshakeFrame = nil
             self.transmit(frame, requeueOnFailure: false)
+            if self.handshakeIsAuth { self.authSentAt = Date() }
         }
     }
 
@@ -1136,6 +1153,9 @@ final class LpmClient: NSObject {
         send(Wire.dismissLimitStop(project: project, id: id))
     }
     func forkTerminalCopy(project: String, id: String) { send(Wire.forkTerminalCopy(project: project, id: id)) }
+    func continueInAgent(project: String, id: String, agent: String) {
+        send(Wire.continueInAgent(project: project, id: id, agent: agent))
+    }
     func moveTerminal(project: String, id: String, to: String) {
         send(Wire.moveTerminal(project: project, id: id, to: to))
     }
@@ -1621,6 +1641,10 @@ final class LpmClient: NSObject {
             case .ready(let serverId, let serverName, let hosts, let platform, let build, let features, let wake,
                         let launcher):
                 self.hostFeatures = features
+                if let sent = self.authSentAt {
+                    self.authSentAt = nil
+                    self.onLatency?(Int((Date().timeIntervalSince(sent) * 1000).rounded()))
+                }
                 self.set(.ready)
                 self.onConnected()
                 // A new connection starts out counted as on screen.

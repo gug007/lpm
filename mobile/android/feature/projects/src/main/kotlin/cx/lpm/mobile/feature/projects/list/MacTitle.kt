@@ -32,6 +32,7 @@ import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.ui.SymbolGlyph
 
@@ -120,7 +121,10 @@ private fun StatusLine(state: MacTitleState, onClick: () -> Unit) {
         text = text,
         modifier = Modifier.clickableNoIndication(
             onClick,
-            onClickLabel = stringResource(ProjectsR.string.mac_status_hint)
+            onClickLabel = stringResource(
+                ProjectsR.string.mac_status_hint,
+                LocalMachineNoun.current
+            )
         )
     )
 }

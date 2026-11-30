@@ -23,12 +23,15 @@ import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.accountMove
 import cx.lpm.mobile.core.data.terminals.canSwitchTabAccounts
 import cx.lpm.mobile.core.data.terminals.closeTerminal
+import cx.lpm.mobile.core.data.terminals.continueInAgent
+import cx.lpm.mobile.core.data.terminals.continueTargets
 import cx.lpm.mobile.core.data.terminals.dismissLimitStop
 import cx.lpm.mobile.core.data.terminals.limitStop
 import cx.lpm.mobile.core.data.terminals.movedTab
 import cx.lpm.mobile.core.data.terminals.restoredTab
 import cx.lpm.mobile.core.data.terminals.switchTerminalAccount
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -273,6 +276,7 @@ class TerminalViewModel @AssistedInject constructor(
             limitStop = terminal?.let(t::limitStop),
             canSwitchAccount =
                 terminals?.canSwitchTabAccounts == true && terminal?.canSwitchAccount == true,
+            continueAgents = terminal?.let { terminals?.continueTargets(it) }.orEmpty(),
             offersConversation = session?.offersConversation(t, project, id) == true,
             connectionReady = s.isReady,
             saved = own.saved?.takeIf { s.away },
@@ -360,6 +364,12 @@ class TerminalViewModel @AssistedInject constructor(
         val store = terminals ?: return false
         val terminal = uiState.value.terminal ?: return false
         return store.switchTerminalAccount(terminal, offer.account, offer.label)
+    }
+
+    /** Continue the conversation in [agent] in a new tab, handed to [onSpawn] once it lands. */
+    fun continueInAgent(agent: HandoffAgent, onSpawn: (TerminalInfo) -> Unit) {
+        val terminal = uiState.value.terminal ?: return
+        terminals?.continueInAgent(terminal, agent, onSpawn)
     }
 
     fun dismissLimitStop() {

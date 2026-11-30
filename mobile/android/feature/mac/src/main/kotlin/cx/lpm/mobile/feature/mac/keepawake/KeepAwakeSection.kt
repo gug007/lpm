@@ -25,6 +25,7 @@ import cx.lpm.mobile.core.designsystem.component.NavigationRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.MacKeepAwake
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.mac.R
 import java.time.Instant
@@ -116,7 +117,7 @@ fun KeepAwakeSection(
 @Composable
 private fun footer(keepAwake: MacKeepAwake, macName: String): String {
     val lid = stringResource(R.string.keep_awake_lid)
-    keepAwake.powerNote(macName)?.let { return "$it $lid" }
+    keepAwake.powerNote(macName, LocalMachineNoun.current)?.let { return "$it $lid" }
     if (keepAwake.mode == MacKeepAwake.Mode.Agents) {
         return "${stringResource(R.string.keep_awake_counts, macName)} $lid"
     }

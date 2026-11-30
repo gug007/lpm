@@ -85,7 +85,7 @@ fun IssueContent(
                     ?: if (state.wakeSent) {
                         stringResource(R.string.issue_wake_sent)
                     } else if (state.openingLpm) {
-                        stringResource(R.string.issue_opening_lpm)
+                        stringResource(R.string.issue_opening_lpm, state.noun)
                     } else if (state.tailscaleWorking) {
                         stringResource(
                             R.string.issue_tailscale_working
@@ -108,7 +108,8 @@ fun IssueContent(
                     text = pluralStringResource(
                         R.plurals.issue_waiting,
                         state.waitingCount,
-                        state.waitingCount
+                        state.waitingCount,
+                        state.noun
                     ),
                     style = typography.footnote.copy(fontWeight = FontWeight.Medium),
                     color = colors.orange

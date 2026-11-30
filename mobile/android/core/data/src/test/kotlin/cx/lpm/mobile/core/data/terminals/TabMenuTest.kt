@@ -76,6 +76,40 @@ class TabMenuTest {
     }
 
     @Test
+    fun `continue in offers the other agents and asks the Mac for the picked one`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(listOf(LpmClient.CONTINUE_IN_AGENT_FEATURE))
+        socket.receive(
+            """{"t":"terminals","project":"storefront","terminals":[$CLAUDE_TAB,""" +
+                """{"id":"t2","label":"Terminal 1","project":"storefront"}]}"""
+        )
+        settle()
+        val store = h.terminals
+        val targets = store.continueTargets(store.tab("t1"))
+        assertEquals(listOf("codex", "gemini", "opencode"), targets.map { it.cli })
+        assertEquals(emptyList<String>(), store.continueTargets(store.tab("t2")).map { it.cli })
+
+        store.continueInAgent(store.tab("t1"), targets.first())
+        val sent = socket.sentOf("continueInAgent")
+        assertEquals(1, sent.size)
+        assertEquals(true, sent.first().toString().contains(""""agent":"codex""""))
+    }
+
+    @Test
+    fun `continue in waits for a Mac that takes it`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        socket.receive("""{"t":"terminals","project":"storefront","terminals":[$CLAUDE_TAB]}""")
+        settle()
+        assertEquals(
+            emptyList<String>(),
+            h.terminals.continueTargets(h.terminals.tab("t1")).map {
+                it.cli
+            }
+        )
+    }
+
+    @Test
     fun `close other tabs keeps pinned ones and goes out as one request`() = runTest {
         val h = SessionHarness(this)
         val socket = h.connectReady(listOf(LpmClient.TAB_MENU_FEATURE))
@@ -168,3 +202,6 @@ class TabMenuTest {
         assertEquals(true, "storefront" in store.state.value.creatingTerminals)
     }
 }
+
+private const val CLAUDE_TAB =
+    """{"id":"t1","label":"Claude","project":"storefront","cli":"claude","canContinueIn":true}"""

@@ -5,6 +5,6 @@ tags: [demo, pairing]
 - runFlow: subflows/enter-demo.yaml
 - tapOn: "Exit"
 - extendedWaitUntil:
-    visible: "Connect to your Mac"
+    visible: "Connect to your computer"
     timeout: 5000
 - takeScreenshot: 1-back-to-pairing

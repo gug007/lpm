@@ -124,6 +124,7 @@ struct WaitingPromptsView: View {
 }
 
 private struct WaitingPromptRow: View {
+    @Environment(AppModel.self) private var model
     let prompt: WaitingPrompt
     let onEdit: () -> Void
     let onRetry: () -> Void
@@ -147,7 +148,7 @@ private struct WaitingPromptRow: View {
                 .accessibilityLabel("Waiting prompt: \(prompt.text)")
             HStack(spacing: 4) {
                 Image(systemName: prompt.expired ? "exclamationmark.circle" : "clock")
-                Text(prompt.expired ? "Prompt wasn't sent" : "Prompt · waiting for the Mac")
+                Text(prompt.expired ? "Prompt wasn't sent" : "Prompt · waiting for the \(model.link.noun)")
                 Text("·")
                 if prompt.expired {
                     Button("Try again", action: onRetry)

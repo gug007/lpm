@@ -30,7 +30,7 @@ struct NearbyMacsView: View {
             VStack(spacing: 0) {
                 if discovery.denied {
                     StateRow(icon: "lock.shield", title: "Allow Local Network access",
-                             detail: "lpm needs it to find your Mac on this Wi-Fi.") {
+                             detail: "lpm needs it to find your computer on this Wi-Fi.") {
                         Button("Settings") {
                             if let url = URL(string: UIApplication.openSettingsURLString) {
                                 UIApplication.shared.open(url)
@@ -42,12 +42,12 @@ struct NearbyMacsView: View {
                     }
                 } else if macs.isEmpty {
                     if discovery.searchedAWhile {
-                        StateRow(icon: "magnifyingglass", title: "No Macs found",
+                        StateRow(icon: "magnifyingglass", title: "No computers found",
                                  detail: "Make sure lpm is open and both are on the same Wi-Fi.") {
                             ProgressView().controlSize(.small)
                         }
                     } else {
-                        StateRow(icon: nil, title: "Looking for Macs running lpm…", detail: nil) {
+                        StateRow(icon: nil, title: "Looking for computers running lpm…", detail: nil) {
                             EmptyView()
                         }
                     }
@@ -112,7 +112,7 @@ private struct NearbyMacRow: View {
     private var subtitle: String {
         if mac.isDev { return "Development build" }
         if paired { return "Already on this \(ThisDevice.noun)" }
-        return mac.requestPair ? "Tap, then approve on the Mac" : "Linux host · pairs with a code"
+        return mac.requestPair ? "Tap, then approve it there" : "Linux host · pairs with a code"
     }
 
     var body: some View {
@@ -126,7 +126,7 @@ private struct NearbyMacRow: View {
                 .opacity(paired ? 0.4 : 1)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(mac.displayName.isEmpty ? "Mac" : mac.displayName)
+                Text(mac.displayName.isEmpty ? "Computer" : mac.displayName)
                     .font(.headline)
                     .foregroundStyle(paired ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                     .lineLimit(1)

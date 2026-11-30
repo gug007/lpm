@@ -29,5 +29,5 @@ tags: [pairing]
       - hideKeyboard
 - tapOn: "Back"
 - extendedWaitUntil:
-    visible: "Connect to your Mac"
+    visible: "Connect to your computer"
     timeout: 5000

@@ -50,14 +50,16 @@ data class IssueCopy(
 
 /**
  * The issue's words. `mac` names the machine in a sentence ("MacBook Pro", or "your
- * Mac" while its name is still an address); `device` is what this phone is called.
+ * Mac" while its name is still an address); `device` is what this phone is called;
+ * `noun` is what the machine is ("Mac", "PC", "Linux host").
  */
 
 fun ConnectionIssue.issueCopy(
     mac: String,
     device: String,
     zone: ZoneId = ZoneId.systemDefault(),
-    canOpenLpm: Boolean = false
+    canOpenLpm: Boolean = false,
+    noun: String = "Mac"
 ): IssueCopy {
     val capMac = if (mac.startsWith("your ")) "Your " + mac.removePrefix("your ") else mac
     val waiting = IssueCopy.Tone.Waiting
@@ -96,11 +98,11 @@ fun ConnectionIssue.issueCopy(
             listOf(IssueAction.Retry, IssueAction.Wake, IssueAction.Details)
         )
 
-        is ConnectionIssue.AwayNeedsTailscale -> awayCopy(setup, mac, capMac, device)
+        is ConnectionIssue.AwayNeedsTailscale -> awayCopy(setup, mac, capMac, device, noun)
 
         ConnectionIssue.LpmNotRunning -> IssueCopy(
             "lpm isn't running on $mac",
-            "Open lpm on the Mac, then try again.",
+            "Open lpm on the $noun, then try again.",
             "app.dashed",
             problem,
             listOf(IssueAction.Retry, IssueAction.Details)
@@ -124,7 +126,7 @@ fun ConnectionIssue.issueCopy(
 
         ConnectionIssue.RemovedOnMac -> IssueCopy(
             "This $device was removed on $mac",
-            "Pair it on that Mac itself to use it here again.",
+            "Pair it on that $noun itself to use it here again.",
             "iphone.slash",
             problem,
             listOf(IssueAction.PairAgain)
@@ -147,7 +149,7 @@ fun ConnectionIssue.issueCopy(
             listOf(IssueAction.PairAgain)
         )
 
-        is ConnectionIssue.Farewell -> farewellCopy(farewell, mac, capMac, zone, canOpenLpm)
+        is ConnectionIssue.Farewell -> farewellCopy(farewell, mac, capMac, zone, canOpenLpm, noun)
 
         is ConnectionIssue.PairUnreachable -> IssueCopy(
             "$capMac isn't answering",
@@ -172,7 +174,7 @@ fun ConnectionIssue.issueCopy(
 
         ConnectionIssue.PairingUnavailable -> IssueCopy(
             "$capMac couldn't save this pairing",
-            "lpm on the Mac shows what to fix under + above your projects → Phone. " +
+            "lpm on the $noun shows what to fix under + above your projects → Phone. " +
                 "Then pair again.",
             "exclamationmark.triangle",
             problem,
@@ -180,7 +182,7 @@ fun ConnectionIssue.issueCopy(
         )
 
         ConnectionIssue.QrMismatch -> IssueCopy(
-            "This QR code doesn't match the Mac",
+            "This QR code doesn't match the $noun",
             "Show a fresh code in lpm (+ above your projects → Phone), then scan again.",
             "qrcode",
             problem,
@@ -205,7 +207,13 @@ fun ConnectionIssue.issueCopy(
     }
 }
 
-private fun awayCopy(setup: AwaySetup, mac: String, capMac: String, device: String): IssueCopy {
+private fun awayCopy(
+    setup: AwaySetup,
+    mac: String,
+    capMac: String,
+    device: String,
+    noun: String
+): IssueCopy {
     val problem = IssueCopy.Tone.Problem
     return when (setup) {
         AwaySetup.TurnOn -> IssueCopy(
@@ -242,7 +250,7 @@ private fun awayCopy(setup: AwaySetup, mac: String, capMac: String, device: Stri
 
         AwaySetup.MacSetup -> IssueCopy(
             "$capMac only answers on its home network",
-            "Set up Tailscale on the Mac and this $device to use lpm from anywhere.",
+            "Set up Tailscale on the $noun and this $device to use lpm from anywhere.",
             "network",
             problem,
             listOf(IssueAction.TailscaleSettings, IssueAction.Details)
@@ -250,7 +258,7 @@ private fun awayCopy(setup: AwaySetup, mac: String, capMac: String, device: Stri
 
         AwaySetup.App -> IssueCopy(
             "Can't reach $mac over Tailscale",
-            "Check that the Tailscale app is connected on this $device and the Mac is awake.",
+            "Check that the Tailscale app is connected on this $device and the $noun is awake.",
             "network",
             problem,
             listOf(IssueAction.Retry, IssueAction.Details)
@@ -263,7 +271,8 @@ private fun farewellCopy(
     mac: String,
     capMac: String,
     zone: ZoneId,
-    canOpenLpm: Boolean
+    canOpenLpm: Boolean,
+    noun: String
 ): IssueCopy {
     val time = DateTimeFormatter.ofLocalizedTime(
         FormatStyle.SHORT
@@ -283,7 +292,7 @@ private fun farewellCopy(
             if (canOpenLpm) {
                 "Open it from here to keep going."
             } else {
-                "Open lpm on the Mac to keep going."
+                "Open lpm on the $noun to keep going."
             },
             "app.dashed",
             waiting,

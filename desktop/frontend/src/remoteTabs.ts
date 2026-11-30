@@ -26,6 +26,7 @@ export interface RemoteTab {
   resumable: string | null;
   canFork: boolean;
   canForkCopy: boolean;
+  canContinueIn: boolean;
   canTitle: boolean;
   canSwitchAccount: boolean;
   closesWhenDone: boolean;
@@ -59,6 +60,7 @@ export function remoteTabOf(
     resumable: (local && (session ?? resumableSessionRefOf(t.resumeCmd))?.sessionId) || null,
     canFork,
     canForkCopy: canFork && sessionsReachable,
+    canContinueIn: sessionsReachable && session !== null,
     canTitle: !followsAgentTitle(t) && !!session,
     canSwitchAccount: local && isClaudeTab(t),
     closesWhenDone: t.closeWhenDone !== undefined,
@@ -83,6 +85,7 @@ export function sameRemoteTabs(a: RemoteTab[], b: RemoteTab[]): boolean {
         p.resumable === b[i].resumable &&
         p.canFork === b[i].canFork &&
         p.canForkCopy === b[i].canForkCopy &&
+        p.canContinueIn === b[i].canContinueIn &&
         p.canTitle === b[i].canTitle &&
         p.canSwitchAccount === b[i].canSwitchAccount &&
         p.closesWhenDone === b[i].closesWhenDone &&

@@ -62,6 +62,7 @@ import { useFilesView } from "../store/filesView";
 import { forgetComposerDraft } from "../store/composerDrafts";
 import { useTerminalTitles } from "../store/terminalTitles";
 import { useTakeIns } from "../hooks/terminals/useTakeIns";
+import { useContinueInAgent } from "../hooks/terminals/useContinueInAgent";
 import { isClaudeTab } from "../claudeTab";
 import { useClaudeTabMoveRequests } from "../store/claudeTabMoves";
 import { usePublishProjectClaudeTabs } from "../store/projectClaudeTabs";
@@ -69,7 +70,7 @@ import { registerProjectSubmit, useTerminalTargets } from "../store/terminalTarg
 import { useTTSHotkeys } from "../hooks/useTTSHotkeys";
 import { TTSControls } from "./TTSControls";
 import { joinAbs } from "../path";
-import type { ActionInfo } from "../types";
+import { isAICLI, type ActionInfo } from "../types";
 import { agentTabCommand, type RemoteAgentLaunch } from "../remoteAgentTabs";
 import { useNewTabRequest } from "../hooks/terminals/useNewTabRequest";
 import { NewTerminalButton } from "./terminal/NewTerminalButton";
@@ -148,6 +149,8 @@ export interface TerminalViewHandle {
   remoteCloseTerminal(id: string): void;
   remoteForkTerminal(id: string): void;
   remoteForkIntoCopy(id: string): void;
+  // `agent` as the phone named it ("codex"); anything else does nothing.
+  remoteContinueInAgent(id: string, agent: string): void;
   remoteCloseOthers(id: string): void;
   remoteCloseWhenDone(id: string): void;
   remoteCloseOthersWhenDone(id: string): void;
@@ -317,6 +320,13 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     visible && titlesHere,
   );
   noteMemoryRef.current = noteTerminalMemory;
+  const continueInAgent = useContinueInAgent({ projectName, tree, actions, createTerminalWithCmd });
+  const remoteContinueInAgent = useCallback(
+    (id: string, agent: string) => {
+      if (isAICLI(agent) && sessionsReachable) void continueInAgent(id, agent);
+    },
+    [continueInAgent, sessionsReachable],
+  );
 
   const newTab = useNewTabRequest({ tree, focusedPaneId, visible, onScreen, createTerminal });
   const paneLayouts = useMemo(
@@ -1243,6 +1253,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       remoteCloseTerminal,
       remoteForkTerminal,
       remoteForkIntoCopy,
+      remoteContinueInAgent,
       remoteCloseOthers,
       remoteCloseWhenDone,
       remoteCloseOthersWhenDone,
@@ -1276,6 +1287,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       remoteCloseTerminal,
       remoteForkTerminal,
       remoteForkIntoCopy,
+      remoteContinueInAgent,
       remoteCloseOthers,
       remoteCloseWhenDone,
       remoteCloseOthersWhenDone,
@@ -1365,6 +1377,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             onForkTerminalIntoCopy={requestForkIntoCopy}
             onSwitchClaudeAccount={sessionsReachable ? switchClaudeAccount : undefined}
             onContinueSessionOn={sessionsReachable ? continueSessionOn : undefined}
+            onContinueInAgent={sessionsReachable ? continueInAgent : undefined}
             onRenameTerminal={renameTerminal}
             onRestoreSessionTitle={restoreSessionTitle}
             onTogglePinTab={toggleTabPinned}

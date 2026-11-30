@@ -1,7 +1,8 @@
 import Foundation
 
-/// Demo handlers for the tab menu's fork / fork into copy / conversation title /
-/// close others, answered as the Mac answers them: an ack, then the tabs again.
+/// Demo handlers for the tab menu's fork / fork into copy / continue in another
+/// agent / conversation title / close others, answered as the Mac answers them:
+/// an ack, then the tabs again.
 extension DemoServer {
     func registerTabMenuHandlers() {
         register("forkTerminal") { [weak self] o in
@@ -25,6 +26,20 @@ extension DemoServer {
                 self.world.terminals[copyName, default: []].append(self.fork(of: source, in: copyName))
                 self.push(["t": "projects-changed"])
             }
+        }
+        // The conversation saved to session memory, then carried on by another
+        // agent in a new tab beside it.
+        register("continueInAgent") { [weak self] o in
+            guard let self, let project = o["project"] as? String, let id = o["id"] as? String,
+                  let agent = o["agent"] as? String else { return }
+            self.push(["t": "continueInAgent", "ok": true])
+            guard let source = self.world.terminals[project]?.first(where: { $0.id == id }),
+                  source.cli == "claude" || source.cli == "codex", agent != source.cli,
+                  let tab = self.demoAgentTerminal(["agent": agent, "prompt": self.handoffPrompt(project, from: source.cli, to: agent)],
+                                                   id: self.nextTerminalId(project).id, project: project)
+            else { return }
+            self.world.terminals[project, default: []].append(tab)
+            self.push(self.world.terminalsPayload(project))
         }
         // The tab goes to the other project as it is, still running.
         register("moveTerminal") { [weak self] o in
@@ -144,6 +159,15 @@ extension DemoServer {
                 return self.world.terminalsPayload(project)
             }
         }
+    }
+
+    /// The first message the Mac starts the new agent with.
+    private func handoffPrompt(_ project: String, from: String, to: String) -> String {
+        let session = "\(project)-handover"
+        let skill = to == "claude" ? "/lpm-memory" : "$lpm-memory"
+        let name = from == "claude" ? "Claude Code" : "Codex"
+        return "\(skill) \(session) This work was handed over from \(name) and saved to "
+            + "~/.lpm/memory/\(project)/\(session).md. Read it, then continue from its Current state and newest timeline entry."
     }
 
     private func forkableTerminal(_ project: String, id: String) -> DemoWorld.Terminal? {

@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.terminals.TerminalEnding
 import cx.lpm.mobile.core.model.AgentPause
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.GitSnapshot
+import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -34,6 +35,8 @@ data class TerminalUiState(
     val limitStop: LimitStop? = null,
     /** The Mac can move the tab's conversation to another of its Claude accounts. */
     val canSwitchAccount: Boolean = false,
+    /** The agents the Mac can continue the tab's conversation in (`continueInAgent`). */
+    val continueAgents: List<HandoffAgent> = emptyList(),
     /** The Mac lists the tab's conversation, so the screen can show that instead. */
     val offersConversation: Boolean = false,
     val viewMode: TerminalViewMode = TerminalViewMode.Terminal,

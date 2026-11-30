@@ -59,7 +59,7 @@ struct FeedbackSheet: View {
 
     private func submit() {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            + AppVersions.footer(macVersion: model.macUpdate.version, demo: model.demoMode)
+            + AppVersions.footer(macVersion: model.macUpdate.version, demo: model.demoMode, noun: model.link.noun)
         guard let url = FeedbackDraft.url(kind: kind, title: title, body: body) else { return }
         openURL(url)
         dismiss()

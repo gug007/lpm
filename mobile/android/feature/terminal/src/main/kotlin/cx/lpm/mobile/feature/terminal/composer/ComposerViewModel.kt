@@ -172,6 +172,13 @@ class ComposerViewModel @AssistedInject constructor(
             state.copy(dictation = take, dictationOwner = dictationOwner)
         }
         .combine(answers.state) { state, answer -> state.copy(answer = answer) }
+        .combine(session?.link?.views ?: flowOf(null)) { state, view ->
+            state.copy(noun = view?.noun ?: "Mac")
+        }
+        .combine(session?.link?.state ?: flowOf(null)) { state, link ->
+            val unsaid = link?.takeIf { it.latency.isSlow && !it.slowHintShown }
+            state.copy(slowLinkMs = unsaid?.latency?.ms)
+        }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
@@ -397,6 +404,10 @@ class ComposerViewModel @AssistedInject constructor(
     }
 
     fun dismissIssueError() = issues.dismissError()
+
+    fun dismissSlowLink() {
+        session?.link?.markSlowHintShown()
+    }
 
     private fun replaceMention(replacement: String) {
         val text = currentText

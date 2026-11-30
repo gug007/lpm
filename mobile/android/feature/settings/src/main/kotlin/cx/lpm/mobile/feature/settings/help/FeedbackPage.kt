@@ -25,6 +25,7 @@ import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.ProminentButton
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.settings.R
 import cx.lpm.mobile.feature.settings.SettingsPage
 
@@ -82,12 +83,13 @@ fun FeedbackPage(
                 }
             }
         }
+        val noun = LocalMachineNoun.current
         ProminentButton(
             text = stringResource(kind.opens),
             icon = painterResource(DesignR.drawable.ic_open_in_new),
             enabled = title.isNotEmpty(),
             onClick = {
-                val body = text.trim() + viewModel.footer(macVersion, demo)
+                val body = text.trim() + viewModel.footer(macVersion, demo, noun)
                 context.open(FeedbackDraft.url(kind, title, body))
                 onBack()
             },

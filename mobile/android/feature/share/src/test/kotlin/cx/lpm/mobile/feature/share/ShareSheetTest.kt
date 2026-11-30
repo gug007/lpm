@@ -91,7 +91,7 @@ class ShareSheetTest {
     fun withoutAMacItAsksToConnectFirst() {
         show(ShareUiState(directory = ShareDirectory(), phase = SharePhase.Ready))
         compose.onNodeWithText("Connect lpm Link first").assertExists()
-        compose.onNodeWithText("Open lpm Link and connect it to your Mac, then share again.")
+        compose.onNodeWithText("Open lpm Link and connect it to your computer, then share again.")
             .assertExists()
         compose.onNodeWithText("Send").assertDoesNotExist()
     }

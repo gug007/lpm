@@ -128,6 +128,17 @@ sealed interface WireTerminals {
         put("id", id)
     }
 
+    /**
+     * A tab's conversation continued by another agent, through session memory; only
+     * when `features` has "continueInAgent".
+     */
+    fun continueInAgent(project: String, id: String, agent: String): String =
+        frame("continueInAgent") {
+            put("project", project)
+            put("id", id)
+            put("agent", agent)
+        }
+
     fun titleTerminal(project: String, id: String): String = frame("titleTerminal") {
         put("project", project)
         put("id", id)

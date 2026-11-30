@@ -26,6 +26,7 @@ import { AppTabView } from "../popup/AppTabView";
 import { findActionByPath } from "../actionTree";
 import { TabClaudeAccountSubmenu } from "./terminal/TabClaudeAccountSubmenu";
 import { TabContinueOnSubmenu } from "./terminal/TabContinueOnSubmenu";
+import { TabContinueInSubmenu } from "./terminal/TabContinueInSubmenu";
 import { TabMoveToSubmenu } from "./terminal/TabMoveToSubmenu";
 import { ClaudeSwitchOverlay } from "./terminal/ClaudeSwitchOverlay";
 import { useClaudeSwitches } from "../store/claudeSwitches";
@@ -48,9 +49,10 @@ import {
 import { AddTerminalButton } from "./terminal/AddTerminalButton";
 import type { RemoteAgentLaunch } from "../remoteAgentTabs";
 import { handoffSessionId, type HandoffTarget } from "../sessionHandoff";
+import { handoffSourceOf, otherAgents } from "../agentHandoff";
 import type { LaunchpadProject } from "../hooks/useLaunchpad";
 import type { RunActionOpts } from "../hooks/useProjectActions";
-import type { ActionInfo } from "../types";
+import type { ActionInfo, AICLI } from "../types";
 import { PaneMenuButton } from "./terminal/PaneMenuButton";
 import { PaneToolbar } from "./terminal/PaneToolbar";
 import { usePaneToolbar } from "../hooks/usePaneToolbar";
@@ -268,6 +270,9 @@ export interface PaneViewProps {
   onSwitchClaudeAccount?: (terminalId: string, account: string, accountLabel: string) => void;
   // Continues a Claude tab's session on another computer. Absent for SSH projects.
   onContinueSessionOn?: (terminalId: string, target: HandoffTarget) => void;
+  // Continues a Claude or Codex tab's conversation in another agent, through
+  // session memory. Absent for SSH projects, whose transcripts are out of reach.
+  onContinueInAgent?: (terminalId: string, agent: AICLI) => void;
   onRenameTerminal: (
     paneId: string,
     tabIdx: number,
@@ -369,6 +374,7 @@ function PaneViewImpl(props: PaneViewProps) {
     onForkTerminalIntoCopy,
     onSwitchClaudeAccount,
     onContinueSessionOn,
+    onContinueInAgent,
     onRenameTerminal,
     onRestoreSessionTitle,
     onTogglePinTab,
@@ -1066,6 +1072,11 @@ function PaneViewImpl(props: PaneViewProps) {
           projectName={projectName}
           terminalId={composerTab.id}
           onContinue={switchAccount ? (account, label) => switchAccount(composerTab.id, account, label) : undefined}
+          onContinueIn={
+            onContinueInAgent && handoffSourceOf(composerTab)
+              ? (agent) => onContinueInAgent(composerTab.id, agent)
+              : undefined
+          }
         />
       )}
       {composerTab && composerEnded !== undefined ? (
@@ -1120,6 +1131,7 @@ function PaneViewImpl(props: PaneViewProps) {
         const forkable = isTerminalTab(tab) && canForkSession(tab.resumeCmd);
         const seenKeys = paneStatus?.seen.get(tab.id);
         const pause = paneAgentStatus(paneStatus, tab.id)?.pause;
+        const agentSource = onContinueInAgent && isTerminalTab(tab) ? handoffSourceOf(tab) : null;
         return (
           <TabContextMenu
             x={tabMenu.x}
@@ -1197,6 +1209,15 @@ function PaneViewImpl(props: PaneViewProps) {
                 <TabContinueOnSubmenu
                   projectName={projectName}
                   onPick={(target) => onContinueSessionOn(tab.id, target)}
+                  onClose={() => setTabMenu(null)}
+                />
+              ) : undefined
+            }
+            agentMenu={
+              agentSource ? (
+                <TabContinueInSubmenu
+                  targets={otherAgents(agentSource.provider)}
+                  onPick={(agent) => onContinueInAgent?.(tab.id, agent)}
                   onClose={() => setTabMenu(null)}
                 />
               ) : undefined

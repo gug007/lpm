@@ -1,0 +1,32 @@
+# An agent tab's conversation can continue in another agent, as the desktop's tab
+# menu offers: the other agents are listed, and the one picked opens in a new tab
+# beside it, started with the conversation saved to session memory.
+appId: cx.lpm.mobile
+name: 201-continue-in-agent
+tags: [demo, projects, terminal]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: ".*Claude"
+    timeout: 5000
+- longPressOn: ".*Claude"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Continue In"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Codex"
+- assertVisible: "Gemini"
+- assertVisible: "OpenCode"
+- takeScreenshot: 1-agents
+- tapOn: "Codex"
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 15000
+- takeScreenshot: 2-codex
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Codex"
+    timeout: 5000
+- assertVisible: ".*Claude"

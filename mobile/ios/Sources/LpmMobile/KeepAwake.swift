@@ -80,10 +80,10 @@ struct MacKeepAwake: Equatable {
     }
 
     /// Why it isn't held right now although a mode is on.
-    func powerNote(macName: String) -> String? {
+    func powerNote(macName: String, noun: String = "Mac") -> String? {
         guard mode != .off else { return nil }
         switch power {
-        case .battery: return "On battery, so \(macName) can sleep. Turn on “On battery too” on the Mac to keep it awake."
+        case .battery: return "On battery, so \(macName) can sleep. Turn on “On battery too” on the \(noun) to keep it awake."
         case .low: return "Battery at \(floor)% or less, so \(macName) can sleep."
         case .failed: return "Couldn't keep \(macName) awake. Turn it off and on to try again."
         default: return nil

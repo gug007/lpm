@@ -34,6 +34,10 @@ internal class Handshake(
         replacesDeviceId = replaces
     }
 
+    /** The handshake is `auth` or `relay`, whose `ready` times the first round trip. */
+    fun isAuth(credential: LpmClient.Credential?): Boolean =
+        pairRequestName == null && pairingCode == null && credential != null
+
     /** The first frame of an attempt; null when there's nothing to authenticate with. */
     fun frame(credential: LpmClient.Credential?): String? {
         val code = pairingCode

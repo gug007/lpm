@@ -19,6 +19,8 @@ pub enum AgentKind {
 struct Spec {
     /// Its name in `lpm hook <id> <event>`, and the frontend's provider id.
     id: &'static str,
+    /// The short name the Mac's menus give it (agentStatus.ts).
+    name: &'static str,
     key_prefix: &'static str,
     /// The icon and color of the Running report its hooks send.
     running_look: (&'static str, &'static str),
@@ -41,36 +43,42 @@ impl AgentKind {
         match self {
             Self::Claude => Spec {
                 id: "claude",
+                name: "Claude",
                 key_prefix: "claude_code_",
                 running_look: ("bolt", "#4C8DFF"),
                 keyed_by_session: true,
             },
             Self::Codex => Spec {
                 id: "codex",
+                name: "Codex",
                 key_prefix: "codex_",
                 running_look: ("sparkle", "#10A37F"),
                 keyed_by_session: false,
             },
             Self::Gemini => Spec {
                 id: "gemini",
+                name: "Gemini",
                 key_prefix: "gemini_",
                 running_look: ("sparkle", "#4796E3"),
                 keyed_by_session: true,
             },
             Self::Cursor => Spec {
                 id: "cursor",
+                name: "Cursor",
                 key_prefix: "cursor_",
                 running_look: ("bolt", "#8B5CF6"),
                 keyed_by_session: false,
             },
             Self::OpenCode => Spec {
                 id: "opencode",
+                name: "OpenCode",
                 key_prefix: "opencode_",
                 running_look: ("bolt", "#FAB283"),
                 keyed_by_session: true,
             },
             Self::Omp => Spec {
                 id: "omp",
+                name: "omp",
                 key_prefix: "omp_",
                 running_look: ("bolt", "#F97316"),
                 keyed_by_session: true,
@@ -80,6 +88,14 @@ impl AgentKind {
 
     pub fn id(self) -> &'static str {
         self.spec().id
+    }
+
+    pub fn name(self) -> &'static str {
+        self.spec().name
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|agent| agent.id() == id)
     }
 
     pub fn key_prefix(self) -> &'static str {

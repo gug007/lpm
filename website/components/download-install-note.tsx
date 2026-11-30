@@ -68,31 +68,36 @@ export function DownloadInstallNote() {
       <div className="mt-3">
         <InstallStepsList steps={steps} compact />
       </div>
-      <div className="mt-4 flex items-center justify-between gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
-        <Link
-          href={`${docsPath("install")}#troubleshooting`}
-          onClick={close}
-          className="inline-flex min-h-8 items-center text-[13px] text-gray-500 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-gray-900 dark:text-gray-400 dark:decoration-gray-600 dark:hover:text-white"
-        >
-          Stuck? Install help
-        </Link>
-        <a
-          href={REPO_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => {
-            trackGithubVisit({ source: "download-star", href: REPO_URL });
-            // A link removed before its click finishes never opens.
-            window.setTimeout(close);
-          }}
-          className="group inline-flex min-h-8 items-center gap-1.5 rounded-full border border-gray-300 px-3 text-[13px] font-medium text-gray-700 transition-colors hover:border-gray-400 hover:text-gray-900 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:text-white"
-        >
-          <Star
-            className="h-3.5 w-3.5 transition-colors group-hover:fill-amber-400 group-hover:text-amber-400"
-            aria-hidden
-          />
-          Star on GitHub
-        </a>
+      <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
+        <p className="text-[12px] leading-snug text-gray-500 dark:text-gray-400">
+          lpm is free and open source. A star on GitHub helps other developers find it.
+        </p>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <Link
+            href={`${docsPath("install")}#troubleshooting`}
+            onClick={close}
+            className="inline-flex min-h-8 items-center text-[13px] text-gray-500 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-gray-900 dark:text-gray-400 dark:decoration-gray-600 dark:hover:text-white"
+          >
+            Stuck? Install help
+          </Link>
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => {
+              trackGithubVisit({ source: "download-star", href: REPO_URL });
+              // A link removed before its click finishes never opens.
+              window.setTimeout(close);
+            }}
+            className="group inline-flex min-h-8 items-center gap-1.5 rounded-full border border-gray-300 px-3 text-[13px] font-medium text-gray-700 transition-colors hover:border-gray-400 hover:text-gray-900 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:text-white"
+          >
+            <Star
+              className="h-3.5 w-3.5 transition-colors group-hover:fill-amber-400 group-hover:text-amber-400"
+              aria-hidden
+            />
+            Star on GitHub
+          </a>
+        </div>
       </div>
       <button
         type="button"

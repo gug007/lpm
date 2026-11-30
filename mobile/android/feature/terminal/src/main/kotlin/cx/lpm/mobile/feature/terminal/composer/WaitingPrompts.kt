@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.terminal.R
 
 /**
@@ -98,9 +99,11 @@ private fun WaitingLine(expired: Boolean, tint: Color, onEdit: () -> Unit, onRet
             modifier = Modifier.size(14.dp)
         )
         Text(
-            stringResource(
-                if (expired) R.string.waiting_prompt_expired else R.string.waiting_prompt_waiting
-            ),
+            if (expired) {
+                stringResource(R.string.waiting_prompt_expired)
+            } else {
+                stringResource(R.string.waiting_prompt_waiting, LocalMachineNoun.current)
+            },
             style = style,
             color = tint,
             maxLines = 1

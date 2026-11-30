@@ -138,6 +138,9 @@ fun LpmClient.moveTerminal(project: String, id: String, to: String) =
 fun LpmClient.forkTerminalCopy(project: String, id: String) =
     send(Wire.forkTerminalCopy(project, id))
 
+fun LpmClient.continueInAgent(project: String, id: String, agent: String) =
+    send(Wire.continueInAgent(project, id, agent))
+
 fun LpmClient.titleTerminal(project: String, id: String) = send(Wire.titleTerminal(project, id))
 
 fun LpmClient.closeOtherTerminals(project: String, id: String, whenDone: Boolean = false) =

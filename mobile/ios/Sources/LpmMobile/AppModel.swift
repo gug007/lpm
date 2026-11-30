@@ -2869,6 +2869,7 @@ final class AppModel {
         c.onIdentity = { [weak self] serverId, serverName, platform in
             self?.learnIdentity(serverId: serverId, serverName: serverName, platform: platform)
         }
+        c.onLatency = { [weak self] ms in self?.link.noteLatency(ms) }
         c.onAdvertisedHosts = { [weak self] serverId, hosts in
             self?.mergeAdvertisedHosts(serverId: serverId, hosts: hosts)
         }

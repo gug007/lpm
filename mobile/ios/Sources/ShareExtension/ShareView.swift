@@ -14,7 +14,7 @@ struct ShareView: View {
                     ContentUnavailableView {
                         Label("Connect lpm Link first", systemImage: "laptopcomputer.and.iphone")
                     } description: {
-                        Text("Open lpm Link and connect it to your Mac, then share again.")
+                        Text("Open lpm Link and connect it to your computer, then share again.")
                     }
                 } else {
                     form

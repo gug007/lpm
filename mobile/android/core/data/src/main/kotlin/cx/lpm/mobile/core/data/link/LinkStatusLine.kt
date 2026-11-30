@@ -4,15 +4,24 @@ import cx.lpm.mobile.core.data.mac.Farewell
 import java.time.Instant
 import java.time.ZoneId
 
-/** The line under the Mac's name: how the phone is connected, or why it isn't. */
-data class LinkStatusLine(val text: String, val tone: Tone, val pulse: Boolean = false) {
+/**
+ * The line under the Mac's name: how the phone is connected, or why it isn't. `detail`
+ * is its words after "Connected ·" or "Demo ·" ("over Tailscale", "sample projects").
+ */
+data class LinkStatusLine(
+    val text: String,
+    val tone: Tone,
+    val pulse: Boolean = false,
+    val detail: String? = null
+) {
     enum class Tone { Live, Waiting, Problem }
 
     companion object {
         /**
          * `slow` is a connect that has gone on long enough to say so, `route` how the
          * phone expects to reach the Mac from its network, and `found` a Mac just
-         * found at a new address on this network.
+         * found at a new address on this network. `latency` is the live link's round
+         * trip, from its heartbeat pings.
          */
         fun make(
             ready: Boolean,
@@ -25,17 +34,33 @@ data class LinkStatusLine(val text: String, val tone: Tone, val pulse: Boolean =
             route: AddressKind? = null,
             found: Boolean = false,
             via: String? = null,
-            zone: ZoneId = ZoneId.systemDefault()
+            zone: ZoneId = ZoneId.systemDefault(),
+            latency: LinkLatency = LinkLatency(),
+            noun: String = "Mac"
         ): LinkStatusLine {
-            if (demo) return LinkStatusLine("Demo · sample projects", Tone.Live)
-            if (ready && via != null) return LinkStatusLine("Connected · through $via", Tone.Live)
+            if (demo) {
+                return LinkStatusLine(
+                    "Demo · sample projects",
+                    Tone.Live,
+                    detail = "sample projects"
+                )
+            }
             if (ready) {
-                val text = when (kind) {
-                    AddressKind.Tailscale -> "Connected · over Tailscale"
-                    AddressKind.Internet -> "Connected · over the internet"
-                    else -> "Connected · on your network"
+                val how = when {
+                    via != null -> "through $via"
+                    kind == AddressKind.Tailscale -> "over Tailscale"
+                    kind == AddressKind.Internet -> "over the internet"
+                    else -> "on your network"
                 }
-                return LinkStatusLine(text, Tone.Live)
+                val ms = latency.ms
+                return when {
+                    ms == null -> LinkStatusLine("Connected · $how", Tone.Live, detail = how)
+
+                    latency.isSlow ->
+                        LinkStatusLine("Slow link · $how · $ms ms", Tone.Waiting, detail = how)
+
+                    else -> LinkStatusLine("Connected · $how · $ms ms", Tone.Live, detail = how)
+                }
             }
             return when (issue) {
                 is ConnectionIssue.Connecting, null -> when {
@@ -76,7 +101,10 @@ data class LinkStatusLine(val text: String, val tone: Tone, val pulse: Boolean =
                 ConnectionIssue.NotRecognized, ConnectionIssue.IdentityRejected ->
                     LinkStatusLine("Not paired", Tone.Problem)
 
-                ConnectionIssue.RemovedOnMac -> LinkStatusLine("Removed on that Mac", Tone.Problem)
+                ConnectionIssue.RemovedOnMac -> LinkStatusLine(
+                    "Removed on that $noun",
+                    Tone.Problem
+                )
 
                 ConnectionIssue.IdentityChanged -> LinkStatusLine(
                     "Check its identity",

@@ -82,7 +82,7 @@ function cards(dir, { rec, layout, marks, info }) {
       items: [
         { text: "lpm Link controls the user's own Mac running lpm", x: W / 2, y: 360, size: 48, weight: "semibold", align: "center" },
         { text: "Every command runs on that Mac. No account or sign-in is needed.", x: W / 2, y: 450, size: 30, color: "#d6dae1", align: "center" },
-        { text: "Without a Mac, tap “No Mac nearby? Try the demo” on the first screen for the built-in Demo Mode.", x: W / 2, y: 510, size: 28, color: "#a3abb8", align: "center" },
+        { text: "Without a Mac, tap “No computer nearby? Try the demo” on the first screen for the built-in Demo Mode.", x: W / 2, y: 510, size: 28, color: "#a3abb8", align: "center" },
         { text: "lpm for macOS is free at lpm.cx", x: W / 2, y: 620, size: 26, color: "#6b7280", align: "center" },
       ],
     },

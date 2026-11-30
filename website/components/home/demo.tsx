@@ -17,6 +17,7 @@ import { DemoSteps } from "@/components/home/demo-steps";
 import { useDemoAlerts } from "@/components/home/use-demo-alerts";
 import { DesktopOnlyPrompt } from "@/components/home/desktop-only-prompt";
 import { WINDOW_FRAME } from "@/components/home/demo-window";
+import type { PhoneClip } from "@/components/home/phone-clip";
 import { YouTubeVideo } from "@/components/youtube-video";
 import { trackDemo } from "@/lib/analytics";
 import type { YouTubeLessonId } from "@/lib/youtube-lessons";
@@ -199,10 +200,12 @@ function useIdle() {
 function DemoStage({
   tour: script,
   lesson,
+  clip,
   posterPriority,
 }: {
   tour: Tour;
   lesson: YouTubeLessonId;
+  clip?: PhoneClip;
   posterPriority: boolean;
 }) {
   // null until the media query is read on the client. While null, both shells
@@ -245,6 +248,8 @@ function DemoStage({
           <DesktopOnlyPrompt
             lesson={lesson}
             message="lpm is a desktop app with a multi-pane terminal workspace. Open this page on your computer to try the interactive demo."
+            clip={clip}
+            deferMedia={isDesktop === null}
             posterPriority={posterPriority}
           />
         </div>
@@ -316,13 +321,15 @@ function DemoStage({
 
 // What a page's demo shows: the tour it walks through (see the tours defined
 // in components/home/tour.ts, or build one with defineTour), the caption above
-// it, and the lesson a phone plays in its place.
+// it, and the lesson a phone plays in its place, or the short clip it loops
+// there instead.
 export type PageDemo = {
   tour?: Tour;
   heading?: string;
   // The desktop line beside the heading.
   blurb?: string;
   lesson?: YouTubeLessonId;
+  clip?: PhoneClip;
 };
 
 // Only a page whose demo sits in the first screen should set posterPriority.
@@ -331,6 +338,7 @@ export function DemoSection({
   heading = "Start a project, then hand it to Claude Code or Codex — one click each",
   blurb = "Click a step to run it, or anything in the window. It all runs in your browser.",
   lesson = "lpm-in-3-minutes",
+  clip,
   posterPriority = false,
 }: PageDemo & { posterPriority?: boolean }) {
   const headingId = useId();
@@ -344,14 +352,15 @@ export function DemoSection({
         <DemoCaption
           heading={heading}
           blurb={blurb}
-          phoneHeading={LESSON_CAPTION[lesson].heading}
-          phoneBlurb={LESSON_CAPTION[lesson].blurb}
+          phoneHeading={clip?.heading ?? LESSON_CAPTION[lesson].heading}
+          phoneBlurb={clip?.blurb ?? LESSON_CAPTION[lesson].blurb}
           headingId={headingId}
         />
         <div data-nosnippet>
           <DemoStage
             tour={tour}
             lesson={lesson}
+            clip={clip}
             posterPriority={posterPriority}
           />
         </div>

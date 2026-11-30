@@ -43,6 +43,10 @@ data class ComposerUiState(
     val commandNotice: CommandNotice? = null,
     /** Why a picked issue couldn't go in the prompt. */
     val issueError: String? = null,
+    /** The link's round trip while it's slow and the composer hasn't said so yet. */
+    val slowLinkMs: Int? = null,
+    /** What the machine is ("Mac", "PC", "Linux host"), for a warning that names it. */
+    val noun: String = "Mac",
     /** An "@fragment" is being typed, so the mention menu shows (its Context rows at least). */
     val mentionActive: Boolean = false,
     val mentions: MentionResults = MentionResults(),

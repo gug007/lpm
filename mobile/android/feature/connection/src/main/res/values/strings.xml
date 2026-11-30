@@ -13,13 +13,14 @@
     <string name="cancel">Cancel</string>
     <string name="connection_address_in_use">Address in use</string>
     <string name="connection_away_footer">A home network address not answering is normal while you\'re away.</string>
-    <string name="connection_home_only_footer">Only its home network address is saved, so it works on that Wi-Fi only. Set up Tailscale on the Mac in lpm (+ above your projects → Phone); lpm Link adds its new address the next time it connects.</string>
+    <string name="connection_home_only_footer">Only its home network address is saved, so it works on that Wi-Fi only. Set up Tailscale on the %1$s in lpm (+ above your projects → Phone); lpm Link adds its new address the next time it connects.</string>
     <string name="connection_last_connected">last connected %1$s</string>
     <string name="connection_last_error">Last error</string>
     <string name="connection_since">since %1$s</string>
+    <string name="connection_slow_link_hint">Typing in the terminal may lag. The message field sends whole lines.</string>
     <string name="connection_test_again">Test again</string>
     <string name="connection_this_phone">This phone</string>
-    <string name="connection_this_phone_footer">Reaches your Mac from cellular or any Wi-Fi, no Tailscale app needed.</string>
+    <string name="connection_this_phone_footer">Reaches your %1$s from cellular or any Wi-Fi, no Tailscale app needed.</string>
     <string name="connection_through">Through %1$s</string>
     <string name="connection_title">Connection</string>
     <string name="keep_awake_custom_title">Custom Time</string>
@@ -39,14 +40,14 @@
     <string name="endpoint_ways">Ways to reach %1$s</string>
     <string name="identity_code_label">Code %1$s</string>
     <string name="identity_match">The codes match</string>
-    <string name="identity_message">It has a new security identity. That\'s normal after lpm is reinstalled. Compare this code with the one in lpm on the Mac, under + above your projects → Phone.</string>
+    <string name="identity_message">It has a new security identity. That\'s normal after lpm is reinstalled. Compare this code with the one in lpm on the %1$s, under + above your projects → Phone.</string>
     <string name="identity_mismatch">They don\'t match</string>
     <string name="identity_pair_again">Pair again instead</string>
     <string name="identity_title">Check that it\'s %1$s</string>
     <string name="issue_tailscale_working">Turning on Built-in Tailscale… Sign in once with your Tailscale account.</string>
     <string name="issue_trying">Trying…</string>
     <string name="issue_opening">Opening…</string>
-    <string name="issue_opening_lpm">Starting lpm on the Mac…</string>
+    <string name="issue_opening_lpm">Starting lpm on the %1$s…</string>
     <string name="machine">Machine</string>
     <string name="machine_opens_through">Opens through</string>
     <string name="machine_switch">Switch to it</string>
@@ -65,7 +66,7 @@
     <string name="mac_remove_message">This phone will be unpaired and its notifications will stop.%1$s To add it back, pair it again.</string>
     <string name="remove_named">Remove “%1$s”?</string>
     <string name="remove_next">" You’ll switch to “%1$s”."</string>
-    <string name="remove_this_mac">Remove this Mac?</string>
+    <string name="remove_this_mac">Remove this %1$s?</string>
     <string name="remove_via_message">It stays connected to “%1$s”, and its projects open from there again.%2$s</string>
     <string name="rename">Rename</string>
     <string name="rename_message">Leave blank to use the name it reports.</string>
@@ -76,7 +77,7 @@
     <string name="summary_away">Away from home</string>
     <string name="summary_away_app">Works while the Tailscale app is connected on this phone.</string>
     <string name="summary_away_finish">Finish setting up Built-in Tailscale on this phone to use lpm on cellular.</string>
-    <string name="summary_away_mac">Works on this Wi-Fi only. Set up Tailscale on the Mac (in lpm, + above your projects → Phone) and on this phone to use lpm anywhere.</string>
+    <string name="summary_away_mac">Works on this Wi-Fi only. Set up Tailscale on the %1$s (in lpm, + above your projects → Phone) and on this phone to use lpm anywhere.</string>
     <string name="summary_away_ready">Works on cellular and any Wi-Fi.</string>
     <string name="summary_away_turn_on">Turn on Built-in Tailscale on this phone to use lpm on cellular.</string>
     <string name="summary_finish">Finish</string>
@@ -92,13 +93,13 @@
     <string name="tailnet_account">Account</string>
     <string name="tailnet_address">Address</string>
     <string name="tailnet_approval_footer">Your tailnet asks an admin to approve new devices. Approve %1$s and this phone connects on its own, or sign out to use a different account.</string>
-    <string name="tailnet_footer">Reach your Mac from cellular or any Wi-Fi without installing the Tailscale app. Sign in with the same Tailscale account you use on your Mac.</string>
+    <string name="tailnet_footer">Reach your %1$s from cellular or any Wi-Fi without installing the Tailscale app. Sign in with the same Tailscale account you use on your %1$s.</string>
     <string name="tailnet_how_footer">Built-in Tailscale runs while lpm is open. It joins your tailnet as %1$s, and your Tailscale account is free for personal use.</string>
     <string name="tailnet_how_it_works">How it works</string>
     <string name="tailnet_open_admin">Open admin console</string>
     <string name="tailnet_sign_in">Sign in with Tailscale</string>
     <string name="tailnet_sign_out">Sign Out</string>
-    <string name="tailnet_sign_out_message">This phone leaves your tailnet. Your Macs stay reachable here on the same Wi-Fi.</string>
+    <string name="tailnet_sign_out_message">This phone leaves your tailnet. Your computers stay reachable here on the same Wi-Fi.</string>
     <string name="tailnet_sign_out_title">Sign out of Tailscale?</string>
     <string name="tailnet_status_connecting">Connecting…</string>
     <string name="tailnet_status_error">Couldn\'t connect to Tailscale</string>
@@ -106,9 +107,9 @@
     <string name="tailnet_status_needs_login">Sign in to finish setting up</string>
     <string name="tailnet_status_running">Connected</string>
     <string name="tailnet_status_stopped">Blocked by your tailnet\'s settings</string>
-    <string name="tailnet_step_1">In lpm on your Mac, click + above your projects, then Phone, and set up Built-in Tailscale.</string>
+    <string name="tailnet_step_1">In lpm on your %1$s, click + above your projects, then Phone, and set up Built-in Tailscale.</string>
     <string name="tailnet_step_2">Turn it on here and sign in with the same Tailscale account.</string>
-    <string name="tailnet_step_3">Open lpm once on your home Wi-Fi so the app learns your Mac\'s tailnet address — or pair again.</string>
+    <string name="tailnet_step_3">Open lpm once on your home Wi-Fi so the app learns your %1$s\'s tailnet address — or pair again.</string>
     <string name="tailnet_title">Built-in Tailscale</string>
     <string name="tailscale_connected">Connected</string>
     <string name="tailscale_connecting">Connecting…</string>
@@ -117,10 +118,10 @@
     <string name="tailscale_sign_in">Sign in</string>
     <string name="tailscale_waiting">Waiting</string>
     <string name="try_again_title">Try Again</string>
-    <string name="your_mac">your Mac</string>
+    <string name="your_computer">your computer</string>
     <plurals name="issue_waiting">
-        <item quantity="one">1 action waiting for the Mac</item>
-        <item quantity="other">%d actions waiting for the Mac</item>
+        <item quantity="one">%1$d action waiting for the %2$s</item>
+        <item quantity="other">%1$d actions waiting for the %2$s</item>
     </plurals>
     <string name="issue_wake_sent">Wake signal sent. lpm reconnects as soon as it\'s up.</string>
 </resources>

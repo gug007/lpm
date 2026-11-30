@@ -166,6 +166,45 @@ class LpmClientTransportTest {
     }
 
     @Test
+    fun `auth to ready is the first round trip, then each heartbeat pong`() = runTest {
+        val c = client()
+        val rtts = mutableListOf<Int>()
+        c.onLatency = { rtts += it }
+        c.connect()
+        val socket = transport.last
+        socket.open()
+        testScheduler.runCurrent()
+        testScheduler.advanceTimeBy(120)
+        socket.receive("""{"t":"ready","serverId":"srv-1","serverName":"Studio Mac"}""")
+        testScheduler.runCurrent()
+        assertEquals(listOf(120), rtts)
+
+        testScheduler.advanceTimeBy(20_000)
+        testScheduler.runCurrent()
+        assertEquals(1, socket.sentOf("ping").size)
+        testScheduler.advanceTimeBy(40)
+        socket.receive("""{"t":"pong"}""")
+        testScheduler.runCurrent()
+        assertEquals(listOf(120, 40), rtts)
+    }
+
+    @Test
+    fun `pairing reports no round trip`() = runTest {
+        val c = client(credential = null)
+        val rtts = mutableListOf<Int>()
+        c.onLatency = { rtts += it }
+        c.pairRequest("192.168.1.20", 8765)
+        val socket = transport.last
+        socket.open()
+        testScheduler.runCurrent()
+        socket.receive(
+            """{"t":"paired","deviceId":"d1","token":"tok","serverId":"srv-1","serverName":"Studio Mac"}"""
+        )
+        testScheduler.runCurrent()
+        assertEquals(emptyList<Int>(), rtts)
+    }
+
+    @Test
     fun `a heartbeat with no pong drops the link and reconnects`() = runTest {
         val c = client()
         val socket = ready(c)

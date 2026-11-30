@@ -38,6 +38,7 @@ import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.PrimaryButton
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.MachineNoun
 import cx.lpm.mobile.core.navigation.SheetStack
 import cx.lpm.mobile.core.navigation.rememberSheetNavigator
 import cx.lpm.mobile.core.ui.NotificationAccess
@@ -102,7 +103,7 @@ internal fun PairedSummaryContent(
                 tint = colors.green,
                 modifier = Modifier.size(56.dp)
             )
-            val name = state.record?.displayName ?: stringResource(R.string.your_mac)
+            val name = state.record?.displayName ?: stringResource(R.string.your_computer)
             Text(
                 stringResource(R.string.summary_title, name),
                 style = LpmTheme.typography.title2.copy(fontWeight = FontWeight.Bold),
@@ -112,7 +113,7 @@ internal fun PairedSummaryContent(
         Column(
             Modifier.background(colors.secondarySystemGroupedBackground, RoundedCornerShape(18.dp))
         ) {
-            AwayRow(state.away, onSetUp)
+            AwayRow(state.away, state.record?.noun ?: MachineNoun.UNKNOWN, onSetUp)
             RowDivider()
             val tailnet = state.overTailscale
             SummaryRow(
@@ -155,7 +156,7 @@ internal fun PairedSummaryContent(
 }
 
 @Composable
-private fun AwayRow(away: AwayState, onSetUp: () -> Unit) {
+private fun AwayRow(away: AwayState, noun: String, onSetUp: () -> Unit) {
     val colors = LpmTheme.colors
     val title = stringResource(R.string.summary_away)
     val icon = DesignR.drawable.ic_language
@@ -205,7 +206,7 @@ private fun AwayRow(away: AwayState, onSetUp: () -> Unit) {
             icon,
             colors.gray,
             title,
-            stringResource(R.string.summary_away_mac)
+            stringResource(R.string.summary_away_mac, noun)
         ) {
             SmallButton(stringResource(R.string.summary_set_up), onClick = onSetUp)
         }

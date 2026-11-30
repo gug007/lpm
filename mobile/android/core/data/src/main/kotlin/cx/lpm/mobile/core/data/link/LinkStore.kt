@@ -116,8 +116,20 @@ class LinkStore internal constructor(
 
             LpmClient.State.Idle -> cancelSlow()
         }
-        if (new != LpmClient.State.Ready) mutable.update { it.copy(connectedSince = null) }
+        if (new != LpmClient.State.Ready) {
+            mutable.update {
+                it.copy(connectedSince = null, latency = LinkLatency(), slowHintShown = false)
+            }
+        }
     }
+
+    /** A heartbeat ping came back in [ms] milliseconds. */
+    fun noteLatency(ms: Int) = mutable.update {
+        val latency = it.latency.add(ms)
+        it.copy(latency = latency, slowHintShown = it.slowHintShown && latency.isSlow)
+    }
+
+    fun markSlowHintShown() = mutable.update { it.copy(slowHintShown = true) }
 
     // Built-in Tailscale coming back after a suspend is part of a normal open, so a
     // connect waiting on it starts its count once it's up.

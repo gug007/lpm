@@ -45,6 +45,7 @@ internal class ConnectionWiring(private val s: MacSession) {
                 s.savedMacs.learnIdentity(it, serverId, serverName, platform)
             }
         }
+        c.onLatency = { ms -> s.link.noteLatency(ms) }
         c.onAdvertisedHosts =
             { serverId, hosts -> s.savedMacs.mergeAdvertisedHosts(serverId, hosts) }
         c.onWakeTargets = { serverId, targets -> s.wake.rememberTargets(serverId, targets) }

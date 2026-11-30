@@ -22,7 +22,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 
 internal enum class GalleryScreen(val key: String, val title: String) {
     Index("index", "Gallery"),
-    Pairing("pairing", "Connect to your Mac"),
+    Pairing("pairing", "Connect to your computer"),
     Projects("projects", "Projects (demo header)"),
     Detail("detail", "Project detail"),
     Menu("menu", "Project menu"),

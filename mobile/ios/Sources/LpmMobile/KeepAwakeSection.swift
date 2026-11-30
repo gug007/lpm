@@ -6,7 +6,7 @@ struct KeepAwakeSection: View {
     @Environment(AppModel.self) private var model
 
     private var store: KeepAwakeStore { model.keepAwake }
-    private var macName: String { model.activeRecord?.displayName ?? "your Mac" }
+    private var macName: String { model.activeRecord?.displayName ?? model.link.macNoun }
 
     var body: some View {
         if let state = store.state, state.supported {
@@ -83,7 +83,7 @@ struct KeepAwakeSection: View {
 
     private func footer(_ state: MacKeepAwake) -> String {
         let lid = "Closing a laptop's lid still puts it to sleep."
-        if let note = state.powerNote(macName: macName) { return "\(note) \(lid)" }
+        if let note = state.powerNote(macName: macName, noun: model.link.noun) { return "\(note) \(lid)" }
         if state.mode == .agents {
             return "Counts every agent on \(macName) that is working or waiting for an answer. \(lid)"
         }

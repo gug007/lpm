@@ -38,6 +38,7 @@ import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AppTip
+import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.Service
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.feature.projects.R as ProjectsR
@@ -58,6 +59,7 @@ class ProjectDetailActions(
     val moveTo: (TerminalInfo, String) -> Unit = { _, _ -> },
     val fork: (TerminalInfo) -> Unit = {},
     val forkCopy: (TerminalInfo) -> Unit = {},
+    val continueIn: (TerminalInfo, HandoffAgent) -> Unit = { _, _ -> },
     val closeOthers: (TerminalInfo) -> Unit = {},
     val keepOpen: (TerminalInfo) -> Unit = {},
     val undoClose: () -> Unit = {},
@@ -312,14 +314,30 @@ private fun tabMenuExtras(
     }
     val keepOpen = { actions.keepOpen(term) }
         .takeIf { term.closesWhenDone && state.canCloseWhenDone }
+    val continueIn: (@Composable ColumnScope.() -> Unit)? =
+        if (state.canContinueInAgent && term.canContinueIn) {
+            {
+                TabContinueInMenu(HandoffAgent.othersThan(term.cli)) { agent ->
+                    actions.continueIn(term, agent)
+                }
+            }
+        } else {
+            null
+        }
     if (!state.canUseTabMenu) {
-        return TabMenuExtras(claudeAccount = claudeAccount, moveTo = moveTo, keepOpen = keepOpen)
+        return TabMenuExtras(
+            continueIn = continueIn,
+            claudeAccount = claudeAccount,
+            moveTo = moveTo,
+            keepOpen = keepOpen
+        )
     }
     val others = tabs.any { it.terminal.id != term.id && !it.terminal.pinned }
     return TabMenuExtras(
         useTitle = { actions.useTitle(term) }.takeIf { term.canTitle },
         fork = { actions.fork(term) }.takeIf { term.canFork },
         forkCopy = { actions.forkCopy(term) }.takeIf { term.canForkCopy },
+        continueIn = continueIn,
         closeOthers = { actions.closeOthers(term) }.takeIf { others },
         claudeAccount = claudeAccount,
         moveTo = moveTo,

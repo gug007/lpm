@@ -11,7 +11,7 @@ tags: [pairing, tailscale]
 - extendedWaitUntil:
     visible: "Works anywhere with the Tailscale app"
     timeout: 5000
-- assertVisible: "Open lpm on your Mac. Pick it below, then approve on the Mac."
+- assertVisible: "Open lpm on your computer. Pick it below, then approve it there."
 - assertVisible: "Scan QR code"
 - assertVisible: "Enter a code"
 - takeScreenshot: 1-app

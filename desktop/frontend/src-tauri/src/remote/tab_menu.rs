@@ -1,5 +1,6 @@
 //! The phone's tab menu beyond close / rename / pin: forking a tab's agent
-//! conversation, here or into a fresh copy of the project, giving a tab back its
+//! conversation, here or into a fresh copy of the project, continuing it in
+//! another agent, giving a tab back its
 //! conversation title, closing every other tab, and a close that waits for the
 //! tab's agent to finish. Which of these a tab offers, and whether one waits to
 //! close, is the desktop's call, reported with each tab and passed on to the phone.
@@ -12,6 +13,10 @@ pub(super) const FEATURE: &str = "tabMenu";
 /// The phone may send `moveTerminal`: a tab to another project on this Mac.
 pub(super) const MOVE_FEATURE: &str = "moveTab";
 
+/// The phone may send `continueInAgent`: a tab's conversation saved to session
+/// memory and continued by another agent in a new tab.
+pub(super) const CONTINUE_IN_FEATURE: &str = "continueInAgent";
+
 /// The phone may send `whenDone` with `closeTerminal` and `closeOtherTerminals`,
 /// and `keepTerminal`.
 pub(super) const CLOSE_WHEN_DONE_FEATURE: &str = "closeWhenDone";
@@ -20,6 +25,7 @@ pub(super) const CLOSE_WHEN_DONE_FEATURE: &str = "closeWhenDone";
 pub(super) struct TabCaps {
     fork: bool,
     fork_copy: bool,
+    continue_in: bool,
     title: bool,
     closes_when_done: bool,
 }
@@ -31,6 +37,7 @@ impl TabCaps {
         Self {
             fork: flag("canFork"),
             fork_copy: flag("canForkCopy"),
+            continue_in: flag("canContinueIn"),
             title: flag("canTitle"),
             closes_when_done: flag("closesWhenDone"),
         }
@@ -40,6 +47,7 @@ impl TabCaps {
     pub(super) fn write(self, terminal: &mut Map<String, Value>) {
         terminal.insert("canFork".into(), json!(self.fork));
         terminal.insert("canForkCopy".into(), json!(self.fork_copy));
+        terminal.insert("canContinueIn".into(), json!(self.continue_in));
         terminal.insert("canTitle".into(), json!(self.title));
         terminal.insert("closesWhenDone".into(), json!(self.closes_when_done));
     }
@@ -54,7 +62,18 @@ pub(super) fn op(verb: &str) -> Option<&'static str> {
         "closeOtherTerminals" => Some("closeOthers"),
         "moveTerminal" => Some("move"),
         "keepTerminal" => Some("keepOpen"),
+        "continueInAgent" => Some("continueIn"),
         _ => None,
+    }
+}
+
+/// The field the relayed op's `label` carries: the project a tab moves to, the
+/// agent a conversation continues in, else the tab's new name.
+pub(super) fn label_field(verb: &str) -> &'static str {
+    match verb {
+        "moveTerminal" => "to",
+        "continueInAgent" => "agent",
+        _ => "label",
     }
 }
 
@@ -81,6 +100,7 @@ mod tests {
         caps.write(&mut terminal);
         assert_eq!(terminal["canFork"], json!(true));
         assert_eq!(terminal["canForkCopy"], json!(false));
+        assert_eq!(terminal["canContinueIn"], json!(false));
         assert_eq!(terminal["canTitle"], json!(true));
         assert_eq!(terminal["closesWhenDone"], json!(false));
 
@@ -104,7 +124,15 @@ mod tests {
         assert_eq!(op("closeOtherTerminals"), Some("closeOthers"));
         assert_eq!(op("moveTerminal"), Some("move"));
         assert_eq!(op("keepTerminal"), Some("keepOpen"));
+        assert_eq!(op("continueInAgent"), Some("continueIn"));
         assert_eq!(op("closeTerminal"), None);
+    }
+
+    #[test]
+    fn the_label_carries_what_the_verb_names() {
+        assert_eq!(label_field("moveTerminal"), "to");
+        assert_eq!(label_field("continueInAgent"), "agent");
+        assert_eq!(label_field("renameTerminal"), "label");
     }
 
     #[test]

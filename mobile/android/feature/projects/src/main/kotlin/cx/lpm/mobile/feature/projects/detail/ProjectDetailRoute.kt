@@ -135,6 +135,7 @@ fun ProjectDetailRoute(
             moveTo = viewModel::moveTerminal,
             fork = { viewModel.fork(it, openSpawned) },
             forkCopy = { forkingIntoCopy = it },
+            continueIn = { term, agent -> viewModel.continueIn(term, agent, openSpawned) },
             closeOthers = { closingOthers = it },
             undoClose = viewModel::undoClose,
             toggleService = { viewModel.toggleService(it.name) },

@@ -313,6 +313,7 @@ internal fun ComposerHost(
                 onDismissRewriteError = viewModel::dismissRewriteError,
                 onDismissUploadError = viewModel::dismissUploadError,
                 onDismissRestore = viewModel::dismissRestore,
+                onDismissSlowLink = viewModel::dismissSlowLink,
                 onOpenDrafts = {
                     historyStart = HistoryFilter.Drafts
                     showHistory = true

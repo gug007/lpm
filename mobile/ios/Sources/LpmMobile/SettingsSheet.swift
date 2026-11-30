@@ -34,7 +34,7 @@ struct SettingsSheet: View {
                 } header: {
                     Text("Away from home")
                 } footer: {
-                    Text("Reach your Mac over cellular or any network, no Tailscale app needed.")
+                    Text("Reach your \(model.link.noun) over cellular or any network, no Tailscale app needed.")
                 }
 
                 Section("Appearance") {

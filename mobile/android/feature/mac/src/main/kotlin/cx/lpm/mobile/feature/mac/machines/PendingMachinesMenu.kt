@@ -18,6 +18,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.mac.R
 
 /** The Mac switcher's rows for the live Mac's machines that aren't on this phone yet. */
@@ -43,7 +44,7 @@ internal fun PendingMachinesMenu(
     MenuSectionHeader(
         stringResource(
             R.string.mac_machines_connected_to,
-            macName ?: stringResource(R.string.mac_machines_this_mac)
+            macName ?: stringResource(R.string.mac_machines_this_mac, LocalMachineNoun.current)
         )
     )
     rows.forEach { row ->

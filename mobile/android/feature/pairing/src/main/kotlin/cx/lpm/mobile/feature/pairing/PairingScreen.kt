@@ -37,6 +37,7 @@ import cx.lpm.mobile.core.data.session.RepairReason
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.MachineNoun
 
 /** The connection feature's issue card, which the app hands to this screen. */
 typealias IssueCardSlot =
@@ -189,7 +190,7 @@ private fun Header(state: PairingUiState, onWatchVideo: () -> Unit) {
 
 @Composable
 private fun subtitle(state: PairingUiState): String = stringResource(
-    when (state.repairReason) {
+    id = when (state.repairReason) {
         RepairReason.NotRecognized -> R.string.pairing_subtitle_not_recognized
 
         RepairReason.Removed -> R.string.pairing_subtitle_removed
@@ -203,7 +204,8 @@ private fun subtitle(state: PairingUiState): String = stringResource(
         } else {
             R.string.pairing_subtitle_tailscale
         }
-    }
+    },
+    state.repair?.noun ?: MachineNoun.UNKNOWN
 )
 
 @Composable

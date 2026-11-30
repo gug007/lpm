@@ -177,6 +177,7 @@ const PHONE_FEATURES: &[&str] = &[
     RESTART_TERMINAL_FEATURE,
     tab_menu::FEATURE,
     tab_menu::MOVE_FEATURE,
+    tab_menu::CONTINUE_IN_FEATURE,
     tab_menu::CLOSE_WHEN_DONE_FEATURE,
     tab_account::FEATURE,
     crate::remote_agents::LAUNCH_FEATURE,
@@ -3533,6 +3534,7 @@ fn handle_msg(
         | "closeOtherTerminals"
         | "keepTerminal"
         | "moveTerminal"
+        | "continueInAgent"
         | "switchTerminalAccount" => {
             let project = str_field("project").unwrap_or_default();
             let id = str_field("id").unwrap_or_default();
@@ -3552,7 +3554,7 @@ fn handle_msg(
                         "project": project,
                         "op": op,
                         "id": id,
-                        "label": str_field(if t == "moveTerminal" { "to" } else { "label" }).unwrap_or_default(),
+                        "label": str_field(tab_menu::label_field(t)).unwrap_or_default(),
                         "account": str_field("account"),
                     }),
                 );

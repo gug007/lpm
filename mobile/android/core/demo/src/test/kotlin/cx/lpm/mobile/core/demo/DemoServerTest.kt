@@ -95,6 +95,7 @@ class DemoServerTest {
         "newTerminal",
         "closeTerminal", "renameTerminal", "pinTerminal", "reorderTerminals", "restartTerminal",
         "forkTerminal", "forkTerminalCopy", "titleTerminal", "closeOtherTerminals",
+        "continueInAgent",
         "keepTerminal",
         "switchTerminalAccount", "dismissLimitStop",
         "slash", "mentions",

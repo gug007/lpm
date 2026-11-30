@@ -162,4 +162,53 @@ class ConnectionIssueTest {
         assertEquals("Phone is offline", line(ConnectionIssue.PhoneOffline))
         assertEquals("lpm isn't running", line(ConnectionIssue.LpmNotRunning))
     }
+
+    @Test
+    fun `a measured link adds its round trip, and a slow one says so`() {
+        val now = Instant.parse("2026-10-15T12:00:00Z")
+        fun line(vararg pings: Int, via: String? = null) = LinkStatusLine.make(
+            ready = true,
+            demo = false,
+            kind = AddressKind.Tailscale,
+            issue = null,
+            device = "phone",
+            now = now,
+            via = via,
+            latency = pings.fold(LinkLatency(), LinkLatency::add)
+        )
+        assertEquals(
+            LinkStatusLine(
+                "Connected · over Tailscale · 38 ms",
+                LinkStatusLine.Tone.Live,
+                detail = "over Tailscale"
+            ),
+            line(38)
+        )
+        assertEquals(
+            LinkStatusLine(
+                "Slow link · over Tailscale · 640 ms",
+                LinkStatusLine.Tone.Waiting,
+                detail = "over Tailscale"
+            ),
+            line(640, 640)
+        )
+        assertEquals("Connected · through Studio · 51 ms", line(51, via = "Studio").text)
+        assertEquals("Connected · over Tailscale", line().text)
+    }
+
+    @Test
+    fun `latency is the middle of the last three pings, slow only after two`() {
+        var l = LinkLatency()
+        assertEquals(null, l.ms)
+        l = l.add(900)
+        assertEquals(900, l.ms)
+        assertEquals(false, l.isSlow)
+        l = l.add(40)
+        assertEquals(40, l.ms)
+        l = l.add(700).add(650)
+        assertEquals(listOf(40, 700, 650), l.samples)
+        assertEquals(650, l.ms)
+        assertEquals(true, l.isSlow)
+        assertEquals(false, l.add(30).add(20).isSlow)
+    }
 }

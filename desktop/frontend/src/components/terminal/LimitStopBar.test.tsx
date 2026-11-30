@@ -41,18 +41,33 @@ const weekly = (): LimitStop => ({
 let host: HTMLDivElement;
 let root: Root;
 const onContinue = vi.fn();
+const onContinueIn = vi.fn();
 
 const bar = () => host.querySelector('[data-testid="limit-stop-bar"]');
 const button = (text: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
 
-async function render(withContinue = true) {
+async function render(withContinue = true, withAgents = false) {
   await act(async () => {
     root.render(
-      <LimitStopBar projectName="api" terminalId="pty-1" onContinue={withContinue ? onContinue : undefined} />,
+      <LimitStopBar
+        projectName="api"
+        terminalId="pty-1"
+        onContinue={withContinue ? onContinue : undefined}
+        onContinueIn={withAgents ? onContinueIn : undefined}
+      />,
     );
   });
 }
+
+const allOut = (): LimitStop => ({
+  kind: "limit",
+  account: "default",
+  accountLabel: "Work",
+  window: "fiveHour",
+  resetsAt: soon(),
+  firstFree: { account: "acct-2", label: "Personal", resetsAt: soon() },
+});
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -128,6 +143,28 @@ describe("LimitStopBar", () => {
     await render(false);
     expect(bar()).not.toBeNull();
     expect(button("Continue on Claude 2")).toBeUndefined();
+  });
+
+  it("offers another agent when no account has room", async () => {
+    bridge.ClaudeLimitStop.mockResolvedValue(allOut());
+    await render(true, true);
+    expect(bar()?.textContent).toContain("Every account is at a limit.");
+    act(() => button("Continue in Codex")!.click());
+    expect(onContinueIn).toHaveBeenCalledWith("codex");
+    act(() => button("Other agent")!.click());
+    act(() => button("Continue in OpenCode")!.click());
+    expect(onContinueIn).toHaveBeenCalledWith("opencode");
+  });
+
+  it("keeps the account with room first, and no agent beside it", async () => {
+    await render(true, true);
+    expect(button("Continue on Claude 2")).toBeDefined();
+    expect(button("Continue in Codex")).toBeUndefined();
+  });
+
+  it("offers an agent where the tab can't switch accounts", async () => {
+    await render(false, true);
+    expect(button("Continue in Codex")).toBeDefined();
   });
 
   it("hides a stop whose limit has reset", async () => {

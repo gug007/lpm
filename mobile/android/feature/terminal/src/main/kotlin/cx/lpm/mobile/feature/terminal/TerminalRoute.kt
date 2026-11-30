@@ -200,6 +200,16 @@ internal fun TerminalRoute(
                             },
                             otherAccounts = slots.tabAccountChoices?.let { choices ->
                                 { choices(this, key.session, terminal) }
+                            },
+                            agents = state.continueAgents,
+                            onContinueIn = { agent ->
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                viewModel.continueInAgent(agent) { spawned ->
+                                    viewModel.claimSpawned(spawned)
+                                    navigator.navigate(
+                                        TerminalKey(spawned.project, spawned.id, key.session)
+                                    )
+                                }
                             }
                         )
                     }

@@ -26,7 +26,7 @@ struct HelpSection: View {
         } header: {
             Text("Help")
         } footer: {
-            Text(AppVersions.line(macVersion: model.macUpdate.version, demo: model.demoMode))
+            Text(AppVersions.line(macVersion: model.macUpdate.version, demo: model.demoMode, noun: model.link.noun))
         }
     }
 }
@@ -40,18 +40,18 @@ enum AppVersions {
         return build.isEmpty || build == "1" ? version : "\(version) (\(build))"
     }
 
-    static func line(macVersion: String?, demo: Bool) -> String {
+    static func line(macVersion: String?, demo: Bool, noun: String = "Mac") -> String {
         var parts = ["lpm Link \(phone)"]
         if demo {
             parts.append("Demo Mode")
         } else if let macVersion, !macVersion.isEmpty {
-            parts.append("Mac runs lpm \(macVersion)")
+            parts.append("\(noun) runs lpm \(macVersion)")
         }
         return parts.joined(separator: " · ")
     }
 
     /// What a report carries about where it came from, and nothing about who.
-    static func footer(macVersion: String?, demo: Bool) -> String {
-        "\n\n---\n\(line(macVersion: macVersion, demo: demo)) · \(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)"
+    static func footer(macVersion: String?, demo: Bool, noun: String = "Mac") -> String {
+        "\n\n---\n\(line(macVersion: macVersion, demo: demo, noun: noun)) · \(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)"
     }
 }

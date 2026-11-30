@@ -29,6 +29,8 @@ lpm is a free desktop app that runs your dev servers and AI coding agents in one
 - Switch projects without stopping what's running
 - Check on your agents from your iPhone with lpm Link
 
+If lpm saves you time, **star this repo**: it's how other developers find it.
+
 ## Install
 
 Download lpm from [lpm.cx](https://lpm.cx):

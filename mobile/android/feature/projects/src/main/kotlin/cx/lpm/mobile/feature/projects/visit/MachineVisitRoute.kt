@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -21,6 +22,7 @@ import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.navigation.ProjectKey
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R
 import cx.lpm.mobile.feature.projects.detail.ProjectDetailRoute
@@ -45,18 +47,20 @@ fun MachineVisitRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // The screen's own first asks can go out before the visit's link is up.
     LaunchedEffect(state.ready) { if (state.ready) viewModel.reload() }
-    when (state.content) {
-        MachineVisitContent.Detail -> ProjectDetailRoute(
-            key = key,
-            onNavigate = onNavigate,
-            onBack = onBack,
-            modifier = modifier,
-            slots = slots
-        )
+    CompositionLocalProvider(LocalMachineNoun provides state.noun) {
+        when (state.content) {
+            MachineVisitContent.Detail -> ProjectDetailRoute(
+                key = key,
+                onNavigate = onNavigate,
+                onBack = onBack,
+                modifier = modifier,
+                slots = slots
+            )
 
-        MachineVisitContent.Loading -> VisitPlaceholder(loading = true, onBack, modifier)
+            MachineVisitContent.Loading -> VisitPlaceholder(loading = true, onBack, modifier)
 
-        MachineVisitContent.Unavailable -> VisitPlaceholder(loading = false, onBack, modifier)
+            MachineVisitContent.Unavailable -> VisitPlaceholder(loading = false, onBack, modifier)
+        }
     }
 }
 

@@ -331,7 +331,7 @@ intents beyond the Token activity widget's pills, speech recognition, biometrics
 
 ## Demo Mode
 
-The only entry is **"No Mac nearby? Try the demo"** on the root pairing screen
+The only entry is **"No computer nearby? Try the demo"** on the root pairing screen
 (`model.enterDemo()`); "Exit" on the "Demo — sample projects" banner, "Exit Demo" in
 the Mac menu, or "Add a machine…" leaves it. Nothing persists. `DemoServer` receives
 every frame `LpmClient` would send and answers with protocol frames through the normal

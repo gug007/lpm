@@ -91,15 +91,7 @@ fn ci_option(project: &str) -> Option<Value> {
 
 /// The short name the Mac's menus give each agent (agentStatus.ts).
 fn agent_short(key: &str) -> &'static str {
-    match crate::agentkind::AgentKind::of_key(key).map(|k| k.id()) {
-        Some("claude") => "Claude",
-        Some("codex") => "Codex",
-        Some("gemini") => "Gemini",
-        Some("cursor") => "Cursor",
-        Some("opencode") => "OpenCode",
-        Some("omp") => "omp",
-        _ => "Agent",
-    }
+    crate::agentkind::AgentKind::of_key(key).map_or("Agent", |k| k.name())
 }
 
 pub(crate) fn agent_words(short: &str, title: &str) -> (String, String) {

@@ -14,6 +14,7 @@ internal class ComposerNoticeActions(
     val onDismissRewriteError: () -> Unit,
     val onDismissUploadError: () -> Unit,
     val onDismissRestore: () -> Unit,
+    val onDismissSlowLink: () -> Unit,
     val onOpenDrafts: () -> Unit,
     val onRestore: (ComposerRestore) -> Unit
 )
@@ -32,7 +33,7 @@ internal fun ComposerNotices(
     val restore = state.restore
     val notice = state.commandNotice
     val (text, dismiss) = when {
-        warning != null -> stringResource(warning) to actions.onDismissWarning
+        warning != null -> stringResource(warning, state.noun) to actions.onDismissWarning
 
         restore != null ->
             stringResource(R.string.composer_added_after_draft) to actions.onDismissRestore
@@ -50,6 +51,10 @@ internal fun ComposerNotices(
 
         state.composer.uploadError != null ->
             state.composer.uploadError to actions.onDismissUploadError
+
+        state.slowLinkMs != null ->
+            stringResource(R.string.composer_slow_link, state.slowLinkMs) to
+                actions.onDismissSlowLink
 
         else -> null to {}
     }

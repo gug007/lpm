@@ -20,6 +20,7 @@ import cx.lpm.mobile.core.designsystem.component.NavigationRow
 import cx.lpm.mobile.core.designsystem.component.PickerRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AppearanceMode
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 
 /**
  * The Settings sheet's sections: away from home, appearance, terminal, the pages,
@@ -45,7 +46,7 @@ fun SettingsContent(
         ListSection(
             header = stringResource(R.string.settings_away),
             headerStyle = ListHeaderStyle.Title,
-            footer = stringResource(R.string.settings_away_footer)
+            footer = stringResource(R.string.settings_away_footer, LocalMachineNoun.current)
         ) {
             NavigationRow(
                 title = stringResource(R.string.settings_tailscale),

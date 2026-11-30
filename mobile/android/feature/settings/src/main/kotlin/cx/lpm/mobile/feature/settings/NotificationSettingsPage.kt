@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.data.prefs.NotificationPrefs
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.ToggleRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.core.ui.NotificationAccess
 import cx.lpm.mobile.core.ui.openNotificationSettings
 import cx.lpm.mobile.core.ui.rememberNotificationAccess
@@ -77,7 +78,11 @@ fun ColumnScope.NotificationSettingsContent(
         dimmed = !on,
         footer = {
             FooterText(stringResource(R.string.notify_agents_footer))
-            if (!state.connected) FooterText(stringResource(R.string.notify_not_connected))
+            if (!state.connected) {
+                FooterText(
+                    stringResource(R.string.notify_not_connected, LocalMachineNoun.current)
+                )
+            }
         }
     ) {
         Toggle(R.string.notify_waiting, prefs.waiting, on) { v ->
@@ -113,7 +118,7 @@ fun ColumnScope.NotificationSettingsContent(
     }
     FormSection(
         dimmed = !on,
-        footer = { FooterText(stringResource(R.string.notify_ci_footer)) }
+        footer = { FooterText(stringResource(R.string.notify_ci_footer, LocalMachineNoun.current)) }
     ) {
         Toggle(R.string.notify_ci, prefs.ci, on) { v ->
             onChange { it.copy(ci = v) }

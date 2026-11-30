@@ -60,7 +60,7 @@ internal fun ApprovalPairingContent(
 ) {
     // The name kept on one line: wrapped text would break it at a hyphen.
     val mac = if (macName.isEmpty()) {
-        stringResource(R.string.your_mac)
+        stringResource(R.string.your_computer)
     } else {
         macName.replace('-', '\u2011').replace(' ', '\u00A0')
     }

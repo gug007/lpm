@@ -3,11 +3,13 @@ package cx.lpm.mobile.core.data.terminals
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.closeOtherTerminals
 import cx.lpm.mobile.core.data.client.closeTerminal
+import cx.lpm.mobile.core.data.client.continueInAgent
 import cx.lpm.mobile.core.data.client.forkTerminal
 import cx.lpm.mobile.core.data.client.forkTerminalCopy
 import cx.lpm.mobile.core.data.client.keepTerminal
 import cx.lpm.mobile.core.data.client.moveTerminal
 import cx.lpm.mobile.core.data.client.titleTerminal
+import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.TerminalInfo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -87,6 +89,29 @@ fun TerminalsStore.forkTerminal(term: TerminalInfo, onSpawn: ((TerminalInfo) -> 
 fun TerminalsStore.forkTerminalIntoCopy(term: TerminalInfo) {
     if (!canUseTabMenu || !term.canForkCopy) return
     client?.forkTerminalCopy(term.project, term.id)
+}
+
+/** The Mac continues a tab's conversation in another agent (`continueInAgent`). */
+val TerminalsStore.canContinueInAgent: Boolean
+    get() = client?.hostFeatures?.contains(LpmClient.CONTINUE_IN_AGENT_FEATURE) == true
+
+/** The agents a tab's conversation can continue in, none where it can't move. */
+fun TerminalsStore.continueTargets(term: TerminalInfo): List<HandoffAgent> =
+    if (canContinueInAgent && term.canContinueIn) HandoffAgent.othersThan(term.cli) else emptyList()
+
+/**
+ * Have the Mac save the tab's conversation to session memory and continue it in
+ * [agent], in a new tab beside it, then hand that tab on.
+ */
+fun TerminalsStore.continueInAgent(
+    term: TerminalInfo,
+    agent: HandoffAgent,
+    onSpawn: ((TerminalInfo) -> Unit)? = null
+) {
+    if (!canContinueInAgent || !term.canContinueIn) return
+    spawnTerminal(term.project, "Continue in ${agent.name}", onSpawn) {
+        it.continueInAgent(term.project, term.id, agent.cli)
+    }
 }
 
 /** Have the tab follow its conversation's title again instead of a name it was given. */

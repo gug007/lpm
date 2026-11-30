@@ -31,7 +31,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `xmark.circle.fill` | `cancel` (fill) | 20 dp | search field clear ("Clear text") | |
 | `checkmark` | `check` | 22 dp, 16 dp | picked option in menus (`iconDescription`), "Sent" on an agent's question | "selected" |
 | `bolt` | `bolt` | 28 dp toolbar, 22 dp in rows | actions button, background-run rows | |
-| `play.circle` | `play_circle` | 20 dp | "No Mac nearby? Try the demo" | |
+| `play.circle` | `play_circle` | 20 dp | "No computer nearby? Try the demo" | |
 | `play.circle.fill` | `play_circle` (fill) | 18 dp | demo banner | |
 | `play.rectangle.fill` | `smart_display` (fill) | 24 dp | "Watch how to connect" | |
 | `stop.fill` | `stop` (fill) | 22–26 dp | Stop | |
@@ -63,7 +63,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `exclamationmark.triangle` | `warning` | 44 dp | "Address not usable", fallback issue icon | |
 | `hand.raised.slash` | `do_not_touch` | 44 dp | "Pairing declined" | |
 | `clock.badge.xmark` | `timer_off` | 44 dp | "No answer" | |
-| `checkmark.shield` | `verified_user` | 46 dp sheet, 22 dp row | "Confirm on your Mac", "Open admin console" | |
+| `checkmark.shield` | `verified_user` | 46 dp sheet, 22 dp row | "Confirm on your computer", "Open admin console" | |
 | `checkmark.circle.fill` | `check_circle` (fill) | 56 dp, 24 dp, 22 dp, 16 dp | "Connected to …", lpm update bar ("Updated to lpm …", "lpm is up to date"), update section, Git notice ("Pulled") | |
 | `checkmark.circle` | `check_circle` | 22 dp | "Test addresses", "Mark as finished" | |
 | `bell.badge.fill` | `notifications_unread` (fill) | 18 dp | paired summary Notifications | |
@@ -101,6 +101,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `folder` | `folder` | 22 dp menu and folder browser rows, 56 dp empty state | Move to folder, "No projects", Mac folders | |
 | `folder.badge.minus` | `folder_off` | 22 dp | No folder | |
 | `plus.square.on.square` | `library_add` | 22–24 dp | Duplicate (menu, swipe) | |
+| `arrowshape.turn.up.right` | `forward` | 22 dp | a tab's Continue In | |
 | `pin` / `pin.slash` | `keep` / `keep_off` | 22–24 dp | Pin / Unpin a tab | |
 | `pin.fill` | `keep` (fill) | 13 dp | pinned tab mark | |
 | `bell.fill` | `notifications` (fill) | text size | agent needs you | |

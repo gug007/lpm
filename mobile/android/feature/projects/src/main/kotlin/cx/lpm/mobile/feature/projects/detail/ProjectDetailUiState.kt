@@ -90,6 +90,8 @@ data class ProjectDetailUiState(
     val moveDestinations: List<Project> = emptyList(),
     /** The Mac lets a tab's agent finish before it closes it (`closeWhenDone`). */
     val canCloseWhenDone: Boolean = false,
+    /** The Mac continues a tab's conversation in another agent (`continueInAgent`). */
+    val canContinueInAgent: Boolean = false,
     /** A tab closed here that Undo can still bring back. */
     val pendingClose: PendingTabClose? = null,
     /** The first tip this screen has something to point at, at the top of the list. */
@@ -135,6 +137,7 @@ data class DetailInputs(
     val canUseTabMenu: Boolean = false,
     val canMoveTabs: Boolean = false,
     val canCloseWhenDone: Boolean = false,
+    val canContinueInAgent: Boolean = false,
     val pendingClose: PendingTabClose? = null,
     val now: Long = 0,
     /** The ids of the tips closed on this phone. */
@@ -163,6 +166,7 @@ fun ProjectsState.detail(
             canLaunchAgents = inputs.canLaunchAgents,
             canUseTabMenu = inputs.canUseTabMenu,
             canCloseWhenDone = inputs.canCloseWhenDone,
+            canContinueInAgent = inputs.canContinueInAgent,
             pendingClose = inputs.pendingClose
         )
     val agents = agentRowsByTerminal(projectAgentRows(project, inputs.now, emptyMap()))
@@ -212,6 +216,7 @@ fun ProjectsState.detail(
             emptyList()
         },
         canCloseWhenDone = inputs.canCloseWhenDone,
+        canContinueInAgent = inputs.canContinueInAgent,
         pendingClose = inputs.pendingClose,
         // None until the tabs have loaded, so the actions tip doesn't flash before the tab tip.
         tip = terminals?.let { tabs ->

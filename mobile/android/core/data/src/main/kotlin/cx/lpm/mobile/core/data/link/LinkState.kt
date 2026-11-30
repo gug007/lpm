@@ -56,6 +56,10 @@ data class LinkState(
     /** The certificate fingerprint the Mac presented when its identity changed. */
     val newFingerprint: String? = null,
     val identityCheckOpen: Boolean = false,
+    /** The live link's round trip, from its heartbeat pings. */
+    val latency: LinkLatency = LinkLatency(),
+    /** The terminal said this slow spell is slow; again only after it recovers. */
+    val slowHintShown: Boolean = false,
     val sheetOpen: Boolean = false,
     val tailscaleSettingsOpen: Boolean = false,
     val manageOpen: Boolean = false,
@@ -91,6 +95,9 @@ data class LinkView(
     val statusLine: LinkStatusLine,
     /** "MacBook Pro", or "your Mac" while its name is still an address or pairing. */
     val macLabel: String,
-    /** How the bar names the machine ("your Mac" / "your Linux host"). */
-    val macNoun: String
-)
+    /** What the machine is, bare ("Mac", "PC", "Linux host", or "computer"). */
+    val noun: String
+) {
+    /** How the bar names the machine ("your Mac", "your PC", "your Linux host"). */
+    val macNoun: String get() = "your $noun"
+}

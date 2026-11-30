@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.NavigationRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.settings.R
 
 /**
@@ -38,7 +39,7 @@ fun HelpSection(
     ListSection(
         header = stringResource(R.string.settings_help),
         headerStyle = ListHeaderStyle.Title,
-        footer = viewModel.line(macVersion, demo)
+        footer = viewModel.line(macVersion, demo, LocalMachineNoun.current)
     ) {
         NavigationRow(
             title = stringResource(R.string.settings_send_feedback),

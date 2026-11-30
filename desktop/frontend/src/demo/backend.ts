@@ -6,6 +6,7 @@ import { diskSpaceCommands } from "./commands/diskSpace";
 import { fileCommands } from "./commands/files";
 import { fileSearchCommands } from "./commands/fileSearch";
 import { gitCommands } from "./commands/git";
+import { handoffCommands } from "./commands/handoff";
 import { globalConfigCommands } from "./commands/globalConfig";
 import { historyCommands } from "./commands/history";
 import { portCommands } from "./commands/ports";
@@ -58,6 +59,7 @@ export const HANDLERS: CommandMap = {
   ...talkCommands,
   ...lpmCommandCommands,
   ...notesCommands,
+  ...handoffCommands,
   ...globalConfigCommands,
 };
 

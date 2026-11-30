@@ -34,7 +34,7 @@ struct PairedSummarySheet: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 48))
                             .foregroundStyle(.green)
-                        Text("Connected to \(record?.displayName ?? "your Mac")")
+                        Text("Connected to \(record?.displayName ?? "your \(MachineNoun.unknown)")")
                             .font(.title2.weight(.bold))
                             .multilineTextAlignment(.center)
                     }
@@ -100,7 +100,7 @@ struct PairedSummarySheet: View {
             }
         case .macNotSetUp:
             row(icon: "network", tint: .gray, title: "Away from home",
-                detail: "Works on this Wi-Fi only. Set up Tailscale on the Mac (in lpm, + above your projects → Phone) and on this \(ThisDevice.noun) to use lpm anywhere.") {
+                detail: "Works on this Wi-Fi only. Set up Tailscale on the \(record?.noun ?? MachineNoun.unknown) (in lpm, + above your projects → Phone) and on this \(ThisDevice.noun) to use lpm anywhere.") {
                 NavigationLink {
                     TailnetSettingsView()
                 } label: {

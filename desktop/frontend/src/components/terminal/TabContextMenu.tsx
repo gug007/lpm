@@ -35,6 +35,8 @@ interface TabContextMenuProps {
   accountMenu?: ReactNode;
   // "Continue on", where the tab's session can move to another computer.
   continueMenu?: ReactNode;
+  // "Continue in", the other agents the tab's conversation can move to.
+  agentMenu?: ReactNode;
   // "Move to", the other projects on the tab's computer.
   moveMenu?: ReactNode;
   // Absent when the pane would be left with nothing to show.
@@ -70,6 +72,7 @@ export function TabContextMenu({
   onForkCopy,
   accountMenu,
   continueMenu,
+  agentMenu,
   moveMenu,
   onMoveToNewPane,
   onToggleMiniView,
@@ -132,6 +135,7 @@ export function TabContextMenu({
       )}
       {accountMenu}
       {continueMenu}
+      {agentMenu}
       {moveMenu}
       {canShare && (
         <ContextMenuItem

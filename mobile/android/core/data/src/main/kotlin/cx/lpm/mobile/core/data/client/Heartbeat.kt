@@ -21,7 +21,9 @@ internal class Heartbeat(
     private val clock: Clock,
     private val current: () -> Socket?,
     private val fail: (Throwable?) -> Unit,
-    private val alive: () -> Unit
+    private val alive: () -> Unit,
+    /** A ping came back, in this many milliseconds; not for one slept through. */
+    private val latency: (Int) -> Unit
 ) {
     private var ticker: Job? = null
     private var deadline: Job? = null
@@ -96,11 +98,18 @@ internal class Heartbeat(
             if (s !== current()) return@after
             if (suspended) probe() else fail(null)
         }
-        armedAt = clock.instant()
+        val sentAt = clock.instant()
+        armedAt = sentAt
         ping(s) { error ->
             if (s !== current()) return@ping
+            val suspended = wasSuspendedSinceArming()
             stopWaiting()
-            if (error != null) fail(error) else alive()
+            if (error != null) {
+                fail(error)
+                return@ping
+            }
+            alive()
+            if (!suspended) latency(Duration.between(sentAt, clock.instant()).toMillis().toInt())
         }
     }
 

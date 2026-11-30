@@ -6,7 +6,7 @@
 
     <string name="settings_away">Away from home</string>
     <string name="settings_tailscale">Built-in Tailscale</string>
-    <string name="settings_away_footer">Reach your Mac over cellular or any network, no Tailscale app needed.</string>
+    <string name="settings_away_footer">Reach your %1$s over cellular or any network, no Tailscale app needed.</string>
     <string name="settings_tailscale_off">Off</string>
     <string name="settings_tailscale_connected">Connected</string>
     <string name="settings_tailscale_sign_in">Sign in</string>
@@ -34,7 +34,7 @@
     <string name="notify_finished">Finished</string>
     <string name="notify_error">Error</string>
     <string name="notify_agents_footer">Waiting for you: an agent needs your input or approval. Finished: a run wrapped up. Error: something went wrong.</string>
-    <string name="notify_not_connected">Not connected to your Mac — changes apply the next time this phone connects.</string>
+    <string name="notify_not_connected">Not connected to your %1$s — changes apply the next time this phone connects.</string>
     <string name="notify_automations">Automations</string>
     <string name="notify_started">Started</string>
     <string name="notify_error_or_timeout">Error or timeout</string>
@@ -64,7 +64,7 @@
     <string name="notify_weekly_recap">Weekly recap</string>
     <string name="notify_weekly_recap_footer">Mondays, when your week in lpm is ready</string>
     <string name="notify_ci">CI results</string>
-    <string name="notify_ci_footer">When a commit pushed from your Mac fails CI, or passes again</string>
+    <string name="notify_ci_footer">When a commit pushed from your %1$s fails CI, or passes again</string>
     <plurals name="settings_lock_minutes">
         <item quantity="one">After %1$d minute</item>
         <item quantity="other">After %1$d minutes</item>

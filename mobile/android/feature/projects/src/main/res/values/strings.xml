@@ -6,7 +6,7 @@
     <string name="projects_pinned">Pinned</string>
     <string name="projects_section">Projects</string>
     <string name="projects_section_updated">Projects · Updated %1$s</string>
-    <string name="projects_stale_footer">Projects open read-only until your Mac is back. Start and Stop wait for it, for up to 2 minutes.</string>
+    <string name="projects_stale_footer">Projects open read-only until your %1$s is back. Start and Stop wait for it, for up to 2 minutes.</string>
     <string name="projects_unpaired_footer">Projects open read-only until this %1$s is paired with %2$s again.</string>
     <string name="projects_none">No projects yet</string>
     <string name="projects_none_hint">Add a folder on your Mac, clone a repository, or connect one over SSH.</string>
@@ -31,7 +31,7 @@
         <item quantity="other">%1$d waiting</item>
     </plurals>
     <string name="mac_details">Details</string>
-    <string name="mac_status_hint">Shows how this phone reaches the Mac</string>
+    <string name="mac_status_hint">Shows how this phone reaches the %1$s</string>
     <string name="mac_exit_demo">Exit Demo</string>
     <string name="mac_add">Add a machine…</string>
     <string name="mac_manage">Manage machines…</string>
@@ -60,7 +60,7 @@
         <item quantity="one">%1$d terminal</item>
         <item quantity="other">%1$d terminals</item>
     </plurals>
-    <string name="queued_waiting">%1$s · waiting for the Mac</string>
+    <string name="queued_waiting">%1$s · waiting for the %2$s</string>
     <string name="queued_expired">%1$s wasn\'t sent</string>
     <string name="queued_cancel">Cancel</string>
     <string name="queued_retry">Try again</string>
@@ -302,6 +302,7 @@
     <string name="tab_fork">Fork Session</string>
     <string name="tab_fork_copy">Fork into Copy</string>
     <string name="tab_move_to">Move To</string>
+    <string name="tab_continue_in">Continue In</string>
     <string name="tab_move_to_note">It keeps running in this project\'s folder</string>
     <string name="tab_close_others">Close Other Tabs</string>
     <string name="tab_fork_copy_title">Fork into a Copy</string>

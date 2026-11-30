@@ -12,7 +12,7 @@
     <string name="mac_update_restarting">Restarting lpm…</string>
     <string name="mac_update_updated_to_lpm">Updated to lpm %1$s</string>
     <string name="mac_update_available">%1$s is available</string>
-    <string name="mac_update_runs">This Mac runs %1$s</string>
+    <string name="mac_update_runs">This %1$s runs %2$s</string>
     <string name="mac_update_cancelling">Cancelling…</string>
     <string name="mac_update_checking">Checking…</string>
     <string name="mac_update_downloading">Downloading…</string>
@@ -48,7 +48,7 @@
 
     <!-- Machines the live Mac connects to -->
     <string name="mac_machines_connected_to">Connected to %1$s</string>
-    <string name="mac_machines_this_mac">this Mac</string>
+    <string name="mac_machines_this_mac">this %1$s</string>
     <string name="mac_machines_adding">Adding…</string>
     <string name="mac_machines_failed">%1$s Tap to try again.</string>
     <string name="mac_machines_tap_to_add">Tap to add</string>

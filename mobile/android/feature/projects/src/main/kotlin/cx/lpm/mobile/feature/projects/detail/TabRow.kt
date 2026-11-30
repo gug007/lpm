@@ -55,6 +55,7 @@ class TabMenuExtras(
     val useTitle: (() -> Unit)? = null,
     val fork: (() -> Unit)? = null,
     val forkCopy: (() -> Unit)? = null,
+    val continueIn: (@Composable ColumnScope.() -> Unit)? = null,
     val closeOthers: (() -> Unit)? = null,
     val claudeAccount: (@Composable ColumnScope.() -> Unit)? = null,
     val moveTo: (@Composable ColumnScope.() -> Unit)? = null,
@@ -204,6 +205,7 @@ fun TabRow(
                         icon = painterResource(R.drawable.ic_library_add)
                     )
                 }
+                extras.continueIn?.invoke(this)
                 extras.claudeAccount?.invoke(this)
                 extras.moveTo?.invoke(this)
                 extras.keepOpen?.let {

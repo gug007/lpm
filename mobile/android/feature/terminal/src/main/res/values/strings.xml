@@ -18,6 +18,8 @@
     <string name="terminal_close_tab">Close tab</string>
     <string name="terminal_limit_continue">Continue on %1$s</string>
     <string name="terminal_limit_other_account">Other account</string>
+    <string name="terminal_limit_continue_in">Continue in %1$s</string>
+    <string name="terminal_limit_other_agent">Other agent</string>
     <string name="terminal_limit_dismiss">Dismiss</string>
 
     <string name="terminal_last_answer">Last answer</string>
@@ -120,18 +122,19 @@
     <string name="composer_saved_to_drafts">Saved to your drafts</string>
     <string name="composer_open_drafts">Open Drafts</string>
     <string name="composer_added_after_draft">Added after your draft</string>
+    <string name="composer_slow_link">Slow link, %1$d ms. Typing in the terminal may lag. The message field sends whole lines.</string>
     <string name="composer_undo">Undo</string>
     <string name="composer_last_prompt">Last prompt</string>
     <string name="composer_last_prompt_hint">Puts it back in the message field</string>
     <string name="composer_use_last_prompt">Use Last Prompt</string>
-    <string name="waiting_prompt_waiting">Prompt · waiting for the Mac</string>
+    <string name="waiting_prompt_waiting">Prompt · waiting for the %1$s</string>
     <string name="waiting_prompt_expired">Prompt wasn\'t sent</string>
     <string name="waiting_prompt_cancel">Cancel</string>
     <string name="waiting_prompt_retry">Try again</string>
     <string name="waiting_prompt_edit">Edit</string>
     <string name="waiting_prompt_dot">·</string>
     <string name="waiting_prompt_described">Waiting prompt: %1$s</string>
-    <string name="composer_not_sent">Not sent — lpm isn\'t connected to your Mac right now. Your message is still here.</string>
+    <string name="composer_not_sent">Not sent — lpm isn\'t connected to your %1$s right now. Your message is still here.</string>
 
     <!-- Autocomplete -->
     <string name="mention_changes">CHANGES</string>

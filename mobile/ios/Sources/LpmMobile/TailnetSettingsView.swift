@@ -3,6 +3,7 @@ import SwiftUI
 /// Settings → Built-in Tailscale: puts this phone on the user's tailnet without
 /// the Tailscale app, so it reaches a Mac from cellular or any other network.
 struct TailnetSettingsView: View {
+    @Environment(AppModel.self) private var model
     @State private var tailscale = BuiltInTailscale.shared
     @State private var page: WebPage?
     @State private var busy = false
@@ -24,7 +25,7 @@ struct TailnetSettingsView: View {
                     set: { tailscale.setEnabled($0); failure = nil }
                 ))
             } footer: {
-                Text("Reach your Mac from cellular or any Wi-Fi without installing the Tailscale app. Sign in with the same Tailscale account you use on your Mac.")
+                Text("Reach your \(model.link.noun) from cellular or any Wi-Fi without installing the Tailscale app. Sign in with the same Tailscale account you use on your \(model.link.noun).")
             }
 
             if tailscale.enabled {
@@ -32,9 +33,9 @@ struct TailnetSettingsView: View {
             }
 
             Section {
-                step(1, "In lpm on your Mac, click + above your projects, then Phone, and set up Built-in Tailscale.")
+                step(1, "In lpm on your \(model.link.noun), click + above your projects, then Phone, and set up Built-in Tailscale.")
                 step(2, "Turn it on here and sign in with the same Tailscale account.")
-                step(3, "Open lpm once on your home Wi-Fi so the app learns your Mac's tailnet address — or pair again.")
+                step(3, "Open lpm once on your home Wi-Fi so the app learns your \(model.link.noun)'s tailnet address — or pair again.")
             } header: {
                 Text("How it works")
             } footer: {
@@ -58,7 +59,7 @@ struct TailnetSettingsView: View {
         .confirmationDialog("Sign out of Tailscale?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive) { Task { await signOut() } }
         } message: {
-            Text("This phone leaves your tailnet. Your Macs stay reachable here on the same Wi-Fi.")
+            Text("This phone leaves your tailnet. Your computers stay reachable here on the same Wi-Fi.")
         }
     }
 

@@ -50,7 +50,8 @@ struct IssueContent: View {
     // opened through another Mac, which "your Mac" would read as.
     private var copy: IssueCopy {
         let named = style == .card || issue == .removedOnMac
-        return issue.copy(mac: named ? model.link.macLabel : model.link.macNoun, canOpenLpm: model.canOpenLpm)
+        return issue.copy(mac: named ? model.link.macLabel : model.link.macNoun, noun: model.link.noun,
+                          canOpenLpm: model.canOpenLpm)
     }
 
     /// The bar leaves Details to the line under the Mac's name, which opens them.
@@ -71,7 +72,7 @@ struct IssueContent: View {
             return "Wake signal sent. lpm reconnects as soon as it's up."
         }
         if model.link.tailscaleWorking { return "Turning on Built-in Tailscale… Sign in once with your Tailscale account." }
-        if copy.actions.contains(.openLpm) && model.link.openingLpm { return "Starting lpm on the Mac…" }
+        if copy.actions.contains(.openLpm) && model.link.openingLpm { return "Starting lpm on the \(model.link.noun)…" }
         return copy.message
     }
 
@@ -101,8 +102,8 @@ struct IssueContent: View {
                     Text(failure).font(.footnote).foregroundStyle(.red)
                 }
                 if model.link.waitingCount > 0 && !model.link.pairing {
-                    Text(model.link.waitingCount == 1 ? "1 action waiting for the Mac"
-                                                      : "\(model.link.waitingCount) actions waiting for the Mac")
+                    Text(model.link.waitingCount == 1 ? "1 action waiting for the \(model.link.noun)"
+                                                      : "\(model.link.waitingCount) actions waiting for the \(model.link.noun)")
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(.orange)
                 }
@@ -164,7 +165,7 @@ struct TerminalConnectionBanner: View {
 
     var body: some View {
         let issue = model.link.issue ?? .connecting(nil)
-        let copy = issue.copy(mac: model.link.macLabel, canOpenLpm: model.canOpenLpm)
+        let copy = issue.copy(mac: model.link.macLabel, noun: model.link.noun, canOpenLpm: model.canOpenLpm)
         let action = copy.actions.first { $0 != .details }
         HStack(spacing: 8) {
             if issue.isConnecting {

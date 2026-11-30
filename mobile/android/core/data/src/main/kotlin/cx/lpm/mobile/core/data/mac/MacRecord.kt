@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.mac
 
+import cx.lpm.mobile.core.model.MachineNoun
 import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import java.time.Instant
@@ -43,6 +44,9 @@ data class MacRecord(
     val isLinuxHost: Boolean get() = platform == "linux"
 
     val isMac: Boolean get() = platform.isNullOrEmpty() || platform == "macos"
+
+    /** "Mac", "PC" or "Linux host", for copy that names what it is. */
+    val noun: String get() = MachineNoun.of(platform)
 
     /** The user's custom name if set, otherwise the learned name (maybe an address). */
     val displayName: String get() = trimmedCustomName ?: name

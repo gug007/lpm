@@ -11,6 +11,7 @@ import { HomeFaq } from "@/components/home/home-faq";
 import { HowItWorks } from "@/components/home/how-it-works";
 import { PairedDevices } from "@/components/home/paired-devices";
 import { Personas } from "@/components/home/personas";
+import { NEEDS_YOU_CLIP } from "@/components/home/phone-clip";
 import { getReleaseSummary } from "@/lib/release-verification";
 import { jsonLdString, youtubeLessonJsonLd } from "@/lib/structured-data";
 
@@ -38,7 +39,11 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
-      <DemoSection posterPriority blurb="It all runs in your browser." />
+      <DemoSection
+        posterPriority
+        blurb="It all runs in your browser."
+        clip={NEEDS_YOU_CLIP}
+      />
       <Personas />
       <BeforeAfter />
       <CtaBand />

@@ -8,25 +8,25 @@ tags: [pairing]
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Connect to your Mac"
+    visible: "Connect to your computer"
     timeout: 15000
 - runFlow:
     file: subflows/open-pair-link.yaml
     env:
       LINK: "lpm://pair?p=8765&c=AB12-CD34&h=10.0.0.2&f=ab"
 - extendedWaitUntil:
-    visible: "Pair with this Mac?"
+    visible: "Pair with this computer?"
     timeout: 10000
 - assertVisible: "Pair for this Wi-Fi"
 - takeScreenshot: 1-wifi-only
 - tapOn: "Cancel"
-- assertNotVisible: "Pair with this Mac?"
+- assertNotVisible: "Pair with this computer?"
 - runFlow:
     file: subflows/open-pair-link.yaml
     env:
       LINK: "lpm://pair?p=8765&c=AB12-CD34&h=100.64.0.2&f=ab"
 - extendedWaitUntil:
-    visible: "Pair with this Mac?"
+    visible: "Pair with this computer?"
     timeout: 10000
 - assertNotVisible: "Pair for this Wi-Fi"
 - takeScreenshot: 2-anywhere
@@ -38,11 +38,11 @@ tags: [pairing]
     env:
       LINK: "lpm://pair?p=8765&c=AB12-CD34&h=10.0.0.2&f=ab"
 - extendedWaitUntil:
-    visible: "Pair with this Mac?"
+    visible: "Pair with this computer?"
     timeout: 10000
 - takeScreenshot: 3-from-demo
 - tapOn: "Cancel"
-- assertVisible: "Connect to your Mac"
+- assertVisible: "Connect to your computer"
 # Opened while the app isn't running.
 - stopApp
 - runFlow:
@@ -50,7 +50,7 @@ tags: [pairing]
     env:
       LINK: "lpm://pair?p=8765&c=AB12-CD34&h=100.64.0.2&f=ab"
 - extendedWaitUntil:
-    visible: "Pair with this Mac?"
+    visible: "Pair with this computer?"
     timeout: 15000
 - tapOn: "Cancel"
-- assertVisible: "Connect to your Mac"
+- assertVisible: "Connect to your computer"

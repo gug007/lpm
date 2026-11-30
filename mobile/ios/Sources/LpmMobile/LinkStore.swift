@@ -71,6 +71,10 @@ final class LinkStore {
     /// The certificate fingerprint the Mac presented when its identity changed.
     var newFingerprint: String?
     var identityCheckOpen = false
+    /// The live link's round trip, from its heartbeat pings.
+    private(set) var latency = LinkLatency()
+    /// The terminal said this slow spell is slow; again only after it recovers.
+    var slowHintShown = false
     var sheetOpen = false
     var tailscaleSettingsOpen = false
     var manageOpen = false
@@ -103,12 +107,20 @@ final class LinkStore {
         return false
     }
 
+    /// What copy calls the active machine, bare: "Mac", "PC" or "Linux host",
+    /// or "computer" while pairing one whose kind isn't known yet.
+    var noun: String {
+        guard let model, !pairing, !model.addingMac, let rec = model.activeRecord else { return MachineNoun.unknown }
+        return rec.noun
+    }
+
     /// How a sentence names the machine: its name, or "your Mac" while the name
     /// is still an address — and never another machine's name while pairing.
     var macLabel: String {
-        guard let model, !pairing, !model.addingMac, let rec = model.activeRecord else { return "your Mac" }
-        if !rec.isAddressName { return rec.displayName }
-        return rec.isLinuxHost ? "your Linux host" : "your Mac"
+        guard let model, !pairing, !model.addingMac, let rec = model.activeRecord, !rec.isAddressName else {
+            return macNoun
+        }
+        return rec.displayName
     }
 
     var facts: LinkFacts? {
@@ -178,9 +190,7 @@ final class LinkStore {
     var quietReconnect: Bool { issue?.isConnecting == true && !slowConnect }
 
     /// How the bar names the machine: the title right above it shows its name.
-    var macNoun: String {
-        !pairing && model?.activeRecord?.isLinuxHost == true ? "your Linux host" : "your Mac"
-    }
+    var macNoun: String { "your \(noun)" }
 
     /// How the phone expects to reach the Mac from the network it's on: its home
     /// address on the Mac's own network, otherwise one that works from anywhere.
@@ -196,7 +206,13 @@ final class LinkStore {
         LinkStatusLine.make(ready: isReady, demo: model?.demoMode ?? false,
                             kind: host.map(AddressKind.of), issue: issue,
                             slow: slowConnect, route: expectedRoute,
-                            found: model?.recoveryStatus != nil, via: pairing ? nil : viaName)
+                            found: model?.recoveryStatus != nil, via: pairing ? nil : viaName,
+                            latency: latency, noun: noun)
+    }
+
+    func noteLatency(_ ms: Int) {
+        latency.add(ms)
+        if !latency.isSlow { slowHintShown = false }
     }
 
     var identityCode: String? { newFingerprint.map(IdentityCode.of(fingerprint:)) }
@@ -241,7 +257,11 @@ final class LinkStore {
         case .idle:
             cancelSlow()
         }
-        if state != .ready { connectedSince = nil }
+        if state != .ready {
+            connectedSince = nil
+            latency = LinkLatency()
+            slowHintShown = false
+        }
     }
 
     /// Built-in Tailscale coming back after a suspend is part of a normal open,

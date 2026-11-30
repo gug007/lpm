@@ -121,9 +121,12 @@ export function lessonPoster(lesson: YouTubeLessonId) {
   const step = LESSON_STEPS.find((s) => s.lesson === lesson);
   if (!step) return undefined;
   const kind = step === LESSON_STEPS[0] ? "Three-minute tour" : "Lesson";
+  const length = formatLength(step.seconds);
   return {
     src: step.thumbnail,
-    label: `${kind} · ${formatLength(step.seconds)}`,
+    label: `${kind} · ${length}`,
     title: step.title,
+    kind,
+    length,
   };
 }

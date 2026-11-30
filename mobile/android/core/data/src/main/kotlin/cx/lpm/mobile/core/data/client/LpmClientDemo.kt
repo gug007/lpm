@@ -41,6 +41,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.LOCATE_PATH_FEATURE)
                 add(LpmClient.TAB_MENU_FEATURE)
                 add(LpmClient.MOVE_TAB_FEATURE)
+                add(LpmClient.CONTINUE_IN_AGENT_FEATURE)
                 add(LpmClient.CLOSE_WHEN_DONE_FEATURE)
                 add(LpmClient.TAB_ACCOUNT_FEATURE)
                 add(LpmClient.WEEKLY_RECAP_FEATURE)

@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.data.link
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.link.NetworkMonitor.Medium
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
+import cx.lpm.mobile.core.model.MachineNoun
 
 // What the connection UI reads, derived from the link, the session, the network and
 // Built-in Tailscale — recomputed by [LinkStore.views] whenever any of them changes.
@@ -21,24 +22,30 @@ fun LinkStore.view(): LinkView {
         quietReconnect = issue?.isConnecting == true && !state.value.slowConnect,
         statusLine = statusLine(issue),
         macLabel = macLabel(),
-        macNoun = macNoun()
+        noun = noun()
     )
 }
 
 fun LinkStore.issue(): ConnectionIssue? = facts()?.let(ConnectionIssue::derive)
 
+/**
+ * What copy calls the active machine, bare: "Mac", "PC" or "Linux host", or
+ * "computer" while pairing one whose kind isn't known yet.
+ */
+fun LinkStore.noun(): String {
+    val s = session.state.value
+    val record = s.activeRecord
+    if (state.value.pairing || s.addingMac || record == null) return MachineNoun.UNKNOWN
+    return record.noun
+}
+
 /** How a sentence names the machine — never another one's name while pairing. */
 fun LinkStore.macLabel(): String {
     val s = session.state.value
-    val record = s.activeRecord
-    if (state.value.pairing || s.addingMac || record == null) return "your Mac"
-    if (!record.isAddressName) return record.displayName
-    return if (record.isLinuxHost) "your Linux host" else "your Mac"
-}
-
-fun LinkStore.macNoun(): String {
-    val linux = !state.value.pairing && session.state.value.activeRecord?.isLinuxHost == true
-    return if (linux) "your Linux host" else "your Mac"
+    val named = s.activeRecord?.takeIf {
+        !state.value.pairing && !s.addingMac && !it.isAddressName
+    }
+    return named?.displayName ?: "your ${noun()}"
 }
 
 fun LinkStore.facts(): LinkFacts? {
@@ -119,6 +126,8 @@ fun LinkStore.statusLine(issue: ConnectionIssue? = issue()): LinkStatusLine {
         slow = link.slowConnect,
         route = expectedRoute(),
         found = s.recoveryStatus != null,
-        via = if (link.pairing) null else viaName()
+        via = if (link.pairing) null else viaName(),
+        latency = link.latency,
+        noun = noun()
     )
 }

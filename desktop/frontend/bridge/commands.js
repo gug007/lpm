@@ -61,6 +61,9 @@ export function AgentSessionTitle(projectName, provider, sessionId) {
 export function AgentLastAnswer(projectName, provider, sessionId) {
   return invoke("agent_last_answer", { projectName, provider, sessionId });
 }
+export function WriteHandoffMemory(project, provider, sessionId, toAgent, title, session, reason) {
+  return invoke("write_handoff_memory", { project, provider, sessionId, toAgent, title, session, reason });
+}
 export function ClaudeSessionState(projectName, sessionId) {
   return invoke("claude_session_state", { projectName, sessionId });
 }

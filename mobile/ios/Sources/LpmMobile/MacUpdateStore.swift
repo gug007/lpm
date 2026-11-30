@@ -114,7 +114,7 @@ final class MacUpdateStore {
         case .idle:
             guard let state, state.inProgress else { return }
             if caughtUp && (state == .installing || state == .restarting) {
-                error = "The update didn't finish on \(model?.link.macLabel ?? "your Mac"). Try again."
+                error = "The update didn't finish on \(model?.link.macLabel ?? "your \(MachineNoun.unknown)"). Try again."
             }
             settle()
         }

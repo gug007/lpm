@@ -11,7 +11,7 @@ Post a vertical lesson to YouTube Shorts and TikTok at the same time.
 
 - scope: both platforms unless the user names one. A platform whose ledger already lists the slug is skipped unless the user asked for a repost.
 - run `node scripts/prepare.js <slug> <scratchpad-dir> [--full-lesson <youtu.be link>]` first. It copies the MP4 (named after the title, because Studio pre-fills the title from the file name) and `cover.jpg` into the scratchpad, shrinks a master over 10,000,000 bytes to a two-pass H.264 copy (the master stays in the lesson folder), and prints the title, the TikTok caption and the YouTube description. It warns about a wrong size, a clip over 3 minutes (not a Short), a title the file name could not carry (retype it), an over-long caption, more than 5 hashtags, an `@`, and a slug already in either ledger. `--full-lesson` is the long YouTube lesson on the same topic (Studio → Content → Videos); leave it out when there is none.
-- shared text: the caption is the first paragraph of `post.txt`, then **at most 5 hashtags** (TikTok's cap; a 6th and later lose their `#`; when `post.txt` has more, keep the topic tags and `#lpm`). Brand stays lowercase `lpm`. No `@`. No next-video teaser. YouTube gets the same caption and hashtags plus the lpm line and link that prepare.js adds. TikTok's caption ends with "lpm is free at lpm.cx." (prepare.js adds it unless the caption already says lpm.cx): a search for bare "lpm" shows LPM Restaurants first, a search for "lpm.cx" shows us. Type it as part of the caption, on the same line.
+- shared text: the caption is the first paragraph of `post.txt`, then **at most 5 hashtags** (TikTok's cap; a 6th and later lose their `#`; when `post.txt` has more, keep the topic tags and `#lpm`). Brand stays lowercase `lpm`. No `@`. No next-video teaser. YouTube gets the same caption and hashtags plus the lpm line, the lpm.cx link and the GitHub repo line that prepare.js adds (TikTok gets no repo link: caption links are not clickable there). TikTok's caption ends with "lpm is free at lpm.cx." (prepare.js adds it unless the caption already says lpm.cx): a search for bare "lpm" shows LPM Restaurants first, a search for "lpm.cx" shows us. Type it as part of the caption, on the same line.
 
 ## Running both at once
 
@@ -31,7 +31,7 @@ The two tracks use different tools that do not share state: YouTube goes through
 - Next ×3 → Public (zoom: the button now reads Publish) → Publish → the "Video published" dialog shows the link.
 - never press Escape in the upload dialog: it closes it. The upload is already a private draft: Content → Shorts → "Edit draft" on the row (a coordinate click; the dialog takes ~4 s to appear, and a click on the description before then hits the row behind it and opens that video's edit page).
 - "We had trouble saving your video, retrying" once left the tab unresponsive to the extension even though the publish went through. Check from a new tab's Shorts list instead of waiting on the old one.
-- verify: the Shorts row shows Public; `studio.youtube.com/video/<id>/edit` shows the description, the cover as the thumbnail, and the tags (Show more). Links in the description stay plain text until the channel's one-time phone verification, which only the user can do; say so once.
+- verify: the Shorts row shows Public; `studio.youtube.com/video/<id>/edit` shows the description, the cover as the thumbnail, and the tags (Show more).
 
 ## TikTok (iPhone Mirroring)
 

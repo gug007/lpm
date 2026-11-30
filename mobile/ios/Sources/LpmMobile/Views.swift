@@ -410,10 +410,7 @@ struct ProjectsView: View {
     }
 
     /// How the phone reaches the live Mac, in the words after "Connected ·".
-    private var liveMacDetail: String? {
-        let words = model.link.statusLine.text.components(separatedBy: " · ")
-        return words.count > 1 ? words.last : nil
-    }
+    private var liveMacDetail: String? { model.link.statusLine.detail }
 
     /// The list on screen is the one saved from the last connection, not live.
     private var isStale: Bool { model.link.listAsOf != nil && !model.link.isReady }
@@ -470,7 +467,7 @@ struct ProjectsView: View {
                     if model.needsRepair || model.link.identityRejected {
                         Text("Projects open read-only until this \(ThisDevice.noun) is paired with \(model.link.macLabel) again.")
                     } else {
-                        Text("Projects open read-only until your Mac is back. Start and Stop wait for it, for up to 2 minutes.")
+                        Text("Projects open read-only until your \(model.link.noun) is back. Start and Stop wait for it, for up to 2 minutes.")
                     }
                 }
             }
@@ -1026,7 +1023,7 @@ struct QueuedActionLine: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: action.expired ? "exclamationmark.circle" : "clock")
-            Text(action.expired ? "\(action.verb) wasn't sent" : "\(action.verb) · waiting for the Mac")
+            Text(action.expired ? "\(action.verb) wasn't sent" : "\(action.verb) · waiting for the \(model.link.noun)")
             Text("·")
             Button(action.expired ? "Try again" : "Cancel") {
                 if action.expired { model.link.retryQueued(action.id) } else { model.link.cancelQueued(action.id) }

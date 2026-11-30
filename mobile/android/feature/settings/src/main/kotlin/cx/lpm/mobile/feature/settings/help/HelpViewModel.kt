@@ -24,16 +24,19 @@ class HelpViewModel @Inject constructor(sessions: MacSessions, private val devic
         )
 
     /** "lpm Link 1.74 · Mac runs lpm 0.7.62", or "· Demo Mode". */
-    fun line(macVersion: String?, demo: Boolean): String = buildList {
+    fun line(macVersion: String?, demo: Boolean, noun: String = "Mac"): String = buildList {
         add("lpm Link ${device.appVersion.ifEmpty { "?" }}")
         if (demo) {
             add("Demo Mode")
         } else if (!macVersion.isNullOrEmpty()) {
-            add("Mac runs lpm $macVersion")
+            add("$noun runs lpm $macVersion")
         }
     }.joinToString(" · ")
 
     /** What a report carries about where it came from, and nothing about who. */
-    fun footer(macVersion: String?, demo: Boolean): String =
-        "\n\n---\n${line(macVersion, demo)} · ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
+    fun footer(macVersion: String?, demo: Boolean, noun: String = "Mac"): String = "\n\n---\n${line(
+        macVersion,
+        demo,
+        noun
+    )} · ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
 }

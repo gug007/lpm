@@ -2,12 +2,13 @@ import SwiftUI
 
 /// Above the composer when a Claude tab stopped at a usage limit, as the
 /// desktop's bar: which account ran out, when it resets, and the account the
-/// conversation can carry on with, moved only on a tap. A hold or one model's
-/// limit offers no account.
+/// conversation can carry on with, moved only on a tap. With no account to
+/// offer, another agent can continue it.
 struct TerminalLimitStopBar: View {
     @Environment(AppModel.self) private var model
     let term: TerminalInfo
     let stop: LimitStop
+    var onSpawned: ((TerminalInfo) -> Void)? = nil
 
     private var tone: Color { ActionTint(stop.kind == "model" ? "amber" : "red")?.accent ?? .red }
     private var offer: LimitStop.Offer? {
@@ -46,25 +47,19 @@ struct TerminalLimitStopBar: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Dismiss")
             }
+            if offer == nil {
+                agentChoices(model.continueTargets(term))
+            }
             if let offer {
-                Button { model.switchTerminalAccount(term, to: offer.account, label: offer.label) } label: {
-                    Text("Continue on \(offer.label)")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 10))
-                        .foregroundStyle(.black)
+                primaryChoice("Continue on \(offer.label)") {
+                    model.switchTerminalAccount(term, to: offer.account, label: offer.label)
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("limit-stop-continue")
                 if let accounts = model.claudeAccounts, accounts.hasAdded {
                     Menu {
                         TabClaudeAccountChoices(term: term, working: false, accounts: accounts)
                     } label: {
-                        Text("Other account")
-                            .font(.footnote)
-                            .foregroundStyle(.white.opacity(0.7))
-                            .frame(maxWidth: .infinity)
+                        otherLabel("Other account")
                     }
                 }
             }
@@ -77,5 +72,44 @@ struct TerminalLimitStopBar: View {
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("terminal-limit-stop")
+    }
+
+    @ViewBuilder
+    private func agentChoices(_ agents: [HandoffAgent]) -> some View {
+        if let first = agents.first {
+            primaryChoice("Continue in \(first.name)") {
+                model.continueInAgent(term, agent: first, onSpawn: onSpawned)
+            }
+            .accessibilityIdentifier("limit-stop-continue-agent")
+            let others = agents.dropFirst()
+            if !others.isEmpty {
+                Menu {
+                    ForEach(Array(others), id: \.cli) { agent in
+                        Button("Continue in \(agent.name)") { model.continueInAgent(term, agent: agent, onSpawn: onSpawned) }
+                    }
+                } label: {
+                    otherLabel("Other agent")
+                }
+            }
+        }
+    }
+
+    private func primaryChoice(_ text: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(text)
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .background(.white, in: RoundedRectangle(cornerRadius: 10))
+                .foregroundStyle(.black)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func otherLabel(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(.white.opacity(0.7))
+            .frame(maxWidth: .infinity)
     }
 }

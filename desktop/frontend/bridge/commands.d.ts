@@ -17,6 +17,7 @@ export function ClearLimitReminder(limit: string, window: "fiveHour" | "weekly")
 export function ClaudeLimitsAccount(...args: any[]): Promise<any>;
 export function AgentSessionTitle(projectName: string, provider: "claude" | "codex", sessionId: string): Promise<string | null>;
 export function AgentLastAnswer(projectName: string, provider: "claude" | "codex", sessionId: string): Promise<string | null>;
+export function WriteHandoffMemory(project: string, provider: "claude" | "codex", sessionId: string, toAgent: string, title: string | null, session: string | null, reason: string | null): Promise<{ name: string; path: string }>;
 export function ClaudeSessionState(projectName: string, sessionId: string): Promise<{ model: string; effort: string; at: number | null } | null>;
 export function AgentRecentAnswers(projectName: string, provider: "claude" | "codex", sessionId: string, limit: number): Promise<{ text: string; at: number | null }[]>;
 export function ListAgentSessions(projectName: string, limit: number, search: string): Promise<{ sessions: unknown[]; hasMore: boolean }>;

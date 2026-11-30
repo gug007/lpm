@@ -74,7 +74,7 @@ struct PairingView: View {
                     Button {
                         model.enterDemo()
                     } label: {
-                        Label("No Mac nearby? Try the demo", systemImage: "play.circle")
+                        Label("No computer nearby? Try the demo", systemImage: "play.circle")
                             .font(.subheadline)
                     }
                     .frame(maxWidth: .infinity)
@@ -122,9 +122,9 @@ struct PairingView: View {
             }
             Button("Not now", role: .cancel) { heldScan = nil }
         } message: {
-            Text("Tailscale isn't set up on this Mac yet, so lpm Link can reach it only on its Wi-Fi. To use it from anywhere, set up Tailscale in lpm (+ above your projects → Phone) and scan a new code — or add it later.")
+            Text("Tailscale isn't set up on this computer yet, so lpm Link can reach it only on its Wi-Fi. To use it from anywhere, set up Tailscale in lpm (+ above your projects → Phone) and scan a new code — or add it later.")
         }
-        .alert("Pair with this Mac?",
+        .alert("Pair with this computer?",
                isPresented: Binding(get: { linkToConfirm != nil }, set: { if !$0 { linkToConfirm = nil } }),
                presenting: linkToConfirm) { link in
             Button(wifiOnly(link) ? "Pair for this Wi-Fi" : "Pair") { pairFromLink(link) }
@@ -132,7 +132,7 @@ struct PairingView: View {
         } message: { link in
             Text(linkMessage(link))
         }
-        .alert("Couldn't reach \(unreachableMac?.displayName ?? "this Mac")",
+        .alert("Couldn't reach \(unreachableMac?.displayName ?? "this computer")",
                isPresented: Binding(get: { unreachableMac != nil }, set: { if !$0 { unreachableMac = nil } }),
                presenting: unreachableMac) { mac in
             Button("Try Again") { selectNearby(mac) }
@@ -178,23 +178,24 @@ struct PairingView: View {
 
     private var title: String {
         if let repairTarget { return "Pair “\(repairTarget.displayName)” again" }
-        return onCancel == nil ? "Connect to your Mac" : "Add a machine"
+        return onCancel == nil ? "Connect to your computer" : "Add a machine"
     }
 
     private var subtitle: String {
+        let noun = repairTarget?.noun ?? MachineNoun.unknown
         switch model.link.repairReason {
         case .notRecognized?:
-            return "It no longer recognizes this \(ThisDevice.noun). Approve it on the Mac — its name and addresses stay as they are."
+            return "It no longer recognizes this \(ThisDevice.noun). Approve it on the \(noun) — its name and addresses stay as they are."
         case .removed?:
-            return "This \(ThisDevice.noun) was removed on it. Pair on that Mac itself: approve it there, or use its QR code or pairing code."
+            return "This \(ThisDevice.noun) was removed on it. Pair on that \(noun) itself: approve it there, or use its QR code or pairing code."
         case .identity?:
-            return "Pairing again confirms it's your Mac. Approve it on the Mac — its name and addresses stay as they are."
+            return "Pairing again confirms it's your \(noun). Approve it on the \(noun) — its name and addresses stay as they are."
         case .chosen?:
-            return "Approve this \(ThisDevice.noun) on the Mac again. Its name and addresses stay as they are."
+            return "Approve this \(ThisDevice.noun) on the \(noun) again. Its name and addresses stay as they are."
         case nil:
             return showsWaysToPair
-                ? "Open lpm on your Mac. Pick it below, then approve on the Mac."
-                : "lpm reaches your Mac from anywhere over Tailscale. Set it up first, or pair for this Wi-Fi only."
+                ? "Open lpm on your computer. Pick it below, then approve it there."
+                : "lpm reaches your computer from anywhere over Tailscale. Set it up first, or pair for this Wi-Fi only."
         }
     }
 
@@ -274,7 +275,7 @@ struct PairingView: View {
     }
 
     private func linkMessage(_ payload: PairPayload) -> String {
-        let ask = "lpm Link will pair with the Mac at \(payload.host). Pair only with a code from your own Mac."
+        let ask = "lpm Link will pair with the computer at \(payload.host). Pair only with a code from your own computer."
         return wifiOnly(payload)
             ? ask + " Tailscale isn't set up on it yet, so it works on this Wi-Fi only."
             : ask

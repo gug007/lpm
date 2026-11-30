@@ -17,19 +17,12 @@ import {
   webPageJsonLd,
   youtubeLessonJsonLd,
 } from "@/lib/structured-data";
-import Composer from "./_components/composer";
-import Control from "./_components/control";
 import Cta from "./_components/cta";
 import Faq from "./_components/faq";
-import Features from "./_components/features";
 import Hero from "./_components/hero";
-import Lesson from "./_components/lesson";
-import MoreOnPhone from "./_components/more-on-phone";
 import Notifications from "./_components/notifications";
-import Problem from "./_components/problem";
-import ReviewShip from "./_components/review-ship";
+import OnYourPhone from "./_components/on-your-phone";
 import Security from "./_components/security";
-import VsRemoteControl from "./_components/vs-remote-control";
 
 const TITLE = "lpm Link: Claude Code on Your Mac From iPhone & Android";
 const DESCRIPTION =
@@ -115,16 +108,9 @@ export default function MobilePage() {
       />
       <Hero />
       <PairedDevices companionLink={false} flush />
-      <Problem />
-      <VsRemoteControl />
-      <Features />
-      <Composer />
-      <ReviewShip />
-      <Control />
-      <MoreOnPhone />
-      <Notifications />
-      <Lesson />
       <Security />
+      <OnYourPhone />
+      <Notifications />
       <Faq />
       <RelatedPages
         links={[

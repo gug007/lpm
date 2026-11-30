@@ -108,6 +108,7 @@ internal fun terminalDict(t: DemoWorld.Terminal): Dict {
         put("cli", t.cli)
         put("canFork", agent)
         put("canForkCopy", agent && !t.remote)
+        put("canContinueIn", (t.cli == "claude" || t.cli == "codex") && !t.remote)
         put("canTitle", agent && t.label != DemoWorld.CONVERSATION_TITLE)
         put("closesWhenDone", t.closesWhenDone)
         put("canSwitchAccount", agent && !t.remote)

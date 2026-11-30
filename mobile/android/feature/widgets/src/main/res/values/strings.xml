@@ -2,10 +2,10 @@
 <resources>
     <string name="widget_agents_title">Agents</string>
     <string name="widget_agents_description">Your agents\' tabs: who needs you, who\'s working, and for how long.</string>
-    <string name="widget_agents_pair_title">Pair your Mac</string>
+    <string name="widget_agents_pair_title">Pair your computer</string>
     <string name="widget_agents_pair_body_short">Your agents show up here.</string>
-    <string name="widget_agents_pair_body">Scan the code in lpm on your Mac to follow your agents from here.</string>
-    <string name="widget_agents_pair_action">Pair Mac</string>
+    <string name="widget_agents_pair_body">Scan the code in lpm on your computer to follow your agents from here.</string>
+    <string name="widget_agents_pair_action">Pair</string>
     <string name="widget_agents_quiet_title">All quiet</string>
     <string name="widget_agents_quiet_body_short">Nothing running on %1$s</string>
     <string name="widget_agents_quiet_body">Agents you start show up here, with who needs you and for how long.</string>

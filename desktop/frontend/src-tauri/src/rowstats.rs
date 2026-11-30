@@ -70,7 +70,7 @@ fn branch_base(cwd: &str, default_branch: &str) -> Option<String> {
 
 // Untracked files count too: to a person they are changed files. A folder
 // git hasn't seen counts once, as `git status` lists it.
-fn changed_files(cwd: &str, base: Option<&str>) -> i64 {
+pub(crate) fn changed_files(cwd: &str, base: Option<&str>) -> i64 {
     let status = git_out(cwd, &["--no-optional-locks", "status", "--porcelain=v1"])
         .unwrap_or_default();
     let Some(base) = base else {
@@ -88,7 +88,7 @@ fn changed_files(cwd: &str, base: Option<&str>) -> i64 {
 
 /// " 3 files changed, 10 insertions(+), 2 deletions(-)" → (10, 2). Either
 /// count is missing from git's line when it's zero.
-fn parse_shortstat(out: &str) -> (i64, i64) {
+pub(crate) fn parse_shortstat(out: &str) -> (i64, i64) {
     let (mut insertions, mut deletions) = (0, 0);
     for part in out.split(',') {
         let part = part.trim();

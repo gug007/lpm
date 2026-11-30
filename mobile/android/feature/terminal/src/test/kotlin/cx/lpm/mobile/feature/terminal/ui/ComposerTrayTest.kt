@@ -68,6 +68,7 @@ class ComposerTrayTest {
                         onDismissRewriteError = { events += "dismiss-rewrite" },
                         onDismissUploadError = { events += "dismiss-upload" },
                         onDismissRestore = { events += "dismiss-restore" },
+                        onDismissSlowLink = { events += "dismiss-slow" },
                         onOpenDrafts = { events += "drafts" },
                         onRestore = { events += "restore:${it.text}" }
                     )
@@ -137,6 +138,27 @@ class ComposerTrayTest {
         val failed = ComposerState(transformError = "The rewrite timed out. Try again.")
         notices(ComposerUiState(composer = failed))
         compose.onNodeWithText("The rewrite timed out. Try again.").assertExists()
+    }
+
+    @Test
+    fun `a slow link says so once, and either way out marks it said`() {
+        notices(ComposerUiState(slowLinkMs = 640))
+        compose.onNodeWithText(
+            "Slow link, 640 ms. Typing in the terminal may lag. The message field sends whole lines."
+        ).performClick()
+        assertEquals(listOf("dismiss-slow"), events)
+    }
+
+    @Test
+    fun `a slow link waits behind another notice`() {
+        notices(
+            ComposerUiState(
+                issueError = "There's no issue #9 in this repository.",
+                slowLinkMs = 640
+            )
+        )
+        compose.onNodeWithText("Slow link", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("There's no issue #9 in this repository.").assertExists()
     }
 
     @Test

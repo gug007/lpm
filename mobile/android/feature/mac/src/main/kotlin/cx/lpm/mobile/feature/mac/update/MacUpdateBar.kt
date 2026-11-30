@@ -47,6 +47,7 @@ import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.BusyAgentPlace
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.mac.R
 import cx.lpm.mobile.feature.mac.data.MacUpdateLookup
 import cx.lpm.mobile.feature.mac.data.MacUpdatePhase
@@ -199,7 +200,9 @@ private fun DetailText(text: String, maxLines: Int) {
 @Composable
 private fun barSubtitle(state: MacUpdateUiState): String {
     val update = state.update
-    val runs = update.version?.let { stringResource(R.string.mac_update_runs, it) }.orEmpty()
+    val runs = update.version?.let {
+        stringResource(R.string.mac_update_runs, LocalMachineNoun.current, it)
+    }.orEmpty()
     if (update.lookup != null) return runs
     if (update.cancelling) return stringResource(R.string.mac_update_cancelling)
     return when (update.phase) {

@@ -1,8 +1,9 @@
 package cx.lpm.mobile.core.demo
 
 /**
- * Demo handlers for the tab menu's fork / fork into copy / conversation title / close
- * others, answered as the Mac answers them: an ack, then the tabs again.
+ * Demo handlers for the tab menu's fork / fork into copy / continue in another agent /
+ * conversation title / close others, answered as the Mac answers them: an ack, then the
+ * tabs again.
  */
 internal fun DemoServer.registerTabMenuHandlers() {
     register("forkTerminal") { o ->
@@ -34,6 +35,25 @@ internal fun DemoServer.registerTabMenuHandlers() {
             world.terminals.getOrPut(copyName) { mutableListOf() }.add(fork(source, copyName))
             push(mapOf("t" to "projects-changed"))
         }
+    }
+    // The conversation saved to session memory, then carried on by another agent in a
+    // new tab beside it.
+    register("continueInAgent") { o ->
+        val project = o.string("project") ?: return@register
+        val id = o.string("id") ?: return@register
+        val agent = o.string("agent") ?: return@register
+        push(mapOf("t" to "continueInAgent", "ok" to true))
+        val source = world.terminals[project]?.firstOrNull { it.id == id } ?: return@register
+        if ((source.cli != "claude" && source.cli != "codex") ||
+            agent == source.cli
+        ) {
+            return@register
+        }
+        val launch = mapOf("agent" to agent, "prompt" to handoffPrompt(project, source.cli, agent))
+        val tab =
+            demoAgentTerminal(launch, nextTerminalId(project).second, project) ?: return@register
+        world.terminals.getOrPut(project) { mutableListOf() }.add(tab)
+        push(world.terminalsPayload(project))
     }
     // The tab goes to the other project as it is, still running.
     register("moveTerminal") { o ->
@@ -163,6 +183,15 @@ internal fun DemoServer.demoCloseFinished(project: String) {
             push(world.terminalsPayload(project))
         }
     }
+}
+
+/** The first message the Mac starts the new agent with. */
+private fun handoffPrompt(project: String, from: String, to: String): String {
+    val session = "$project-handover"
+    val skill = if (to == "claude") "/lpm-memory" else "\$lpm-memory"
+    val name = if (from == "claude") "Claude Code" else "Codex"
+    return "$skill $session This work was handed over from $name and saved to " +
+        "~/.lpm/memory/$project/$session.md. Read it, then continue from its Current state and newest timeline entry."
 }
 
 private fun DemoServer.forkableTerminal(project: String, id: String): DemoWorld.Terminal? =

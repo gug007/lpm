@@ -273,7 +273,7 @@ private fun liveMacHeader(state: ProjectsUiState): (@Composable () -> Unit)? {
     if (state.title.shownCount <= 1) return null
     val detail = state.listAge?.let {
         stringResource(ProjectsR.string.projects_updated, it.clockStamp(Instant.now()))
-    } ?: state.title.status.text.split(" · ").takeIf { it.size > 1 }?.last()
+    } ?: state.title.status.detail
     val linuxHost = state.macs.firstOrNull { it.active }?.linuxHost == true
     return { ComputerHeaderLabel(linuxHost = linuxHost, name = state.title.name, detail = detail) }
 }

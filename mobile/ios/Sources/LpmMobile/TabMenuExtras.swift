@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The tab menu items a Mac offers when it takes them (`tabMenu`), each only for
-/// a tab the desktop's own menu offers it for: the conversation title, and a fork
-/// here or in a copy of the project.
+/// a tab the desktop's own menu offers it for: the conversation title, a fork
+/// here or in a copy of the project, and (`continueInAgent`) another agent to
+/// continue the conversation in.
 struct TabMenuExtras: View {
     @Environment(AppModel.self) private var model
     let term: TerminalInfo
@@ -25,6 +26,16 @@ struct TabMenuExtras: View {
                 Button { forkingIntoCopy = term } label: {
                     Label("Fork into Copy", systemImage: "plus.square.on.square")
                 }
+            }
+        }
+        let targets = model.continueTargets(term)
+        if !targets.isEmpty {
+            Menu {
+                ForEach(targets, id: \.cli) { agent in
+                    Button(agent.name) { model.continueInAgent(term, agent: agent, onSpawn: onSpawned) }
+                }
+            } label: {
+                Label("Continue In", systemImage: "arrowshape.turn.up.right")
             }
         }
     }

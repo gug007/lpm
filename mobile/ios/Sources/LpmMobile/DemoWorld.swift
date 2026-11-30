@@ -798,6 +798,7 @@ extension DemoWorld {
             "cols": t.cols, "rows": t.rows, "remote": t.remote,
             "pinned": t.pinned, "emoji": t.emoji, "cli": t.cli,
             "canFork": agent, "canForkCopy": agent && !t.remote,
+            "canContinueIn": (t.cli == "claude" || t.cli == "codex") && !t.remote,
             "canTitle": agent && t.label != Self.conversationTitle,
             "closesWhenDone": t.closesWhenDone,
             "canSwitchAccount": agent && !t.remote,

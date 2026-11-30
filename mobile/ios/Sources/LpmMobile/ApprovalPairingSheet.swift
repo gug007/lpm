@@ -17,7 +17,7 @@ struct ApprovalPairingSheet: View {
 
     /// The name kept on one line: wrapped text would break it at a hyphen.
     private var macLabel: String {
-        guard !macName.isEmpty else { return "your Mac" }
+        guard !macName.isEmpty else { return "your computer" }
         return macName.replacingOccurrences(of: "-", with: "\u{2011}")
             .replacingOccurrences(of: " ", with: "\u{00A0}")
     }
@@ -30,18 +30,18 @@ struct ApprovalPairingSheet: View {
             case .denied(let reason, let message):
                 switch reason {
                 case "busy":
-                    failure(icon: "hourglass", title: "Mac is busy",
+                    failure(icon: "hourglass", title: "Computer is busy",
                             message: "\(macLabel) is busy with another pairing request. Try again in a moment.")
                 case LpmClient.badAddressReason:
                     failure(icon: "exclamationmark.triangle", title: "Address not usable",
-                            message: "This \(ThisDevice.noun) can't connect to the address found for \(macLabel). Enter the pairing details from your Mac instead.")
+                            message: "This \(ThisDevice.noun) can't connect to the address found for \(macLabel). Enter the pairing details from your computer instead.")
                 default:
                     failure(icon: "hand.raised.slash", title: "Pairing declined",
-                            message: message ?? "Pairing was declined on the Mac.")
+                            message: message ?? "Pairing was declined on the computer.")
                 }
             case .timedOut:
                 failure(icon: "clock.badge.xmark", title: "No answer",
-                        message: "No answer from \(macLabel). Make sure lpm is open on your Mac.")
+                        message: "No answer from \(macLabel). Make sure lpm is open on your computer.")
             case .requesting, .none:
                 requesting
             }
@@ -73,7 +73,7 @@ struct ApprovalPairingSheet: View {
                 .foregroundStyle(.blue)
 
             VStack(spacing: 6) {
-                Text("Confirm on your Mac")
+                Text("Confirm on your computer")
                     .font(.title3.weight(.bold))
                 Text("Approve this \(ThisDevice.noun) in the lpm window on \(macLabel), and check the code matches.")
                     .font(.callout)

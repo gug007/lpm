@@ -38,6 +38,7 @@ import cx.lpm.mobile.core.designsystem.component.SecondaryButton
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 
 /**
  * Shown when the active Mac presents a different security identity than the one
@@ -108,7 +109,7 @@ internal fun IdentityCheckContent(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    stringResource(R.string.identity_message),
+                    stringResource(R.string.identity_message, LocalMachineNoun.current),
                     style = LpmTheme.typography.callout,
                     color = colors.secondaryLabel,
                     textAlign = TextAlign.Center

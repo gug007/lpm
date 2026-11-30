@@ -20,7 +20,7 @@
     </plurals>
 
     <string name="share_empty_title">Connect lpm Link first</string>
-    <string name="share_empty_message">Open lpm Link and connect it to your Mac, then share again.</string>
+    <string name="share_empty_message">Open lpm Link and connect it to your computer, then share again.</string>
 
     <string name="share_sending">Sending to %1$s…</string>
     <string name="share_your_mac">your Mac</string>

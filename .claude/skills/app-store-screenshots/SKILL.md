@@ -93,7 +93,7 @@ are nearly square and its camera is a circle top-right, which `compose` draws ba
 - New sample data: `ShotSeed.swift` (screenshot only) or the Demo Mode seed itself.
 
 **Traps**
-- Store copy never mentions Tailscale (the user's call), and the first "Connect to your Mac"
+- Store copy never mentions Tailscale (the user's call), and the first "Connect to your computer"
   screen promotes it, so it isn't in the set.
 - Xcode 27 has no Simulator.app (it's Device Hub, `com.apple.dt.Devices`); only opening the
   iPhone Duo needs its window. Other sessions may run their own simulators: `cleanup` only touches

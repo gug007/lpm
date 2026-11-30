@@ -855,4 +855,9 @@
 {"at": 101200, "frame": {"t": "runAfterCancel", "project": "storefront", "action": "lint"}}
 {"at": 101200, "frame": {"t": "runAfterCancel", "project": "storefront", "action": "nope"}}
 {"at": 101500, "frame": {"t": "runAfterList"}}
-{"at": 102000}
+{"at": 102400, "frame": {"t": "newTerminal", "project": "storefront", "agent": "claude", "model": "", "effort": "", "prompt": ""}}
+{"at": 102500, "frame": {"t": "continueInAgent", "project": "storefront", "id": "demo-storefront-3", "agent": "codex"}}
+{"at": 102600, "frame": {"t": "continueInAgent", "project": "storefront", "id": "demo-storefront-3", "agent": "claude"}}
+{"at": 102600, "frame": {"t": "continueInAgent", "project": "storefront", "id": "demo-storefront-2", "agent": "codex"}}
+{"at": 102600, "frame": {"t": "continueInAgent", "project": "storefront", "id": "nope", "agent": "codex"}}
+{"at": 103000}

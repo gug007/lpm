@@ -91,13 +91,6 @@ fun runAge(at: Long, now: Long): String {
 /** An agent lpm knows, and whether it reads a skill. */
 data class AgentReach(val label: String, val reads: Boolean)
 
-private val KNOWN_AGENTS = listOf(
-    "claude" to "Claude Code",
-    "codex" to "Codex",
-    "gemini" to "Gemini",
-    "opencode" to "OpenCode"
-)
-
 /**
  * Where an [OtherSkill] shows: a [folder], with the list's skills in no folder
  * ([root]), or with neither the Other skills group. Its file doesn't change for any.
@@ -115,7 +108,7 @@ data class OtherSkill(
     val atRoot: Boolean = false
 ) {
     val reach: List<AgentReach>
-        get() = KNOWN_AGENTS.map { (cli, label) -> AgentReach(label, cli in agents) }
+        get() = HandoffAgent.ALL.map { AgentReach(it.name, it.cli in agents) }
 
     val spot: OtherSpot get() = OtherSpot(folder, folder == null && atRoot)
 

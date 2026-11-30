@@ -53,7 +53,7 @@ struct NotificationSettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Waiting for you: an agent needs your input or approval. Finished: a run wrapped up. Error: something went wrong.")
                     if !isConnected {
-                        Text("Not connected to your Mac — changes apply the next time this phone connects.")
+                        Text("Not connected to your \(model.link.noun) — changes apply the next time this phone connects.")
                     }
                 }
             }
@@ -86,7 +86,7 @@ struct NotificationSettingsView: View {
             Section {
                 Toggle("CI results", isOn: $model.notifyCi)
             } footer: {
-                Text("When a commit pushed from your Mac fails CI, or passes again")
+                Text("When a commit pushed from your \(model.link.noun) fails CI, or passes again")
             }
             .dimmed(unless: model.notifyEnabled)
 

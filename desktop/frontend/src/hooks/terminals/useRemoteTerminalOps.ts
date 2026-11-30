@@ -31,5 +31,6 @@ export function useRemoteTerminalOps(projectName: string, terminalRef: RefObject
     else if (op === "copyAnswer") view?.copyLastAnswer(id);
     else if (op === "account" && account) view?.remoteSwitchClaudeAccount(id, account);
     else if (op === "move" && label) void view?.moveTerminalOut(id, label);
+    else if (op === "continueIn" && label) view?.remoteContinueInAgent(id, label);
   }, [pending, projectName, clear]);
 }

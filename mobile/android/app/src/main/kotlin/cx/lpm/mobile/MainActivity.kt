@@ -28,12 +28,16 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.designsystem.component.ConfirmRisky
 import cx.lpm.mobile.core.designsystem.component.LocalConfirmRisky
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.MachineNoun
 import cx.lpm.mobile.core.push.PushNotifier
 import cx.lpm.mobile.core.push.PushStartup
 import cx.lpm.mobile.core.tailnet.BuiltInTailscale
+import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.pairing.PairPayload
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -99,7 +103,13 @@ class MainActivity : FragmentActivity() {
             LpmTheme(darkTheme = dark) {
                 Box {
                     if (ready) {
-                        CompositionLocalProvider(LocalConfirmRisky provides confirmRisky) {
+                        val noun by remember(session) {
+                            session.link.views.map { it.noun }.distinctUntilChanged()
+                        }.collectAsStateWithLifecycle(MachineNoun.UNKNOWN)
+                        CompositionLocalProvider(
+                            LocalConfirmRisky provides confirmRisky,
+                            LocalMachineNoun provides noun
+                        ) {
                             LpmApp(session, tailscale.state, opens, projectOpens)
                         }
                         ReviewAskPresenter(session.preferences, device.appVersion)

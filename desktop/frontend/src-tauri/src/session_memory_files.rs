@@ -43,15 +43,15 @@ pub struct MemoryState {
     pub sessions: Vec<MemorySession>,
 }
 
-/// The project must exist and be local: an SSH project's agents run on the other
-/// host, where this Mac's ~/.lpm/memory means nothing. The root itself is no
-/// longer used for storage, so a rootless project is fine.
-fn ensure_local_project(project: &str) -> Result<(), String> {
-    let (_, is_remote) = crate::config::project_root(project)?;
+/// The project's folder. The project must exist and be local: an SSH project's
+/// agents run on the other host, where this Mac's ~/.lpm/memory means nothing.
+/// The root itself is no longer used for storage, so a rootless project is fine.
+pub(crate) fn ensure_local_project(project: &str) -> Result<String, String> {
+    let (root, is_remote) = crate::config::project_root(project)?;
     if is_remote {
         return Err("Session memory isn't available for SSH projects.".into());
     }
-    Ok(())
+    Ok(root)
 }
 
 #[tauri::command(async)]
@@ -133,7 +133,7 @@ fn title_of(content: &str, name: &str) -> String {
 
 /// `^[a-z0-9][a-z0-9-]{0,63}$` — the slug becomes a filename, so nothing that
 /// could traverse, hide, or collide case-insensitively is allowed through.
-fn is_valid_name(name: &str) -> bool {
+pub(crate) fn is_valid_name(name: &str) -> bool {
     let bytes = name.as_bytes();
     if bytes.is_empty() || bytes.len() > MAX_NAME_LEN {
         return false;
@@ -183,7 +183,7 @@ pub fn write_memory_session(
     )
 }
 
-fn write_session_at(
+pub(crate) fn write_session_at(
     dir: &Path,
     name: &str,
     content: &str,

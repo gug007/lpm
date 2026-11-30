@@ -98,11 +98,11 @@ data class MacKeepAwake(
     }
 
     /** Why it isn't held right now although a mode is on. */
-    fun powerNote(macName: String): String? {
+    fun powerNote(macName: String, noun: String = "Mac"): String? {
         if (mode == Mode.Off) return null
         return when (power) {
             Power.Battery ->
-                "On battery, so $macName can sleep. Turn on “On battery too” on the Mac to keep it awake."
+                "On battery, so $macName can sleep. Turn on “On battery too” on the $noun to keep it awake."
 
             Power.Low -> "Battery at $floor% or less, so $macName can sleep."
 

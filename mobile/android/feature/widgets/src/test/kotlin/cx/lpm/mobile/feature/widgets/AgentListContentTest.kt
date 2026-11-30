@@ -82,10 +82,10 @@ class AgentListContentTest {
         setContext(context)
         provideComposable { AgentListContent(emptyList(), now) }
 
-        onNode(hasText("Pair your Mac")).assertExists()
-        onNode(hasText("Scan the code in lpm on your Mac to follow your agents from here."))
+        onNode(hasText("Pair your computer")).assertExists()
+        onNode(hasText("Scan the code in lpm on your computer to follow your agents from here."))
             .assertExists()
-        onNode(hasText("Pair Mac")).assertExists()
+        onNode(hasTextEqualTo("Pair")).assertExists()
     }
 
     @Test

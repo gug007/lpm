@@ -156,7 +156,7 @@ class ProjectsViewModel @Inject constructor(
         val dragging = link.slowConnect && view.issue?.isConnecting == true
         return ProjectsUiState(
             title = MacTitleState(
-                name = s.activeRecord?.displayName ?: "Mac",
+                name = s.activeRecord?.displayName ?: "Computer",
                 status = view.statusLine,
                 detail = when {
                     waiting > 0 && !ready -> MacTitleDetail.Waiting(waiting)

@@ -30,6 +30,7 @@ const LPM_LINE =
   "lpm starts, stops, duplicates and switches between local dev projects on a Mac, with a built-in terminal for AI coding agents such as Claude Code and Codex.";
 // A bare "lpm" search lands on LPM Restaurants; "lpm.cx" lands on us.
 const SITE_MENTION = "lpm is free at lpm.cx.";
+const REPO_LINE = "Free and open source on GitHub: https://github.com/gug007/lpm";
 
 const lesson = JSON.parse(fs.readFileSync(path.join(dir, "lesson.json"), "utf8"));
 const mp4 = path.join(dir, `${slug}.mp4`);
@@ -84,7 +85,7 @@ const tiktokCaption = /lpm\.cx/i.test(caption)
   ? caption
   : `${caption}${/[.!?…]$/.test(caption) ? "" : "."} ${SITE_MENTION}`;
 const tiktokText = `${tiktokCaption}\n\n${hashtags.join(" ")}`;
-const youtubeText = [caption, `${LPM_LINE}\nhttps://lpm.cx`, fullLesson && `Full lesson: ${fullLesson}`, hashtags.join(" ")]
+const youtubeText = [caption, `${LPM_LINE}\nhttps://lpm.cx\n${REPO_LINE}`, fullLesson && `Full lesson: ${fullLesson}`, hashtags.join(" ")]
   .filter(Boolean)
   .join("\n\n");
 

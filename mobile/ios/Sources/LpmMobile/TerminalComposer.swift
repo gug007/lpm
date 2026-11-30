@@ -348,6 +348,7 @@ struct TerminalComposer: View {
             .modifier(ComposerNotices(toast: $toast, transformError: $store.transformError,
                                       uploadError: $store.uploadError, onOpenDrafts: { openHistory(.drafts) },
                                       onRestore: { store.restoreText($0.text, tabId: $0.tab) }))
+            .modifier(SlowLinkToast(toast: $toast))
     }
 
     @ViewBuilder private func dupSheet(_ seed: DupSeed) -> some View {
@@ -888,7 +889,7 @@ struct TerminalComposer: View {
         } else if model.promptCanWait(termId) {
             store.queue(body)
         } else {
-            toast = ComposerToast(text: Self.notSentWarning)
+            toast = ComposerToast(text: notSentWarning)
             return
         }
         Haptics.tap()
@@ -903,7 +904,7 @@ struct TerminalComposer: View {
     private func sendRaw(_ text: String) {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         guard sendNow(text) else {
-            toast = ComposerToast(text: Self.notSentWarning)
+            toast = ComposerToast(text: notSentWarning)
             return
         }
         store.noteSent(text, label: label)
@@ -917,7 +918,9 @@ struct TerminalComposer: View {
         return model.submit(termId, text)
     }
 
-    private static let notSentWarning = "Not sent — lpm isn't connected to your Mac right now. Your message is still here."
+    private var notSentWarning: String {
+        "Not sent — lpm isn't connected to your \(model.link.noun) right now. Your message is still here."
+    }
 
     private func pick(_ cmd: SlashCommand) {
         if cmd.isLpm { return pickLpmCommand(cmd) }

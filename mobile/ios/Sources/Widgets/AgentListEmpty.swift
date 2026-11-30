@@ -10,10 +10,10 @@ struct AgentListEmpty: View {
     var body: some View {
         if macs.isEmpty {
             WidgetEmptyState(
-                symbol: "desktopcomputer", tone: .action, title: "Pair your Mac",
+                symbol: "desktopcomputer", tone: .action, title: "Pair your computer",
                 message: small ? "Your agents show up here."
-                    : "Scan the code in lpm on your Mac to follow your agents from here.",
-                hint: "Pair Mac", small: small
+                    : "Scan the code in lpm on your computer to follow your agents from here.",
+                hint: "Pair", small: small
             ) {
                 header(nil)
             }

@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.data.client
 
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.Wire
+import java.time.Duration
 import java.time.Instant
 
 /** The socket's events, hopped to the main thread and ignored once it's replaced. */
@@ -11,6 +12,10 @@ internal class SocketEvents(private val client: LpmClient) : SocketListener {
         if (socket !== client.socket || frame == null) return@post
         client.pendingHandshakeFrame = null
         client.transmit(frame, requeueOnFailure = false)
+        if (client.handshake.isAuth(client.credential)) {
+            client.authSentAt =
+                client.env.clock.instant()
+        }
     }
 
     // Parsed on the transport's thread, dispatched in arrival order on main.
@@ -68,6 +73,10 @@ internal fun LpmClient.dispatch(frame: Inbound) {
 
         is Inbound.Ready -> {
             hostFeatures = frame.features
+            authSentAt?.let { sent ->
+                authSentAt = null
+                onLatency?.invoke(Duration.between(sent, env.clock.instant()).toMillis().toInt())
+            }
             set(LpmClient.State.Ready)
             onConnected()
             // A new connection starts out counted as on screen.

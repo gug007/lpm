@@ -21,9 +21,12 @@ import { TourVideoDialog } from "./tour-video-dialog";
 
 // The homepage keeps the demo frame in the first viewport, so this row reserves
 // its height: platform detection only runs after hydration and must not shove
-// the frame down mid-load.
-const SHELL =
-  "flex w-full flex-col items-center gap-4 min-h-[208px] sm:min-h-[91px]";
+// the frame down mid-load. On a phone that's the taller of the server's
+// download layout (153px) and the send-link one, which the store button
+// stretches to 185px.
+const SHELL = "flex w-full flex-col items-center gap-4 sm:min-h-[91px]";
+const PHONE_MIN_H = "min-h-[153px]";
+const PHONE_MIN_H_WITH_STORE = "min-h-[185px]";
 
 const SECONDARY =
   "items-center justify-center gap-2 rounded-full border border-gray-300 px-6 py-[13px] text-[15px] font-medium text-gray-700 transition-colors duration-200 hover:border-gray-400 hover:text-gray-900 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:text-white";
@@ -76,11 +79,12 @@ export function HeroCta({
   const platform = usePlatform();
   const { release } = useRelease();
   const onMobile = isMobilePlatform(platform);
-  const trust = <HeroTrustLine os={null} />;
+  const shell = `${SHELL} ${appStoreSource ? PHONE_MIN_H_WITH_STORE : PHONE_MIN_H}`;
+  const trust = <HeroTrustLine os={null} compactOnPhone />;
 
   if (onMobile) {
     return (
-      <div className={SHELL}>
+      <div className={shell}>
         <SendLinkCta />
         {appStoreSource && <PhoneStoreButton source={appStoreSource} variant="outline" />}
         {trust}
@@ -90,7 +94,7 @@ export function HeroCta({
 
   if (platform === "linux-arm") {
     return (
-      <div className={SHELL}>
+      <div className={shell}>
         <NoDownloadCard />
         {trust}
       </div>
@@ -100,7 +104,7 @@ export function HeroCta({
   const primary = primaryDownload(platform);
 
   return (
-    <div className={SHELL}>
+    <div className={shell}>
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
         <DownloadSplitButton
           primary={primary}
@@ -111,7 +115,7 @@ export function HeroCta({
         />
         {secondary ?? <TourLink />}
       </div>
-      <HeroTrustLine os={primary.os} withPlatforms />
+      <HeroTrustLine os={primary.os} withPlatforms compactOnPhone />
     </div>
   );
 }

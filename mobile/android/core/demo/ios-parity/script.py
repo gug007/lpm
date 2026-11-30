@@ -810,7 +810,14 @@ at(101000, 'runAfterList')
 at(101200, 'runAfterCancel', project='storefront', action='lint')
 at(101200, 'runAfterCancel', project='storefront', action='nope')
 at(101500, 'runAfterList')
-steps.append({'at': 102000})
+# Continue in another agent: a new Claude tab handed to Codex, then refused for the tab's
+# own agent, for a Gemini tab and for a tab that isn't there
+at(102400, 'newTerminal', project='storefront', agent='claude', model='', effort='', prompt='')
+at(102500, 'continueInAgent', project='storefront', id='demo-storefront-3', agent='codex')
+at(102600, 'continueInAgent', project='storefront', id='demo-storefront-3', agent='claude')
+at(102600, 'continueInAgent', project='storefront', id='demo-storefront-2', agent='codex')
+at(102600, 'continueInAgent', project='storefront', id='nope', agent='codex')
+steps.append({'at': 103000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:
     print(json.dumps(s))

@@ -19,6 +19,7 @@ data class TerminalInfo(
     // What the desktop's tab menu offers for this tab; false from an older server.
     val canFork: Boolean = false,
     val canForkCopy: Boolean = false,
+    val canContinueIn: Boolean = false,
     val canTitle: Boolean = false,
     // Waits for its agent to finish, then closes by itself.
     val closesWhenDone: Boolean = false,
@@ -49,6 +50,7 @@ data class TerminalInfo(
             cli = o.string("cli").orEmpty(),
             canFork = o.bool("canFork") ?: false,
             canForkCopy = o.bool("canForkCopy") ?: false,
+            canContinueIn = o.bool("canContinueIn") ?: false,
             canTitle = o.bool("canTitle") ?: false,
             closesWhenDone = o.bool("closesWhenDone") ?: false,
             canSwitchAccount = o.bool("canSwitchAccount") ?: false,

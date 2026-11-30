@@ -100,6 +100,10 @@ struct ConnectionSheet: View {
                 }
             }
             .padding(.vertical, 4)
+        } footer: {
+            if model.link.isReady && model.link.latency.isSlow {
+                Text(SlowLink.hint)
+            }
         }
     }
 
@@ -134,7 +138,7 @@ struct ConnectionSheet: View {
             if let via {
                 Text("Not on this \(ThisDevice.noun), so it opens through \(via.displayName) at these addresses.")
             } else if !hasAway {
-                Text("Only its home network address is saved, so it works on that Wi-Fi only. Set up Tailscale on the Mac in lpm (+ above your projects → Phone); lpm Link adds its new address the next time it connects.")
+                Text("Only its home network address is saved, so it works on that Wi-Fi only. Set up Tailscale on the \(record.noun) in lpm (+ above your projects → Phone); lpm Link adds its new address the next time it connects.")
             } else {
                 Text("A home network address not answering is normal while you're away.")
             }
@@ -155,7 +159,7 @@ struct ConnectionSheet: View {
         } header: {
             Text("This \(ThisDevice.noun)")
         } footer: {
-            Text("Reaches your Mac from cellular or any Wi-Fi, no Tailscale app needed.")
+            Text("Reaches your \(model.link.noun) from cellular or any Wi-Fi, no Tailscale app needed.")
         }
     }
 
@@ -224,8 +228,8 @@ struct ConnectionSheet: View {
     }
 
     private var removeTitle: String {
-        guard let record else { return "Remove this Mac?" }
-        return record.isAddressName ? "Remove this Mac?" : "Remove “\(record.displayName)”?"
+        guard let record else { return "Remove this \(MachineNoun.unknown)?" }
+        return record.isAddressName ? "Remove this \(record.noun)?" : "Remove “\(record.displayName)”?"
     }
 
     private var removeMessage: String {

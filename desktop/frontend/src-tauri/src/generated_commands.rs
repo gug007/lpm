@@ -31,6 +31,7 @@ macro_rules! all_command_handlers {
             agent_session_title,
             agent_last_answer,
             agent_recent_answers,
+            write_handoff_memory,
             claude_session_state,
             list_agent_sessions,
             agent_usage_stats,

@@ -6,6 +6,19 @@ struct PendingTabClose: Equatable {
     let index: Int
 }
 
+/// An agent a conversation can continue in, named as the desktop's menu names it.
+struct HandoffAgent: Hashable {
+    let cli: String
+    let name: String
+
+    static let all = [
+        HandoffAgent(cli: "claude", name: "Claude Code"),
+        HandoffAgent(cli: "codex", name: "Codex"),
+        HandoffAgent(cli: "gemini", name: "Gemini"),
+        HandoffAgent(cli: "opencode", name: "OpenCode"),
+    ]
+}
+
 /// The tab menu: closing with undo, or once its agent is done, forking a tab's conversation here or into a
 /// copy of the project, giving a tab back its conversation title, and closing
 /// every other tab — what the desktop's tab menu offers.
@@ -82,6 +95,27 @@ extension AppModel {
     func forkTerminalIntoCopy(_ term: TerminalInfo) {
         guard canUseTabMenu, term.canForkCopy else { return }
         client?.forkTerminalCopy(project: term.project, id: term.id)
+    }
+
+    /// The Mac continues a tab's conversation in another agent (`continueInAgent`).
+    var canContinueInAgent: Bool {
+        client?.hostFeatures.contains(LpmClient.continueInAgentFeature) == true
+    }
+
+    /// The agents a tab's conversation can continue in: every one but its own, in
+    /// the order the desktop's Continue In lists them.
+    func continueTargets(_ term: TerminalInfo) -> [HandoffAgent] {
+        guard canContinueInAgent, term.canContinueIn else { return [] }
+        return HandoffAgent.all.filter { $0.cli != term.cli }
+    }
+
+    /// Have the Mac save the tab's conversation to session memory and continue
+    /// it in `agent`, in a new tab beside it, then open that tab.
+    func continueInAgent(_ term: TerminalInfo, agent: HandoffAgent, onSpawn: ((TerminalInfo) -> Void)? = nil) {
+        guard canContinueInAgent, term.canContinueIn else { return }
+        spawnTerminal(term.project, verb: "Continue in \(agent.name)", onSpawn: onSpawn) {
+            $0.continueInAgent(project: term.project, id: term.id, agent: agent.cli)
+        }
     }
 
     /// Have the tab follow its conversation's title again instead of a name it

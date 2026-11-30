@@ -43,8 +43,8 @@ internal fun PairingSample(modifier: Modifier = Modifier) {
     ) {
         Column(Modifier.padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             LargeTitleHeader(
-                title = "Connect to your Mac",
-                subtitle = "lpm reaches your Mac from anywhere over Tailscale. " +
+                title = "Connect to your computer",
+                subtitle = "lpm reaches your computer from anywhere over Tailscale. " +
                     "Set it up first, or pair for this Wi-Fi only."
             )
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -87,7 +87,7 @@ internal fun PairingSample(modifier: Modifier = Modifier) {
                     Text(text = "Use lpm anywhere", style = LpmTheme.typography.headline)
                     Text(
                         text = "Set up Tailscale first, so pairing also works on cellular. " +
-                            "Without it, lpm only works on your Mac's Wi-Fi.",
+                            "Without it, lpm only works on your computer's Wi-Fi.",
                         style = LpmTheme.typography.subheadline,
                         color = colors.secondaryLabel
                     )
@@ -107,7 +107,7 @@ internal fun PairingSample(modifier: Modifier = Modifier) {
             )
         }
         LinkButton(
-            text = "No Mac nearby? Try the demo",
+            text = "No computer nearby? Try the demo",
             onClick = {},
             icon = painterResource(R.drawable.ic_play_circle),
             modifier = Modifier.align(Alignment.CenterHorizontally)

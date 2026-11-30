@@ -46,9 +46,10 @@ fun TerminalConnectionBanner(
     onAction: (IssueAction) -> Unit,
     modifier: Modifier = Modifier,
     canOpenLpm: Boolean = false,
-    lastSeen: Instant? = null
+    lastSeen: Instant? = null,
+    noun: String = "Mac"
 ) {
-    val copy = issue.issueCopy(macLabel, device, canOpenLpm = canOpenLpm)
+    val copy = issue.issueCopy(macLabel, device, canOpenLpm = canOpenLpm, noun = noun)
     val action = copy.actions.firstOrNull { it != IssueAction.Details }
     val style = LpmTheme.typography.footnote
     Row(
@@ -125,6 +126,7 @@ fun TerminalConnectionBannerRoute(
         macLabel = state.view.macLabel,
         device = state.device,
         canOpenLpm = state.canOpenLpm,
+        noun = state.view.noun,
         lastSeen = lastSeen,
         modifier = modifier,
         onAction = { context.performIssueAction(it, issue, viewModel::perform) }

@@ -34,7 +34,9 @@ enum class MachineVisitContent { Loading, Detail, Unavailable }
 data class MachineVisitUiState(
     val content: MachineVisitContent = MachineVisitContent.Loading,
     /** The visit's own link is up. */
-    val ready: Boolean = false
+    val ready: Boolean = false,
+    /** What the visited machine is ("Mac", "PC", "Linux host"). */
+    val noun: String = "Mac"
 )
 
 /**
@@ -67,7 +69,11 @@ class MachineVisitViewModel @AssistedInject constructor(
             projects.projectsLoaded -> MachineVisitContent.Unavailable
             else -> MachineVisitContent.Loading
         }
-        MachineVisitUiState(content = content, ready = session.isReady)
+        MachineVisitUiState(
+            content = content,
+            ready = session.isReady,
+            noun = session.activeRecord?.noun ?: "Mac"
+        )
     }
 
     /** The visit's link came up: ask again for what the screen's first asks missed. */

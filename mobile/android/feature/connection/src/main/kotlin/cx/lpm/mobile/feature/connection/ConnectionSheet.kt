@@ -16,6 +16,7 @@ import cx.lpm.mobile.core.designsystem.component.AlertTextField
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
+import cx.lpm.mobile.core.model.MachineNoun
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.SheetStack
 import cx.lpm.mobile.core.navigation.rememberSheetNavigator
@@ -159,7 +160,9 @@ private fun ConnectionRoot(
 @Composable
 private fun removeTitle(state: ConnectionSheetUiState): String {
     val record = state.record
-    if (record == null || record.isAddressName) return stringResource(R.string.remove_this_mac)
+    if (record == null || record.isAddressName) {
+        return stringResource(R.string.remove_this_mac, record?.noun ?: MachineNoun.UNKNOWN)
+    }
     return stringResource(R.string.remove_named, record.displayName)
 }
 

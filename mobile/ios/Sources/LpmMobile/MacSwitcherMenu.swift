@@ -31,7 +31,7 @@ struct MacSwitcherMenu: View {
                 }
                 let pending = model.machineImporter.rows(macs: model.macs)
                 if !pending.isEmpty {
-                    Section("Connected to \(model.activeRecord?.displayName ?? "this Mac")") {
+                    Section("Connected to \(model.activeRecord?.displayName ?? "this \(model.link.noun)")") {
                         ForEach(pending) { row in
                             pendingMachine(row)
                         }
@@ -77,12 +77,12 @@ struct MacSwitcherMenu: View {
                 }
             }
         }
-        .confirmsMacSleep($confirmSleep, macName: model.activeRecord?.displayName ?? "the Mac", model: model)
+        .confirmsMacSleep($confirmSleep, macName: model.activeRecord?.displayName ?? "the \(model.link.noun)", model: model)
     }
 
     private var title: String {
         let count = model.shownMachineCount
-        return count > 1 ? "\(count) computers" : model.activeRecord?.displayName ?? "Mac"
+        return count > 1 ? "\(count) computers" : model.activeRecord?.displayName ?? "Computer"
     }
 
     private var machineChoices: some View {

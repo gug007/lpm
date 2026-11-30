@@ -45,16 +45,16 @@ class PairingScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("Connect to your Mac").assertExists()
+        compose.onNodeWithText("Connect to your computer").assertExists()
         compose.onNodeWithText(
-            "lpm reaches your Mac from anywhere over Tailscale. Set it up first, or pair for this Wi-Fi only."
+            "lpm reaches your computer from anywhere over Tailscale. Set it up first, or pair for this Wi-Fi only."
         ).assertExists()
         compose.onNodeWithText("Use lpm anywhere").assertExists()
         compose.onNodeWithText("Scan QR code").assertDoesNotExist()
         compose.onNodeWithText("Set up Built-in Tailscale").performClick()
         compose.onNodeWithText("I use the Tailscale app").performClick()
         compose.onNodeWithText("Pair for this Wi-Fi only").performClick()
-        compose.onNodeWithText("No Mac nearby? Try the demo").performClick()
+        compose.onNodeWithText("No computer nearby? Try the demo").performClick()
         assertEquals("setup app local demo", taps)
     }
 
@@ -74,11 +74,11 @@ class PairingScreenTest {
             }
         }
         compose.onNodeWithText(
-            "Open lpm on your Mac. Pick it below, then approve on the Mac."
+            "Open lpm on your computer. Pick it below, then approve it there."
         ).assertExists()
         compose.onNodeWithText("Pairing for this Wi-Fi only").assertExists()
         compose.onNodeWithText("ON THIS WI-FI").assertExists()
-        compose.onNodeWithText("Looking for Macs running lpm…").assertExists()
+        compose.onNodeWithText("Looking for computers running lpm…").assertExists()
         compose.onNodeWithText("Scan QR code").performClick()
         compose.onNodeWithText("Enter a code").performClick()
         assertEquals("scan code", taps)
@@ -100,7 +100,7 @@ class PairingScreenTest {
             }
         }
         compose.onNodeWithText("Add a machine").assertExists()
-        compose.onNodeWithText("No Mac nearby? Try the demo").assertDoesNotExist()
+        compose.onNodeWithText("No computer nearby? Try the demo").assertDoesNotExist()
         compose.onNodeWithText("card for CodeRejected").assertExists()
     }
 
@@ -157,12 +157,12 @@ class PairingScreenTest {
         compose.onNodeWithText("Enter code instead").performClick()
         assertEquals(1, codeInstead)
         approval = ApprovalPairingState.Denied("busy", null)
-        compose.onNodeWithText("Mac is busy").assertExists()
+        compose.onNodeWithText("Computer is busy").assertExists()
         approval = ApprovalPairingState.Denied("declined", "Not now, thanks.")
         compose.onNodeWithText("Not now, thanks.").assertExists()
         approval = ApprovalPairingState.TimedOut
         compose.onNodeWithText(
-            "No answer from Studio. Make sure lpm is open on your Mac."
+            "No answer from Studio. Make sure lpm is open on your computer."
         ).assertExists()
     }
 

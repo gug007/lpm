@@ -16,11 +16,13 @@ import cx.lpm.mobile.core.data.session.SessionAlerts
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.canCloseWhenDone
+import cx.lpm.mobile.core.data.terminals.canContinueInAgent
 import cx.lpm.mobile.core.data.terminals.canMoveTabs
 import cx.lpm.mobile.core.data.terminals.canUseTabMenu
 import cx.lpm.mobile.core.data.terminals.closeOtherTerminals
 import cx.lpm.mobile.core.data.terminals.closeTerminal
 import cx.lpm.mobile.core.data.terminals.closeTerminalWhenDone
+import cx.lpm.mobile.core.data.terminals.continueInAgent
 import cx.lpm.mobile.core.data.terminals.forkTerminal
 import cx.lpm.mobile.core.data.terminals.forkTerminalIntoCopy
 import cx.lpm.mobile.core.data.terminals.keepTerminalOpen
@@ -30,6 +32,7 @@ import cx.lpm.mobile.core.data.terminals.undoTabClose
 import cx.lpm.mobile.core.data.terminals.useConversationTitle
 import cx.lpm.mobile.core.data.tips.TipsStore
 import cx.lpm.mobile.core.model.AppTip
+import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.busyAgents
@@ -115,6 +118,7 @@ class ProjectDetailViewModel @AssistedInject constructor(
             canUseTabMenu = s.store<TerminalsStore>().canUseTabMenu,
             canMoveTabs = s.store<TerminalsStore>().canMoveTabs,
             canCloseWhenDone = s.store<TerminalsStore>().canCloseWhenDone,
+            canContinueInAgent = s.store<TerminalsStore>().canContinueInAgent,
             pendingClose = t.pendingTabClose,
             now = clock.millis(),
             closedTips = closedTips
@@ -231,6 +235,11 @@ class ProjectDetailViewModel @AssistedInject constructor(
 
     fun forkIntoCopy(term: TerminalInfo) {
         terminals?.forkTerminalIntoCopy(term)
+    }
+
+    /** The other agent opens in a tab of its own, handed to [onSpawn] once it lands. */
+    fun continueIn(term: TerminalInfo, agent: HandoffAgent, onSpawn: (TerminalInfo) -> Unit) {
+        terminals?.continueInAgent(term, agent, onSpawn)
     }
 
     /** How many unpinned tabs Close Other Tabs would close. */

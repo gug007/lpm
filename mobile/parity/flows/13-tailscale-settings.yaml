@@ -12,11 +12,11 @@ tags: [pairing, tailscale]
     visible: "How it works"
     timeout: 5000
 - assertVisible: "Built-in Tailscale"
-- assertVisible: "Reach your Mac from cellular or any Wi-Fi without installing the Tailscale app. Sign in with the same Tailscale account you use on your Mac."
+- assertVisible: "Reach your computer from cellular or any Wi-Fi without installing the Tailscale app. Sign in with the same Tailscale account you use on your computer."
 - assertVisible: "Turn it on here and sign in with the same Tailscale account."
 - waitForAnimationToEnd
 - takeScreenshot: 1-tailscale-off
 - tapOn: "Done"
 - extendedWaitUntil:
-    visible: "Connect to your Mac"
+    visible: "Connect to your computer"
     timeout: 5000
