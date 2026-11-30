@@ -18,7 +18,7 @@ import { useFileViewerFile } from "./useFileViewerFile";
 import { useHostFile } from "./useHostFile";
 import { useFileViewerView } from "./useFileViewerView";
 import type { ImageSteps } from "./useImageSteps";
-import { matchesChord } from "../keys";
+import { arrowStep, matchesChord } from "../keys";
 import { useAppStore } from "../store/app";
 
 const CLOSE_CHORD = { key: "w", meta: true };
@@ -31,9 +31,8 @@ const MONACO_UI = ".monaco-editor, .quick-input-widget, .context-view, .monaco-m
 const TAKES_ARROWS = `input, textarea, select, [contenteditable]:not([contenteditable="false"]), ${MONACO_UI}`;
 
 function plainArrow(e: KeyboardEvent): -1 | 1 | 0 {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return 0;
   if (e.target instanceof Element && e.target.closest(TAKES_ARROWS)) return 0;
-  return e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+  return arrowStep(e);
 }
 
 interface FileViewerProps {

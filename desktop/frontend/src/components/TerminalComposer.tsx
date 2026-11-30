@@ -332,8 +332,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     | { kind: "chip"; text: string; spec: ChipSpec; rect: DOMRect }
     | null
   >(null);
-  // Local path of the image shown full-window in the lightbox, or null when closed.
-  const [lightboxPath, setLightboxPath] = useState<string | null>(null);
+  // The composer's images, in chip order, and the one opened full-window; null when closed.
+  const [lightbox, setLightbox] = useState<{ paths: string[]; start: number } | null>(null);
   // The AI rewrite of this tab's prompt, running or answered (drives the busy
   // UI), or null. Held outside the composer under the tab's lasting key, so one
   // started before the composer was swapped out, or before the whole project
@@ -2175,10 +2175,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // While the lightbox is open the editor keeps focus, so swallow its keys
     // (the field below must not type/send) and close the preview on Escape — the
     // editor's own stopPropagation would otherwise keep Escape from the modal.
-    if (lightboxPath !== null) {
+    if (lightbox !== null) {
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === "Escape") setLightboxPath(null);
+      if (e.key === "Escape") setLightbox(null);
       return;
     }
     // The field is locked while an action transform runs; swallow keys so a
@@ -2441,7 +2441,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       }
       dismissPreview();
       if (isImagePath(path)) {
-        setLightboxPath(path);
+        const all = [...presentImageTokens(e.currentTarget)].map((t) => imagePaths.current.get(t));
+        const paths = [...new Set(all.filter((p): p is string => !!p && isImagePath(p)))];
+        setLightbox({ paths, start: paths.indexOf(path) });
       } else {
         openFileViewer({
           absPath: peerSlug ? prefixRoot(peerSlug, path) : path,
@@ -2733,8 +2735,13 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           onClose={() => setChipCard(null)}
         />
       )}
-      {lightboxPath && (
-        <ImageLightbox path={lightboxPath} onClose={() => setLightboxPath(null)} slug={peerSlug} />
+      {lightbox && (
+        <ImageLightbox
+          paths={lightbox.paths}
+          start={lightbox.start}
+          onClose={() => setLightbox(null)}
+          slug={peerSlug}
+        />
       )}
       {slashOpen && (
         <SlashCommandMenu
