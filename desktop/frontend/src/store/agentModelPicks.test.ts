@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   agentModelEffortAt,
+  agentModelModelAt,
   agentModelPick,
   mergeAgentModelPick,
+  setAgentModelName,
   setAgentModelPick,
+  agentModelName,
   useAgentModelPicks,
 } from "./agentModelPicks";
 
-beforeEach(() => useAgentModelPicks.setState({ byTerminal: {}, effortAt: {} }));
+beforeEach(() => useAgentModelPicks.setState({ byTerminal: {}, effortAt: {}, modelAt: {}, names: {} }));
 
 describe("mergeAgentModelPick", () => {
   it("keeps the half a reading says nothing about", () => {
@@ -39,7 +42,7 @@ describe("mergeAgentModelPick", () => {
 
   it("lets setPick replace outright, which is how a refused pick is put back", () => {
     mergeAgentModelPick("t1", { model: "opus", effort: "high" });
-    useAgentModelPicks.getState().setPick("t1", { model: "", effort: "high" }, 1);
+    useAgentModelPicks.getState().setPick("t1", { model: "", effort: "high" }, { model: 1, effort: 1 });
     expect(agentModelPick("t1")).toEqual({ model: "", effort: "high" });
   });
 
@@ -66,5 +69,32 @@ describe("mergeAgentModelPick", () => {
 
   it("reads as never established for a terminal with no level", () => {
     expect(agentModelEffortAt("never-seen")).toBe(0);
+  });
+
+  it("stamps the model on its own, so a reading about the level can't move it", () => {
+    mergeAgentModelPick("t1", { model: "opus" }, 500);
+    expect(agentModelModelAt("t1")).toBe(500);
+    mergeAgentModelPick("t1", { effort: "high" }, 900);
+    expect(agentModelModelAt("t1")).toBe(500);
+    mergeAgentModelPick("t1", { model: "fable" }, 700);
+    expect(agentModelModelAt("t1")).toBe(700);
+    expect(agentModelEffortAt("t1")).toBe(900);
+    expect(agentModelModelAt("never-seen")).toBe(0);
+  });
+});
+
+describe("agentModelName", () => {
+  it("names the model while the pick is still the model it was reported for", () => {
+    setAgentModelName("t1", "fable", "Fable 5.2");
+    expect(agentModelName("t1", "fable")).toBe("Fable 5.2");
+    expect(agentModelName("t1", "opus")).toBe("");
+    expect(agentModelName("t1", "")).toBe("");
+    expect(agentModelName("t2", "fable")).toBe("");
+  });
+
+  it("keeps a name only with the pick value it belongs to", () => {
+    setAgentModelName("t1", "", "Fable 5.2");
+    setAgentModelName("t1", "fable", "");
+    expect(useAgentModelPicks.getState().names).toEqual({});
   });
 });

@@ -129,12 +129,7 @@ pub fn handle_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         ID_SETTINGS => show_and_emit(app, "menu-open-settings"),
         ID_FEEDBACK => show_and_emit(app, "menu-open-feedback"),
-        ID_STAR => {
-            use tauri_plugin_opener::OpenerExt;
-            let _ = app
-                .opener()
-                .open_url("https://github.com/gug007/lpm", None::<&str>);
-        }
+        ID_STAR => show_and_emit(app, "menu-star-github"),
         ID_SELECT_ALL => {
             let _ = app.emit("menu-select-all", ());
         }

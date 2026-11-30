@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { ClaudeSessionState } from "../../bridge/commands";
-import { claudeModelValue, claudeUltracodeMark } from "../claudeReadback";
+import { EventsOn } from "../../bridge/runtime";
+import { claudeModelName, claudeModelValue, claudeUltracodeMark } from "../claudeReadback";
 import type { AgentSessionRef } from "../agentSession";
 import {
   captureInteractivePaneLog,
@@ -8,23 +9,51 @@ import {
 } from "../components/InteractivePane";
 import {
   agentModelEffortAt,
-  agentModelPick,
+  agentModelModelAt,
   mergeAgentModelPick,
-  setAgentModelPick,
+  setAgentModelName,
 } from "../store/agentModelPicks";
 
-// How often Claude's transcript is consulted for the level the session stands
-// at. Everything the pane can say about the level is an event — a banner at
-// startup, a line when it changes, a chip that fades — so an hour into a session
-// nobody re-levelled through lpm, the pane says nothing at all and this is the
-// only source left. It is also always the older of the two, so it runs on a lazy
-// cadence and only after the pane has printed something new.
+// How often the session's own account of its model and level is consulted: what
+// it said live (its status line, its start) and its transcript. Everything the
+// pane can say is an event — a banner at startup, a line when it changes, a
+// chip that fades — so an hour into a session nobody re-levelled through lpm,
+// or right after lpm restarts, the pane says nothing at all and this is the
+// only source left. It runs on a lazy cadence, only after the pane has printed
+// something new, and at once when the session reports news to this Mac.
 const POLL_MS = 10000;
 
-/** Keep a Claude terminal's model and level current from the session's own
- *  transcript, which records both on every turn. Inert for anything else — a
- *  Codex tab keeps its status line, and a peer or SSH project has no transcript
- *  on this Mac. */
+// The app's word that a session reported its model or level (claude_live_model.rs).
+const LIVE_EVENT = "claude-live-model";
+
+type SessionReading = NonNullable<Awaited<ReturnType<typeof ClaudeSessionState>>>;
+
+/** Fold the session's reading into what lpm knows about the terminal. Each half
+ *  lands only when it is newer than what is already known, so a transcript
+ *  record from before a switch can't undo the switch. */
+export function applySessionReading(terminalId: string, state: SessionReading, ultracodeShown: () => boolean) {
+  const model = claudeModelValue(state.model);
+  // An app from before the model had a stamp of its own sends only the level's.
+  const modelAt = state.modelAt ?? state.at ?? 0;
+  const effortAt = state.at ?? 0;
+  const takeModel = model !== "" && modelAt >= agentModelModelAt(terminalId);
+  const takeEffort = state.effort !== "" && effortAt > agentModelEffortAt(terminalId);
+  if (takeModel) {
+    setAgentModelName(terminalId, model, claudeModelName(state.model));
+    mergeAgentModelPick(terminalId, { model }, modelAt);
+  }
+  if (takeEffort) {
+    // Ultracode is reported as the level it runs at, so a reading of "xhigh" is
+    // not evidence that the session left ultracode — the label on the pane's
+    // composer is.
+    const effort = state.effort === "xhigh" && ultracodeShown() ? "ultracode" : state.effort;
+    mergeAgentModelPick(terminalId, { effort }, effortAt);
+  }
+}
+
+/** Keep a Claude terminal's model and level current from what the session
+ *  reports about itself. Inert for anything else — a Codex tab keeps its status
+ *  line. */
 export function useClaudeSessionLevel({
   terminalId,
   projectName,
@@ -39,34 +68,25 @@ export function useClaudeSessionLevel({
     if (!sessionId) return;
     let cancelled = false;
     let inFlight = false;
+    let again = false;
     let seen = -1;
-    const read = async () => {
+    const read = async (news = false) => {
       const at = interactivePaneOutputAt(terminalId);
-      // The transcript only grows when the agent writes, which the pane prints.
-      if (inFlight || at === seen) return;
+      if (inFlight) {
+        again ||= news;
+        return;
+      }
+      if (!news && at === seen) return;
       inFlight = true;
       try {
         const state = await ClaudeSessionState(projectName, sessionId);
         if (cancelled) return;
         seen = at;
-        if (!state?.effort && !state?.model) return;
-        const model = claudeModelValue(state.model) || agentModelPick(terminalId).model;
-        const when = state.at ?? 0;
-        // A record older than what lpm already knows still names the model,
-        // which nothing else contradicts.
-        if (!state.effort || when <= agentModelEffortAt(terminalId)) {
-          mergeAgentModelPick(terminalId, { model });
-          return;
+        if (state) {
+          applySessionReading(terminalId, state, () =>
+            claudeUltracodeMark(captureInteractivePaneLog(terminalId, 0)),
+          );
         }
-        // Ultracode is recorded as the level it runs at, so a transcript saying
-        // "xhigh" is not evidence that the session left ultracode — the label on
-        // the pane's composer is.
-        const ultra = claudeUltracodeMark(captureInteractivePaneLog(terminalId, 0));
-        setAgentModelPick(
-          terminalId,
-          { model, effort: ultra && state.effort === "xhigh" ? "ultracode" : state.effort },
-          when,
-        );
       } catch {
         // A transcript that can't be read — a pinned account whose directory
         // moved, a session started before lpm knew its id — leaves the pane as
@@ -75,12 +95,20 @@ export function useClaudeSessionLevel({
       } finally {
         inFlight = false;
       }
+      if (again && !cancelled) {
+        again = false;
+        void read(true);
+      }
     };
     void read();
     const timer = setInterval(() => void read(), POLL_MS);
+    const off = EventsOn(LIVE_EVENT, (news: { sessionId?: string } | null) => {
+      if (news?.sessionId === sessionId) void read(true);
+    });
     return () => {
       cancelled = true;
       clearInterval(timer);
+      off?.();
     };
   }, [projectName, sessionId, terminalId]);
 }

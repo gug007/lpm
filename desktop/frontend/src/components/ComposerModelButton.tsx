@@ -6,7 +6,6 @@ import { useOverlay } from "../store/overlay";
 import {
   effortLabel,
   modelLabel,
-  pickSummary,
   switchEffortUnion,
   switchEfforts,
   switchModels,
@@ -32,6 +31,9 @@ export interface ComposerModelButtonProps {
   // What lpm last saw the session running. Either half may be empty when that
   // half was never observed, which just leaves its rows unchecked.
   pick: ModelPick;
+  // The running model's full name when the session reported one ("Fable 5.2");
+  // empty falls back to the pick's own label.
+  name?: string;
   // True while a switch is in flight; the trigger locks so two can't interleave.
   applying: boolean;
   // Re-read the running model from the pane and hand the reading back, so the
@@ -52,6 +54,7 @@ interface ModelOrder {
 export function ComposerModelButton({
   cli,
   pick,
+  name = "",
   applying,
   onOpen,
   onPick,
@@ -183,9 +186,9 @@ export function ComposerModelButton({
     setOpen(true);
   };
 
-  const summary = pickSummary(cli, pick);
-  const modelText = pick.model ? modelLabel(cli, pick.model) : "";
+  const modelText = pick.model ? name || modelLabel(cli, pick.model) : "";
   const effortText = pick.effort ? effortLabel(cli, pick.model, pick.effort) : "";
+  const summary = [modelText, effortText].filter(Boolean).join(" · ");
 
   return (
     <div ref={triggerRef} className={variant === "row" ? "min-w-0 flex-1" : undefined}>

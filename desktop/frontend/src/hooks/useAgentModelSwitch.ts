@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "../notifications/toast";
-import { claudeCurrentPick, claudeRefusals } from "../claudeReadback";
+import { claudeCurrentPick, claudeRefusals, claudeShownModel } from "../claudeReadback";
 import {
   claudeSwitchCommand,
   codexChangeBanners,
@@ -27,6 +27,7 @@ import {
 import {
   agentModelPick,
   mergeAgentModelPick,
+  setAgentModelName,
   setAgentModelPick,
 } from "../store/agentModelPicks";
 import { sendTerminalInput } from "../terminal-io";
@@ -145,9 +146,11 @@ export function useAgentModelSwitch({
   const refresh = useCallback(() => {
     if (cli) {
       const recent = captureInteractivePaneLog(terminalId, READBACK_LINES);
+      const shown = cli === "claude" ? claudeShownModel(recent) : null;
       const now =
-        cli === "codex" ? codexCurrentPick(recent) : claudeCurrentPick(recent, screen());
+        cli === "codex" ? codexCurrentPick(recent) : claudeCurrentPick(recent, screen(), shown);
       if (now) mergeAgentModelPick(terminalId, now);
+      if (shown) setAgentModelName(terminalId, shown.model, shown.name);
     }
     return agentModelPick(terminalId);
   }, [cli, screen, terminalId]);

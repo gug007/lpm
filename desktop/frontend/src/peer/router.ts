@@ -148,6 +148,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "duplicate-done",
   "agent-session",
   "agent-session-ended",
+  // A Claude session's model or level news: { sessionId }, a globally unique id.
+  "claude-live-model",
   "terminal-command",
   "terminals-changed",
   "job-status",

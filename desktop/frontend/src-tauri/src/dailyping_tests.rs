@@ -14,12 +14,13 @@ fn after(last: &str) -> Option<NaiveDate> {
 
 const INSTALLED: &str = "2026-09-14";
 
-fn ping(weekly: bool, monthly: bool, new: bool, cohort: &str) -> Option<Ping> {
+fn ping(weekly: bool, monthly: bool, new: bool, cohort: &str, age: &'static str) -> Option<Ping> {
     Some(Ping {
         weekly,
         monthly,
         new,
         cohort: cohort.into(),
+        age,
     })
 }
 
@@ -30,14 +31,17 @@ fn once(dir: &Path, today: &str, send: impl Fn(&Url) -> bool) -> bool {
 #[test]
 fn the_first_ping_of_a_fresh_install_is_new_and_starts_the_week_and_month() {
     let today = day("2026-11-20");
-    assert_eq!(due(None, today, today), ping(true, true, true, "2026-11"));
+    assert_eq!(
+        due(None, today, today),
+        ping(true, true, true, "2026-11", "0")
+    );
 }
 
 #[test]
 fn an_install_from_before_pings_is_not_new() {
     assert_eq!(
         due(None, day("2026-03-02"), day("2026-11-20")),
-        ping(true, true, false, "2026-03")
+        ping(true, true, false, "2026-03", "30")
     );
 }
 
@@ -47,7 +51,7 @@ fn one_ping_a_day() {
     assert_eq!(due(after("2026-11-20"), installed, day("2026-11-20")), None);
     assert_eq!(
         due(after("2026-11-19"), installed, day("2026-11-20")),
-        ping(false, false, false, "2026-09")
+        ping(false, false, false, "2026-09", "30")
     );
 }
 
@@ -56,11 +60,11 @@ fn a_week_starts_on_monday() {
     let installed = day(INSTALLED);
     assert_eq!(
         due(after("2026-11-16"), installed, day("2026-11-22")),
-        ping(false, false, false, "2026-09")
+        ping(false, false, false, "2026-09", "30")
     );
     assert_eq!(
         due(after("2026-11-22"), installed, day("2026-11-23")),
-        ping(true, false, false, "2026-09")
+        ping(true, false, false, "2026-09", "30")
     );
 }
 
@@ -69,11 +73,11 @@ fn a_week_that_spans_new_year_counts_once() {
     let installed = day(INSTALLED);
     assert_eq!(
         due(after("2026-12-28"), installed, day("2027-01-03")),
-        ping(false, true, false, "2026-09")
+        ping(false, true, false, "2026-09", "30")
     );
     assert_eq!(
         due(after("2027-01-03"), installed, day("2027-01-04")),
-        ping(true, false, false, "2026-09")
+        ping(true, false, false, "2026-09", "30")
     );
 }
 
@@ -81,7 +85,7 @@ fn a_week_that_spans_new_year_counts_once() {
 fn a_month_starts_on_the_first() {
     assert_eq!(
         due(after("2026-11-30"), day(INSTALLED), day("2026-12-01")),
-        ping(false, true, false, "2026-09")
+        ping(false, true, false, "2026-09", "30")
     );
 }
 
@@ -90,6 +94,28 @@ fn a_clock_set_back_sends_nothing() {
     assert_eq!(
         due(after("2026-11-20"), day(INSTALLED), day("2026-11-18")),
         None
+    );
+}
+
+#[test]
+fn the_install_age_is_a_group_of_days() {
+    let installed = day("2026-11-20");
+    let at = |today: &str| age_group(installed, day(today));
+    assert_eq!(
+        [
+            "2026-11-19",
+            "2026-11-20",
+            "2026-11-21",
+            "2026-11-22",
+            "2026-11-26",
+            "2026-11-27",
+            "2026-12-03",
+            "2026-12-04",
+            "2026-12-19",
+            "2026-12-20",
+        ]
+        .map(at),
+        ["0", "0", "1", "2", "2", "7", "7", "14", "14", "30"]
     );
 }
 
@@ -109,13 +135,18 @@ fn the_url_carries_flags_and_no_id() {
             monthly: false,
             new: false,
             cohort: "2026-09".into(),
+            age: "7",
         },
         "host",
+        None,
     )
     .unwrap();
     let query: Vec<(String, String)> = url.query_pairs().into_owned().collect();
     let keys: Vec<&str> = query.iter().map(|(k, _)| k.as_str()).collect();
-    assert_eq!(keys, ["v", "os", "arch", "kind", "w", "m", "new", "cohort"]);
+    assert_eq!(
+        keys,
+        ["v", "os", "arch", "kind", "w", "m", "new", "cohort", "age"]
+    );
     let value = |key: &str| query.iter().find(|(k, _)| k == key).unwrap().1.clone();
     assert_eq!(value("v"), crate::commands_real::get_version());
     assert_eq!(value("os"), std::env::consts::OS);
@@ -125,6 +156,31 @@ fn the_url_carries_flags_and_no_id() {
         ("1".into(), "0".into(), "0".into())
     );
     assert_eq!(value("cohort"), "2026-09");
+    assert_eq!(value("age"), "7");
+}
+
+#[test]
+fn a_desktop_ping_says_its_first_steps() {
+    let dir = tempfile::tempdir().unwrap();
+    let seen = Cell::new(String::new());
+    once(dir.path(), "2026-11-20", |url| {
+        seen.set(url.query().unwrap_or_default().to_string());
+        true
+    });
+    assert!(seen.take().ends_with("&age=0&s="));
+
+    let old = tempfile::tempdir().unwrap();
+    std::fs::write(
+        old.path().join(STAMP_FILE),
+        r#"{"last":"2026-11-10","installed":"2026-09-14"}"#,
+    )
+    .unwrap();
+    once(old.path(), "2026-11-20", |url| {
+        seen.set(url.query().unwrap_or_default().to_string());
+        true
+    });
+    let query = seen.take();
+    assert!(query.ends_with("&age=30"), "{query}");
 }
 
 #[test]

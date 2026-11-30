@@ -1,8 +1,9 @@
 # lpm usage ping
 
 Counts how many computers use the lpm desktop app each day, week and month,
-without telling them apart. A Cloudflare Worker with one D1 table of daily
-totals, served at `https://lpm-ping.lpm-share-relay.workers.dev/ping`.
+without telling them apart, how far new installs get in their first days, and
+why people who uninstall left. A Cloudflare Worker with a D1 database of daily
+totals, served at `https://lpm-ping.lpm-share-relay.workers.dev`.
 
 ## How it works
 
@@ -22,6 +23,31 @@ totals, served at `https://lpm-ping.lpm-share-relay.workers.dev/ping`.
   month. `test/counts.test.mjs` checks that those sums equal the number of
   distinct computers.
 
+## First steps
+
+- A ping also says `age`, how many days ago lpm was installed, as the lower end
+  of a group: `0`, `1`, `2` (2–6), `7` (7–13), `14` (14–29) or `30` (30 or
+  more). Installs from the day before and pings with `age=1` give how many came
+  back the next day.
+- An install that was new when its lpm began counting (`dailyping/steps.rs`)
+  tracks five first steps: `project` (added a project), `service` (started a
+  project or service), `terminal` (typed in a terminal), `agent` (an AI agent
+  ran in lpm) and `phone` (paired lpm Link). Its ping says the ones taken so far
+  as `s=project,service`, an empty `s` when none, and older installs leave `s`
+  out. `tracked` counts the pings that carry `s`.
+- Most people who leave do it on the first day, before a second ping, so each
+  step is also sent once, the moment it is taken: `GET /step?v=&os=&step=&age=`,
+  added to the `steps` table. A step that can't go then waits for the next ping.
+
+## Why people left
+
+The Windows uninstaller opens `lpm.cx/uninstalled` after it removes lpm
+(`desktop/frontend/src-tauri/packaging/windows/hooks.nsh`). Nothing leaves that
+page until the person picks a reason and presses Send; then it posts the reason,
+an optional note, and the version and OS from its link to `POST /bye`. The
+reason is added to the day's totals in `goodbyes`; a note is kept in
+`goodbye_notes` with only the day, version, OS and reason, never the address.
+
 The app only sends pings when it was built with `LPM_PING_URL` (the release
 workflow takes it from the repository variable of that name) and while the
 owner leaves Settings › General › Send daily usage ping on.
@@ -30,7 +56,7 @@ owner leaves Settings › General › Send daily usage ping on.
 
 ```sh
 npx wrangler login
-npm run report        # daily, weekly and monthly active computers, by OS
+npm run report        # active computers, first steps, next-day returns and goodbyes
 ```
 
 ## Develop

@@ -219,9 +219,15 @@ fn child_frame(key: &str, child: &str, phase: &str, env: &HookEnv) -> String {
     )
 }
 
-fn resume_frame(provider: &str, sid: &str, env: &HookEnv) -> String {
+/// `model` is the one the session starts on, sent as the sh form sends it: only
+/// a plain model id, which the app's socket also insists on.
+fn resume_frame(provider: &str, sid: &str, model: Option<&str>, env: &HookEnv) -> String {
+    let model = model
+        .filter(|m| m.len() <= 100 && m.chars().all(|c| c.is_ascii_alphanumeric() || "._:@/[]-".contains(c)))
+        .map(|m| format!(" --model={m}"))
+        .unwrap_or_default();
     format!(
-        "set_resume {} {} {} --provider={provider}{}",
+        "set_resume {} {} {} --provider={provider}{model}{}",
         quote_arg(&env.project),
         token(&env.pane),
         token(sid),

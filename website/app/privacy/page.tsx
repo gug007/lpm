@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         Privacy Policy
       </h1>
       <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-        Last updated: November 23, 2026
+        Last updated: December 1, 2026
       </p>
 
       <section className="mt-10 space-y-4 text-sm leading-relaxed text-gray-700 dark:text-gray-300">
@@ -112,8 +112,16 @@ export default function PrivacyPage() {
             it runs, and has its own switch too. A ping says that lpm was used
             that day and whether it is the first day this week or this month,
             your lpm version, operating system and processor type, whether the
-            computer is one you sit at or a server, and the month lpm was
-            installed and whether that was in the last few days. It has no ID,
+            computer is one you sit at or a server, the month lpm was installed
+            and whether that was in the last few days, and how many days ago it
+            was installed, in groups: the same day, the next day, 2 to 6, 7 to
+            13, 14 to 29, or 30 or more. On a computer that installed lpm from
+            December 2026 on, it also says which of five first steps lpm has
+            seen: adding a project, starting a service, typing in a terminal,
+            running an AI agent in lpm, and pairing a phone. The first time
+            such a computer takes one of those steps, it sends that step once,
+            with the lpm version, operating system and install age group, so
+            people who try lpm only once are counted too. It has no ID,
             account or name on it, so one day&rsquo;s ping can&rsquo;t be
             matched with another&rsquo;s, and your code, projects, terminal
             output and prompts are never part of it. Pings go to a server we
@@ -121,6 +129,16 @@ export default function PrivacyPage() {
             and keeps nothing else: not the ping itself, and not the address it
             came from, which is used only to stop one address from sending more
             than a few pings a minute.
+          </li>
+          <li>
+            <strong>Uninstalling on Windows</strong>: after it removes lpm, the
+            uninstaller opens lpm.cx/uninstalled in your browser, which asks
+            why you left. Nothing is sent unless you pick a reason and press
+            Send. Then the reason, anything you typed, and the lpm version and
+            operating system from the page&rsquo;s link go to the same
+            Cloudflare server, which counts the reasons per day and keeps what
+            you typed, with nothing that says who sent it: not your name and
+            not your address.
           </li>
           <li>
             <strong>Push notifications</strong> are sent only if you pair a{" "}
@@ -326,7 +344,8 @@ export default function PrivacyPage() {
           Because the software stores no personal data on our side, there is
           nothing for us to export, correct, or delete. Crash reports carry no
           name or account, so we can&rsquo;t tell which ones
-          came from you, and daily usage pings are kept only as totals. For website analytics
+          came from you, daily usage pings are kept only as totals, and an
+          answer on the uninstall page carries no name or address. For website analytics
           data handled by Google, see Google&rsquo;s privacy policy and
           opt-out tools linked above.
         </p>

@@ -339,17 +339,25 @@ fn claude_sid_cmd(frame: &str) -> String {
     .line()
 }
 
+/// The `model` SessionStart names, when it is a plain model id. It is the
+/// payload's last key, so the greedy match lands on it and not on a key inside
+/// an earlier value; `]` leads the bracket so `[1m]` variants are kept.
+const MODEL_SED: &str =
+    r#"sed -n 's/.*"model"[[:space:]]*:[[:space:]]*"\([]A-Za-z0-9._:@/[-]*\)".*/\1/p'"#;
+
 /// SessionStart resume hook: read the session id from the payload and report it
-/// to the socket so the tab can track and later resume this exact session.
-/// stdin is consumed synchronously by `sed` first, then the message is staged in
-/// `m`, so the backgrounded delivery (and its nc/python3/perl fallbacks) never
-/// re-read the already-drained stdin.
+/// to the socket so the tab can track and later resume this exact session, with
+/// the model the session starts or resumes on. stdin is drained into `p`
+/// synchronously first, then the message is staged in `m`, so the backgrounded
+/// delivery (and its nc/python3/perl fallbacks) never re-read the drained stdin.
 pub(super) fn claude_resume_cmd() -> String {
-    let prep = sid_prep();
+    let prep = format!(
+        "p=$(cat); sid=$(printf '%s' \"$p\" | {SID_SED} | head -n1); mdl=$(printf '%s' \"$p\" | {MODEL_SED} | head -n1);"
+    );
     Hook {
         read: NOT_UNDER_CURSOR,
         prep: &prep,
-        frame: "set_resume '$pq' $LPM_PANE_ID $sid --provider=claude",
+        frame: "set_resume '$pq' $LPM_PANE_ID $sid --provider=claude${mdl:+ --model=$mdl}",
         and_if: r#"[ -n "$sid" ]"#,
         ..Default::default()
     }

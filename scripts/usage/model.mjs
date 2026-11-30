@@ -10,7 +10,7 @@ const RANGES = {
   weeks: { keep: 13, slots: 4, key: monday, next: (key) => add(key, 7) },
   months: { keep: 12, slots: 3, key: (day) => day.slice(0, 7), next: nextMonth },
 };
-const OS = { macos: "macOS", windows: "Windows", linux: "Linux" };
+export const OS = { macos: "macOS", windows: "Windows", linux: "Linux" };
 const ARCH = { aarch64: "ARM", x86_64: "x64" };
 const MONTHS_SHOWN = 12;
 

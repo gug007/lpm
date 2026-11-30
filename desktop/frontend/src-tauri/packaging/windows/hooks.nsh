@@ -4,6 +4,7 @@
 ; the shortcuts and pins, from a removal, which ends and removes all of them.
 ; Either way the agent hooks go: they run the CLI beside the app by absolute
 ; path, and the next lpm start writes them again.
+Var LpmRemoved
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   ${If} $UpdateMode = 1
@@ -13,6 +14,17 @@
   ${Else}
     ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --uninstall'
     DeleteRegKey HKCU "Software\lpm"
+    StrCpy $LpmRemoved 1
+  ${EndIf}
+!macroend
+
+; A removal asks why on lpm.cx, unless it runs without a window. The page sends
+; nothing until the person picks a reason (ping/README.md).
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $LpmRemoved = 1
+  ${AndIfNot} ${Silent}
+  ${AndIf} $PassiveMode <> 1
+    ExecShell "open" "https://lpm.cx/uninstalled?v=${VERSION}&os=windows"
   ${EndIf}
 !macroend
 

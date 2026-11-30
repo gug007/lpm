@@ -716,6 +716,7 @@ pub fn ingest_from_socket(
     let Ok(payload) = serde_json::from_slice::<Value>(&bytes) else {
         return "ERROR: invalid JSON payload".into();
     };
+    crate::claude_live_model::note_statusline(app, &payload);
     let now = now_secs();
     let fresh = claude_session_advanced(store, &payload, now);
     if let Some(limits) = claude_reading(account_id, &payload, now_millis(), fresh) {

@@ -23,7 +23,7 @@
 //   close_tab --request-hex=JSON   (tab_close.rs)
 //   refresh_label <project> [action]
 //   lpm_commands <kind> --payload-hex=JSON   (lpm_commands_cmds.rs)
-//   set_resume <project> <pane_id> <session_id> [--provider=codex|claude] [--reporter-pid=N]
+//   set_resume <project> <pane_id> <session_id> [--provider=codex|claude] [--model=<id>] [--reporter-pid=N]
 //   list_jobs <project>
 //   run_job <project> <job_id>
 // Any option may also arrive as `--<name>-hex=<hex of UTF-8>`: the option layer
@@ -820,6 +820,9 @@ fn cmd_set_resume(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
             if nested_agent_report(app, &a.pane_id, &options) {
                 return "OK".into();
             }
+            if let Some(model) = options.get("model").filter(|_| a.provider == "claude") {
+                crate::claude_live_model::note_session_start(app, &a.session_id, model);
+            }
             watch_reporting_agent(app, &a, &options);
             let _ = app.emit(
                 "agent-session",
@@ -1292,6 +1295,9 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
         return "OK".into();
     }
     if crate::status::is_agent_key(&entry.key) {
+        if entry.value == crate::status::STATUS_RUNNING && !entry.pane_id.is_empty() {
+            crate::dailyping::step(crate::dailyping::Step::Agent);
+        }
         crate::tab_close::agent_reported(&entry.pane_id);
         if speaks_for_the_turn(&entry, answered, &options) {
             store.note_report(project, &entry.key);

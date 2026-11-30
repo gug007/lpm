@@ -82,6 +82,7 @@ mod cli_install;
 mod cli_install_linux;
 #[cfg(any(windows, test))]
 mod cli_install_windows;
+mod claude_live_model;
 mod claude_session_move;
 mod claude_session_state;
 mod claude_statusline;

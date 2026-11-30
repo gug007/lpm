@@ -49,7 +49,7 @@ import { takeAgentModeKey } from "../agentModeKey";
 import { EMPTY_PICK, switchableCLI } from "../agentModelSwitch";
 import type { AgentSessionRef } from "../agentSession";
 import { isSwitchingModel, useAgentModelSwitch } from "../hooks/useAgentModelSwitch";
-import { useAgentModelPicks } from "../store/agentModelPicks";
+import { useAgentModelName, useAgentModelPicks } from "../store/agentModelPicks";
 import {
   createInputTab,
   deliverPromptDraft,
@@ -424,6 +424,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // so only their terminals get the model switcher in the button row.
   const switchCli = switchableCLI(slashCli);
   const modelPick = useAgentModelPicks((s) => s.byTerminal[terminalId]) ?? EMPTY_PICK;
+  const modelName = useAgentModelName(terminalId, modelPick.model);
   const modelSwitch = useAgentModelSwitch({
     terminalId,
     projectName,
@@ -2650,6 +2651,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
               ? {
                   cli: switchCli,
                   pick: modelPick,
+                  name: switchCli === "claude" ? modelName : "",
                   applying: modelSwitch.applying,
                   onOpen: modelSwitch.refresh,
                   onPick: modelSwitch.apply,

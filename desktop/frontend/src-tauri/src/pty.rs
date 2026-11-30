@@ -1026,7 +1026,9 @@ pub fn write_terminal(
     id: String,
     data: String,
 ) -> Result<(), String> {
-    write_input(&app, &lookup(&state, &id)?, &data)
+    write_input(&app, &lookup(&state, &id)?, &data)?;
+    crate::dailyping::typed(&data);
+    Ok(())
 }
 
 /// Input to a terminal from anywhere — its own window, the phone, a peer Mac —

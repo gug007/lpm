@@ -52,6 +52,22 @@ fn claude_frames_match_the_sh_hooks() {
 }
 
 #[test]
+fn claude_session_start_carries_the_model_the_session_runs() {
+    for model in ["claude-fable-5-2", "claude-opus-5[1m]"] {
+        let p = format!(r#"{{"session_id":"s1","hook_event_name":"SessionStart","source":"resume","model":"{model}"}}"#);
+        assert_eq!(
+            one("claude", "SessionStart", &p),
+            format!("set_resume 'proj' pane-1 s1 --provider=claude --model={model} --reporter-pid=42")
+        );
+    }
+    let odd = r#"{"session_id":"s1","model":"opus; rm -rf ~"}"#;
+    assert_eq!(
+        one("claude", "SessionStart", odd),
+        "set_resume 'proj' pane-1 s1 --provider=claude --reporter-pid=42"
+    );
+}
+
+#[test]
 fn claude_keys_by_pane_without_a_session_id_and_skips_resume() {
     assert!(one("claude", "PreToolUse", "{}").contains(" claude_code_pane-1 Running"));
     assert!(one("claude", "PreToolUse", "not json").contains(" claude_code_pane-1 Running"));

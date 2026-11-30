@@ -19,7 +19,7 @@ import { LESSON_IDS } from "./lessons/_components/lesson-topics";
 
 type Entry = MetadataRoute.Sitemap[number];
 
-const NOINDEX = new Set(["/demo", "/join"]);
+const NOINDEX = new Set(["/demo", "/join", "/uninstalled"]);
 
 const OVERRIDES: Record<string, Pick<Entry, "changeFrequency" | "priority">> = {
   "/": { changeFrequency: "weekly", priority: 1 },

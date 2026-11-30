@@ -12,6 +12,7 @@ const bridge = vi.hoisted(() => ({
   quit: vi.fn(() => Promise.resolve()),
   check: vi.fn(() => Promise.resolve({ updateAvail: false })),
   emit: vi.fn(),
+  star: vi.fn(),
   projects: [] as ProjectInfo[],
 }));
 
@@ -24,6 +25,7 @@ vi.mock("../../bridge/runtime", () => ({ EventsEmit: bridge.emit, EventsOn: () =
 vi.mock("../notifications/toast", () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }),
 }));
+vi.mock("../githubStarred", () => ({ starOnGithub: bridge.star }));
 vi.mock("../store/app", () => ({
   useAppStore: { getState: () => ({ projects: bridge.projects }) },
 }));
@@ -181,6 +183,12 @@ describe("AppMenuButton", () => {
     act(() => document.querySelector<HTMLButtonElement>("button[aria-label='lpm menu']")?.click());
     act(() => buttonByText("Help Improve lpm")!.click());
     expect(onFeedback).toHaveBeenCalledTimes(1);
+  });
+
+  it("stars lpm from the menu the one-click way", () => {
+    act(() => document.querySelector<HTMLButtonElement>("button[aria-label='lpm menu']")?.click());
+    act(() => buttonByText("Star lpm on GitHub")!.click());
+    expect(bridge.star).toHaveBeenCalledTimes(1);
   });
 
   it("keeps its tooltip off the open menu", () => {

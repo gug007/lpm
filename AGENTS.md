@@ -15,7 +15,8 @@ lpm starts, stops, duplicates, and switches between local dev projects, with a b
 - `relay/` — Cloudflare Worker that lets a browser join a shared tab (see its README).
   It's for tab sharing only: never give it other features' routes or storage
 - `ping/` — Cloudflare Worker that counts the desktop app's daily usage pings
-  (see its README). It keeps daily totals only
+  (see its README). It keeps daily totals only, plus the notes people type on
+  the uninstall page (lpm.cx/uninstalled), kept apart with no address
 - `tailnet/` — built-in Tailscale (Go, tsnet): `cmd/lpm-tailnet` is the desktop
   sidecar (`scripts/build-tailnet.mjs`), `ios/` and `android/` the libraries
   lpm Link links
@@ -65,8 +66,9 @@ lpm starts, stops, duplicates, and switches between local dev projects, with a b
   (Rust): never a second Sentry client, an SDK's own integrations, or user content
   (code, terminal output, prompts, project names). `website/app/privacy/page.tsx`
   says what a report holds — keep it true
-- The daily usage ping leaves only through `src-tauri/src/dailyping.rs`, honors
-  the owner's off switch, and carries no ID: never add a per-install identifier,
+- The daily usage ping and its first steps leave only through
+  `src-tauri/src/dailyping.rs` and `dailyping/steps.rs`, honor
+  the owner's off switch, and carry no ID: never add a per-install identifier,
   a field that tells computers apart, or user content, and never store a ping or
   its address in `ping/`. The privacy page and the security page's network list
   (`website/app/security/_components/network-list.tsx`) say what a ping holds —

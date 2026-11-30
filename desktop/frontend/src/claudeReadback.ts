@@ -77,6 +77,20 @@ export function claudeModelValue(model: string): string {
   return family ? family[1].toLowerCase() : "";
 }
 
+function titled(family: string): string {
+  return family[0].toUpperCase() + family.slice(1).toLowerCase();
+}
+
+/** A model id as Claude names it on screen: "claude-fable-5-2" is "Fable 5.2",
+ *  "claude-haiku-4-5-20251001" "Haiku 4.5". Version parts are one or two digits,
+ *  so a date suffix is never read as one. "" for an id naming no family. */
+export function claudeModelName(model: string): string {
+  const m = /claude-(fable|opus|sonnet|haiku)((?:-\d{1,2}(?!\d))*)/i.exec(model);
+  if (!m) return "";
+  const version = m[2].split("-").filter(Boolean).join(".");
+  return version ? `${titled(m[1])} ${version}` : titled(m[1]);
+}
+
 function lastMatch(screen: string, re: RegExp): RegExpMatchArray | undefined {
   const all = [...screen.matchAll(re)];
   return all[all.length - 1];
@@ -90,6 +104,19 @@ function lowest(screen: string, res: RegExp[]): RegExpMatchArray | undefined {
   return found[found.length - 1];
 }
 
+/** The model the pane names last, with its version when the readout shows one:
+ *  the banner and a status line do ("Fable 5.2"), a "/model" confirmation names
+ *  the family alone and leaves `name` empty. */
+export function claudeShownModel(screen: string): { model: string; name: string } | null {
+  const m = lowest(screen, [CLAUDE_STATUS, CLAUDE_MODEL_SET, CLAUDE_BANNER]);
+  if (!m) return null;
+  const version = new RegExp(String.raw`\b(${m[1]})\s+(\d+(?:\.\d+)*)`).exec(m[0]);
+  return {
+    model: m[1].toLowerCase(),
+    name: version ? `${titled(version[1])} ${version[2]}` : "",
+  };
+}
+
 /** What a Claude pane says the session runs, from whichever of its readouts is
  *  visible. Lower on screen wins — newer. Null when nothing on screen names
  *  either half.
@@ -99,8 +126,12 @@ function lowest(screen: string, res: RegExp[]): RegExpMatchArray | undefined {
  *  label is not: it belongs to the composer, which is redrawn in place, so every
  *  frame it was ever drawn in stays in scrollback — including the ones from
  *  before the session left ultracode. Only the live rule states anything. */
-export function claudeCurrentPick(screen: string, viewport = screen): ModelPick | null {
-  const model = lowest(screen, [CLAUDE_STATUS, CLAUDE_MODEL_SET, CLAUDE_BANNER])?.[1].toLowerCase() ?? "";
+export function claudeCurrentPick(
+  screen: string,
+  viewport = screen,
+  shown = claudeShownModel(screen),
+): ModelPick | null {
+  const model = shown?.model ?? "";
   const raw = lowest(screen, [CLAUDE_EFFORT_SET, CLAUDE_EFFORT_CHIP, CLAUDE_BANNER]);
   // The banner's level is its second group; the confirmation's and the chip's
   // is their first.

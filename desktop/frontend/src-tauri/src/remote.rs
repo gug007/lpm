@@ -1267,6 +1267,7 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
     let device_id = match outcome {
         Some(outcome) => {
             if outcome.is_new_pairing() {
+                crate::dailyping::step(crate::dailyping::Step::Phone);
                 // A phone just paired — nudge any open Phone screen to refetch its
                 // device list instead of waiting for the pane to remount.
                 let _ = app.emit("remote-devices-changed", ());

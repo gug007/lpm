@@ -64,8 +64,8 @@ fn skips_a_spawned_agent_s_own_level() {
 }
 
 #[test]
-fn skips_a_turn_scoped_override() {
-    let mut per_turn = assistant("claude-opus-5", "max", "2026-09-21T10:06:00.000Z");
+fn skips_the_level_of_a_turn_scoped_override_but_keeps_its_model() {
+    let mut per_turn = assistant("claude-fable-5-2", "high", "2026-09-21T10:06:00.000Z");
     per_turn["perTurnEffort"] = json!("max");
     let state = newest(&[
         assistant("claude-opus-5", "high", "2026-09-21T10:05:00.000Z"),
@@ -73,6 +73,103 @@ fn skips_a_turn_scoped_override() {
     ])
     .unwrap();
     assert_eq!(state.effort, "high");
+    assert_eq!(state.at, Some(1789985100000));
+    assert_eq!(state.model, "claude-fable-5-2");
+    assert_eq!(state.model_at, Some(1789985160000));
+}
+
+// Claude Code 2.1.306 and later write `perTurnEffort` on every record, equal to
+// the session's level when nothing overrode it. Read as an override, it hid
+// every record and left the model button blank.
+#[test]
+fn reads_a_record_whose_turn_ran_at_the_session_s_level() {
+    let mut record = assistant("claude-fable-5-2", "xhigh", "2026-11-30T23:01:00.000Z");
+    record["perTurnEffort"] = json!("xhigh");
+    let state = newest(&[record]).expect("an ordinary turn describes the session");
+    assert_eq!(state.model, "claude-fable-5-2");
+    assert_eq!(state.effort, "xhigh");
+}
+
+#[test]
+fn a_record_with_no_session_level_still_names_the_model() {
+    let mut record = assistant("claude-fable-5-2", "", "2026-11-30T23:01:00.000Z");
+    record.as_object_mut().unwrap().remove("effort");
+    record["perTurnEffort"] = json!("xhigh");
+    let state = newest(&[record]).unwrap();
+    assert_eq!(state.model, "claude-fable-5-2");
+    assert_eq!(state.effort, "");
+    assert_eq!(state.at, None);
+}
+
+fn live(model: &str, model_at: i64, effort: &str, effort_at: i64) -> LiveReading {
+    LiveReading {
+        model: model.into(),
+        model_at,
+        effort: effort.into(),
+        effort_at,
+    }
+}
+
+fn recorded(model: &str, effort: &str, at: i64) -> ClaudeSessionState {
+    ClaudeSessionState {
+        model: model.into(),
+        effort: effort.into(),
+        at: Some(at),
+        model_at: Some(at),
+    }
+}
+
+#[test]
+fn what_the_session_said_live_outranks_an_older_transcript_record() {
+    // Resumed after a /model switch: the transcript still names the model the
+    // last reply ran on; the session now runs what it started on.
+    let state = newer(
+        Some(live("claude-fable-5-2", 200, "", 0)),
+        Some(recorded("claude-opus-5", "high", 100)),
+    )
+    .unwrap();
+    assert_eq!(state.model, "claude-fable-5-2");
+    assert_eq!(state.model_at, Some(200));
+    assert_eq!(state.effort, "high");
+    assert_eq!(state.at, Some(100));
+}
+
+#[test]
+fn a_newer_transcript_record_outranks_an_older_live_reading() {
+    let state = newer(
+        Some(live("claude-fable-5-2", 100, "xhigh", 100)),
+        Some(recorded("claude-opus-5", "max", 200)),
+    )
+    .unwrap();
+    assert_eq!(state, recorded("claude-opus-5", "max", 200));
+}
+
+#[test]
+fn either_source_alone_answers_and_neither_answers_nothing() {
+    assert_eq!(
+        newer(Some(live("claude-fable-5-2", 5, "xhigh", 6)), None).unwrap(),
+        ClaudeSessionState {
+            model: "claude-fable-5-2".into(),
+            effort: "xhigh".into(),
+            at: Some(6),
+            model_at: Some(5),
+        }
+    );
+    assert_eq!(
+        newer(None, Some(recorded("claude-opus-5", "high", 7))).unwrap(),
+        recorded("claude-opus-5", "high", 7)
+    );
+    assert_eq!(newer(None, None), None);
+    assert_eq!(newer(Some(LiveReading::default()), None), None);
+}
+
+#[test]
+fn serializes_the_model_stamp_in_camel_case() {
+    let json = serde_json::to_value(recorded("claude-opus-5", "high", 7)).unwrap();
+    assert_eq!(
+        json,
+        json!({"model": "claude-opus-5", "effort": "high", "at": 7, "modelAt": 7})
+    );
 }
 
 #[test]

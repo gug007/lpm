@@ -165,6 +165,8 @@ const FORWARDED_EVENTS: &[&str] = &[
     "agent-session",
     // ...and that it was quit, so that tab stops resuming it.
     crate::agentexit::ENDED_EVENT,
+    // ...and the model and level it said it runs, for that tab's model button.
+    crate::claude_live_model::CHANGED_EVENT,
     crate::remote::TERMINALS_CHANGED_EVENT,
     // Keep awake changed here, so a Mac showing this machine's says so.
     crate::keepawake_session::CHANGED_EVENT,

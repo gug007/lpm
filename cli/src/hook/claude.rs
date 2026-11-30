@@ -61,7 +61,7 @@ pub(super) fn frames(event: &str, payload: &Value, env: &HookEnv) -> Vec<String>
     let asker = sub_agent.unwrap_or("main");
     match event {
         "SessionStart" => sid
-            .map(|sid| resume_frame("claude", sid, env))
+            .map(|sid| resume_frame("claude", sid, str_field(payload, "model"), env))
             .into_iter()
             .collect(),
         // A prompt submitted mid-turn queues behind it (desktop socketsrv.rs).

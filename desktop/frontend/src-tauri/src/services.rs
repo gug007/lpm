@@ -239,6 +239,7 @@ fn start_session(
     if let Some(gate) = gate {
         crate::readiness::begin(app, info.clone(), gate, true);
     }
+    crate::dailyping::step(crate::dailyping::Step::Service);
     Ok(())
 }
 
@@ -447,6 +448,7 @@ fn do_set_service_running(
             ssh_of(&info),
             &gate.as_ref().map(|g| g.deferred()).unwrap_or_default(),
         )?;
+        crate::dailyping::step(crate::dailyping::Step::Service);
         if let Some(gate) = gate {
             crate::readiness::begin(app, info.clone(), gate, false);
         }

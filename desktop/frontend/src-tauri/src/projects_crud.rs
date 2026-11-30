@@ -107,6 +107,7 @@ pub fn create_project(
             m.insert(Yaml::from("services"), services);
         }
     })?;
+    crate::dailyping::step(crate::dailyping::Step::Project);
     let _ = app.emit("projects-changed", ());
     Ok(AdoptedProject {
         name,
@@ -193,6 +194,7 @@ pub fn create_ssh_project(app: AppHandle, name: String, ssh: SshConfig) -> Resul
         svcs.insert(Yaml::from("shell"), Yaml::Mapping(shell));
         m.insert(Yaml::from("services"), Yaml::Mapping(svcs));
     })?;
+    crate::dailyping::step(crate::dailyping::Step::Project);
     let _ = app.emit("projects-changed", ());
     Ok(())
 }
@@ -294,6 +296,7 @@ fn run_clone(
         crate::clonerun::remove_partial(dest);
         return Err(e);
     }
+    crate::dailyping::step(crate::dailyping::Step::Project);
     let _ = app.emit("projects-changed", ());
     Ok(detected)
 }

@@ -32,7 +32,7 @@ pub(super) fn frames(event: &str, payload: &Value, env: &HookEnv) -> Vec<String>
             .chain(
                 str_field(payload, "session_id")
                     .filter(|_| root)
-                    .map(|sid| resume_frame("codex", sid, env)),
+                    .map(|sid| resume_frame("codex", sid, None, env)),
             )
             .collect(),
         "UserPromptSubmit" | "PostToolUse" => status(CODEX_RUNNING).into_iter().collect(),

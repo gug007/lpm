@@ -8,6 +8,7 @@ import {
   RemoteTakeRestoreRequests,
   RemoteTakeRunActions,
 } from "../../bridge/commands";
+import { starOnGithub } from "../githubStarred";
 import { agentOptionsForRemote, type RemoteTabRequest } from "../remoteAgentTabs";
 import { type RemoteTerminalOp, useAppStore } from "../store/app";
 import { useAutomationOpen } from "../store/automationOpen";
@@ -333,6 +334,7 @@ export function useAppEvents(): void {
     const cancelFeedback = EventsOn("menu-open-feedback", () => {
       setFeedbackOpen(true);
     });
+    const cancelStar = EventsOn("menu-star-github", starOnGithub);
     const cancelFocusTerminal = onFocusMainTerminal(({ projectName, terminalId }) =>
       focusProjectTerminal(projectName, terminalId),
     );
@@ -358,6 +360,7 @@ export function useAppEvents(): void {
       if (typeof cancelSettings === "function") cancelSettings();
       if (typeof cancelPRInstr === "function") cancelPRInstr();
       if (typeof cancelFeedback === "function") cancelFeedback();
+      if (typeof cancelStar === "function") cancelStar();
       cancelFocusTerminal();
     };
   }, []);

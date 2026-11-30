@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { claudeCurrentPick, claudeModelValue, claudeRefusals, claudeUltracodeMark } from "./claudeReadback";
+import {
+  claudeCurrentPick,
+  claudeModelName,
+  claudeModelValue,
+  claudeRefusals,
+  claudeShownModel,
+  claudeUltracodeMark,
+} from "./claudeReadback";
 
 // The composer Claude Code 2.1.278 draws: a rule, the prompt, a rule. The top
 // rule carries the ultracode label when the session is pinned to it.
@@ -153,6 +160,47 @@ describe("claudeModelValue", () => {
     expect(claudeModelValue("claude-haiku-4-5-20251001")).toBe("haiku");
     expect(claudeModelValue("<synthetic>")).toBe("");
     expect(claudeModelValue("")).toBe("");
+  });
+});
+
+describe("claudeModelName", () => {
+  it("names a model id the way Claude does on screen", () => {
+    expect(claudeModelName("claude-fable-5-2")).toBe("Fable 5.2");
+    expect(claudeModelName("claude-opus-5-5")).toBe("Opus 5.5");
+    expect(claudeModelName("claude-opus-5[1m]")).toBe("Opus 5");
+    expect(claudeModelName("claude-haiku-4-5-20251001")).toBe("Haiku 4.5");
+    expect(claudeModelName("us.anthropic.claude-opus-4-1-20250805-v1:0")).toBe("Opus 4.1");
+    expect(claudeModelName("claude-opus-4@20250514")).toBe("Opus 4");
+    expect(claudeModelName("claude-sonnet")).toBe("Sonnet");
+  });
+
+  it("names nothing for an id outside the families lpm pins", () => {
+    expect(claudeModelName("")).toBe("");
+    expect(claudeModelName("gpt-6-astra")).toBe("");
+    expect(claudeModelName("<synthetic>")).toBe("");
+  });
+});
+
+describe("claudeShownModel", () => {
+  it("keeps the version the banner and a status line show", () => {
+    expect(claudeShownModel("▝▜██████▀Fable 5.2 with xhigh effort · Claude Max")).toEqual({
+      model: "fable",
+      name: "Fable 5.2",
+    });
+    expect(claudeShownModel("▝▜██████▀  Opus 5 (1M context) with xhigh effort · Claude Max")).toEqual({
+      model: "opus",
+      name: "Opus 5",
+    });
+    expect(claudeShownModel("  lpm · Fable 5.2 · $0.00")).toEqual({ model: "fable", name: "Fable 5.2" });
+  });
+
+  it("names the family alone after a /model confirmation, which shows no version", () => {
+    const screen = "▝▜██████▀Fable 5.2 with xhigh effort · Claude Max\n\n  ⎿  Set model to Opus";
+    expect(claudeShownModel(screen)).toEqual({ model: "opus", name: "" });
+  });
+
+  it("finds nothing on a screen that names no model", () => {
+    expect(claudeShownModel("❯ hello\n⏵⏵ auto mode on")).toBeNull();
   });
 });
 

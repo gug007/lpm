@@ -112,6 +112,12 @@
   .stay { display: grid; gap: 2px; font-size: 12px; font-variant-numeric: tabular-nums; } .stay span { padding: 3px 0; border-radius: 4px; text-align: center; min-width: 0; }
   .stay .head { font-size: 11px; color: var(--muted); } .stay .now { color: var(--text); font-weight: 600; } .stay .name { text-align: left; color: var(--soft); white-space: nowrap; }
 
+  .week { flex: none; display: block; padding: 16px 18px 6px; } .week .sections { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; margin-top: 8px; }
+  .funnel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(36px, 0.8fr) 34px 42px 62px; align-items: center; gap: 4px 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .funnel > b, .funnel > span { text-align: right; } .funnel > span { color: var(--muted); } .funnel > .name { text-align: left; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .funnel .head { font-size: 11px; color: var(--muted); font-weight: 400; }
+  .meter { height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; } .meter i { display: block; height: 100%; border-radius: 4px; }
+  .funnel.days { grid-template-columns: 46px minmax(36px, 1fr) auto 38px; }
+  .answer { margin-top: 6px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12.5px; } .answer small { display: block; font-size: 11px; color: var(--muted); }
   .table { flex: 1 1 0; min-height: 420px; overflow: auto; margin: 12px -8px 0; }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); } th:first-child, td:first-child { text-align: left; }
@@ -139,6 +145,7 @@
   @media (min-width: 941px) and (max-width: 1140px) { .group .label { display: none; } }
   @media (max-width: 940px) {
     .board { flex: none; grid-template-columns: minmax(0, 1fr); } .plot { min-height: 230px; } .table { max-height: 520px; flex: none; }
+    .week .sections { grid-template-columns: minmax(0, 1fr); }
     .who { border-left: 0; border-top: 1px solid var(--edge); } .sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; } .section:last-child { grid-column: 1 / -1; }
   }
   @media (max-width: 560px) {
@@ -353,6 +360,30 @@
         around ? section("Who is still around", "by month installed", stay(data.stay, p)) : section("Month they installed lpm", "", installMonths(p.cohorts))));
   }
 
+  // How far new installs get, who comes back the next day, and why people left
+  // (firstweek.mjs).
+  function week(fw) {
+    const os = state.weekOs ?? "all", b = fw.ready && fw.os[os];
+    const meter = (part, whole, kind) => h("div", "meter", h("i", { class: kind, style: `width:${whole ? Math.min(100, (part / whole) * 100) : 0}%` }));
+    const wait = (text) => h("div", "aside", text);
+    const funnel = b && b.installs ? h("div", "funnel",
+      h("span", "head", ""), h("span", "head", ""), h("span", "head", ""), h("span", { class: "head", title: "Of all new installs" }, "of all"), h("span", { class: "head", title: "Of the new installs that came back the next day" }, "came back"),
+      b.steps.flatMap((step) => [h("span", "name", step.name), meter(step.n, b.installs, "newest"), h("b", "", fmt(step.n)), h("span", "", pct(step.n, b.installs)), h("span", "", step.back == null ? "–" : pct(step.back, 1))])) : null;
+    const counted = b ? b.days.filter((d) => d.installs) : [];
+    const days = counted.length > 0 && h("div", "funnel days", counted.flatMap((d) => [h("span", "name", d.name), meter(d.back, d.installs, "macos"), h("b", "", `${fmt(d.back)} of ${fmt(d.installs)}`), h("span", "", pct(d.back, d.installs))]));
+    const said = sum(fw.reasons ?? [], (r) => r.n);
+    return h("section", { class: "board week", "aria-label": "First week of new installs" },
+      h("div", "bar", h("h2", "", "First week of new installs"),
+        fw.ready && h("span", { class: "segs", role: "group", "aria-label": "Platform" }, [["all", "All"], ["macos", "macOS"], ["windows", "Windows"], ["linux", "Linux"]].map(([id, name]) => button(name, id === os, () => set({ weekOs: id })))),
+        fw.since && h("span", "label", `counted from ${fw.since}`)),
+      !fw.ready ? wait("Starts when the ping server update is deployed and a release that sends install age and first steps is out.") :
+      h("div", "sections",
+        section("How far they got", `${fmt(b.installs)} ${b.installs === 1 ? "install" : "installs"}, 14 days`, funnel ?? wait("No new installs on a release that counts first steps yet.")),
+        section("Back the next day", b.returned.of ? `${pct(b.returned.n, b.returned.of)} of ${fmt(b.returned.of)}` : "", days || wait("Shows once a day's installs have had their next day.")),
+        section("Why people left", said ? `${fmt(said)} ${said === 1 ? "answer" : "answers"}, 30 days` : "", ...(said ? shares(fw.reasons.map((r) => ({ ...r, kind: "had" }))) : [wait("Answers from lpm.cx/uninstalled show here.")]),
+          fw.notes.map((n) => h("div", "answer", h("small", "", [n.day, n.reason, n.from].filter(Boolean).join(" · ")), n.note)))));
+  }
+
   function message(title, detail, ...kids) {
     app.replaceChildren(h("div", "message", h("b", "", title), h("span", "", detail), ...kids));
   }
@@ -380,7 +411,7 @@
     const fits = Math.max(data.slots.days, Math.floor(plotWidth / 7));
     const list = state.range === "days" ? data.days.slice(-fits) : data[state.range];
     const at = list.find((p) => p.key === state.at) ?? list.at(-1), f = data.figures;
-    app.replaceChildren(...[hero(f), f.early && h("div", "early", f.early), h("div", "board", time(list, at), who(at))].filter(Boolean));
+    app.replaceChildren(...[hero(f), f.early && h("div", "early", f.early), h("div", "board", time(list, at), who(at)), data.firstWeek && week(data.firstWeek)].filter(Boolean));
     const plot = app.querySelector(".plot");
     if (plot && Math.abs(plot.clientWidth - plotWidth) > 4) { plotWidth = plot.clientWidth; tab(); }
   }

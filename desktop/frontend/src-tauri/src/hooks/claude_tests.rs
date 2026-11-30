@@ -67,6 +67,50 @@ fn claude_session_start_reports_provider_aware_session_id() {
     );
 }
 
+/// The payload Claude Code 2.1.332 hands SessionStart, `model` last.
+#[cfg(unix)]
+fn session_start(model: &str) -> String {
+    format!(
+        r#"{{"session_id":"8eacf745-c550-4509-945f-356489790177","transcript_path":"/Users/me/.claude/projects/-x/8eacf745.jsonl","cwd":"/Users/me/x","hook_event_name":"SessionStart","source":"resume","model":"{model}"}}"#
+    )
+}
+
+#[cfg(unix)]
+#[test]
+fn session_start_reports_the_model_the_session_runs() {
+    let cmd = claude_installed("SessionStart");
+    for model in ["claude-fable-5-2", "claude-opus-5[1m]", "us.anthropic.claude-opus-4-1-20250805-v1:0"] {
+        let msg = run_hook_in_project(&cmd, &session_start(model), "proj").expect("delivered");
+        assert!(
+            msg.starts_with(&format!(
+                "set_resume 'proj' pane-1 8eacf745-c550-4509-945f-356489790177 --provider=claude --model={model} --reporter-pid="
+            )),
+            "{msg}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn session_start_without_a_plain_model_still_reports_the_session() {
+    let cmd = claude_installed("SessionStart");
+    let older = r#"{"session_id":"s1","hook_event_name":"SessionStart","source":"startup"}"#;
+    for payload in [older.to_string(), session_start("opus; rm -rf ~")] {
+        let msg = run_hook_in_project(&cmd, &payload, "proj").expect("delivered");
+        assert!(msg.contains(" --provider=claude --reporter-pid="), "{msg}");
+        assert!(!msg.contains("--model"), "{msg}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_model_named_inside_another_value_is_not_read_as_the_session_s() {
+    let cmd = claude_installed("SessionStart");
+    let payload = r#"{"session_id":"s1","cwd":"/tmp/a\"model\":\"evil","hook_event_name":"SessionStart","source":"startup"}"#;
+    let msg = run_hook_in_project(&cmd, payload, "proj").expect("delivered");
+    assert!(!msg.contains("--model"), "{msg}");
+}
+
 #[test]
 fn install_uses_per_session_status_key_with_pane_attribution() {
     let dir = tempfile::tempdir().unwrap();

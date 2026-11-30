@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { firstWeek, firstWeekQueries } from "./firstweek.mjs";
 import { build } from "./model.mjs";
 import { queries, todayQuery } from "./queries.mjs";
 
@@ -19,7 +20,8 @@ function fail(message) {
   process.exit(1);
 }
 
-function query(sqls) {
+// `soft` returns null on failure, for reads of tables a deploy of ping/ adds.
+function query(sqls, soft = false) {
   if (!existsSync(wrangler)) fail("wrangler isn't installed: run npm install in ping/.");
   try {
     const out = execFileSync(
@@ -29,6 +31,7 @@ function query(sqls) {
     );
     return JSON.parse(out).map((result) => result.results);
   } catch (error) {
+    if (soft) return null;
     const said = `${error.stdout ?? ""}\n${error.stderr ?? ""}`;
     const line = said.split("\n").map((l) => l.replace(/^[✘▲\s]*(\[ERROR\]\s*)?/, "").trim()).find(Boolean);
     fail(/auth|login|token/i.test(said) ? "wrangler isn't signed in: run npx wrangler login in ping/." : line || String(error.message));
@@ -53,7 +56,11 @@ if (process.argv.includes("--label")) {
   process.exit(0);
 }
 
+const named = (sql, results) => results && Object.fromEntries(Object.keys(sql).map((name, i) => [name, results[i]]));
 const sql = queries(today);
-const results = query(Object.values(sql));
-const read = Object.fromEntries(Object.keys(sql).map((name, i) => [name, results[i]]));
-console.log(JSON.stringify(build({ today, releases: releases(), ...read })));
+const weekSql = firstWeekQueries(today);
+// One wrangler run for both, and the main board alone until ping/ has the tables.
+const all = query([...Object.values(sql), ...Object.values(weekSql)], true);
+const read = named(sql, all ?? query(Object.values(sql)));
+const week = named(weekSql, all?.slice(Object.keys(sql).length));
+console.log(JSON.stringify({ ...build({ today, releases: releases(), ...read }), firstWeek: firstWeek(week, today) }));

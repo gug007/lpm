@@ -11,6 +11,9 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::AppHandle;
 
+mod steps;
+pub use steps::{step, typed, Step};
+
 /// The settings.json switch. Per machine (syncsurface.rs), like crash reports.
 pub(crate) const CONSENT_KEY: &str = "dailyPing";
 
@@ -70,6 +73,20 @@ struct Ping {
     monthly: bool,
     new: bool,
     cohort: String,
+    age: &'static str,
+}
+
+/// Days since lpm was installed, as the lower end of a group: 0, 1, 2–6,
+/// 7–13, 14–29 and 30 or more.
+fn age_group(installed: NaiveDate, today: NaiveDate) -> &'static str {
+    match (today - installed).num_days() {
+        ..=0 => "0",
+        1 => "1",
+        2..=6 => "2",
+        7..=13 => "7",
+        14..=29 => "14",
+        _ => "30",
+    }
 }
 
 /// What today's ping says, or nothing when today's has been sent. A clock set
@@ -84,13 +101,16 @@ fn due(last: Option<NaiveDate>, installed: NaiveDate, today: NaiveDate) -> Optio
             .is_none_or(|last| (last.year(), last.month()) != (today.year(), today.month())),
         new: last.is_none() && (today - installed).num_days() < NEW_INSTALL_DAYS,
         cohort: installed.format("%Y-%m").to_string(),
+        age: age_group(installed, today),
     })
 }
 
-fn ping_url(base: &str, ping: &Ping, kind: &str) -> Option<Url> {
+/// `steps` is the first steps taken (steps.rs), left out where they aren't
+/// tracked.
+fn ping_url(base: &str, ping: &Ping, kind: &str, steps: Option<&str>) -> Option<Url> {
     let flag = |on: bool| if on { "1" } else { "0" };
     let version = crate::commands_real::get_version();
-    Url::parse_with_params(
+    let mut url = Url::parse_with_params(
         base,
         &[
             ("v", version.as_str()),
@@ -101,9 +121,14 @@ fn ping_url(base: &str, ping: &Ping, kind: &str) -> Option<Url> {
             ("m", flag(ping.monthly)),
             ("new", flag(ping.new)),
             ("cohort", ping.cohort.as_str()),
+            ("age", ping.age),
         ],
     )
-    .ok()
+    .ok()?;
+    if let Some(steps) = steps {
+        url.query_pairs_mut().append_pair("s", steps);
+    }
+    Some(url)
 }
 
 /// Whether today's ping is settled: the server counted it, or refused it for
@@ -123,16 +148,34 @@ fn send(url: &Url) -> bool {
     }
 }
 
-fn read_stamp(path: &Path) -> Stamp {
+fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
     std::fs::read(path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
+}
+
+fn write_json(path: &Path, value: &impl Serialize, what: &str) {
+    let bytes = serde_json::to_vec(value).unwrap_or_default();
+    if let Err(e) = crate::fsatomic::write(path, &bytes, crate::fsatomic::Mode::Preserve(0o644)) {
+        eprintln!("warning: could not note {what}: {e}");
+    }
+}
+
+fn read_stamp(path: &Path) -> Stamp {
+    read_json(path).unwrap_or_default()
 }
 
 fn folder_born(dir: &Path) -> Option<NaiveDate> {
     let created = std::fs::metadata(dir).and_then(|m| m.created()).ok()?;
     Some(DateTime::<Utc>::from(created).date_naive())
+}
+
+fn installed(dir: &Path, stamp: &Stamp, today: NaiveDate) -> NaiveDate {
+    stamp
+        .installed
+        .or_else(|| folder_born(dir))
+        .unwrap_or(today)
+        .min(today)
 }
 
 /// Send today's ping when it's due and note it once it's settled. Returns
@@ -146,25 +189,25 @@ fn ping_once(
 ) -> bool {
     let path = dir.join(STAMP_FILE);
     let stamp = read_stamp(&path);
-    let installed = stamp
-        .installed
-        .or_else(|| folder_born(dir))
-        .unwrap_or(today)
-        .min(today);
-    let Some(url) = due(stamp.last, installed, today).and_then(|p| ping_url(base, &p, kind)) else {
+    let installed = installed(dir, &stamp, today);
+    let Some(ping) = due(stamp.last, installed, today) else {
+        return true;
+    };
+    let taken = (kind == "desktop")
+        .then(|| steps::taken(dir, today))
+        .flatten();
+    let Some(url) = ping_url(base, &ping, kind, taken.as_deref()) else {
         return true;
     };
     if !send(&url) {
         return false;
     }
+    steps::flush(dir, base, &send);
     let settled = Stamp {
         last: Some(today),
         installed: Some(installed),
     };
-    let bytes = serde_json::to_vec(&settled).unwrap_or_default();
-    if let Err(e) = crate::fsatomic::write(&path, &bytes, crate::fsatomic::Mode::Preserve(0o644)) {
-        eprintln!("warning: could not note today's ping: {e}");
-    }
+    write_json(&path, &settled, "today's ping");
     true
 }
 
