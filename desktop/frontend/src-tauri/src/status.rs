@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter, State};
 mod moving;
 pub mod saved;
 pub mod seen;
+pub mod unread;
 
 #[allow(dead_code)] // agents send "Running"; kept for the full StatusKind set
 pub const STATUS_RUNNING: &str = "Running";

@@ -1,4 +1,4 @@
-use std::process::Stdio;
+use crate::pull_request::GH_QUIET;
 
 const STARRED_ENDPOINT: &str = "user/starred/gug007/lpm";
 
@@ -7,12 +7,26 @@ const STARRED_ENDPOINT: &str = "user/starred/gug007/lpm";
 /// out, or offline.
 #[tauri::command(async)]
 pub fn github_starred() -> bool {
-    crate::git::check_ghcli()
-        && crate::osproc::command("gh")
-            .args(["api", STARRED_ENDPOINT])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
+    gh(&[STARRED_ENDPOINT]).is_ok()
+}
+
+/// Stars lpm, or takes the star back, as the account signed in to `gh`, and
+/// names that account.
+#[tauri::command(async)]
+pub fn github_set_star(starred: bool) -> Result<String, String> {
+    let login = gh(&["user", "--jq", ".login"])?;
+    let method = if starred { "PUT" } else { "DELETE" };
+    gh(&["-X", method, STARRED_ENDPOINT])?;
+    Ok(login)
+}
+
+fn gh(args: &[&str]) -> Result<String, String> {
+    if !crate::git::check_ghcli() {
+        return Err("gh isn't installed".into());
+    }
+    let mut cmd = crate::osproc::command("gh");
+    cmd.args(["api", "--hostname", "github.com"])
+        .args(args)
+        .envs(GH_QUIET);
+    crate::git::command_out(cmd, "gh")
 }

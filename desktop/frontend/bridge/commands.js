@@ -216,6 +216,9 @@ export function CheckGHCLI() {
 export function GithubStarred() {
   return invoke("github_starred");
 }
+export function GithubSetStar(starred) {
+  return invoke("github_set_star", { starred });
+}
 export function CheckKokoroInstalled() {
   return invoke("check_kokoro_installed");
 }
@@ -251,6 +254,9 @@ export function MarkAgentStatusSeen(project, keys) {
 }
 export function MarkAgentStatusUnread(project, keys) {
   return invoke("mark_agent_status_unread", { project, keys });
+}
+export function MarkTabUnread(project, paneId, agent, session) {
+  return invoke("mark_tab_unread", { project, paneId, agent, session });
 }
 export function FinishPausedAgent(project, keys) {
   return invoke("finish_paused_agent", { project, keys });

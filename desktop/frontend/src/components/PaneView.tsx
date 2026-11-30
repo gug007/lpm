@@ -91,6 +91,7 @@ import { TerminalCopyAnswerOverlay } from "./TerminalCopyAnswerOverlay";
 import { useClearStatusOnInteraction } from "../hooks/useClearStatusOnInteraction";
 import { useUnreadHold } from "../hooks/useUnreadHold";
 import { finishPaused, markAgentUnread } from "../agentArchive";
+import { markTabUnread, unreadAgentOf } from "../tabUnread";
 import { paneAgentStatus, type PaneStatus } from "../hooks/usePaneStatus";
 import { closePaneTooltip, runningAgentCount } from "../paneCloseSummary";
 import { useBrowserUrls } from "../store/browserUrls";
@@ -1130,6 +1131,7 @@ function PaneViewImpl(props: PaneViewProps) {
         const canCloseOthers = otherClosableTabs(targetPane.tabs, tab.id).length > 0;
         const forkable = isTerminalTab(tab) && canForkSession(tab.resumeCmd);
         const seenKeys = paneStatus?.seen.get(tab.id);
+        const unreadAgent = !seenKeys && isTerminalTab(tab) ? unreadAgentOf(tab, paneStatus) : null;
         const pause = paneAgentStatus(paneStatus, tab.id)?.pause;
         const agentSource = onContinueInAgent && isTerminalTab(tab) ? handoffSourceOf(tab) : null;
         return (
@@ -1181,6 +1183,11 @@ function PaneViewImpl(props: PaneViewProps) {
                 ? () => {
                     unreadHold.hold(tab.id);
                     markAgentUnread(projectName, { keys: seenKeys });
+                  }
+                : unreadAgent
+                ? () => {
+                    unreadHold.hold(tab.id);
+                    markTabUnread(projectName, tab.id, unreadAgent);
                   }
                 : undefined
             }

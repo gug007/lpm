@@ -126,6 +126,10 @@ fn view_pull_request(cwd: &str, fields: &str) -> Option<PullRequestInfo> {
         .and_then(|json| parse_pull_request(&json))
 }
 
+/// Keeps `gh` from prompting or printing update notices.
+pub(crate) const GH_QUIET: [(&str, &str); 2] =
+    [("GH_PROMPT_DISABLED", "1"), ("GH_NO_UPDATE_NOTIFIER", "1")];
+
 /// Run `gh` in `cwd` without prompts or update notices. A local checkout
 /// without `gh` installed fails before anything is spawned.
 pub(crate) fn gh_out(cwd: &str, args: &[&str]) -> Result<String, String> {
@@ -133,12 +137,7 @@ pub(crate) fn gh_out(cwd: &str, args: &[&str]) -> Result<String, String> {
     if local && !crate::git::check_ghcli() {
         return Err("Install the GitHub CLI (gh) to read pull requests and issues".into());
     }
-    crate::git::tool_out(
-        cwd,
-        "gh",
-        args,
-        &[("GH_PROMPT_DISABLED", "1"), ("GH_NO_UPDATE_NOTIFIER", "1")],
-    )
+    crate::git::tool_out(cwd, "gh", args, &GH_QUIET)
 }
 
 fn parse_pull_request(json: &str) -> Option<PullRequestInfo> {

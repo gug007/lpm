@@ -25,7 +25,7 @@ interface TabContextMenuProps {
   onRename: () => void;
   onRestoreSessionTitle: () => void;
   onTogglePin: () => void;
-  // Absent unless the tab's agent finished and was already seen.
+  // Absent on a tab that ran no agent, or that shows a status now.
   onMarkUnread?: () => void;
   // Present while the tab's agent sits paused: says its work is over.
   onFinishPause?: () => void;

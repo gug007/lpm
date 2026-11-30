@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   keepAwakeLid: vi.fn(),
   peerInvoke: vi.fn(),
   githubStarred: vi.fn(),
+  githubSetStar: vi.fn(),
   getVersion: vi.fn(),
   checkForUpdate: vi.fn(),
 }));
@@ -25,6 +26,7 @@ vi.mock("../../bridge/commands", () => ({
   KeepAwakeSetPrefs: mocks.keepAwakeSetPrefs,
   KeepAwakeLid: mocks.keepAwakeLid,
   GithubStarred: mocks.githubStarred,
+  GithubSetStar: mocks.githubSetStar,
   PeerInvoke: mocks.peerInvoke,
   GetVersion: mocks.getVersion,
   CheckForUpdate: mocks.checkForUpdate,
@@ -124,6 +126,7 @@ beforeEach(() => {
   mocks.keepAwakeLid.mockResolvedValue({ lid: "none", onPower: true });
   mocks.peerInvoke.mockRejectedValue(new Error("no peer"));
   mocks.getVersion.mockResolvedValue("0.7.66");
+  mocks.githubSetStar.mockRejectedValue(new Error("gh isn't installed"));
   useGlobalAgentStatus.setState({ entries: [] });
   useTerminalTitles.setState({ byProject: {}, focusedByProject: {} });
   useCollapsedAgents.setState({ collapsed: new Set() });
@@ -147,10 +150,25 @@ afterEach(() => {
 });
 
 describe("SidebarFooterNav", () => {
-  it("opens lpm's GitHub repo from the Star on GitHub row", () => {
+  it("stars lpm from the Star on GitHub row through gh, then drops the row", async () => {
+    mocks.githubSetStar.mockResolvedValue("octocat");
     renderNav();
     openMore();
     pick("Star on GitHub");
+    await act(async () => {});
+
+    expect(mocks.githubSetStar).toHaveBeenCalledWith(true);
+    expect(mocks.browserOpenURL).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().githubStarred).toBe(true);
+    openMore();
+    expect(buttonWithText("Star on GitHub")).toBeUndefined();
+  });
+
+  it("opens lpm's GitHub repo from the Star on GitHub row when gh can't star it", async () => {
+    renderNav();
+    openMore();
+    pick("Star on GitHub");
+    await act(async () => {});
 
     expect(mocks.browserOpenURL).toHaveBeenCalledWith("https://github.com/gug007/lpm");
   });
@@ -160,6 +178,7 @@ describe("SidebarFooterNav", () => {
     renderNav();
     openMore();
     pick("Star on GitHub");
+    await act(async () => {});
     expect(mocks.githubStarred).not.toHaveBeenCalled();
 
     await act(async () => {

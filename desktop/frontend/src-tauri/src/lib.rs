@@ -549,7 +549,7 @@ use fonts::*;
 #[allow(unused_imports)]
 use generated_commands::*;
 use git::*;
-use github_star::github_starred;
+use github_star::{github_set_star, github_starred};
 use gitwatch::{start_watching_project, stop_watching_project};
 use label_probes::refresh_action_label;
 use ci_checks::*;
@@ -676,6 +676,7 @@ use sound::*;
 use sshconfig::*;
 use status::*;
 use status::seen::*;
+use status::unread::mark_tab_unread;
 use pausedturn::finish_paused_agent;
 use statusnotify::notify_unattended;
 use tailnet_cmds::{tailnet_set_enabled, tailnet_sign_in, tailnet_sign_out, tailnet_state};

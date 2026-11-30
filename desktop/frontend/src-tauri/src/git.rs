@@ -73,9 +73,12 @@ pub(crate) fn tool_out(
     args: &[&str],
     envs: &[(&str, &str)],
 ) -> Result<String, String> {
-    let out = tool_command(cwd, program, args, envs)
-        .output()
-        .map_err(|e| e.to_string())?;
+    command_out(tool_command(cwd, program, args, envs), program)
+}
+
+/// Run `cmd`, trimmed stdout on success; trimmed stderr (or status) on error.
+pub(crate) fn command_out(mut cmd: Command, program: &str) -> Result<String, String> {
+    let out = cmd.output().map_err(|e| e.to_string())?;
     if !out.status.success() {
         let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
         if !stderr.is_empty() {

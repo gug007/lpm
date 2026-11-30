@@ -1,4 +1,4 @@
-import { openGithubStarPage } from "../../githubStarred";
+import { starOnGithub } from "../../githubStarred";
 import { useSettingsStore } from "../../store/settings";
 import { StarIcon } from "../icons";
 
@@ -9,7 +9,7 @@ export function RecapStarLink() {
   return (
     <button
       type="button"
-      onClick={openGithubStarPage}
+      onClick={starOnGithub}
       className="group inline-flex shrink-0 items-center gap-1 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
     >
       <span className="group-hover:text-[var(--accent-amber)]">

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { githubStarAskDue } from "../githubStar";
-import { openGithubStarPage, refreshGithubStarred } from "../githubStarred";
+import { refreshGithubStarred, starOnGithub } from "../githubStarred";
 import { IS_MIRROR_WINDOW } from "../mirror";
 import { toast } from "../notifications/toast";
 import { useSettingsStore } from "../store/settings";
@@ -32,7 +32,7 @@ export function useGithubStarToast(): void {
         id: "github-star",
         description: "It's free and open source. A star on GitHub helps other developers find it.",
         duration: Infinity,
-        action: { label: "Star on GitHub", onClick: openGithubStarPage },
+        action: { label: "Star on GitHub", onClick: starOnGithub },
         cancel: { label: "No thanks", onClick: () => {} },
       });
     };

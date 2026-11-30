@@ -143,6 +143,24 @@ export const statusCommands: CommandMap = {
     }
     return null;
   },
+  mark_tab_unread: ({ project, paneId, agent, session }) => {
+    const name = String(project);
+    const pane = String(paneId);
+    const seen = seenByProject.get(name)?.get(pane);
+    if (seen) seenByProject.get(name)?.delete(pane);
+    const panes = panesOf(byProject, name);
+    if (panes.has(pane)) return null;
+    if (seen) {
+      const { seenAt: _seenAt, ...unread } = seen;
+      panes.set(pane, unread);
+    } else {
+      const now = Date.now();
+      const key = statusKey(String(agent) as AgentKind, String(session ?? ""), pane);
+      panes.set(pane, { key, value: STATUS_DONE, priority: 0, paneID: pane, timestamp: now, endedAt: now });
+    }
+    notify(name);
+    return null;
+  },
   move_pane_status: ({ project, oldPaneId, newPaneId }) => {
     movePaneStatus(String(project), String(oldPaneId), String(newPaneId));
     return null;

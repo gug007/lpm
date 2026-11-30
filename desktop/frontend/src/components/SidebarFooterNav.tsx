@@ -15,7 +15,7 @@ import {
   withSidebarNav,
   type NavItemId,
 } from "../sidebarNav";
-import { openGithubStarPage } from "../githubStarred";
+import { starOnGithub } from "../githubStarred";
 import { Archive } from "lucide-react";
 import { useAppStore } from "../store/app";
 import { openArchiveView, useArchivedCount } from "../store/projectArchive";
@@ -265,7 +265,7 @@ export function SidebarFooterNav({
       label: "Star on GitHub",
       icon: <StarIcon />,
       active: false,
-      onSelect: openGithubStarPage,
+      onSelect: starOnGithub,
       description: "lpm is free and open source. A star helps other developers find it.",
     },
   };
