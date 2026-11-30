@@ -178,6 +178,10 @@ const LESSON_CAPTION: Record<
     heading: "Say one sentence, and an agent gets to work",
     blurb: "A short video: press Talk, check the three-line plan, approve, and do the same from your phone.",
   },
+  "two-claude-accounts-chrome": {
+    heading: "Give each Claude account its own Chrome",
+    blurb: "A short video: add the account, pick it for a project, set up a Chrome profile, and turn Chrome on.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

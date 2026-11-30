@@ -4848,5 +4848,207 @@
    138.9,
    "check the three lines, and approve."
   ]
+ ],
+ "two-claude-accounts-chrome": [
+  [
+   0.5,
+   "How to use two Claude Code accounts with Chrome inside"
+  ],
+  [
+   3.8,
+   "lpm. It takes four steps, and you do them once."
+  ],
+  [
+   8.6,
+   "Claude Code can open pages in your Chrome and work in them."
+  ],
+  [
+   12.3,
+   "It does that through the Claude extension,"
+  ],
+  [
+   14.2,
+   "and the extension is signed in to one Claude account."
+  ],
+  [
+   17.3,
+   "So a project on your second account has no browser to use."
+  ],
+  [
+   21.1,
+   "Step one: add the second account to lpm."
+  ],
+  [
+   24.9,
+   "Open Settings, then Accounts and usage,"
+  ],
+  [
+   27.2,
+   "and next to Add account, click Add."
+  ],
+  [
+   30.3,
+   "Give it a name, like Work,"
+  ],
+  [
+   33,
+   "and click Add and sign in."
+  ],
+  [
+   35.6,
+   "lpm opens a sign-in window,"
+  ],
+  [
+   38,
+   "and your browser opens the Claude sign-in page."
+  ],
+  [
+   42.2,
+   "Sign in there with your second Claude account,"
+  ],
+  [
+   44.8,
+   "and click Authorize."
+  ],
+  [
+   47.2,
+   "lpm shows that it's signed in,"
+  ],
+  [
+   49.2,
+   "with that account's email."
+  ],
+  [
+   51.3,
+   "Click Done, and Work is in your list."
+  ],
+  [
+   54.2,
+   "Step two: choose which project uses it."
+  ],
+  [
+   58,
+   "Go back to your projects,"
+  ],
+  [
+   59.6,
+   "right-click one, open More,"
+  ],
+  [
+   61.6,
+   "then Claude account, and pick Work."
+  ],
+  [
+   64.3,
+   "From now on, new Claude tabs in this project run on Work."
+  ],
+  [
+   68.8,
+   "Your other projects keep your main login."
+  ],
+  [
+   71.7,
+   "Step three happens in Chrome."
+  ],
+  [
+   74.8,
+   "Click your profile picture, and choose Add Chrome profile."
+  ],
+  [
+   78.8,
+   "Chrome makes a new, separate profile."
+  ],
+  [
+   81.5,
+   "Name it Work, and click Done."
+  ],
+  [
+   83.8,
+   "In that profile, open the Chrome Web Store,"
+  ],
+  [
+   87,
+   "find Claude, and click Add to Chrome."
+  ],
+  [
+   89.8,
+   "Then sign in to the extension with the same account you just added to lpm."
+  ],
+  [
+   94.7,
+   "That match is the whole trick:"
+  ],
+  [
+   97.1,
+   "each Claude account needs its own Chrome profile, signed in to that same account."
+  ],
+  [
+   102.9,
+   "Last step, back in lpm."
+  ],
+  [
+   105.1,
+   "Click Claude at the top of the project,"
+  ],
+  [
+   107.3,
+   "and Claude Code starts on the Work account."
+  ],
+  [
+   110.2,
+   "In the message box, type slash chrome, and press Enter."
+  ],
+  [
+   114.5,
+   "Click into the terminal,"
+  ],
+  [
+   116.9,
+   "use the arrow keys to reach Turn on by default,"
+  ],
+  [
+   119.7,
+   "and press Enter."
+  ],
+  [
+   122,
+   "The Extension line may still say not detected."
+  ],
+  [
+   125.7,
+   "That's expected inside lpm on a recent macOS, and it blocks nothing."
+  ],
+  [
+   130.5,
+   "Chrome connects when Claude Code starts,"
+  ],
+  [
+   133.4,
+   "so close this tab, and click Claude again."
+  ],
+  [
+   136.6,
+   "That's it. Ask Claude in the Work project to open a page,"
+  ],
+  [
+   140.2,
+   "and it opens in the Work profile."
+  ],
+  [
+   142.5,
+   "Your other projects keep using your main profile."
+  ],
+  [
+   145.4,
+   "To recap: add the account to lpm, pick it for the project,"
+  ],
+  [
+   149.6,
+   "give it a Chrome profile signed in to the same account,"
+  ],
+  [
+   152.3,
+   "and turn Chrome on by default."
+  ]
  ]
 }

@@ -28,6 +28,18 @@ const ADD: InstallStep[] = [
   },
 ];
 
+const CHROME: InstallStep[] = [
+  {
+    text: "Give each account its own Chrome profile, with the Claude extension signed in to that same account.",
+  },
+  {
+    text: "Type /chrome in a Claude tab of the project and choose Turn on by default.",
+  },
+  {
+    text: "Start Claude again.",
+  },
+];
+
 export function AccountsGuide() {
   return (
     <Section
@@ -60,6 +72,20 @@ export function AccountsGuide() {
         <p>
           lpm asks you to confirm that each account is yours alone. Anthropic
           hasn&rsquo;t said whether switching between accounts is allowed.
+        </p>
+      </Callout>
+
+      <DocsHeading id="chrome">Use Chrome on each account</DocsHeading>
+      <p className={P}>
+        Claude Code opens pages in Chrome through the Claude extension, and the
+        extension is signed in to one Claude account.
+      </p>
+      <InstallStepsList steps={CHROME} />
+      <GuideLesson lesson="two-claude-accounts-chrome" />
+      <Callout title="Extension not detected">
+        <p>
+          On a recent macOS the Extension line can say not detected inside
+          lpm. That blocks nothing.
         </p>
       </Callout>
 

@@ -74,6 +74,7 @@ const LESSONS: Record<YouTubeLessonId, { topic: TopicId; title: string }> = {
     topic: "accounts",
     title: "Switch accounts mid-session",
   },
+  "two-claude-accounts-chrome": { topic: "accounts", title: "Chrome on a second account" },
   "claude-statusline": { topic: "accounts", title: "Claude Code statusline" },
   "codex-statusline": { topic: "accounts", title: "Codex statusline" },
   "create-an-automation": { topic: "automations", title: "Create an automation" },

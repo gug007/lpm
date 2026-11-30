@@ -68,6 +68,7 @@ const READING: Record<YouTubeLessonId, string[]> = {
     LIMIT_CALCULATOR_PATH,
   ],
   "switch-claude-account-mid-session": [CLAUDE_ACCOUNTS_PATH],
+  "two-claude-accounts-chrome": [docsPath("accounts-and-usage"), CLAUDE_ACCOUNTS_PATH],
   "claude-statusline": [STATUSLINE_PATH, TOKEN_USAGE_PATH],
   "codex-statusline": [STATUSLINE_PATH, TOKEN_USAGE_PATH],
   "create-an-automation": [docsPath("automations"), AUTOMATIONS_PATH],

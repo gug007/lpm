@@ -254,6 +254,13 @@ const LESSONS = {
       "Say one sentence in lpm, like \"in a duplicate of saas-app, add dark mode to the settings page\", check the three-line plan it makes, and approve: lpm makes the copy, starts Claude Code in it and sends the task. Type the sentence instead, pick a project when you didn't name one, or do it all from your iPhone with lpm Link.",
     uploadDate: "2026-11-28T09:00:00+00:00",
   },
+  "two-claude-accounts-chrome": {
+    id: "ArWuXIQ_ddU",
+    name: "How to Use 2 Claude Code Accounts with Chrome in lpm",
+    description:
+      "Give each Claude account its own Chrome, so a project on your second account can open and test pages in a browser too. Add the account in lpm, pick it for a project from its right-click menu, make a Chrome profile with the Claude extension signed in to the same account, then type /chrome and choose Turn on by default.",
+    uploadDate: "2026-11-29T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

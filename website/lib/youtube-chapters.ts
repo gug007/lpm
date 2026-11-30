@@ -389,4 +389,15 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [107, "On your iPhone"],
     ],
   },
+  "two-claude-accounts-chrome": {
+    seconds: 158,
+    chapters: [
+      [0, "Why it needs setup"],
+      [21, "Step 1: Add the account to lpm"],
+      [54, "Step 2: Pick it for a project"],
+      [71, "Step 3: Give it a Chrome profile"],
+      [102, "Step 4: Turn Chrome on"],
+      [136, "Result"],
+    ],
+  },
 };

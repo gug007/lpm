@@ -51,3 +51,4 @@ Manual order. Each published lesson is appended here and to the playlist in the 
 - Mini Apps in lpm: Your Own Dashboards, One Click Away — https://youtu.be/BSkOBv56AcI
 - Customize Project Rows in lpm: Branch, PR and Changes at a Glance — https://youtu.be/4wywPQufylo
 - Talk in lpm: Put an Agent to Work With One Sentence — https://youtu.be/EOjNrue4WD8
+- How to Use 2 Claude Code Accounts with Chrome in lpm — https://youtu.be/ArWuXIQ_ddU

@@ -80,3 +80,5 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Claude switches accounts before you hit the limit
 - Claude cuts you off in an hour
 - Stop burning Claude Opus on a typo
+- Two Claude Subscriptions, One Mac, Chrome on Both
+- One sentence, and Claude starts working
