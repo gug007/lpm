@@ -44,6 +44,7 @@ class InboundCoverageTest {
         "launchLpm",
         "lpmCommands", "lpmCommandSave", "lpmCommandDelete", "lpmCommandFolder",
         "lpmCommandExpand", "lpmCommandOtherFolder", "lpmCommandConvert",
+        "lpmSkillShare", "lpmSkillUpdates", "lpmSkillUpdate",
         "lpmCommandsChanged", "dictation", "gitDiscardFiles", "agentDialog", "actionPopup",
         "actionApp",
         "gitScanSecrets", "gitBranchFiles", "gitBranchDiffs", "gitPrDiscussion", "gitCheckLog",
@@ -60,7 +61,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(204, iosTypes.size)
+        assertEquals(207, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

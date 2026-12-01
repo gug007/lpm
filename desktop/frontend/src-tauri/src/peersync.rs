@@ -25,7 +25,8 @@ use crate::lpm_commands_folds::is_folds_file;
 use crate::lpm_commands_layout::is_layout_file;
 use crate::skillsync;
 use crate::skillsync_kept::{self, KeptSkills};
-use crate::syncstate::{BaseState, TOMBSTONE};
+use crate::skillsync_shared::{self, SharedSkills};
+use crate::syncstate::{BaseState, ItemState, SyncState, TOMBSTONE};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use sha2::{Digest, Sha256};
@@ -94,6 +95,10 @@ pub struct DigestMap {
     /// Project skills kept out of Git. None from a peer too old to sync them.
     #[serde(rename = "keptSkills", default, skip_serializing_if = "Option::is_none")]
     pub kept_skills: Option<KeptSkills>,
+    /// Global skills lpm didn't make that the person shared. None from a peer too
+    /// old to sync them, and when this computer's list can't be read.
+    #[serde(rename = "sharedSkills", default, skip_serializing_if = "Option::is_none")]
+    pub shared_skills: Option<SharedSkills>,
     /// Direct `extends:` refs per project, so the client can compute which
     /// templates a matched project references on either side.
     #[serde(rename = "projectExtends", default)]
@@ -116,6 +121,7 @@ impl DigestMap {
             "template" => self.templates.get(name),
             skillsync::KIND => self.skills.as_ref()?.get(name),
             skillsync_kept::KIND => self.kept_skills.as_ref()?.skills.get(name),
+            skillsync_shared::KIND => self.shared_skills.as_ref()?.skills.get(name),
             _ => None,
         }
     }
@@ -124,7 +130,7 @@ impl DigestMap {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncItem {
-    pub kind: String,      // "project" | "global" | "template" | "skill" | "kept-skill"
+    pub kind: String,      // "project" | "global" | "template" | "skill" | "kept-skill" | "shared-skill"
     pub name: String,      // project/template/skill name, global relative path, or <project>/<skill>
     pub direction: String, // "toLocal" | "toRemote"
     pub local_mtime: i64,
@@ -242,6 +248,7 @@ pub fn local_digest_map() -> DigestMap {
         dm.held_skills = list.held;
     }
     dm.kept_skills = Some(skillsync_kept::local_list(dm.projects.keys()));
+    dm.shared_skills = skillsync_shared::local_list();
 
     reconcile_and_attach(&mut dm);
     dm
@@ -268,98 +275,67 @@ fn reconcile_and_attach(dm: &mut DigestMap) {
     for (n, d) in dm.kept_skills.iter().flat_map(|kept| &kept.skills) {
         present.insert(item_key(skillsync_kept::KIND, n), d.hash.clone());
     }
+    for (n, d) in dm.shared_skills.iter().flat_map(|shared| &shared.skills) {
+        present.insert(item_key(skillsync_shared::KIND, n), d.hash.clone());
+    }
     let skills_read = dm.skills.is_some();
     let held = &dm.held_skills;
+    let shared_held = dm.shared_skills.as_ref().map(|s| &s.held);
     let state = crate::syncstate::mutate(|s| {
         let changed = s.reconcile(&present, |key| {
             tombstone_eligible(key)
-                || skill_of(key).is_some_and(|n| skills_read && !held.iter().any(|h| h == n))
+                || unit_of(skillsync::KIND, key).is_some_and(|n| skills_read && !held.iter().any(|h| h == n))
+                || unit_of(skillsync_shared::KIND, key)
+                    .is_some_and(|n| shared_held.is_some_and(|h| !h.iter().any(|x| x == n)))
         });
         (changed, s.clone())
     });
     dm.device = state.device.clone();
-    for (n, d) in dm.projects.iter_mut() {
-        if let Some(it) = state.items.get(&item_key("project", n)) {
-            d.rev = it.rev;
-            d.device = it.device.clone();
-        }
-    }
-    for (n, d) in dm.globals.iter_mut() {
-        if let Some(it) = state.items.get(&item_key("global", n)) {
-            d.rev = it.rev;
-            d.device = it.device.clone();
-        }
-    }
-    for (n, d) in dm.templates.iter_mut() {
-        if let Some(it) = state.items.get(&item_key("template", n)) {
-            d.rev = it.rev;
-            d.device = it.device.clone();
-        }
-    }
-    for (n, d) in dm.skills.iter_mut().flatten() {
-        if let Some(it) = state.items.get(&item_key(skillsync::KIND, n)) {
-            d.rev = it.rev;
-            d.device = it.device.clone();
-        }
-    }
-    for (n, d) in dm.kept_skills.iter_mut().flat_map(|kept| &mut kept.skills) {
-        if let Some(it) = state.items.get(&item_key(skillsync_kept::KIND, n)) {
-            d.rev = it.rev;
-            d.device = it.device.clone();
-        }
-    }
+    attach(&state, "project", dm.projects.iter_mut());
+    attach(&state, "global", dm.globals.iter_mut());
+    attach(&state, "template", dm.templates.iter_mut());
+    attach(&state, skillsync::KIND, dm.skills.iter_mut().flatten());
+    attach(&state, skillsync_kept::KIND, dm.kept_skills.iter_mut().flat_map(|kept| &mut kept.skills));
+    attach(&state, skillsync_shared::KIND, dm.shared_skills.iter_mut().flat_map(|shared| &mut shared.skills));
     for (key, it) in &state.items {
         if !it.deleted {
             continue;
         }
-        if let (Some(unit), Some(kept)) = (kept_unit_of(key), dm.kept_skills.as_mut()) {
-            kept.skills.insert(
-                unit.to_string(),
-                ItemDigest {
-                    rev: it.rev,
-                    device: it.device.clone(),
-                    deleted: true,
-                    ..Default::default()
-                },
-            );
+        if let (Some(unit), Some(kept)) = (unit_of(skillsync_kept::KIND, key), dm.kept_skills.as_mut()) {
+            kept.skills.insert(unit.to_string(), tombstone(it));
         }
-        if let (Some(name), Some(skills)) = (skill_of(key), dm.skills.as_mut()) {
-            skills.insert(
-                name.to_string(),
-                ItemDigest {
-                    rev: it.rev,
-                    device: it.device.clone(),
-                    deleted: true,
-                    ..Default::default()
-                },
-            );
+        if let (Some(name), Some(shared)) = (unit_of(skillsync_shared::KIND, key), dm.shared_skills.as_mut()) {
+            shared.skills.insert(name.to_string(), tombstone(it));
+        }
+        if let (Some(name), Some(skills)) = (unit_of(skillsync::KIND, key), dm.skills.as_mut()) {
+            skills.insert(name.to_string(), tombstone(it));
         }
         if let Some(rel) = key.strip_prefix("global/") {
             if is_deletable_global(rel) {
-                dm.globals.insert(
-                    rel.to_string(),
-                    ItemDigest {
-                        hash: String::new(),
-                        mtime: 0,
-                        rev: it.rev,
-                        device: it.device.clone(),
-                        deleted: true,
-                        ..Default::default()
-                    },
-                );
+                dm.globals.insert(rel.to_string(), tombstone(it));
             }
         }
     }
 }
 
-/// The skill a sidecar key names.
-fn skill_of(key: &str) -> Option<&str> {
-    key.strip_prefix(skillsync::KIND)?.strip_prefix('/')
+/// Each unit's revision and author, from the sidecar.
+fn attach<'a>(state: &SyncState, kind: &str, digests: impl Iterator<Item = (&'a String, &'a mut ItemDigest)>) {
+    for (n, d) in digests {
+        if let Some(it) = state.items.get(&item_key(kind, n)) {
+            d.rev = it.rev;
+            d.device = it.device.clone();
+        }
+    }
 }
 
-/// The `<project>/<skill>` a sidecar key names.
-fn kept_unit_of(key: &str) -> Option<&str> {
-    key.strip_prefix(skillsync_kept::KIND)?.strip_prefix('/')
+fn tombstone(it: &ItemState) -> ItemDigest {
+    ItemDigest { rev: it.rev, device: it.device.clone(), deleted: true, ..Default::default() }
+}
+
+/// The unit of `kind` a sidecar key names: a skill, or a kept skill's
+/// `<project>/<skill>`.
+fn unit_of<'a>(kind: &str, key: &'a str) -> Option<&'a str> {
+    key.strip_prefix(kind)?.strip_prefix('/')
 }
 
 /// Whether an absent sidecar entry keyed `key` should become a tombstone: files
@@ -399,6 +375,7 @@ pub fn legacy_view(mut dm: DigestMap) -> DigestMap {
     dm.skills = None;
     dm.held_skills.clear();
     dm.kept_skills = None;
+    dm.shared_skills = None;
     dm.globals.retain(|_, d| !d.deleted);
     for d in dm
         .projects
@@ -636,6 +613,17 @@ fn plan_core(
             }
         }
     }
+    let shared = local.shared_skills.as_ref().zip(remote.shared_skills.as_ref()).filter(|_| !legacy);
+    if let Some((l, r)) = shared {
+        for name in skillsync_shared::units(l, r) {
+            let (kind, ld, rd) = (skillsync_shared::KIND, l.skills.get(name), r.skills.get(name));
+            if let Some(it) = resolve_pair(kind, name, ld, rd, bases, legacy) {
+                if !skillsync_shared::lands_on_link(l, r, &it) {
+                    items.push(it);
+                }
+            }
+        }
+    }
     items
 }
 
@@ -653,6 +641,9 @@ pub fn skipped_skills(local: &DigestMap, remote: &DigestMap) -> Vec<String> {
     }
     if let (Some(l), Some(r)) = (&local.kept_skills, &remote.kept_skills) {
         names.extend(skillsync_kept::skipped(l, r));
+    }
+    if let (Some(l), Some(r)) = (&local.shared_skills, &remote.shared_skills) {
+        names.extend(skillsync_shared::skipped(l, r));
     }
     names.sort();
     names.dedup();
@@ -790,7 +781,7 @@ fn resolve_no_base(kind: &str, name: &str, l: &SideInfo, r: &SideInfo, legacy: b
     match (l.deleted, r.deleted) {
         (false, true) => item(kind, name, "toRemote", l.mtime, r.mtime, false, false),
         (true, false) => item(kind, name, "toLocal", l.mtime, r.mtime, false, false),
-        _ if matches!(kind, "project" | skillsync::KIND | skillsync_kept::KIND) && !legacy => {
+        _ if matches!(kind, "project" | skillsync::KIND | skillsync_kept::KIND | skillsync_shared::KIND) && !legacy => {
             let (dir, conflict) = match (l.scaffold, r.scaffold) {
                 (true, false) => ("toLocal", false),
                 (false, true) => ("toRemote", false),
@@ -876,6 +867,13 @@ pub fn converged_bases(local: &DigestMap, remote: &DigestMap) -> Vec<(String, Ba
             }
         }
     }
+    if let (Some(l), Some(r)) = (&local.shared_skills, &remote.shared_skills) {
+        for name in skillsync_shared::units(l, r) {
+            if let (Some(ld), Some(rd)) = (l.skills.get(name), r.skills.get(name)) {
+                push_if_equal(skillsync_shared::KIND, name, ld, rd, &mut out);
+            }
+        }
+    }
     out
 }
 
@@ -940,6 +938,9 @@ pub fn read_item(kind: &str, name: &str) -> Result<WireItem, String> {
     }
     if kind == skillsync_kept::KIND {
         return skillsync_kept::read_item(name);
+    }
+    if kind == skillsync_shared::KIND {
+        return skillsync_shared::read_item(name);
     }
     let path = read_path(kind, name)?;
     let mut bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
@@ -1043,6 +1044,7 @@ pub fn apply_item(item: &WireItem) -> Result<Applied, String> {
         "template" => apply_template(&item.name, &bytes)?,
         skillsync::KIND => skillsync::apply(&item.name, &bytes)?,
         skillsync_kept::KIND => skillsync_kept::apply(&item.name, &bytes)?,
+        skillsync_shared::KIND => skillsync_shared::apply(&item.name, &bytes)?,
         "global" => {
             if item.name == crate::telegramlink::FILE {
                 crate::telegramsync::adopt(&bytes, item.secret.as_deref())?;
@@ -1066,6 +1068,7 @@ pub fn portable_digest(kind: &str, name: &str, bytes: &[u8]) -> Result<String, S
         "project" => project_digest(bytes),
         "template" => Ok(sha256_hex(bytes)),
         skillsync::KIND | skillsync_kept::KIND => skillsync::wire_digest(bytes),
+        skillsync_shared::KIND => skillsync::files_digest(bytes),
         "global" => global_digest(name, bytes),
         other => Err(format!("unknown item kind: {other}")),
     }
@@ -1077,6 +1080,7 @@ pub fn delete_item(kind: &str, name: &str) -> Result<(), String> {
         "global" => delete_global(name),
         skillsync::KIND => skillsync::delete(name),
         skillsync_kept::KIND => skillsync_kept::delete(name),
+        skillsync_shared::KIND => skillsync_shared::delete(name),
         other => Err(format!("cannot delete {other}: only global files and skills")),
     }
 }
@@ -2563,8 +2567,8 @@ mod tests {
 
     #[test]
     fn a_sidecar_key_names_its_skill() {
-        assert_eq!(skill_of("skill/deploy"), Some("deploy"));
-        assert_eq!(skill_of("skills/deploy"), None);
-        assert_eq!(skill_of("global/skill/deploy"), None);
+        assert_eq!(unit_of(skillsync::KIND, "skill/deploy"), Some("deploy"));
+        assert_eq!(unit_of(skillsync::KIND, "skills/deploy"), None);
+        assert_eq!(unit_of(skillsync::KIND, "global/skill/deploy"), None);
     }
 }

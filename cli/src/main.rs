@@ -32,6 +32,7 @@ mod list;
 mod logs;
 mod lpm_commands;
 mod lpm_commands_lists;
+mod lpm_skill_updates;
 mod mobile;
 mod project;
 mod ready;
@@ -120,7 +121,7 @@ enum Commands {
     #[command(
         name = "skills",
         visible_alias = "skill",
-        about = "List, show, add, edit, and remove /name skills every agent can read"
+        about = "List, show, add, edit, and remove /name skills every agent can read, and share and update the ones from skills.sh or a git clone"
     )]
     Saved {
         #[command(subcommand)]

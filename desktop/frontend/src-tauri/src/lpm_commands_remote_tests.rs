@@ -31,6 +31,7 @@ fn sorts_the_stream_into_lpm_skills_and_others() {
     let layout = Layout {
         folders: vec!["Review".to_string()],
         skills: [("fix".to_string(), "Bugs".to_string()), ("lint".to_string(), "Review".to_string())].into(),
+        ..Layout::default()
     };
     let snap = parse_snapshot(&bytes, "/srv/.agents/skills", "/srv/.claude/skills", layout);
     assert!(snap.legacy);

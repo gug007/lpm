@@ -79,6 +79,13 @@ export default function PrivacyPage() {
             as a host, download from GitHub Releases.
           </li>
           <li>
+            <strong>Skill updates</strong>: for a global skill installed with
+            skills.sh or linked in from a git clone, the Skills tab asks its
+            source for a newer version at most once an hour: GitHub&rsquo;s API,
+            without your account, or the clone&rsquo;s own remote through git.
+            Update runs npx skills update or git pull for you.
+          </li>
+          <li>
             <strong>AI features</strong> (commit and pull request text,
             Generate with AI, prompt rewrites) run through the agent CLI you
             installed, under your own account, so that provider receives what

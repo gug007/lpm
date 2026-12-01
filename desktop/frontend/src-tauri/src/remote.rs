@@ -207,6 +207,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_lpm_commands::OTHER_SKILLS_FEATURE,
     crate::remote_lpm_commands::NESTED_FOLDERS_FEATURE,
     crate::remote_lpm_commands::COMMAND_USED_FEATURE,
+    crate::remote_lpm_commands::SKILL_UPDATES_FEATURE,
     crate::remote_ci::FEATURE,
     crate::remote_ci::COMMITS_FEATURE,
     crate::remote_ci::MERGE_FEATURE,
@@ -4825,7 +4826,8 @@ fn handle_msg(
             crate::remote_memory::handle(out, t, &v)
         }
         "lpmCommands" | "lpmCommandSave" | "lpmCommandDelete" | "lpmCommandFolder"
-        | "lpmCommandExpand" | "lpmCommandOtherFolder" | "lpmCommandConvert" => crate::remote_lpm_commands::handle(app, out, t, &v),
+        | "lpmCommandExpand" | "lpmCommandOtherFolder" | "lpmCommandConvert" | "lpmSkillShare"
+        | "lpmSkillUpdates" | "lpmSkillUpdate" => crate::remote_lpm_commands::handle(app, out, t, &v),
         "lpmCommandUsed" => crate::remote_lpm_commands::command_used(app, &v),
         "machines" | "machinePair" => crate::remote_machines::handle(app, out, t, &v),
         "gitHistory" | "gitCommitFiles" | "gitCommitPatch" => {

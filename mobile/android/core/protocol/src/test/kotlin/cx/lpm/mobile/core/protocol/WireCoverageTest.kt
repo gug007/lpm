@@ -42,7 +42,8 @@ class WireCoverageTest {
         "gitChecksRerun", "gitMergePr", "gitCommitChecks", "gitCommitFiles", "ciFixLoop",
         "gitMergePrWhenReady", "gitMergePrCancel",
         "gitCommitPatch", "lpmCommands", "lpmCommandSave", "lpmCommandDelete", "lpmCommandFolder",
-        "lpmCommandExpand", "lpmCommandOtherFolder", "lpmCommandConvert", "agentDialog",
+        "lpmCommandExpand", "lpmCommandOtherFolder", "lpmCommandConvert", "lpmSkillShare",
+        "lpmSkillUpdates", "lpmSkillUpdate", "agentDialog",
         "pickAgentDialog", "gitDiscardFiles", "gitMergeResolve", "gitMergeStop",
         "gitMergeAbort",
         "gitMergeContinue", "gitConflictTake", "gitConflictResolved", "actionPopup",
@@ -55,7 +56,7 @@ class WireCoverageTest {
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(214, iosBuilders.toSet().size)
+        assertEquals(217, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

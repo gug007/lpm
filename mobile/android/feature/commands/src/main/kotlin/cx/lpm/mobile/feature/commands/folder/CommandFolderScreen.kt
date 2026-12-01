@@ -37,6 +37,7 @@ import cx.lpm.mobile.feature.commands.list.FolderDialogs
 import cx.lpm.mobile.feature.commands.list.FolderRowUi
 import cx.lpm.mobile.feature.commands.list.NewFolderRow
 import cx.lpm.mobile.feature.commands.other.SkillRow
+import cx.lpm.mobile.feature.commands.other.SkillSourcesUi
 import cx.lpm.mobile.feature.commands.ui.BackButton
 import cx.lpm.mobile.feature.commands.ui.CommandsListPadding
 import cx.lpm.mobile.feature.commands.ui.CommandsScaffold
@@ -86,6 +87,7 @@ internal fun CommandFolderHost(
 ) {
     val commands by viewModel.commands.collectAsStateWithLifecycle()
     val others by viewModel.others.collectAsStateWithLifecycle()
+    val sources by viewModel.sources.collectAsStateWithLifecycle()
     val subfolders by viewModel.subfolders.collectAsStateWithLifecycle()
     val changeError by viewModel.changeError.collectAsStateWithLifecycle()
     val page = rememberCommandsPage(viewModel.watch)
@@ -106,6 +108,7 @@ internal fun CommandFolderHost(
             FolderSection(subfolders, viewModel.canAddFolder),
             commands,
             others,
+            sources,
             FolderPageActions(
                 openFolder = onOpenFolder,
                 newFolder = { dialog = FolderDialog.Create },
@@ -148,6 +151,7 @@ private fun CommandList(
     folders: FolderSection,
     commands: List<LpmCommand>,
     others: List<OtherSkill>,
+    sources: SkillSourcesUi,
     actions: FolderPageActions
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = CommandsListPadding) {
@@ -161,7 +165,11 @@ private fun CommandList(
                         CommandRow(command, onClick = { actions.edit(command) })
                     }
                     others.forEach { skill ->
-                        SkillRow(skill, onClick = { actions.openOther(skill.name) })
+                        SkillRow(
+                            skill,
+                            onClick = { actions.openOther(skill.name) },
+                            updateAvailable = sources.updateAvailable(skill.name)
+                        )
                     }
                 }
             }

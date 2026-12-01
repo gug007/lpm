@@ -295,6 +295,7 @@ pub(crate) fn snapshot_sync_backup() -> Result<String, String> {
     snapshot_sync_surface(&config::lpm_dir(), Path::new(&backup))?;
     crate::skillsync::back_up(&Path::new(&backup).join("skills"))?;
     crate::skillsync_kept::back_up(&Path::new(&backup).join("kept-skills"))?;
+    crate::skillsync_shared::back_up(&Path::new(&backup).join("shared-skills"))?;
     prune_backups(BACKUP_KEEP);
     Ok(backup)
 }

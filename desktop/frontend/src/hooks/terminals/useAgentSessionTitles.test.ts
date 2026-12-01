@@ -27,6 +27,7 @@ vi.mock("../../../bridge/commands", () => ({
 
 import {
   sessionTitlePollKey,
+  titleLookupsEnabled,
   useAgentSessionTitles,
 } from "./useAgentSessionTitles";
 
@@ -112,6 +113,19 @@ describe("sessionTitlePollKey", () => {
 
     expect(sessionTitlePollKey(withTitle)).toBe(sessionTitlePollKey(first));
     expect(sessionTitlePollKey(manual)).not.toBe(sessionTitlePollKey(first));
+  });
+});
+
+describe("titleLookupsEnabled", () => {
+  it.each([
+    ["this Mac's project on screen", true, true, true, true],
+    ["this Mac's project off screen", true, true, false, true],
+    ["an older host's project on screen", false, true, true, true],
+    ["an older host's project off screen", false, true, false, false],
+    ["a host that titles its own tabs", false, false, true, false],
+    ["an SSH project", false, false, true, false],
+  ])("%s", (_case, localSessions, titlesHere, visible, expected) => {
+    expect(titleLookupsEnabled({ localSessions, titlesHere, visible })).toBe(expected);
   });
 });
 
@@ -228,6 +242,45 @@ describe("useAgentSessionTitles", () => {
     expect(commandMocks.AgentSessionTitle).toHaveBeenCalledTimes(3);
     await vi.advanceTimersByTimeAsync(1);
     expect(commandMocks.AgentSessionTitle).toHaveBeenCalledTimes(4);
+
+    await vi.advanceTimersByTimeAsync(14999);
+    expect(commandMocks.AgentSessionTitle).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(commandMocks.AgentSessionTitle).toHaveBeenCalledTimes(5);
+  });
+
+  it("keeps a titled tab on the refresh cadence beside one that never gets a title", async () => {
+    commandMocks.AgentSessionTitle.mockImplementation(
+      async (_project: string, _provider: string, sessionId: string) =>
+        sessionId === "titled" ? "Conversation" : null,
+    );
+    const tree = makePaneLeaf("pane", [
+      makeTerminal("term-1", "Claude", {
+        agentSession: { provider: "claude", sessionId: "titled" },
+      }),
+      makeTerminal("term-2", "Claude 2", {
+        agentSession: { provider: "claude", sessionId: "never-prompted" },
+      }),
+    ]);
+    const treeRef: RefObject<PaneNode | null> = { current: tree };
+    const applyTree = (next: PaneNode | null) => {
+      treeRef.current = next;
+    };
+    const titledLookups = () =>
+      commandMocks.AgentSessionTitle.mock.calls.filter(
+        ([, , sessionId]) => sessionId === "titled",
+      ).length;
+
+    await renderHarness({ tree, treeRef, applyTree });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000 + 5000 + 15000);
+    });
+    const settled = titledLookups();
+
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(titledLookups()).toBe(settled + 1);
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(titledLookups()).toBe(settled + 2);
   });
 
   it("returns to the fast cadence once a title lands", async () => {

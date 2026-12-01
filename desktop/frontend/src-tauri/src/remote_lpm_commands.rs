@@ -1,5 +1,5 @@
 // Phone-side lpm skills: the `lpmCommands`, `lpmCommandSave`,
-// `lpmCommandDelete`, `lpmCommandFolder` and `lpmCommandExpand` verbs behind
+// `lpmCommandDelete`, `lpmCommandFolder`, `lpmCommandExpand` and `lpmSkill*` verbs behind
 // lpm Link's Skills screen and its composer's `/` menu, and the lpm rows of
 // its `slash` reply, and `lpmCommandUsed`, which counts the menu's other
 // commands. They go through the dispatcher the desktop uses, so a
@@ -26,6 +26,9 @@ pub const NESTED_FOLDERS_FEATURE: &str = "lpmNestedFolders";
 /// The phone may send `lpmCommandUsed`.
 pub const COMMAND_USED_FEATURE: &str = "lpmCommandUsed";
 
+/// The phone may send `lpmSkillShare`, `lpmSkillUpdates` and `lpmSkillUpdate`.
+pub const SKILL_UPDATES_FEATURE: &str = "lpmSkillUpdates";
+
 fn kind(verb: &str, v: &Value) -> &'static str {
     match verb {
         "lpmCommands" => "list",
@@ -34,6 +37,9 @@ fn kind(verb: &str, v: &Value) -> &'static str {
         "lpmCommandExpand" => "expand",
         "lpmCommandOtherFolder" => "moveOther",
         "lpmCommandConvert" => "convert",
+        "lpmSkillShare" => "share",
+        "lpmSkillUpdates" => "updates",
+        "lpmSkillUpdate" => "update",
         _ => match v.get("op").and_then(Value::as_str) {
             Some("create") => "createFolder",
             Some("rename") => "renameFolder",
@@ -53,7 +59,8 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {
         let answer = Request::parse(kind(&verb, &v), &v)
             .and_then(|request| dispatch(&app, &project, request))
             .and_then(|reply| match reply {
-                Reply::Expanded(_) => reply.to_value(),
+                Reply::Expanded(_) | Reply::Updated(_) => reply.to_value(),
+                Reply::Updates(_) => reply.to_value().map(|updates| json!({ "updates": updates })),
                 _ => reply.to_value().map(|lists| json!({ "lists": lists })),
             });
         let mut reply = match answer {

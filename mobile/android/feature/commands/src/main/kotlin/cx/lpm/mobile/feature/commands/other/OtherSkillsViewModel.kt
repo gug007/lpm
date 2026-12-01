@@ -6,9 +6,12 @@ import cx.lpm.mobile.core.data.commands.CommandOutcome
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.CommandScope
+import cx.lpm.mobile.core.model.Haptic
+import cx.lpm.mobile.core.model.HapticCue
 import cx.lpm.mobile.core.model.LpmCommandList
 import cx.lpm.mobile.core.model.OtherSpot
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.next
 import cx.lpm.mobile.feature.commands.CommandsWatch
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -23,6 +26,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The skills not made in lpm in one list's places (iOS `OtherSkillsScreen`). */
@@ -44,12 +48,24 @@ class OtherSkillsViewModel @AssistedInject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LpmCommandList())
 
+    /** Where the list's skills came from, and the ones updating. */
+    val sources: StateFlow<SkillSourcesUi> = sessions.sourcesUi(session, scope, viewModelScope)
+
     private val mutableError = MutableStateFlow<String?>(null)
 
     /** A change the Mac refused. */
     val error: StateFlow<String?> = mutableError.asStateFlow()
 
+    private val mutableHaptic = MutableStateFlow<HapticCue?>(null)
+
+    /** What a finished update makes the phone feel. */
+    val haptic: StateFlow<HapticCue?> = mutableHaptic.asStateFlow()
+
     val canChange: Boolean get() = watch.store?.otherSkillsAvailable == true
+
+    /** A global one can be shared with the person's other computers and updated. */
+    val canShare: Boolean
+        get() = scope == CommandScope.Global && watch.store?.skillUpdatesAvailable == true
 
     fun dismissError() {
         mutableError.value = null
@@ -65,11 +81,35 @@ class OtherSkillsViewModel @AssistedInject constructor(
         change(onDone) { store.convert(project, scope, name, toLpm = true) }
     }
 
-    private fun change(onDone: () -> Unit = {}, op: suspend () -> CommandOutcome<Unit>) {
+    /** [onDone] runs either way, once the Mac answered. */
+    fun share(name: String, shared: Boolean, onDone: () -> Unit) {
+        val store = watch.store ?: return onDone()
+        change(onDone, onFailed = onDone) { store.share(project, name, shared) }
+    }
+
+    fun update(names: List<String>) {
+        val store = watch.store ?: return
+        change(cue = true) { store.update(project, names) }
+    }
+
+    private fun change(
+        onDone: () -> Unit = {},
+        onFailed: () -> Unit = {},
+        cue: Boolean = false,
+        op: suspend () -> CommandOutcome<Unit>
+    ) {
         viewModelScope.launch {
             when (val outcome = op()) {
-                is CommandOutcome.Done -> onDone()
-                is CommandOutcome.Failed -> mutableError.value = outcome.error
+                is CommandOutcome.Done -> {
+                    if (cue) mutableHaptic.update { it.next(Haptic.Success) }
+                    onDone()
+                }
+
+                is CommandOutcome.Failed -> {
+                    if (cue) mutableHaptic.update { it.next(Haptic.Error) }
+                    mutableError.value = outcome.error
+                    onFailed()
+                }
             }
         }
     }

@@ -1278,6 +1278,27 @@ and without `root` it goes back to the Other skills group. And `lpmCommandConver
 an lpm skill, `false` makes an lpm skill an other skill, in its folder either way.
 It stays in its list; a skill behind someone's link can't be converted.
 
+Each of those also carries `shared` and `linked`. `linked` is true for one read
+through a link to a folder somewhere else, such as a clone: it can't be converted,
+so the phone doesn't offer that. `shared` is true for a global one the person
+shares with their other computers, and only the global list has them.
+
+When `features` has `"lpmSkillUpdates"`, the global list's other skills can be
+shared and updated from their source. `lpmSkillShare` turns sharing on or off; the
+Mac keeps the choice in lpm's own list, not in the skill's file, so an update that
+replaces the folder keeps it shared, and every computer's copy stays when sharing
+stops. `lpmSkillUpdates` says where each one came from: `kind` `"skills"` for one
+`npx skills add` installed, with `label` the repository (`owner/repo`), or `"git"`
+for one linked in from a clone, with `label` the clone's folder (`~/code/skills`).
+`updateAvailable` says its source has a newer version, and `problem` why the source
+couldn't be asked. The Mac asks the sources at most once an hour, unless `force`; a
+reply without a check yet has `checkedAt: null`. A skill without a source isn't
+listed. `lpmSkillUpdate` gets the newest version of the named ones with the source's
+own tool (`npx skills update`, or `git pull --ff-only` in the clone), which can take
+a few minutes, and says which were `updated` and which `failed` with the sentence to
+show; a failed one is left as it was. Send the names whose `updateAvailable` is true
+for Update all. The new files reach the person's other computers by config sync.
+
 A folder's name in `folders`, in a command's or other skill's `folder` and in every
 verb is its whole path: `Work/Reviews` sits inside `Work`. `folders` names every
 level, each folder right before the ones inside it. The phone shows a level at a
@@ -1322,6 +1343,9 @@ lists hold, or a skill that agent can't reach comes back as the prompt. Without
 | `{ "t": "lpmCommandFolder", "project": "<name>", "op": "create"\|"rename"\|"delete", "scope": "global"\|"project", "name": "<folder>", "newName": "<folder>"? }` | `{ "t": "lpmCommandFolder", "ok": true, "lists": LpmCommandLists }` / `{ "ok": false, "error": "…" }` — a folder is the path to it, `Parent/Child` for one inside another (see below), each level trimmed and not starting with a dot or holding any of `\:*?"<>\|`. Creating one creates the folders it sits inside. `rename` takes the whole new path, so it also moves a folder, and what's inside goes with it; a folder can't move into itself or onto one that exists. `delete` keeps what the folder holds: its commands and folders move up a level (to No folder from the top level), a folder landing on one of the same name joining it |
 | `{ "t": "lpmCommandOtherFolder", "project": "<name>", "scope": "global"\|"project", "name": "<skill>", "folder": "<folder>"\|null, "root"?: true }` | `{ "t": "lpmCommandOtherFolder", "ok": true, "lists": LpmCommandLists }` / `{ "ok": false, "error": "…" }` |
 | `{ "t": "lpmCommandConvert", "project": "<name>", "scope": "global"\|"project", "name": "<skill>", "toLpm": true\|false }` | `{ "t": "lpmCommandConvert", "ok": true, "lists": LpmCommandLists }` / `{ "ok": false, "error": "…" }` |
+| `{ "t": "lpmSkillShare", "project": "<name>", "name": "<skill>", "shared": true\|false }` | `{ "t": "lpmSkillShare", "ok": true, "lists": LpmCommandLists }` / `{ "ok": false, "error": "…" }` — global list only. Sent only when `features` has `"lpmSkillUpdates"` |
+| `{ "t": "lpmSkillUpdates", "project": "<name>", "force": true\|false? }` | `{ "t": "lpmSkillUpdates", "ok": true, "updates": { "sources": [{ "name": "<skill>", "kind": "skills"\|"git", "label": "<owner/repo or folder>", "updateAvailable": true\|false, "problem": "<sentence>"? }], "checkedAt": <unix ms>\|null } }` / `{ "ok": false, "error": "…" }` |
+| `{ "t": "lpmSkillUpdate", "project": "<name>", "names": ["<skill>", …] }` | `{ "t": "lpmSkillUpdate", "ok": true, "updated": ["<skill>"…], "failed": [{ "name": "<skill>", "error": "<sentence to show>" }…], "updates": { … as lpmSkillUpdates } }` / `{ "ok": false, "error": "…" }` — a `lpmCommandsChanged` push follows |
 | `{ "t": "lpmCommandExpand", "project": "<name>", "name": "<command>", "args": "<the words after it>", "cli": "<the terminal's agent>"? }` | `{ "t": "lpmCommandExpand", "ok": true, "text": "<what to send>", "missing": ["<variable>"…] }` / `{ "ok": false, "error": "…" }` — the prompt with `{{branch}}`, `{{project}}` and `{{dir}}` (the folder holding the command's file, on the computer its agent runs on; `missing` for a global command in an SSH project) filled in by the Mac, each other `{{name}}` taking a word of `args` in order (the last taking the rest), `$ARGUMENTS` taking all of them, and `args` appended on a new paragraph when the prompt has nowhere to put them. `missing` names the variables still left as `{{name}}` in `text`. It counts as a run of the skill (`runs`, `lastRunAt`) |
 
 A change from the desktop, another phone or a paired Mac pushes

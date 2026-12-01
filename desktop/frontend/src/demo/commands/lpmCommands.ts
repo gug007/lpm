@@ -59,7 +59,11 @@ function fromSeed(seeded: SeedLpmCommand[], scope: CommandScope, root = ""): Lis
       tracked: scope === "project",
       ...(runs ? { runs, recentRuns: runs, lastRunAt: loaded - (ranAgo ?? 0) } : {}),
     })),
-    others: (seedData().lpmCommands?.others?.[scope] ?? []).map((o) => ({ ...o, path: joinAbs(root, o.path) })),
+    others: (seedData().lpmCommands?.others?.[scope] ?? []).map((o) => ({
+      ...o,
+      path: joinAbs(root, o.path),
+      shared: o.shared ?? false,
+    })),
     inRepo: scope === "project",
     folds: NO_FOLDS[scope],
   };
@@ -78,6 +82,11 @@ function projectList(project: string): List | null {
     byProject.set(project, list);
   }
   return list;
+}
+
+// The global skills not made in lpm, which are the ones a source can belong to.
+export function globalOtherNames(): string[] {
+  return globalList().others.map((o) => o.name);
 }
 
 function listOf(project: string, scope: CommandScope): List {
@@ -315,6 +324,12 @@ export const lpmCommandCommands: CommandMap = {
       });
     }
     return changed(str(project), scope as CommandScope);
+  },
+  share_other_skill: ({ project, name, shared }) => {
+    const other = globalList().others.find((o) => o.name === name);
+    if (!other) throw new Error(`/${str(name)} isn't in this list any more.`);
+    other.shared = !!shared;
+    return changed(str(project), "global");
   },
   import_lpm_commands: ({ project }) => ({ imported: 0, list: lists(str(project)) }),
   expand_lpm_command: ({ project, name, args }) => expand(str(project), str(name), str(args)),

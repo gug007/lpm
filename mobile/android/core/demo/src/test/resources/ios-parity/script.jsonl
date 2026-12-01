@@ -727,6 +727,15 @@
 {"at": 76700, "frame": {"t": "lpmCommandExpand", "project": "", "name": "kit-all", "args": "", "reqId": "e14"}}
 {"at": 76700, "frame": {"t": "lpmCommandDelete", "project": "storefront", "reqId": "d4", "target": {"scope": "project", "folder": "Review", "name": "kit"}}}
 {"at": 76700, "frame": {"t": "lpmCommandDelete", "project": "storefront", "reqId": "d5", "target": {"scope": "global", "folder": null, "name": "kit-all"}}}
+{"at": 76750, "frame": {"t": "lpmSkillUpdates", "project": "storefront", "reqId": "u1"}}
+{"at": 76750, "frame": {"t": "lpmSkillUpdates", "project": "", "force": true, "reqId": "u2"}}
+{"at": 76750, "frame": {"t": "lpmSkillShare", "project": "storefront", "reqId": "h1", "name": "find-docs", "shared": true}}
+{"at": 76750, "frame": {"t": "lpmSkillShare", "project": "storefront", "reqId": "h2", "name": "nope", "shared": true}}
+{"at": 76750, "frame": {"t": "lpmSkillShare", "project": "", "reqId": "h3", "name": "nope", "shared": false}}
+{"at": 76750, "frame": {"t": "lpmSkillShare", "project": "storefront", "reqId": "h4", "name": "playwright-cli", "shared": false}}
+{"at": 76760, "frame": {"t": "lpmSkillUpdate", "project": "storefront", "reqId": "p1", "names": ["find-docs", "playwright-cli", "find-docs", "nope"]}}
+{"at": 76760, "frame": {"t": "lpmSkillUpdate", "project": "storefront", "reqId": "p2", "names": []}}
+{"at": 76770, "frame": {"t": "lpmSkillUpdates", "project": "storefront", "reqId": "u3"}}
 {"at": 76800, "frame": {"t": "lpmCommands", "project": "storefront", "reqId": "c3"}}
 {"at": 76800, "frame": {"t": "lpmCommands", "project": "api-gateway", "reqId": "c4"}}
 {"at": 76800, "frame": {"t": "slash", "id": "demo-storefront-claude", "project": "storefront"}}

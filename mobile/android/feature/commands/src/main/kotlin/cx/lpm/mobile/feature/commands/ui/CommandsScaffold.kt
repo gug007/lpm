@@ -29,8 +29,8 @@ import cx.lpm.mobile.feature.commands.R
 /**
  * A Commands page: the bar with [leading], [title] and "+" ([onNewCommand], none on a
  * page that only reads), over [content] that pulls to refresh. [beforeNewCommand] shares
- * the "+" button's glass capsule. [inSheet] drops the status bar inset for the room
- * under a sheet's grabber.
+ * the "+" button's glass capsule; a page that only reads can have [action] there
+ * instead. [inSheet] drops the status bar inset for the room under a sheet's grabber.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,6 +44,7 @@ internal fun CommandsScaffold(
     inSheet: Boolean = false,
     newCommandEnabled: Boolean = true,
     beforeNewCommand: (@Composable RowScope.() -> Unit)? = null,
+    action: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     Column(
@@ -57,7 +58,9 @@ internal fun CommandsScaffold(
             windowInsets = if (inSheet) WindowInsets(0) else WindowInsets.statusBars,
             leading = leading,
             trailing = {
-                if (onNewCommand != null) {
+                if (onNewCommand == null) {
+                    action?.invoke(this)
+                } else {
                     val icon = painterResource(DesignR.drawable.ic_add)
                     val label = stringResource(R.string.commands_new_command)
                     if (beforeNewCommand == null) {

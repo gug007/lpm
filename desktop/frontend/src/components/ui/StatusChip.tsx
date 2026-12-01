@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 
-export type StatusTone = "neutral" | "success" | "attention" | "danger";
+export type StatusTone = "neutral" | "accent" | "success" | "attention" | "danger";
 
 const TONES: Record<StatusTone, string> = {
   neutral: "bg-[var(--bg-active)] text-[var(--text-secondary)]",
+  accent: "bg-[var(--accent-cyan)]/15 text-[var(--accent-cyan)]",
   success: "bg-[var(--accent-green)]/12 text-[var(--accent-green)]",
   attention: "bg-[var(--accent-amber)]/14 text-[var(--accent-amber)]",
   danger: "bg-[var(--accent-red)]/12 text-[var(--accent-red)]",

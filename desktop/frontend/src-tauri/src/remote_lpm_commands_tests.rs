@@ -19,6 +19,8 @@ fn other(name: &str, folder: Option<&str>) -> OtherSkill {
         path: String::new(),
         folder: folder.map(str::to_string),
         at_root: false,
+        shared: false,
+        linked: false,
     }
 }
 

@@ -105,7 +105,11 @@ data class OtherSkill(
     val agents: List<String>,
     val path: String,
     val folder: String? = null,
-    val atRoot: Boolean = false
+    val atRoot: Boolean = false,
+    /** Shared with the person's other computers (the global list only). */
+    val shared: Boolean = false,
+    /** Read through a link to a folder somewhere else, such as a clone: it can't be converted. */
+    val linked: Boolean = false
 ) {
     val reach: List<AgentReach>
         get() = HandoffAgent.ALL.map { AgentReach(it.name, it.cli in agents) }
@@ -120,7 +124,9 @@ data class OtherSkill(
             agents = o.strings("agents").orEmpty(),
             path = o.string("path").orEmpty(),
             folder = o.string("folder"),
-            atRoot = o.bool("atRoot") == true
+            atRoot = o.bool("atRoot") == true,
+            shared = o.bool("shared") == true,
+            linked = o.bool("linked") == true
         )
     }
 }

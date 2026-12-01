@@ -99,6 +99,31 @@ sealed interface WireCommands {
         put("toLpm", toLpm)
     }
 
+    /** Shares a global skill not made in lpm with the person's other computers, or stops. */
+    fun lpmSkillShare(project: String, reqId: String, name: String, shared: Boolean): String =
+        frame("lpmSkillShare") {
+            put("project", project)
+            put("name", name)
+            put("shared", shared)
+            put("reqId", reqId)
+        }
+
+    /** Where the global list's other skills came from; the Mac asks at most hourly unless [force]. */
+    fun lpmSkillUpdates(project: String, reqId: String, force: Boolean = false): String =
+        frame("lpmSkillUpdates") {
+            put("project", project)
+            put("force", force)
+            put("reqId", reqId)
+        }
+
+    /** Gets the newest version of each of [names] from its source. */
+    fun lpmSkillUpdate(project: String, reqId: String, names: List<String>): String =
+        frame("lpmSkillUpdate") {
+            put("project", project)
+            putStrings("names", names)
+            put("reqId", reqId)
+        }
+
     /** A sent `/` command that isn't an lpm skill, for the menu's Most used. Gets no reply. */
     fun lpmCommandUsed(project: String, name: String): String = frame("lpmCommandUsed") {
         put("project", project)

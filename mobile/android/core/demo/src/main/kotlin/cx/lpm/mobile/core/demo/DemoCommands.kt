@@ -54,18 +54,24 @@ private fun DemoServer.answerCommands(verb: String, o: Dict) {
     } else {
         null
     }
+    val reply = commandReply(verb, project, o) { commandsReply(verb, project, o) }
+    pushAfter(0.2, reply)
+    if (reply["ok"] != true || verb == "lpmCommands") return
+    val global = if (verb == "lpmCommandExpand") ranScope == "global" else touchesGlobal(o)
+    pushAfter(0.2, mapOf("t" to "lpmCommandsChanged", "project" to if (global) "" else project))
+}
+
+/** The Mac's answer to [verb]: what [body] gives, or why it refused. */
+internal fun commandReply(verb: String, project: String, o: Dict, body: () -> Dict): Map<String, Any?> {
     val reply: MutableMap<String, Any?> = try {
-        commandsReply(verb, project, o).toMutableMap().apply { put("ok", true) }
+        body().toMutableMap().apply { put("ok", true) }
     } catch (e: DemoCommandError) {
         mutableMapOf("ok" to false, "error" to e.message)
     }
     reply["t"] = verb
     reply["project"] = project
     if (o.containsKey("reqId")) reply["reqId"] = o["reqId"]
-    pushAfter(0.2, reply)
-    if (reply["ok"] != true || verb == "lpmCommands") return
-    val global = if (verb == "lpmCommandExpand") ranScope == "global" else touchesGlobal(o)
-    pushAfter(0.2, mapOf("t" to "lpmCommandsChanged", "project" to if (global) "" else project))
+    return reply
 }
 
 /** A change to the global list, which every project shows, names no project in its push. */
@@ -131,7 +137,7 @@ internal fun DemoServer.updateCommands(
     if (scope == "global") world.commandsGlobal = list else world.commandsByProject[project] = list
 }
 
-private fun DemoServer.commandLists(project: String): Dict = mapOf(
+internal fun DemoServer.commandLists(project: String): Dict = mapOf(
     "global" to wireCommands(world.commandsGlobal, "global", project, nowMillis()),
     "project" to ownCommands(project)?.let { wireCommands(it, "project", project, nowMillis()) },
     "projectError" to null
@@ -167,7 +173,9 @@ private fun wireCommands(list: DemoCommandList, scope: String, project: String, 
                 "preview" to o.preview,
                 "agents" to o.agents,
                 "path" to o.path.replace("{root}", "/Users/demo/dev/$project"),
-                "folder" to o.folder
+                "folder" to o.folder,
+                "shared" to o.shared,
+                "linked" to o.linked
             ) + if (o.atRoot) mapOf("atRoot" to true) else emptyMap()
         },
         "folders" to list.folders.sortedBy(::folderOrder),

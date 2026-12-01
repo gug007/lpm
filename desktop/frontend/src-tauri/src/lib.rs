@@ -222,6 +222,7 @@ mod lpm_commands_git;
 mod lpm_commands_import;
 mod lpm_commands_layout;
 mod lpm_commands_local;
+mod lpm_commands_mark;
 mod lpm_commands_migrate;
 mod lpm_commands_names;
 mod lpm_commands_ops;
@@ -229,6 +230,8 @@ mod lpm_commands_remote;
 mod lpm_commands_shared;
 mod lpm_commands_snapshot;
 mod lpm_commands_usage;
+mod lpm_skill_sources;
+mod lpm_skill_updates;
 mod mainwindow;
 mod mdns;
 mod mediacache;
@@ -421,6 +424,7 @@ mod synckeys;
 mod syncstate;
 mod skillsync;
 mod skillsync_kept;
+mod skillsync_shared;
 mod syncsurface;
 mod sys;
 mod tabshare;
@@ -524,6 +528,7 @@ use lpm_commands_cmds::{
     import_lpm_commands, list_lpm_commands, load_skill_folds, record_slash_command,
     rename_lpm_command_folder, save_lpm_command, set_skill_fold,
 };
+use lpm_skill_updates::{share_other_skill, skill_updates, update_skills};
 use aigen_limit::use_ai_account;
 use aigen_split::generate_commit_split;
 use browser::*;

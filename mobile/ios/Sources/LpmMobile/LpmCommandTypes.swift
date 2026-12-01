@@ -78,6 +78,10 @@ struct OtherSkill: Identifiable, Equatable {
     let folder: String?
     /// With the list's skills in no folder, out of the Other skills group.
     let atRoot: Bool
+    /// Shared with the person's other computers (the global list only).
+    let shared: Bool
+    /// Read through a link to a folder somewhere else, such as a clone: it can't be converted.
+    let linked: Bool
 
     var id: String { name }
 
@@ -94,6 +98,8 @@ struct OtherSkill: Identifiable, Equatable {
         path = o["path"] as? String ?? ""
         folder = o["folder"] as? String
         atRoot = o["atRoot"] as? Bool ?? false
+        shared = o["shared"] as? Bool ?? false
+        linked = o["linked"] as? Bool ?? false
     }
 }
 
@@ -229,6 +235,8 @@ struct LpmCommandReply {
     let reqId: String
     let lists: LpmCommandLists?
     let expansion: LpmCommandExpansion?
+    let updates: LpmSkillUpdates?
+    let updateResult: LpmSkillUpdateResult?
     let error: String?
 
     init(_ o: [String: Any]) {
@@ -238,6 +246,8 @@ struct LpmCommandReply {
         expansion = ok && o["t"] as? String == "lpmCommandExpand"
             ? LpmCommandExpansion(text: o["text"] as? String ?? "", missing: o["missing"] as? [String] ?? [])
             : nil
+        updates = ok ? (o["updates"] as? [String: Any]).map(LpmSkillUpdates.init) : nil
+        updateResult = ok && o["t"] as? String == "lpmSkillUpdate" ? LpmSkillUpdateResult(o) : nil
         error = ok ? nil : (o["error"] as? String ?? "Couldn't reach your skills on the Mac.")
     }
 }

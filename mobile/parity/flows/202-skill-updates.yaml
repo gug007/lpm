@@ -1,0 +1,86 @@
+# Global skills not made in lpm: Update available on a row and Update all over the
+# list; a skill's Source (skills.sh), Share with my computers, then Update. One linked
+# in from a clone has no Convert to lpm skill.
+appId: cx.lpm.mobile
+name: 202-skill-updates
+tags: [demo, commands]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Skills"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Skills"
+      - extendedWaitUntil:
+          visible: "Review"
+          timeout: 5000
+- tapOn: "Global"
+- extendedWaitUntil:
+    visible: "Testing"
+    timeout: 5000
+- tapOn: "Other skills"
+- extendedWaitUntil:
+    visible: "/find-docs"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "Update available"
+    timeout: 5000
+- assertVisible: "Update all"
+- assertVisible: "/playwright-cli"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-other-skills
+- tapOn: "/playwright-cli"
+- extendedWaitUntil:
+    visible: "Works in"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Git clone"
+    direction: DOWN
+- assertVisible: "~/code/agent-skills"
+- assertNotVisible: "Update available"
+- scrollUntilVisible:
+    element: "A link to a folder somewhere else, so it can't be converted."
+    direction: DOWN
+- assertNotVisible: "Convert to lpm skill"
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "/find-docs"
+    timeout: 5000
+- tapOn: "/find-docs"
+- extendedWaitUntil:
+    visible: "Works in"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Kept in lpm's own list, so an update can't unshare it."
+    direction: DOWN
+- assertVisible: "skills.sh"
+- assertVisible: "acme/agent-skills"
+- assertVisible: "Update available"
+- assertVisible: "Share with my computers"
+- assertVisible: "Kept in lpm's own list, so an update can't unshare it."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-other-skill
+- tapOn: "Update"
+- extendedWaitUntil:
+    notVisible: "Update available"
+    timeout: 8000
+- assertVisible: "skills.sh"
+- assertNotVisible: "Updating…"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-updated
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "/testflight-upload"
+    timeout: 5000
+- assertNotVisible: "Update available"
+- assertNotVisible: "Update all"

@@ -31,6 +31,10 @@ pub(crate) struct Layout {
     /// Skill to folder.
     #[serde(default)]
     pub skills: BTreeMap<String, String>,
+    /// Skills not made in lpm that sync to this person's other computers. The
+    /// global layout syncs too, so every computer holds the same list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shared: Vec<String>,
 }
 
 impl Layout {
@@ -40,6 +44,18 @@ impl Layout {
         for folder in folders {
             add_folder(&mut self.folders, folder);
         }
+    }
+
+    pub(crate) fn share(&mut self, name: &str, on: bool) {
+        self.shared.retain(|n| n != name);
+        if on {
+            self.shared.push(name.to_string());
+            self.shared.sort();
+        }
+    }
+
+    pub(crate) fn is_shared(&self, name: &str) -> bool {
+        self.shared.iter().any(|n| n == name)
     }
 
     pub(crate) fn file(&mut self, name: &str, folder: Option<&str>) {

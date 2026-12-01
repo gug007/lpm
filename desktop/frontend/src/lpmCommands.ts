@@ -40,6 +40,33 @@ export interface OtherSkill {
   folder?: string | null;
   // Shown with the skills in no folder, out of the Other skills group.
   atRoot?: boolean;
+  // Synced to this person's other computers (the global list only).
+  shared?: boolean;
+  // Read through a link to a folder somewhere else, so it can't be converted.
+  linked?: boolean;
+}
+
+// Where a global skill not made in lpm came from: installed by skills.sh, its
+// label the repository, or linked in from a git clone, its label that folder.
+export interface SkillSource {
+  name: string;
+  kind: "skills" | "git";
+  label: string;
+  updateAvailable: boolean;
+  // Why its source couldn't be asked.
+  problem?: string;
+}
+
+export interface SkillUpdates {
+  sources: SkillSource[];
+  // When the sources were last asked; null before the first time.
+  checkedAt: number | null;
+}
+
+export interface SkillUpdateResult {
+  updated: string[];
+  failed: { name: string; error: string }[];
+  updates: SkillUpdates;
 }
 
 export interface CommandScopeList {

@@ -12,6 +12,7 @@ use crate::lpm_commands_folds::{self as folds, SkillFolds};
 use crate::lpm_commands_ops as ops;
 use crate::lpm_commands_shared as shared;
 use crate::lpm_commands_usage as usage;
+use crate::lpm_skill_updates::{SkillUpdates, UpdateResult};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::Value;
@@ -30,6 +31,13 @@ pub(crate) enum Request {
     /// neither puts it back in the Other skills group.
     MoveOther { scope: Scope, name: String, folder: Option<String>, root: bool },
     Convert { scope: Scope, name: String, to_lpm: bool },
+    /// Shares a global skill lpm didn't make with this person's other computers.
+    Share { name: String, shared: bool },
+    /// Where the global skills lpm didn't make came from, and which have a newer
+    /// version; `force` asks their sources even within the hour.
+    Updates { force: bool },
+    /// Gets each named skill's newest version from its source.
+    Update { names: Vec<String> },
     Import { scope: Scope },
     /// `cli` is the agent the run goes to, None to get the prompt whatever it is.
     Expand { name: String, args: String, cli: Option<String> },
@@ -52,11 +60,13 @@ pub(crate) enum Reply {
     Imported(ImportResult),
     Expanded(Expanded),
     Folds(SkillFolds),
+    Updates(SkillUpdates),
+    Updated(UpdateResult),
     Noted,
 }
 
 impl Reply {
-    fn lists(self) -> Result<LpmCommands, String> {
+    pub(crate) fn lists(self) -> Result<LpmCommands, String> {
         match self {
             Reply::Lists(lists) => Ok(lists),
             _ => Err("unexpected reply".into()),
@@ -76,6 +86,8 @@ impl Reply {
             Reply::Imported(i) => serde_json::to_value(i),
             Reply::Expanded(e) => serde_json::to_value(e),
             Reply::Folds(f) => serde_json::to_value(f),
+            Reply::Updates(u) => serde_json::to_value(u),
+            Reply::Updated(u) => serde_json::to_value(u),
             Reply::Noted => Ok(Value::Null),
         }
         .map_err(|e| e.to_string())
@@ -88,9 +100,9 @@ fn field<T: DeserializeOwned>(args: &Value, key: &str) -> Result<T, String> {
 
 impl Request {
     /// The request named by `kind` (`list`, `save`, `delete`, `createFolder`,
-    /// `renameFolder`, `deleteFolder`, `moveOther`, `convert`, `import`, `expand`,
-    /// `used`, `folds` or `fold`), its fields read from `args` under their camelCase
-    /// names.
+    /// `renameFolder`, `deleteFolder`, `moveOther`, `convert`, `share`, `updates`,
+    /// `update`, `import`, `expand`, `used`, `folds` or `fold`), its fields read from
+    /// `args` under their camelCase names.
     pub(crate) fn parse(kind: &str, args: &Value) -> Result<Self, String> {
         let text = |k: &str| field::<Option<String>>(args, k).map(Option::unwrap_or_default);
         Ok(match kind {
@@ -115,6 +127,9 @@ impl Request {
                 name: text("name")?,
                 to_lpm: field(args, "toLpm")?,
             },
+            "share" => Request::Share { name: text("name")?, shared: field(args, "shared")? },
+            "updates" => Request::Updates { force: field::<Option<bool>>(args, "force")?.unwrap_or(false) },
+            "update" => Request::Update { names: field(args, "names")? },
             "import" => Request::Import { scope: field(args, "scope")? },
             "expand" => Request::Expand { name: text("name")?, args: text("args")?, cli: field(args, "cli")? },
             "used" => Request::Used { name: text("name")? },
@@ -139,7 +154,9 @@ impl Request {
             | Request::MoveOther { scope, .. }
             | Request::Convert { scope, .. }
             | Request::Import { scope } => vec![*scope],
+            Request::Share { .. } | Request::Update { .. } => vec![Scope::Global],
             Request::List
+            | Request::Updates { .. }
             | Request::Expand { .. }
             | Request::Used { .. }
             | Request::Folds
@@ -159,6 +176,16 @@ pub(crate) fn dispatch(app: &AppHandle, project: &str, request: Request) -> Resu
             return listed(project, &stores).map(Reply::Lists);
         }
         Request::Folds => return Ok(Reply::Folds(folds::of(&stores))),
+        Request::Updates { force } => return crate::lpm_skill_updates::updates(force).map(Reply::Updates),
+        Request::Update { names } => {
+            let result = crate::lpm_skill_updates::update(&names)?;
+            announce(app, project, &touches);
+            // A clone lpm reads through a link isn't watched, so its new files are told here.
+            if let Some(engine) = app.try_state::<crate::autosync::Engine>() {
+                engine.notify_local_change();
+            }
+            return Ok(Reply::Updated(result));
+        }
         Request::Fold { scope, folder, open } => {
             folds::set(stores.get(scope)?.layout_path(), folder.as_deref(), open)?;
             return Ok(Reply::Folds(folds::of(&stores)));
@@ -218,6 +245,7 @@ pub(crate) fn dispatch(app: &AppHandle, project: &str, request: Request) -> Resu
             let holder = shared::holder(project, &name);
             ops::convert(holder.as_ref().map_or(&stores, |(_, s)| s), scope, &name, to_lpm)?
         }
+        Request::Share { name, shared } => ops::share(&stores, &name, shared)?,
         Request::Import { scope } => imported = Some(import(&stores, place.as_ref(), scope)?),
     }
     if touches.contains(&Scope::Project) {
@@ -402,6 +430,9 @@ pub(crate) fn peer_kind(cmd: &str) -> Option<&'static str> {
         "delete_lpm_command_folder" => "deleteFolder",
         "move_other_skill" => "moveOther",
         "convert_skill" => "convert",
+        "share_other_skill" => "share",
+        "skill_updates" => "updates",
+        "update_skills" => "update",
         "import_lpm_commands" => "import",
         "expand_lpm_command" => "expand",
         "record_slash_command" => "used",

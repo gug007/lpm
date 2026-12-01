@@ -364,7 +364,7 @@ pub fn collapse_home(p: &str) -> String {
 
 /// `collapse_home` against an explicit home. Windows paths compare without
 /// regard to case or separator, and collapse to the same `~/a/b` a Mac writes.
-fn collapse_home_in(p: &str, home: &str, windows: bool) -> String {
+pub(crate) fn collapse_home_in(p: &str, home: &str, windows: bool) -> String {
     if p.is_empty() {
         return String::new();
     }

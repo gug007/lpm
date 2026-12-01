@@ -11,6 +11,10 @@ const CONNECTIONS: Connection[] = [
     body: "The desktop app asks GitHub's releases API for the latest version at launch and every 24 hours. Updates download from GitHub Releases.",
   },
   {
+    what: "Skill updates",
+    body: "For a global skill installed with skills.sh or linked in from a git clone, the Skills tab asks its source for a newer version at most once an hour: GitHub's API, without your account, or the clone's own remote through git. Update runs npx skills update or git pull for you.",
+  },
+  {
     what: "AI features",
     body: "Commit messages, Generate with AI and prompt rewrites run through the agent CLI you installed, under your own account. lpm hosts no model.",
   },

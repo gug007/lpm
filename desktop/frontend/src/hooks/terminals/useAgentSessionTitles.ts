@@ -14,13 +14,30 @@ import {
 import { disambiguateLabelAgainst } from "../../terminalLabels";
 import { IS_MIRROR_WINDOW } from "../../mirror";
 
+const RESOLVED_TITLE_POLL_MS = 15000;
 // A tab whose agent hasn't published a title yet (opened but never prompted)
 // would otherwise re-read every transcript on the fast cadence forever, so the
 // pending cadence decays. Any title landing resets it, keeping a freshly
-// started session quick to name.
-const PENDING_TITLE_POLL_MS = [2000, 5000, 15000, 60000];
-const RESOLVED_TITLE_POLL_MS = 15000;
+// started session quick to name. It stops at the refresh rate: every tab of the
+// project shares this timer, so a slower step would hold the titled ones back.
+const PENDING_TITLE_POLL_MS = [2000, 5000, RESOLVED_TITLE_POLL_MS];
 const MAX_LOOKUP_ERRORS = 3;
+
+// The Mac that holds a project's transcripts titles its tabs on screen or not,
+// since paired Macs, phones and the sidebar all show those names. Titling a
+// paired machine's tabs from here goes over the link, so it waits until they
+// are shown.
+export function titleLookupsEnabled({
+  localSessions,
+  titlesHere,
+  visible,
+}: {
+  localSessions: boolean;
+  titlesHere: boolean;
+  visible: boolean;
+}): boolean {
+  return localSessions || (titlesHere && visible);
+}
 
 interface Candidate {
   tab: TerminalInstance;

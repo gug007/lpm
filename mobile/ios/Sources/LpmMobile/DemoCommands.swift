@@ -23,6 +23,8 @@ extension DemoWorld {
         var path: String
         var folder: String? = nil
         var atRoot = false
+        var shared = false
+        var linked = false
     }
 
     struct CommandList {
@@ -61,7 +63,8 @@ extension DemoWorld {
               path: "/Users/demo/.agents/skills/find-docs/SKILL.md"),
         Other(name: "playwright-cli", description: "Drive a browser to test a page",
               preview: "Open the page in a browser, follow the steps and report what you see.",
-              agents: ["claude", "opencode"], path: "/Users/demo/.claude/skills/playwright-cli/SKILL.md"),
+              agents: ["claude", "opencode"], path: "/Users/demo/.claude/skills/playwright-cli/SKILL.md",
+              linked: true),
         Other(name: "testflight-upload", description: "Upload a build to TestFlight",
               preview: "Archive the app, upload it to TestFlight and report the build number.",
               agents: ["codex"], path: "/Users/demo/.codex/skills/testflight-upload/SKILL.md"),
@@ -127,9 +130,19 @@ extension DemoServer {
         let project = o["project"] as? String ?? ""
         // A run counts against its skill's list, so the change it pushes names that list.
         let ranScope = verb == "lpmCommandExpand" ? effectiveCommand(project, o["name"] as? String ?? "")?.1 : nil
+        let reply = commandReply(verb, project, o) { try commandsReply(verb, project, o) }
+        pushAfter(0.2, reply)
+        guard reply["ok"] as? Bool == true, verb != "lpmCommands" else { return }
+        let global = verb == "lpmCommandExpand" ? ranScope == "global" : Self.touchesGlobal(o)
+        pushAfter(0.2, ["t": "lpmCommandsChanged", "project": global ? "" : project])
+    }
+
+    /// The Mac's answer to `verb`: what `body` gives, or why it refused.
+    func commandReply(_ verb: String, _ project: String, _ o: [String: Any],
+                      _ body: () throws -> [String: Any]) -> [String: Any] {
         var reply: [String: Any]
         do {
-            reply = try commandsReply(verb, project, o)
+            reply = try body()
             reply["ok"] = true
         } catch {
             reply = ["ok": false, "error": (error as? DemoCommandError)?.message ?? "\(error)"]
@@ -137,10 +150,7 @@ extension DemoServer {
         reply["t"] = verb
         reply["project"] = project
         if let reqId = o["reqId"] { reply["reqId"] = reqId }
-        pushAfter(0.2, reply)
-        guard reply["ok"] as? Bool == true, verb != "lpmCommands" else { return }
-        let global = verb == "lpmCommandExpand" ? ranScope == "global" : Self.touchesGlobal(o)
-        pushAfter(0.2, ["t": "lpmCommandsChanged", "project": global ? "" : project])
+        return reply
     }
 
     /// Like the Mac, a change that reaches the global list (by its scope, a save's
@@ -201,7 +211,7 @@ extension DemoServer {
         if scope == "global" { world.commandsGlobal = list } else { world.commandsByProject[project] = list }
     }
 
-    private func commandLists(_ project: String) -> [String: Any] {
+    func commandLists(_ project: String) -> [String: Any] {
         ["global": Self.wire(world.commandsGlobal, scope: "global", project: project),
          "project": ownCommands(project).map { Self.wire($0, scope: "project", project: project) } ?? NSNull(),
          "projectError": NSNull()]
@@ -230,7 +240,7 @@ extension DemoServer {
              var row: [String: Any] = [
                  "name": o.name, "description": o.description, "preview": o.preview, "agents": o.agents,
                  "path": o.path.replacingOccurrences(of: "{root}", with: "/Users/demo/dev/\(project)"),
-                 "folder": o.folder ?? NSNull()]
+                 "folder": o.folder ?? NSNull(), "shared": o.shared, "linked": o.linked]
              if o.atRoot { row["atRoot"] = true }
              return row
          },

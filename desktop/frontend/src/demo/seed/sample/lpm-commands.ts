@@ -61,6 +61,7 @@ export const SAMPLE_LPM_COMMANDS: NonNullable<Seed["lpmCommands"]> = {
         preview: "Open the page in a browser, follow the steps and report what you see.",
         agents: ["claude", "opencode"],
         path: "~/.claude/skills/playwright-cli/SKILL.md",
+        linked: true,
       },
       {
         name: "testflight-upload",
@@ -87,4 +88,8 @@ export const SAMPLE_LPM_COMMANDS: NonNullable<Seed["lpmCommands"]> = {
       },
     ],
   },
+  sources: [
+    { name: "find-docs", kind: "skills", label: "acme/agent-skills", updateAvailable: true },
+    { name: "playwright-cli", kind: "git", label: "~/code/agent-skills", updateAvailable: false },
+  ],
 };

@@ -51,7 +51,7 @@ struct CommandFolderScreen: View {
                 NavigationLink {
                     OtherSkillScreen(project: project, scope: scope, name: skill.name)
                 } label: {
-                    OtherSkillRow(skill: skill)
+                    OtherSkillRow(skill: skill, updateAvailable: store.updateAvailable(scope, skill.name))
                 }
             }
         }

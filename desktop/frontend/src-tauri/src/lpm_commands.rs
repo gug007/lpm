@@ -83,6 +83,11 @@ pub struct OtherSkill {
     pub folder: Option<String>,
     /// Shown with the list's skills in no folder, out of the Other skills group.
     pub at_root: bool,
+    /// Synced to this person's other computers (the global list only).
+    pub shared: bool,
+    /// Read through a link to a folder somewhere else, such as a clone: it can be
+    /// shared but not converted.
+    pub linked: bool,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -396,3 +401,7 @@ pub(crate) fn effective(list: &LpmCommands) -> impl Iterator<Item = &LpmCommand>
 #[cfg(test)]
 #[path = "lpm_commands_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "lpm_commands_share_tests.rs"]
+mod share_tests;

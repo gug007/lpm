@@ -9,6 +9,7 @@ use crate::fsperm;
 use crate::lpm_commands::{
     check_name, copy_tree, current, global_store, parse_doc, valid_name, CommandFs, LocalFs,
 };
+use crate::lpm_commands_local::is_symlink;
 use crate::lpm_commands_snapshot::{CommandFile, Snapshot};
 use crate::peersync::{
     base64_decode, base64_encode, mtime_millis, sha256_hex, ItemDigest, WireItem,
@@ -33,15 +34,15 @@ pub(crate) struct LocalSkills {
     pub held: Vec<String>,
 }
 
-struct SkillFile {
+pub(crate) struct SkillFile {
     path: String,
     bytes: Vec<u8>,
     exec: bool,
 }
 
-struct Folder {
-    files: Vec<SkillFile>,
-    mtime: i64,
+pub(crate) struct Folder {
+    pub files: Vec<SkillFile>,
+    pub mtime: i64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -55,10 +56,6 @@ struct WireFile {
 #[derive(Serialize, Deserialize)]
 struct WireSkill {
     files: Vec<WireFile>,
-}
-
-fn is_link(path: &Path) -> bool {
-    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
 }
 
 fn is_exec(meta: &std::fs::Metadata) -> bool {
@@ -91,8 +88,8 @@ fn walk(dir: &Path, prefix: &str, room: &mut u64, folder: &mut Folder) -> Option
 
 /// The skill's folder as it would cross, None when it can't: it is a link, too
 /// large, unreadable or has no skill in it.
-fn read_folder(dir: &Path) -> Option<Folder> {
-    if is_link(dir) {
+pub(crate) fn read_folder(dir: &Path) -> Option<Folder> {
+    if is_symlink(dir) {
         return None;
     }
     let mut folder = Folder { files: Vec::new(), mtime: 0 };
@@ -104,7 +101,7 @@ fn read_folder(dir: &Path) -> Option<Folder> {
 
 /// Path and content only: a file's mode doesn't exist on Windows, so two computers
 /// comparing it would never agree.
-fn digest(files: &[SkillFile]) -> String {
+pub(crate) fn digest(files: &[SkillFile]) -> String {
     let lines: String =
         files.iter().map(|f| format!("{}\0{}\n", f.path, sha256_hex(&f.bytes))).collect();
     sha256_hex(lines.as_bytes())
@@ -124,6 +121,15 @@ fn safe_rel(path: &str) -> bool {
 }
 
 fn decode(json: &[u8]) -> Result<Vec<SkillFile>, String> {
+    let files = decode_files(json)?;
+    if !made_by_lpm(&files) {
+        return Err("not an lpm skill".into());
+    }
+    Ok(files)
+}
+
+/// A skill's files as they crossed, whoever made it. One without a SKILL.md isn't one.
+pub(crate) fn decode_files(json: &[u8]) -> Result<Vec<SkillFile>, String> {
     let wire: WireSkill = serde_json::from_slice(json).map_err(|e| e.to_string())?;
     let mut files = wire
         .files
@@ -137,8 +143,8 @@ fn decode(json: &[u8]) -> Result<Vec<SkillFile>, String> {
         })
         .collect::<Result<Vec<_>, String>>()?;
     files.sort_by(|a, b| a.path.cmp(&b.path));
-    if !made_by_lpm(&files) {
-        return Err("not an lpm skill".into());
+    if !files.iter().any(|f| f.path == SKILL_FILE) {
+        return Err("no SKILL.md in it".into());
     }
     Ok(files)
 }
@@ -183,13 +189,18 @@ pub(crate) fn item_from(fs: &LocalFs, name: &str) -> Result<WireItem, String> {
     let folder = read_folder(Path::new(&fs.location(name)))
         .filter(|f| made_by_lpm(&f.files))
         .ok_or_else(|| format!("/{name} can't be synced"))?;
+    item_of(KIND, name, &folder)
+}
+
+/// The folder as one unit of `kind` on the wire.
+pub(crate) fn item_of(kind: &str, name: &str, folder: &Folder) -> Result<WireItem, String> {
     let files = folder
         .files
         .iter()
         .map(|f| WireFile { path: f.path.clone(), b64: base64_encode(&f.bytes), exec: f.exec })
         .collect();
     Ok(WireItem {
-        kind: KIND.into(),
+        kind: kind.into(),
         name: name.into(),
         enc: "text".into(),
         content: serde_json::to_string(&WireSkill { files }).map_err(|e| e.to_string())?,
@@ -256,8 +267,15 @@ pub(crate) fn apply_after(
     let files = decode(json)?;
     ensure_not_held(fs, name)?;
     prepare()?;
-    let target = PathBuf::from(fs.location(name));
-    if is_link(&target) {
+    land(&PathBuf::from(fs.location(name)), &files)?;
+    fs.link_claude(name)?;
+    Ok(digest(&files))
+}
+
+/// Puts `files` in place of the folder at `target`, never through a link.
+pub(crate) fn land(target: &Path, files: &[SkillFile]) -> Result<(), String> {
+    let name = target.file_name().and_then(|n| n.to_str()).ok_or("no skill folder")?;
+    if is_symlink(target) {
         return Err(format!("/{name} is a link on this computer"));
     }
     let root = target.parent().ok_or("no skills folder")?;
@@ -266,14 +284,11 @@ pub(crate) fn apply_after(
     for leftover in [&staged, &retired] {
         let _ = std::fs::remove_dir_all(leftover);
     }
-    let landed = stage(&staged, &target, &files)
-        .and_then(|()| swap_in(&staged, &target, &retired));
+    let landed = stage(&staged, target, files).and_then(|()| swap_in(&staged, target, &retired));
     if landed.is_err() {
         let _ = std::fs::remove_dir_all(&staged);
     }
-    landed?;
-    fs.link_claude(name)?;
-    Ok(digest(&files))
+    landed
 }
 
 fn delete_from(fs: &LocalFs, name: &str) -> Result<(), String> {
@@ -316,6 +331,10 @@ pub(crate) fn read_item(name: &str) -> Result<WireItem, String> {
 
 pub(crate) fn wire_digest(json: &[u8]) -> Result<String, String> {
     decode(json).map(|files| digest(&files))
+}
+
+pub(crate) fn files_digest(json: &[u8]) -> Result<String, String> {
+    decode_files(json).map(|files| digest(&files))
 }
 
 pub(crate) fn apply(name: &str, json: &[u8]) -> Result<String, String> {

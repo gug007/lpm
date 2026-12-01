@@ -117,6 +117,8 @@ internal class DemoWorld(val clock: Clock) {
     // lpm commands: the global list, and each project's own once it's asked for.
     var commandsGlobal = globalCommandsSeed()
     val commandsByProject = mutableMapOf<String, DemoCommandList>()
+    val skillSources = skillSourcesSeed()
+    var skillsCheckedAt: Long? = null
 
     // Poll counters ("project\nservice") so service logs grow between polls.
     val serviceLogTicks = mutableMapOf<String, Int>()

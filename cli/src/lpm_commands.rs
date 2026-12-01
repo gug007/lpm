@@ -1,4 +1,5 @@
-//! `lpm skills list|show|add|edit|remove` — the prompts saved as `/name` skills
+//! `lpm skills list|show|add|edit|remove` (and `share|updates|update`, in
+//! lpm_skill_updates) — the prompts saved as `/name` skills
 //! every agent can read, a project's own and the global ones. Every read and
 //! write goes through the running app, which keeps the naming rules, tells open windows and
 //! phones about a change, and reaches an SSH project's list on its host.
@@ -33,6 +34,12 @@ pub enum Command {
         alias = "delete"
     )]
     Remove(NameArgs),
+    #[command(about = "Share a global skill not made in lpm with your other computers, or stop with --off")]
+    Share(crate::lpm_skill_updates::ShareArgs),
+    #[command(about = "Where each global skill not made in lpm came from, and which have a newer version")]
+    Updates(crate::lpm_skill_updates::UpdatesArgs),
+    #[command(about = "Get the newest version of skills from skills.sh or a git clone")]
+    Update(crate::lpm_skill_updates::UpdateArgs),
 }
 
 #[derive(Args)]
@@ -161,7 +168,7 @@ pub struct EditArgs {
     json: bool,
 }
 
-fn bare(name: &str) -> &str {
+pub(crate) fn bare(name: &str) -> &str {
     name.trim_start_matches('/')
 }
 
@@ -379,6 +386,9 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<(), RunError> {
         Command::Add(args) => add(ctx, args),
         Command::Edit(args) => edit(ctx, args),
         Command::Remove(args) => remove(ctx, args),
+        Command::Share(args) => crate::lpm_skill_updates::share(ctx, args),
+        Command::Updates(args) => crate::lpm_skill_updates::updates(ctx, args),
+        Command::Update(args) => crate::lpm_skill_updates::update(ctx, args),
     }
 }
 

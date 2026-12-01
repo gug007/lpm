@@ -12,6 +12,7 @@ import {
   RecordSlashCommand,
   RenameLpmCommandFolder,
   SaveLpmCommand,
+  ShareOtherSkill,
 } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import type { AICLI } from "../types";
@@ -147,6 +148,10 @@ export function moveOtherSkill(
 
 export function convertSkill(project: string, scope: CommandScope, name: string, toLpm: boolean) {
   return apply(project, ConvertSkill(project, scope, name, toLpm));
+}
+
+export function shareOtherSkill(project: string, name: string, shared: boolean) {
+  return apply(project, ShareOtherSkill(project, name, shared));
 }
 
 export async function importLpmCommands(project: string, scope: CommandScope): Promise<number> {

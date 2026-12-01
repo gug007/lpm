@@ -62,6 +62,7 @@ import { useFilesView } from "../store/filesView";
 import { forgetComposerDraft } from "../store/composerDrafts";
 import { useTerminalTitles } from "../store/terminalTitles";
 import { useTakeIns } from "../hooks/terminals/useTakeIns";
+import { titleLookupsEnabled } from "../hooks/terminals/useAgentSessionTitles";
 import { useContinueInAgent } from "../hooks/terminals/useContinueInAgent";
 import { isClaudeTab } from "../claudeTab";
 import { useClaudeTabMoveRequests } from "../store/claudeTabMoves";
@@ -320,7 +321,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     projectName,
     onTerminalCountChange,
     submitPrompt,
-    visible && titlesHere,
+    titleLookupsEnabled({ localSessions, titlesHere, visible }),
   );
   noteMemoryRef.current = noteTerminalMemory;
   const continueInAgent = useContinueInAgent({ projectName, tree, actions, createTerminalWithCmd });

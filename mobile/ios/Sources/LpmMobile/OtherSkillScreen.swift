@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// A skill not made in lpm: what it does and which agents can use it. Its text can
-/// only be read here; it can be filed in a folder, or converted to an lpm skill.
+/// only be read here; it can be filed in a folder, or converted to an lpm skill. A
+/// global one also shows where it came from, can be updated from there, and can be
+/// shared with the person's other computers.
 struct OtherSkillScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -11,10 +13,12 @@ struct OtherSkillScreen: View {
     let name: String
 
     @State private var error: String?
+    @State private var sharing: Bool?
 
     private var store: LpmCommandsStore { model.lpmCommands }
     private var list: LpmCommandList? { store.lists[project]?.list(scope) }
     private var skill: OtherSkill? { list?.others.first { $0.name == name } }
+    private var updatable: Bool { scope == .global && model.lpmSkillUpdatesAvailable }
 
     var body: some View {
         List {
@@ -44,6 +48,16 @@ struct OtherSkillScreen: View {
                         }
                     }
                 }
+                if updatable {
+                    if let source = store.updates?.source(name) {
+                        OtherSkillSourceSection(source: source, updating: store.updating.contains(name)) { update() }
+                    }
+                    Section {
+                        Toggle("Share with my computers", isOn: shareBinding(skill))
+                    } footer: {
+                        Text("Kept in lpm's own list, so an update can't unshare it.")
+                    }
+                }
                 if !skill.preview.isEmpty {
                     Section("Instructions") {
                         Text(skill.preview)
@@ -61,14 +75,22 @@ struct OtherSkillScreen: View {
                     Text("Not made in lpm, so it's read-only here.")
                 }
                 if model.lpmOtherSkillsAvailable {
-                    Section {
-                        Button("Convert to lpm skill") { convert() }
+                    if skill.linked {
+                        Section {} footer: {
+                            Text("A link to a folder somewhere else, so it can't be converted.")
+                        }
+                    } else {
+                        Section {
+                            Button("Convert to lpm skill") { convert() }
+                        }
                     }
                 }
             }
         }
         .navigationTitle("/\(name)")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { store.open(project) }
+        .onDisappear { store.close(project) }
         .alert("Couldn't change skills", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } }),
                presenting: error) { _ in
             Button("OK", role: .cancel) {}
@@ -86,6 +108,33 @@ struct OtherSkillScreen: View {
                 }
             }
         })
+    }
+
+    // Shows the new value until the Mac's list comes back with it.
+    private func shareBinding(_ skill: OtherSkill) -> Binding<Bool> {
+        Binding(get: { sharing ?? skill.shared }, set: { on in
+            sharing = on
+            Task {
+                do {
+                    try await store.share(project, name: name, shared: on)
+                } catch {
+                    self.error = error.localizedDescription
+                }
+                sharing = nil
+            }
+        })
+    }
+
+    private func update() {
+        Task {
+            do {
+                try await store.update(project, names: [name])
+                Haptics.success()
+            } catch {
+                self.error = error.localizedDescription
+                Haptics.error()
+            }
+        }
     }
 
     private func convert() {

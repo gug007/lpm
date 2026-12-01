@@ -346,6 +346,7 @@ final class LpmClient: NSObject {
     static let lpmOtherSkillsFeature = "lpmOtherSkills"
     static let lpmNestedFoldersFeature = "lpmNestedFolders"
     static let lpmCommandUsedFeature = "lpmCommandUsed"
+    static let lpmSkillUpdatesFeature = "lpmSkillUpdates"
     static let dictationFeature = "dictation"
     static let agentDialogFeature = "agentDialog"
     static let gitDiscardFilesFeature = "gitDiscardFiles"
@@ -613,6 +614,7 @@ final class LpmClient: NSObject {
                              Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature,
                              Self.limitRemindersFeature, Self.readUsageFeature, Self.projectPinsFeature, Self.gitHistoryFeature,
                              Self.keepAwakeFeature, Self.powerFeature, Self.lpmCommandsFeature, Self.lpmOtherSkillsFeature, Self.lpmNestedFoldersFeature,
+                             Self.lpmSkillUpdatesFeature,
                              Self.gitChecksFeature, Self.gitCommitChecksFeature, Self.gitMergeFeature,
                              Self.gitMergeWhenReadyFeature,
                              Self.ciFixLoopFeature,

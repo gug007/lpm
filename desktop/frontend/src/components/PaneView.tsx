@@ -1,4 +1,4 @@
-import { CommandsView } from "./commands/CommandsView";
+import { CommandsTab } from "./commands/CommandsTab";
 import { ProjectTodosTab } from "./todos/ProjectTodosTab";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import type { ITheme } from "@xterm/xterm";
@@ -1015,7 +1015,7 @@ function PaneViewImpl(props: PaneViewProps) {
                 </ErrorBoundary>
               ) : t.kind === "commands" ? (
                 <ErrorBoundary resetKey={t.id} scope="commands">
-                  <CommandsView
+                  <CommandsTab
                     tabId={t.id}
                     projectName={projectName}
                     projectLabel={projectLabel}

@@ -3,7 +3,7 @@
 // from one SeedProject, so no two views of it can disagree.
 
 import type { AICLI, ActionAppInfo, ActionPopupInfo, PrCheck, ProfileInfo } from "../../types";
-import type { OtherSkill } from "../../lpmCommands";
+import type { OtherSkill, SkillSource } from "../../lpmCommands";
 
 export type AgentKind = AICLI;
 
@@ -215,7 +215,13 @@ export interface Seed {
   // The recap of the week or month starting `week`, as `weekly_recap` returns it.
   recap: (week: string, period: "week" | "month") => unknown;
   // lpm skills: the global list, and the list every seeded project starts with.
-  lpmCommands?: { global: SeedLpmCommand[]; project: SeedLpmCommand[]; others?: SeedOtherSkills };
+  lpmCommands?: {
+    global: SeedLpmCommand[];
+    project: SeedLpmCommand[];
+    others?: SeedOtherSkills;
+    // Where the global others came from, as the Mac would say.
+    sources?: SkillSource[];
+  };
   // Notes a project starts with in its "General" chat, oldest first.
   notes?: Record<string, string[]>;
 }

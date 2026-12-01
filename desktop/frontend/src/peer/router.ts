@@ -281,6 +281,7 @@ const SKILL_LIST_CMDS = new Set([
   "delete_lpm_command_folder",
   "move_other_skill",
   "convert_skill",
+  "share_other_skill",
 ]);
 
 // A skill's SKILL.md is named by its host path, which the viewer reads there and

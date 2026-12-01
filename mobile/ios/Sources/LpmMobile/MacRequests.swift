@@ -26,13 +26,15 @@ final class MacRequests<Reply> {
         self.timeout = timeout
     }
 
-    func request(_ send: (String) -> Void) async throws -> Reply {
+    /// `timeout`, when given, stands in for the usual one.
+    func request(timeout: Duration? = nil, _ send: (String) -> Void) async throws -> Reply {
         let reqId = UUID().uuidString
+        let limit = timeout ?? self.timeout
         return try await withCheckedThrowingContinuation { continuation in
             waiting[reqId] = continuation
             send(reqId)
-            Task { [weak self, timeout] in
-                try? await Task.sleep(for: timeout)
+            Task { [weak self] in
+                try? await Task.sleep(for: limit)
                 self?.finish(reqId, .failure(MacRequestError.timedOut))
             }
         }

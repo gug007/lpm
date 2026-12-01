@@ -464,6 +464,9 @@ class LpmClient internal constructor(
         // `lpmCommandUsed`.
         const val LPM_COMMAND_USED_FEATURE = "lpmCommandUsed"
 
+        // `lpmSkillShare`, `lpmSkillUpdates` and `lpmSkillUpdate`.
+        const val LPM_SKILL_UPDATES_FEATURE = "lpmSkillUpdates"
+
         // `answers`: an agent tab's newest answers.
         const val AGENT_ANSWERS_FEATURE = "agentAnswers"
 

@@ -198,6 +198,15 @@ export function MoveOtherSkill(project, scope, name, folder, root) {
 export function ConvertSkill(project, scope, name, toLpm) {
   return invoke("convert_skill", { project, scope, name, toLpm });
 }
+export function ShareOtherSkill(project, name, shared) {
+  return invoke("share_other_skill", { project, name, shared });
+}
+export function SkillUpdates(project, force) {
+  return invoke("skill_updates", { project, force });
+}
+export function UpdateSkills(project, names) {
+  return invoke("update_skills", { project, names });
+}
 export function DeleteLpmCommandFolder(project, scope, name) {
   return invoke("delete_lpm_command_folder", { project, scope, name });
 }

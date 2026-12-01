@@ -94,13 +94,24 @@ pub(crate) fn request(
     ctx: &Ctx,
     kind: &str,
     project: &str,
+    fields: Value,
+) -> Result<Value, RunError> {
+    request_within(ctx, kind, project, fields, control::SSH_REPLY)
+}
+
+/// For a request that can take longer than a list's round trip to an SSH host.
+pub(crate) fn request_within(
+    ctx: &Ctx,
+    kind: &str,
+    project: &str,
     mut fields: Value,
+    timeout: std::time::Duration,
 ) -> Result<Value, RunError> {
     control::require_app(ctx)?;
     fields["project"] = project.into();
     let payload = hex_encode(&fields.to_string());
     let line = format!("lpm_commands {kind} --payload-hex={payload}");
-    control::parse_json(&control::send_within(ctx, &line, control::SSH_REPLY)?)
+    control::parse_json(&control::send_within(ctx, &line, timeout)?)
 }
 
 pub(crate) fn parse_lists(reply: &Value) -> Result<Lists, RunError> {
@@ -182,7 +193,11 @@ pub(crate) fn rows(lists: &Lists) -> Vec<[String; 4]> {
 }
 
 pub(crate) fn render_table(rows: &[[String; 4]]) -> String {
-    let head = ["SKILL", "LIST", "FOLDER", "DESCRIPTION"].map(String::from);
+    render_columns(["SKILL", "LIST", "FOLDER", "DESCRIPTION"], rows)
+}
+
+pub(crate) fn render_columns(head: [&str; 4], rows: &[[String; 4]]) -> String {
+    let head = head.map(String::from);
     let width = |i: usize| {
         rows.iter()
             .chain([&head])

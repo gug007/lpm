@@ -6,7 +6,7 @@ use crate::git::{git_command, git_default_branch, git_out, parse_ahead_behind};
 use crate::weekly_recap_git::origin_key;
 use serde::Serialize;
 use std::collections::HashMap;
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -150,11 +150,11 @@ fn remote_repo(cwd: &str, remote: &str, refresh: bool) -> String {
     repo
 }
 
-/// `git fetch` that can't prompt and can't hang: no terminal or credential-manager
-/// prompts, ssh in batch mode unless the repo picks its own ssh command, and the
-/// whole process group killed if it runs past `FETCH_TIMEOUT`.
-fn quiet_fetch(cwd: &str) -> bool {
-    let mut envs = vec![("GIT_TERMINAL_PROMPT", "0"), ("GCM_INTERACTIVE", "never")];
+/// A git command that can't prompt: no terminal or credential-manager prompts, and
+/// ssh in batch mode unless the repo picks its own ssh command. Its messages are
+/// English, so a caller can tell one failure from another.
+pub(crate) fn quiet_git_command(cwd: &str, args: &[&str]) -> Command {
+    let mut envs = vec![("GIT_TERMINAL_PROMPT", "0"), ("GCM_INTERACTIVE", "never"), ("LC_ALL", "C")];
     let own_ssh = std::env::var_os("GIT_SSH_COMMAND").is_some()
         || git_out(cwd, &["config", "core.sshCommand"]).is_ok();
     if !own_ssh {
@@ -163,7 +163,13 @@ fn quiet_fetch(cwd: &str) -> bool {
             "ssh -o BatchMode=yes -o ConnectTimeout=10",
         ));
     }
-    let mut cmd = git_command(cwd, &["fetch", "--quiet"], &envs);
+    git_command(cwd, args, &envs)
+}
+
+/// `git fetch` that can't prompt and can't hang: the whole process group is killed
+/// if it runs past `FETCH_TIMEOUT`.
+pub(crate) fn quiet_fetch(cwd: &str) -> bool {
+    let mut cmd = quiet_git_command(cwd, &["fetch", "--quiet"]);
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

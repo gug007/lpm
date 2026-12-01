@@ -186,6 +186,25 @@ fn cached_claude_transcript_title_follows_appends() {
 }
 
 #[test]
+fn evict_stalest_drops_the_transcript_written_longest_ago() {
+    let at = |secs| TranscriptScan {
+        mtime: Some(SystemTime::UNIX_EPOCH + Duration::from_secs(secs)),
+        ..TranscriptScan::default()
+    };
+    let mut cache = HashMap::from([
+        (PathBuf::from("live.jsonl"), at(300)),
+        (PathBuf::from("ended.jsonl"), at(100)),
+        (PathBuf::from("idle.jsonl"), at(200)),
+    ]);
+
+    evict_stalest(&mut cache);
+
+    let mut left: Vec<_> = cache.keys().map(|p| p.to_string_lossy().into_owned()).collect();
+    left.sort();
+    assert_eq!(left, ["idle.jsonl", "live.jsonl"]);
+}
+
+#[test]
 fn cached_claude_transcript_title_rescans_a_replaced_transcript() {
     let dir = TempDir::new().unwrap();
     let transcript = dir.path().join("replaced.jsonl");

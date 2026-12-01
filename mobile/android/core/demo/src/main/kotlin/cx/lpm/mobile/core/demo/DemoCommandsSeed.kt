@@ -24,7 +24,9 @@ internal data class DemoOther(
     val agents: List<String>,
     val path: String,
     var folder: String? = null,
-    var atRoot: Boolean = false
+    var atRoot: Boolean = false,
+    var shared: Boolean = false,
+    val linked: Boolean = false
 )
 
 /** A demo list of lpm commands: its folders (kept when emptied), commands and other skills. */
@@ -62,7 +64,8 @@ internal fun globalOthersSeed() = mutableListOf(
         "Drive a browser to test a page",
         "Open the page in a browser, follow the steps and report what you see.",
         listOf("claude", "opencode"),
-        "/Users/demo/.claude/skills/playwright-cli/SKILL.md"
+        "/Users/demo/.claude/skills/playwright-cli/SKILL.md",
+        linked = true
     ),
     DemoOther(
         "testflight-upload",

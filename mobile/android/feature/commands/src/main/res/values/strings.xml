@@ -32,6 +32,16 @@
     <string name="commands_other_instructions">Instructions</string>
     <string name="commands_other_convert">Convert to lpm skill</string>
     <string name="commands_other_read_only">Not made in lpm, so it\'s read-only here.</string>
+    <string name="commands_other_linked">A link to a folder somewhere else, so it can\'t be converted.</string>
+    <string name="commands_update_available">Update available</string>
+    <string name="commands_update_all">Update all</string>
+    <string name="commands_update">Update</string>
+    <string name="commands_updating">Updating…</string>
+    <string name="commands_source">Source</string>
+    <string name="commands_source_skills">skills.sh</string>
+    <string name="commands_source_git">Git clone</string>
+    <string name="commands_share">Share with my computers</string>
+    <string name="commands_share_footer">Kept in lpm\'s own list, so an update can\'t unshare it.</string>
 
     <!-- CommandFolderScreen -->
     <string name="commands_empty">No skills</string>

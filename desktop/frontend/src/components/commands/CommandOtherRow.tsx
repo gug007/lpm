@@ -9,6 +9,8 @@ import { CommandOtherMoveItems } from "./CommandOtherMoveItems";
 import { otherKey, otherSpotOf, type SkillRowActions } from "./commandsModel";
 import { HighlightedText } from "./HighlightedText";
 import { useSkillTree } from "./skillTreeContext";
+import { useSkillUpdatesView } from "./skillUpdatesContext";
+import { SkillUpdateBadge } from "./SkillUpdateBadge";
 
 interface CommandOtherRowProps {
   scope: CommandScope;
@@ -20,9 +22,11 @@ interface CommandOtherRowProps {
 }
 
 // A skill not made in lpm, wherever its list shows it. Drag it, or right-click to
-// move it or to turn it into an lpm skill.
+// move it or to turn it into an lpm skill, which one behind a link can't be.
 export function CommandOtherRow({ scope, skill, selected, actions, depth = 1 }: CommandOtherRowProps) {
   const { query, cursorKey } = useSkillTree();
+  const { sourceOf } = useSkillUpdatesView();
+  const behind = scope === "global" && !!sourceOf(skill.name)?.updateAvailable;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [naming, setNaming] = useState(false);
   const key = otherKey(scope, skill.name);
@@ -80,6 +84,7 @@ export function CommandOtherRow({ scope, skill, selected, actions, depth = 1 }: 
         <span className="min-w-0 flex-1 truncate text-[11.5px] text-[var(--text-muted)]">
           <HighlightedText text={skill.description} query={query} />
         </span>
+        {behind && <SkillUpdateBadge />}
       </button>
       {menu && (
         <ContextMenuShell x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
@@ -89,11 +94,13 @@ export function CommandOtherRow({ scope, skill, selected, actions, depth = 1 }: 
             onMove={(spot) => pick(() => actions.onMoveOther(scope, skill.name, spot))()}
             onNewFolder={pick(() => setNaming(true))}
           />
-          <ContextMenuItem
-            label="Convert to lpm skill"
-            description="You can edit it here"
-            onClick={pick(() => actions.onConvert(scope, skill.name, true))}
-          />
+          {!skill.linked && (
+            <ContextMenuItem
+              label="Convert to lpm skill"
+              description="You can edit it here"
+              onClick={pick(() => actions.onConvert(scope, skill.name, true))}
+            />
+          )}
           <ContextMenuItem label="Open in Agent setup" onClick={pick(() => actions.onOpenInAgentSetup(skill))} />
         </ContextMenuShell>
       )}

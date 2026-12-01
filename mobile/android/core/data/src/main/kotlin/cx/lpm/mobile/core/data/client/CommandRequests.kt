@@ -52,6 +52,15 @@ fun LpmClient.moveOtherSkill(
     root: Boolean
 ) = send(Wire.lpmCommandOtherFolder(project, reqId, scope, name, folder, root))
 
+fun LpmClient.shareSkill(project: String, reqId: String, name: String, shared: Boolean) =
+    send(Wire.lpmSkillShare(project, reqId, name, shared))
+
+fun LpmClient.requestSkillUpdates(project: String, reqId: String) =
+    send(Wire.lpmSkillUpdates(project, reqId))
+
+fun LpmClient.updateSkills(project: String, reqId: String, names: List<String>) =
+    send(Wire.lpmSkillUpdate(project, reqId, names))
+
 fun LpmClient.convertSkill(
     project: String,
     reqId: String,

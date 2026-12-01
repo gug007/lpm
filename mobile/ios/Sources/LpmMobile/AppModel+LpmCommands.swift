@@ -16,6 +16,11 @@ extension AppModel {
         client?.hostFeatures.contains(LpmClient.lpmNestedFoldersFeature) == true
     }
 
+    /// The Mac can share the global list's other skills and update them from their source.
+    var lpmSkillUpdatesAvailable: Bool {
+        client?.hostFeatures.contains(LpmClient.lpmSkillUpdatesFeature) == true
+    }
+
     /// Counts a sent `/` command that isn't an lpm skill, for the menu's Most used.
     func noteCommandUsed(project: String, name: String) {
         guard let client, client.hostFeatures.contains(LpmClient.lpmCommandUsedFeature) else { return }

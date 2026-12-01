@@ -3,7 +3,7 @@
 // Each one checks the list as it is on disk first, so two skills in one list
 // never share a name and a skill lpm didn't create is never written over.
 use crate::lpm_commands::{
-    add_folder, check_name, clean_folder, clean_folder_opt, codex_policy_file, parse_doc, place_label, skill_file,
+    add_folder, check_name, clean_folder, clean_folder_opt, codex_policy_file, place_label, skill_file,
     CommandFile, CommandFs, CommandInput, CommandRef, Doc, MAX_FILE_BYTES, Scope, Snapshot, Stores, AT_ROOT,
     FOLDER_SEP,
 };
@@ -193,8 +193,7 @@ pub(crate) fn convert(stores: &Stores, scope: Scope, name: &str, to_lpm: bool) -
         return Err("That skill is too long to convert.".into());
     }
     for (path, content) in &files {
-        let doc = Doc { created_with_lpm: to_lpm, ..parse_doc(content) };
-        fs.rewrite(path, &doc.to_skill(name))?;
+        fs.rewrite(path, &crate::lpm_commands_mark::with_mark(content, name, to_lpm))?;
     }
     if to_lpm {
         fs.link_claude(name)?;
@@ -204,6 +203,27 @@ pub(crate) fn convert(stores: &Stores, scope: Scope, name: &str, to_lpm: bool) -
         if to_lpm && layout.skills.get(name).is_some_and(|f| f == AT_ROOT) {
             layout.skills.remove(name);
         }
+        if to_lpm {
+            layout.share(name, false);
+        }
+    })
+}
+
+/// Shares a global skill lpm didn't make with this person's other computers, or
+/// stops. The choice lives in lpm's own list, so an update that replaces the
+/// skill's folder keeps it.
+pub(crate) fn share(stores: &Stores, name: &str, on: bool) -> Result<(), String> {
+    let fs = stores.get(Scope::Global)?;
+    let snap = fs.snapshot()?;
+    if on {
+        check_name(name)?;
+        if !snap.listed_others.iter().any(|o| o.name == name) {
+            return Err(format!("/{name} isn't in this list any more."));
+        }
+    }
+    fs.update_layout(&mut |layout| {
+        layout.keep(&snap.folders);
+        layout.share(name, on);
     })
 }
 

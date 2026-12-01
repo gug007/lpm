@@ -3,7 +3,7 @@
 // entry is carried through, so a hand edit or an imported file keeps what it had.
 use serde_norway::Value;
 
-const CREATED_KEY: &str = "lpm-created";
+pub(crate) const CREATED_KEY: &str = "lpm-created";
 pub(crate) const MAX_DESCRIPTION_CHARS: usize = 1024;
 /// Claude's and Cursor's switch for a skill only the user starts.
 const MANUAL_ONLY: &str = "disable-model-invocation: true";

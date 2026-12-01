@@ -68,7 +68,7 @@ import type { SkillMenuActions } from "./skillTreeContext";
 import { loadSkillSort, saveSkillSort, type SkillSort } from "./skillUsage";
 import { useSkillFiles } from "./useSkillFiles";
 
-interface CommandsViewProps {
+export interface CommandsViewProps {
   tabId: string;
   projectName: string;
   projectLabel: string;

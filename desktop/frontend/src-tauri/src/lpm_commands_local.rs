@@ -38,6 +38,10 @@ fn visible_entries(dir: &Path) -> Vec<(String, PathBuf)> {
         .collect()
 }
 
+pub(crate) fn is_symlink(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
 pub(crate) fn missing_is_fine(result: std::io::Result<()>) -> Result<(), String> {
     match result {
         Err(e) if e.kind() != ErrorKind::NotFound => Err(e.to_string()),
@@ -135,13 +139,23 @@ impl LocalFs {
             .collect()
     }
 
+    /// The folder a skill's files are in, following a link, and whether it took
+    /// one: the skills root first, then Claude's and Codex's own folders.
+    pub(crate) fn real_dir(&self, name: &str) -> Option<(PathBuf, bool)> {
+        let dir = self.roots().into_iter().map(|root| root.join(name)).find(|dir| dir.join("SKILL.md").is_file())?;
+        if is_symlink(&dir) {
+            return std::fs::canonicalize(&dir).ok().map(|target| (target, true));
+        }
+        Some((dir, false))
+    }
+
     /// The root that holds the skill: the skills root, unless Agent setup made
     /// it in Claude's or Codex's own folder. A new skill goes in the skills root.
     fn home_of(&self, name: &str) -> &Path {
         let holds = |root: &Path| {
             let dir = root.join(name);
             dir.join("SKILL.md").is_file()
-                && !std::fs::symlink_metadata(&dir).is_ok_and(|m| m.file_type().is_symlink())
+                && !is_symlink(&dir)
         };
         if self.skills.join(name).join("SKILL.md").is_file() {
             return &self.skills;
@@ -233,6 +247,9 @@ impl CommandFs for LocalFs {
         };
         for (name, path) in visible_entries(&self.skills) {
             if let Some(content) = read_capped(&path.join("SKILL.md")) {
+                if is_symlink(&path) {
+                    raw.links.insert(name.clone());
+                }
                 raw.skills.push((name, content));
             }
         }
@@ -246,6 +263,9 @@ impl CommandFs for LocalFs {
         }
         for (name, path) in self.codex.iter().flat_map(|dir| visible_entries(dir)) {
             if let Some(content) = read_capped(&path.join("SKILL.md")) {
+                if is_symlink(&path) {
+                    raw.links.insert(name.clone());
+                }
                 raw.codex.push((name, content));
             }
         }
@@ -319,7 +339,7 @@ impl CommandFs for LocalFs {
             .into_iter()
             .flatten()
             .map(|root| root.join(name))
-            .filter(|dir| !std::fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_symlink()))
+            .filter(|dir| !is_symlink(dir))
             .filter_map(|dir| {
                 let path = dir.join("SKILL.md");
                 let content = std::fs::read_to_string(&path).ok()?;

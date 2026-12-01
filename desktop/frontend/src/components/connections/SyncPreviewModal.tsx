@@ -5,7 +5,7 @@ import { PeerSyncRun } from "../../../bridge/commands";
 import { MACHINE as M } from "../../machineWords";
 
 export interface SyncItem {
-  kind: "project" | "global" | "template" | "skill" | "kept-skill";
+  kind: "project" | "global" | "template" | "skill" | "kept-skill" | "shared-skill";
   // A kept-skill names its project too, as `<project>/<skill>`.
   name: string;
   direction: "toLocal" | "toRemote";
@@ -31,6 +31,7 @@ const KIND_ORDER: { kind: SyncItem["kind"]; label: string }[] = [
   { kind: "template", label: "Templates" },
   { kind: "skill", label: "Skills" },
   { kind: "kept-skill", label: "Skills kept out of Git" },
+  { kind: "shared-skill", label: "Shared skills" },
 ];
 
 function itemLabel(item: SyncItem): string {
@@ -68,7 +69,7 @@ function RemoveLabel({
   peerName: string;
 }) {
   const where = direction === "toRemote" ? peerName : M.ThisMachine;
-  const what = kind === "skill" || kind === "kept-skill" ? "skill" : "file";
+  const what = kind === "skill" || kind === "kept-skill" || kind === "shared-skill" ? "skill" : "file";
   return (
     <span
       className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--accent-red)]"

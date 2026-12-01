@@ -15,8 +15,15 @@ final class LpmCommandsStore {
     var loadError: [String: String] = [:]
     /// Bumped on every change push, so a `/` menu asks for its rows again.
     var revision = 0
+    /// Where the global list's other skills came from, as the Mac last said.
+    var updates: LpmSkillUpdates?
+    /// The skills an update is running for.
+    var updating: Set<String> = []
 
     @ObservationIgnored private let requests = MacRequests<LpmCommandReply>(timeout: .seconds(30))
+    // An update runs the source's own tool, which can take minutes.
+    private static let updateTimeout: Duration = .seconds(10 * 60)
+    @ObservationIgnored private var updatesLoading = false
     // Projects a screen is showing (counted, as a screen and its editor overlap),
     // so a change push or a reconnect refreshes just those.
     @ObservationIgnored private var watched: [String: Int] = [:]
@@ -28,7 +35,7 @@ final class LpmCommandsStore {
     /// one stays open, change pushes keep them current.
     func open(_ project: String) {
         watched[project, default: 0] += 1
-        if watched[project] == 1 || lists[project] == nil { load(project) }
+        if watched[project] == 1 || lists[project] == nil { load(project) } else { loadUpdates(project) }
     }
 
     func close(_ project: String) {
@@ -47,6 +54,7 @@ final class LpmCommandsStore {
                 let reply = try await request { Wire.lpmCommands(project: project, reqId: $0) }
                 if let fresh = reply.lists { lists[project] = fresh }
                 loadError[project] = nil
+                loadUpdates(project)
             } catch {
                 if lists[project] == nil { loadError[project] = error.localizedDescription }
             }
@@ -82,6 +90,42 @@ final class LpmCommandsStore {
         try await change(project) {
             Wire.lpmCommandConvert(project: project, scope: scope, name: name, toLpm: toLpm, reqId: $0)
         }
+    }
+
+    /// Asks where the global list's other skills came from. The Mac asks their
+    /// sources at most once an hour, so this is cheap to repeat.
+    func loadUpdates(_ project: String) {
+        guard model?.lpmSkillUpdatesAvailable == true, !updatesLoading else { return }
+        updatesLoading = true
+        Task {
+            defer { updatesLoading = false }
+            let reply = try? await request { Wire.lpmSkillUpdates(project: project, force: false, reqId: $0) }
+            if let fresh = reply?.updates { updates = fresh }
+        }
+    }
+
+    /// Only the global list's other skills have a source to update from.
+    func updateAvailable(_ scope: LpmCommandScope, _ name: String) -> Bool {
+        scope == .global && updates?.updateAvailable(name) == true
+    }
+
+    /// Shares a global skill not made in lpm with the person's other computers, or stops.
+    func share(_ project: String, name: String, shared: Bool) async throws {
+        try await change(project) { Wire.lpmSkillShare(project: project, name: name, shared: shared, reqId: $0) }
+    }
+
+    /// Gets the newest version of each named skill from its source, and throws the
+    /// first one that couldn't be updated.
+    func update(_ project: String, names: [String]) async throws {
+        let names = names.filter { !updating.contains($0) }
+        guard !names.isEmpty else { return }
+        updating.formUnion(names)
+        defer { updating.subtract(names) }
+        let reply = try await request(timeout: Self.updateTimeout) {
+            Wire.lpmSkillUpdate(project: project, names: names, reqId: $0)
+        }
+        if let fresh = reply.updates { updates = fresh }
+        if let failure = reply.updateResult?.failed.first { throw MacRequestError.mac(failure.error) }
     }
 
     func folder(_ project: String, _ op: LpmFolderOp, scope: LpmCommandScope, name: String,
@@ -131,8 +175,8 @@ final class LpmCommandsStore {
         if let fresh = reply.lists { lists[project] = fresh }
     }
 
-    private func request(_ frame: (String) -> String) async throws -> LpmCommandReply {
+    private func request(timeout: Duration? = nil, _ frame: (String) -> String) async throws -> LpmCommandReply {
         guard let client else { throw MacRequestError.disconnected }
-        return try await requests.request { client.sendLpmCommandRequest(frame($0)) }
+        return try await requests.request(timeout: timeout) { client.sendLpmCommandRequest(frame($0)) }
     }
 }

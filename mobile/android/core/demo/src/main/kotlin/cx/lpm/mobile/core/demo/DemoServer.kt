@@ -61,6 +61,7 @@ class DemoServer(
         registerConfigHandlers()
         registerMemoryHandlers()
         registerCommandsHandlers()
+        registerSkillUpdateHandlers()
         registerNotesHandlers()
         registerLimitsHandlers()
         registerKeepAwakeHandlers()

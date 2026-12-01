@@ -1,6 +1,9 @@
 import { Check, ExternalLink, Lock } from "lucide-react";
 import type { CommandScope, LpmCommandLists, OtherSkill } from "../../lpmCommands";
+import { CommandOtherShare } from "./CommandOtherShare";
+import { CommandOtherSource } from "./CommandOtherSource";
 import { CommandPlaceSelect } from "./CommandPlaceSelect";
+import { SKILL_BUTTON } from "./skillButtons";
 import { agentReach, commandPath, scopeTitle, type OtherSpot } from "./commandsModel";
 import type { SkillFiles } from "./skillFile";
 import { SkillPathButton } from "./SkillPathButton";
@@ -18,8 +21,9 @@ interface CommandOtherViewProps {
 
 const LABEL = "text-[11.5px] font-medium text-[var(--text-muted)]";
 
-// The right column for a skill not made in lpm: what it is and which agents can
-// use it. It can't be changed here; Agent setup is where that happens.
+// The right column for a skill not made in lpm: what it is, which agents can use
+// it, and for a global one where it came from and whether it's shared. Its text
+// can't be changed here; Agent setup is where that happens.
 export function CommandOtherView({
   skill,
   scope,
@@ -87,6 +91,8 @@ export function CommandOtherView({
             )}
           </ul>
         </div>
+        {scope === "global" && <CommandOtherSource name={skill.name} />}
+        {scope === "global" && <CommandOtherShare skill={skill} />}
         {skill.preview && (
           <div className="flex min-h-0 flex-col gap-1.5">
             <span className={LABEL}>Instructions</span>
@@ -98,17 +104,19 @@ export function CommandOtherView({
       </div>
       <div className="flex shrink-0 items-center gap-2 border-t border-[var(--border)] px-4 py-2.5">
         <SkillPathButton label={commandPath(saved, saved)} path={skill.path} scope={scope} files={files} />
-        <button
-          type="button"
-          onClick={onConvert}
-          className="shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-        >
-          Convert to lpm skill
-        </button>
+        {skill.linked ? (
+          <span className="min-w-0 truncate text-[11.5px] text-[var(--text-muted)]">
+            A link to a folder somewhere else, so it can't be converted.
+          </span>
+        ) : (
+          <button type="button" onClick={onConvert} className={SKILL_BUTTON}>
+            Convert to lpm skill
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenInAgentSetup}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+          className={`${SKILL_BUTTON} inline-flex items-center gap-1.5`}
         >
           <ExternalLink size={12} />
           Open in Agent setup

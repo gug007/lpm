@@ -43,6 +43,9 @@ pub(crate) struct RawList {
     pub codex_dir: String,
     /// What git says of a project's skills; None outside a repo.
     pub git: Option<GitView>,
+    /// Names in the skills root or Codex's folder that are links to a folder
+    /// somewhere else.
+    pub links: HashSet<String>,
 }
 
 /// A list as it is on disk.
@@ -84,10 +87,11 @@ impl Snapshot {
     }
 
     /// A skill lpm didn't create. The same name in two places is one skill that
-    /// more agents read.
-    fn add_other(&mut self, name: String, doc: &Doc, path: String, readers: &[&str]) {
-        if !self.listed_others.iter().any(|o| o.name == name) {
-            self.listed_others.push(OtherSkill {
+    /// more agents read, linked if any of them reads it through a link.
+    fn add_other(&mut self, name: String, doc: &Doc, path: String, readers: &[&str], linked: bool) {
+        match self.listed_others.iter_mut().find(|o| o.name == name) {
+            Some(other) => other.linked |= linked,
+            None => self.listed_others.push(OtherSkill {
                 name: name.clone(),
                 description: doc.description.clone(),
                 preview: preview_of(&doc.body),
@@ -95,7 +99,9 @@ impl Snapshot {
                 path,
                 folder: None,
                 at_root: false,
-            });
+                shared: false,
+                linked,
+            }),
         }
         self.also_read_by(&name, readers);
         self.others.push(name);
@@ -115,6 +121,7 @@ impl Snapshot {
         for other in &mut others {
             other.folder = self.folder_of(&other.name);
             other.at_root = self.layout.skills.get(&other.name).is_some_and(|f| f == AT_ROOT);
+            other.shared = self.layout.is_shared(&other.name);
         }
         self.listed_others = others;
     }
@@ -124,7 +131,7 @@ impl Snapshot {
     fn add_elsewhere(&mut self, name: String, content: &str, shared: &HashSet<String>, place: Elsewhere) {
         let doc = parse_doc(content);
         if !doc.created_with_lpm {
-            self.add_other(name, &doc, place.path, place.readers);
+            self.add_other(name, &doc, place.path, place.readers, place.linked);
         } else if valid_name(&name) && !shared.contains(&name) && !self.files.iter().any(|f| f.name == name) {
             self.add(name, doc, place.reach);
         }
@@ -136,6 +143,7 @@ struct Elsewhere {
     path: String,
     readers: &'static [&'static str],
     reach: Reach,
+    linked: bool,
 }
 
 fn preview_of(body: &str) -> String {
@@ -178,7 +186,8 @@ impl RawList {
                 snap.add(name, doc, reach);
             } else {
                 let path = skill_path(&self.skills_dir, &name);
-                snap.add_other(name, &doc, path, SHARED_READERS);
+                let linked = self.links.contains(&name);
+                snap.add_other(name, &doc, path, SHARED_READERS, linked);
             }
         }
         for (name, entry) in &self.claude {
@@ -188,19 +197,20 @@ impl RawList {
                     snap.also_read_by(name, CLAUDE_READERS);
                 }
                 ClaudeEntry::Link(_, Some(content)) => {
-                    snap.add_other(name.clone(), &parse_doc(content), path, CLAUDE_READERS);
+                    snap.add_other(name.clone(), &parse_doc(content), path, CLAUDE_READERS, true);
                 }
                 ClaudeEntry::Link(_, None) => snap.others.push(name.clone()),
                 ClaudeEntry::Copy(content) => {
                     let reach = Reach { claude: true, codex: false };
-                    let place = Elsewhere { path, readers: CLAUDE_READERS, reach };
+                    let place = Elsewhere { path, readers: CLAUDE_READERS, reach, linked: false };
                     snap.add_elsewhere(name.clone(), content, &shared, place);
                 }
             }
         }
         for (name, content) in self.codex {
             let reach = Reach { claude: false, codex: true };
-            let place = Elsewhere { path: skill_path(&self.codex_dir, &name), readers: CODEX_READERS, reach };
+            let linked = self.links.contains(&name);
+            let place = Elsewhere { path: skill_path(&self.codex_dir, &name), readers: CODEX_READERS, reach, linked };
             snap.add_elsewhere(name, &content, &shared, place);
         }
         snap.file_others();

@@ -10,7 +10,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
 const MAX_TITLE_CHARS: usize = 200;
-const TRANSCRIPT_CACHE_MAX: usize = 64;
+const TRANSCRIPT_CACHE_MAX: usize = 512;
 const CODEX_DB_SCAN_TTL: Duration = Duration::from_secs(60);
 const CODEX_HOME_ENV: &str = "CODEX_HOME";
 const GLOBAL_PROJECT_NAME: &str = "__global__";
@@ -122,12 +122,22 @@ fn cached_claude_transcript_title(path: &Path) -> io::Result<Option<String>> {
     let title = scan.title();
     let mut cache = transcript_cache().lock().unwrap();
     if cache.len() >= TRANSCRIPT_CACHE_MAX && !cache.contains_key(path) {
-        if let Some(evict) = cache.keys().next().cloned() {
-            cache.remove(&evict);
-        }
+        evict_stalest(&mut cache);
     }
     cache.insert(path.to_path_buf(), scan);
     Ok(title)
+}
+
+/// A dropped scan costs a full re-read of a transcript that can run to tens of
+/// megabytes, so the one written longest ago goes first: an ended session's.
+fn evict_stalest(cache: &mut HashMap<PathBuf, TranscriptScan>) {
+    let stalest = cache
+        .iter()
+        .min_by_key(|(_, scan)| scan.mtime)
+        .map(|(path, _)| path.clone());
+    if let Some(path) = stalest {
+        cache.remove(&path);
+    }
 }
 
 fn claude_transcript_title(path: &Path, mut scan: TranscriptScan) -> io::Result<TranscriptScan> {

@@ -13,6 +13,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -27,12 +30,15 @@ import cx.lpm.mobile.core.designsystem.component.ListCard
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.PickerRow
+import cx.lpm.mobile.core.designsystem.component.ToggleRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.CommandScope
 import cx.lpm.mobile.core.model.OtherSkill
 import cx.lpm.mobile.core.model.OtherSpot
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.SkillSource
 import cx.lpm.mobile.core.navigation.OtherSkillKey
+import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.commands.R
 import cx.lpm.mobile.feature.commands.ui.BackButton
 import cx.lpm.mobile.feature.commands.ui.CommandsListPadding
@@ -53,7 +59,11 @@ fun OtherSkillRoute(key: OtherSkillKey, onBack: () -> Unit, modifier: Modifier =
     )
 }
 
-/** A skill not made in lpm: what it does and which agents can use it, to read only. */
+/**
+ * A skill not made in lpm: what it does and which agents can use it, to read only. A
+ * global one also shows where it came from, can be updated from there, and can be shared
+ * with the person's other computers.
+ */
 @Composable
 internal fun OtherSkillHost(
     project: String,
@@ -71,8 +81,12 @@ internal fun OtherSkillHost(
         )
 ) {
     val list by viewModel.list.collectAsStateWithLifecycle()
+    val sources by viewModel.sources.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    val haptic by viewModel.haptic.collectAsStateWithLifecycle()
     val page = rememberCommandsPage(viewModel.watch)
+    // Shows the new value until the Mac's list comes back with it.
+    var sharing by remember(name) { mutableStateOf<Boolean?>(null) }
     CommandsScaffold(
         title = "/$name",
         leading = leading,
@@ -87,11 +101,28 @@ internal fun OtherSkillHost(
                 skill = skill,
                 folders = list.folders,
                 canChange = viewModel.canChange,
-                onMove = { viewModel.move(name, it) },
-                onConvert = { viewModel.convert(name, onClose) }
+                global = if (viewModel.canShare) {
+                    GlobalSkillUi(
+                        sources.source(name),
+                        name in sources.updating,
+                        sharing ?: skill.shared
+                    )
+                } else {
+                    null
+                },
+                actions = OtherSkillActions(
+                    move = { viewModel.move(name, it) },
+                    convert = { viewModel.convert(name, onClose) },
+                    share = { on ->
+                        sharing = on
+                        viewModel.share(name, on) { sharing = null }
+                    },
+                    update = { viewModel.update(listOf(name)) }
+                )
             )
         }
     }
+    HapticEffect(haptic)
     error?.let { message ->
         LpmAlert(
             title = stringResource(R.string.commands_change_failed),
@@ -102,13 +133,24 @@ internal fun OtherSkillHost(
     }
 }
 
+/** What a global skill adds when the Mac shares and updates them: its [source], if any, and its sharing. */
+internal class GlobalSkillUi(val source: SkillSource?, val updating: Boolean, val shared: Boolean)
+
+/** What the other-skill page's controls do. */
+internal class OtherSkillActions(
+    val move: (OtherSpot) -> Unit,
+    val convert: () -> Unit,
+    val share: (Boolean) -> Unit,
+    val update: () -> Unit
+)
+
 @Composable
 internal fun OtherSkillDetail(
     skill: OtherSkill,
     folders: List<String>,
     canChange: Boolean,
-    onMove: (OtherSpot) -> Unit,
-    onConvert: () -> Unit
+    global: GlobalSkillUi?,
+    actions: OtherSkillActions
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -121,9 +163,27 @@ internal fun OtherSkillDetail(
             }
         }
         if (canChange) {
-            item(key = "folder") { ListCard { FolderRow(skill, folders, onMove) } }
+            item(key = "folder") { ListCard { FolderRow(skill, folders, actions.move) } }
         }
         item(key = "agents") { Agents(skill) }
+        global?.source?.let { source ->
+            item(key = "source") {
+                OtherSkillSourceSection(source, global.updating, actions.update)
+            }
+        }
+        if (global != null) {
+            item(key = "share") {
+                Footed(stringResource(R.string.commands_share_footer)) {
+                    ListCard {
+                        ToggleRow(
+                            title = stringResource(R.string.commands_share),
+                            checked = global.shared,
+                            onCheckedChange = actions.share
+                        )
+                    }
+                }
+            }
+        }
         if (skill.preview.isNotEmpty()) {
             item(key = "instructions") {
                 Labeled(stringResource(R.string.commands_other_instructions)) {
@@ -132,20 +192,16 @@ internal fun OtherSkillDetail(
             }
         }
         item(key = "path") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Footed(stringResource(R.string.commands_other_read_only)) {
                 ListCard { Mono(skill.path, LpmTheme.typography.caption1) }
-                Text(
-                    text = stringResource(R.string.commands_other_read_only),
-                    style = LpmTheme.typography.footnote,
-                    color = LpmTheme.colors.secondaryLabel,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
             }
         }
-        if (canChange) {
+        if (canChange && skill.linked) {
+            item(key = "linked") { FootNote(stringResource(R.string.commands_other_linked)) }
+        } else if (canChange) {
             item(key = "convert") {
                 ListCard {
-                    ListRow(onClick = onConvert) {
+                    ListRow(onClick = actions.convert) {
                         Text(
                             text = stringResource(R.string.commands_other_convert),
                             style = LpmTheme.typography.body,
@@ -156,6 +212,24 @@ internal fun OtherSkillDetail(
             }
         }
     }
+}
+
+@Composable
+private fun Footed(footer: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        content()
+        FootNote(footer)
+    }
+}
+
+@Composable
+internal fun FootNote(text: String) {
+    Text(
+        text = text,
+        style = LpmTheme.typography.footnote,
+        color = LpmTheme.colors.secondaryLabel,
+        modifier = Modifier.padding(horizontal = 16.dp)
+    )
 }
 
 @Composable
@@ -199,7 +273,7 @@ private fun Agents(skill: OtherSkill) {
 }
 
 @Composable
-private fun Labeled(label: String, content: @Composable () -> Unit) {
+internal fun Labeled(label: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = label,

@@ -13,6 +13,8 @@ import cx.lpm.mobile.feature.commands.CommandsWatch
 import cx.lpm.mobile.feature.commands.list.FolderChanges
 import cx.lpm.mobile.feature.commands.list.FolderRowUi
 import cx.lpm.mobile.feature.commands.list.subfolderRows
+import cx.lpm.mobile.feature.commands.other.SkillSourcesUi
+import cx.lpm.mobile.feature.commands.other.sourcesUi
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -71,6 +73,9 @@ class CommandFolderViewModel @AssistedInject constructor(
             } ?: flowOf(emptyList())
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Where the skills shown here came from: Update available marks a row. */
+    val sources: StateFlow<SkillSourcesUi> = sessions.sourcesUi(session, scope, viewModelScope)
 
     fun createFolder(name: String) = folderChanges.create(childFolder(folder, name))
 

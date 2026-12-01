@@ -8,7 +8,10 @@ import cx.lpm.mobile.core.data.client.expandLpmCommand
 import cx.lpm.mobile.core.data.client.moveOtherSkill
 import cx.lpm.mobile.core.data.client.noteCommandUsed
 import cx.lpm.mobile.core.data.client.requestLpmCommands
+import cx.lpm.mobile.core.data.client.requestSkillUpdates
 import cx.lpm.mobile.core.data.client.saveLpmCommand
+import cx.lpm.mobile.core.data.client.shareSkill
+import cx.lpm.mobile.core.data.client.updateSkills
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.CommandRef
@@ -16,6 +19,7 @@ import cx.lpm.mobile.core.model.CommandScope
 import cx.lpm.mobile.core.model.ExpandedCommand
 import cx.lpm.mobile.core.model.LpmCommandLists
 import cx.lpm.mobile.core.model.OtherSpot
+import cx.lpm.mobile.core.model.SkillUpdates
 import cx.lpm.mobile.core.protocol.CommandFolderOp
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
 import java.util.UUID
@@ -33,7 +37,11 @@ data class LpmCommandsState(
     val loading: Set<String> = emptySet(),
     val loadError: Map<String, String> = emptyMap(),
     /** Bumped on every change push, so a `/` menu asks for its rows again. */
-    val revision: Int = 0
+    val revision: Int = 0,
+    /** Where the global list's other skills came from, as the Mac last said. */
+    val updates: SkillUpdates? = null,
+    /** The skills an update is running for. */
+    val updating: Set<String> = emptySet()
 )
 
 /** What a request came back with: the reply, or the sentence saying why there is none. */
@@ -56,6 +64,8 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
     private val client: LpmClient? get() = session.client
     private val waiting = mutableMapOf<String, CompletableDeferred<LpmCommandsInbound.Reply?>>()
 
+    private var updatesLoading = false
+
     // Projects a screen is showing (counted, as a screen and its editor overlap), so
     // a change push or a reconnect refreshes just those.
     private val watched = mutableMapOf<String, Int>()
@@ -67,6 +77,10 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
     /** The Mac can keep folders inside folders. */
     val nestedFoldersAvailable: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.LPM_NESTED_FOLDERS_FEATURE) == true
+
+    /** The Mac can share the global list's other skills and update them from their source. */
+    val skillUpdatesAvailable: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.LPM_SKILL_UPDATES_FEATURE) == true
 
     /** The Mac keeps lpm commands: its `features` has "lpmCommands". */
     val available: Boolean
@@ -96,7 +110,7 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
     fun open(project: String) {
         val count = (watched[project] ?: 0) + 1
         watched[project] = count
-        if (count == 1 || project !in state.value.lists) load(project)
+        if (count == 1 || project !in state.value.lists) load(project) else loadUpdates(project)
     }
 
     fun close(project: String) {
@@ -125,6 +139,7 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
                         }
                 }
             }
+            if (outcome is CommandOutcome.Done) loadUpdates(project)
         }
     }
 
@@ -164,6 +179,50 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
         toLpm: Boolean
     ): CommandOutcome<Unit> = change(project) { c, reqId ->
         c.convertSkill(project, reqId, scope, name, toLpm)
+    }
+
+    /**
+     * Asks where the global list's other skills came from. The Mac asks their sources at
+     * most once an hour, so this is cheap to repeat.
+     */
+    fun loadUpdates(project: String) {
+        if (!skillUpdatesAvailable || updatesLoading) return
+        updatesLoading = true
+        session.scope.launch {
+            try {
+                val outcome = request { c, reqId -> c.requestSkillUpdates(project, reqId) }
+                val fresh = (outcome as? CommandOutcome.Done)?.value?.updates
+                if (fresh != null) mutable.update { it.copy(updates = fresh) }
+            } finally {
+                updatesLoading = false
+            }
+        }
+    }
+
+    /** Shares a global skill not made in lpm with the person's other computers, or stops. */
+    suspend fun share(project: String, name: String, shared: Boolean): CommandOutcome<Unit> =
+        change(project) { c, reqId -> c.shareSkill(project, reqId, name, shared) }
+
+    /**
+     * Gets the newest version of each of [names] from its source; fails with the first one
+     * that couldn't be updated.
+     */
+    suspend fun update(project: String, names: List<String>): CommandOutcome<Unit> {
+        val asked = names.filter { it !in state.value.updating }.toSet()
+        if (asked.isEmpty()) return CommandOutcome.Done(Unit)
+        mutable.update { it.copy(updating = it.updating + asked) }
+        try {
+            val outcome = request(UPDATE_TIMEOUT_MS) { c, reqId ->
+                c.updateSkills(project, reqId, asked.toList())
+            }
+            if (outcome is CommandOutcome.Failed) return outcome
+            val reply = (outcome as CommandOutcome.Done).value
+            reply.updates?.let { fresh -> mutable.update { it.copy(updates = fresh) } }
+            return reply.failed.firstOrNull()?.let { CommandOutcome.Failed(it.error) }
+                ?: CommandOutcome.Done(Unit)
+        } finally {
+            mutable.update { it.copy(updating = it.updating - asked) }
+        }
     }
 
     suspend fun folder(
@@ -224,7 +283,7 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
     private suspend fun change(
         project: String,
         send: (LpmClient, String) -> Unit
-    ): CommandOutcome<Unit> = when (val outcome = request(send)) {
+    ): CommandOutcome<Unit> = when (val outcome = request(send = send)) {
         is CommandOutcome.Done -> {
             outcome.value.lists?.let { fresh ->
                 mutable.update { it.copy(lists = it.lists + (project to fresh)) }
@@ -236,6 +295,7 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
     }
 
     private suspend fun request(
+        timeoutMs: Long = TIMEOUT_MS,
         send: (LpmClient, String) -> Unit
     ): CommandOutcome<LpmCommandsInbound.Reply> {
         val c = client ?: return CommandOutcome.Failed(DISCONNECTED)
@@ -244,7 +304,7 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
         waiting[reqId] = reply
         val frame = try {
             send(c, reqId)
-            withTimeoutOrNull(TIMEOUT_MS) { reply.await() } ?: return CommandOutcome.Failed(
+            withTimeoutOrNull(timeoutMs) { reply.await() } ?: return CommandOutcome.Failed(
                 if (reply.isCompleted) DISCONNECTED else TIMED_OUT
             )
         } finally {
@@ -262,5 +322,8 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
         const val TIMED_OUT = "The Mac didn't answer in time."
         const val DISCONNECTED = "Lost the connection to the Mac."
         private const val TIMEOUT_MS = 30_000L
+
+        // An update runs the source's own tool, which can take minutes.
+        private const val UPDATE_TIMEOUT_MS = 10 * 60_000L
     }
 }
