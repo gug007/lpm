@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { retryOnAccountOrToast } from "../../../aiLimitToast";
 import { toast } from "../../../notifications/toast";
 import { Modal } from "../../ui/Modal";
 import { AIPickerButton } from "../../ui/AIPickerButton";
@@ -50,8 +51,10 @@ export function CheckAIModal({
     return () => clearTimeout(timer);
   }, [open]);
 
-  const generate = async () => {
+  // `account` is a retry after a limit.
+  const generate = async (account?: string) => {
     if (!want.trim() || gen.generating) return;
+    if (account) gen.onAccount(account);
     try {
       const out = await gen.run((genId) =>
         TransformText(
@@ -73,7 +76,12 @@ export function CheckAIModal({
       }
       setCommand(next);
     } catch (err) {
-      if (!isCanceledError(err)) toast.error(`Couldn't generate the check: ${err}`);
+      if (isCanceledError(err)) return;
+      retryOnAccountOrToast(err, `Couldn't generate the check: ${err}`, {
+        installed: ai.aiCLIs,
+        retried: !!account,
+        again: (a) => void generate(a),
+      });
     }
   };
 

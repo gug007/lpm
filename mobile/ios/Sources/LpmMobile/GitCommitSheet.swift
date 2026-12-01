@@ -85,10 +85,16 @@ struct GitCommitSheet: View {
                     CommitDraftRow(
                         generating: generating,
                         drafted: drafted != nil && message == drafted,
-                        canGenerate: !selectedPaths.isEmpty
+                        canGenerate: !selectedPaths.isEmpty,
+                        note: model.git.genRetried[project]?.text
                     ) {
                         model.git.genMessage(project, files: selectedPaths)
                     }
+                }
+                if let limit = model.git.genLimit[project] {
+                    AILimitSection(reply: limit, projectName: project, busy: generating,
+                                   retry: { model.git.genMessage(project, files: selectedPaths, retry: $0) },
+                                   dismiss: { model.git.genLimit[project] = nil })
                 }
                 Section {
                     NavigationLink {

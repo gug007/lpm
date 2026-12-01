@@ -275,13 +275,14 @@ fn follow(app: &AppHandle, pane: &str) {
 }
 
 /// Whether a Ctrl+C that left the pane quiet ended nothing but the background
-/// agents `entry`'s finish was held for: that finish then goes out by itself
-/// (donehold.rs), where one that waits on a shell too is cut short with it.
+/// agents `entry`'s finish was held for, if any: that finish then goes out by
+/// itself (donehold.rs). A background shell is not one of them — it runs on
+/// past the key and wakes the session when it ends, so a turn paused on one
+/// stays paused. That Ctrl+C is often no interrupt at all: ⌘C on a selection in
+/// Claude reaches it as one (InteractivePane.tsx), and so does clearing a reply
+/// typed at the prompt.
 fn stops_agents(ctrl_c: bool, project: &str, entry: &StatusEntry) -> bool {
-    ctrl_c
-        && entry.value == STATUS_RUNNING
-        && crate::donehold::idle(project, &entry.key)
-        && !crate::donehold::waits_on_shell(project, &entry.key)
+    ctrl_c && entry.value == STATUS_RUNNING && crate::donehold::idle(project, &entry.key)
 }
 
 fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
@@ -301,6 +302,7 @@ fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
         changed |= match outcome {
             // Ctrl+C at the idle prompt stopped the background agents: their
             // footer went quiet. One still drawing means the key only copied.
+            // Background shells run on either way, and the finish waits for them.
             Outcome::Ended if stops_agents(watch.ctrl_c, project, seen) => {
                 crate::agentchildren::forget(project, &seen.key);
                 false
@@ -457,6 +459,25 @@ fn silent(entry: &StatusEntry, last_output: i64, now: i64, goes_on: impl FnOnce(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A turn stopped beside a background shell, then a Ctrl+C at the prompt
+    // (⌘C on a selection in Claude sends one): the pane stayed quiet, the tab
+    // went blank and its finish never came, while the shell ran on and woke
+    // the session.
+    #[test]
+    fn a_ctrl_c_at_the_prompt_keeps_a_turn_paused_on_a_shell() {
+        let (project, key) = ("at-shell-pause", "claude_code_s1");
+        let running = StatusEntry {
+            key: key.into(),
+            value: STATUS_RUNNING.into(),
+            ..Default::default()
+        };
+        let shell = crate::donehold::Why { waits: true, drawing: false };
+        crate::donehold::hold_for_test(project, key, shell);
+        assert!(stops_agents(true, project, &running));
+        crate::donehold::cancel(project, key);
+        assert!(!stops_agents(true, project, &running), "a working turn is interrupted");
+    }
 
     #[test]
     fn interrupts_in_every_encoding() {

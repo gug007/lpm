@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import { retryOnAccountOrToast } from "../../aiLimitToast";
 import { ChevronUp, WandSparkles } from "lucide-react";
-import { toast } from "../../notifications/toast";
 import { GenerateAgentSkill } from "../../../bridge/commands";
 import { EventsOn } from "../../../bridge/runtime";
 import { composerValueToText, type ComposerValue } from "../../composerValue";
@@ -79,9 +79,11 @@ export function ToolkitAiDraft({
   const described = composerValueToText(request).trim();
   const ready = Boolean(described) && !request.pending;
 
-  const generate = async () => {
+  // `account` is a retry after a limit.
+  const generate = async (account?: string) => {
     if (!ready || !ai.anyAvailable || generation.generating) return;
     setProgress("");
+    if (account) generation.onAccount(account);
     try {
       const draft = (await generation.run((genId) =>
         GenerateAgentSkill(
@@ -98,7 +100,12 @@ export function ToolkitAiDraft({
       setProgress("");
       onDraft(draft);
     } catch (err) {
-      if (!isCanceledError(err)) toast.error(String(err));
+      if (isCanceledError(err)) return;
+      retryOnAccountOrToast(err, String(err), {
+        installed: ai.aiCLIs,
+        retried: !!account,
+        again: (a) => void generate(a),
+      });
     }
   };
 

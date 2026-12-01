@@ -9,6 +9,7 @@ import { listen } from "@tauri-apps/api/event";
 import type { ProjectInfo } from "../types";
 import type { JobInfo } from "../jobsFormat";
 import { oneRowPerJob } from "../jobsMachines";
+import { liftAILimit } from "../aiLimitError";
 import { prefixName } from "./markers";
 import { beginPeerStart, claimPeerTerminal, endPeerStart } from "./hostTerminals";
 import {
@@ -282,8 +283,14 @@ async function dispatchToPeer(
 }
 
 // The single interception point for every command. bridge/commands.js routes
-// all of its wrappers through here.
+// all of its wrappers through here. A run that stopped at a Claude limit, here
+// or on a paired machine, rejects with an AILimitError its window can offer
+// another account from.
 export function routedInvoke(cmd: string, args?: unknown): Promise<unknown> {
+  return route(cmd, args).catch((err: unknown) => Promise.reject(liftAILimit(err)));
+}
+
+function route(cmd: string, args?: unknown): Promise<unknown> {
   ensureRegistry();
   if (cmd === "list_projects") return routedListProjects();
   if (cmd === "list_all_jobs") return routedListAllJobs();

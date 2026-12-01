@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.data.client
 
+import cx.lpm.mobile.core.model.AILimitReply
+import cx.lpm.mobile.core.model.AIRetried
 import cx.lpm.mobile.core.model.ActionBgOutput
 import cx.lpm.mobile.core.model.ActionPopupReply
 import cx.lpm.mobile.core.model.AgentDialogRead
@@ -201,13 +203,23 @@ abstract class LpmClientCallbacks {
         (project: String, error: String?, hook: CommitHookFailure?) -> Unit
     )? = null
     var onGitPush: ((project: String, error: String?) -> Unit)? = null
-    var onGitGenMessage: ((project: String, message: String?, error: String?) -> Unit)? = null
+    var onGitGenMessage: (
+        (
+            project: String,
+            message: String?,
+            error: String?,
+            limit: AILimitReply?,
+            retried: AIRetried?
+        ) -> Unit
+    )? = null
     var onGitGenPr: (
         (
             project: String,
             title: String?,
             body: String?,
-            error: String?
+            error: String?,
+            limit: AILimitReply?,
+            retried: AIRetried?
         ) -> Unit
     )? = null
     var onGitCreatePr: ((project: String, url: String?, error: String?) -> Unit)? = null

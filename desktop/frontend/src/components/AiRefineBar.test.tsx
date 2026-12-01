@@ -38,7 +38,8 @@ vi.mock("../hooks/useAIGeneration", () => ({
   }),
   isCanceledError: () => false,
 }));
-vi.mock("../types", () => ({
+vi.mock("../types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../types")>()),
   aiEffectiveFast: () => true,
 }));
 vi.mock("./ui/AIPickerButton", () => ({

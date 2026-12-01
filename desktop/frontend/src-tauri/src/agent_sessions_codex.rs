@@ -7,6 +7,7 @@ use crate::agent_session_titles::{
 };
 use crate::agent_sessions::{escape_like, AgentSessionSummary};
 use rusqlite::{Connection, OpenFlags};
+use std::collections::HashSet;
 use std::path::Path;
 use std::time::Duration;
 
@@ -40,23 +41,7 @@ pub(crate) fn summaries(
                 "NULL".to_string()
             }
         };
-        // Whichever timestamp this schema has, normalized to milliseconds.
-        let recency = ["updated_at_ms", "recency_at", "updated_at", "created_at"]
-            .iter()
-            .filter(|name| has(name))
-            .map(|name| {
-                if name.ends_with("_ms") {
-                    format!("NULLIF({name},0)")
-                } else {
-                    format!("NULLIF({name},0)*1000")
-                }
-            })
-            .collect::<Vec<_>>();
-        let recency = if recency.is_empty() {
-            "0".to_string()
-        } else {
-            format!("COALESCE({},0)", recency.join(","))
-        };
+        let recency = recency_sql(&columns);
 
         let mut filters = vec![CWD_FILTER.to_string()];
         if has("archived") {
@@ -144,6 +129,69 @@ pub(crate) fn summaries(
             .collect();
     }
     Vec::new()
+}
+
+/// Whichever timestamp this schema has, normalized to milliseconds.
+fn recency_sql(columns: &HashSet<String>) -> String {
+    let recency = ["updated_at_ms", "recency_at", "updated_at", "created_at"]
+        .iter()
+        .filter(|name| columns.contains(**name))
+        .map(|name| {
+            if name.ends_with("_ms") {
+                format!("NULLIF({name},0)")
+            } else {
+                format!("NULLIF({name},0)*1000")
+            }
+        })
+        .collect::<Vec<_>>();
+    if recency.is_empty() {
+        "0".to_string()
+    } else {
+        format!("COALESCE({},0)", recency.join(","))
+    }
+}
+
+/// Every folder a person's Codex threads ran in, with the newest thread's time
+/// in milliseconds. One-shot `codex exec` runs and subagent threads don't count.
+pub(crate) fn recent_cwds(home: &Path) -> Vec<(String, i64)> {
+    let mut out = Vec::new();
+    for path in codex_state_databases(home) {
+        let Ok(connection) = Connection::open_with_flags(
+            &path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        ) else {
+            continue;
+        };
+        let _ = connection.busy_timeout(Duration::from_millis(200));
+        let Ok(columns) = threads_columns(home, &path, &connection) else {
+            continue;
+        };
+        if !columns.contains("cwd") {
+            continue;
+        }
+        let filter = if columns.contains("source") {
+            " WHERE COALESCE(source,'') <> 'exec' AND COALESCE(source,'') NOT LIKE '{%'"
+        } else {
+            ""
+        };
+        let sql = format!(
+            "SELECT CAST(cwd AS TEXT), MAX({}) FROM threads{filter} GROUP BY cwd",
+            recency_sql(&columns)
+        );
+        let Ok(mut statement) = connection.prepare(&sql) else {
+            continue;
+        };
+        let Ok(rows) = statement.query_map([], |row| {
+            Ok((row.get::<_, Option<String>>(0)?, row.get::<_, Option<i64>>(1)?))
+        }) else {
+            continue;
+        };
+        out.extend(
+            rows.flatten()
+                .filter_map(|(cwd, at)| Some((cwd.filter(|c| !c.is_empty())?, at.unwrap_or(0)))),
+        );
+    }
+    out
 }
 
 /// Codex records a thread's cwd as its OS spelled it. On Windows the same

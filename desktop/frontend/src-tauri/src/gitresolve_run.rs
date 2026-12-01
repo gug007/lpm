@@ -110,7 +110,11 @@ fn ended(project: &str, outcome: &Result<String, String>, left: usize, merging: 
         project: project.to_string(),
         left: outcome.is_ok().then_some(left),
         merging,
-        error: outcome.as_ref().err().filter(|_| !canceled).cloned(),
+        error: outcome
+            .as_ref()
+            .err()
+            .filter(|_| !canceled)
+            .map(|e| crate::aigen_limit::readable(e)),
         ..Step::default()
     }
 }

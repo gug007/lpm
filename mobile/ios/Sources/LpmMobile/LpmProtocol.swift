@@ -500,10 +500,21 @@ enum Wire {
         return json(frame)
     }
     static func gitPush(project: String) -> String { json(["t": "gitPush", "project": project]) }
-    static func gitGenMessage(project: String, files: [String]) -> String {
-        json(["t": "gitGenMessage", "project": project, "files": files])
+    static func gitGenMessage(project: String, files: [String], retry: AIRetry? = nil) -> String {
+        json(aiRetryFields(["t": "gitGenMessage", "project": project, "files": files], retry))
     }
-    static func gitGenPr(project: String) -> String { json(["t": "gitGenPr", "project": project]) }
+    static func gitGenPr(project: String, retry: AIRetry? = nil) -> String {
+        json(aiRetryFields(["t": "gitGenPr", "project": project], retry))
+    }
+    /// A run sent again after a limit: the account, agent or Claude model it
+    /// runs on instead.
+    private static func aiRetryFields(_ frame: [String: Any], _ retry: AIRetry?) -> [String: Any] {
+        var frame = frame
+        if let account = retry?.account { frame["account"] = account }
+        if let agent = retry?.agent { frame["agent"] = agent }
+        if let model = retry?.model { frame["model"] = model }
+        return frame
+    }
     static func gitCreatePr(project: String, title: String, body: String, closeIssue: Bool?) -> String {
         var o: [String: Any] = ["t": "gitCreatePr", "project": project, "title": title, "body": body]
         if let closeIssue { o["closeIssue"] = closeIssue }
@@ -927,8 +938,8 @@ enum Wire {
         case gitDiffs(project: String, entries: [GitDiffEntry], error: String?)
         case gitCommit(project: String, error: String?, hook: CommitHookFailure?)
         case gitPush(project: String, error: String?)
-        case gitGenMessage(project: String, message: String?, error: String?)
-        case gitGenPr(project: String, title: String?, body: String?, error: String?)
+        case gitGenMessage(project: String, message: String?, error: String?, limit: AILimitReply?, retried: AIRetried?)
+        case gitGenPr(project: String, title: String?, body: String?, error: String?, limit: AILimitReply?, retried: AIRetried?)
         case gitCreatePr(project: String, url: String?, error: String?)
         case gitPull(project: String, error: String?)
         case gitFetch(project: String, error: String?)
@@ -1378,13 +1389,17 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .gitGenMessage(project: obj["project"] as? String ?? "",
                                       message: ok ? (obj["message"] as? String ?? "") : nil,
-                                      error: ok ? nil : (obj["error"] as? String ?? "Couldn't generate a message."))
+                                      error: ok ? nil : (obj["error"] as? String ?? "Couldn't generate a message."),
+                                      limit: ok ? nil : AILimitReply(obj),
+                                      retried: AIRetried(obj["retried"] as? [String: Any]))
             case "gitGenPr":
                 let ok = obj["ok"] as? Bool ?? false
                 return .gitGenPr(project: obj["project"] as? String ?? "",
                                  title: ok ? (obj["title"] as? String ?? "") : nil,
                                  body: ok ? (obj["body"] as? String ?? "") : nil,
-                                 error: ok ? nil : (obj["error"] as? String ?? "Couldn't draft the pull request."))
+                                 error: ok ? nil : (obj["error"] as? String ?? "Couldn't draft the pull request."),
+                                 limit: ok ? nil : AILimitReply(obj),
+                                 retried: AIRetried(obj["retried"] as? [String: Any]))
             case "gitCreatePr":
                 let ok = obj["ok"] as? Bool ?? false
                 return .gitCreatePr(project: obj["project"] as? String ?? "",

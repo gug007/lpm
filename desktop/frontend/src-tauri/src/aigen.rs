@@ -580,6 +580,10 @@ pub(crate) struct RunOptions {
     fast: bool,
     writes: bool,
     claude_env: config::ClaudeEnv,
+    // The project the run picks its Claude account for, and the account it
+    // picked (None when it isn't known, as for a remote project).
+    project: Option<String>,
+    account: Option<String>,
 }
 
 /// Windows caps a whole command line at 32,767 UTF-16 units, which a diff
@@ -799,11 +803,17 @@ fn run_ai_with(
     cli: &str,
     cwd: &str,
     prompt: &str,
-    opts: RunOptions,
+    mut opts: RunOptions,
     gen_id: &str,
     on_progress: &dyn Fn(&str),
 ) -> Result<String, String> {
     detect(cli)?;
+    if let Some(id) = crate::aigen_limit::take_pick(gen_id).filter(|_| cli == "claude") {
+        let project = opts.project.as_deref().unwrap_or(crate::aigen_limit::GLOBAL_PROJECT);
+        let spawn = crate::claude_pool::chosen_spawn_env(project, &id)?;
+        opts.claude_env = spawn.env;
+        opts.account = spawn.account;
+    }
     let args = build_args(cli, (!PROMPT_ON_STDIN).then_some(prompt), &opts);
 
     let mut cmd = crate::shellpath::cli_command(cli, &args);
@@ -849,6 +859,7 @@ fn run_ai_with(
     let is_codex = cli == "codex";
     let mut result = String::new(); // claude result text
     let mut full = String::new(); // others: raw stdout (capped)
+    let mut watch = crate::aigen_limit::Watch::default();
 
     for line in BufReader::new(stdout).lines() {
         let Ok(line) = line else { break };
@@ -858,6 +869,7 @@ fn run_ai_with(
                 continue;
             }
             if let Ok(ev) = serde_json::from_str::<serde_json::Value>(t) {
+                watch.see(&ev);
                 handle_claude_event(&ev, on_progress, &mut result);
             }
         } else {
@@ -886,6 +898,11 @@ fn run_ai_with(
         .and_then(|h| h.join().ok())
         .unwrap_or_default();
     let canceled = take_canceled(gen_id);
+    if is_claude && !canceled {
+        if let Some((account, stop)) = crate::aigen_limit::stopped(&watch, cwd, opts.account.as_deref()) {
+            return Err(crate::aigen_limit::error(opts.project.as_deref(), &account, stop));
+        }
+    }
     if !status.success() {
         if canceled {
             return Err(AI_CANCELED.into());
@@ -1529,13 +1546,19 @@ pub(crate) fn ropts(
     fast: bool,
     writes: bool,
 ) -> RunOptions {
+    let spawn = crate::claude_pool::spawn_env(
+        project_name.unwrap_or(crate::aigen_limit::GLOBAL_PROJECT),
+        None,
+        true,
+    );
     RunOptions {
         model,
         effort,
         fast,
         writes,
-        claude_env: crate::claude_pool::spawn_env(project_name.unwrap_or("__global__"), None, true)
-            .env,
+        claude_env: spawn.env,
+        project: project_name.map(str::to_string),
+        account: spawn.account,
     }
 }
 

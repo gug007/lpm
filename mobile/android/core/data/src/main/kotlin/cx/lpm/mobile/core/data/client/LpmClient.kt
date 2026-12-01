@@ -389,6 +389,10 @@ class LpmClient internal constructor(
         // `switchTerminalAccount`, and each terminal's Claude account fields.
         const val TAB_ACCOUNT_FEATURE = "tabAccount"
 
+        // `account`, `agent` and `model` on `gitGenMessage` and `gitGenPr`, and the
+        // `limit` and `retried` their replies carry.
+        const val AI_LIMIT_FEATURE = "aiLimit"
+
         // `answerAgent` from a notification's buttons, and `liveActivity` updates.
         const val ANSWER_AGENT_FEATURE = "answerAgent"
         const val LIVE_ACTIVITY_FEATURE = "liveActivity"

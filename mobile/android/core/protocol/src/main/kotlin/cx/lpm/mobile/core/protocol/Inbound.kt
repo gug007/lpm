@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.AILimitReply
+import cx.lpm.mobile.core.model.AIRetried
 import cx.lpm.mobile.core.model.ActionBgOutput as BgOutput
 import cx.lpm.mobile.core.model.ActionPopupReply
 import cx.lpm.mobile.core.model.AgentDialogRead
@@ -292,14 +294,21 @@ sealed interface Inbound {
     ) : Inbound
 
     data class GitPush(val project: String, val error: String?) : Inbound
-    data class GitGenMessage(val project: String, val message: String?, val error: String?) :
-        Inbound
+    data class GitGenMessage(
+        val project: String,
+        val message: String?,
+        val error: String?,
+        val limit: AILimitReply? = null,
+        val retried: AIRetried? = null
+    ) : Inbound
 
     data class GitGenPr(
         val project: String,
         val title: String?,
         val body: String?,
-        val error: String?
+        val error: String?,
+        val limit: AILimitReply? = null,
+        val retried: AIRetried? = null
     ) : Inbound
 
     data class GitCreatePr(val project: String, val url: String?, val error: String?) : Inbound

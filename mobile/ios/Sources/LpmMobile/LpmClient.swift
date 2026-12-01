@@ -98,8 +98,8 @@ final class LpmClient: NSObject {
     var onGitDiffs: ((_ project: String, _ entries: [GitDiffEntry], _ error: String?) -> Void)?
     var onGitCommit: ((_ project: String, _ error: String?, _ hook: CommitHookFailure?) -> Void)?
     var onGitPush: ((_ project: String, _ error: String?) -> Void)?
-    var onGitGenMessage: ((_ project: String, _ message: String?, _ error: String?) -> Void)?
-    var onGitGenPr: ((_ project: String, _ title: String?, _ body: String?, _ error: String?) -> Void)?
+    var onGitGenMessage: ((_ project: String, _ message: String?, _ error: String?, _ limit: AILimitReply?, _ retried: AIRetried?) -> Void)?
+    var onGitGenPr: ((_ project: String, _ title: String?, _ body: String?, _ error: String?, _ limit: AILimitReply?, _ retried: AIRetried?) -> Void)?
     var onGitCreatePr: ((_ project: String, _ url: String?, _ error: String?) -> Void)?
     var onGitPull: ((_ project: String, _ error: String?) -> Void)?
     var onGitFetch: ((_ project: String, _ error: String?) -> Void)?
@@ -1316,8 +1316,15 @@ final class LpmClient: NSObject {
         send(Wire.gitCommit(project: project, message: message, files: files, skipHooks: skipHooks))
     }
     func gitPush(project: String) { send(Wire.gitPush(project: project)) }
-    func gitGenMessage(project: String, files: [String]) { send(Wire.gitGenMessage(project: project, files: files)) }
-    func gitGenPr(project: String) { send(Wire.gitGenPr(project: project)) }
+    /// The Mac sends a stop with its reply, and takes an account, agent or model
+    /// to run on.
+    var hasAILimit: Bool { hostFeatures.contains("aiLimit") }
+    func gitGenMessage(project: String, files: [String], retry: AIRetry? = nil) {
+        send(Wire.gitGenMessage(project: project, files: files, retry: hasAILimit ? retry : nil))
+    }
+    func gitGenPr(project: String, retry: AIRetry? = nil) {
+        send(Wire.gitGenPr(project: project, retry: hasAILimit ? retry : nil))
+    }
     func gitCreatePr(project: String, title: String, body: String, closeIssue: Bool?) {
         send(Wire.gitCreatePr(project: project, title: title, body: body, closeIssue: closeIssue))
     }
@@ -1777,8 +1784,10 @@ final class LpmClient: NSObject {
                 self.onGitDiffs?(proj, entries, error)
             case .gitCommit(let proj, let error, let hook): self.onGitCommit?(proj, error, hook)
             case .gitPush(let proj, let error): self.onGitPush?(proj, error)
-            case .gitGenMessage(let proj, let message, let error): self.onGitGenMessage?(proj, message, error)
-            case .gitGenPr(let proj, let title, let body, let error): self.onGitGenPr?(proj, title, body, error)
+            case .gitGenMessage(let proj, let message, let error, let limit, let retried):
+                self.onGitGenMessage?(proj, message, error, limit, retried)
+            case .gitGenPr(let proj, let title, let body, let error, let limit, let retried):
+                self.onGitGenPr?(proj, title, body, error, limit, retried)
             case .gitCreatePr(let proj, let url, let error): self.onGitCreatePr?(proj, url, error)
             case .gitPull(let proj, let error): self.onGitPull?(proj, error)
             case .gitFetch(let proj, let error): self.onGitFetch?(proj, error)

@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex, OnceLock};
+use crate::aigen_limit::{Ai, Retry};
 use tauri::AppHandle;
 
 const PENDING: &str = "pending";
@@ -93,6 +94,12 @@ struct RunState {
     branch: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     base: String,
+    // The limit a step's AI run stopped at, as `gitGenMessage` sends it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    limit: Option<Value>,
+    // Who wrote a step that stopped at a limit and was tried again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    retried: Option<Value>,
 }
 
 struct Run {
@@ -191,6 +198,8 @@ fn start(app: &AppHandle, out: &SyncSender<String>, project: String, kind: &str,
             title: String::new(),
             branch: String::new(),
             base: String::new(),
+            limit: None,
+            retried: None,
         };
         map.insert(
             project.clone(),
@@ -322,9 +331,47 @@ impl Tracker {
         f().inspect_err(|_| self.report(id, FAILED, ""))
     }
 
-    /// One AI generation, registered under its own id while it runs so a cancel
-    /// can kill it.
-    fn generate(&self, f: impl FnOnce(String) -> Result<String, String>) -> Result<String, String> {
+    /// One AI generation with the desktop's saved pick. One that stops at a
+    /// limit is tried once more as the settings say; one that still fails
+    /// leaves its stop on the run and its sentence as the error.
+    fn generate(&self, f: impl Fn(String, &Ai) -> Result<String, String>) -> Result<String, String> {
+        let ai = Ai::saved();
+        let first = self.generate_once(None, |id| f(id, &ai));
+        let Err(e) = &first else { return first };
+        let Some(retry) = crate::aigen_limit::auto_retry(e) else {
+            return Err(self.stopped(e));
+        };
+        let note = crate::aigen_limit::retry_note(e, &retry);
+        let again = match retry {
+            Retry::Account { id, .. } => self.generate_once(Some(&id), |gid| f(gid, &ai)),
+            Retry::Agent(cli) => {
+                let other = Ai::agent(&cli);
+                self.generate_once(None, |gid| f(gid, &other))
+            }
+        };
+        match again {
+            Ok(text) => {
+                self.update(|run| run.state.retried = Some(note));
+                Ok(text)
+            }
+            Err(e) => Err(self.stopped(&e)),
+        }
+    }
+
+    fn stopped(&self, err: &str) -> String {
+        if let Some(stop) = crate::aigen_limit::stop_in(err) {
+            self.update(|run| run.state.limit = Some(stop));
+        }
+        crate::aigen_limit::readable(err)
+    }
+
+    /// One AI run, registered under its own id while it runs so a cancel can
+    /// kill it, started on `account` when one is named.
+    fn generate_once(
+        &self,
+        account: Option<&str>,
+        f: impl FnOnce(String) -> Result<String, String>,
+    ) -> Result<String, String> {
         self.check()?;
         let gen_id = format!(
             "phone-git-auto-{}-{}",
@@ -337,6 +384,9 @@ impl Tracker {
         if self.cancel.load(Ordering::SeqCst) {
             forget();
             return Err(CANCELED.into());
+        }
+        if let Some(account) = account {
+            crate::aigen_limit::use_ai_account(gen_id.clone(), account.to_string());
         }
         let result = f(gen_id.clone());
         forget();
@@ -393,17 +443,16 @@ fn commit_all(t: &Tracker, cwd: &str) -> Result<String, String> {
     if paths.is_empty() {
         return Err("No changes to commit.".into());
     }
-    let (cli, model, effort, fast) = crate::remote::git_ai_opts();
     let message = t
-        .generate(|gen_id| {
+        .generate(|gen_id, ai| {
             crate::aigen::generate_commit_message(
                 t.app.clone(),
                 t.project.clone(),
                 cwd.to_string(),
-                cli,
-                model,
-                effort,
-                fast,
+                ai.cli.clone(),
+                ai.model.clone(),
+                ai.effort.clone(),
+                ai.fast,
                 paths.clone(),
                 String::new(),
                 gen_id,
@@ -497,19 +546,18 @@ fn run_pr(t: &Tracker, cwd: &str) -> Result<(), String> {
         }
     }
 
-    let (cli, model, effort, fast) = crate::remote::git_ai_opts();
     let mut branch = status.branch.clone();
     if plan.branch {
         branch = t.step("branch", "Naming the branch…", || {
-            let raw = t.generate(|gen_id| {
+            let raw = t.generate(|gen_id, ai| {
                 crate::aigen::generate_branch_name(
                     t.app.clone(),
                     t.project.clone(),
                     cwd.to_string(),
-                    cli.clone(),
-                    model.clone(),
-                    effort.clone(),
-                    fast,
+                    ai.cli.clone(),
+                    ai.model.clone(),
+                    ai.effort.clone(),
+                    ai.fast,
                     gen_id,
                 )
             })?;
@@ -550,15 +598,15 @@ fn run_pr(t: &Tracker, cwd: &str) -> Result<(), String> {
 
     let (title, url) = t.step("pr", "Writing the title and description…", || {
         let generate = |f: PrGenerator| {
-            t.generate(|gen_id| {
+            t.generate(|gen_id, ai| {
                 f(
                     t.app.clone(),
                     t.project.clone(),
                     cwd.to_string(),
-                    cli.clone(),
-                    model.clone(),
-                    effort.clone(),
-                    fast,
+                    ai.cli.clone(),
+                    ai.model.clone(),
+                    ai.effort.clone(),
+                    ai.fast,
                     base.clone(),
                     gen_id,
                 )

@@ -127,6 +127,13 @@ export interface Settings {
   aiModel?: string;
   aiEffort?: string;
   aiFast?: boolean;
+  // When a Claude run writing a commit message or other text hits its
+  // account's limit: offer the accounts with room (unset), or switch to the
+  // one with the most room without asking.
+  aiOnLimit?: "switch";
+  // The agent that writes it once every Claude account is at a limit; unset
+  // stops there.
+  aiLimitFallback?: string;
   configEditorMode?: "form" | "yaml";
   showProjectName?: boolean;
   lastSelectedProject?: string;
@@ -301,6 +308,8 @@ function normalize(s: main.Settings): Settings {
     aiModel: s.aiModel || undefined,
     aiEffort: s.aiEffort || undefined,
     aiFast: s.aiFast,
+    aiOnLimit: s.aiOnLimit === "switch" ? "switch" : undefined,
+    aiLimitFallback: typeof s.aiLimitFallback === "string" && s.aiLimitFallback ? s.aiLimitFallback : undefined,
     configEditorMode:
       s.configEditorMode === "form" || s.configEditorMode === "yaml"
         ? s.configEditorMode

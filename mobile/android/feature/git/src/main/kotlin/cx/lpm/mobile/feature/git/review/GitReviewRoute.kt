@@ -49,6 +49,7 @@ fun GitReviewRoute(
     )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val limitContext by viewModel.aiLimitContext.collectAsStateWithLifecycle()
     var asking by remember { mutableStateOf<AskContext?>(null) }
     var committing by remember { mutableStateOf(false) }
     val confirmRisky = LocalConfirmRisky.current
@@ -138,7 +139,10 @@ fun GitReviewRoute(
             state = state,
             actions = CommitActions(
                 setMessage = viewModel::setMessage,
-                generateMessage = viewModel::generateMessage,
+                generateMessage = { viewModel.generateMessage() },
+                retryMessage = viewModel::generateMessage,
+                dismissLimit = viewModel::dismissAILimit,
+                loadAccounts = viewModel::loadClaudeAccounts,
                 toggleSelected = viewModel::toggleSelected,
                 selectAll = viewModel::selectAll,
                 commit = viewModel::commit,
@@ -159,7 +163,8 @@ fun GitReviewRoute(
                     viewModel.hook::prompt,
                     onStart
                 ) { onNavigate(TerminalKey(key.project, it.id, key.session)) }
-            }
+            },
+            limitContext = limitContext
         )
     }
 

@@ -80,6 +80,8 @@ internal fun uncommittedReviewState(
         selectedCount = selected,
         branch = snapshot?.takeUnless { it.detached || it.branch.isEmpty() }?.branch,
         generating = project in g.generatingMessage,
+        aiLimit = g.genLimit[project],
+        aiRetried = g.genRetried[project],
         busy = when {
             project in e.scanning && e.pendingPushes(project) -> CommitBusy.Checking
             project in e.scanning -> CommitBusy.CheckingOnly

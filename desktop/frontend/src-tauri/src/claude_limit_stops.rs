@@ -199,7 +199,7 @@ fn passed(until: i64, now: i64) -> bool {
 }
 
 /// The name lpm shows for an account, as the desktop's account menus do.
-fn label(id: &str, names: &HashMap<String, String>) -> String {
+pub(crate) fn label(id: &str, names: &HashMap<String, String>) -> String {
     if id == MAIN_LOGIN {
         return "Main login".into();
     }
@@ -214,7 +214,7 @@ fn label(id: &str, names: &HashMap<String, String>) -> String {
         .unwrap_or_else(|| "Removed account".into())
 }
 
-fn offer_from(
+pub(crate) fn offer_from(
     picked: Option<(Pick, Member)>,
     now: i64,
     label: impl Fn(&str) -> String,
@@ -256,7 +256,7 @@ fn offer_from(
 }
 
 /// "Main login hit its weekly limit", "Main login was put on hold".
-fn headline(v: &StopView) -> String {
+pub(crate) fn headline(v: &StopView) -> String {
     let who = &v.account_label;
     match v.kind {
         Kind::Hold => format!("{who} was put on hold"),
@@ -300,7 +300,7 @@ fn sentence(v: &StopView, now: i64, open: &str) -> String {
 
 /// "12m", "1h 20m", "2d 14h": how long until `resets_at`; None when unknown or
 /// already past.
-fn span(resets_at: i64, now: i64) -> Option<String> {
+pub(crate) fn span(resets_at: i64, now: i64) -> Option<String> {
     let delta = resets_at - now;
     if resets_at <= 0 || delta <= 0 {
         return None;

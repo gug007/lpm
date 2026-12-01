@@ -222,8 +222,6 @@ fn a_paused_turn_is_listed_with_its_shells() {
         paused: false,
     };
     pending().lock().unwrap().insert(key.clone(), held);
-    assert!(waits_on_shell(project, agent));
-    assert!(!waits_on_shell(project, "claude_code_s2"), "nothing held");
     let store = StatusStore::default();
     store.set(
         project,

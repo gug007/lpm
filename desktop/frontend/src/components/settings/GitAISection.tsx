@@ -5,6 +5,7 @@ import { SettingsSection } from "../SettingsSection";
 import { BTN_SECONDARY } from "../ui/buttons";
 import { Toggle } from "../ui/Toggle";
 import { AIModelSummaryRow } from "./AIModelSummaryRow";
+import { AILimitRows } from "./AILimitRows";
 import { useRowReach, useSettingsTarget } from "./settingsTarget";
 
 export function GitAISection({ onNavigate }: { onNavigate: (view: View) => void }) {
@@ -32,6 +33,7 @@ export function GitAISection({ onNavigate }: { onNavigate: (view: View) => void 
           />
         </SettingsRow>
       )}
+      <AILimitRows />
       {shows("ai.commitInstructions") && (
         <SettingsRow {...rowProps("ai.commitInstructions")}>
           <button onClick={() => onNavigate("commit-instructions")} className={BTN_SECONDARY}>

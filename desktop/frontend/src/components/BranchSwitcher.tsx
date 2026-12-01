@@ -18,7 +18,8 @@ import {
 import { getSettings } from "../store/settings";
 import { aiEffectiveEffort, aiEffectiveFast, type PullRequestInfo } from "../types";
 import { runAutoCommit } from "../autoCommit";
-import { useAIPicker } from "../hooks/useAIPicker";
+import { aiRunPick, useAIPicker } from "../hooks/useAIPicker";
+import { createAIGeneration } from "../hooks/useAIGeneration";
 import {
   DEFAULT_PULL_CONFIG,
   DEFAULT_PUSH_CONFIG,
@@ -269,7 +270,7 @@ export function BranchSwitcher({
 
   const runAuto = async (andPush: boolean) => {
     setCommitMenuOpen(false);
-    const { cli, model, effort, fast } = aiParams();
+    const picked = { ...ai };
     let paths: string[];
     try {
       const files = await GitChangedFiles(projectPath);
@@ -284,18 +285,15 @@ export function BranchSwitcher({
       projectPath,
       paths,
       andPush,
-      generate: () =>
-        GenerateCommitMessage(
-          projectName,
-          projectPath,
-          cli,
-          model,
-          effort,
-          fast,
-          paths,
-          "",
-          crypto.randomUUID(),
-        ),
+      installed: picked.aiCLIs,
+      generate: (retry) => {
+        const pick = aiRunPick(picked, retry);
+        const runner = createAIGeneration(() => projectName);
+        if (pick.account) runner.onAccount(pick.account);
+        return runner.run((genId) =>
+          GenerateCommitMessage(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, paths, "", genId),
+        );
+      },
     });
     refresh();
   };

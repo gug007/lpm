@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { retryOnAccountOrToast } from "../../aiLimitToast";
 import { toast } from "../../notifications/toast";
 import { Modal } from "../ui/Modal";
 import { AIPickerButton } from "../ui/AIPickerButton";
@@ -54,10 +55,12 @@ export function AIActionModal({
     };
   }, [open]);
 
-  const submit = async () => {
+  // `account` is a retry after a limit.
+  const submit = async (account?: string) => {
     const value = prompt.trim();
     if (!value || generating) return;
     setProgress("");
+    if (account) gen.onAccount(account);
     try {
       const raw = await gen.run((genId) =>
         GenerateActionYAML(
@@ -79,7 +82,12 @@ export function AIActionModal({
       onGenerated(cleaned);
       onClose();
     } catch (err) {
-      if (!isCanceledError(err)) toast.error(`AI generation failed: ${err}`);
+      if (isCanceledError(err)) return;
+      retryOnAccountOrToast(err, `AI generation failed: ${err}`, {
+        installed: ai.aiCLIs,
+        retried: !!account,
+        again: (a) => void submit(a),
+      });
     }
   };
 
@@ -175,7 +183,7 @@ export function AIActionModal({
             </button>
             {ai.anyAvailable ? (
               <AIPickerButton
-                onGenerate={submit}
+                onGenerate={() => void submit()}
                 onCancel={gen.cancel}
                 generating={generating}
                 disabled={generating || !prompt.trim()}

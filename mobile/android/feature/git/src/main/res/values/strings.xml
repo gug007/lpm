@@ -120,6 +120,13 @@
     <string name="git_pr_close_issue_footer">Adds “Closes #%1$d” to the description.</string>
     <string name="git_pr_generate">Generate with AI</string>
     <string name="git_pr_footer">Creating a pull request pushes your branch first, so it can take a moment.</string>
+    <string name="git_pr_footer_retried">%1$s. Creating a pull request pushes your branch first, so it can take a moment.</string>
+    <string name="git_ai_limit_verb">Generate</string>
+    <string name="git_ai_limit_other_account">Other account</string>
+    <string name="git_ai_limit_other_ai">Other AI</string>
+    <string name="git_ai_limit_on">%1$s on</string>
+    <string name="git_ai_limit_write_with">Or write it with</string>
+    <string name="git_ai_limit_dismiss">Dismiss</string>
     <string name="git_pr_created">Pull request created</string>
     <string name="git_pr_open">Open in Browser</string>
     <string name="git_pr_error">Something went wrong</string>

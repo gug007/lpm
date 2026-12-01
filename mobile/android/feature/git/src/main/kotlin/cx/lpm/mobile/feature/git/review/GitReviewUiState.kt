@@ -3,6 +3,8 @@ package cx.lpm.mobile.feature.git.review
 import androidx.compose.runtime.Immutable
 import cx.lpm.mobile.core.data.git.GitNotice
 import cx.lpm.mobile.core.data.git.GitOpError
+import cx.lpm.mobile.core.model.AILimitReply
+import cx.lpm.mobile.core.model.AIRetried
 import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.model.SecretFinding
@@ -60,6 +62,10 @@ data class GitReviewUiState(
     /** The checked-out branch, which Commit and Push sends to origin; null when detached. */
     val branch: String? = null,
     val generating: Boolean = false,
+    /** The Claude limit the last message stopped at, for the strip under it. */
+    val aiLimit: AILimitReply? = null,
+    /** Who wrote the message after a limit ("Written on Personal"). */
+    val aiRetried: AIRetried? = null,
     val busy: CommitBusy? = null,
     val canCommit: Boolean = false,
     /** Bumped by each commit that lands (after its push, if it pushes), which closes the commit sheet. */

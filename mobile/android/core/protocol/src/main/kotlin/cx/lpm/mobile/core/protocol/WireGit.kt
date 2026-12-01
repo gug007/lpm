@@ -1,6 +1,8 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.GitMergeWatch
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -34,12 +36,17 @@ sealed interface WireGit {
 
     fun gitPush(project: String): String = frame("gitPush") { put("project", project) }
 
-    fun gitGenMessage(project: String, files: List<String>): String = frame("gitGenMessage") {
-        put("project", project)
-        putStrings("files", files)
-    }
+    fun gitGenMessage(project: String, files: List<String>, retry: AIRetry? = null): String =
+        frame("gitGenMessage") {
+            put("project", project)
+            putStrings("files", files)
+            putRetry(retry)
+        }
 
-    fun gitGenPr(project: String): String = frame("gitGenPr") { put("project", project) }
+    fun gitGenPr(project: String, retry: AIRetry? = null): String = frame("gitGenPr") {
+        put("project", project)
+        putRetry(retry)
+    }
 
     fun gitCreatePr(project: String, title: String, body: String, closeIssue: Boolean?): String =
         frame("gitCreatePr") {
@@ -199,4 +206,11 @@ sealed interface WireGit {
     fun gitWatch(project: String): String = frame("gitWatch") { put("project", project) }
 
     fun gitUnwatch(project: String): String = frame("gitUnwatch") { put("project", project) }
+}
+
+/** A run sent again after a limit: the account, agent or Claude model it runs on instead. */
+private fun JsonObjectBuilder.putRetry(retry: AIRetry?) {
+    retry?.account?.let { put("account", it) }
+    retry?.agent?.let { put("agent", it) }
+    retry?.model?.let { put("model", it) }
 }

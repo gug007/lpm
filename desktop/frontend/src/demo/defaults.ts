@@ -68,7 +68,7 @@ const NULL: string[] = [
   "telegram_status", "telegram_test", "terminal_claude_account",
   "terminal_control_owner", "terminal_tab_op",
   "terminal_unpresent_control", "terminal_unsent_text", "test_job_check", "trash_project", "uninstall_app",
-  "uninstall_kokoro", "update_agent_skill", "vault_import_key", "voice_to_text_cancel",
+  "uninstall_kokoro", "update_agent_skill", "use_ai_account", "vault_import_key", "voice_to_text_cancel",
   "video_setup_install", "video_settings_info", "video_set_openai_key",
   "video_clear_openai_key", "voice_to_text_stop", "voice_to_text_toggle", "watch_origin_refs", "write_agent_capability",
   "write_memory_session",
@@ -82,7 +82,7 @@ const EMPTY_LIST: string[] = [
   "list_agent_commands", "list_detached_projects", "list_monospace_fonts", "list_terminal_looks", "list_open_in_targets",
   "list_port_forwards", "list_system_sounds", "list_templates", "message_history_folders",
   "message_history_query",
-  "openai_voices", "peer_agent_requests", "read_clipboard_files", "remote_take_restore_requests",
+  "openai_voices", "peer_agent_requests", "read_clipboard_files", "recent_folders", "remote_take_restore_requests",
   "remote_take_run_actions", "search_branches", "telegram_find_chats",
   "video_setup_check", "wsl_distros",
 ];

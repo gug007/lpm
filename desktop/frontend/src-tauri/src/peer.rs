@@ -2186,6 +2186,7 @@ const AGENT_COMMANDS: &[&str] = &[
     "generate_branch_name",
     "generate_claude_statusline",
     "generate_commit_message",
+    "generate_commit_split",
     "generate_pr_description",
     "generate_pr_title",
     "generate_project_config",

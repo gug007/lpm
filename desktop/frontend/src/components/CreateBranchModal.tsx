@@ -9,10 +9,13 @@ import { XIcon } from "./icons";
 import { AIPickerButton } from "./ui/AIPickerButton";
 import { GenerateBranchName } from "../../bridge/commands";
 import { main } from "../../bridge/models";
-import { useAIPicker } from "../hooks/useAIPicker";
+import { aiRunPick, useAIPicker } from "../hooks/useAIPicker";
+import { useAILimit } from "../hooks/useAILimit";
+import type { AIRetry } from "../aiLimit";
+import { AILimitStrip } from "./AILimitStrip";
+import { AIAccountMenuSection } from "./ui/AIAccountMenuSection";
 import { useBranchSearch } from "../hooks/useBranchSearch";
 import { isCanceledError, useAIGeneration } from "../hooks/useAIGeneration";
-import { aiEffectiveFast } from "../types";
 import { newBranchNameSchema } from "../forms/schemas";
 import { branchSlug, existingBranch, uncommittedNote, upstreamNote } from "../newBranchHints";
 import { branchKey } from "./branchUtils";
@@ -53,6 +56,7 @@ export function CreateBranchModal({
   const gen = useAIGeneration(projectName);
   const generating = gen.generating;
   const ai = useAIPicker(open, projectName);
+  const limit = useAILimit(ai.aiCLIs);
   const openRef = useRef(open);
   const initialNameRef = useRef(initialName);
   initialNameRef.current = initialName;
@@ -78,6 +82,7 @@ export function CreateBranchModal({
     if (!open) return;
     reset({ name: "" });
     setFrom(null);
+    limit.begin();
     const initial = branchSlug(initialNameRef.current);
     if (initial) setValue("name", initial, { shouldValidate: true, shouldDirty: true });
     const focusTimer = setTimeout(() => setFocus("name"), 50);
@@ -93,20 +98,18 @@ export function CreateBranchModal({
   const fromCurrent = from === null;
   const canCreate = !busy && !generating && isValid && !existing;
 
-  const generate = async () => {
+  // `retry` is a run after a limit: on another account, or with another agent
+  // or model.
+  const generate = async (retry?: AIRetry) => {
     if (generating || !projectPath) return;
+    if (!retry) limit.begin();
+    const pick = aiRunPick(ai, retry);
+    if (pick.account) gen.onAccount(pick.account);
     try {
       const result = await gen.run((genId) =>
-        GenerateBranchName(
-          projectName,
-          projectPath,
-          ai.selectedCLI,
-          ai.selectedModel,
-          ai.selectedEffort,
-          aiEffectiveFast(ai.selectedCLI, ai.selectedModel, ai.selectedFast),
-          genId,
-        ),
+        GenerateBranchName(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, genId),
       );
+      limit.done();
       if (!openRef.current) return;
       if (result) {
         setValue("name", branchSlug(result), {
@@ -115,8 +118,8 @@ export function CreateBranchModal({
         });
       }
     } catch (err) {
-      if (openRef.current && !isCanceledError(err))
-        toast.error(`Branch name generation failed: ${err}`);
+      if (!openRef.current || isCanceledError(err) || limit.fail(err, (r) => void generate(r))) return;
+      toast.error(`Branch name generation failed: ${err}`);
     }
   };
 
@@ -216,7 +219,7 @@ export function CreateBranchModal({
               {ai.anyAvailable && (
                 <div className="flex items-center justify-end px-2 pb-1.5">
                   <AIPickerButton
-                    onGenerate={generate}
+                    onGenerate={() => void generate()}
                     onCancel={gen.cancel}
                     generating={generating}
                     disabled={generating || busy || !projectPath}
@@ -230,11 +233,31 @@ export function CreateBranchModal({
                     onSelect={ai.selectAI}
                     onSelectEffort={ai.selectEffort}
                     onSelectFast={ai.selectFast}
+                    accountMenu={(close) => (
+                      <AIAccountMenuSection
+                        projectName={projectName}
+                        selected={ai.selectedAccount}
+                        onSelect={ai.selectAccount}
+                        onClose={close}
+                      />
+                    )}
                   />
                 </div>
               )}
             </div>
           </div>
+          {limit.stop && (
+            <AILimitStrip
+              stop={limit.stop}
+              projectName={projectName}
+              verb="Name it"
+              installed={ai.aiCLIs}
+              compact
+              disabled={generating || busy}
+              onRetry={(r) => limit.retry(r, (x) => void generate(x))}
+              onDismiss={limit.dismiss}
+            />
+          )}
           <NewBranchNameHint
             slug={slug}
             existing={existing}

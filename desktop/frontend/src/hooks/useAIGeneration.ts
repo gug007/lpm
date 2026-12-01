@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { CancelAIGenerate } from "../../bridge/commands";
+import { CancelAIGenerate, UseAIAccount } from "../../bridge/commands";
 import { peerSlugOf, prefixName } from "../peer/markers";
 
 // What the backend rejects a stopped run with. Callers stay silent on it: the
@@ -17,6 +17,9 @@ export interface AIGenerationRunner {
   /** Run a fan-out of `count` generations that are stopped together. */
   runAll<T>(count: number, fn: (genIds: string[]) => Promise<T>): Promise<T>;
   cancel(): void;
+  /** Start the next run (or fan-out) on this Claude account, not the one the
+   *  project's accounts would pick: a retry after a limit. */
+  onAccount(account: string): void;
 }
 
 export interface AIGeneration extends AIGenerationRunner {
@@ -34,6 +37,15 @@ export function createAIGeneration(
 ): AIGenerationRunner {
   const live = new Set<string>();
   let stopped = false;
+  let nextAccount: string | null = null;
+  const takeAccount = () => {
+    const account = nextAccount;
+    nextAccount = null;
+    return account;
+  };
+  // With an account, the run waits for it to be set where the run goes.
+  const startOn = <T,>(account: string | null, ids: string[], fn: () => Promise<T>): Promise<T> =>
+    account ? Promise.all(ids.map((id) => UseAIAccount(id, account))).then(fn) : fn();
   const mintId = () => {
     const id = crypto.randomUUID();
     const slug = peerSlugOf(scope());
@@ -55,11 +67,16 @@ export function createAIGeneration(
   return {
     run: (fn) => {
       const id = mintId();
-      return track([id], () => fn(id));
+      const account = takeAccount();
+      return track([id], () => startOn(account, [id], () => fn(id)));
     },
     runAll: (count, fn) => {
       const ids = Array.from({ length: Math.max(1, count) }, mintId);
-      return track(ids, () => fn(ids));
+      const account = takeAccount();
+      return track(ids, () => startOn(account, ids, () => fn(ids)));
+    },
+    onAccount: (account) => {
+      nextAccount = account;
     },
     cancel: () => {
       if (live.size === 0) return;

@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.AILimitReply
+import cx.lpm.mobile.core.model.AIRetried
 import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.CiFixLoop
 import cx.lpm.mobile.core.model.CommitFile
@@ -66,7 +68,9 @@ internal val gitParsers = parsers {
         Inbound.GitGenMessage(
             project = o.str("project"),
             message = if (o.ok) o.str("message") else null,
-            error = o.failure("Couldn't generate a message.")
+            error = o.failure("Couldn't generate a message."),
+            limit = if (o.ok) null else AILimitReply.parse(o),
+            retried = AIRetried.parse(o.obj("retried"))
         )
     }
     put("gitGenPr") { o ->
@@ -74,7 +78,9 @@ internal val gitParsers = parsers {
             project = o.str("project"),
             title = if (o.ok) o.str("title") else null,
             body = if (o.ok) o.str("body") else null,
-            error = o.failure("Couldn't draft the pull request.")
+            error = o.failure("Couldn't draft the pull request."),
+            limit = if (o.ok) null else AILimitReply.parse(o),
+            retried = AIRetried.parse(o.obj("retried"))
         )
     }
     put("gitCreatePr") { o ->

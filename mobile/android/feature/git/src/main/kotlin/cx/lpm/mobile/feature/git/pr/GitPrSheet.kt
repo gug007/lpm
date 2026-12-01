@@ -45,8 +45,11 @@ import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.component.ToggleRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.feature.git.R
+import cx.lpm.mobile.feature.git.ui.AILimitContext
+import cx.lpm.mobile.feature.git.ui.AILimitSection
 import cx.lpm.mobile.feature.git.ui.BarSpinner
 import cx.lpm.mobile.feature.git.ui.SheetBar
 
@@ -61,6 +64,7 @@ fun GitPrRoute(
     )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val limitContext by viewModel.aiLimitContext.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(state.createdUrl) {
         if (state.createdUrl != null) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -72,8 +76,14 @@ fun GitPrRoute(
         onTitle = viewModel::setTitle,
         onBody = viewModel::setBody,
         onCloseIssue = viewModel::setCloseIssue,
-        onGenerate = viewModel::generate,
-        onCreate = viewModel::create
+        onGenerate = { viewModel.generate() },
+        onCreate = viewModel::create,
+        limit = PrLimitActions(
+            context = limitContext,
+            retry = viewModel::generate,
+            dismiss = viewModel::dismissAILimit,
+            loadAccounts = viewModel::loadClaudeAccounts
+        )
     )
     state.error?.let { error ->
         LpmAlert(
@@ -98,7 +108,8 @@ fun GitPrSheet(
     onCloseIssue: (Boolean) -> Unit,
     onGenerate: () -> Unit,
     onCreate: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    limit: PrLimitActions = PrLimitActions()
 ) {
     // Once created there's no form, so the sheet takes the plain background.
     val plain = if (state.createdUrl != null) {
@@ -142,7 +153,7 @@ fun GitPrSheet(
         if (url != null) {
             Created(url)
         } else {
-            PrForm(state, onTitle, onBody, onCloseIssue, onGenerate)
+            PrForm(state, onTitle, onBody, onCloseIssue, onGenerate, limit)
         }
     }
 }
@@ -153,7 +164,8 @@ private fun PrForm(
     onTitle: (String) -> Unit,
     onBody: (String) -> Unit,
     onCloseIssue: (Boolean) -> Unit,
-    onGenerate: () -> Unit
+    onGenerate: () -> Unit,
+    limit: PrLimitActions
 ) {
     Column(
         Modifier
@@ -194,11 +206,32 @@ private fun PrForm(
                 )
             }
         }
-        ListSection(footer = stringResource(R.string.git_pr_footer)) {
+        state.aiLimit?.let { reply ->
+            AILimitSection(
+                reply = reply,
+                context = limit.context,
+                busy = state.generating,
+                onRetry = limit.retry,
+                onDismiss = limit.dismiss,
+                onAppear = limit.loadAccounts
+            )
+        }
+        val footer =
+            state.aiRetried?.let { stringResource(R.string.git_pr_footer_retried, it.text) }
+                ?: stringResource(R.string.git_pr_footer)
+        ListSection(footer = footer) {
             GenerateRow(state.generating, onGenerate)
         }
     }
 }
+
+/** What the strip above Generate does after a Claude limit, and what it shows. */
+class PrLimitActions(
+    val context: AILimitContext = AILimitContext(),
+    val retry: (AIRetry) -> Unit = {},
+    val dismiss: () -> Unit = {},
+    val loadAccounts: () -> Unit = {}
+)
 
 /** "Generate with AI", a spinner and "Generating…" while the Mac drafts. */
 @Composable

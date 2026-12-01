@@ -41,6 +41,15 @@ final class GitReviewStore {
         }
     }
     var prError: [String: String] = [:]
+    /// The Claude limit a project's last commit message or PR draft stopped at,
+    /// for its sheet to offer another account; and who wrote the last one after
+    /// a stop.
+    var genLimit: [String: AILimitReply] = [:]
+    var genRetried: [String: AIRetried] = [:]
+    var prLimit: [String: AILimitReply] = [:]
+    var prRetried: [String: AIRetried] = [:]
+    @ObservationIgnored private var pendingRetry: [String: AIRetry] = [:]
+    @ObservationIgnored private var pendingPrRetry: [String: AIRetry] = [:]
     // One-shot signals the view consumes then clears: a generated commit message,
     // a bumped counter on a successful commit, a drafted PR, a created PR's URL.
     var generatedMessage: [String: String] = [:]
@@ -290,22 +299,29 @@ final class GitReviewStore {
         }
     }
 
-    func genMessage(_ project: String, files: [String]) {
+    /// `retry` sends it again after a limit, on another account, agent or model.
+    func genMessage(_ project: String, files: [String], retry: AIRetry? = nil) {
         guard !generatingMessage.contains(project) else { return }
         generatingMessage.insert(project)
         opError[project] = nil
-        client?.gitGenMessage(project: project, files: files)
+        genLimit[project] = nil
+        genRetried[project] = nil
+        pendingRetry[project] = retry
+        client?.gitGenMessage(project: project, files: files, retry: retry)
         armTimeout("genMessage", project, seconds: 120) { [weak self] in
             guard let self, self.generatingMessage.remove(project) != nil else { return }
             self.opError[project] = GitOpError(title: "Couldn't write a message", message: "Message generation timed out. Try again.")
         }
     }
 
-    func genPr(_ project: String) {
+    func genPr(_ project: String, retry: AIRetry? = nil) {
         guard !generatingPr.contains(project) else { return }
         generatingPr.insert(project)
         prError[project] = nil
-        client?.gitGenPr(project: project)
+        prLimit[project] = nil
+        prRetried[project] = nil
+        pendingPrRetry[project] = retry
+        client?.gitGenPr(project: project, retry: retry)
         armTimeout("genPr", project, seconds: 120) { [weak self] in
             guard let self, self.generatingPr.remove(project) != nil else { return }
             self.prError[project] = "Draft generation timed out. Try again."
@@ -562,21 +578,33 @@ final class GitReviewStore {
         clearCommitDraft(project)
     }
 
-    func finishGenMessage(_ project: String, message: String?, error: String?) {
+    func finishGenMessage(_ project: String, message: String?, error: String?,
+                          limit: AILimitReply? = nil, retried: AIRetried? = nil) {
         clearTimeout("genMessage", project)
         generatingMessage.remove(project)
+        let retry = pendingRetry.removeValue(forKey: project)
         if let message {
+            genRetried[project] = retried ?? retry.map(AIRetried.init)
             generatedMessage[project] = message
+        } else if let limit {
+            Haptics.error()
+            genLimit[project] = limit
         } else if let error {
             opError[project] = GitOpError(title: "Couldn't write a message", message: error)
         }
     }
 
-    func finishGenPr(_ project: String, title: String?, body: String?, error: String?) {
+    func finishGenPr(_ project: String, title: String?, body: String?, error: String?,
+                     limit: AILimitReply? = nil, retried: AIRetried? = nil) {
         clearTimeout("genPr", project)
         generatingPr.remove(project)
+        let retry = pendingPrRetry.removeValue(forKey: project)
         if let title, let body {
+            prRetried[project] = retried ?? retry.map(AIRetried.init)
             prDraft[project] = GitPrDraft(title: title, body: body)
+        } else if let limit {
+            Haptics.error()
+            prLimit[project] = limit
         } else if let error {
             prError[project] = error
         }

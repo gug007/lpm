@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.GitMergeMethod
 import cx.lpm.mobile.core.model.GitMergeWatch
 import kotlinx.serialization.json.buildJsonObject
@@ -89,6 +90,18 @@ class WireAutomationsGitTest {
             Wire.gitGenMessage("a", emptyList())
         )
         assertFrame("""{ "t": "gitGenPr", "project": "a" }""", Wire.gitGenPr("a"))
+        assertFrame(
+            """{ "t": "gitGenMessage", "project": "a", "files": ["x"], "account": "work" }""",
+            Wire.gitGenMessage("a", listOf("x"), AIRetry(account = "work", by = "Work"))
+        )
+        assertFrame(
+            """{ "t": "gitGenPr", "project": "a", "agent": "codex" }""",
+            Wire.gitGenPr("a", AIRetry(agent = "codex", by = "Codex"))
+        )
+        assertFrame(
+            """{ "t": "gitGenPr", "project": "a", "model": "sonnet" }""",
+            Wire.gitGenPr("a", AIRetry(model = "sonnet", by = "Claude Sonnet"))
+        )
         assertFrame(
             """{ "t": "gitCreatePr", "project": "a", "title": "Fix", "body": "Body" }""",
             Wire.gitCreatePr("a", "Fix", "Body", closeIssue = null)

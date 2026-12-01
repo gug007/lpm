@@ -6,7 +6,12 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.git.GitState
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.model.AILimitReply
+import cx.lpm.mobile.core.model.AIRetried
+import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.navigation.GitPullRequestKey
+import cx.lpm.mobile.feature.git.ui.AILimitContext
+import cx.lpm.mobile.feature.git.ui.AILimitSource
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -31,6 +36,10 @@ data class GitPrUiState(
     val issue: Int? = null,
     val closeIssue: Boolean = true,
     val generating: Boolean = false,
+    /** The Claude limit the last draft stopped at, for the strip above Generate. */
+    val aiLimit: AILimitReply? = null,
+    /** Who wrote the draft after a limit ("Written on Personal"). */
+    val aiRetried: AIRetried? = null,
     val creating: Boolean = false,
     /** Set once the pull request exists: the sheet shows it with Open. */
     val createdUrl: String? = null,
@@ -61,8 +70,13 @@ class GitPrViewModel @AssistedInject constructor(
     }
 
     private val project = key.project
-    private val git: GitStore? = sessions[key.session]?.store()
+    private val session = sessions[key.session]
+    private val git: GitStore? = session?.store()
     private val draft = MutableStateFlow(PrDraft())
+    private val aiLimits = AILimitSource(session, project)
+
+    /** What the strip shows beyond a Claude limit: the Mac's accounts, and a pin. */
+    val aiLimitContext: StateFlow<AILimitContext> = aiLimits.context(viewModelScope)
 
     val uiState: StateFlow<GitPrUiState> = combine(git?.state ?: flowOf(GitState()), draft, ::build)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GitPrUiState())
@@ -92,6 +106,8 @@ class GitPrViewModel @AssistedInject constructor(
         issue = g.snapshots[project]?.issue,
         closeIssue = d.closeIssue,
         generating = project in g.generatingPr,
+        aiLimit = g.prLimit[project],
+        aiRetried = g.prRetried[project],
         creating = project in g.creatingPr,
         createdUrl = d.createdUrl,
         error = g.prError[project]
@@ -103,9 +119,16 @@ class GitPrViewModel @AssistedInject constructor(
 
     fun setCloseIssue(on: Boolean) = draft.update { it.copy(closeIssue = on) }
 
-    fun generate() {
-        git?.genPr(project)
+    /** [retry] sends it again after a Claude limit, on another account, agent or model. */
+    fun generate(retry: AIRetry? = null) {
+        git?.genPr(project, retry)
     }
+
+    fun dismissAILimit() {
+        git?.dismissPrLimit(project)
+    }
+
+    fun loadClaudeAccounts() = aiLimits.loadAccounts()
 
     fun create() {
         val d = draft.value

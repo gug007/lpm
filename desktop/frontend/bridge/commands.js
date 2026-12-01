@@ -117,6 +117,9 @@ export function AttachProject(projectName) {
 export function BrowseFolder(defaultDir) {
   return invoke("browse_folder", { defaultDir });
 }
+export function RecentFolders() {
+  return invoke("recent_folders", {});
+}
 export function WslDistros() {
   return invoke("wsl_distros");
 }
@@ -125,6 +128,9 @@ export function WslHome(distro) {
 }
 export function CancelAIGenerate(genId) {
   return invoke("cancel_ai_generate", { genId });
+}
+export function UseAIAccount(genId, account) {
+  return invoke("use_ai_account", { genId, account });
 }
 export function CancelActionBackground(runId) {
   return invoke("cancel_action_background", { runId });

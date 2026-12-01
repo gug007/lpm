@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.data.git
 
+import cx.lpm.mobile.core.model.AILimitReply
+import cx.lpm.mobile.core.model.AIRetried
 import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.model.GitBranch
 import cx.lpm.mobile.core.model.GitConflictOp
@@ -70,6 +72,14 @@ data class GitState(
     /** A failed op, presented by whichever of the project's screens is showing. */
     val opError: Map<String, GitOpError> = emptyMap(),
     val prError: Map<String, String> = emptyMap(),
+    /**
+     * The Claude limit a project's last commit message or PR draft stopped at, for its
+     * sheet to offer another account; and who wrote the last one after a stop.
+     */
+    val genLimit: Map<String, AILimitReply> = emptyMap(),
+    val genRetried: Map<String, AIRetried> = emptyMap(),
+    val prLimit: Map<String, AILimitReply> = emptyMap(),
+    val prRetried: Map<String, AIRetried> = emptyMap(),
     val notice: Map<String, GitNotice> = emptyMap(),
     val generatedMessage: Map<String, String> = emptyMap(),
     val commitTick: Map<String, Int> = emptyMap(),

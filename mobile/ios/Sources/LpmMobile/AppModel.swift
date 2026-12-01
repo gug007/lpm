@@ -3228,11 +3228,11 @@ final class AppModel {
             self?.git.finishCommit(project, error: error, hook: hook)
         }
         c.onGitPush = { [weak self] project, error in self?.git.finishPush(project, error: error) }
-        c.onGitGenMessage = { [weak self] project, message, error in
-            self?.git.finishGenMessage(project, message: message, error: error)
+        c.onGitGenMessage = { [weak self] project, message, error, limit, retried in
+            self?.git.finishGenMessage(project, message: message, error: error, limit: limit, retried: retried)
         }
-        c.onGitGenPr = { [weak self] project, title, body, error in
-            self?.git.finishGenPr(project, title: title, body: body, error: error)
+        c.onGitGenPr = { [weak self] project, title, body, error, limit, retried in
+            self?.git.finishGenPr(project, title: title, body: body, error: error, limit: limit, retried: retried)
         }
         c.onGitCreatePr = { [weak self] project, url, error in
             self?.git.finishCreatePr(project, url: url, error: error)

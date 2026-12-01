@@ -97,6 +97,11 @@ struct GitPrSheet: View {
                     Text("Adds “Closes #\(String(issue))” to the description.")
                 }
             }
+            if let limit = model.git.prLimit[name] {
+                AILimitSection(reply: limit, projectName: name, busy: generating,
+                               retry: { model.git.genPr(name, retry: $0) },
+                               dismiss: { model.git.prLimit[name] = nil })
+            }
             Section {
                 Button {
                     model.git.genPr(name)
@@ -112,7 +117,11 @@ struct GitPrSheet: View {
                 }
                 .disabled(generating)
             } footer: {
-                Text("Creating a pull request pushes your branch first, so it can take a moment.")
+                if let retried = model.git.prRetried[name] {
+                    Text("\(retried.text). Creating a pull request pushes your branch first, so it can take a moment.")
+                } else {
+                    Text("Creating a pull request pushes your branch first, so it can take a moment.")
+                }
             }
         }
     }

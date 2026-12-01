@@ -221,6 +221,7 @@ const PHONE_FEATURES: &[&str] = &[
     check_log::FEATURE,
     file_write::FEATURE,
     talk::FEATURE,
+    crate::aigen_limit::PHONE_FEATURE,
 ];
 
 /// `PHONE_FEATURES`, and what depends on this machine as well as this build.
@@ -4020,26 +4021,32 @@ fn handle_msg(
                 .unwrap_or_default();
             match config::project_root(&project) {
                 Ok((cwd, _)) => {
-                    let (cli, model, effort, fast) = git_ai_opts();
-                    let (app, out) = (app.clone(), out.clone());
+                    let (app, out, ask) = (app.clone(), out.clone(), v.clone());
                     std::thread::spawn(move || {
-                        let reply = match crate::aigen::generate_commit_message(
-                            app,
-                            project.clone(),
-                            cwd,
-                            cli,
-                            model,
-                            effort,
-                            fast,
-                            files,
-                            String::new(),
-                            String::new(),
-                        ) {
+                        let (result, retried) = crate::aigen_limit::run_asked(&ask, |ai, account| {
+                            crate::aigen::generate_commit_message(
+                                app.clone(),
+                                project.clone(),
+                                cwd.clone(),
+                                ai.cli.clone(),
+                                ai.model.clone(),
+                                ai.effort.clone(),
+                                ai.fast,
+                                files.clone(),
+                                String::new(),
+                                crate::aigen_limit::gen_on(account),
+                            )
+                        });
+                        let reply = match result {
                             Ok(message) => {
-                                json!({ "t": "gitGenMessage", "project": project, "ok": true, "message": message })
+                                let mut reply = json!({ "t": "gitGenMessage", "project": project, "ok": true, "message": message });
+                                crate::aigen_limit::put_retried(&mut reply, retried);
+                                reply
                             }
                             Err(e) => {
-                                json!({ "t": "gitGenMessage", "project": project, "ok": false, "error": e })
+                                let mut reply = json!({ "t": "gitGenMessage", "project": project, "ok": false });
+                                crate::aigen_limit::put_error(&mut reply, &e);
+                                reply
                             }
                         };
                         let _ = out.try_send(reply.to_string());
@@ -4055,41 +4062,44 @@ fn handle_msg(
             let project = str_field("project").unwrap_or_default();
             match config::project_root(&project) {
                 Ok((cwd, _)) => {
-                    let (cli, model, effort, fast) = git_ai_opts();
-                    let (app, out) = (app.clone(), out.clone());
+                    let (app, out, ask) = (app.clone(), out.clone(), v.clone());
                     std::thread::spawn(move || {
                         let base = crate::git::git_default_branch(cwd.clone());
-                        let reply = match crate::aigen::generate_pr_title(
-                            app.clone(),
-                            project.clone(),
-                            cwd.clone(),
-                            cli.clone(),
-                            model.clone(),
-                            effort.clone(),
-                            fast,
-                            base.clone(),
-                            String::new(),
-                        ) {
-                            Ok(title) => match crate::aigen::generate_pr_description(
-                                app,
+                        let (result, retried) = crate::aigen_limit::run_asked(&ask, |ai, account| {
+                            let title = crate::aigen::generate_pr_title(
+                                app.clone(),
                                 project.clone(),
-                                cwd,
-                                cli,
-                                model,
-                                effort,
-                                fast,
-                                base,
-                                String::new(),
-                            ) {
-                                Ok(body) => {
-                                    json!({ "t": "gitGenPr", "project": project, "ok": true, "title": title, "body": body })
-                                }
-                                Err(e) => {
-                                    json!({ "t": "gitGenPr", "project": project, "ok": false, "error": e })
-                                }
-                            },
+                                cwd.clone(),
+                                ai.cli.clone(),
+                                ai.model.clone(),
+                                ai.effort.clone(),
+                                ai.fast,
+                                base.clone(),
+                                crate::aigen_limit::gen_on(account),
+                            )?;
+                            let body = crate::aigen::generate_pr_description(
+                                app.clone(),
+                                project.clone(),
+                                cwd.clone(),
+                                ai.cli.clone(),
+                                ai.model.clone(),
+                                ai.effort.clone(),
+                                ai.fast,
+                                base.clone(),
+                                crate::aigen_limit::gen_on(account),
+                            )?;
+                            Ok((title, body))
+                        });
+                        let reply = match result {
+                            Ok((title, body)) => {
+                                let mut reply = json!({ "t": "gitGenPr", "project": project, "ok": true, "title": title, "body": body });
+                                crate::aigen_limit::put_retried(&mut reply, retried);
+                                reply
+                            }
                             Err(e) => {
-                                json!({ "t": "gitGenPr", "project": project, "ok": false, "error": e })
+                                let mut reply = json!({ "t": "gitGenPr", "project": project, "ok": false });
+                                crate::aigen_limit::put_error(&mut reply, &e);
+                                reply
                             }
                         };
                         let _ = out.try_send(reply.to_string());
@@ -4195,7 +4205,9 @@ fn handle_msg(
                                     json!({ "t": "transform", "reqId": req_id, "idx": idx, "ok": true, "text": t })
                                 }
                                 Err(e) => {
-                                    json!({ "t": "transform", "reqId": req_id, "idx": idx, "ok": false, "error": e })
+                                    let mut reply = json!({ "t": "transform", "reqId": req_id, "idx": idx, "ok": false });
+                                    crate::aigen_limit::put_error(&mut reply, &e);
+                                    reply
                                 }
                             };
                             let _ = out.try_send(reply.to_string());

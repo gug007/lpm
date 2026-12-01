@@ -149,6 +149,13 @@ fn last_error(transcript: &Path) -> Option<Value> {
         .filter(|line| line.get("isApiErrorMessage").and_then(Value::as_bool) == Some(true))
 }
 
+/// The stop the session `sid`, run in `root`, ended at, with the account whose
+/// transcript says so.
+pub(crate) fn transcript_stop(root: &str, sid: &str) -> Option<(String, Stop)> {
+    let (account, path) = crate::claude_dirs::find_transcript(root, sid)?;
+    classify(&last_error(&path)?).map(|stop| (account.id, stop))
+}
+
 /// Whether the conversation in `transcript` ended its last turn at its
 /// account's 5-hour or weekly limit.
 pub(crate) fn stopped_at_limit(transcript: &Path) -> bool {
@@ -170,7 +177,7 @@ fn newest_reply(window: &str, _want: usize) -> Vec<Value> {
 }
 
 /// The stop an API error line reports, if any.
-fn classify(line: &Value) -> Option<Stop> {
+pub(crate) fn classify(line: &Value) -> Option<Stop> {
     let error = line.get("error").and_then(Value::as_str).unwrap_or("");
     let api = line.get("apiError").and_then(Value::as_str).unwrap_or("");
     if error == "account_on_hold" || api.contains("on_hold") {
@@ -223,7 +230,9 @@ fn model_name(limit: &str) -> Option<String> {
     Some(name.to_string())
 }
 
-fn record(account: &str, stop: &Stop) {
+/// Files `stop` against `account`, as a stopped tab's is: a limit keeps new
+/// sessions off it until it resets, a hold pauses switching.
+pub(crate) fn record(account: &str, stop: &Stop) {
     let account = account.to_string();
     let result = store::update(|f| match stop {
         Stop::Limit { until, .. } if *until > 0 => {

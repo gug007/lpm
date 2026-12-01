@@ -5,17 +5,18 @@ import { count } from "../count";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "../gitOptions";
 import { toast } from "../notifications/toast";
 import { getSettings } from "../store/settings";
-import { aiEffectiveFast } from "../types";
+import { aiLimitStop, type AIRetry } from "../aiLimit";
+import { aiLimitAutoRetry, toastAIError } from "../aiLimitToast";
 import { isCanceledError, type AIGeneration } from "./useAIGeneration";
-import type { AIPicker } from "./useAIPicker";
+import { aiRunPick, type AIPicker } from "./useAIPicker";
 
 export interface CommitSplit {
   groups: CommitGroup[] | null;
   busy: false | "commit" | "push";
   setGroups: (groups: CommitGroup[] | null) => void;
   /** Asks the AI for a split of `files`. One group comes back as a message
-   *  for the plain commit instead. */
-  plan: (files: string[], task: string, onSingle: (message: string) => void) => Promise<void>;
+   *  for the plain commit instead. `retry` is a run after a limit. */
+  plan: (files: string[], task: string, onSingle: (message: string) => void, retry?: AIRetry) => Promise<void>;
   /** Commits every group in order. True once all of them landed. */
   commitAll: (andPush: boolean) => Promise<boolean>;
 }
@@ -29,25 +30,17 @@ export function useCommitSplit(
   const [groups, setGroups] = useState<CommitGroup[] | null>(null);
   const [busy, setBusy] = useState<false | "commit" | "push">(false);
 
-  const plan: CommitSplit["plan"] = async (files, task, onSingle) => {
+  const plan: CommitSplit["plan"] = async (files, task, onSingle, retry) => {
     const merge = await GitMergeState(projectPath).catch(() => null);
     if (merge?.merging) {
       toast.error("Finish the merge first. A merge commit can't be split.");
       return;
     }
+    const pick = aiRunPick(ai, retry);
+    if (pick.account) gen.onAccount(pick.account);
     try {
       const planned = ((await gen.run((genId) =>
-        GenerateCommitSplit(
-          projectName,
-          projectPath,
-          ai.selectedCLI,
-          ai.selectedModel,
-          ai.selectedEffort,
-          aiEffectiveFast(ai.selectedCLI, ai.selectedModel, ai.selectedFast),
-          files,
-          task,
-          genId,
-        ),
+        GenerateCommitSplit(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, files, task, genId),
       )) ?? []) as CommitGroup[];
       if (planned.length === 1) {
         onSingle(planned[0].message);
@@ -56,7 +49,12 @@ export function useCommitSplit(
         setGroups(planned);
       }
     } catch (err) {
-      if (!isCanceledError(err)) toast.error(`Couldn't split the changes: ${String(err)}`);
+      if (isCanceledError(err)) return;
+      const again = (r: AIRetry) => void plan(files, task, onSingle, r);
+      const stop = aiLimitStop(err);
+      const auto = stop && !retry ? aiLimitAutoRetry(stop, ai.aiCLIs) : null;
+      if (auto) again(auto);
+      else toastAIError(err, `Couldn't split the changes: ${String(err)}`, { installed: ai.aiCLIs, retry: again });
     }
   };
 

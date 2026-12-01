@@ -36,16 +36,23 @@ import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.component.ValueRow
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.navigation.SheetStack
 import cx.lpm.mobile.core.navigation.rememberSheetNavigator
 import cx.lpm.mobile.feature.git.R
+import cx.lpm.mobile.feature.git.ui.AILimitContext
+import cx.lpm.mobile.feature.git.ui.AILimitSection
 import cx.lpm.mobile.feature.git.ui.SheetBar
 
 /** What the commit sheet's controls do. */
 class CommitActions(
     val setMessage: (String) -> Unit = {},
     val generateMessage: () -> Unit = {},
+    /** Sends the message again after a Claude limit, on another account, agent or model. */
+    val retryMessage: (AIRetry) -> Unit = {},
+    val dismissLimit: () -> Unit = {},
+    val loadAccounts: () -> Unit = {},
     val toggleSelected: (String) -> Unit = {},
     val selectAll: (Boolean) -> Unit = {},
     val commit: () -> Unit = {},
@@ -72,7 +79,8 @@ internal fun GitCommitSheet(
     secrets: SecretCheck,
     hook: CommitHookCheck,
     onDismiss: () -> Unit,
-    fixRows: @Composable (onStart: () -> Unit) -> Unit = {}
+    fixRows: @Composable (onStart: () -> Unit) -> Unit = {},
+    limitContext: AILimitContext = AILimitContext()
 ) {
     DisposableEffect(secrets, hook) {
         onDispose {
@@ -94,6 +102,7 @@ internal fun GitCommitSheet(
                 CommitPage.Form -> CommitFormPage(
                     state = state,
                     actions = actions,
+                    limitContext = limitContext,
                     secrets = secrets,
                     onCancel = { sheet.dismiss(onDismiss) },
                     onFiles = { pages.push(CommitPage.Files) },
@@ -130,6 +139,7 @@ internal fun GitCommitSheet(
 private fun CommitFormPage(
     state: GitReviewUiState,
     actions: CommitActions,
+    limitContext: AILimitContext,
     secrets: SecretCheck,
     onCancel: () -> Unit,
     onFiles: () -> Unit,
@@ -167,7 +177,18 @@ private fun CommitFormPage(
                     generating = state.generating,
                     drafted = state.drafted,
                     canGenerate = state.selectedCount > 0,
+                    note = state.aiRetried?.text,
                     onGenerate = actions.generateMessage
+                )
+            }
+            state.aiLimit?.let { limit ->
+                AILimitSection(
+                    reply = limit,
+                    context = limitContext,
+                    busy = state.generating,
+                    onRetry = actions.retryMessage,
+                    onDismiss = actions.dismissLimit,
+                    onAppear = actions.loadAccounts
                 )
             }
             ListSection {

@@ -195,14 +195,18 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
         is Inbound.GitGenMessage -> onGitGenMessage?.invoke(
             frame.project,
             frame.message,
-            frame.error
+            frame.error,
+            frame.limit,
+            frame.retried
         )
 
         is Inbound.GitGenPr -> onGitGenPr?.invoke(
             frame.project,
             frame.title,
             frame.body,
-            frame.error
+            frame.error,
+            frame.limit,
+            frame.retried
         )
 
         is Inbound.GitCreatePr -> onGitCreatePr?.invoke(frame.project, frame.url, frame.error)

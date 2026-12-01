@@ -24,6 +24,9 @@ import { getSettings } from "../store/settings";
 import { rememberCreatedPr } from "../store/branchPr";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "../gitOptions";
 import { isCanceledError, useAIGeneration } from "../hooks/useAIGeneration";
+import { aiLimitStop, type AIRetry } from "../aiLimit";
+import type { LimitStop } from "../claudeLimitStop";
+import { AILimitStrip } from "./AILimitStrip";
 import type { AICLI } from "../types";
 import {
   AUTO_PR_STEP_IDS,
@@ -80,6 +83,8 @@ export function AutoPRModal({
   const [steps, setSteps] = useState(freshSteps);
   const [phase, setPhase] = useState<Phase>("running");
   const [error, setError] = useState<string | null>(null);
+  // The Claude limit a step's AI run stopped at, offering another account.
+  const [stop, setStop] = useState<LimitStop | null>(null);
   const [result, setResult] = useState<AutoPRResult | null>(null);
   const [repoState, setRepoState] = useState<AutoPRRepoState | null>(null);
   const [canceling, setCanceling] = useState(false);
@@ -99,13 +104,15 @@ export function AutoPRModal({
     setSteps((prev) => ({ ...prev, [id]: { id, status, detail } }));
   };
 
-  const start = async () => {
+  // `retry` runs every AI step on another account, or with another model.
+  const start = async (retry?: AIRetry) => {
     if (!ai) return;
     const runId = ++runRef.current;
     cancelRef.current = false;
     setSteps(freshSteps());
     setPhase("running");
     setError(null);
+    setStop(null);
     setResult(null);
     setRepoState(null);
     setCanceling(false);
@@ -114,11 +121,16 @@ export function AutoPRModal({
       if (cancelRef.current) return Promise.reject(CANCELED);
       return fn();
     };
-    const { cli, model, effort, fast } = ai;
+    const { cli, effort, fast } = ai;
+    const model = cli === "claude" && retry?.model !== undefined ? retry.model : ai.model;
+    const run = <T,>(fn: (genId: string) => Promise<T>): Promise<T> => {
+      if (retry?.account) gen.onAccount(retry.account);
+      return gen.run(fn);
+    };
     const ops: AutoPROps = {
       generateBranchName: () =>
         guarded(() =>
-          gen.run((genId) =>
+          run((genId) =>
             GenerateBranchName(projectName, projectPath, cli, model, effort, fast, genId),
           ),
         ),
@@ -131,7 +143,7 @@ export function AutoPRModal({
         ),
       generateCommitMessage: (paths) =>
         guarded(() =>
-          gen.run((genId) =>
+          run((genId) =>
             GenerateCommitMessage(
               projectName,
               projectPath,
@@ -153,13 +165,13 @@ export function AutoPRModal({
         }),
       generatePRTitle: (base) =>
         guarded(() =>
-          gen.run((genId) =>
+          run((genId) =>
             GeneratePRTitle(projectName, projectPath, cli, model, effort, fast, base, genId),
           ),
         ),
       generatePRDescription: (base) =>
         guarded(() =>
-          gen.run((genId) =>
+          run((genId) =>
             GeneratePRDescription(
               projectName,
               projectPath,
@@ -217,6 +229,7 @@ export function AutoPRModal({
         setPhase("canceled");
       } else {
         setError(err instanceof Error ? err.message : String(err));
+        setStop(aiLimitStop(err));
         setPhase("failed");
       }
       setCanceling(false);
@@ -299,7 +312,17 @@ export function AutoPRModal({
       </div>
 
       <div className="flex flex-col gap-2.5 border-t border-[var(--border)] px-5 py-3">
-        {phase === "failed" && error && (
+        {phase === "failed" && stop && (
+          <AILimitStrip
+            stop={stop}
+            projectName={projectName}
+            verb="Run it"
+            installed={{}}
+            onRetry={(r) => void start(r)}
+            onDismiss={() => setStop(null)}
+          />
+        )}
+        {phase === "failed" && error && !stop && (
           <div className="flex items-start gap-2 rounded-lg border border-[var(--accent-red)]/30 bg-[var(--accent-red)]/5 px-3 py-2 text-[12px] leading-snug text-[var(--accent-red-text)]">
             <AlertCircle size={15} className="mt-0.5 shrink-0 text-[var(--accent-red)]" />
             <span className="min-w-0 break-words">{error}</span>

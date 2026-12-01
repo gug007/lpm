@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.AIRetried
+import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.GitAutoKind
 import cx.lpm.mobile.core.model.GitAutoRun
@@ -244,6 +246,19 @@ class InboundGitTest {
         assertEquals(
             Inbound.GitGenPr("a", null, null, "Couldn't draft the pull request."),
             Inbound.parse("""{ "t": "gitGenPr", "project": "a", "ok": false }""")
+        )
+        assertEquals(
+            Inbound.GitGenPr(
+                "a",
+                "Login fix",
+                "Fixes #12",
+                null,
+                retried = AIRetried("Codex", onAccount = false)
+            ),
+            Inbound.parse(
+                """{ "t": "gitGenPr", "project": "a", "ok": true, "title": "Login fix", "body": "Fixes #12",
+                     "retried": { "from": "Main login", "agent": "codex" } }"""
+            )
         )
         assertEquals(
             Inbound.GitCreatePr("a", "https://github.com/o/r/pull/12", null),
@@ -573,5 +588,63 @@ class InboundGitTest {
             "Couldn't load the diff.",
             decode<Inbound.GitCommitPatch>("""{ "t": "gitCommitPatch", "ok": false }""").error
         )
+    }
+
+    @Test
+    fun aiDraftStoppedAtALimit() {
+        val f = decode<Inbound.GitGenMessage>(
+            """{ "t": "gitGenMessage", "project": "a", "ok": false,
+                 "error": "Main login hit its 5-hour limit. Work has room.",
+                 "limit": { "kind": "limit", "account": "default", "accountLabel": "Main login",
+                            "window": "fiveHour", "resetsAt": 0,
+                            "offer": { "account": "work", "label": "Work", "fiveHour": 18, "near": false } },
+                 "agents": ["codex", "gemini"] }"""
+        )
+        assertNull(f.message)
+        assertEquals("Main login hit its 5-hour limit. Work has room.", f.error)
+        val limit = f.limit!!
+        assertEquals("work", limit.stop.offer?.account)
+        assertEquals(listOf("codex", "gemini"), limit.agents)
+        val primary = limit.primary("Generate", pinned = false)!!
+        assertEquals("Generate on Work", primary.label)
+        assertEquals(AIRetry(account = "work", by = "Work"), primary.retry)
+        assertEquals("Generate on Work once", limit.primary("Generate", pinned = true)!!.label)
+        assertNull(f.retried)
+
+        val written = decode<Inbound.GitGenMessage>(
+            """{ "t": "gitGenMessage", "project": "a", "ok": true, "message": "feat: x",
+                 "retried": { "from": "Main login", "account": "work", "label": "Work" } }"""
+        )
+        assertNull(written.limit)
+        assertEquals("Written on Work", written.retried?.text)
+    }
+
+    @Test
+    fun aiLimitWaysOn() {
+        val out = decode<Inbound.GitGenPr>(
+            """{ "t": "gitGenPr", "project": "a", "ok": false, "error": "x",
+                 "limit": { "kind": "limit", "account": "default", "accountLabel": "Main login", "window": "weekly",
+                            "firstFree": { "account": "work", "label": "Work", "resetsAt": 0 } },
+                 "agents": ["codex"] }"""
+        ).limit!!
+        assertEquals("Generate with Codex", out.primary("Generate", pinned = false)?.label)
+        val model = decode<Inbound.GitGenPr>(
+            """{ "t": "gitGenPr", "project": "a", "ok": false, "error": "x",
+                 "limit": { "kind": "model", "account": "default", "accountLabel": "Main login", "model": "Opus" },
+                 "agents": [] }"""
+        ).limit!!
+        assertEquals(
+            AIRetry(model = "sonnet", by = "Claude Sonnet"),
+            model.primary("Generate", pinned = false)?.retry
+        )
+        assertEquals(
+            "This account still works with other models.",
+            model.detail(0.0, pinned = false)
+        )
+        val hold = decode<Inbound.GitGenPr>(
+            """{ "t": "gitGenPr", "project": "a", "ok": false, "error": "x",
+                 "limit": { "kind": "hold", "account": "default", "accountLabel": "Main login" } }"""
+        ).limit!!
+        assertNull(hold.primary("Generate", pinned = false))
     }
 }

@@ -85,6 +85,8 @@ const SHARED: &[(&str, Kind)] = &[
     ("aiModel", Kind::Name),
     ("aiEffort", Kind::Name),
     ("aiFast", Kind::Flag),
+    ("aiOnLimit", Kind::OneOf(&["switch"])),
+    ("aiLimitFallback", Kind::OneOf(&["codex", "gemini", "opencode"])),
     ("autoGenerateCommitMessage", Kind::Flag),
     ("autoGeneratePRDescription", Kind::Flag),
     ("updateChannel", Kind::OneOf(&["stable", "beta"])),

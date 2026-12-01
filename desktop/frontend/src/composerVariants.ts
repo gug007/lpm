@@ -1,5 +1,6 @@
 import { TransformText } from "../bridge/commands";
 import { isCanceledError, type AIGenerationRunner } from "./hooks/useAIGeneration";
+import { retryOnAccountOrToast } from "./aiLimitToast";
 import { toast } from "./notifications/toast";
 import type { ComposerAction } from "./store/composerActions";
 import { getSettings } from "./store/settings";
@@ -94,21 +95,15 @@ interface ActionRewrite {
   count: number;
   onText: (text: string) => void;
   onVariants: (list: string[]) => void;
+  // A retry after a Claude limit, on this account.
+  account?: string;
 }
 
 // Runs a composer action over `value`: one rewrite goes to `onText`, several to
 // `onVariants`. An empty answer or a failure reads as a toast; a stop is silent.
-export async function rewriteWithAction({
-  gen,
-  projectName,
-  cwd,
-  ai,
-  action,
-  value,
-  count,
-  onText,
-  onVariants,
-}: ActionRewrite): Promise<void> {
+export async function rewriteWithAction(rewrite: ActionRewrite): Promise<void> {
+  const { gen, projectName, cwd, ai, action, value, count, onText, onVariants, account } = rewrite;
+  if (account) gen.onAccount(account);
   try {
     const params = resolveTransformParams(ai);
     if (count <= 1) {
@@ -136,6 +131,11 @@ export async function rewriteWithAction({
       else toast.error("AI returned an empty response");
     }
   } catch (err) {
-    if (!isCanceledError(err)) toast.error(`Action failed: ${err}`);
+    if (isCanceledError(err)) return;
+    retryOnAccountOrToast(err, `Action failed: ${err}`, {
+      installed: ai.aiCLIs,
+      retried: !!account,
+      again: (a) => void rewriteWithAction({ ...rewrite, account: a }),
+    });
   }
 }

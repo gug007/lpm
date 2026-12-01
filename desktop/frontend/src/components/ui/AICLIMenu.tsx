@@ -9,6 +9,7 @@ import {
 } from "../../types";
 import { CheckIcon } from "../icons";
 import { useMenuMaxHeight } from "../../hooks/useMenuMaxHeight";
+import type { ReactNode } from "react";
 
 interface AICLIMenuProps {
   aiCLIs: Record<string, boolean>;
@@ -20,6 +21,8 @@ interface AICLIMenuProps {
   onSelectEffort?: (cli: AICLI, effort: string) => void;
   onSelectFast?: (cli: AICLI, fast: boolean) => void;
   placement?: "up" | "down";
+  // Shown above the agents while Claude writes: the account to run on.
+  top?: ReactNode;
 }
 
 export function AICLIMenu({
@@ -32,6 +35,7 @@ export function AICLIMenu({
   onSelectEffort,
   onSelectFast,
   placement = "up",
+  top,
 }: AICLIMenuProps) {
   const [editingActive, setEditingActive] = useState(false);
   const positionClass = placement === "down" ? "top-full mt-1.5" : "bottom-full mb-1.5";
@@ -73,9 +77,10 @@ export function AICLIMenu({
       )}
       <div
         className={`flex min-h-0 flex-col overflow-y-auto p-1.5 ${
-          effortAvailable || fastAvailable ? "w-60" : "w-44"
+          effortAvailable || fastAvailable || top ? "w-60" : "w-44"
         }`}
       >
+        {selectedCLI === "claude" && top}
         {availableCLIs.map((o) => {
           const cliActive = selectedCLI === o.value;
           const models = o.models ?? [];

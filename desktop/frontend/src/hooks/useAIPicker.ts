@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckAICLIs, PeerInvoke } from "../../bridge/commands";
 import type { main } from "../../bridge/models";
 import { peerSlugOf } from "../peer/markers";
+import type { AIRetry } from "../aiLimit";
 import {
   AI_CLI_OPTIONS,
   aiDefaultModel,
   aiEffectiveEffort,
+  aiEffectiveFast,
   aiEfforts,
   aiPickLabel,
   resolveAIPick,
@@ -46,9 +48,40 @@ export interface AIPicker {
   selectedEffort: string;
   selectedFast: boolean;
   cliLabel: string;
+  // The Claude account this window's runs start on; null leaves it to the
+  // project's accounts. Not saved: each opening starts from the project's.
+  selectedAccount: string | null;
   selectAI: (cli: AICLI, model: string) => void;
   selectEffort: (cli: AICLI, effort: string) => void;
   selectFast: (cli: AICLI, fast: boolean) => void;
+  selectAccount: (account: string | null) => void;
+}
+
+/** What one run uses. */
+export interface AIRunPick {
+  cli: AICLI;
+  model: string;
+  effort: string;
+  fast: boolean;
+  // The Claude account it starts on, or null for the project's pick.
+  account: string | null;
+}
+
+/** The picker's choice, or a retry's account, agent or Claude model in its
+ *  place. Another agent runs on its own default model. */
+export function aiRunPick(ai: AIPicker, retry?: AIRetry): AIRunPick {
+  if (retry?.cli && retry.cli !== ai.selectedCLI) {
+    return { cli: retry.cli, model: retry.model ?? "", effort: "", fast: false, account: null };
+  }
+  const cli = ai.selectedCLI;
+  const model = cli === "claude" && retry?.model !== undefined ? retry.model : ai.selectedModel;
+  return {
+    cli,
+    model,
+    effort: aiEffectiveEffort(cli, model, ai.selectedEffort),
+    fast: aiEffectiveFast(cli, model, ai.selectedFast),
+    account: cli === "claude" ? (retry?.account ?? ai.selectedAccount) : null,
+  };
 }
 
 // Pass `active` true once the consumer is visible so the CLI availability
@@ -68,6 +101,7 @@ export function useAIPicker(active: boolean, scope?: string | null): AIPicker {
   const [selectedFast, setSelectedFast] = useState<boolean>(
     () => getSettings().aiFast ?? false,
   );
+  const [selectedAccount, setSelectedAccount] = useState<string | null>(null);
 
   // A picker stays mounted while closed, and Settings › Agents changes the same
   // pick, so each opening starts from what is saved.
@@ -78,6 +112,7 @@ export function useAIPicker(active: boolean, scope?: string | null): AIPicker {
     setSelectedModel(saved.aiModel ?? aiDefaultModel(DEFAULT_CLI));
     setSelectedEffort(saved.aiEffort ?? "");
     setSelectedFast(saved.aiFast ?? false);
+    setSelectedAccount(null);
     let cancelled = false;
     checkAICLIs(scope)
       .then((a) => {
@@ -129,8 +164,10 @@ export function useAIPicker(active: boolean, scope?: string | null): AIPicker {
     selectedEffort,
     selectedFast,
     cliLabel: aiPickLabel(selectedCLI, selectedModel),
+    selectedAccount,
     selectAI,
     selectEffort,
     selectFast,
+    selectAccount: setSelectedAccount,
   };
 }

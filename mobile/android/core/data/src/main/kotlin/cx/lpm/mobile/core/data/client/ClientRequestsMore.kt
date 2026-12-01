@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.client
 
+import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitMergeWatch
 import cx.lpm.mobile.core.protocol.Wire
@@ -173,10 +174,14 @@ fun LpmClient.gitCommit(
 
 fun LpmClient.gitPush(project: String) = send(Wire.gitPush(project))
 
-fun LpmClient.gitGenMessage(project: String, files: List<String>) =
-    send(Wire.gitGenMessage(project, files))
+/** The Mac sends a stop with its reply, and takes an account, agent or model to run on. */
+val LpmClient.hasAILimit: Boolean get() = LpmClient.AI_LIMIT_FEATURE in hostFeatures
 
-fun LpmClient.gitGenPr(project: String) = send(Wire.gitGenPr(project))
+fun LpmClient.gitGenMessage(project: String, files: List<String>, retry: AIRetry? = null) =
+    send(Wire.gitGenMessage(project, files, retry.takeIf { hasAILimit }))
+
+fun LpmClient.gitGenPr(project: String, retry: AIRetry? = null) =
+    send(Wire.gitGenPr(project, retry.takeIf { hasAILimit }))
 
 fun LpmClient.gitCreatePr(project: String, title: String, body: String, closeIssue: Boolean?) =
     send(Wire.gitCreatePr(project, title, body, closeIssue))

@@ -14,10 +14,14 @@ import {
   ListBranches,
 } from "../../bridge/commands";
 import { main } from "../../bridge/models";
-import { useAIPicker } from "../hooks/useAIPicker";
+import { aiRunPick, useAIPicker } from "../hooks/useAIPicker";
+import { useAILimit } from "../hooks/useAILimit";
+import type { AIRetry } from "../aiLimit";
+import { AILimitStrip } from "./AILimitStrip";
+import { AIAccountMenuSection } from "./ui/AIAccountMenuSection";
+import { AIRetryNoteLine } from "./AIRetryNoteLine";
 import { useBranchIssue } from "../hooks/useBranchIssue";
 import { isCanceledError, useAIGeneration } from "../hooks/useAIGeneration";
-import { aiEffectiveFast } from "../types";
 import { saveSettings, useSettingsStore } from "../store/settings";
 import { rememberCreatedPr } from "../store/branchPr";
 import { prefersDraftPr, rememberDraftPr } from "../store/prDraft";
@@ -65,6 +69,9 @@ export function PRModal({
   const [host, setHost] = useState<GitHost | null>(null);
   const words = forgeWords(host?.kind);
   const ai = useAIPicker(open, projectName);
+  const limit = useAILimit(ai.aiCLIs);
+  // The parts whose last run stopped at a limit, for the retry to run again.
+  const stopped = useRef(new Set<"title" | "desc">());
   const [branches, setBranches] = useState<Branch[]>([]);
   const excludeCurrent = useCallback(
     (b: Branch) => b.name !== currentBranch,
@@ -84,6 +91,8 @@ export function PRModal({
     let cancelled = false;
     setTitle("");
     setDescription("");
+    limit.begin();
+    stopped.current.clear();
     setBase("");
     setCommits([]);
     setBranches([]);
@@ -170,47 +179,41 @@ export function PRModal({
     }
   };
 
-  const generateTitle = async () => {
-    if (generatingTitle || !base) return;
-    try {
-      const result = await titleGen.run((genId) =>
-        GeneratePRTitle(
-          projectName,
-          projectPath,
-          ai.selectedCLI,
-          ai.selectedModel,
-          ai.selectedEffort,
-          aiEffectiveFast(ai.selectedCLI, ai.selectedModel, ai.selectedFast),
-          base,
-          genId,
-        ),
-      );
-      if (result) setTitle(result);
-    } catch (err) {
-      if (!isCanceledError(err)) toast.error(`Title generation failed: ${err}`);
-    }
+  const rerunStopped = (retry: AIRetry) => {
+    const parts = [...stopped.current];
+    stopped.current.clear();
+    for (const part of parts) void (part === "title" ? generateTitle(retry) : generateDesc(retry));
   };
 
-  const generateDesc = async () => {
-    if (generatingDesc || !base) return;
+  // `retry` is a run after a limit: on another account, or with another agent
+  // or model.
+  const generatePart = async (part: "title" | "desc", retry?: AIRetry) => {
+    const isTitle = part === "title";
+    const gen = isTitle ? titleGen : descGen;
+    if ((isTitle ? generatingTitle : generatingDesc) || !base) return;
+    if (!retry) {
+      limit.begin();
+      stopped.current.clear();
+    }
+    const pick = aiRunPick(ai, retry);
+    if (pick.account) gen.onAccount(pick.account);
+    const generate = isTitle ? GeneratePRTitle : GeneratePRDescription;
     try {
-      const result = await descGen.run((genId) =>
-        GeneratePRDescription(
-          projectName,
-          projectPath,
-          ai.selectedCLI,
-          ai.selectedModel,
-          ai.selectedEffort,
-          aiEffectiveFast(ai.selectedCLI, ai.selectedModel, ai.selectedFast),
-          base,
-          genId,
-        ),
+      const result = await gen.run((genId) =>
+        generate(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, base, genId),
       );
-      if (result) setDescription(result);
+      if (result) (isTitle ? setTitle : setDescription)(result);
+      limit.done();
     } catch (err) {
-      if (!isCanceledError(err)) toast.error(`Description generation failed: ${err}`);
+      if (isCanceledError(err)) return;
+      stopped.current.add(part);
+      if (limit.fail(err, rerunStopped)) return;
+      stopped.current.delete(part);
+      toast.error(`${isTitle ? "Title" : "Description"} generation failed: ${err}`);
     }
   };
+  const generateTitle = (retry?: AIRetry) => generatePart("title", retry);
+  const generateDesc = (retry?: AIRetry) => generatePart("desc", retry);
 
   // Title and description run independently, so leaving stops whichever is live.
   const closeModal = () => {
@@ -386,10 +389,27 @@ export function PRModal({
                     ai.anyAvailable ? "pb-1.5" : "pb-3"
                   }`}
                 />
+                {limit.stop && (
+                  <div className="px-2 pb-1.5">
+                    <AILimitStrip
+                      stop={limit.stop}
+                      projectName={projectName}
+                      installed={ai.aiCLIs}
+                      disabled={generating || busy}
+                      onRetry={(r) => limit.retry(r, rerunStopped)}
+                      onDismiss={limit.dismiss}
+                    />
+                  </div>
+                )}
+                {limit.note && !limit.stop && !generating && (
+                  <div className="px-3.5 pb-1.5">
+                    <AIRetryNoteLine note={limit.note} />
+                  </div>
+                )}
                 {ai.anyAvailable && (
                   <div className="flex items-center justify-end gap-1.5 px-2 pb-2">
                     <AIPickerButton
-                      onGenerate={generateTitle}
+                      onGenerate={() => void generateTitle()}
                       onCancel={titleGen.cancel}
                       generating={generatingTitle}
                       disabled={
@@ -408,9 +428,17 @@ export function PRModal({
                       onSelect={ai.selectAI}
                       onSelectEffort={ai.selectEffort}
                       onSelectFast={ai.selectFast}
+                      accountMenu={(close) => (
+                        <AIAccountMenuSection
+                          projectName={projectName}
+                          selected={ai.selectedAccount}
+                          onSelect={ai.selectAccount}
+                          onClose={close}
+                        />
+                      )}
                     />
                     <AIPickerButton
-                      onGenerate={generateDesc}
+                      onGenerate={() => void generateDesc()}
                       onCancel={descGen.cancel}
                       generating={generatingDesc}
                       disabled={
@@ -430,6 +458,14 @@ export function PRModal({
                       onSelect={ai.selectAI}
                       onSelectEffort={ai.selectEffort}
                       onSelectFast={ai.selectFast}
+                      accountMenu={(close) => (
+                        <AIAccountMenuSection
+                          projectName={projectName}
+                          selected={ai.selectedAccount}
+                          onSelect={ai.selectAccount}
+                          onClose={close}
+                        />
+                      )}
                     />
                   </div>
                 )}

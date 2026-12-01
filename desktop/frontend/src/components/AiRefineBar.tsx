@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { retryOnAccountOrToast } from "../aiLimitToast";
 import { WandSparkles } from "lucide-react";
-import { toast } from "../notifications/toast";
 import { GenerateClaudeStatusline } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import { useAIPicker } from "../hooks/useAIPicker";
@@ -40,10 +40,12 @@ export function AiRefineBar({
     };
   }, [generation.generating]);
 
-  const generate = async () => {
+  // `account` is a retry after a limit.
+  const generate = async (account?: string) => {
     const prompt = description.trim();
     if (!prompt || !ai.anyAvailable || disabled) return;
     setProgress("");
+    if (account) generation.onAccount(account);
     try {
       await generation.run((generationId) =>
         GenerateClaudeStatusline(
@@ -59,7 +61,12 @@ export function AiRefineBar({
       setProgress("");
       onGenerated();
     } catch (error) {
-      if (!isCanceledError(error)) toast.error(String(error));
+      if (isCanceledError(error)) return;
+      retryOnAccountOrToast(error, String(error), {
+        installed: ai.aiCLIs,
+        retried: !!account,
+        again: (a) => void generate(a),
+      });
     }
   };
 

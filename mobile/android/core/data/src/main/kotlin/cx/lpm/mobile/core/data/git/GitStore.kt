@@ -14,6 +14,9 @@ import cx.lpm.mobile.core.data.review.noteWin
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.model.AILimitReply
+import cx.lpm.mobile.core.model.AIRetried
+import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitDiffResult
@@ -49,6 +52,7 @@ class GitStore(private val session: MacSession) : SessionStore {
         refresh = ::refreshWatched
     )
     private val hooks = GitCommitHooks(mutable)
+    private val retries = GitRetries()
     private val changedWork = mutableMapOf<String, Job>()
 
     // Review screens open: only they prefetch every file's diff with the snapshot.
@@ -208,8 +212,19 @@ class GitStore(private val session: MacSession) : SessionStore {
 
     fun dismissHookFailure(project: String) = hooks.dismiss(project)
 
-    fun genMessage(project: String, files: List<String>) =
-        start(GitOpCopy.GenMessage, project) { it.gitGenMessage(project, files) }
+    /** [retry] sends it again after a limit, on another account, agent or model. */
+    fun genMessage(project: String, files: List<String>, retry: AIRetry? = null) {
+        if (project in state.value.generatingMessage) return
+        mutable.update {
+            it.copy(
+                genLimit = it.genLimit - project,
+                genRetried =
+                    it.genRetried - project
+            )
+        }
+        retries.put(GitOp.GenMessage, project, retry)
+        start(GitOpCopy.GenMessage, project) { it.gitGenMessage(project, files, retry) }
+    }
 
     fun pull(project: String) = start(GitOpCopy.Pull, project) { it.gitPull(project) }
 
@@ -238,10 +253,21 @@ class GitStore(private val session: MacSession) : SessionStore {
     /** Undo for a discard: put back the copy the Mac kept ([GitNotice.undo]). */
     fun restoreDiscarded(project: String, id: String) = discards.restore(project, id)
 
-    fun genPr(project: String) =
-        startPr(GitOp.GenPr, project, "Draft generation timed out. Try again.") {
-            it.gitGenPr(project)
+    fun genPr(project: String, retry: AIRetry? = null) {
+        if (project in state.value.generatingPr) return
+        mutable.update {
+            it.copy(prLimit = it.prLimit - project, prRetried = it.prRetried - project)
         }
+        retries.put(GitOp.GenPr, project, retry)
+        startPr(GitOp.GenPr, project, "Draft generation timed out. Try again.") {
+            it.gitGenPr(project, retry)
+        }
+    }
+
+    fun dismissGenLimit(project: String) =
+        mutable.update { it.copy(genLimit = it.genLimit - project) }
+
+    fun dismissPrLimit(project: String) = mutable.update { it.copy(prLimit = it.prLimit - project) }
 
     fun createPr(project: String, title: String, body: String, closeIssue: Boolean?) = startPr(
         GitOp.CreatePr,
@@ -384,13 +410,25 @@ class GitStore(private val session: MacSession) : SessionStore {
         }
     }
 
-    private fun finishGenMessage(project: String, message: String?, error: String?) {
+    private fun finishGenMessage(
+        project: String,
+        message: String?,
+        error: String?,
+        limit: AILimitReply? = null,
+        retried: AIRetried? = null
+    ) {
         timeout.cancel(gitTimeoutKey(GitOp.GenMessage.name, project))
         mutable.update { GitOp.GenMessage.mark(it, project, false) }
+        val retry = retries.take(GitOp.GenMessage, project)
         when {
             message != null -> mutable.update {
-                it.copy(generatedMessage = it.generatedMessage + (project to message))
+                it.copy(
+                    genRetried = it.genRetried.with(project, retried ?: retry?.let(AIRetried::of)),
+                    generatedMessage = it.generatedMessage + (project to message)
+                )
             }
+
+            limit != null -> mutable.update { it.copy(genLimit = it.genLimit + (project to limit)) }
 
             error != null -> showOpError(project, GitOpError(GitOpCopy.GenMessage.failed, error))
         }
@@ -408,13 +446,26 @@ class GitStore(private val session: MacSession) : SessionStore {
         }
     }
 
-    private fun finishGenPr(project: String, title: String?, body: String?, error: String?) {
+    private fun finishGenPr(
+        project: String,
+        title: String?,
+        body: String?,
+        error: String?,
+        limit: AILimitReply? = null,
+        retried: AIRetried? = null
+    ) {
         timeout.cancel(gitTimeoutKey(GitOp.GenPr.name, project))
         mutable.update { GitOp.GenPr.mark(it, project, false) }
+        val retry = retries.take(GitOp.GenPr, project)
         when {
             title != null && body != null -> mutable.update {
-                it.copy(prDraft = it.prDraft + (project to GitPrDraft(title, body)))
+                it.copy(
+                    prRetried = it.prRetried.with(project, retried ?: retry?.let(AIRetried::of)),
+                    prDraft = it.prDraft + (project to GitPrDraft(title, body))
+                )
             }
+
+            limit != null -> mutable.update { it.copy(prLimit = it.prLimit + (project to limit)) }
 
             error != null -> mutable.update { it.copy(prError = it.prError + (project to error)) }
         }

@@ -52,6 +52,7 @@ mod bannerwithdraw;
 mod approvalgrace;
 mod bgtasks;
 mod aigen;
+mod aigen_limit;
 mod aigen_split;
 mod talkplan;
 mod autosync;
@@ -320,6 +321,7 @@ mod diskspace;
 mod diskusage;
 mod duplicate_space;
 mod projects_crud;
+mod recent_folders;
 mod pty;
 mod pr_watch;
 mod pr_watch_github;
@@ -521,6 +523,7 @@ use lpm_commands_cmds::{
     import_lpm_commands, list_lpm_commands, load_skill_folds, record_slash_command,
     rename_lpm_command_folder, save_lpm_command, set_skill_fold,
 };
+use aigen_limit::use_ai_account;
 use aigen_split::generate_commit_split;
 use browser::*;
 use browser_pick::*;
@@ -549,6 +552,7 @@ use file_ops::*;
 use file_replace::*;
 use file_search::*;
 use files::*;
+use recent_folders::recent_folders;
 use fonts::*;
 #[allow(unused_imports)]
 use generated_commands::*;

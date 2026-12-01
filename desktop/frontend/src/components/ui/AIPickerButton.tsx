@@ -3,6 +3,7 @@ import { AIButton } from "./AIButton";
 import { AICLIMenu } from "./AICLIMenu";
 import { ChevronDownIcon } from "../icons";
 import { useOutsideClick } from "../../hooks/useOutsideClick";
+import type { ReactNode } from "react";
 import type { AICLI } from "../../types";
 
 interface AIPickerButtonProps {
@@ -24,6 +25,9 @@ interface AIPickerButtonProps {
   onSelectEffort?: (cli: AICLI, effort: string) => void;
   onSelectFast?: (cli: AICLI, fast: boolean) => void;
   menuPlacement?: "up" | "down";
+  // The top of the menu while Claude writes, handed a way to close the menu:
+  // the Claude account to run on.
+  accountMenu?: (close: () => void) => ReactNode;
 }
 
 export function AIPickerButton({
@@ -43,6 +47,7 @@ export function AIPickerButton({
   onSelectEffort,
   onSelectFast,
   menuPlacement = "up",
+  accountMenu,
 }: AIPickerButtonProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const ref = useOutsideClick<HTMLDivElement>(() => setMenuOpen(false), menuOpen);
@@ -75,6 +80,7 @@ export function AIPickerButton({
           selectedEffort={selectedEffort}
           selectedFast={selectedFast}
           placement={menuPlacement}
+          top={accountMenu?.(() => setMenuOpen(false))}
           onSelect={(cli, model) => {
             setMenuOpen(false);
             onSelect(cli, model);

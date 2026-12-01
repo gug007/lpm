@@ -176,7 +176,7 @@ export function Modal({
         onKeyDown={
           !dimmed && closeOnEscape
             ? (e) => {
-                if (e.key === "Escape") onClose();
+                if (e.key === "Escape" && !coveredByLayer(contentRef.current)) onClose();
               }
             : undefined
         }

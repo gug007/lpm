@@ -20,11 +20,15 @@ import {
 } from "../../bridge/commands";
 import { main } from "../../bridge/models";
 import { useOutsideClick } from "../hooks/useOutsideClick";
-import { useAIPicker } from "../hooks/useAIPicker";
+import { aiRunPick, useAIPicker } from "../hooks/useAIPicker";
+import { useAILimit } from "../hooks/useAILimit";
+import { aiLimitStop, type AIRetry } from "../aiLimit";
+import { AILimitStrip } from "./AILimitStrip";
+import { AIAccountMenuSection } from "./ui/AIAccountMenuSection";
+import { AIRetryNoteLine } from "./AIRetryNoteLine";
 import { useSelectedLineCounts } from "../hooks/useSelectedLineCounts";
 import { LineCounts } from "./LineCounts";
-import { isCanceledError, useAIGeneration } from "../hooks/useAIGeneration";
-import { aiEffectiveEffort, aiEffectiveFast } from "../types";
+import { createAIGeneration, isCanceledError, useAIGeneration } from "../hooks/useAIGeneration";
 import { getSettings, saveSettings, useSettingsStore } from "../store/settings";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "../gitOptions";
 import { runAutoCommit } from "../autoCommit";
@@ -91,6 +95,7 @@ export function CommitModal({
   const gen = useAIGeneration(projectName);
   const generating = gen.generating;
   const ai = useAIPicker(open, projectName);
+  const limit = useAILimit(ai.aiCLIs);
   const split = useCommitSplit(projectName, projectPath, gen, ai);
   const [commitMenuOpen, setCommitMenuOpen] = useState(false);
   const [showContext, setShowContext] = useState(false);
@@ -143,6 +148,7 @@ export function CommitModal({
     setCollapsed(new Set());
     setShowContext(false);
     setTaskDescription("");
+    limit.begin();
     split.setGroups(null);
     setLoading(true);
     GitChangedFiles(projectPath)
@@ -286,16 +292,21 @@ export function CommitModal({
       `Discarded ${paths.length} file${paths.length !== 1 ? "s" : ""} in ${name}`,
     );
 
-  const generateMessage = async () => {
+  // `retry` is a run after a limit: on another account, or with another agent
+  // or model.
+  const generateMessage = async (retry?: AIRetry) => {
     if (generating || selected.size === 0) return;
+    if (!retry) limit.begin();
+    const pick = aiRunPick(ai, retry);
+    if (pick.account) gen.onAccount(pick.account);
     const p = gen.run((genId) =>
       GenerateCommitMessage(
         projectName,
         projectPath,
-        ai.selectedCLI,
-        ai.selectedModel,
-        ai.selectedEffort,
-        aiEffectiveFast(ai.selectedCLI, ai.selectedModel, ai.selectedFast),
+        pick.cli,
+        pick.model,
+        pick.effort,
+        pick.fast,
         Array.from(selected),
         taskDescription.trim(),
         genId,
@@ -305,8 +316,10 @@ export function CommitModal({
     try {
       const msg = await p;
       if (msg) editMessage(msg);
+      limit.done();
     } catch (err) {
-      if (!isCanceledError(err)) toast.error(`AI generate failed: ${err}`);
+      if (isCanceledError(err) || limit.fail(err, (r) => void generateMessage(r))) return;
+      toast.error(`AI generate failed: ${err}`);
     } finally {
       if (genPromise.current === p) genPromise.current = null;
     }
@@ -400,18 +413,7 @@ export function CommitModal({
     const task = taskDescription.trim();
     const existing = message.trim();
     const pending = genPromise.current;
-    const cli = ai.selectedCLI;
-    const model = ai.selectedModel;
-    const effort = aiEffectiveEffort(
-      ai.selectedCLI,
-      ai.selectedModel,
-      ai.selectedEffort,
-    );
-    const fast = aiEffectiveFast(
-      ai.selectedCLI,
-      ai.selectedModel,
-      ai.selectedFast,
-    );
+    const picked = { ...ai };
     setCommitMenuOpen(false);
     clearCommitDraft(projectPath);
     // onClose (not closeModal): closeModal cancels the in-flight generation the background flow still needs.
@@ -421,30 +423,25 @@ export function CommitModal({
       projectPath,
       paths,
       andPush,
-      generate: async () => {
-        let msg = existing;
-        if (pending) {
+      installed: picked.aiCLIs,
+      generate: async (retry) => {
+        let msg = retry ? "" : existing;
+        if (pending && !retry) {
           try {
             msg = (await pending)?.trim() || msg;
           } catch (err) {
-            if (!isCanceledError(err)) throw err;
+            if (!isCanceledError(err) && !aiLimitStop(err)) throw err;
           }
         }
-        if (!msg)
-          msg =
-            (
-              await GenerateCommitMessage(
-                projectName,
-                projectPath,
-                cli,
-                model,
-                effort,
-                fast,
-                paths,
-                task,
-                crypto.randomUUID(),
-              )
-            )?.trim() || "";
+        if (!msg) {
+          const pick = aiRunPick(picked, retry);
+          const runner = createAIGeneration(() => projectName);
+          if (pick.account) runner.onAccount(pick.account);
+          const out = await runner.run((genId) =>
+            GenerateCommitMessage(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, paths, task, genId),
+          );
+          msg = out?.trim() || "";
+        }
         return msg;
       },
     });
@@ -547,6 +544,23 @@ export function CommitModal({
                   )}
                 </div>
               )}
+              {limit.stop && (
+                <div className="px-2 pt-1">
+                  <AILimitStrip
+                    stop={limit.stop}
+                    projectName={projectName}
+                    installed={ai.aiCLIs}
+                    disabled={generating || !!busy}
+                    onRetry={(r) => limit.retry(r, (x) => void generateMessage(x))}
+                    onDismiss={limit.dismiss}
+                  />
+                </div>
+              )}
+              {limit.note && !limit.stop && !generating && (
+                <div className="px-3.5 pt-1">
+                  <AIRetryNoteLine note={limit.note} onChange={limit.reopen} />
+                </div>
+              )}
               {ai.anyAvailable && (
                 <div className="flex items-center justify-between px-2 pb-2 pt-1">
                   <button
@@ -572,7 +586,7 @@ export function CommitModal({
                     )}
                   </button>
                   <AIPickerButton
-                    onGenerate={generateMessage}
+                    onGenerate={() => void generateMessage()}
                     onCancel={gen.cancel}
                     generating={generating}
                     disabled={generating || !!busy || selected.size === 0}
@@ -586,6 +600,14 @@ export function CommitModal({
                     onSelect={ai.selectAI}
                     onSelectEffort={ai.selectEffort}
                     onSelectFast={ai.selectFast}
+                    accountMenu={(close) => (
+                      <AIAccountMenuSection
+                        projectName={projectName}
+                        selected={ai.selectedAccount}
+                        onSelect={ai.selectAccount}
+                        onClose={close}
+                      />
+                    )}
                   />
                 </div>
               )}

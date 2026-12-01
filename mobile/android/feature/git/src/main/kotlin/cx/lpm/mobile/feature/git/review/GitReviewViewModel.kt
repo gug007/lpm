@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.navigation.GitReviewKey
@@ -22,6 +23,8 @@ import cx.lpm.mobile.feature.git.data.ReviewDraftsStore
 import cx.lpm.mobile.feature.git.di.DiffDispatcher
 import cx.lpm.mobile.feature.git.diff.ParsedDiff
 import cx.lpm.mobile.feature.git.diff.promptDiff
+import cx.lpm.mobile.feature.git.ui.AILimitContext
+import cx.lpm.mobile.feature.git.ui.AILimitSource
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -99,6 +102,11 @@ class GitReviewViewModel @AssistedInject constructor(
     } else {
         project
     }
+
+    private val aiLimits = AILimitSource(session, project)
+
+    /** What the commit sheet's strip shows beyond a Claude limit: the accounts, and a pin. */
+    val aiLimitContext: StateFlow<AILimitContext> = aiLimits.context(viewModelScope)
 
     /** The commit sheet's answers to what the look for secrets found. */
     val secrets = SecretCheck(project, extras, drafts)
@@ -364,13 +372,20 @@ class GitReviewViewModel @AssistedInject constructor(
         drafts?.updateDraft(project) { it.copy(message = message) }
     }
 
-    fun generateMessage() {
+    /** [retry] sends it again after a Claude limit, on another account, agent or model. */
+    fun generateMessage(retry: AIRetry? = null) {
         val store = git ?: return
         val paths = selectedPaths
         if (paths.isEmpty() || project in store.state.value.generatingMessage) return
         local.update { it.copy(draftAtGenerate = draft.message) }
-        store.genMessage(project, paths)
+        store.genMessage(project, paths, retry)
     }
+
+    fun dismissAILimit() {
+        git?.dismissGenLimit(project)
+    }
+
+    fun loadClaudeAccounts() = aiLimits.loadAccounts()
 
     /**
      * The commit sheet came up: with no message yet, the Mac drafts one right away.

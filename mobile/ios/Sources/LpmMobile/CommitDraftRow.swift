@@ -7,6 +7,9 @@ struct CommitDraftRow: View {
     let generating: Bool
     let drafted: Bool
     let canGenerate: Bool
+    /// Who wrote it after a Claude limit ("Written on Personal"), in place of
+    /// "Drafted from the diff".
+    var note: String? = nil
     let generate: () -> Void
 
     var body: some View {
@@ -14,7 +17,7 @@ struct CommitDraftRow: View {
             HStack(spacing: 8) {
                 Group {
                     Image(systemName: "sparkles")
-                    Text("Drafted from the diff")
+                    Text(note ?? "Drafted from the diff")
                 }
                 .foregroundStyle(.secondary)
                 Spacer(minLength: 8)

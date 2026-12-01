@@ -21,14 +21,16 @@ import cx.lpm.mobile.feature.git.R
 /**
  * Under the commit message (iOS `CommitDraftRow`): "Generate message", its spinner
  * while the Mac writes one, or — while the message is the one it drafted — "Drafted
- * from the diff" with a small Regenerate.
+ * from the diff" with a small Regenerate, or who wrote it after a Claude limit ("Written
+ * on Personal").
  */
 @Composable
 internal fun CommitDraftRow(
     generating: Boolean,
     drafted: Boolean,
     canGenerate: Boolean,
-    onGenerate: () -> Unit
+    onGenerate: () -> Unit,
+    note: String? = null
 ) {
     val colors = LpmTheme.colors
     if (drafted && !generating) {
@@ -54,7 +56,7 @@ internal fun CommitDraftRow(
             }
         ) {
             Text(
-                text = stringResource(R.string.git_commit_drafted),
+                text = note ?: stringResource(R.string.git_commit_drafted),
                 style = LpmTheme.typography.subheadline,
                 color = colors.secondaryLabel,
                 modifier = Modifier.weight(1f)
