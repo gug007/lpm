@@ -54,12 +54,20 @@ export function lastTodoAgent(): string {
   return AI_CLI_OPTIONS[0].value;
 }
 
+const agentWatchers = new Set<() => void>();
+
+export function watchTodoAgent(onChange: () => void): () => void {
+  agentWatchers.add(onChange);
+  return () => agentWatchers.delete(onChange);
+}
+
 export function rememberTodoAgent(agent: string): void {
   try {
     localStorage.setItem(AGENT_KEY, agent);
   } catch {
     /* storage can be off */
   }
+  agentWatchers.forEach((w) => w());
 }
 
 export type TodoPlace = "here" | "copy" | "worktree";
@@ -70,6 +78,12 @@ export async function runTodoIn(todo: Todo, agent: string, place: TodoPlace): Pr
   if (place === "here" || !todo.project) return runTodo(todo, agent);
   const copy = await makeCopyForTask(todo.project, place, todoTitle(todo.text).slice(0, 40));
   return copy ? runTodo(todo, agent, copy) : false;
+}
+
+// Runs several waiting to-dos at once, each in a duplicate of its own project
+// made for it, so they work side by side.
+export async function runTodosApart(todos: Todo[], agent: string): Promise<void> {
+  for (const todo of todos) await runTodoIn(todo, agent, "copy");
 }
 
 // Puts the tab its agent ran in on screen.

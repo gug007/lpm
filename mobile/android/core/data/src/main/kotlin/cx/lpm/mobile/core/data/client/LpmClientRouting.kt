@@ -20,6 +20,7 @@ import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
 import cx.lpm.mobile.core.protocol.SecretScanReply
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
+import cx.lpm.mobile.core.protocol.TodoList
 
 /**
  * Hands a reply or push to its callback. The frames that drive the connection
@@ -475,6 +476,8 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is RunAfterOptionsReply -> onRunAfterOptions?.invoke(frame)
 
         is RunAfterArmReply -> onRunAfterArm?.invoke(frame)
+
+        is TodoList -> onTodos?.invoke(frame)
 
         // The connection frames, which LpmClient handled before routing.
         else -> Unit

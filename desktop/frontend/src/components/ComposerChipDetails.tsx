@@ -110,6 +110,13 @@ export function ComposerChipDetails({ text, spec, full }: ComposerChipDetailsPro
         ["Reach", "lpm exec --on and lpm cp"],
       ]);
       break;
+    case "agent":
+      meta = "Another tab's agent";
+      content = rows([
+        ["Agent", spec.detail ?? ""],
+        ["Acts with", "lpm status and lpm when-done"],
+      ]);
+      break;
     case "terminal":
     case "service": {
       title = spec.kind === "service" ? `${spec.label} logs` : spec.label === "terminal" ? "Terminal output" : `${spec.label} output`;

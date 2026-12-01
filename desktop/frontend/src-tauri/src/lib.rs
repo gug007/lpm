@@ -450,6 +450,7 @@ mod telegrampoll;
 mod telegramsync;
 mod tab_close;
 mod tab_requests;
+mod tab_when_done;
 mod terminal_move;
 mod tts;
 mod uninstall;

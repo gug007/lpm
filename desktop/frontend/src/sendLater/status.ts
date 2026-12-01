@@ -14,11 +14,19 @@ export function promptNoun(item: Pick<ScheduledPrompt, "kind">): string {
   return isWhenDone(item) ? "Queued" : "Scheduled";
 }
 
-const HOLD_TITLES: Partial<Record<SendLaterHold, (label: string) => string>> = {
+// What a prompt waits on: its own tab's agent, or for one `lpm when-done`
+// queued, the other tab's.
+export function waitSubject(item: Pick<ScheduledPrompt, "agent" | "terminalLabel" | "after">): string {
+  return item.after ? item.after.label || "the other agent" : whenDoneSubject(item.agent, item.terminalLabel);
+}
+
+const HOLD_TITLES: Partial<Record<SendLaterHold, (label: string, subject: string) => string>> = {
   asking: (label) => `Waiting for your answer in ${label}`,
   away: (label) => `Waiting for ${label} to open`,
   starting: (label) => `Waiting for ${label} to start`,
-  problem: (label) => `Paused · ${label} hit a problem`,
+  problem: (_, subject) => `Paused · ${subject} hit a problem`,
+  after: (_, subject) => `Next, when ${subject} finishes`,
+  gone: (_, subject) => `Paused · ${subject} was closed`,
 };
 
 export type PromptTone = "scheduled" | "waiting" | "missed";
@@ -34,21 +42,22 @@ export interface PromptStatus {
 export function promptStatus(item: ScheduledPrompt, hold: SendLaterHold | undefined, now: number): PromptStatus {
   const label = item.terminalLabel || "the agent";
   const whenDone = isWhenDone(item);
+  const subject = item.after ? waitSubject(item) : label;
   if (item.state === "missed") {
     const title = whenDone
-      ? `Missed · lpm closed before ${label} finished`
+      ? `Missed · lpm closed before ${subject} finished`
       : `Missed · was due ${shortWhenLabel(item.dueAt, now)}`;
     return { tone: "missed", title, detail: null };
   }
   if (item.state === "due") {
     const held = hold && HOLD_TITLES[hold];
     const title = held
-      ? held(label)
+      ? held(label, subject)
       : whenDone
-        ? `Next, when ${whenDoneSubject(item.agent, item.terminalLabel)} finishes`
+        ? `Next, when ${waitSubject(item)} finishes`
         : `Waiting for ${label} to finish`;
     const detail =
-      hold === "problem"
+      hold === "problem" || hold === "gone"
         ? "Send now sends it anyway"
         : whenDone
           ? `queued ${shortWhenLabel(item.createdAt, now)}`

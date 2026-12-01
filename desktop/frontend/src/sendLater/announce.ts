@@ -68,8 +68,9 @@ export function announceMissed(items: ScheduledPrompt[], atLaunch: boolean): voi
     const where = `${item.terminalLabel || "its terminal"} · ${projectTitle(item.projectName)}`;
     const hold = "It's on hold in that terminal's prompt box and in History › Scheduled.";
     title = `A ${promptNoun(item).toLowerCase()} prompt wasn't sent`;
+    const waitedOn = item.after ? `${item.after.label || "another tab"} · ${projectTitle(item.after.projectName)}` : where;
     description = isWhenDone(item)
-      ? `“${promptPreview(item.text, 60)}” was waiting for ${where} to finish when lpm closed. ${hold}`
+      ? `“${promptPreview(item.text, 60)}” was waiting for ${waitedOn} to finish when lpm closed. ${hold}`
       : `“${promptPreview(item.text, 60)}” was due ${whenLabel(item.dueAt, Date.now())} in ${where}, while ${away}. ${hold}`;
   } else {
     title = `${fresh.length} scheduled prompts weren't sent`;

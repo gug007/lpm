@@ -102,6 +102,11 @@ internal class DemoWorld(val clock: Clock) {
     // Limit reminders set from the Usage screen.
     val limitReminders = mutableListOf<Dict>()
 
+    // The Mac's to-dos (todos.rs), with the rev each change bumps.
+    val todos = DemoTodo.seed(clock.millis())
+    var todoRev = 0
+    var todoSeq = 0
+
     // Keep awake: the demo Mac starts kept awake while its agents work.
     var keepAwakeMode = "agents"
     var keepAwakeEndsAt: Long? = null

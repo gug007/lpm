@@ -5,6 +5,7 @@ import { ALL_TODOS, openCount, type TodoScope } from "../../todos";
 import { ICON_ACTION } from "../ui/buttons";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { TodoAddRow } from "./TodoAddRow";
+import { TodoEmpty } from "./TodoEmpty";
 import { TodoList } from "./TodoList";
 import { useTodoProjects } from "./useTodoProjects";
 
@@ -19,6 +20,7 @@ export function ProjectTodosTab({ projectName, projectLabel }: ProjectTodosTabPr
   const items = useTodos((s) => s.items);
   const { label } = useTodoProjects();
   const [all, setAll] = useState(false);
+  const [addFocus, setAddFocus] = useState(0);
   const own: TodoScope = { kind: "project", name: projectName };
   const scope = all ? ALL_TODOS : own;
 
@@ -46,14 +48,15 @@ export function ProjectTodosTab({ projectName, projectLabel }: ProjectTodosTabPr
           <ExternalLink size={13} />
         </button>
       </div>
-      <TodoAddRow project={projectName} placeholder={`New to-do for ${projectLabel}`} />
+      <TodoAddRow project={projectName} placeholder={`New to-do for ${projectLabel}`} focusRequest={addFocus} />
       <TodoList
         todos={items}
         scope={scope}
         showProjects={all}
         projectLabel={label}
-        onSelect={(todo) => openTodosView(todo.id)}
-        empty={all ? "No to-dos yet." : `Nothing to do in ${projectLabel}. Add one above.`}
+        onOpen={(todo) => openTodosView(todo.id)}
+        empty={<TodoEmpty project={all ? null : projectLabel} />}
+        onNew={() => setAddFocus((n) => n + 1)}
       />
     </div>
   );

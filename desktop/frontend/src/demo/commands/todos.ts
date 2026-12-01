@@ -1,10 +1,11 @@
 import type { CommandMap } from "../backend";
-import type { Todo, TodoStatus } from "../../todos";
+import { emitEvent } from "../ipc";
+import { byPlace, UP_NEXT, type Todo, type TodoStatus } from "../../todos";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-function todo(id: string, project: string, text: string, at: number, status: TodoStatus = "todo", agent = ""): Todo {
+function todo(id: string, project: string, text: string, at: number, status: TodoStatus = "todo", agent = "", rank = 0): Todo {
   return {
     id,
     project,
@@ -16,29 +17,60 @@ function todo(id: string, project: string, text: string, at: number, status: Tod
     updatedAt: at,
     runAt: status === "todo" ? 0 : at + HOUR,
     doneAt: status === "done" ? at + DAY : 0,
+    rank,
   };
+}
+
+function setOrder(ids: string[]): void {
+  ids.forEach((id, rank) => {
+    const t = list().find((x) => x.id === id);
+    if (t) t.rank = rank;
+  });
+}
+
+const orderedIds = () => [...list()].sort(byPlace).map((t) => t.id);
+
+// todos_model.rs's place_new: below the first few waiting overall and below
+// its own project's first few, or at the end of a short list.
+function placeNew(added: Todo): void {
+  const ids = orderedIds();
+  const waiting = ids.map((id, i) => ({ i, t: list().find((x) => x.id === id)! })).filter(({ t }) => t.status === "todo");
+  const own = waiting.filter(({ t }) => t.project === added.project);
+  const belowAll = waiting.length >= UP_NEXT ? waiting[UP_NEXT - 1].i + 1 : ids.length;
+  const belowOwn = own.length >= UP_NEXT ? own[UP_NEXT - 1].i + 1 : 0;
+  ids.splice(Math.max(belowAll, belowOwn), 0, added.id);
+  list().push(added);
+  setOrder(ids);
 }
 
 function seed(): Todo[] {
   const now = Date.now();
   return [
     todo("t1", "saas-app", "Add CSV export to invoices\nExport button on Invoices: one row per line item, respecting the date filter.", now - 2 * DAY, "review", "codex"),
-    todo("t2", "saas-app", "Add retries to the Stripe webhook handler\nCalls fail when Postgres is busy. Retry 3 times with backoff, and add a test.", now - 3 * HOUR),
-    todo("t3", "saas-app", "Move billing emails to the queue\nSend receipts and dunning emails from the jobs queue, not the request.", now - 5 * DAY),
-    todo("t4", "auth-service", "Rate-limit /login by IP and email\nTen tries per 15 minutes, then answer 429 with Retry-After.", now - DAY),
-    todo("t5", "auth-service", "Rotate refresh tokens on every use", now - 3 * DAY),
-    todo("t6", "docs-site", "Add a dark-mode screenshot to Getting started", now - 9 * DAY),
-    todo("t7", "", "Try Postgres 18 async I/O on staging\nMeasure query latency before and after.", now - 2 * HOUR),
+    todo("t2", "saas-app", "Add retries to the Stripe webhook handler\nCalls fail when Postgres is busy. Retry 3 times with backoff, and add a test.", now - 3 * HOUR, "todo", "", 0),
+    todo("t3", "saas-app", "Move billing emails to the queue\nSend receipts and dunning emails from the jobs queue, not the request.", now - 5 * DAY, "todo", "", 3),
+    todo("t4", "auth-service", "Rate-limit /login by IP and email\nTen tries per 15 minutes, then answer 429 with Retry-After.", now - DAY, "todo", "", 1),
+    todo("t5", "auth-service", "Rotate refresh tokens on every use", now - 3 * DAY, "todo", "", 4),
+    todo("t6", "docs-site", "Add a dark-mode screenshot to Getting started", now - 9 * DAY, "todo", "", 5),
+    todo("t7", "", "Try Postgres 18 async I/O on staging\nMeasure query latency before and after.", now - 2 * HOUR, "todo", "", 2),
     todo("t8", "ml-pipeline", "Cache the tokenizer between runs", now - 6 * DAY, "done", "claude"),
   ];
 }
 
 let items: Todo[] | null = null;
+let rev = 0;
 const list = () => (items ??= seed());
 
 // The sample's to-dos waiting to be done, for its Talk to match a sentence against.
 export function demoWaitingTodos(): Todo[] {
-  return list().filter((t) => t.status === "todo");
+  return list().filter((t) => t.status === "todo").sort(byPlace);
+}
+
+// Every window hears the whole list after a change, as todos.rs sends it.
+function changed<T>(answer: T): T {
+  rev += 1;
+  emitEvent("todos-changed", { rev, items: structuredClone(list()) });
+  return answer;
 }
 
 function find(id: unknown): Todo {
@@ -56,11 +88,11 @@ function cleanText(text: unknown): string {
 // The sample Mac keeps its to-dos for the visit, with todos_model.rs's rules
 // for what each change does.
 export const todoCommands: CommandMap = {
-  todos_list: () => ({ rev: 0, items: structuredClone(list()) }),
+  todos_list: () => ({ rev, items: structuredClone(list()) }),
   todo_add: ({ project, text }) => {
     const added = todo(`t${Date.now()}`, String(project ?? "").trim(), cleanText(text), Date.now());
-    list().push(added);
-    return structuredClone(added);
+    placeNew(added);
+    return changed(structuredClone(added));
   },
   todo_update: ({ id, change }) => {
     const t = find(id);
@@ -78,11 +110,25 @@ export const todoCommands: CommandMap = {
       t.status = c.status;
     }
     t.updatedAt = now;
-    return structuredClone(t);
+    return changed(structuredClone(t));
+  },
+  todo_move: ({ id, before, after }) => {
+    find(id);
+    const ids = orderedIds().filter((x) => x !== id);
+    const anchor = (x: unknown) => {
+      const at = ids.indexOf(String(x));
+      if (at < 0) throw new Error("That to-do is gone.");
+      return at;
+    };
+    const at = before ? anchor(before) : after ? anchor(after) + 1 : ids.length;
+    ids.splice(at, 0, String(id));
+    setOrder(ids);
+    changed(null);
+    return { rev, items: structuredClone(list()) };
   },
   todo_remove: ({ id }) => {
     find(id);
     items = list().filter((t) => t.id !== id);
-    return null;
+    return changed(null);
   },
 };

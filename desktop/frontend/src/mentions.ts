@@ -11,7 +11,9 @@
 // prompt carries the changes, the review discussion or the issue it is about. A
 // "computer" place (a folder on another computer this one connects to) inserts
 // its "NAME:PATH" reference with no "@", worded so the agent reaches it with
-// `lpm exec --on` and `lpm cp` (see computerMentions.ts).
+// `lpm exec --on` and `lpm cp` (see computerMentions.ts). An "agent" is another
+// agent tab, named with its tab id and how to act once it finishes its turn
+// (see agentMentions.ts).
 //
 // A bare "@" folds the bulkier sources (memory sessions, projects, terminals,
 // services, issues) behind one group row each — an item carrying `children` — that
@@ -31,6 +33,7 @@ export type MentionKind =
   | "memory-save"
   | "service-log"
   | "terminal-log"
+  | "agent"
   | "diff"
   | "commit"
   | "pr"
@@ -51,11 +54,13 @@ export interface MentionItem {
   // What a typed fragment matches besides the label, when `insert` is not a
   // fair stand-in for it (a computer place's insert carries a sentence).
   search?: string;
+  // The word at the row's end in place of its kind's ("" for none).
+  tag?: string;
   // For a "service-log", the index of the service's pane to capture
   // (its position in the project's running-services list).
   paneIndex?: number;
   // For a "terminal-log", the id of the terminal tab whose xterm scrollback to
-  // capture at pick time. Absent on other kinds.
+  // capture at pick time; for an "agent", the tab it names. Absent on other kinds.
   terminalId?: string;
   // Present on a group row: the items it drills into instead of inserting
   // anything itself. The row's kind only picks its icon and tag.
@@ -107,6 +112,7 @@ const GROUP_ORDER: Record<MentionKind, number> = {
   duplicate: 2,
   computer: 2,
   "terminal-log": 3,
+  agent: 3,
   "service-log": 4,
   issue: 5,
   branch: 5,

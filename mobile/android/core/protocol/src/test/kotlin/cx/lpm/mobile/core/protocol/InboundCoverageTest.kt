@@ -51,7 +51,8 @@ class InboundCoverageTest {
         "conversation", "conversationPage", "conversationDetail", "gitMergeResolve", "gitMergeStop",
         "gitMergeAbort",
         "gitMergeContinue", "gitConflictTake", "gitConflictResolved", "gitMergeRun", "answers",
-        "talkPlan", "talkRun", "runAfter", "runAfterOptions", "runAfterArm"
+        "talkPlan", "talkRun", "runAfter", "runAfterOptions", "runAfterArm",
+        "todos"
     )
 
     // Replies only Android asks for: iOS registers for push with `apnsToken`.
@@ -59,7 +60,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(203, iosTypes.size)
+        assertEquals(204, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 
@@ -79,7 +80,8 @@ class InboundCoverageTest {
             commandParsers,
             conversationParsers,
             talkParsers,
-            runAfterParsers
+            runAfterParsers,
+            todoParsers
         )
         assertEquals(inboundParsers.size, tables.sumOf { it.size })
     }

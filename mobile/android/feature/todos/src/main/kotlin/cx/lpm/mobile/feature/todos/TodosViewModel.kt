@@ -1,0 +1,177 @@
+package cx.lpm.mobile.feature.todos
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.agents.AgentLaunchStore
+import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.todos.TodosStore
+import cx.lpm.mobile.core.model.AgentOption
+import cx.lpm.mobile.core.model.HapticCue
+import cx.lpm.mobile.core.model.Todo
+import cx.lpm.mobile.core.model.TodoListing
+import cx.lpm.mobile.core.model.TodoScope
+import cx.lpm.mobile.core.model.TodoSection
+import cx.lpm.mobile.core.navigation.TodosKey
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+/** A chip over the list: every project's, the Inbox's, or one project's to-dos; All's label is the screen's. */
+data class TodoChip(val label: String, val count: Int, val scope: TodoScope)
+
+data class TodosUiState(
+    val loaded: Boolean = false,
+    val scope: TodoScope = TodoScope.All,
+    val chips: List<TodoChip> = emptyList(),
+    val sections: List<TodoSection> = emptyList(),
+    val done: List<Todo> = emptyList(),
+    /** Project name to the name the list shows it by. */
+    val projectTitles: Map<String, String> = emptyMap(),
+    /** What the Mac can start, in its order; null until it answers. */
+    val agents: List<AgentOption>? = null,
+    /** The Mac, as the app names it ("Demo Mac", "your Mac"). */
+    val macLabel: String = "",
+    val ready: Boolean = false,
+    val error: String? = null,
+    val feedback: HapticCue? = null
+) {
+    /** A to-do's project as the list names it: the Inbox, or the project's label. */
+    fun projectTitle(name: String): String =
+        if (name.isEmpty()) TodoListing.INBOX else projectTitles[name] ?: name
+}
+
+/**
+ * The To-dos screen (iOS `TodosScreen`): the Mac's to-dos by section, a chip per
+ * project with open ones, and ticking, deleting, moving and running them.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel(assistedFactory = TodosViewModel.Factory::class)
+class TodosViewModel @AssistedInject constructor(
+    @Assisted val key: TodosKey,
+    private val sessions: MacSessions,
+    private val clock: Clock
+) : ViewModel() {
+    private val scope = MutableStateFlow<TodoScope>(TodoScope.All)
+
+    private val todos: TodosStore? get() = sessions[key.session]?.store()
+
+    val uiState: StateFlow<TodosUiState> = sessions.session(key.session)
+        .flatMapLatest { s -> s?.let(::screenState) ?: flowOf(TodosUiState()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodosUiState())
+
+    /** What the list reads of the Mac besides its to-dos, kept from redrawing it on each status change. */
+    private data class MacFacts(
+        val ready: Boolean,
+        val macLabel: String,
+        val order: List<String>,
+        val titles: Map<String, String>
+    )
+
+    private fun macFacts(s: MacSession): Flow<MacFacts> = combine(
+        s.state,
+        s.link.views,
+        s.store<ProjectsStore>().state
+    ) { session, view, projects ->
+        MacFacts(
+            ready = session.isReady || session.demoMode,
+            macLabel = view.macLabel,
+            order = projects.projects.map { it.name },
+            titles = projects.projects.associate { it.name to it.label.ifEmpty { it.name } }
+        )
+    }.distinctUntilChanged()
+
+    private fun screenState(s: MacSession): Flow<TodosUiState> = combine(
+        macFacts(s),
+        s.store<TodosStore>().state,
+        s.store<AgentLaunchStore>().state.map { it.options }.distinctUntilChanged(),
+        scope
+    ) { mac, todo, agents, shown ->
+        TodosUiState(
+            loaded = todo.loaded,
+            scope = shown,
+            chips = chips(todo.items, mac.order, mac.titles),
+            sections = TodoListing.sections(todo.items, shown),
+            done = TodoListing.recentlyDone(todo.items, shown, clock.millis()),
+            projectTitles = mac.titles,
+            agents = agents,
+            macLabel = mac.macLabel,
+            ready = mac.ready,
+            error = todo.error,
+            feedback = todo.feedback
+        )
+    }
+
+    private fun chips(
+        items: List<Todo>,
+        order: List<String>,
+        titles: Map<String, String>
+    ): List<TodoChip> {
+        val inbox = TodoListing.openCount(items, TodoScope.Inbox)
+        return buildList {
+            add(TodoChip("", TodoListing.openCount(items), TodoScope.All))
+            if (inbox > 0) add(TodoChip(TodoListing.INBOX, inbox, TodoScope.Inbox))
+            TodoListing.projects(items, order).forEach { name ->
+                val chip = TodoScope.Project(name)
+                add(TodoChip(titles[name] ?: name, TodoListing.openCount(items, chip), chip))
+            }
+        }
+    }
+
+    fun open() {
+        todos?.load()
+        val agents = sessions[key.session]?.store<AgentLaunchStore>()
+        if (agents?.state?.value?.options == null) agents?.loadOptions()
+    }
+
+    fun refresh() {
+        todos?.load()
+    }
+
+    fun setScope(next: TodoScope) {
+        scope.value = next
+    }
+
+    fun add(project: String, text: String) {
+        todos?.add(project, text)
+    }
+
+    fun setDone(todo: Todo, done: Boolean) {
+        todos?.setDone(todo, done)
+    }
+
+    fun remove(todo: Todo) {
+        todos?.remove(todo)
+    }
+
+    fun moveToTop(todo: Todo) {
+        todos?.moveToTop(todo, scope.value)
+    }
+
+    fun run(todo: Todo, agent: String, place: String) {
+        todos?.run(todo, agent, place)
+    }
+
+    fun clearError() {
+        todos?.clearError()
+    }
+
+    @AssistedFactory
+    interface Factory {
+        fun create(key: TodosKey): TodosViewModel
+    }
+}

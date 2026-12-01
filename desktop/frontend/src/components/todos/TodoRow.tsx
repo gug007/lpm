@@ -1,23 +1,29 @@
-import { Play } from "lucide-react";
-import { agentName } from "../../agentHandoff";
+import type { MouseEvent, PointerEvent } from "react";
+import { GripVertical } from "lucide-react";
 import { relativeTime } from "../../relativeTime";
-import { openTodoTab, runTodo, setTodoStatus } from "../../todoRun";
+import { openTodoTab, setTodoStatus } from "../../todoRun";
 import { todoHasTab, todoTitle, type Todo } from "../../todos";
 import { TodoMark } from "./TodoMark";
-import { TODO_INBOX_TAG, TODO_RUN, TODO_SMALL, TODO_TAG } from "./todoStyles";
+import { TodoRunButton } from "./TodoRunButton";
+import { shortAgent, TODO_INBOX_TAG, TODO_SMALL, TODO_TAG } from "./todoStyles";
 
 interface TodoRowProps {
   todo: Todo;
   // The project's name for its tag; null leaves the tag out (a project's own list).
   projectLabel: string | null;
   selected: boolean;
+  // Picked together with others, for one action on all of them.
+  picked: boolean;
   // The agent Run starts.
   agent: string;
-  onSelect: (todo: Todo) => void;
+  onClick: (todo: Todo, e: MouseEvent) => void;
+  // Set for a waiting to-do the list lets you drag to a new place.
+  onGrab?: (todo: Todo, e: PointerEvent<HTMLElement>) => void;
+  dragging: boolean;
+  // Where a dragged to-do would land, drawn as a line on this row's edge.
+  line: "above" | "below" | null;
 }
 
-// "Claude", not "Claude Code", so the row's time column has room.
-const shortAgent = (id: string) => agentName(id).split(" ")[0];
 const ago = (ms: number) => relativeTime(Math.floor(ms / 1000));
 
 function meta(todo: Todo): { text: string; tone: string } {
@@ -27,22 +33,42 @@ function meta(todo: Todo): { text: string; tone: string } {
   return { text: ago(todo.createdAt), tone: "text-[var(--text-muted)]" };
 }
 
+const LINE = "pointer-events-none absolute inset-x-2 h-0.5 rounded-full bg-[var(--accent-blue)]";
+
 // One to-do, the same wherever it's listed: its box, its title, its project,
 // how it stands, and what can be done with it from here.
-export function TodoRow({ todo, projectLabel, selected, agent, onSelect }: TodoRowProps) {
+export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, onGrab, dragging, line }: TodoRowProps) {
   const { text, tone } = meta(todo);
   const done = todo.status === "done";
+  const tint = picked
+    ? "bg-[color-mix(in_srgb,var(--accent-blue)_14%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-blue)_45%,transparent)]"
+    : selected
+      ? "bg-[var(--bg-active)]"
+      : "hover:bg-[var(--bg-hover)] focus-within:bg-[var(--bg-hover)]";
   return (
     <div
-      className={`group flex h-10 items-center gap-2.5 rounded-md px-2.5 transition-colors ${
-        selected ? "bg-[var(--bg-active)]" : "hover:bg-[var(--bg-hover)]"
-      }`}
+      data-todo-id={todo.id}
+      className={`group relative flex h-10 items-center gap-2.5 rounded-md pl-1 pr-2.5 transition-colors ${tint} ${dragging ? "opacity-40" : ""}`}
     >
+      {line && <span className={`${LINE} ${line === "above" ? "-top-px" : "-bottom-px"}`} aria-hidden />}
+      {onGrab ? (
+        <span
+          onPointerDown={(e) => onGrab(todo, e)}
+          title="Drag to change the order"
+          aria-hidden
+          className="flex h-6 w-3.5 shrink-0 cursor-grab items-center justify-center text-[var(--text-muted)] opacity-0 transition-opacity active:cursor-grabbing group-hover:opacity-100"
+        >
+          <GripVertical size={12} />
+        </span>
+      ) : (
+        <span className="w-3.5 shrink-0" aria-hidden />
+      )}
       <TodoMark todo={todo} onToggle={() => void setTodoStatus(todo, done ? "todo" : "done")} />
       <button
         type="button"
-        onClick={() => onSelect(todo)}
-        className={`min-w-0 flex-1 truncate text-left text-[13px] ${
+        data-todo-focus
+        onClick={(e) => onClick(todo, e)}
+        className={`min-w-0 flex-1 truncate text-left text-[13px] outline-none ${
           done ? "text-[var(--text-muted)] line-through" : "text-[var(--text-primary)]"
         }`}
       >
@@ -54,18 +80,8 @@ export function TodoRow({ todo, projectLabel, selected, agent, onSelect }: TodoR
         </span>
       )}
       <span className={`w-28 shrink-0 truncate text-right text-[12px] ${tone}`}>{text}</span>
-      <span className="flex w-[4.5rem] shrink-0 justify-end">
-        {todo.status === "todo" && todo.project !== "" && (
-          <button
-            type="button"
-            onClick={() => void runTodo(todo, agent)}
-            title={`Run with ${agentName(agent)}`}
-            className={`${TODO_RUN} ${selected ? "" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
-          >
-            <Play size={11} fill="currentColor" aria-hidden />
-            Run
-          </button>
-        )}
+      <span className="flex w-40 shrink-0 justify-end">
+        {todo.status === "todo" && todo.project !== "" && <TodoRunButton todo={todo} agent={agent} shown={selected} />}
         {(todo.status === "running" || todo.status === "review") && todoHasTab(todo) && (
           <button type="button" onClick={() => openTodoTab(todo)} className={TODO_SMALL}>
             Open tab

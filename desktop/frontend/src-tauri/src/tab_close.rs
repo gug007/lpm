@@ -161,6 +161,17 @@ fn starting(id: &str) -> bool {
     was_opened(id, STARTING_FOR, |t| t.starts_turn)
 }
 
+/// The tabs `lpm run` opened whose agent hasn't reported yet.
+pub fn starting_tabs() -> Vec<String> {
+    OPENED
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|t| t.at.elapsed() < STARTING_FOR && t.starts_turn)
+        .map(|t| t.id.clone())
+        .collect()
+}
+
 fn launching(id: &str) -> bool {
     was_opened(id, LAUNCHING_FOR, |_| true)
 }

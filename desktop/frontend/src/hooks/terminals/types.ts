@@ -76,6 +76,7 @@ export interface UseTerminalsResult {
   openAutomationsTab: () => Promise<void>;
   openCommandsTab: () => Promise<void>;
   openToolkitTab: () => Promise<void>;
+  openTodosTab: () => Promise<void>;
   // Show a page of one of the project's servers, in the tab already on it or a new one.
   openBrowserTab: (url: string, label?: string, paneId?: string) => Promise<void>;
   // Show an action's app, in the tab already on it or a new one.

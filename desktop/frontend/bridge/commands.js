@@ -897,6 +897,9 @@ export function TodoAdd(project, text) {
 export function TodoUpdate(id, change) {
   return invoke("todo_update", { id, change });
 }
+export function TodoMove(id, before, after) {
+  return invoke("todo_move", { id, before: before ?? null, after: after ?? null });
+}
 export function TodoRemove(id) {
   return invoke("todo_remove", { id });
 }

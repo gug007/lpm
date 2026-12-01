@@ -628,6 +628,26 @@ enum Wire {
         json(["t": "runAfterCancel", "project": project, "action": action])
     }
 
+    // MARK: to-dos (a Mac whose `features` has "todos")
+
+    static func todos() -> String { json(["t": "todos"]) }
+    static func todoAdd(project: String, text: String) -> String {
+        json(["t": "todoAdd", "project": project, "text": text])
+    }
+    static func todoUpdate(id: String, status: String) -> String {
+        json(["t": "todoUpdate", "id": id, "status": status])
+    }
+    static func todoMove(id: String, before: String?, after: String?) -> String {
+        var o: [String: Any] = ["t": "todoMove", "id": id]
+        if let before { o["before"] = before }
+        if let after { o["after"] = after }
+        return json(o)
+    }
+    static func todoRemove(id: String) -> String { json(["t": "todoRemove", "id": id]) }
+    static func todoRun(id: String, agent: String, place: String) -> String {
+        json(["t": "todoRun", "id": id, "agent": agent, "where": place])
+    }
+
     // MARK: lock or sleep (a Mac whose `features` has "power")
 
     static func power() -> String { json(["t": "power"]) }
@@ -962,6 +982,8 @@ enum Wire {
         case runAfter([RunAfterWait])
         case runAfterOptions(project: String, action: String, options: [RunAfterOption], error: String?)
         case runAfterArm(project: String, error: String?)
+        // The Mac's whole to-do list, as a reply to any to-do request or a push.
+        case todos(rev: Int, items: [TodoItem], error: String?)
         case gitScanSecrets(SecretScanReply)
         case gitBranchFiles(BranchFilesReply)
         case gitBranchDiffs(project: String, entries: [GitDiffEntry], error: String?)
@@ -1451,6 +1473,11 @@ enum Wire {
             case "gitMergeRun": return .gitMergeRun(GitMergeRun(obj))
             case "agentDialog": return .agentDialog(AgentDialogRead(obj))
             case "actionPopup", "actionApp": return .actionPopup(ActionPopupReply(obj))
+            case "todos":
+                let failed = obj["ok"] as? Bool == false
+                return .todos(rev: (obj["rev"] as? NSNumber)?.intValue ?? 0,
+                              items: (obj["items"] as? [[String: Any]] ?? []).compactMap(TodoItem.init),
+                              error: failed ? (obj["error"] as? String ?? "The Mac couldn't change the to-do.") : nil)
             case "runAfter":
                 return .runAfter((obj["waits"] as? [[String: Any]] ?? []).compactMap(RunAfterWait.init))
             case "runAfterOptions":

@@ -48,6 +48,8 @@ struct ProjectRoutes: ViewModifier {
                     UsageScreen()
                 case .stats:
                     StatsScreen()
+                case .todos:
+                    TodosScreen()
                 }
             }
     }

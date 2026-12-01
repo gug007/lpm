@@ -29,6 +29,7 @@ import cx.lpm.mobile.feature.projects.R as ProjectsR
 @Immutable
 class ProjectsMenuActions(
     val automations: () -> Unit = {},
+    val todos: () -> Unit = {},
     val stats: () -> Unit = {},
     val usage: () -> Unit = {},
     val settings: () -> Unit = {},
@@ -45,6 +46,7 @@ class ProjectsMenuActions(
 @Composable
 fun ProjectsMoreButton(
     automationsUnread: Int,
+    todosOpen: Int?,
     actions: ProjectsMenuActions,
     modifier: Modifier = Modifier
 ) {
@@ -81,6 +83,17 @@ fun ProjectsMoreButton(
                 onClick = actions.automations,
                 icon = painterResource(R.drawable.ic_history)
             )
+            if (todosOpen != null) {
+                ContextMenuItem(
+                    title = if (todosOpen > 0) {
+                        stringResource(ProjectsR.string.menu_todos_count, todosOpen)
+                    } else {
+                        stringResource(ProjectsR.string.menu_todos)
+                    },
+                    onClick = actions.todos,
+                    icon = painterResource(R.drawable.ic_checklist)
+                )
+            }
             ContextMenuItem(
                 title = stringResource(ProjectsR.string.menu_stats),
                 onClick = actions.stats,

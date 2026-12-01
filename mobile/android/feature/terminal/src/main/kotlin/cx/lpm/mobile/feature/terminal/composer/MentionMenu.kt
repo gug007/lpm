@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.MentionAgent
 import cx.lpm.mobile.core.model.MentionEntry
 import cx.lpm.mobile.core.model.MentionPlace
 import cx.lpm.mobile.core.model.RepoIssue
@@ -47,13 +48,14 @@ internal class MentionActions(
     /** Opens a mentioned file; null leaves the preview button out. */
     val previewFile: ((String) -> Unit)?,
     val pickTerminalOutput: () -> Unit,
-    val pickServiceLog: (ServiceInfo) -> Unit
+    val pickServiceLog: (ServiceInfo) -> Unit,
+    val pickAgent: (MentionAgent) -> Unit = {}
 )
 
 /**
  * The @-mention autocomplete, grouped like the desktop's: working-tree changes,
- * places on each other computer an agent here can reach, the repository's open
- * issues, files and folders, branches (once a fragment is typed), then context
+ * places on each other computer an agent here can reach, the project's other
+ * agents, the repository's open issues, files and folders, branches (once a fragment is typed), then context
  * sources — this terminal's output and each running service's logs. Issues and
  * context go in inline.
  */
@@ -65,6 +67,7 @@ internal fun MentionMenu(
     includeTerminalOutput: Boolean = true
 ) {
     val changes = stringResource(R.string.mention_changes)
+    val agents = stringResource(R.string.mention_agents)
     val issues = stringResource(R.string.mention_issues)
     val files = stringResource(R.string.mention_files)
     val branches = stringResource(R.string.mention_branches)
@@ -83,6 +86,17 @@ internal fun MentionMenu(
                     title = place.label,
                     subtitle = place.path,
                     onClick = { actions.pickPlace(place) }
+                )
+            }
+        }
+        if (results.agents.isNotEmpty()) {
+            header(agents)
+            items(results.agents, key = { "a:" + it.id }) { agent ->
+                ContextRow(
+                    icon = DesignR.drawable.ic_auto_awesome_fill,
+                    title = agent.name,
+                    subtitle = agent.agent,
+                    onClick = { actions.pickAgent(agent) }
                 )
             }
         }

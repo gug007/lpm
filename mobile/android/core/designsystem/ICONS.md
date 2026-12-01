@@ -237,3 +237,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `clock` / `play.fill` / `xmark` (Run after menu) | `schedule` / `play_arrow` (fill) / `close` | 22 dp | an action's long-press "Run After…", "Wait for Something Else…", the waiting header, "Run Now", "Don't Run" | |
 | `clock` (Run after chip, note) | `schedule` | 12 dp on the chip, 16 dp in the inputs sheet's note | a waiting action's "after CI" chip; "Runs once, after …" over its questions | |
 | `sparkle` / `bolt` (Run After rows) | `auto_awesome` (fill) / `bolt` | 22 dp | the Run After sheet's agent and action rows (CI rows use `CiStateIcon`) | |
+| `sparkle` (@ menu Agents) | `auto_awesome` (fill) | 17 dp | the composer's @ menu rows for the project's other agents | |
+| `checklist` (To-dos) | `checklist` | 22 dp | the Projects "…" menu's To-dos row, an empty To-dos list | |
+| `square` / `checkmark.square.fill` / `square.inset.filled` (To-dos) | `check_box_outline_blank` / `check_box` (fill) / `select_check_box` | 22 dp | a to-do's box: waiting, done, waiting for review | "Mark Done", "Not Done" |
+| `play.fill` / `plus` / `arrow.up.to.line` (To-dos) | `play_arrow` (fill) / `add` / `vertical_align_top` | 14 dp on a 32 dp circle / 24 dp / 22 dp | a to-do's Run, New To-do, Move to Top | "Run", "New To-do" |

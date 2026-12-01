@@ -19,6 +19,7 @@ enum NotificationRoute: Hashable {
     case changes(project: String)
     case usage
     case stats
+    case todos
 }
 
 // Root view: show pairing until at least one Mac is saved, then the projects list.
@@ -531,6 +532,10 @@ struct ProjectsView: View {
                     menuLink(model.automationsUnread > 0
                              ? "Automations (\(model.automationsUnread))" : "Automations",
                              systemImage: "clock.arrow.circlepath", .automations)
+                    if model.todos.available {
+                        menuLink(model.todos.openCount > 0 ? "To-dos (\(model.todos.openCount))" : "To-dos",
+                                 systemImage: "checklist", .todos)
+                    }
                     menuLink("Stats", systemImage: "chart.bar", .stats)
                     menuLink("Usage", systemImage: "speedometer", .usage)
                     Button { showingSettings = true } label: {

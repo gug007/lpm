@@ -56,6 +56,8 @@ data class ProjectsUiState(
     val duplicateDefaults: DuplicateOptions = DuplicateOptions(),
     val duplicateProgress: DuplicateProgress? = null,
     val automationsUnread: Int = 0,
+    /** The Mac's open to-dos, for the More menu's To-dos row; null on a Mac without them. */
+    val todosOpen: Int? = null,
     val workStatusMenu: List<WorkStatusChoice> = emptyList(),
     /** Agents archived here, held back behind Undo for a few seconds. */
     val pendingArchive: PendingAgentArchive? = null,

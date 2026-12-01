@@ -90,6 +90,10 @@ struct DemoWorld {
     // Actions waiting to run after something, as the Mac holds them (run_after.rs).
     var runAfterWaits: [[String: Any]] = []
     var limitReminders: [[String: Any]] = []
+    // The Mac's to-dos (todos.rs), with the rev each change bumps.
+    var todos = DemoTodo.seed()
+    var todoRev = 0
+    var todoSeq = 0
     // Keep awake: the demo Mac starts kept awake while its agents work.
     var keepAwakeMode = "agents"
     var keepAwakeEndsAt: Date?

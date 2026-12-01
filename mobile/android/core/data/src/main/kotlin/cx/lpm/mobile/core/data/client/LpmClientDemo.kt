@@ -74,6 +74,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.WRITE_FILE_FEATURE)
                 add(LpmClient.TALK_FEATURE)
                 add(LpmClient.RUN_AFTER_FEATURE)
+                add(LpmClient.TODOS_FEATURE)
             }
         }
         injectInbound(Wire.json(ready))

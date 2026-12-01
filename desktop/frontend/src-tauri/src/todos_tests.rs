@@ -81,3 +81,65 @@ fn a_todo_from_an_older_file_reads_with_defaults() {
     let t: Todo = serde_json::from_str(r#"{"id":"a","text":"Do it","createdAt":1}"#).unwrap();
     assert_eq!((t.project.as_str(), t.status), ("", TodoStatus::Todo));
 }
+
+fn waiting(project: &str, id: &str, created: i64) -> Todo {
+    new_todo(id.into(), project, id, created).unwrap()
+}
+
+fn order(items: &[Todo]) -> Vec<String> {
+    waiting_in_order(items).into_iter().map(|t| t.id).collect()
+}
+
+#[test]
+fn a_list_saved_before_places_stays_newest_first() {
+    let items = vec![waiting("p", "old", 1), waiting("p", "new", 2)];
+    assert_eq!(order(&items), ["new", "old"]);
+}
+
+#[test]
+fn a_new_todo_lands_below_up_next_and_a_short_list_gains_it_at_the_end() {
+    let mut items = Vec::new();
+    for (i, id) in ["a", "b"].iter().enumerate() {
+        place_new(&mut items, waiting("p", id, i as i64));
+    }
+    assert_eq!(order(&items), ["a", "b"]);
+    for (i, id) in ["c", "d", "e"].iter().enumerate() {
+        place_new(&mut items, waiting("p", id, 10 + i as i64));
+    }
+    assert_eq!(order(&items), ["a", "b", "c", "e", "d"]);
+}
+
+#[test]
+fn a_new_todo_keeps_its_own_projects_up_next_too() {
+    let mut items = Vec::new();
+    for (i, (project, id)) in [("q", "q1"), ("q", "q2"), ("q", "q3"), ("p", "p1"), ("p", "p2"), ("p", "p3")].iter().enumerate() {
+        place_new(&mut items, waiting(project, id, i as i64));
+    }
+    let before = order(&items);
+    place_new(&mut items, waiting("p", "p4", 99));
+    assert_eq!(before, ["q1", "q2", "q3", "p3", "p2", "p1"]);
+    assert_eq!(order(&items), ["q1", "q2", "q3", "p3", "p2", "p1", "p4"]);
+}
+
+#[test]
+fn moving_puts_it_before_or_after_another_or_at_the_end() {
+    let mut items = vec![waiting("p", "a", 3), waiting("p", "b", 2), waiting("p", "c", 1)];
+    move_todo(&mut items, "c", Some("a"), None).unwrap();
+    assert_eq!(order(&items), ["c", "a", "b"]);
+    move_todo(&mut items, "c", None, Some("b")).unwrap();
+    assert_eq!(order(&items), ["a", "b", "c"]);
+    move_todo(&mut items, "a", None, None).unwrap();
+    assert_eq!(order(&items), ["b", "c", "a"]);
+    assert!(move_todo(&mut items, "gone", None, None).is_err());
+    assert!(move_todo(&mut items, "a", Some("gone"), None).is_err());
+}
+
+#[test]
+fn a_run_that_comes_back_keeps_its_place() {
+    let mut items = vec![waiting("p", "a", 3), waiting("p", "b", 2), waiting("p", "c", 1)];
+    move_todo(&mut items, "a", None, None).unwrap();
+    apply(&mut items[1], to(TodoStatus::Running), 5).unwrap();
+    assert_eq!(order(&items), ["c", "a"]);
+    apply(&mut items[1], to(TodoStatus::Todo), 6).unwrap();
+    assert_eq!(order(&items), ["b", "c", "a"]);
+}

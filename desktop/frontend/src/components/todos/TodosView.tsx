@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AudioLines, Search } from "lucide-react";
 import { selectTodo, useTodos } from "../../store/todos";
 import { ALL_TODOS, openCount, todoProjects, type Todo, type TodoScope } from "../../todos";
 import { GlobalPageHeader } from "../GlobalPageHeader";
 import { TodoAddRow } from "./TodoAddRow";
 import { TodoChips } from "./TodoChips";
+import { TodoEmpty } from "./TodoEmpty";
 import { TodoList } from "./TodoList";
 import { TodoPanel } from "./TodoPanel";
 import { useTodoProjects } from "./useTodoProjects";
@@ -24,6 +25,8 @@ export function TodosView() {
   const { options, label } = useTodoProjects();
   const [scope, setScope] = useState<TodoScope>(ALL_TODOS);
   const [query, setQuery] = useState("");
+  const [addFocus, setAddFocus] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const description = useMemo(() => summary(items), [items]);
   const projectOrder = useMemo(() => options.map((o) => o.name), [options]);
@@ -45,6 +48,7 @@ export function TodosView() {
           <label className="flex h-8 w-56 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2 text-[12px] focus-within:border-[var(--text-muted)]">
             <Search size={13} className="shrink-0 text-[var(--text-muted)]" />
             <input
+              ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search to-dos"
@@ -61,7 +65,8 @@ export function TodosView() {
             key={addFor}
             project={addFor}
             picker={picker}
-            placeholder="New to-do. The first line is its title. Press Return to save."
+            placeholder={"New to-do. The first line is its title, and @ picks the project.\nPress Return to save."}
+            focusRequest={addFocus}
           />
           <TodoList
             todos={shown}
@@ -69,8 +74,10 @@ export function TodosView() {
             showProjects={scope.kind === "all"}
             projectLabel={label}
             selectedId={selectedId}
-            onSelect={(todo) => selectTodo(todo.id === selectedId ? null : todo.id)}
-            empty={query ? "No to-do matches." : "Nothing to do here. Add one above."}
+            onOpen={(todo) => selectTodo(todo.id === selectedId ? null : todo.id)}
+            empty={query ? "No to-do matches." : <TodoEmpty project={scope.kind === "project" ? label(scope.name) : null} />}
+            onNew={() => setAddFocus((n) => n + 1)}
+            onSearch={() => searchRef.current?.focus()}
           />
           <p className="mt-auto flex items-center gap-2 px-2.5 pt-4 text-[12px] text-[var(--text-muted)]">
             <AudioLines size={13} aria-hidden />

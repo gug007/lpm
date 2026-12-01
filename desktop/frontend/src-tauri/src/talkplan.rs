@@ -12,7 +12,7 @@ mod reply;
 mod tests;
 
 use instruction::instruction;
-pub(crate) use reply::checked;
+pub(crate) use reply::{checked, place_of};
 #[cfg(test)]
 pub(crate) use reply::read_reply;
 

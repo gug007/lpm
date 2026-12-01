@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Grouped @-mention autocomplete, ordered like the desktop: working-tree changes,
-/// then other computers' places, the repository's open issues, files/dirs, git
+/// then other computers' places, the project's other agents, the repository's open issues, files/dirs, git
 /// branches (once a fragment is typed), then context sources — this terminal's
 /// output and per-service logs. Issues and context inject inline.
 struct ComposerMentionMenu: View {
@@ -9,12 +9,14 @@ struct ComposerMentionMenu: View {
     let project: String
     let changed: [MentionEntry]
     let computers: [MentionComputer]
+    let agents: [MentionAgent]
     let issues: [RepoIssue]
     let files: [MentionEntry]
     let branches: [GitBranch]
     let services: [ServiceInfo]
     let pickPath: (String) -> Void
     let pickPlace: (MentionPlace) -> Void
+    let pickAgent: (MentionAgent) -> Void
     let pickIssue: (RepoIssue) -> Void
     let pickBranch: (String) -> Void
     let includeTerminalOutput: Bool
@@ -38,6 +40,12 @@ struct ComposerMentionMenu: View {
                     ForEach(c.places) { p in
                         contextRow(icon: "desktopcomputer", title: p.label,
                                    subtitle: p.path, action: { pickPlace(p) })
+                    }
+                }
+                if !agents.isEmpty {
+                    MenuSectionHeading("Agents")
+                    ForEach(agents) { a in
+                        contextRow(icon: "sparkle", title: a.name, subtitle: a.agent, action: { pickAgent(a) })
                     }
                 }
                 if !issues.isEmpty {

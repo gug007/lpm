@@ -55,6 +55,7 @@ final class DemoServer {
         registerAgentHandlers()
         registerTalkHandlers()
         registerRunAfterHandlers()
+        registerTodoHandlers()
         registerFilesHandlers()
     }
 

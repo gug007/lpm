@@ -1,0 +1,118 @@
+package cx.lpm.mobile.core.data.todos
+
+import cx.lpm.mobile.core.data.client.LpmClient
+import cx.lpm.mobile.core.data.client.requestTodos
+import cx.lpm.mobile.core.data.client.todoAdd
+import cx.lpm.mobile.core.data.client.todoMove
+import cx.lpm.mobile.core.data.client.todoRemove
+import cx.lpm.mobile.core.data.client.todoRun
+import cx.lpm.mobile.core.data.client.todoUpdate
+import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.model.Haptic
+import cx.lpm.mobile.core.model.HapticCue
+import cx.lpm.mobile.core.model.Todo
+import cx.lpm.mobile.core.model.TodoListing
+import cx.lpm.mobile.core.model.TodoScope
+import cx.lpm.mobile.core.model.next
+import cx.lpm.mobile.core.protocol.TodoList
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+data class TodosState(
+    /** The Mac keeps to-dos: the More menu offers "To-dos". */
+    val available: Boolean = false,
+    val items: List<Todo> = emptyList(),
+    val loaded: Boolean = false,
+    /** Why the last change didn't go through, for an alert. */
+    val error: String? = null,
+    val feedback: HapticCue? = null,
+    /** The list's rev: only a newer one is taken, since a change's reply and its push carry the same one. */
+    val rev: Int = -1
+) {
+    val openCount: Int get() = TodoListing.openCount(items)
+}
+
+/**
+ * The Mac's to-dos (iOS `TodosStore`): one list for all its projects, kept in step
+ * as the desktop or any phone changes it. Every change is answered with the whole
+ * list.
+ */
+class TodosStore(private val session: MacSession) : SessionStore {
+    private val mutable = MutableStateFlow(TodosState())
+    val state: StateFlow<TodosState> = mutable.asStateFlow()
+
+    private val client: LpmClient? get() = session.client
+
+    override fun wire(client: LpmClient) {
+        client.onTodos = { if (client === session.client) apply(it) }
+    }
+
+    override fun reset() {
+        mutable.value = TodosState()
+    }
+
+    override fun onReady(client: LpmClient) {
+        val available = client.hostFeatures.contains(LpmClient.TODOS_FEATURE)
+        mutable.update {
+            if (available) it.copy(available = true) else TodosState()
+        }
+        if (available) client.requestTodos()
+    }
+
+    override fun onConnectionReset() {
+        mutable.update { it.copy(rev = -1) }
+    }
+
+    fun load() {
+        if (state.value.available) client?.requestTodos()
+    }
+
+    fun add(project: String, text: String) {
+        clearError()
+        client?.todoAdd(project, text)
+    }
+
+    fun setDone(todo: Todo, done: Boolean) {
+        clearError()
+        client?.todoUpdate(todo.id, if (done) "done" else "todo")
+    }
+
+    fun remove(todo: Todo) {
+        mutable.update { s -> s.copy(error = null, items = s.items.filter { it.id != todo.id }) }
+        client?.todoRemove(todo.id)
+    }
+
+    /** Puts a waiting one first among the ones [scope] lists. */
+    fun moveToTop(todo: Todo, scope: TodoScope) {
+        val first = TodoListing.waiting(state.value.items, scope).firstOrNull() ?: return
+        if (first.id == todo.id) return
+        clearError()
+        client?.todoMove(todo.id, before = first.id, after = null)
+    }
+
+    /** [place] is "here", "copy" or "worktree". */
+    fun run(todo: Todo, agent: String, place: String) {
+        mutable.update { it.copy(error = null, feedback = it.feedback.next(Haptic.Success)) }
+        client?.todoRun(todo.id, agent, place)
+    }
+
+    fun clearError() {
+        mutable.update { it.copy(error = null) }
+    }
+
+    private fun apply(list: TodoList) {
+        mutable.update { s ->
+            val fresh = list.rev > s.rev
+            s.copy(
+                rev = if (fresh) list.rev else s.rev,
+                items = if (fresh) list.items else s.items,
+                loaded = s.loaded || fresh,
+                error = list.error ?: s.error,
+                feedback = if (list.error != null) s.feedback.next(Haptic.Error) else s.feedback
+            )
+        }
+    }
+}

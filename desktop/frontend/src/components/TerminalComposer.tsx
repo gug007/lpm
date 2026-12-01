@@ -74,7 +74,7 @@ import { useAppStore } from "../store/app";
 import { ComposerTabStrip, type ComposerTabView } from "./ComposerTabStrip";
 import { SendToTerminalModal, type SendTargetMode } from "./SendToTerminalModal";
 import type { SendPrompt } from "./SendPromptPreview";
-import { openSentTarget, sentToastText, startPromptInNewTab } from "../sendToNewTab";
+import { openSentTarget, promptWithImagePaths, sentToastText, startPromptInNewTab } from "../sendToNewTab";
 import type { DuplicatePromptSeed } from "./BulkDuplicateDialog";
 import { ImagePreviewPopover } from "./ImagePreviewPopover";
 import { MemoryPreviewPopover } from "./MemoryPreviewPopover";
@@ -126,6 +126,7 @@ import {
 } from "./composerEditor";
 import { memoryPillAt, memoryPillRect } from "./composerMemoryPill";
 import { chipMentions, createMentionChip, mentionOf, projectMentionChips } from "./composerMentionChips";
+import type { AgentTab } from "../agentMentions";
 import { trimLogBody, type Captured, type ChipSpec } from "./composerChips";
 import {
   gitChip,
@@ -183,6 +184,8 @@ import { memoryInvocation, type TerminalMemoryRef } from "../terminalMemory";
 import { useComposerSendLater, type ComposerPrompt, type SendLaterPicker } from "../hooks/useComposerSendLater";
 import { limitAgentFor, type LimitAgent } from "../sendLater/limitReset";
 import { announceSavedDraft } from "../sendLater/actions";
+import { addTodo, openTodosView } from "../store/todos";
+import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { SendLaterPopover } from "./SendLaterPopover";
 import { SendLaterStrip } from "./SendLaterStrip";
 import { isImeComposing } from "../imeComposing";
@@ -211,9 +214,9 @@ interface TerminalComposerProps {
   // word the placeholder (see composerPlaceholder).
   agent?: string | null;
   agentStarted?: boolean;
-  // Every terminal tab in the project ({id,label}), so the "@" menu can offer
-  // any one's logs — not just this composer's own terminal.
-  terminals: { id: string; label: string }[];
+  // Every terminal tab in the project, so the "@" menu can offer any one's
+  // logs — not just this composer's own terminal — and the other agents.
+  terminals: AgentTab[];
   // The agent conversation running in the target terminal, when its transcript
   // is readable on this Mac. Lets the model button read the level the session
   // stands at from the transcript, which outlives what the pane shows.
@@ -402,6 +405,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   );
   // lpm skills are the user's own: a guest at a shared tab doesn't get them.
   const lpmProject = guest ? null : projectName;
+  const todoProjectLabel = useMemo(
+    () => displayNameForProjectName(projectName, useAppStore.getState().projects),
+    [projectName],
+  );
   const {
     filter: filterSlash,
     isCommand: isSlashCommand,
@@ -1368,11 +1375,14 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     onFocusTerminal();
   };
 
-  // Park the current prompt as a draft in message history without sending it,
-  // then clear the composer the same way a send does (auto-close the tab, or
-  // clear it in place) so the draft is filed away and the field is ready for the
-  // next prompt. The draft is reopened later from the history popover.
-  const saveCurrentDraft = async () => {
+  // File the current prompt away without sending it (`keep` stores it and says
+  // what to announce once it's filed), then clear the composer the same way a
+  // send does (auto-close the tab, or clear it in place) so the field is ready
+  // for the next prompt.
+  const parkPrompt = async (
+    keep: (text: string, images: Record<string, string>) => Promise<() => void>,
+    failed: (e: unknown) => string,
+  ) => {
     const editor = editorRef.current;
     if (!editor || rewriting()) return;
     const value = serializeEditor(editor);
@@ -1384,17 +1394,34 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const images = Object.fromEntries(imagePaths.current);
     sending.current.add(draftId);
     try {
-      // Store the draft first; only clear the field once it's safely persisted so
-      // a failed write never discards the prompt.
-      const id = await saveDraft({ text: value, projectName, terminalId: historyKey, terminalLabel: targetLabel, images });
+      // Only clear the field once the prompt is safely kept, so a failed write
+      // never discards it.
+      const announce = await keep(value, images);
       finishSend(draftId, editor);
-      announceSavedDraft({ id, projectName, historyKey, text: value, images });
-    } catch {
-      toast.error("Couldn't save draft");
+      announce();
+    } catch (e) {
+      toast.error(failed(e));
     } finally {
       sending.current.delete(draftId);
     }
   };
+
+  // A draft in message history, reopened later from the history popover.
+  const saveCurrentDraft = () =>
+    parkPrompt(async (value, images) => {
+      const id = await saveDraft({ text: value, projectName, terminalId: historyKey, terminalLabel: targetLabel, images });
+      return () => announceSavedDraft({ id, projectName, historyKey, text: value, images });
+    }, () => "Couldn't save draft");
+
+  // A to-do for this project, to hand an agent later.
+  const saveAsTodo = () =>
+    parkPrompt(async (value, images) => {
+      const todo = await addTodo(projectName, promptWithImagePaths(value, images));
+      return () =>
+        toast.success(`Saved to ${todoProjectLabel}'s to-dos`, {
+          action: { label: "Open", onClick: () => openTodosView(todo.id) },
+        });
+    }, (e) => `Couldn't save the to-do: ${e instanceof Error ? e.message : String(e)}`);
 
   // The prompt in the input as Send later schedules it: present chips only, so a
   // deleted image isn't carried along.
@@ -1901,7 +1928,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       return;
     }
     rememberAsChip(referenceChip(item));
-    if (item.kind === "computer") {
+    if (item.kind === "computer" || item.kind === "agent") {
       injectCaptured(editor, `${item.insert} `);
       return;
     }
@@ -2666,6 +2693,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             busy,
             onSend: () => void send(),
             onSaveDraft: () => void saveCurrentDraft(),
+            // A video or an image is asked of this tab's agent, not kept for later.
+            saveTodo: guest || answer.kind
+              ? undefined
+              : { run: () => void saveAsTodo(), hint: `For later, in ${todoProjectLabel}'s to-dos` },
             sendWhenDone: guest
               ? undefined
               : { run: () => void sendLater.sendWhenDone(), hint: sendLater.whenDoneHint },

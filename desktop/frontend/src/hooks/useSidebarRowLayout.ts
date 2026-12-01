@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { normalizeRowLayout, presetLines, type SidebarRowLayout } from "../sidebarRowLayout";
+import { normalizeRowLayout, ROW_DETAILS, type SidebarRowLayout } from "../sidebarRowLayout";
 import { useRowLayoutDialog } from "../store/rowLayoutDialog";
 import { useSettingsStore } from "../store/settings";
 
@@ -13,5 +13,5 @@ export function useSidebarRowLayout(): SidebarRowLayout {
 export function useRowFetchLayout(): SidebarRowLayout {
   const layout = useSidebarRowLayout();
   const building = useRowLayoutDialog((s) => s.open);
-  return useMemo(() => (building ? { ...layout, lines: presetLines("all") } : layout), [layout, building]);
+  return useMemo(() => (building ? { ...layout, lines: [{ left: [...ROW_DETAILS], right: [] }] } : layout), [layout, building]);
 }

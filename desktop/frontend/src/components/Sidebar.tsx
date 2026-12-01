@@ -137,6 +137,7 @@ import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { SpinnerIcon } from "./project-detail/icons";
 import { SidebarOriginMark } from "./SidebarOriginMark";
 import { SidebarRowSide } from "./SidebarRowSide";
+import { SidebarRowTodos } from "./SidebarRowTodos";
 import { SidebarRowExtraLines } from "./SidebarRowExtraLines";
 import { useSidebarRowLayout } from "../hooks/useSidebarRowLayout";
 import { useRowDataOf } from "../hooks/useRowDataOf";
@@ -1189,6 +1190,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         alert: alert && <SidebarAgentSummary agent={alert} />,
         status: secondLine,
         origin: <SidebarOriginMark root={project.root} />,
+        todos: rowData.todos?.length ? <SidebarRowTodos todos={rowData.todos} label={displayName} /> : undefined,
       },
     };
 

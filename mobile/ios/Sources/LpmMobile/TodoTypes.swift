@@ -1,0 +1,124 @@
+import Foundation
+
+/// A to-do on the Mac's list (`Todo` in PROTOCOL.md): work written down to hand
+/// an agent later, the desktop's To-dos page. Its text is the whole prompt and
+/// its first line the title; `project` is "" while it waits in the Inbox.
+struct TodoItem: Identifiable, Equatable {
+    enum Status: String {
+        case todo, running, review, done
+    }
+
+    let id: String
+    let project: String
+    let text: String
+    let status: Status
+    let agent: String
+    let tab: String
+    let createdAt: Double
+    let updatedAt: Double
+    let runAt: Double
+    let doneAt: Double
+    let rank: Int
+
+    init?(_ o: [String: Any]) {
+        guard let id = o["id"] as? String, !id.isEmpty else { return nil }
+        self.id = id
+        project = o["project"] as? String ?? ""
+        text = o["text"] as? String ?? ""
+        status = Status(rawValue: o["status"] as? String ?? "") ?? .todo
+        agent = o["agent"] as? String ?? ""
+        tab = o["tab"] as? String ?? ""
+        createdAt = (o["createdAt"] as? NSNumber)?.doubleValue ?? 0
+        updatedAt = (o["updatedAt"] as? NSNumber)?.doubleValue ?? 0
+        runAt = (o["runAt"] as? NSNumber)?.doubleValue ?? 0
+        doneAt = (o["doneAt"] as? NSNumber)?.doubleValue ?? 0
+        rank = (o["rank"] as? NSNumber)?.intValue ?? 0
+    }
+
+    var title: String {
+        text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).first
+            .map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+    }
+
+    /// The prompt under the title.
+    var detail: String {
+        let lines = text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+        return lines.count > 1 ? String(lines[1]).trimmingCharacters(in: .whitespacesAndNewlines) : ""
+    }
+
+    /// The tab its agent runs in: the project it opened in (a copy's, for a run
+    /// in a duplicate) and the tab's id.
+    var tabRef: (project: String, tab: String)? {
+        guard let at = tab.lastIndex(of: "|"), at != tab.startIndex else { return nil }
+        let tabId = String(tab[tab.index(after: at)...])
+        return tabId.isEmpty ? nil : (String(tab[..<at]), tabId)
+    }
+}
+
+/// Which to-dos the screen lists: every project's, the Inbox's, or one project's.
+enum TodoScope: Hashable {
+    case all, inbox
+    case project(String)
+
+    func holds(_ todo: TodoItem) -> Bool {
+        switch self {
+        case .all: true
+        case .inbox: todo.project.isEmpty
+        case .project(let name): todo.project == name
+        }
+    }
+}
+
+struct TodoSection: Identifiable {
+    let id: String
+    let label: String
+    let items: [TodoItem]
+}
+
+/// The desktop's rules for listing them (todos.ts): what needs review, what's
+/// running, then the waiting ones by place, the first few as Up next.
+enum TodoListing {
+    static let upNext = 3
+    static let inbox = "Inbox"
+    private static let week: Double = 7 * 24 * 60 * 60 * 1000
+
+    static func byPlace(_ a: TodoItem, _ b: TodoItem) -> Bool {
+        a.rank != b.rank ? a.rank < b.rank : a.createdAt > b.createdAt
+    }
+
+    static func waiting(_ todos: [TodoItem], _ scope: TodoScope) -> [TodoItem] {
+        todos.filter { $0.status == .todo && scope.holds($0) }.sorted(by: byPlace)
+    }
+
+    static func sections(_ todos: [TodoItem], _ scope: TodoScope) -> [TodoSection] {
+        let shown = todos.filter(scope.holds)
+        let of = { (status: TodoItem.Status) in
+            shown.filter { $0.status == status }.sorted { $0.updatedAt > $1.updatedAt }
+        }
+        let waiting = waiting(todos, scope)
+        return [
+            TodoSection(id: "review", label: "Needs your review", items: of(.review)),
+            TodoSection(id: "running", label: "Running", items: of(.running)),
+            TodoSection(id: "next", label: "Up next", items: Array(waiting.prefix(upNext))),
+            TodoSection(id: "later", label: "Later", items: Array(waiting.dropFirst(upNext))),
+        ].filter { !$0.items.isEmpty }
+    }
+
+    /// Done in the last week, most recent first.
+    static func recentlyDone(_ todos: [TodoItem], _ scope: TodoScope, now: Date = Date()) -> [TodoItem] {
+        let nowMs = now.timeIntervalSince1970 * 1000
+        return todos.filter { $0.status == .done && scope.holds($0) && nowMs - $0.doneAt < week }
+            .sorted { $0.doneAt > $1.doneAt }
+    }
+
+    static func openCount(_ todos: [TodoItem], _ scope: TodoScope = .all) -> Int {
+        todos.filter { $0.status != .done && scope.holds($0) }.count
+    }
+
+    /// The projects with open to-dos, in `order`, then any it doesn't list.
+    static func projects(_ todos: [TodoItem], order: [String]) -> [String] {
+        let named = Set(todos.filter { $0.status != .done && !$0.project.isEmpty }.map(\.project))
+        let known = order.filter(named.contains)
+        return known + named.subtracting(known).sorted()
+    }
+}

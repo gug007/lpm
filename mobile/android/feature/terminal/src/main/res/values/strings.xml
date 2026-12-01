@@ -138,6 +138,7 @@
 
     <!-- Autocomplete -->
     <string name="mention_changes">CHANGES</string>
+    <string name="mention_agents">AGENTS</string>
     <string name="mention_issues">ISSUES</string>
     <string name="mention_files">FILES</string>
     <string name="mention_branches">BRANCHES</string>

@@ -161,6 +161,7 @@ private fun ProjectsHeader(
             trailing = {
                 ProjectsMoreButton(
                     automationsUnread = state.automationsUnread,
+                    todosOpen = state.todosOpen,
                     actions = menuActions
                 )
             }

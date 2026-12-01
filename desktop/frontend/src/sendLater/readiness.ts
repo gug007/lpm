@@ -67,6 +67,36 @@ export function readiness(input: ReadinessInput): Readiness {
   return { ready: true };
 }
 
+// A tab `lpm when-done` was pointed at gets this long to start the turn the
+// prompt waits for; one that hasn't by then isn't going to.
+export const AFTER_START_MS = 60_000;
+
+export interface AfterInput {
+  now: number;
+  createdAt: number;
+  // The tab is open in this window.
+  open: boolean;
+  agent: PaneAgentStatus | null;
+  // Its agent was seen working or asking since the prompt was queued.
+  sawBusy: boolean;
+}
+
+export type AfterReadiness = { ready: true } | { ready: false; hold: SendLaterHold; retryAt: number | null };
+
+// Whether the other tab a prompt waits on is through with its turn. A question
+// it asks isn't the end of its turn, and a turn that ended on a problem holds
+// the prompt, as a problem in its own tab does.
+export function afterReadiness(input: AfterInput): AfterReadiness {
+  if (!input.open) return { ready: false, hold: "gone", retryAt: null };
+  const state = input.agent?.state;
+  if (state === "working" || state === "needs-you") return { ready: false, hold: "after", retryAt: null };
+  const ended = input.agent?.until ?? input.agent?.since ?? 0;
+  if (state === "error" && ended > input.createdAt) return { ready: false, hold: "problem", retryAt: null };
+  if (input.sawBusy || ended > input.createdAt) return { ready: true };
+  const startBy = input.createdAt + AFTER_START_MS;
+  return input.now >= startBy ? { ready: true } : { ready: false, hold: "after", retryAt: startBy };
+}
+
 // A problem from before the prompt was queued doesn't count: the turn it waits
 // for is one still to come.
 export function stoppedOnProblem(item: Pick<ScheduledPrompt, "kind" | "createdAt">, agent: PaneAgentStatus | null): boolean {

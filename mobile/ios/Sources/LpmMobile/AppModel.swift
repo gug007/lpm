@@ -439,6 +439,8 @@ final class AppModel {
     var actionPopups = ActionPopupStore()
     // Actions waiting to run after something else (`model.runAfter`), same split.
     var runAfter = RunAfterStore()
+    // The Mac's to-dos (`model.todos`).
+    var todos = TodosStore()
     // The other machines saved here, while the list shows them all.
     let machineFeeds = PairedMachineFeeds()
 
@@ -535,6 +537,7 @@ final class AppModel {
         conversations.model = self
         actionPopups.model = self
         runAfter.model = self
+        todos.model = self
         pushRegistrar.onIdentity = { [weak self] localId, serverId, serverName, platform in
             self?.learnIdentity(of: localId, serverId: serverId, serverName: serverName,
                                 platform: platform)
@@ -1516,6 +1519,8 @@ final class AppModel {
         actionPopups.model = self
         runAfter = RunAfterStore()
         runAfter.model = self
+        todos = TodosStore()
+        todos.model = self
         fileFetches.cancelAll()
         answerRequests.failAll()
         pendingAgentPrompt = [:]
@@ -2562,6 +2567,7 @@ final class AppModel {
         headsUp.handleConnectionReset()
         conversations.handleConnectionReset()
         runAfter.handleConnectionReset()
+        todos.handleConnectionReset()
         answerRequests.failAll()
         historyPending = []
         historyLoadingMore = false
@@ -2785,6 +2791,7 @@ final class AppModel {
         wireGitConflicts(c)
         wireActionPopups(c)
         wireRunAfter(c)
+        wireTodos(c)
     }
 
     private func wireConnection(_ c: LpmClient) {
@@ -2840,6 +2847,7 @@ final class AppModel {
                 self.generate.noteReady(features: c.hostFeatures)
                 self.talk.noteReady(features: c.hostFeatures)
                 self.runAfter.noteReady(features: c.hostFeatures)
+                self.todos.noteReady(features: c.hostFeatures)
                 // Demo Mode has no APNs identity and no relay — skip push registration.
                 if !self.demoMode && !self.isVisit {
                     self.requestPushRegistration()

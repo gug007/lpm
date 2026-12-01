@@ -10,6 +10,7 @@ import { findParentProject, projectDisplayName } from "../components/ProjectName
 import { isPeerRoot } from "../peer/markers";
 import { useComputerMentions } from "./useComputerMentions";
 import { runsHere } from "../computerMentions";
+import { agentMentionItems, type AgentTab } from "../agentMentions";
 
 const RECENT_COMMITS = 20;
 
@@ -63,7 +64,7 @@ export function projectMentionItems(projects: ProjectInfo[]): MentionItem[] {
 export function useMentions(
   cwd: string,
   projectName: string,
-  terminals: { id: string; label: string }[],
+  terminals: AgentTab[],
   ownTerminalId: string,
   active: boolean,
   // Caller-supplied rows for a bare "@" — the composer passes its Memory group
@@ -290,6 +291,13 @@ export function useMentions(
     [terminals, ownTerminalId],
   );
 
+  // The project's other agents, named for this tab's agent to wait on or ask
+  // about. An SSH project's agents run where lpm's commands don't reach.
+  const agentItems = useMemo<MentionItem[]>(
+    () => (project?.isRemote ? [] : agentMentionItems(terminals, ownTerminalId)),
+    [project?.isRemote, terminals, ownTerminalId],
+  );
+
   // The branch's pull request as the terminal footer last found it, so the menu
   // adds no `gh` call of its own.
   const pr = useBranchPr((s) => (active && project ? s.entries[project.root]?.pr : null)) ?? null;
@@ -334,10 +342,11 @@ export function useMentions(
         ...computers.groups,
         mentionGroup("service-log", "Services", "service", serviceItems),
         mentionGroup("terminal-log", "Terminals", "terminal", terminalItems),
+        mentionGroup("agent", "Agents", "agent", agentItems),
         mentionGroup("issue", "Issues", "open issue", issues),
         mentionGroup("commit", "Commits", "commit", commits),
       ].filter((g): g is MentionItem => g !== null),
-    [projectItems, computers.groups, terminalItems, serviceItems, issues, commits],
+    [projectItems, computers.groups, terminalItems, agentItems, serviceItems, issues, commits],
   );
   const barePool = useMemo(
     () => [...gitRows, ...changed, ...extraItems, ...groupRows, ...plainFiles],
@@ -351,6 +360,7 @@ export function useMentions(
       ...projectItems,
       ...computers.places,
       ...terminalItems,
+      ...agentItems,
       ...serviceItems,
       ...plainFiles,
       ...issues,
@@ -364,6 +374,7 @@ export function useMentions(
       projectItems,
       computers.places,
       terminalItems,
+      agentItems,
       serviceItems,
       plainFiles,
       issues,

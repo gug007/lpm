@@ -33,6 +33,7 @@ import cx.lpm.mobile.core.data.session.SessionState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.tips.TipsStore
 import cx.lpm.mobile.core.data.tips.firstOpen
+import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AppTip
@@ -71,6 +72,7 @@ class ProjectsViewModel @Inject constructor(
     private val machines: MachineImporter = session.store()
     private val git: GitStore = session.store()
     private val dialogs: AgentDialogStore = session.store()
+    private val todos: TodosStore = session.store()
     private val expanded = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     private val removing = MutableStateFlow<String?>(null)
 
@@ -82,14 +84,27 @@ class ProjectsViewModel @Inject constructor(
     private val listed: Flow<Pair<ProjectsState, AgentDialogState>> =
         combine(projects.state, dialogs.state, ::Pair)
 
+    // Only the count the More menu shows, so editing a to-do doesn't rebuild the list.
+    private val todosOpen: Flow<Int?> =
+        todos.state.map { it.openCount.takeIf { _ -> it.available } }.distinctUntilChanged()
+
     private val extras: Flow<ListExtras> = combine(
         terminals.state,
         automations.state,
         expanded,
         feeds.shownIds,
-        tips.closed
-    ) { t, jobs, open, shown, closed ->
-        ListExtras(t.terminalTitles, jobs, open, shown, closed)
+        combine(tips.closed, todos.state, ::Pair)
+    ) { t, jobs, open, shown, (closed, todo) ->
+        ListExtras(
+            t.terminalTitles,
+            jobs,
+            open,
+            shown,
+            closed,
+            todo.openCount.takeIf {
+                todo.available
+            }
+        )
     }
 
     val uiState: StateFlow<ProjectsUiState> = combine(
@@ -123,7 +138,8 @@ class ProjectsViewModel @Inject constructor(
         val jobs: AutomationsState,
         val open: Map<String, Boolean>,
         val shownMachines: Set<String>,
-        val closedTips: Set<String>
+        val closedTips: Set<String>,
+        val todosOpen: Int?
     )
 
     private fun buildState(
@@ -185,6 +201,7 @@ class ProjectsViewModel @Inject constructor(
             duplicateDefaults = p.duplicateDefaults,
             duplicateProgress = p.duplicateProgress,
             automationsUnread = jobs.unread,
+            todosOpen = extras.todosOpen,
             workStatusMenu = p.workStatusMenu,
             pendingArchive = p.pendingAgentArchive,
             dialogFeedback = asks.feedback

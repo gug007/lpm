@@ -50,12 +50,12 @@ class WireCoverageTest {
         "answerGenerate", "power", "lockScreen", "sleepNow", "sleepWhenIdle", "launchLpm",
         "conversationWatch", "conversationUnwatch", "conversationPage", "conversationDetail",
         "answers", "talkPlan", "talkRun", "runAfterList", "runAfterOptions", "runAfterArm",
-        "runAfterCancel"
+        "runAfterCancel", "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun"
     )
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(208, iosBuilders.toSet().size)
+        assertEquals(214, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

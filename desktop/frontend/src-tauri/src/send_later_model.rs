@@ -47,6 +47,20 @@ pub struct ScheduledPrompt {
     /// Sent again this long after each time it goes out; 0 sends it once.
     #[serde(default)]
     pub repeat_ms: i64,
+    /// For a "done" prompt: another tab whose agent must finish its turn first
+    /// (`lpm when-done`), besides this tab's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<AfterTab>,
+}
+
+/// The tab a prompt waits on, by its persisted key: its pty id changes on every launch.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AfterTab {
+    pub project_name: String,
+    pub history_key: String,
+    #[serde(default)]
+    pub label: String,
 }
 
 impl ScheduledPrompt {
@@ -75,6 +89,8 @@ pub struct NewPrompt {
     pub kind: String,
     #[serde(default)]
     pub repeat_ms: i64,
+    #[serde(default)]
+    pub after: Option<AfterTab>,
 }
 
 /// The list as windows see it. `rev` orders snapshots, so one that arrives late
@@ -213,6 +229,7 @@ mod tests {
             kind: "time".into(),
             force: false,
             repeat_ms: 0,
+            after: None,
         }
     }
 
@@ -221,6 +238,24 @@ mod tests {
             repeat_ms: 30 * MIN,
             ..prompt(id, due_at, state)
         }
+    }
+
+    #[test]
+    fn a_prompt_saved_before_when_done_waits_on_no_other_tab() {
+        let saved = r#"{"id":"a","projectName":"lpm","historyKey":"k","text":"go","dueAt":1,"createdAt":1,"state":"due","kind":"done"}"#;
+        let item: ScheduledPrompt = serde_json::from_str(saved).unwrap();
+        assert_eq!(item.after, None);
+        assert!(!serde_json::to_string(&item).unwrap().contains("after"));
+        let waiting = ScheduledPrompt {
+            after: Some(AfterTab {
+                project_name: "lpm".into(),
+                history_key: "k2".into(),
+                label: "builder".into(),
+            }),
+            ..item
+        };
+        let json = serde_json::to_value(&waiting).unwrap();
+        assert_eq!(json["after"]["historyKey"], "k2");
     }
 
     #[test]

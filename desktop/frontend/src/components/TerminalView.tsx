@@ -82,6 +82,7 @@ import { useHostFollows } from "../peer/useHostFollows";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { useCommandsOpen } from "../store/commandsOpen";
 import { useToolkitOpen } from "../store/toolkitOpen";
+import { useTodosOpen } from "../store/todosOpen";
 import { blockingDialogOpen } from "./ui/blockingDialog";
 import { isPendingClose } from "../pendingClose";
 import { takeMoving } from "../movingTabs";
@@ -274,6 +275,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     openAutomationsTab,
     openCommandsTab,
     openToolkitTab,
+    openTodosTab,
     openBrowserTab,
     openAppTab,
     closeTerminal,
@@ -561,6 +563,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         label: t.label,
         emoji: t.emoji,
         historyKey: t.historyKey,
+        agent: t.cli,
       })),
     );
   }, [projectName, allTerminals]);
@@ -717,6 +720,14 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     useToolkitOpen.getState().clearOpen();
     void openToolkitTab();
   }, [toolkitRequest, visible, openToolkitTab]);
+
+  // A project's to-do count in the sidebar, clicked.
+  const todosRequest = useTodosOpen((s) => (s.open?.project === projectName ? s.open.seq : null));
+  useEffect(() => {
+    if (todosRequest === null || !visible) return;
+    useTodosOpen.getState().clearOpen();
+    void openTodosTab();
+  }, [todosRequest, visible, openTodosTab]);
 
   // The layout restore is async, so a request that lands on a freshly mounted
   // view waits for a tree to search before it resolves (or is dropped).

@@ -1,0 +1,244 @@
+package cx.lpm.mobile.core.demo
+
+/*
+ * Demo To-dos (iOS `DemoTodos`): the demo Mac keeps its list for the visit with
+ * todos_model.rs's rules, and answers every change with all of it.
+ */
+
+/** A to-do on the demo Mac's list, with todos_model.rs's fields. */
+internal data class DemoTodo(
+    val id: String,
+    var project: String,
+    var text: String,
+    var status: String = "todo",
+    var agent: String = "",
+    val createdAt: Long,
+    var updatedAt: Long,
+    var runAt: Long = 0,
+    var doneAt: Long = 0,
+    var rank: Int = 0
+) {
+    val wire: Dict
+        get() = mapOf(
+            "id" to id,
+            "project" to project,
+            "text" to text,
+            "status" to status,
+            "agent" to agent,
+            "tab" to "",
+            "createdAt" to createdAt,
+            "updatedAt" to updatedAt,
+            "runAt" to runAt,
+            "doneAt" to doneAt,
+            "rank" to rank
+        )
+
+    companion object {
+        fun seed(now: Long): MutableList<DemoTodo> {
+            val hour = 3_600_000L
+            val day = 24 * hour
+            fun todo(id: String, project: String, text: String, ago: Long, rank: Int) = DemoTodo(
+                id = id,
+                project = project,
+                text = text,
+                createdAt = now - ago,
+                updatedAt =
+                    now - ago,
+                rank = rank
+            )
+            val review = todo(
+                "todo-1",
+                "storefront",
+                "Add CSV export to orders\nAn Export button on Orders: one row per line item, respecting the date filter.",
+                ago = 2 * day,
+                rank = 0
+            ).apply {
+                status = "review"
+                agent = "codex"
+                runAt = now - 2 * hour
+                updatedAt = now - hour
+            }
+            val done = todo(
+                "todo-7",
+                "blog",
+                "Add a dark-mode screenshot to Getting started",
+                ago =
+                    6 * day,
+                rank = 0
+            )
+                .apply {
+                    status = "done"
+                    doneAt = now - day
+                }
+            return mutableListOf(
+                review,
+                todo(
+                    "todo-2",
+                    "storefront",
+                    "Add retries to the Stripe webhook\nCalls fail when the database is busy. Retry 3 times with backoff, and add a test.",
+                    ago = 3 * hour,
+                    rank = 0
+                ),
+                todo(
+                    "todo-3",
+                    "api-gateway",
+                    "Rate-limit /login by IP and email\nTen tries per 15 minutes, then answer 429 with Retry-After.",
+                    ago = day,
+                    rank = 1
+                ),
+                todo(
+                    "todo-4",
+                    "",
+                    "Try Postgres 18 async I/O on staging\nMeasure query latency before and after.",
+                    ago = 2 * hour,
+                    rank = 2
+                ),
+                todo(
+                    "todo-5",
+                    "storefront",
+                    "Move receipt emails to the queue",
+                    ago = 5 * day,
+                    rank = 3
+                ),
+                todo(
+                    "todo-6",
+                    "mobile-app",
+                    "Add pull to refresh on the orders list",
+                    ago = 3 * day,
+                    rank = 4
+                ),
+                done
+            )
+        }
+    }
+}
+
+private const val UP_NEXT = 3
+private const val GONE = "That to-do is gone."
+
+internal fun DemoServer.registerTodoHandlers() {
+    register("todos") { pushTodos(null) }
+    register("todoAdd") { o ->
+        val text = o.string("text").orEmpty().trim()
+        if (text.isEmpty()) return@register pushTodos("Write what you want done first.")
+        val now = nowMillis()
+        world.todoSeq += 1
+        placeNew(
+            DemoTodo(
+                id = "todo-new-${world.todoSeq}",
+                project = o.string("project").orEmpty().trim(),
+                text = text,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        pushTodos(null)
+    }
+    register("todoUpdate") { o ->
+        val todo =
+            world.todos.firstOrNull { it.id == o.string("id") } ?: return@register pushTodos(GONE)
+        val now = nowMillis()
+        o.string("text")?.let { text ->
+            val clean = text.trim()
+            if (clean.isEmpty()) return@register pushTodos("Write what you want done first.")
+            todo.text = clean
+        }
+        o.string("project")?.let { todo.project = it.trim() }
+        o.string("status")?.let { status ->
+            if (status != "todo" && status != "done") {
+                return@register pushTodos("A to-do can only be ticked or put back from the phone.")
+            }
+            todo.status = status
+            todo.doneAt = if (status == "done") now else 0
+        }
+        todo.updatedAt = now
+        pushTodos(null)
+    }
+    register("todoMove") { o ->
+        val id = o.string("id").orEmpty()
+        if (world.todos.none { it.id == id }) return@register pushTodos(GONE)
+        val ids = orderedTodoIds().filter { it != id }.toMutableList()
+        val before = o.string("before")
+        val after = o.string("after")
+        val at = when {
+            before != null -> ids.indexOf(before).takeIf { it >= 0 }
+                ?: return@register pushTodos(GONE)
+
+            after != null -> (
+                ids.indexOf(after).takeIf { it >= 0 }
+                    ?: return@register pushTodos(GONE)
+                ) +
+                1
+
+            else -> ids.size
+        }
+        ids.add(at, id)
+        setTodoOrder(ids)
+        pushTodos(null)
+    }
+    register("todoRemove") { o ->
+        val removed = world.todos.removeAll { it.id == o.string("id") }
+        pushTodos(if (removed) null else GONE)
+    }
+    register("todoRun") { o ->
+        val todo =
+            world.todos.firstOrNull { it.id == o.string("id") } ?: return@register pushTodos(GONE)
+        if (todo.status != "todo") return@register pushTodos("That to-do has already been run.")
+        if (todo.project.isEmpty()) {
+            return@register pushTodos(
+                "Pick a project for this to-do before running it."
+            )
+        }
+        val now = nowMillis()
+        todo.status = "running"
+        todo.agent = o.string("agent") ?: "claude"
+        todo.runAt = now
+        todo.updatedAt = now
+        pushTodos(null)
+        val id = todo.id
+        after(4.0) {
+            val running =
+                world.todos.firstOrNull { it.id == id && it.status == "running" } ?: return@after
+            running.status = "review"
+            running.updatedAt = nowMillis()
+            pushTodos(null)
+        }
+    }
+}
+
+private fun DemoServer.pushTodos(error: String?) {
+    if (error == null) world.todoRev += 1
+    val frame = mutableMapOf<String, Any?>(
+        "t" to "todos",
+        "rev" to world.todoRev,
+        "items" to world.todos.map { it.wire },
+        "ok" to (error == null)
+    )
+    if (error != null) frame["error"] = error
+    pushAfter(0.2, frame)
+}
+
+private fun DemoServer.orderedTodoIds(): List<String> = world.todos.sortedWith(
+    compareBy<DemoTodo> {
+        it.rank
+    }.thenByDescending { it.createdAt }
+).map { it.id }
+
+private fun DemoServer.setTodoOrder(ids: List<String>) {
+    ids.forEachIndexed { rank, id -> world.todos.firstOrNull { it.id == id }?.rank = rank }
+}
+
+// todos_model.rs's place_new: below the first few waiting overall and below its own
+// project's first few, or at the end of a short list.
+private fun DemoServer.placeNew(added: DemoTodo) {
+    val ids = orderedTodoIds().toMutableList()
+    val waiting = ids.mapIndexedNotNull { i, id ->
+        world.todos.firstOrNull { it.id == id && it.status == "todo" }?.let { i to it.project }
+    }
+    val own = waiting.filter { it.second == added.project }
+    val belowAll = if (waiting.size >= UP_NEXT) waiting[UP_NEXT - 1].first + 1 else ids.size
+    val belowOwn = if (own.size >= UP_NEXT) own[UP_NEXT - 1].first + 1 else 0
+    ids.add(maxOf(belowAll, belowOwn), added.id)
+    world.todos.add(added)
+    setTodoOrder(ids)
+}

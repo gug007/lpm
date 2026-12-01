@@ -9,6 +9,11 @@ pub const TEXT_MAX: usize = 20_000;
 /// How long a done to-do stays listed under Done.
 pub const DONE_KEEP_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
+/// How many to-dos at the top of To do are up next.
+pub const UP_NEXT: usize = 3;
+
+pub const GONE: &str = "That to-do is gone.";
+
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum TodoStatus {
@@ -45,6 +50,10 @@ pub struct Todo {
     pub run_at: i64,
     #[serde(default)]
     pub done_at: i64,
+    /// Its place in To do, lowest first. A list saved before to-dos had places
+    /// has every rank 0, which keeps it newest first.
+    #[serde(default)]
+    pub rank: i64,
 }
 
 /// What an edit changes; anything left out stays as it was.
@@ -89,6 +98,7 @@ pub fn new_todo(id: String, project: &str, text: &str, now: i64) -> Result<Todo,
         updated_at: now,
         run_at: 0,
         done_at: 0,
+        rank: 0,
     })
 }
 
@@ -123,6 +133,71 @@ pub fn apply(todo: &mut Todo, change: TodoChange, now: i64) -> Result<(), String
     }
     todo.updated_at = now;
     Ok(())
+}
+
+/// Every to-do's id in the order To do lists them.
+fn ordered_ids(items: &[Todo]) -> Vec<String> {
+    let mut sorted: Vec<&Todo> = items.iter().collect();
+    sorted.sort_by(|a, b| a.rank.cmp(&b.rank).then(b.created_at.cmp(&a.created_at)));
+    sorted.into_iter().map(|t| t.id.clone()).collect()
+}
+
+fn set_order(items: &mut [Todo], ids: &[String]) {
+    for (rank, id) in ids.iter().enumerate() {
+        if let Some(t) = items.iter_mut().find(|t| &t.id == id) {
+            t.rank = rank as i64;
+        }
+    }
+}
+
+/// Adds a to-do just below Up next, so writing one down never pushes out what
+/// was planned: after the first `UP_NEXT` waiting overall and after its own
+/// project's first `UP_NEXT`. Lists shorter than that gain it at the end.
+pub fn place_new(items: &mut Vec<Todo>, todo: Todo) -> Todo {
+    let mut ids = ordered_ids(items);
+    let waiting: Vec<(usize, &Todo)> = ids
+        .iter()
+        .enumerate()
+        .filter_map(|(i, id)| items.iter().find(|t| &t.id == id).map(|t| (i, t)))
+        .filter(|(_, t)| t.status == TodoStatus::Todo)
+        .collect();
+    let below_all = waiting.get(UP_NEXT - 1).map_or(ids.len(), |(i, _)| i + 1);
+    let own: Vec<usize> = waiting.iter().filter(|(_, t)| t.project == todo.project).map(|(i, _)| *i).collect();
+    let below_own = own.get(UP_NEXT - 1).map_or(0, |i| i + 1);
+    let id = todo.id.clone();
+    ids.insert(below_all.max(below_own), id.clone());
+    items.push(todo);
+    set_order(items, &ids);
+    items.iter().find(|t| t.id == id).cloned().expect("just added")
+}
+
+/// Moves a to-do to just before `before`, else just after `after`, else to
+/// the end.
+pub fn move_todo(items: &mut [Todo], id: &str, before: Option<&str>, after: Option<&str>) -> Result<(), String> {
+    if !items.iter().any(|t| t.id == id) {
+        return Err(GONE.into());
+    }
+    let mut ids = ordered_ids(items);
+    ids.retain(|x| x != id);
+    let find = |anchor: &str| ids.iter().position(|x| x == anchor).ok_or_else(|| GONE.to_string());
+    let at = match (before, after) {
+        (Some(b), _) => find(b)?,
+        (None, Some(a)) => find(a)? + 1,
+        (None, None) => ids.len(),
+    };
+    ids.insert(at, id.to_string());
+    set_order(items, &ids);
+    Ok(())
+}
+
+/// The to-dos waiting to be done, in To do's order.
+pub fn waiting_in_order(items: &[Todo]) -> Vec<Todo> {
+    ordered_ids(items)
+        .iter()
+        .filter_map(|id| items.iter().find(|t| &t.id == id))
+        .filter(|t| t.status == TodoStatus::Todo)
+        .cloned()
+        .collect()
 }
 
 /// Drops to-dos done longer ago than `DONE_KEEP_MS`. True when any went.

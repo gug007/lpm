@@ -7,7 +7,7 @@
 use crate::config;
 use crate::send_later_model::{
     check_due_at, check_repeat, first_state, next_wait, settle, settle_after_launch,
-    NewPrompt, PromptState, ScheduledPrompt, Snapshot,
+    NewPrompt, PromptState, ScheduledPrompt, Snapshot, KIND_DONE,
 };
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -256,6 +256,7 @@ pub fn send_later_add(
         return Err(NOT_SENDER.into());
     }
     let id = uuid::Uuid::new_v4().to_string();
+    let after = prompt.after.filter(|_| prompt.kind == KIND_DONE);
     let item = ScheduledPrompt {
         images: keep_images(&id, &prompt.images),
         id,
@@ -274,6 +275,7 @@ pub fn send_later_add(
         },
         force: false,
         repeat_ms: prompt.repeat_ms,
+        after,
     };
     store.mutate(&app, |items| {
         items.push(item.clone());
@@ -303,6 +305,9 @@ pub fn send_later_reschedule(
         item.due_at = due_at;
         item.state = PromptState::Scheduled;
         item.force = false;
+        if kind != KIND_DONE {
+            item.after = None;
+        }
         item.kind = kind;
         item.repeat_ms = repeat_ms;
         Ok(())

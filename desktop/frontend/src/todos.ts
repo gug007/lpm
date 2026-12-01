@@ -17,6 +17,8 @@ export interface Todo {
   updatedAt: number;
   runAt: number;
   doneAt: number;
+  // Its place in To do, lowest first (todos_model.rs).
+  rank: number;
 }
 
 export type TodoScope = { kind: "all" } | { kind: "inbox" } | { kind: "project"; name: string };
@@ -47,30 +49,49 @@ function inScope(todo: Todo, scope: TodoScope): boolean {
   return todo.project === scope.name;
 }
 
-interface TodoSection {
-  status: Exclude<TodoStatus, "done">;
+// How many to-dos at the top of To do are up next (todos_model.rs).
+export const UP_NEXT = 3;
+
+export type TodoSectionKey = "review" | "running" | "next" | "later";
+
+export interface TodoSection {
+  key: TodoSectionKey;
   label: string;
   items: Todo[];
 }
 
-const SECTIONS: { status: TodoSection["status"]; label: string }[] = [
-  { status: "review", label: "Needs your review" },
-  { status: "running", label: "Running" },
-  { status: "todo", label: "To do" },
-];
-
-const newestFirst = (a: Todo, b: Todo) => b.createdAt - a.createdAt;
+// To do's order: by place, newest first among a list saved before places.
+export const byPlace = (a: Todo, b: Todo) => a.rank - b.rank || b.createdAt - a.createdAt;
 const latestChange = (a: Todo, b: Todo) => b.updatedAt - a.updatedAt;
 
-// What needs you first, then what's running, then what's left; empty
-// sections left out.
+// The to-dos waiting to be done in `scope`, in the order they're to be done.
+export function waitingTodos(todos: Todo[], scope: TodoScope): Todo[] {
+  return todos.filter((t) => t.status === "todo" && inScope(t, scope)).sort(byPlace);
+}
+
+// What needs you first, then what's running, then the next few to do and the
+// rest for later; empty sections left out.
 export function todoSections(todos: Todo[], scope: TodoScope): TodoSection[] {
   const shown = todos.filter((t) => inScope(t, scope));
-  return SECTIONS.map(({ status, label }) => ({
-    status,
-    label,
-    items: shown.filter((t) => t.status === status).sort(status === "todo" ? newestFirst : latestChange),
-  })).filter((s) => s.items.length > 0);
+  const of = (status: TodoStatus) => shown.filter((t) => t.status === status).sort(latestChange);
+  const waiting = waitingTodos(todos, scope);
+  const sections: TodoSection[] = [
+    { key: "review", label: "Needs your review", items: of("review") },
+    { key: "running", label: "Running", items: of("running") },
+    { key: "next", label: "Up next", items: waiting.slice(0, UP_NEXT) },
+    { key: "later", label: "Later", items: waiting.slice(UP_NEXT) },
+  ];
+  return sections.filter((s) => s.items.length > 0);
+}
+
+// Where `id` lands when it moves to `index` among `ordered` (a scope's To do):
+// just before the to-do it lands on, or just after the last one.
+export function moveAnchor(ordered: Todo[], id: string, index: number): { before?: string; after?: string } | null {
+  const rest = ordered.filter((t) => t.id !== id);
+  if (rest.length === ordered.length || index < 0) return null;
+  const at = Math.min(index, rest.length);
+  if (ordered.findIndex((t) => t.id === id) === at) return null;
+  return at < rest.length ? { before: rest[at].id } : { after: rest[rest.length - 1]?.id };
 }
 
 // Done in the last week, most recent first.

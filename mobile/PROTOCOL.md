@@ -165,6 +165,8 @@ the repository's open issues; `"gitCheckLog"` — `gitCheckLog`, the end of a
 failed check's log; `"writeFile"` — `writeFile`, saving an edit to a project file;
 `"talk"` — `talkPlan` and `talkRun`, a spoken or typed request turned into a plan
 to approve (see [Talk](#talk));
+`"todos"` — `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove` and `todoRun`,
+and the `todos` push (see [To-dos](#to-dos));
 `"generateApproval"` — `generateRequests` and `answerGenerate`, and the
 `generateRequests` push (see [Images and speech](#images-and-speech));
 `"listDir"` — browsing a project's folders (`listDir`); `"locatePath"` — where a path
@@ -759,6 +761,27 @@ styles:
 | `{ "t": "saveAction", "project": "<name>", "key": "<action>", "payload": ActionBody, "previousKey": "<old>"?, "section": "actions"\|"terminals"? }` | `{ "t": "saveAction", "ok": true, "project": "<name>", "key": "<action>" }` / `{ "ok": false, "project": "<name>", "key": "<action>", "error": "…" }` — creates or edits an action. The existing body is read first and **merged**: the payload's managed fields (`label`, `emoji`, `shortcut`, `cmd`, `cwd`, `type`, `reuse`, `confirm`, `port`, `portConflict`, `display`, `layer`, `actions`, `position`) replace those on the entry, while **unmanaged** fields (`env`, `inputs`, hand-authored keys) ride along untouched — so `payload` is the full managed mapping the form built (omit a managed field to clear it). The edit lands in the entry's existing section + layer; a new entry is created under `section` (default `actions`) in the `project` layer. With `previousKey` ≠ `key` the entry is renamed, preserving its section. A **new** key containing `:` is rejected (composite names address an existing nested child, edited through its parent's payload). Async (worker); comments reflow; emits `projects-changed` |
 | `{ "t": "deleteAction", "project": "<name>", "key": "<action>" }` | `{ "t": "deleteAction", "ok": true, "project": "<name>", "key": "<action>" }` / `{ "ok": false, "project": "<name>", "key": "<action>", "error": "…" }` — deletes the action from the topmost layer/section that has it (`actions:` then `terminals:`), dropping an emptied section. Async (worker); comments reflow; emits `projects-changed` |
 
+### Agent mentions
+
+The composer's @ menu also offers the project's other agent tabs (each `terminals`
+entry with a `cli`, other than the composer's own; none for an SSH project). Picking
+one replaces the typed "@fragment" with this text, built on the phone from the tab
+and worded exactly as the desktop's `agentMentions.ts` writes it, plus a space:
+
+```
+"NAME" (AGENT agent in lpm tab ID: lpm status shows what it's doing, and lpm when-done ID "<prompt>" sends you <prompt> once it finishes its turn)
+```
+
+`NAME` is the tab's name with each `"` turned into `'`, its whitespace runs into
+one space, and at most 200 characters (the agent's name when that leaves nothing).
+`AGENT` is what the desktop calls the CLI: `claude` → Claude Code, `codex` → Codex,
+`gemini` → Gemini, `opencode` → OpenCode, anything else as written. `ID` is the
+tab's `id`, with a paired computer's `peer-<slug>-` marker taken off, so it is the
+id that tab's own lpm knows. The desktop shows the text as a chip named after the
+tab. The agent reading it runs `lpm when-done ID "<what to do then>"`, which puts
+that prompt in its own tab's Send later until the named tab's agent finishes its
+turn. No new request: everything comes from `terminals`.
+
 ### Composer draft sync
 
 The terminal composer's **active-input text** is mirrored between the desktop and
@@ -875,7 +898,7 @@ ignores it and plans that one kind.
 | `{ "t": "talkPlan", "reqId": "<id>", "text": "<the sentence>", "can": ["send", "steps", "when"] }` | `{ "t": "talkPlan", "reqId": "<id>", "ok": true, "plan": TalkPlan, "candidates": ["<project>"…], "tabs": [TalkTab…] }` / `{ "t": "talkPlan", "reqId": "<id>", "ok": false, "error": "…", "unsupported": bool }` — asks the machine's AI CLI (the one set in Settings, with its small model) to sort the sentence into a plan; nothing runs. It takes several seconds, so the phone shows that it is working and may wait up to two minutes. `unsupported: true` means the sentence asks for something a plan can't do, and `error` says so in a sentence to show as is; without it `error` is a failure to show and offer again. `tabs` (only when `can` has `"send"`) lists the agents' tabs open on the machine, which a send plan's tab may be changed to. Async (worker) |
 | `{ "t": "talkRun", "reqId": "<id>", "plan": TalkPlan }` | `{ "t": "talkRun", "reqId": "<id>", "ok": true }` / `{ "t": "talkRun", "reqId": "<id>", "ok": false, "error": "…" }` — relay; the machine's main window runs the plan exactly as its own Approve does. An agent plan with `where` `"copy"` or `"worktree"` makes one copy of `project` (a worktree for `"worktree"`) with the desktop's duplicate defaults and `label` as its name, then opens `agent` in a new tab there with `prompt`; with `"here"` it opens that tab in `project` itself; with `when` `"at"` it saves an automation of `project` instead, which runs `agent` with `prompt` at `at` (once, or on `repeat`'s days at that time), in a fresh copy or worktree each time when `where` asks for one. A send plan puts `prompt` in Send later for `tab`: sent at once, once the agent finishes its turn (`"done"`) or at `at`, never typed into a question the agent is asking. A steps plan runs each step in order, as the project's own buttons do. `ok: true` means it has started: a copy arrives on the projects list, a tab on `terminals`, an automation on the automations list. Refused when the window is closed, `project`, `tab`, a service or an action isn't there, `agent` isn't one the machine offers, `prompt` is blank or a one-time `at` has passed |
 
-**TalkPlan**: `{ "kind": "agent" | "send" | "steps", "project": "<name>", "where": "copy" | "worktree" | "here", "agent": "<agent id>", "prompt": "<text>", "label": "<text>", "tab": "<tab key>", "when": "now" | "done" | "at", "at": <epoch ms>, "repeat": "" | "daily" | "weekdays" | "weekly", "steps": [TalkStep…] }`. A machine that predates the kinds sends only the first six fields; read a missing `kind` as `"agent"` and a missing `when` as `"now"`. A phone whose `can` has `"todo"` may also get `"kind": "todo"`, a to-do saved for later in `project` ("" for the Inbox) with `label` as its title and `prompt` as the rest, and an agent plan whose `"todo": "<to-do id>"` runs that saved to-do (it shows Running until its agent finishes); a phone that doesn't name `"todo"` never gets either. lpm Link doesn't name it yet.
+**TalkPlan**: `{ "kind": "agent" | "send" | "steps", "project": "<name>", "where": "copy" | "worktree" | "here", "agent": "<agent id>", "prompt": "<text>", "label": "<text>", "tab": "<tab key>", "when": "now" | "done" | "at", "at": <epoch ms>, "repeat": "" | "daily" | "weekdays" | "weekly", "steps": [TalkStep…] }`. A machine that predates the kinds sends only the first six fields; read a missing `kind` as `"agent"` and a missing `when` as `"now"`. A phone whose `can` has `"todo"` may also get `"kind": "todo"`, a to-do saved for later in `project` ("" for the Inbox) with `label` as its title and `prompt` as the rest, and an agent plan whose `"todo": "<to-do id>"` runs that saved to-do (it shows Running until its agent finishes); a phone that doesn't name `"todo"` never gets either. lpm Link doesn't name it yet; it lists and runs saved to-dos through [To-dos](#to-dos).
 
 **TalkStep**: `{ "do": "start" | "stop" | "restart" | "action", "project": "<name>", "services": ["<service>"…], "action": "<action name>", "label": "<the action's button label>" }`. Empty `services` means every service the project has.
 
@@ -900,6 +923,28 @@ and `repeat`; a send plan's `tab` (with its `project` and `agent`), `when`, `at`
 `prompt`; and a steps plan's `do` for a service step, or drop a step. It sends the whole
 plan back. A `where` changed to `"copy"` or `"worktree"` may keep an empty `label`; the
 copy then gets the machine's default name. It never sends a plan nobody approved.
+
+### To-dos
+
+Only when `features` has `"todos"`. Work written down to hand an agent later, the desktop's
+To-dos page: the Mac keeps one list for all its projects (`~/.lpm/todos.json`), and every
+phone sees the same one. A to-do is in a project, or in the Inbox (`project` `""`) until one
+is picked. Its text is the whole prompt; the first line is its title. Run opens the agent
+in a new tab of the project (or of a duplicate or worktree made for it) with the to-do as
+its first prompt, exactly as the desktop's Run does: it shows `running` until that agent
+finishes its turn, then `review` until someone ticks it.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "todos" }` | `{ "t": "todos", "rev": N, "items": [Todo…], "ok": true }` |
+| `{ "t": "todoAdd", "project": "<name>"\|"", "text": "<prompt>" }` | the same frame, with the new one in `items`; `{ …, "ok": false, "error": "…" }` when the text is blank or over 20,000 characters. A new one goes just below Up next: after the first three waiting overall and after its project's first three, or last in a shorter list |
+| `{ "t": "todoUpdate", "id": "<id>", "text"?: "…", "project"?: "…", "status"?: "todo"\|"done" }` | the same frame — changes what's given. A phone only ticks a to-do (`done`) or puts it back (`todo`); `running` and `review` are the Mac's to set |
+| `{ "t": "todoMove", "id": "<id>", "before"?: "<id>", "after"?: "<id>" }` | the same frame — puts it just before `before`, else just after `after`, else last |
+| `{ "t": "todoRemove", "id": "<id>" }` | the same frame, without it |
+| `{ "t": "todoRun", "id": "<id>", "agent": "<agent id>", "where": "here"\|"copy"\|"worktree" }` | the same frame; `ok: true` means the main window has started it, and the to-do arrives as `running` with the next push. `agent` is an `id` from `agentOptions`. Refused when the main window is closed, the to-do isn't waiting or has no project, or the agent isn't offered |
+| *(server push)* | `{ "t": "todos", "rev": N, "items": [Todo…] }` — the whole list, to every phone, after any change from the Mac or any phone. Drop a frame whose `rev` is lower than the list shown |
+
+**Todo**: `{ "id": "<id>", "project": "<name>"\|"", "text": "<prompt>", "status": "todo"\|"running"\|"review"\|"done", "agent": "<agent id it last ran with>", "tab": "<project>\|<tab id>", "createdAt": ms, "updatedAt": ms, "runAt": ms, "doneAt": ms, "rank": N }`. Show them as the desktop does: Needs your review (`review`, latest change first), Running, then the waiting ones (`todo`) by `rank` (lowest first; among equal ranks the newest first), the first three as Up next and the rest as Later. A done one stays listed for 30 days. `tab` is set while it runs and waits for review: the project it opened in (a copy's name for a run in a duplicate) and the tab's id, split at the last `|`.
 
 ### Machines this Mac connects to
 

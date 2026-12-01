@@ -1,9 +1,17 @@
-import { useState } from "react";
+import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { lastTodoAgent } from "../../todoRun";
-import { recentlyDone, todoSections, type Todo, type TodoScope } from "../../todos";
+import { useLastTodoAgent } from "../../hooks/useLastTodoAgent";
+import { toast } from "../../notifications/toast";
+import { moveTodo } from "../../store/todos";
+import { errorText } from "../../todoRun";
+import { recentlyDone, todoSections, waitingTodos, type Todo, type TodoScope } from "../../todos";
+import { TodoKeyHints } from "./TodoKeyHints";
+import { TodoPickBar } from "./TodoPickBar";
 import { TodoRow } from "./TodoRow";
 import { TODO_SECTION } from "./todoStyles";
+import { useTodoDrag } from "./useTodoDrag";
+import { useTodoListKeys } from "./useTodoListKeys";
+import { useTodoPicks } from "./useTodoPicks";
 
 interface TodoListProps {
   todos: Todo[];
@@ -12,32 +20,74 @@ interface TodoListProps {
   showProjects: boolean;
   projectLabel: (name: string) => string;
   selectedId?: string | null;
-  onSelect: (todo: Todo) => void;
-  empty: string;
+  onOpen: (todo: Todo) => void;
+  // Shown in place of the list when it has nothing in it.
+  empty: ReactNode;
+  // Where N and / take the keyboard: the add field and the search field.
+  onNew?: () => void;
+  onSearch?: () => void;
 }
 
-// What needs your review first, then what's running, then what's left, with
-// the week's done ones folded away at the bottom.
-export function TodoList({ todos, scope, showProjects, projectLabel, selectedId = null, onSelect, empty }: TodoListProps) {
+// What needs your review first, then what's running, then the next few to do
+// and the rest for later, with the week's done ones folded away at the bottom.
+export function TodoList({ todos, scope, showProjects, projectLabel, selectedId = null, onOpen, empty, onNew, onSearch }: TodoListProps) {
+  const listRef = useRef<HTMLDivElement>(null);
   const [showDone, setShowDone] = useState(false);
-  const sections = todoSections(todos, scope);
-  const done = recentlyDone(todos, scope);
-  const agent = lastTodoAgent();
+  const agent = useLastTodoAgent();
+  const scopeName = scope.kind === "project" ? scope.name : "";
+  const { sections, done, waiting } = useMemo(
+    () => ({ sections: todoSections(todos, scope), done: recentlyDone(todos, scope), waiting: waitingTodos(todos, scope) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a project tab builds its scope inline
+    [todos, scope.kind, scopeName],
+  );
+  const shown = useMemo(
+    () => [...sections.flatMap((s) => s.items), ...(showDone ? done : [])],
+    [sections, done, showDone],
+  );
+  const placeOf = useMemo(() => new Map(waiting.map((t, i) => [t.id, i])), [waiting]);
+  const picks = useTodoPicks(shown);
+  const drag = useTodoDrag(listRef, waiting, (id, anchor) => {
+    void moveTodo(id, anchor).catch((e) => toast.error(`Couldn't move the to-do: ${errorText(e)}`));
+  });
+  const onKeyDown = useTodoListKeys({
+    listRef,
+    shown,
+    waiting,
+    agent,
+    onOpen,
+    onNew,
+    onSearch,
+    onClearPicks: () => {
+      if (picks.picked.length === 0) return false;
+      picks.clear();
+      return true;
+    },
+  });
+  const click = (todo: Todo, e: MouseEvent) => {
+    if (!picks.click(todo, e)) onOpen(todo);
+  };
   const row = (todo: Todo) => (
     <TodoRow
       key={todo.id}
       todo={todo}
       projectLabel={showProjects ? projectLabel(todo.project) : null}
       selected={todo.id === selectedId}
+      picked={picks.isPicked(todo.id)}
       agent={agent}
-      onSelect={onSelect}
+      onClick={click}
+      onGrab={todo.status === "todo" ? drag.start : undefined}
+      dragging={drag.drag?.id === todo.id}
+      line={drag.lineAt(placeOf.get(todo.id) ?? -1)}
     />
   );
   return (
-    <div className="flex flex-col">
-      {sections.length === 0 && <p className="px-2.5 py-6 text-[12px] text-[var(--text-muted)]">{empty}</p>}
+    <div ref={listRef} onKeyDown={onKeyDown} className="group/list flex flex-col">
+      {picks.picked.length > 0 && (
+        <TodoPickBar picked={picks.picked} agent={agent} projectLabel={projectLabel} onClear={picks.clear} />
+      )}
+      {sections.length === 0 && (typeof empty === "string" ? <p className="px-2.5 py-6 text-[12px] text-[var(--text-muted)]">{empty}</p> : empty)}
       {sections.map((section) => (
-        <section key={section.status} aria-label={section.label}>
+        <section key={section.key} aria-label={section.label}>
           <h3 className={TODO_SECTION}>
             {section.label}
             <span className="font-normal text-[var(--text-muted)]">{section.items.length}</span>
@@ -60,6 +110,7 @@ export function TodoList({ todos, scope, showProjects, projectLabel, selectedId 
           {showDone && done.map(row)}
         </section>
       )}
+      {shown.length > 0 && <TodoKeyHints search={!!onSearch} />}
     </div>
   );
 }

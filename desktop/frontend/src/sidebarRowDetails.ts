@@ -7,6 +7,7 @@ import { relativeTime } from "./relativeTime";
 import { visibleLines, type RowDetail, type RowLine, type SidebarRowLayout } from "./sidebarRowLayout";
 import type { BranchPrEntry } from "./store/branchPr";
 import type { OriginEntry } from "./store/originStatus";
+import type { Todo } from "./todos";
 import type { PullRequestInfo } from "./types";
 
 export interface RowDetailInfo {
@@ -27,10 +28,11 @@ export const ROW_DETAIL_INFO: Record<RowDetail, RowDetailInfo> = {
   commit: { label: "Last commit", hint: "How long ago the last commit was made" },
   ports: { label: "Ports", hint: "Ports the project's services and terminals listen on" },
   version: { label: "Version", hint: "The version in package.json, Cargo.toml or pyproject.toml" },
+  todos: { label: "To-dos", hint: "To-dos still open in the project, listed on hover" },
 };
 
 export const ROW_DETAIL_GROUPS: { label: string; details: RowDetail[] }[] = [
-  { label: "Work", details: ["status", "alert"] },
+  { label: "Work", details: ["status", "alert", "todos"] },
   { label: "Review", details: ["pr", "checks"] },
   { label: "Git", details: ["branch", "changes", "files", "origin", "ahead", "commit"] },
   { label: "Running", details: ["ports", "version"] },
@@ -52,6 +54,8 @@ export interface RowData {
   ci?: BranchPrEntry;
   origin?: OriginEntry;
   ports?: number[];
+  // The project's open to-dos, in the order the To-dos page lists them.
+  todos?: Todo[];
 }
 
 // What a row already knows without any lookup of its own.
@@ -129,6 +133,8 @@ export function detailShows(
       return Boolean(data.stats?.version);
     case "ports":
       return (data.ports?.length ?? 0) > 0;
+    case "todos":
+      return (data.todos?.length ?? 0) > 0;
     case "pr":
       return rowPr(data) !== null;
     case "checks": {
@@ -170,6 +176,8 @@ export function detailText(
       return versionText(stats?.version ?? "");
     case "ports":
       return portsText(data.ports ?? []);
+    case "todos":
+      return plural(data.todos?.length ?? 0, "to-do");
     case "ahead":
       return `↑${unpushed(data.origin)}`;
     case "pr": {

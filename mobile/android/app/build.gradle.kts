@@ -101,6 +101,7 @@ dependencies {
     implementation(projects.feature.speech)
     implementation(projects.feature.terminal)
     implementation(projects.feature.usage)
+    implementation(projects.feature.todos)
     implementation(projects.feature.widgets)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.splashscreen)

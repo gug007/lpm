@@ -82,6 +82,8 @@ import {
 } from "./composerClipboard";
 import { composerChord, isFormatChord } from "./composerKeys";
 import { useComposerUndo } from "../hooks/useComposerUndo";
+import { useComposerTokenMenu, type ComposerTokenMenu } from "../hooks/useComposerTokenMenu";
+import { MentionMenu } from "./MentionMenu";
 import { isImeComposing } from "../imeComposing";
 
 export { EMPTY_COMPOSER };
@@ -126,6 +128,8 @@ interface InputComposerProps {
   footer?: ReactNode;
   // Locks the field: nothing can be typed and no AI action can run.
   disabled?: boolean;
+  // A menu "@" opens at the caret, such as the To-dos field's projects.
+  tokenMenu?: ComposerTokenMenu;
 }
 
 function blobToBase64(blob: Blob): Promise<string | null> {
@@ -163,6 +167,7 @@ export function InputComposer({
   header,
   footer,
   disabled,
+  tokenMenu,
 }: InputComposerProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -197,6 +202,7 @@ export function InputComposer({
   const editable = !busy && !disabled;
   const showActions = !!aiCwd && ai.anyAvailable;
   const memoryState = useInputComposerMemory(memory, editorRef);
+  const tokens = useComposerTokenMenu(editorRef, tokenMenu);
   const { highlight } = memoryState;
 
   const report = useCallback(() => {
@@ -681,6 +687,7 @@ export function InputComposer({
       e.preventDefault();
       return;
     }
+    if (tokens.onKeyDown(e)) return;
     // ⌘Z/⌘⇧Z when one reaches keydown, and Ctrl+Z/Ctrl+Y off macOS: always the
     // field's own history, never WebKit's.
     const chord = composerChord(e.nativeEvent);
@@ -797,7 +804,12 @@ export function InputComposer({
               if (editor && !(e.nativeEvent as InputEvent).isComposing) normalizeComposer(editor);
               edits.noteEdit(e.nativeEvent as InputEvent);
               syncState();
+              if (tokenMenu) tokens.update();
             }}
+            onKeyUp={(e) => {
+              if (tokenMenu && /^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) tokens.update();
+            }}
+            onBlur={tokenMenu ? tokens.close : undefined}
             onCompositionEnd={() => {
               const editor = editorRef.current;
               if (editor && normalizeComposer(editor)) syncState();
@@ -854,6 +866,15 @@ export function InputComposer({
           {footer}
         </div>
       </div>
+      {tokens.open && (
+        <MentionMenu
+          items={tokens.open.items}
+          selectedIndex={tokens.open.index}
+          anchorRect={tokens.open.rect}
+          onSelect={tokens.pick}
+          onHoverIndex={tokens.hover}
+        />
+      )}
       {aiCwd && (
         <ComposerActionsModal
           open={actionsModalOpen}

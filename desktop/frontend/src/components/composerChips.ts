@@ -2,9 +2,10 @@
 // A chip always stands for the exact text it replaces, so finding one is a
 // pure function of the value: the "@" menu's blocks (logs, diffs, commits,
 // pull requests, issues) by their headings, projects by their roots, another
-// computer's folder by its reach note, and anything else the composer
+// computer's folder by its reach note, another agent tab by its note, and anything else the composer
 // remembered inserting (pastes, quotes, files, branches) by its text.
 
+import { findAgentMentions } from "../agentMentions";
 import { folderName } from "../path";
 import { plural } from "../projectArchive";
 
@@ -12,6 +13,7 @@ export type ChipKind =
   | "project"
   | "duplicate"
   | "computer"
+  | "agent"
   | "terminal"
   | "service"
   | "diff"
@@ -76,6 +78,7 @@ export const CHIP_KINDS: Record<ChipKind, ChipKindInfo> = {
   project: { noun: "project", hint: AGENT_GETS, hue: "place", short: true },
   duplicate: { noun: "copy", hint: AGENT_GETS, hue: "place", short: true },
   computer: { noun: "folder", hint: AGENT_GETS, hue: "place", short: true },
+  agent: { noun: "agent", hint: AGENT_GETS, hue: "place", short: true },
   terminal: { noun: "output", hint: EVERY_LINE, hue: "output" },
   service: { noun: "logs", hint: EVERY_LINE, hue: "output" },
   diff: { noun: "changes", hint: "Click to choose which files go along", hue: "git" },
@@ -311,6 +314,14 @@ function findComputers(value: string, out: ChipMatch[]): void {
   }
 }
 
+export function agentSpec(name: string, agent: string, tab: string): ChipSpec {
+  return { kind: "agent", label: name, detail: agent, source: { terminalId: tab } };
+}
+
+function findAgents(value: string, out: ChipMatch[]): void {
+  for (const m of findAgentMentions(value)) out.push({ start: m.start, end: m.end, spec: agentSpec(m.name, m.agent, m.tab) });
+}
+
 function findTexts(value: string, texts: Map<string, ChipSpec>, out: ChipMatch[]): void {
   for (const [key, spec] of texts) {
     if (!key) continue;
@@ -332,6 +343,7 @@ export function findChips(value: string, ctx: ChipContext): ChipMatch[] {
   findTexts(value, ctx.projects, found);
   findBlocks(value, found);
   findComputers(value, found);
+  findAgents(value, found);
   const byLength = (a: ChipMatch, b: ChipMatch) => b.end - b.start - (a.end - a.start) || a.start - b.start;
   const isPaste = (m: ChipMatch) => m.spec.kind === "paste" && !m.spec.asText;
   const pasted = saved.filter(isPaste);

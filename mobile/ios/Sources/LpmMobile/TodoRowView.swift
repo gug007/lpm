@@ -1,0 +1,102 @@
+import SwiftUI
+
+/// How long ago, the way the desktop's list says it: "now", "5m", "3h", "2d", "1w".
+func todoAge(_ millis: Double, now: Date = Date()) -> String {
+    let secs = max(0, Int(now.timeIntervalSince1970 - millis / 1000))
+    if secs < 60 { return "now" }
+    if secs < 3_600 { return "\(secs / 60)m" }
+    if secs < 86_400 { return "\(secs / 3_600)h" }
+    if secs < 7 * 86_400 { return "\(secs / 86_400)d" }
+    return "\(secs / (7 * 86_400))w"
+}
+
+/// One to-do in the list: its box, its title, its project, how it stands, and
+/// Run while it waits in a project.
+struct TodoRowView: View {
+    let todo: TodoItem
+    /// The project's name for its tag; nil leaves the tag out (one project's list).
+    let projectLabel: String?
+    let agentLabel: (String) -> String
+    let onTick: () -> Void
+    let onRun: () -> Void
+
+    private var done: Bool { todo.status == .done }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            mark
+            VStack(alignment: .leading, spacing: 3) {
+                Text(todo.title)
+                    .lineLimit(1)
+                    .strikethrough(done)
+                    .foregroundStyle(done ? .secondary : .primary)
+                HStack(spacing: 6) {
+                    if let projectLabel {
+                        Text(projectLabel)
+                            .font(.caption)
+                            .lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(todo.project.isEmpty ? Color.clear : Color(.tertiarySystemFill),
+                                        in: RoundedRectangle(cornerRadius: 5))
+                            .overlay {
+                                if todo.project.isEmpty {
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .strokeBorder(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3]))
+                                }
+                            }
+                    }
+                    Text(meta)
+                        .font(.footnote)
+                        .foregroundStyle(todo.status == .review ? Color.accentColor : .secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            if todo.status == .todo && !todo.project.isEmpty {
+                Button(action: onRun) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(Color(.tertiarySystemFill)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Run")
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var mark: some View {
+        if todo.status == .running {
+            ProgressView()
+                .frame(width: 22, height: 22)
+                .accessibilityLabel("Running")
+        } else {
+            Button(action: onTick) {
+                Image(systemName: markSymbol)
+                    .font(.system(size: 20))
+                    .foregroundStyle(todo.status == .review ? Color.accentColor : .secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(done ? "Not Done" : "Mark Done")
+        }
+    }
+
+    private var markSymbol: String {
+        switch todo.status {
+        case .done: "checkmark.square.fill"
+        case .review: "square.inset.filled"
+        default: "square"
+        }
+    }
+
+    private var meta: String {
+        switch todo.status {
+        case .review: "\(agentLabel(todo.agent)) finished"
+        case .running: "\(agentLabel(todo.agent)) · \(todoAge(todo.runAt))"
+        case .done: todoAge(todo.doneAt)
+        case .todo: todoAge(todo.createdAt)
+        }
+    }
+}

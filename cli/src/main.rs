@@ -53,6 +53,7 @@ mod style;
 mod terminals;
 mod sessions;
 mod update;
+mod when_done;
 mod util;
 mod wait;
 mod waitagent;
@@ -564,6 +565,30 @@ of the tab. Exits with the command's exit code; stopping lpm exec stops the comm
         #[arg(long)]
         json: bool,
     },
+    /// Queue a prompt for this tab, sent once another tab's agent finishes its turn.
+    ///
+    /// Run from a terminal in lpm: lpm keeps the prompt in this tab's Send
+    /// later and types it in once that agent's turn ends (and this tab's agent
+    /// is ready), so the agent asking can end its turn instead of waiting in
+    /// it. An agent that isn't working has nothing to wait for: nothing is
+    /// queued, and the reply says to go ahead. Exit codes: 0 queued (or nothing
+    /// to wait for), 1 refused, 2 no such tab, several, or not in an lpm tab.
+    #[command(name = "when-done")]
+    WhenDone {
+        /// The tab to wait on: its id, as `status` prints it, or its name in
+        /// the tab strip.
+        tab: String,
+        /// The prompt to send this tab then.
+        #[arg(required = true, num_args = 1.., trailing_var_arg = true)]
+        prompt: Vec<String>,
+        /// Project to find the tab's name in; omit for this tab's own. A tab's
+        /// id is found wherever it is.
+        #[arg(long, short = 'p')]
+        project: Option<String>,
+        /// Emit a single machine-readable JSON object.
+        #[arg(long)]
+        json: bool,
+    },
     /// Queue an action/command in a new terminal in the app (fire-and-forget).
     ///
     /// Prints the id of the tab it opens, for `close`.
@@ -863,6 +888,20 @@ fn main() -> ExitCode {
                 project: project.as_deref(),
                 force,
                 when_done,
+                json,
+            },
+        ),
+        Commands::WhenDone {
+            tab,
+            prompt,
+            project,
+            json,
+        } => when_done::run(
+            &ctx,
+            &when_done::Args {
+                tab: &tab,
+                prompt: &prompt.join(" "),
+                project: project.as_deref(),
                 json,
             },
         ),

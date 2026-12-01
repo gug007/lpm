@@ -114,6 +114,7 @@ final class LpmClient: NSObject {
     var onAgentDialog: ((_ read: AgentDialogRead) -> Void)?
     var onActionPopup: ((_ reply: ActionPopupReply) -> Void)?
     var onRunAfter: ((_ waits: [RunAfterWait]) -> Void)?
+    var onTodos: ((_ rev: Int, _ items: [TodoItem], _ error: String?) -> Void)?
     var onRunAfterOptions: ((_ project: String, _ action: String, _ options: [RunAfterOption], _ error: String?) -> Void)?
     var onRunAfterArm: ((_ project: String, _ error: String?) -> Void)?
     var onGitChanged: ((_ project: String) -> Void)?
@@ -362,6 +363,9 @@ final class LpmClient: NSObject {
     // `runAfterList`, `runAfterOptions`, `runAfterArm`, `runAfterCancel` and
     // `runAfter` frames.
     static let runAfterFeature = "runAfter"
+    // `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove`, `todoRun` and the
+    // `todos` push.
+    static let todosFeature = "todos"
 
     // Requests made while the link is down or half-dead, delivered on the next
     // `ready`. iOS kills the socket seconds after backgrounding and the
@@ -618,7 +622,7 @@ final class LpmClient: NSObject {
                              Self.gitScanSecretsFeature, Self.gitBranchDiffFeature, Self.gitPrDiscussionFeature,
                              Self.gitIssuesFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature,
-                             Self.runAfterFeature],
+                             Self.runAfterFeature, Self.todosFeature],
             ]))
         }
     }
@@ -1374,6 +1378,12 @@ final class LpmClient: NSObject {
     }
     func runAfterArm(_ wait: RunAfterWait) { send(Wire.runAfterArm(wait)) }
     func runAfterCancel(project: String, action: String) { send(Wire.runAfterCancel(project: project, action: action)) }
+    func requestTodos() { send(Wire.todos()) }
+    func todoAdd(project: String, text: String) { send(Wire.todoAdd(project: project, text: text)) }
+    func todoUpdate(id: String, status: String) { send(Wire.todoUpdate(id: id, status: status)) }
+    func todoMove(id: String, before: String?, after: String?) { send(Wire.todoMove(id: id, before: before, after: after)) }
+    func todoRemove(id: String) { send(Wire.todoRemove(id: id)) }
+    func todoRun(id: String, agent: String, place: String) { send(Wire.todoRun(id: id, agent: agent, place: place)) }
     func requestGitCommitFiles(project: String, hash: String) {
         send(Wire.gitCommitFiles(project: project, hash: hash))
     }
@@ -1805,6 +1815,7 @@ final class LpmClient: NSObject {
             case .agentDialog(let read): self.onAgentDialog?(read)
             case .actionPopup(let reply): self.onActionPopup?(reply)
             case .runAfter(let waits): self.onRunAfter?(waits)
+            case .todos(let rev, let items, let error): self.onTodos?(rev, items, error)
             case .runAfterOptions(let proj, let action, let options, let error):
                 self.onRunAfterOptions?(proj, action, options, error)
             case .runAfterArm(let proj, let error): self.onRunAfterArm?(proj, error)

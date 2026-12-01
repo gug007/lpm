@@ -14,6 +14,7 @@ import { type RemoteTerminalOp, useAppStore } from "../store/app";
 import { useAutomationOpen } from "../store/automationOpen";
 import { applyRemoteDraft, noteUnsentElsewhere } from "../store/composerDrafts";
 import { closeTabAsked, type CloseTabRequest } from "../tabClose/request";
+import { answerWhenDone, type WhenDoneRequest } from "../sendLater/whenDoneRequest";
 import { onFocusMainTerminal } from "../windowFocus";
 import { getSettings, useSettingsStore } from "../store/settings";
 import { applySettingsOutsideStore } from "../settingsEffects";
@@ -259,6 +260,12 @@ export function useAppEvents(): void {
         .then((answer) => AnswerTabRequest(asked.request, answer))
         .catch(() => {});
     });
+    // `lpm when-done`, waiting to hear whether its prompt was queued.
+    const cancelWhenDone = EventsOn("when-done-request", (asked: WhenDoneRequest & { request: number }) => {
+      answerWhenDone(asked)
+        .then((answer) => AnswerTabRequest(asked.request, answer))
+        .catch(() => {});
+    });
     const cancelUnsent = EventsOn(
       "terminal-unsent-text",
       ({ id, from, unsent }: { id: string; from: string; unsent: boolean }) => noteUnsentElsewhere(id, from, unsent),
@@ -351,6 +358,7 @@ export function useAppEvents(): void {
       if (typeof cancelRemoteRunTask === "function") cancelRemoteRunTask();
       if (typeof cancelRemoteTermOp === "function") cancelRemoteTermOp();
       if (typeof cancelCloseTab === "function") cancelCloseTab();
+      if (typeof cancelWhenDone === "function") cancelWhenDone();
       if (typeof cancelUnsent === "function") cancelUnsent();
       if (typeof cancelRestoreProject === "function") cancelRestoreProject();
       if (typeof cancelComposerDraft === "function") cancelComposerDraft();

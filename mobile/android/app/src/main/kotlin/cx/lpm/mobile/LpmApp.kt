@@ -58,6 +58,7 @@ import cx.lpm.mobile.feature.settings.settingsEntries
 import cx.lpm.mobile.feature.terminal.TerminalSlots
 import cx.lpm.mobile.feature.terminal.settings.TerminalSettingsSheet
 import cx.lpm.mobile.feature.terminal.terminalEntries
+import cx.lpm.mobile.feature.todos.todosEntries
 import cx.lpm.mobile.feature.usage.usageEntries
 import kotlinx.coroutines.flow.StateFlow
 
@@ -115,6 +116,7 @@ fun LpmApp(
             projectsEntries(navigator, projects)
             terminalEntries(navigator, terminalSlots(navigator, projects))
             usageEntries(navigator)
+            todosEntries(navigator)
             actionsEntries(navigator)
             automationsEntries(navigator, automationsSlots(navigator))
             gitEntries(navigator, gitSlots)

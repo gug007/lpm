@@ -37,6 +37,15 @@ export interface ScheduledPrompt {
   // Sent again this long after each time it goes out; 0 (or absent, from an
   // older backend) sends it once.
   repeatMs?: number;
+  // A "done" prompt `lpm when-done` queued: another tab whose agent must finish
+  // its turn first, besides this tab's own.
+  after?: AfterTab;
+}
+
+export interface AfterTab {
+  projectName: string;
+  historyKey: string;
+  label: string;
 }
 
 export function isWhenDone(item: Pick<ScheduledPrompt, "kind">): boolean {
@@ -45,7 +54,7 @@ export function isWhenDone(item: Pick<ScheduledPrompt, "kind">): boolean {
 
 export type NewScheduledPrompt = Pick<
   ScheduledPrompt,
-  "projectName" | "historyKey" | "terminalLabel" | "agent" | "text" | "images" | "dueAt" | "kind" | "repeatMs"
+  "projectName" | "historyKey" | "terminalLabel" | "agent" | "text" | "images" | "dueAt" | "kind" | "repeatMs" | "after"
 >;
 
 interface Snapshot {
@@ -55,7 +64,8 @@ interface Snapshot {
 }
 
 // Why a due prompt hasn't gone out yet. Known only to the window that sends.
-export type SendLaterHold = "busy" | "asking" | "starting" | "away" | "problem";
+// "after" waits on the other tab's agent, "gone" on one whose tab was closed.
+export type SendLaterHold = "busy" | "asking" | "starting" | "away" | "problem" | "after" | "gone";
 
 interface SendLaterStoreState {
   items: ScheduledPrompt[];

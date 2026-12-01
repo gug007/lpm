@@ -1,0 +1,137 @@
+package cx.lpm.mobile.core.model
+
+import kotlinx.serialization.json.JsonObject
+
+/**
+ * A to-do on the Mac's list (iOS `TodoItem`, `Todo` in PROTOCOL.md): work written
+ * down to hand an agent later. Its text is the whole prompt and its first line the
+ * title; `project` is "" while it waits in the Inbox.
+ */
+data class Todo(
+    val id: String,
+    val project: String,
+    val text: String,
+    val status: Status,
+    val agent: String,
+    val tab: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val runAt: Long,
+    val doneAt: Long,
+    val rank: Int
+) {
+    enum class Status(val wire: String) {
+        Todo("todo"),
+        Running("running"),
+        Review("review"),
+        Done("done")
+    }
+
+    val title: String get() = text.split("\n", limit = 2).first().trim()
+
+    /** The prompt under the title. */
+    val detail: String get() = text.split("\n", limit = 2).getOrNull(1)?.trim().orEmpty()
+
+    /**
+     * The tab its agent runs in: the project it opened in (a copy's, for a run in
+     * a duplicate) and the tab's id.
+     */
+    val tabRef: Pair<String, String>? get() {
+        val at = tab.lastIndexOf('|')
+        if (at <= 0 || at == tab.length - 1) return null
+        return tab.substring(0, at) to tab.substring(at + 1)
+    }
+
+    companion object {
+        fun parse(o: JsonObject): Todo? {
+            val id = o.string("id")?.takeIf { it.isNotEmpty() } ?: return null
+            val status = o.string("status")
+            return Todo(
+                id = id,
+                project = o.string("project").orEmpty(),
+                text = o.string("text").orEmpty(),
+                status = Status.entries.firstOrNull { it.wire == status } ?: Status.Todo,
+                agent = o.string("agent").orEmpty(),
+                tab = o.string("tab").orEmpty(),
+                createdAt = o.numberLong("createdAt") ?: 0,
+                updatedAt = o.numberLong("updatedAt") ?: 0,
+                runAt = o.numberLong("runAt") ?: 0,
+                doneAt = o.numberLong("doneAt") ?: 0,
+                rank = o.int("rank") ?: 0
+            )
+        }
+    }
+}
+
+/** Which to-dos a list shows: every project's, the Inbox's, or one project's. */
+sealed interface TodoScope {
+    data object All : TodoScope
+
+    data object Inbox : TodoScope
+
+    data class Project(val name: String) : TodoScope
+
+    fun holds(todo: Todo): Boolean = when (this) {
+        All -> true
+        Inbox -> todo.project.isEmpty()
+        is Project -> todo.project == name
+    }
+}
+
+data class TodoSection(val id: String, val label: String, val items: List<Todo>)
+
+/**
+ * The desktop's rules for listing them (todos.ts, iOS `TodoListing`): what needs
+ * review, what's running, then the waiting ones by place, the first few as Up next.
+ */
+object TodoListing {
+    const val UP_NEXT = 3
+    const val INBOX = "Inbox"
+    private const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
+
+    private val byPlace = compareBy<Todo> { it.rank }.thenByDescending { it.createdAt }
+
+    fun waiting(todos: List<Todo>, scope: TodoScope): List<Todo> =
+        todos.filter { it.status == Todo.Status.Todo && scope.holds(it) }.sortedWith(byPlace)
+
+    fun sections(todos: List<Todo>, scope: TodoScope): List<TodoSection> {
+        val shown = todos.filter(scope::holds)
+        fun of(status: Todo.Status) =
+            shown.filter { it.status == status }.sortedByDescending { it.updatedAt }
+        val waiting = waiting(todos, scope)
+        return listOf(
+            TodoSection("review", "Needs your review", of(Todo.Status.Review)),
+            TodoSection("running", "Running", of(Todo.Status.Running)),
+            TodoSection("next", "Up next", waiting.take(UP_NEXT)),
+            TodoSection("later", "Later", waiting.drop(UP_NEXT))
+        ).filter { it.items.isNotEmpty() }
+    }
+
+    /** Done in the last week, most recent first. */
+    fun recentlyDone(todos: List<Todo>, scope: TodoScope, nowMs: Long): List<Todo> = todos
+        .filter { it.status == Todo.Status.Done && scope.holds(it) && nowMs - it.doneAt < WEEK_MS }
+        .sortedByDescending { it.doneAt }
+
+    fun openCount(todos: List<Todo>, scope: TodoScope = TodoScope.All): Int =
+        todos.count { it.status != Todo.Status.Done && scope.holds(it) }
+
+    /** The projects with open to-dos, in `order`, then any it doesn't list. */
+    fun projects(todos: List<Todo>, order: List<String>): List<String> {
+        val named = todos.filter { it.status != Todo.Status.Done && it.project.isNotEmpty() }
+            .map { it.project }.toSet()
+        val known = order.filter(named::contains)
+        return known + (named - known.toSet()).sorted()
+    }
+
+    /** "now", "5m", "3h", "2d", "1w", as the desktop's list says it (iOS `todoAge`). */
+    fun age(millis: Long, nowMs: Long): String {
+        val secs = maxOf(0L, (nowMs - millis) / 1000)
+        return when {
+            secs < 60 -> "now"
+            secs < 3_600 -> "${secs / 60}m"
+            secs < 86_400 -> "${secs / 3_600}h"
+            secs < 7 * 86_400 -> "${secs / 86_400}d"
+            else -> "${secs / (7 * 86_400)}w"
+        }
+    }
+}

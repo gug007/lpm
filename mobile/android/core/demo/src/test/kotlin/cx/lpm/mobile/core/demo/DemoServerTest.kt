@@ -132,6 +132,7 @@ class DemoServerTest {
         "gitIssues", "gitIssue",
         "writeFile", "agentOptions", "agentSessions", "resumeSession", "listDir", "locatePath",
         "talkPlan", "talkRun",
-        "runAfterList", "runAfterOptions", "runAfterArm", "runAfterCancel"
+        "runAfterList", "runAfterOptions", "runAfterArm", "runAfterCancel",
+        "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun"
     )
 }

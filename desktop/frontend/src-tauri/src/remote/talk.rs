@@ -32,7 +32,7 @@ fn can_of(v: &Value) -> TalkCan {
     TalkCan::named(&names)
 }
 
-fn context(app: &AppHandle, can: TalkCan) -> TalkContext {
+pub(super) fn context(app: &AppHandle, can: TalkCan) -> TalkContext {
     let (projects, agents) = crate::talkplan::local_projects(app);
     let tabs = crate::talkplan::open_tabs(app, &projects);
     let todos = crate::talkplan::saved_todos(app, can);

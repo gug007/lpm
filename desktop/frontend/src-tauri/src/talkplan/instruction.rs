@@ -75,7 +75,7 @@ pub(super) fn instruction(ctx: &TalkContext, now: chrono::NaiveDateTime) -> Stri
     if can.todo {
         fields[0].push_str(
             r#"
-- "todo": the id of one saved to-do from the list when the request asks to run or start a saved to-do ("run the Stripe one with Codex"), otherwise null. With a to-do, "prompt" may be "" and "project" null: the to-do says both."#,
+- "todo": the id of one saved to-do from the list when the request asks to run or start a saved to-do ("run the Stripe one with Codex"; "run the next one" is the first listed), otherwise null. With a to-do, "prompt" may be "" and "project" null: the to-do says both."#,
         );
         fields.push(
             r#"Fields for "todo":
@@ -131,7 +131,7 @@ pub(super) fn instruction(ctx: &TalkContext, now: chrono::NaiveDateTime) -> Stri
             })
             .collect();
         let listed = if lines.is_empty() { "(none)".to_string() } else { lines.join("\n") };
-        format!("\n\nSaved to-dos:\n{listed}")
+        format!("\n\nSaved to-dos, in the order they're to be done:\n{listed}")
     } else {
         String::new()
     };

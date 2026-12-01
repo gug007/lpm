@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDashed, CircleX, GitBranch } from "lucide-react";
+import { CircleCheck, CircleDashed, CircleX, GitBranch, ListChecks } from "lucide-react";
 import type { ReactNode } from "react";
 import { prWords } from "../gitForge";
 import { checksLabel, type ChecksVerdict } from "../prChecks";
@@ -22,6 +22,8 @@ export interface RowBuiltInNodes {
   alert?: ReactNode;
   status?: ReactNode;
   origin?: ReactNode;
+  // The to-do count that lists them on hover; a plain count stands in elsewhere.
+  todos?: ReactNode;
 }
 
 export interface SidebarRowDetailProps {
@@ -93,6 +95,20 @@ export function SidebarRowDetail({ detail, data, layout, builtIns, chip }: Sideb
       return <span className="shrink-0">{versionText(data.stats?.version ?? "")}</span>;
     case "ports":
       return <span className="shrink-0 tabular-nums">{portsText(data.ports ?? [])}</span>;
+    case "todos": {
+      const n = data.todos?.length ?? 0;
+      if (n === 0) return null;
+      return (
+        <>
+          {builtIns.todos ?? (
+            <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums" title={plural(n, "to-do")}>
+              <ListChecks size={10} aria-hidden />
+              {n}
+            </span>
+          )}
+        </>
+      );
+    }
     case "ahead": {
       const n = unpushed(data.origin);
       return (

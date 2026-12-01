@@ -11,6 +11,7 @@ import { plural } from "../projectArchive";
 import { useAppStore } from "../store/app";
 import { captureInteractivePaneLog } from "./InteractivePane";
 import {
+  agentSpec,
   blockBody,
   blockSpec,
   commitInfo,
@@ -63,7 +64,7 @@ export function quoteChip(text: string): Captured | null {
 }
 
 // The chip an "@" pick that inserts a short reference becomes: a file, folder,
-// changed file, branch, or a folder on another computer.
+// changed file, branch, a folder on another computer, or another agent tab.
 export function referenceChip(item: MentionItem): Captured | null {
   switch (item.kind) {
     case "file":
@@ -85,6 +86,8 @@ export function referenceChip(item: MentionItem): Captured | null {
     }
     case "branch":
       return { text: `@${item.insert}`, spec: { kind: "branch", label: item.insert } };
+    case "agent":
+      return { text: item.insert, spec: agentSpec(item.label, item.detail ?? "", item.terminalId ?? "") };
     case "computer": {
       const place = item.detail ?? "";
       const at = place.indexOf(":");

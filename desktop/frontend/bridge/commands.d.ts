@@ -294,6 +294,7 @@ export function SendLaterList(...args: any[]): Promise<any>;
 export function TodosList(...args: any[]): Promise<any>;
 export function TodoAdd(...args: any[]): Promise<any>;
 export function TodoUpdate(...args: any[]): Promise<any>;
+export function TodoMove(...args: any[]): Promise<any>;
 export function TodoRemove(...args: any[]): Promise<any>;
 export function RunAfterList(): Promise<import("../src/runAfter/types").RunAfterWait[]>;
 export function RunAfterArm(wait: import("../src/runAfter/types").RunAfterWait): Promise<void>;

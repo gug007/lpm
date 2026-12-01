@@ -1,8 +1,8 @@
-import { create } from "zustand";
-import { TodoAdd, TodoRemove, TodoUpdate, TodosList } from "../../bridge/commands";
+import { TodoAdd, TodoMove, TodoRemove, TodoUpdate, TodosList } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import type { Todo } from "../todos";
 import { useAppStore } from "./app";
+import { useTodos } from "./todoList";
 
 // The to-do list as the backend keeps it (todos.rs), mirrored in every window.
 
@@ -13,14 +13,7 @@ interface Snapshot {
 
 export type TodoChange = Partial<Pick<Todo, "project" | "text" | "status" | "agent" | "tab">>;
 
-interface TodosState {
-  items: Todo[];
-  rev: number;
-  // The to-do the To-dos page has open beside the list.
-  selected: string | null;
-}
-
-export const useTodos = create<TodosState>(() => ({ items: [], rev: -1, selected: null }));
+export { useTodos };
 
 // Snapshots can arrive out of order (the first fetch racing a change event);
 // one older than the list already held is dropped.
@@ -29,10 +22,12 @@ function applySnapshot(snap: Snapshot | null | undefined) {
   useTodos.setState((s) => (snap.rev <= s.rev ? s : { items: snap.items, rev: snap.rev }));
 }
 
-// A change's own answer, shown at once rather than when its event lands.
+// A change's own answer, shown at once rather than when its event lands; one
+// the event already brought is left as it is.
 function applyItem(todo: Todo) {
   useTodos.setState((s) => {
     const at = s.items.findIndex((t) => t.id === todo.id);
+    if (at >= 0 && s.items[at].updatedAt >= todo.updatedAt) return s;
     const items = at < 0 ? [...s.items, todo] : s.items.map((t, i) => (i === at ? todo : t));
     return { items };
   });
@@ -61,6 +56,11 @@ export async function updateTodo(id: string, change: TodoChange): Promise<Todo> 
   const todo = (await TodoUpdate(id, change)) as Todo;
   applyItem(todo);
   return todo;
+}
+
+// Puts a to-do just before `before`, or just after `after`, in To do.
+export async function moveTodo(id: string, anchor: { before?: string; after?: string }): Promise<void> {
+  applySnapshot((await TodoMove(id, anchor.before ?? null, anchor.after ?? null)) as Snapshot);
 }
 
 export async function removeTodo(id: string): Promise<void> {

@@ -20,6 +20,7 @@ import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.navigation.SettingsKey
 import cx.lpm.mobile.core.navigation.StatsKey
 import cx.lpm.mobile.core.navigation.TerminalKey
+import cx.lpm.mobile.core.navigation.TodosKey
 import cx.lpm.mobile.core.navigation.UsageKey
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.projects.ProjectsSlots
@@ -77,6 +78,7 @@ fun ProjectsRoute(
         modifier = modifier,
         menuActions = ProjectsMenuActions(
             automations = { onNavigate(AutomationsKey()) },
+            todos = { onNavigate(TodosKey()) },
             stats = { onNavigate(StatsKey()) },
             usage = { onNavigate(UsageKey()) },
             settings = { onNavigate(SettingsKey) },

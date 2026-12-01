@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runVerdict } from "./todoRunWatch";
 import {
+  moveAnchor,
   openCount,
   readTodoTabRef,
   recentlyDone,
@@ -23,6 +24,7 @@ const todo = (over: Partial<Todo>): Todo => ({
   updatedAt: 0,
   runAt: 0,
   doneAt: 0,
+  rank: 0,
   ...over,
 });
 
@@ -49,13 +51,22 @@ describe("sections", () => {
 
   it("puts what needs review first and leaves out empty sections", () => {
     const sections = todoSections(items, { kind: "all" });
-    expect(sections.map((s) => s.status)).toEqual(["review", "todo"]);
+    expect(sections.map((s) => s.key)).toEqual(["review", "next"]);
     expect(sections[1].items.map((t) => t.id)).toEqual(["2", "1", "5"]);
   });
 
   it("filters by project and by the Inbox", () => {
-    expect(todoSections(items, { kind: "project", name: "api" }).map((s) => s.status)).toEqual(["review"]);
+    expect(todoSections(items, { kind: "project", name: "api" }).map((s) => s.key)).toEqual(["review"]);
     expect(todoSections(items, { kind: "inbox" })[0].items.map((t) => t.id)).toEqual(["5"]);
+  });
+
+  it("lists To do by place, the first three up next and the rest for later", () => {
+    const ranked = ["d", "a", "c", "b"].map((id, rank) => todo({ id, rank }));
+    const sections = todoSections(ranked, { kind: "all" });
+    expect(sections.map((s) => [s.key, s.items.map((t) => t.id)])).toEqual([
+      ["next", ["d", "a", "c"]],
+      ["later", ["b"]],
+    ]);
   });
 
   it("counts open to-dos and lists done ones from this week", () => {
@@ -96,5 +107,20 @@ describe("runs", () => {
     expect(runVerdict(running, null, 60_000)).toBeNull();
     expect(runVerdict(running, null, 3 * 60_000)).toBe("todo");
     expect(runVerdict(todo({}), null, 3 * 60_000)).toBeNull();
+  });
+});
+
+describe("moving a to-do", () => {
+  const list = ["a", "b", "c"].map((id, rank) => todo({ id, rank }));
+
+  it("anchors before the one it lands on, or after the last", () => {
+    expect(moveAnchor(list, "c", 0)).toEqual({ before: "a" });
+    expect(moveAnchor(list, "a", 1)).toEqual({ before: "c" });
+    expect(moveAnchor(list, "a", 2)).toEqual({ after: "c" });
+  });
+
+  it("does nothing where it already is or for one not listed", () => {
+    expect(moveAnchor(list, "b", 1)).toBeNull();
+    expect(moveAnchor(list, "x", 0)).toBeNull();
   });
 });

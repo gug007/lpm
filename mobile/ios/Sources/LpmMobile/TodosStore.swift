@@ -1,0 +1,95 @@
+import Foundation
+
+/// The Mac's to-dos, reached as `model.todos`: one list for all its projects,
+/// kept in step as the desktop or any phone changes it. Every change is
+/// answered with the whole list.
+@Observable @MainActor
+final class TodosStore {
+    @ObservationIgnored weak var model: AppModel?
+    private var client: LpmClient? { model?.client }
+
+    var items: [TodoItem] = []
+    var loaded = false
+    var error: String?
+    @ObservationIgnored private var rev = -1
+
+    var available: Bool { client?.hostFeatures.contains(LpmClient.todosFeature) == true }
+
+    var openCount: Int { TodoListing.openCount(items) }
+
+    func noteReady(features: Set<String>) {
+        guard features.contains(LpmClient.todosFeature) else {
+            items = []
+            loaded = false
+            return
+        }
+        client?.requestTodos()
+    }
+
+    func load() {
+        guard available else { return }
+        client?.requestTodos()
+    }
+
+    /// Only a newer list is taken: a change's reply and its push carry the same one.
+    func apply(rev: Int, items list: [TodoItem], error failure: String?) {
+        if rev > self.rev {
+            self.rev = rev
+            items = list
+            loaded = true
+        }
+        if let failure {
+            error = failure
+            Haptics.error()
+        }
+    }
+
+    func add(project: String, text: String) {
+        error = nil
+        client?.todoAdd(project: project, text: text)
+    }
+
+    func setDone(_ todo: TodoItem, _ done: Bool) {
+        error = nil
+        client?.todoUpdate(id: todo.id, status: done ? "done" : "todo")
+        Haptics.tap()
+    }
+
+    func remove(_ todo: TodoItem) {
+        error = nil
+        items.removeAll { $0.id == todo.id }
+        client?.todoRemove(id: todo.id)
+    }
+
+    /// Puts a waiting one first among the ones `scope` lists.
+    func moveToTop(_ todo: TodoItem, in scope: TodoScope) {
+        guard let first = TodoListing.waiting(items, scope).first, first.id != todo.id else { return }
+        error = nil
+        client?.todoMove(id: todo.id, before: first.id, after: nil)
+    }
+
+    /// `place` is "here", "copy" or "worktree".
+    func run(_ todo: TodoItem, agent: String, place: String) {
+        error = nil
+        client?.todoRun(id: todo.id, agent: agent, place: place)
+        Haptics.success()
+    }
+
+    func handleConnectionReset() {
+        rev = -1
+    }
+}
+
+extension AppModel {
+    /// A to-do's project as the list names it: the Inbox, or the project's label.
+    func todoProjectTitle(_ name: String) -> String {
+        name.isEmpty ? TodoListing.inbox : talk.projectTitle(name)
+    }
+
+    func wireTodos(_ c: LpmClient) {
+        c.onTodos = { [weak self, weak c] rev, items, error in
+            guard let self, let c, c === self.client else { return }
+            self.todos.apply(rev: rev, items: items, error: error)
+        }
+    }
+}

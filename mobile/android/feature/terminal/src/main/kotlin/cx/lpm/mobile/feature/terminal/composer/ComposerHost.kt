@@ -175,6 +175,10 @@ internal fun ComposerHost(
                         viewModel.pickPlace(it)
                         focusField = true
                     },
+                    pickAgent = {
+                        viewModel.pickAgent(it)
+                        focusField = true
+                    },
                     pickIssue = {
                         viewModel.pickIssue(it)
                         focusField = true

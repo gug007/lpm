@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Brain, CircleDot, Copy, File, FileDiff, Folder, FolderGit2, GitBranch, GitCommitHorizontal, GitCompare, GitPullRequest, Monitor, Plus, ScrollText, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Bot, Brain, CircleDot, Copy, File, FileDiff, Folder, FolderGit2, GitBranch, GitCommitHorizontal, GitCompare, GitPullRequest, Monitor, Plus, ScrollText, SquareTerminal, type LucideIcon } from "lucide-react";
 import type { MentionItem, MentionKind } from "../mentions";
 
 const GAP = 6;
@@ -20,6 +20,7 @@ const KIND_LABEL: Record<MentionKind, string> = {
   "memory-save": "",
   "service-log": "logs",
   "terminal-log": "logs",
+  agent: "agent",
   diff: "diff",
   commit: "commit",
   pr: "pull request",
@@ -38,6 +39,7 @@ const KIND_ICON: Record<MentionKind, LucideIcon> = {
   "memory-save": Plus,
   "service-log": ScrollText,
   "terminal-log": SquareTerminal,
+  agent: Bot,
   diff: GitCompare,
   commit: GitCommitHorizontal,
   pr: GitPullRequest,
@@ -170,9 +172,9 @@ export function MentionMenu({
                 {item.detail}
               </span>
             )}
-            {KIND_LABEL[item.kind] && (
+            {(item.tag ?? KIND_LABEL[item.kind]) && (
               <span className="ml-2 shrink-0 text-[10px] uppercase tracking-wider text-[var(--text-muted)] opacity-60">
-                {KIND_LABEL[item.kind]}
+                {item.tag ?? KIND_LABEL[item.kind]}
               </span>
             )}
           </button>

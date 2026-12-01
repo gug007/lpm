@@ -64,6 +64,7 @@ struct TerminalComposer: View {
     @State private var cachedBranches: [GitBranch] = []
     @State private var cachedServices: [ServiceInfo] = []
     @State private var cachedComputers: [MentionComputer] = []
+    @State private var cachedAgents: [MentionAgent] = []
     @State private var cachedIssues: [RepoIssue] = []
     // Pill wrap-detection and field sizing: measured pill width plus the probe's
     // text heights at both layout widths and the single-line reference.
@@ -187,7 +188,7 @@ struct TerminalComposer: View {
     private var fileMentions: [MentionEntry] { cachedMentionFiles.filter { !$0.changed } }
     private var hasMentionContent: Bool {
         !cachedMentionFiles.isEmpty || !cachedComputers.isEmpty || !cachedIssues.isEmpty || !cachedBranches.isEmpty
-            || !cachedServices.isEmpty
+            || !cachedServices.isEmpty || !cachedAgents.isEmpty
             || (terminalTools && mentionActive)
     }
 
@@ -196,12 +197,14 @@ struct TerminalComposer: View {
     private func recomputeMentions() {
         guard let q = mentionQuery else {
             cachedMentionFiles = []; cachedComputers = []; cachedIssues = []; cachedBranches = []; cachedServices = []
+            cachedAgents = []
             return
         }
         let all = model.mentions[project] ?? []
         let hits = q.isEmpty ? all : all.filter { $0.path.localizedCaseInsensitiveContains(q) }
         cachedMentionFiles = Array(hits.prefix(50))
         cachedComputers = mentionComputers.matching(q)
+        cachedAgents = mentionAgents.matching(q)
         cachedIssues = repoIssues.matching(q)
         // Branches only surface once a fragment is typed (desktop behavior).
         if q.isEmpty {
@@ -313,6 +316,7 @@ struct TerminalComposer: View {
             .onChange(of: repoIssues) { _, _ in if mentionActive { recomputeMentions() } }
             .onChange(of: branchesCount) { _, _ in if mentionActive { recomputeMentions() } }
             .onChange(of: servicesCount) { _, _ in if mentionActive { recomputeMentions() } }
+            .onChange(of: mentionAgents) { _, _ in if mentionActive { recomputeMentions() } }
             .photosPicker(isPresented: $showPhotoPicker, selection: $photoItems,
                           maxSelectionCount: 10, matching: .any(of: [.images, .videos]),
                           photoLibrary: .shared())
@@ -375,9 +379,9 @@ struct TerminalComposer: View {
             } else if mentionActive && hasMentionContent {
                 ComposerMentionMenu(
                     project: project,
-                    changed: changedMentions, computers: cachedComputers, issues: cachedIssues,
+                    changed: changedMentions, computers: cachedComputers, agents: cachedAgents, issues: cachedIssues,
                     files: fileMentions, branches: cachedBranches, services: cachedServices,
-                    pickPath: pickPath, pickPlace: pickPlace, pickIssue: pickIssue, pickBranch: pickBranch,
+                    pickPath: pickPath, pickPlace: pickPlace, pickAgent: pickAgent, pickIssue: pickIssue, pickBranch: pickBranch,
                     includeTerminalOutput: terminalTools,
                     pickTerminalOutput: pickTerminalOutput, pickServiceLog: pickServiceLog,
                     previewColorScheme: systemColorScheme)
@@ -431,6 +435,12 @@ struct TerminalComposer: View {
     private var repoIssues: [RepoIssue] { model.gitExtras.issues[project] ?? [] }
     private var branchesCount: Int { model.git.branches[project]?.count ?? 0 }
     private var servicesCount: Int { model.services[project]?.count ?? 0 }
+    // The project's other agents, for this tab's agent to wait on or ask about.
+    // An SSH project's agents run where lpm's commands don't reach.
+    private var mentionAgents: [MentionAgent] {
+        guard terminalTools, !sshProject else { return [] }
+        return MentionAgent.list(model.terminals[project] ?? [], own: termId)
+    }
 
     // MARK: input row
 
@@ -993,6 +1003,9 @@ struct TerminalComposer: View {
     }
     private func pickPlace(_ place: MentionPlace) {
         replaceMention(with: place.insert + " ")
+    }
+    private func pickAgent(_ agent: MentionAgent) {
+        replaceMention(with: agent.insert + " ")
     }
     private func replaceMention(with replacement: String) {
         guard let at = store.text.lastIndex(of: "@") else { return }

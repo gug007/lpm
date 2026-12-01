@@ -332,6 +332,7 @@ macro_rules! all_command_handlers {
             todos_list,
             todo_add,
             todo_update,
+            todo_move,
             todo_remove,
             run_after_list,
             run_after_arm,

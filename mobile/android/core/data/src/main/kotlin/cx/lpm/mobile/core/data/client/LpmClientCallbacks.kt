@@ -77,6 +77,7 @@ import cx.lpm.mobile.core.protocol.RunAfterList
 import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
+import cx.lpm.mobile.core.protocol.TodoList
 import java.time.Instant
 import kotlinx.serialization.json.JsonObject
 
@@ -269,6 +270,9 @@ abstract class LpmClientCallbacks {
     var onRunAfter: ((reply: RunAfterList) -> Unit)? = null
     var onRunAfterOptions: ((reply: RunAfterOptionsReply) -> Unit)? = null
     var onRunAfterArm: ((reply: RunAfterArmReply) -> Unit)? = null
+
+    // To-dos: the Mac's whole list, as the answer to every change and as a push.
+    var onTodos: ((reply: TodoList) -> Unit)? = null
 
     // The open pull request merged, and whether its branch went with it.
     var onGitMergePr: (

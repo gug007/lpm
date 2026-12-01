@@ -20,6 +20,8 @@ export interface TerminalTargetInfo {
   // Stable per-terminal id a moved draft is parked under, so it survives a
   // restart that hands the tab a new pty id.
   historyKey: string;
+  // The agent CLI it runs ("claude", "codex"…); empty or absent for a shell.
+  agent?: string;
 }
 
 interface TerminalTargetsState {
@@ -54,7 +56,8 @@ function sameTargets(a: TerminalTargetInfo[], b: TerminalTargetInfo[]): boolean 
         t.id === b[i].id &&
         t.label === b[i].label &&
         t.emoji === b[i].emoji &&
-        t.historyKey === b[i].historyKey,
+        t.historyKey === b[i].historyKey &&
+        t.agent === b[i].agent,
     )
   );
 }

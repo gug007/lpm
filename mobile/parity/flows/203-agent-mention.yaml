@@ -1,0 +1,27 @@
+# The project's other agent tabs in the composer's @ menu; picking one puts in the
+# tab's name with its id and how to act once it finishes its turn (lpm when-done).
+appId: cx.lpm.mobile
+name: 203-agent-mention
+tags: [demo, terminal, composer]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Terminal 1"
+    timeout: 5000
+- tapOn: "Terminal 1"
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 10000
+- tapOn: "Message"
+- inputText: "Review it when @Cla"
+- extendedWaitUntil:
+    visible: "AGENTS"
+    timeout: 5000
+- assertVisible: "Claude Code"
+- takeScreenshot: 1-agents
+- tapOn: "Claude"
+- extendedWaitUntil:
+    visible: ".*Claude Code agent in lpm tab demo-storefront-claude.*"
+    timeout: 5000
+- takeScreenshot: 2-picked

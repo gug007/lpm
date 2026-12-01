@@ -8,6 +8,7 @@ import {
   Flag,
   GitBranch,
   GitPullRequest,
+  ListChecks,
   Plug,
   Tag,
   TriangleAlert,
@@ -25,6 +26,7 @@ const RUNNING = "var(--accent-purple)";
 export const ROW_DETAIL_LOOK: Record<RowDetail, { Icon: LucideIcon; color: string }> = {
   status: { Icon: Flag, color: WORK },
   alert: { Icon: TriangleAlert, color: WORK },
+  todos: { Icon: ListChecks, color: WORK },
   pr: { Icon: GitPullRequest, color: REVIEW },
   checks: { Icon: CircleCheck, color: REVIEW },
   branch: { Icon: GitBranch, color: GIT },

@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.MentionAgent
 import cx.lpm.mobile.core.model.MentionPlace
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.ServiceInfo
@@ -155,7 +156,18 @@ class ComposerViewModel @AssistedInject constructor(
                     branches = branches,
                     services = projectsState?.services?.get(target.project).orEmpty(),
                     computers = terms?.mentionComputers?.get(target.project).orEmpty(),
-                    issues = openIssues
+                    issues = openIssues,
+                    // An SSH project's agents run where lpm's commands don't reach.
+                    agents = if (tools &&
+                        projectsState?.project(target.project)?.isRemote != true
+                    ) {
+                        MentionAgent.list(
+                            terms?.terminals?.get(target.project).orEmpty(),
+                            target.termId
+                        )
+                    } else {
+                        emptyList()
+                    }
                 )
             } ?: MentionResults(),
             memoryAvailable = tools && projectsState?.project(target.project)?.isRemote != true,
@@ -397,6 +409,9 @@ class ComposerViewModel @AssistedInject constructor(
 
     /** A place on another computer goes in as the Mac wrote it, without an "@". */
     fun pickPlace(place: MentionPlace) = replaceMention("${place.insert} ")
+
+    /** Another agent tab goes in as its name, id and how to wait on it, without an "@". */
+    fun pickAgent(agent: MentionAgent) = replaceMention("${agent.insert} ")
 
     fun pickIssue(issue: RepoIssue) {
         stripMentionFragment()

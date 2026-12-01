@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  AFTER_START_MS,
   SENT_SETTLE_MS,
   SETTLED_QUIET_MS,
   STALE_WORKING_MS,
+  afterReadiness,
   foregroundKind,
   readiness,
   stoppedOnProblem,
@@ -106,5 +108,30 @@ describe("foregroundKind", () => {
     expect(foregroundKind("node")).toBe("program");
     expect(foregroundKind("")).toBe("unknown");
     expect(foregroundKind(null)).toBe("unknown");
+  });
+});
+
+describe("afterReadiness", () => {
+  const queued = { now: NOW, createdAt: NOW - 1_000, open: true, agent: null, sawBusy: false };
+
+  it("waits while the other agent works or asks", () => {
+    expect(afterReadiness({ ...queued, agent: { state: "working", since: NOW - 5_000 } })).toMatchObject({ hold: "after" });
+    expect(afterReadiness({ ...queued, agent: { state: "needs-you", since: NOW } })).toMatchObject({ hold: "after" });
+  });
+
+  it("goes once the turn it waited for has ended", () => {
+    expect(afterReadiness({ ...queued, agent: { state: "done", since: NOW - 5_000, until: NOW } })).toEqual({ ready: true });
+    expect(afterReadiness({ ...queued, sawBusy: true })).toEqual({ ready: true });
+  });
+
+  it("doesn't take a turn that ended before it was queued for the one it waits on", () => {
+    const old = { state: "done" as const, since: NOW - 9_000, until: NOW - 5_000 };
+    expect(afterReadiness({ ...queued, agent: old })).toEqual({ ready: false, hold: "after", retryAt: queued.createdAt + AFTER_START_MS });
+    expect(afterReadiness({ ...queued, agent: old, now: queued.createdAt + AFTER_START_MS })).toEqual({ ready: true });
+  });
+
+  it("holds after a problem in that turn, and when the tab is gone", () => {
+    expect(afterReadiness({ ...queued, agent: { state: "error", since: NOW } })).toMatchObject({ hold: "problem" });
+    expect(afterReadiness({ ...queued, open: false })).toMatchObject({ hold: "gone" });
   });
 });

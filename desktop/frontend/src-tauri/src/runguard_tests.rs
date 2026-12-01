@@ -52,6 +52,7 @@ fn only_answering_replying_pairing_starting_tasks_and_reaching_other_computers_a
         "rename_project",
         "set_project_status",
         "close_tab",
+        "when_done",
         "list_jobs",
         "run_job",
         "ping",

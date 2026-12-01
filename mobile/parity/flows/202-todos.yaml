@@ -1,0 +1,46 @@
+appId: cx.lpm.mobile
+name: 202-todos
+tags: [demo, todos]
+---
+- runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/open-more-menu.yaml
+- tapOn: "To-dos.*"
+- extendedWaitUntil:
+    visible: "Add retries to the Stripe webhook"
+    timeout: 5000
+- assertVisible: "Needs your review"
+- assertVisible: "Up next"
+- assertVisible: "Later"
+- takeScreenshot: 1-todos
+- tapOn: "api-gateway.*"
+- assertVisible: "Rate-limit /login by IP and email"
+- assertNotVisible: "Add retries to the Stripe webhook"
+- takeScreenshot: 2-one-project
+- tapOn: "All.*"
+- tapOn: "Add retries to the Stripe webhook"
+- extendedWaitUntil:
+    visible: "Run on Demo Mac"
+    timeout: 5000
+- assertVisible: "Where"
+- takeScreenshot: 3-run-sheet
+- tapOn: "Duplicate"
+- tapOn:
+    text: "Run on Demo Mac"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "Claude finished"
+    timeout: 10000
+- takeScreenshot: 4-ran
+- tapOn: "New To-do"
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 3000
+- inputText: "Write the release notes"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible: "Save"
+    timeout: 5000
+- assertVisible: "Write the release notes"
+- takeScreenshot: 5-added

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="todos_title">To-dos</string>
+    <string name="todos_new">New To-do</string>
+    <string name="todos_back">Back</string>
+    <string name="todos_all">All</string>
+    <string name="todos_done_week">Done this week (%1$d)</string>
+    <string name="todos_empty_all">Nothing to do yet</string>
+    <string name="todos_empty_here">Nothing to do here yet</string>
+    <string name="todos_empty_body">Write down work for later, then run it with an agent when you\'re ready.</string>
+    <string name="todos_run">Run</string>
+    <string name="todos_mark_done">Mark Done</string>
+    <string name="todos_not_done">Not Done</string>
+    <string name="todos_running">Running</string>
+    <string name="todos_swipe_done">Done</string>
+    <string name="todos_delete">Delete</string>
+    <string name="todos_move_top">Move to Top</string>
+    <string name="todos_error_title">Couldn\'t Change the To-do</string>
+    <string name="todos_ok">OK</string>
+    <string name="todos_finished">%1$s finished</string>
+    <string name="todos_agent_age">%1$s · %2$s</string>
+    <string name="todo_title">To-do</string>
+    <string name="todo_done">Done</string>
+    <string name="todo_run_with">Run With</string>
+    <string name="todo_agent">Agent</string>
+    <string name="todo_where">Where</string>
+    <string name="todo_here">New Tab</string>
+    <string name="todo_copy">Duplicate</string>
+    <string name="todo_worktree">Worktree</string>
+    <string name="todo_run_on">Run on %1$s</string>
+    <string name="todo_no_project">Pick a project for this to-do on the Mac before running it.</string>
+    <string name="todo_open_tab">Open Tab</string>
+    <string name="todo_where_mac">%1$s · %2$s</string>
+    <string name="todo_new_cancel">Cancel</string>
+    <string name="todo_new_save">Save</string>
+    <string name="todo_new_hint">What should an agent do? The first line is its title.</string>
+    <string name="todo_new_project">Project</string>
+</resources>

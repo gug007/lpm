@@ -11,7 +11,7 @@ import { sendToTerminal, useTerminalTargets, type TerminalTargetInfo } from "../
 import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import { announceMissed, announceSent } from "./announce";
 import { enableCloseout } from "./closeout";
-import { foregroundKind, readiness, stoppedOnProblem } from "./readiness";
+import { afterReadiness, foregroundKind, readiness, stoppedOnProblem } from "./readiness";
 import { createClosedTabReconciler } from "./reconcile";
 
 // A terminal that refuses a prompt (a paste still going in, a session that
@@ -21,13 +21,31 @@ const RETRY_CAP_MS = 5 * 60_000;
 // After this many refusals in a row the prompt shows as waiting on its terminal.
 const AWAY_AFTER_FAILURES = 3;
 
-function findTarget(item: ScheduledPrompt): TerminalTargetInfo | null {
-  const targets = useTerminalTargets.getState().byProject[item.projectName];
-  return targets?.find((t) => t.historyKey === item.historyKey) ?? null;
+function findTab(projectName: string, historyKey: string): TerminalTargetInfo | null {
+  const targets = useTerminalTargets.getState().byProject[projectName];
+  return targets?.find((t) => t.historyKey === historyKey) ?? null;
 }
+
+const findTarget = (item: ScheduledPrompt) => findTab(item.projectName, item.historyKey);
 
 function paneAgentOf(projectName: string, terminalId: string) {
   return paneAgentStatus(derivePaneStatus(projectStatusEntries(projectName), Date.now()), terminalId);
+}
+
+// The other tab a `lpm when-done` prompt waits on, and its agent.
+function watchedOf(item: ScheduledPrompt) {
+  const after = item.after;
+  const tab = after ? findTab(after.projectName, after.historyKey) : null;
+  return { tab, agent: after && tab ? paneAgentOf(after.projectName, tab.id) : null };
+}
+
+// What a held prompt is looked at again for: a change in its own agent, or in
+// the one it waits on.
+function agentsKey(item: ScheduledPrompt, target: TerminalTargetInfo): string {
+  const own = paneAgentOf(item.projectName, target.id)?.state ?? "";
+  if (!item.after) return own;
+  const { tab, agent } = watchedOf(item);
+  return `${own}|${tab ? (agent?.state ?? "") : "gone"}`;
 }
 
 function current(id: string): ScheduledPrompt | undefined {
@@ -51,6 +69,8 @@ export function startSendLaterRunner(): () => void {
   // asked about again until something moves.
   const held = new Map<string, { until: number; agentState: string }>();
   const failures = new Map<string, number>();
+  // `lpm when-done` prompts whose other tab was seen busy since they were queued.
+  const sawBusy = new Set<string>();
   const reconcile = createClosedTabReconciler();
   let timer: number | null = null;
   let queued = false;
@@ -93,6 +113,23 @@ export function startSendLaterRunner(): () => void {
       const foreground = foregroundKind(await TerminalForegroundCommand(target.id).catch(() => ""));
       const due = current(item.id);
       if (!due || due.state !== "due") return;
+      if (due.after && !due.force) {
+        const watched = watchedOf(due);
+        const busy = watched.agent?.state === "working" || watched.agent?.state === "needs-you";
+        if (busy) sawBusy.add(due.id);
+        const after = afterReadiness({
+          now: Date.now(),
+          createdAt: due.createdAt,
+          open: watched.tab !== null,
+          agent: watched.agent,
+          sawBusy: sawBusy.has(due.id),
+        });
+        if (!after.ready) {
+          setHold(due.id, after.hold);
+          held.set(due.id, { until: after.retryAt ?? Infinity, agentState: agentsKey(due, target) });
+          return;
+        }
+      }
       const outputAt = interactivePaneOutputAt(target.id);
       const agent = paneAgentOf(due.projectName, target.id);
       const verdict = readiness({
@@ -108,7 +145,7 @@ export function startSendLaterRunner(): () => void {
       });
       if (!verdict.ready) {
         setHold(due.id, verdict.hold);
-        held.set(due.id, { until: verdict.retryAt ?? Infinity, agentState: agent?.state ?? "" });
+        held.set(due.id, { until: verdict.retryAt ?? Infinity, agentState: agentsKey(due, target) });
         return;
       }
       const payload = await buildTerminalPayload(target.id, due.text, due.images);
@@ -146,6 +183,7 @@ export function startSendLaterRunner(): () => void {
     const now = Date.now();
     const live = new Set(items.map((i) => i.id));
     for (const id of sent) if (!live.has(id)) sent.delete(id);
+    for (const id of sawBusy) if (!live.has(id)) sawBusy.delete(id);
     let soonest = reconcile(items, now);
     for (const item of items) {
       if (item.state !== "due" || sent.has(item.id) || inFlight.has(item.id)) continue;
@@ -168,7 +206,7 @@ export function startSendLaterRunner(): () => void {
       }
       const wait = held.get(item.id);
       if (wait) {
-        if (wait.until > now && wait.agentState === (paneAgentOf(item.projectName, target.id)?.state ?? "")) {
+        if (wait.until > now && wait.agentState === agentsKey(item, target)) {
           soonest = Math.min(soonest, wait.until);
           continue;
         }

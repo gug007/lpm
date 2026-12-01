@@ -41,6 +41,7 @@ import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.data.usage.StatsStore
 import cx.lpm.mobile.core.data.usage.UsageStore
 import cx.lpm.mobile.core.data.usage.WeeklyRecapStore
@@ -129,7 +130,8 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory { PushStore(it, registrar, answers) },
             SessionStore.Factory(::WaitingHeadsUp),
             SessionStore.Factory(::TalkStore),
-            SessionStore.Factory(::RunAfterStore)
+            SessionStore.Factory(::RunAfterStore),
+            SessionStore.Factory(::TodosStore)
         )
     )
     val session = MacSession(env, visitHost = null)

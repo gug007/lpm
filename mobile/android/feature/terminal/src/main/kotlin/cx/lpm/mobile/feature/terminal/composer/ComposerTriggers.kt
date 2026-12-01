@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.terminal.composer
 
 import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.MentionAgent
 import cx.lpm.mobile.core.model.MentionComputer
 import cx.lpm.mobile.core.model.MentionEntry
 import cx.lpm.mobile.core.model.RepoIssue
@@ -52,18 +53,19 @@ internal fun mentionQuery(text: String): String? {
 
 /**
  * The @-mention menu's rows for a fragment: files (changes first), places on other
- * computers, open issues, branches, running services.
+ * computers, the project's other agents, open issues, branches, running services.
  */
 data class MentionResults(
     val changed: List<MentionEntry> = emptyList(),
     val computers: List<MentionComputer> = emptyList(),
+    val agents: List<MentionAgent> = emptyList(),
     val issues: List<RepoIssue> = emptyList(),
     val files: List<MentionEntry> = emptyList(),
     val branches: List<GitBranch> = emptyList(),
     val services: List<ServiceInfo> = emptyList()
 ) {
-    val isEmpty: Boolean get() = changed.isEmpty() && computers.isEmpty() && issues.isEmpty() &&
-        files.isEmpty() && branches.isEmpty() && services.isEmpty()
+    val isEmpty: Boolean get() = changed.isEmpty() && computers.isEmpty() && agents.isEmpty() &&
+        issues.isEmpty() && files.isEmpty() && branches.isEmpty() && services.isEmpty()
 }
 
 private const val MENTION_FILES = 50
@@ -75,7 +77,8 @@ internal fun mentionResults(
     branches: List<GitBranch>,
     services: List<ServiceInfo>,
     computers: List<MentionComputer> = emptyList(),
-    issues: List<RepoIssue> = emptyList()
+    issues: List<RepoIssue> = emptyList(),
+    agents: List<MentionAgent> = emptyList()
 ): MentionResults {
     val hits = if (query.isEmpty()) {
         entries
@@ -89,6 +92,13 @@ internal fun mentionResults(
     return MentionResults(
         changed = shown.filter { it.changed },
         computers = computers.matching(query),
+        agents = if (query.isEmpty()) {
+            agents
+        } else {
+            agents.filter {
+                it.name.contains(query, ignoreCase = true)
+            }
+        },
         issues = issues.matching(query),
         files = shown.filterNot { it.changed },
         // Branches only surface once a fragment is typed, as on the desktop.

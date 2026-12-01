@@ -16,6 +16,7 @@ export const ROW_DETAILS = [
   "commit",
   "ports",
   "version",
+  "todos",
 ] as const;
 
 export type RowDetail = (typeof ROW_DETAILS)[number];

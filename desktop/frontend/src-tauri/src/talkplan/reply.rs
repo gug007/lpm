@@ -84,6 +84,15 @@ fn timing(v: &Value, kind: TalkKind, now: NaiveDateTime) -> Result<(TalkWhen, i6
     Ok((when, at, repeat))
 }
 
+/// Where an agent plan runs, as a plan or a phone names it.
+pub(crate) fn place_of(word: &str) -> TalkPlace {
+    match word {
+        "copy" | "duplicate" => TalkPlace::Copy,
+        "worktree" => TalkPlace::Worktree,
+        _ => TalkPlace::Here,
+    }
+}
+
 fn agent_plan(v: &Value, ctx: &TalkContext) -> Result<(TalkPlan, Vec<String>), String> {
     let saved = ctx.todos.iter().find(|t| !t.id.is_empty() && t.id == text_of(v, "todo"));
     let prompt = saved.map_or(prompt_of(v), |t| t.text.as_str()).to_string();
@@ -104,11 +113,7 @@ fn agent_plan(v: &Value, ctx: &TalkContext) -> Result<(TalkPlan, Vec<String>), S
             }
         }
     }
-    let place = match text_of(v, "where").as_str() {
-        "copy" | "duplicate" => TalkPlace::Copy,
-        "worktree" => TalkPlace::Worktree,
-        _ => TalkPlace::Here,
-    };
+    let place = place_of(&text_of(v, "where"));
     let said_agent = text_of(v, "agent").to_lowercase();
     let agent = ctx
         .agents

@@ -1,5 +1,7 @@
-export const BTN_PRIMARY =
-  "rounded-md bg-[var(--text-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-85 disabled:cursor-default disabled:opacity-40";
+// The primary button's colors, for a control that sizes itself.
+export const BTN_PRIMARY_TONE =
+  "bg-[var(--text-primary)] text-[var(--bg-primary)] transition-opacity hover:opacity-85";
+export const BTN_PRIMARY = `rounded-md ${BTN_PRIMARY_TONE} px-3 py-1.5 text-xs font-medium disabled:cursor-default disabled:opacity-40`;
 export const BTN_SECONDARY =
   "rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-active)] disabled:opacity-50";
 // A borderless secondary button for a dialog's footer: Cancel or Not now.

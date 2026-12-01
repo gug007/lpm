@@ -860,4 +860,21 @@
 {"at": 102600, "frame": {"t": "continueInAgent", "project": "storefront", "id": "demo-storefront-3", "agent": "claude"}}
 {"at": 102600, "frame": {"t": "continueInAgent", "project": "storefront", "id": "demo-storefront-2", "agent": "codex"}}
 {"at": 102600, "frame": {"t": "continueInAgent", "project": "storefront", "id": "nope", "agent": "codex"}}
-{"at": 103000}
+{"at": 104000, "frame": {"t": "todos"}}
+{"at": 104100, "frame": {"t": "todoAdd", "project": "storefront", "text": "Write the release notes"}}
+{"at": 104100, "frame": {"t": "todoAdd", "project": "", "text": "   "}}
+{"at": 104200, "frame": {"t": "todoUpdate", "id": "todo-3", "status": "done"}}
+{"at": 104300, "frame": {"t": "todoUpdate", "id": "todo-3", "status": "todo"}}
+{"at": 104300, "frame": {"t": "todoUpdate", "id": "todo-2", "status": "running"}}
+{"at": 104300, "frame": {"t": "todoUpdate", "id": "nope", "status": "done"}}
+{"at": 104400, "frame": {"t": "todoMove", "id": "todo-6", "before": "todo-2"}}
+{"at": 104400, "frame": {"t": "todoMove", "id": "todo-5", "after": "todo-6"}}
+{"at": 104400, "frame": {"t": "todoMove", "id": "todo-4"}}
+{"at": 104400, "frame": {"t": "todoMove", "id": "todo-4", "before": "nope"}}
+{"at": 104500, "frame": {"t": "todoRemove", "id": "todo-7"}}
+{"at": 104500, "frame": {"t": "todoRemove", "id": "todo-7"}}
+{"at": 104600, "frame": {"t": "todoRun", "id": "todo-2", "agent": "codex", "where": "copy"}}
+{"at": 104600, "frame": {"t": "todoRun", "id": "todo-2", "agent": "codex", "where": "copy"}}
+{"at": 104600, "frame": {"t": "todoRun", "id": "todo-4", "agent": "claude", "where": "here"}}
+{"at": 109500, "frame": {"t": "todos"}}
+{"at": 110000}

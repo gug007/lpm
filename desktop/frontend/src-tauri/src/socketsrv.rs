@@ -21,6 +21,7 @@
 //   run_task <project> [--action=X | --command=X] [--prompt=TEXT] [--report-tab]
 //               (--report-tab: wait for the tab it opens and reply with its id)
 //   close_tab --request-hex=JSON   (tab_close.rs)
+//   when_done --request-hex=JSON   (tab_when_done.rs)
 //   refresh_label <project> [action]
 //   lpm_commands <kind> --payload-hex=JSON   (lpm_commands_cmds.rs)
 //   set_resume <project> <pane_id> <session_id> [--provider=codex|claude] [--model=<id>] [--reporter-pid=N]
@@ -281,6 +282,7 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
         "unarchive_project" => crate::project_archive::cmd_set_archived(args, app, false),
         "run_task" => cmd_run_task(args, app),
         "close_tab" => crate::tab_close::cmd_close_tab(args, store, app),
+        "when_done" => crate::tab_when_done::cmd_when_done(args, store, app),
         "lpm_commands" => crate::lpm_commands_cmds::cmd_lpm_commands(args, app),
         "set_resume" => cmd_set_resume(args, store, app),
         "agent_limits" => cmd_agent_limits(args, app),

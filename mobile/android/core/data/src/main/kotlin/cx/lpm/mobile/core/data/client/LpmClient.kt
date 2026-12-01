@@ -510,6 +510,10 @@ class LpmClient internal constructor(
         // `runAfter` frames.
         const val RUN_AFTER_FEATURE = "runAfter"
 
+        // `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove`, `todoRun` and the
+        // `todos` push.
+        const val TODOS_FEATURE = "todos"
+
         const val OFFLINE_HINT =
             "Can't reach your Mac. On cellular, make sure Tailscale is connected on both devices."
 

@@ -58,3 +58,23 @@ describe("promptStatus for a prompt queued until the agent is done", () => {
     expect(status.detail).toMatch(/sends when it's ready$/);
   });
 });
+
+describe("promptStatus for a prompt waiting on another tab", () => {
+  const after = { projectName: "saas-app", historyKey: "k2", label: "builder" };
+
+  it("names the tab it waits on", () => {
+    expect(promptStatus(prompt({ after }), "after", NOW).title).toBe("Next, when builder finishes");
+    expect(promptStatus(prompt({ after }), undefined, NOW).title).toBe("Next, when builder finishes");
+  });
+
+  it("says when that tab hit a problem or was closed", () => {
+    expect(promptStatus(prompt({ after }), "problem", NOW).title).toBe("Paused · builder hit a problem");
+    const gone = promptStatus(prompt({ after }), "gone", NOW);
+    expect(gone.title).toBe("Paused · builder was closed");
+    expect(gone.detail).toBe("Send now sends it anyway");
+  });
+
+  it("names it when lpm closed first", () => {
+    expect(promptStatus(prompt({ after, state: "missed" }), undefined, NOW).title).toBe("Missed · lpm closed before builder finished");
+  });
+});

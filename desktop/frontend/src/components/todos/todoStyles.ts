@@ -1,4 +1,5 @@
-import { BTN_PRIMARY, BTN_SECONDARY_SM } from "../ui/buttons";
+import { agentName } from "../../agentHandoff";
+import { BTN_PRIMARY, BTN_PRIMARY_TONE, BTN_SECONDARY_SM } from "../ui/buttons";
 
 // The looks every to-do view shares, so a row reads the same on the To-dos
 // page and in a project's To-dos tab.
@@ -23,3 +24,10 @@ export const TODO_CHIP_OFF =
 export const TODO_RUN = `${BTN_PRIMARY} inline-flex h-7 shrink-0 items-center gap-1.5`;
 
 export const TODO_SMALL = `${BTN_SECONDARY_SM} inline-flex h-7 shrink-0 items-center gap-1.5`;
+
+export const TODO_RUN_FACE = `${BTN_PRIMARY_TONE} inline-flex items-center gap-1.5 whitespace-nowrap rounded-l-md pl-2.5 pr-2 text-xs font-medium`;
+
+export const TODO_RUN_CARET = `${BTN_PRIMARY_TONE} inline-flex w-6 items-center justify-center rounded-r-md border-l border-[var(--bg-primary)]/25`;
+
+// "Claude", not "Claude Code", so a row's Run stays short.
+export const shortAgent = (id: string) => agentName(id).split(" ")[0];

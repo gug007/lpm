@@ -227,6 +227,10 @@ export function useTerminals(
     () => openUtilityTab("toolkit", addToolkitToPane),
     [openUtilityTab, addToolkitToPane],
   );
+  const openTodosTab = useCallback(
+    () => openUtilityTab("todos", addTodosToPane),
+    [openUtilityTab, addTodosToPane],
+  );
   const openBrowserTab = useOpenBrowserTab(
     projectName,
     treeRef,
@@ -437,6 +441,7 @@ export function useTerminals(
     openAutomationsTab,
     openCommandsTab,
     openToolkitTab,
+    openTodosTab,
     openBrowserTab,
     openAppTab,
     closeTerminal: requestCloseTab,

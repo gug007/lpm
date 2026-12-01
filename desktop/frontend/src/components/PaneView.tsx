@@ -132,6 +132,7 @@ import { pickCommands, useTerminalCommands } from "../store/terminalCommands";
 import { tabCommandDetails, tabCommandMark, terminalStripLabel } from "../tabCommand";
 import { CommandMarkIcon } from "./terminal/CommandMarkIcon";
 import { copyLink, tabLink } from "../openLinks";
+import type { AgentTab } from "../agentMentions";
 
 export type StatusKind = "Done" | "Waiting" | "Error";
 
@@ -225,9 +226,9 @@ export interface PaneViewProps {
   themeOverride: ITheme | null;
   paneStatus?: PaneStatus;
   services?: ServiceTabInfo[];
-  // Every terminal tab in the whole project ({id,label}), forwarded to the
-  // composer's "@" mention so it can reference any terminal's logs.
-  allTerminals: { id: string; label: string }[];
+  // Every terminal tab in the whole project, forwarded to the composer's "@"
+  // mention so it can reference any terminal's logs or agent.
+  allTerminals: AgentTab[];
   // Absolute working directory used to resolve relative paths printed in
   // interactive shells (typically the project root).
   interactiveCwd: string;

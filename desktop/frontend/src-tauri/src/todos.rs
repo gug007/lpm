@@ -4,14 +4,12 @@
 
 use crate::config;
 use crate::status::now_millis;
-use crate::todos_model::{apply, new_todo, prune, Snapshot, Todo, TodoChange, TodoStatus};
+use crate::todos_model::{apply, move_todo, new_todo, place_new, prune, waiting_in_order, Snapshot, Todo, TodoChange, GONE};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, State};
 
-const CHANGED_EVENT: &str = "todos-changed";
-
-const GONE: &str = "That to-do is gone.";
+pub(crate) const CHANGED_EVENT: &str = "todos-changed";
 
 #[derive(Default)]
 struct List {
@@ -82,53 +80,78 @@ impl TodoStore {
         })
     }
 
-    /// The to-dos waiting to be done, for Talk to match a sentence against.
+    /// The to-dos waiting to be done, in To do's order, for Talk to match a
+    /// sentence against.
     pub fn waiting(&self) -> Vec<Todo> {
-        self.with_list(|list| list.items.iter().filter(|t| t.status == TodoStatus::Todo).cloned().collect())
+        self.with_list(|list| waiting_in_order(&list.items))
+    }
+
+    pub fn snapshot(&self) -> Snapshot {
+        self.with_list(|list| list.snapshot())
+    }
+
+    pub fn find(&self, id: &str) -> Option<Todo> {
+        self.with_list(|list| list.items.iter().find(|t| t.id == id).cloned())
+    }
+
+    pub fn add(&self, app: &AppHandle, project: &str, text: &str) -> Result<Todo, String> {
+        let todo = new_todo(uuid::Uuid::new_v4().to_string(), project, text, now_millis())?;
+        self.mutate(app, |items| Ok(place_new(items, todo)))
+    }
+
+    pub fn update(&self, app: &AppHandle, id: &str, change: TodoChange) -> Result<Todo, String> {
+        self.mutate(app, |items| {
+            let todo = items.iter_mut().find(|t| t.id == id).ok_or(GONE)?;
+            apply(todo, change, now_millis())?;
+            Ok(todo.clone())
+        })
+    }
+
+    /// Puts a to-do just before `before`, or just after `after`, in To do.
+    pub fn move_to(&self, app: &AppHandle, id: &str, before: Option<&str>, after: Option<&str>) -> Result<Snapshot, String> {
+        self.mutate(app, |items| move_todo(items, id, before, after))?;
+        Ok(self.snapshot())
+    }
+
+    pub fn remove(&self, app: &AppHandle, id: &str) -> Result<(), String> {
+        self.mutate(app, |items| {
+            let before = items.len();
+            items.retain(|t| t.id != id);
+            if items.len() == before {
+                return Err(GONE.into());
+            }
+            Ok(())
+        })
     }
 }
 
 #[tauri::command(async)]
 pub fn todos_list(store: State<'_, TodoStore>) -> Snapshot {
-    store.with_list(|list| list.snapshot())
+    store.snapshot()
 }
 
 #[tauri::command(async)]
-pub fn todo_add(
-    app: AppHandle,
-    store: State<'_, TodoStore>,
-    project: String,
-    text: String,
-) -> Result<Todo, String> {
-    let todo = new_todo(uuid::Uuid::new_v4().to_string(), &project, &text, now_millis())?;
-    store.mutate(&app, |items| {
-        items.push(todo.clone());
-        Ok(todo)
-    })
+pub fn todo_add(app: AppHandle, store: State<'_, TodoStore>, project: String, text: String) -> Result<Todo, String> {
+    store.add(&app, &project, &text)
 }
 
 #[tauri::command(async)]
-pub fn todo_update(
+pub fn todo_update(app: AppHandle, store: State<'_, TodoStore>, id: String, change: TodoChange) -> Result<Todo, String> {
+    store.update(&app, &id, change)
+}
+
+#[tauri::command(async)]
+pub fn todo_move(
     app: AppHandle,
     store: State<'_, TodoStore>,
     id: String,
-    change: TodoChange,
-) -> Result<Todo, String> {
-    store.mutate(&app, |items| {
-        let todo = items.iter_mut().find(|t| t.id == id).ok_or(GONE)?;
-        apply(todo, change, now_millis())?;
-        Ok(todo.clone())
-    })
+    before: Option<String>,
+    after: Option<String>,
+) -> Result<Snapshot, String> {
+    store.move_to(&app, &id, before.as_deref(), after.as_deref())
 }
 
 #[tauri::command(async)]
 pub fn todo_remove(app: AppHandle, store: State<'_, TodoStore>, id: String) -> Result<(), String> {
-    store.mutate(&app, |items| {
-        let before = items.len();
-        items.retain(|t| t.id != id);
-        if items.len() == before {
-            return Err(GONE.into());
-        }
-        Ok(())
-    })
+    store.remove(&app, &id)
 }

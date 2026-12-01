@@ -80,6 +80,7 @@ pub(crate) mod relayed;
 mod tab_account;
 mod talk;
 mod tab_menu;
+mod todos;
 pub(crate) mod tabs;
 
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
@@ -221,6 +222,7 @@ const PHONE_FEATURES: &[&str] = &[
     check_log::FEATURE,
     file_write::FEATURE,
     talk::FEATURE,
+    todos::FEATURE,
     crate::aigen_limit::PHONE_FEATURE,
 ];
 
@@ -4862,6 +4864,9 @@ fn handle_msg(
         "gitIssues" | "gitIssue" => issues::handle(out, t, &v),
         "talkPlan" => talk::plan(out, app, &v),
         "talkRun" => send(ws, talk::run(hub, app, &v))?,
+        "todos" | "todoAdd" | "todoUpdate" | "todoMove" | "todoRemove" | "todoRun" => {
+            send(ws, todos::handle(hub, app, t, &v))?;
+        }
         "gitCheckLog" => check_log::handle(out, &v),
         "gitMergeResolve" | "gitMergeStop" | "gitMergeAbort" | "gitMergeContinue"
         | "gitConflictTake" | "gitConflictResolved" => conflicts::handle(app, out, t, &v),
@@ -6345,6 +6350,7 @@ fn post_push(
 fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
     tabs::install(hub, app);
     reminders::install(hub, app);
+    todos::install(hub, app);
     generate::install(hub, app);
     conflicts::install(hub, app);
     let h = hub.clone();
