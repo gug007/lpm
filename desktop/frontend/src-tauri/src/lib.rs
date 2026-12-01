@@ -115,6 +115,7 @@ mod donehold;
 #[cfg(any(windows, test))]
 mod dirdelete;
 mod dockmenu;
+mod fdlimit;
 mod file_browser;
 mod file_download;
 mod file_match;
@@ -702,6 +703,10 @@ use voicetotext::*;
 /// The argument that turns this binary into the session daemon (sessiond.rs)
 /// rather than the app. main.rs checks for it before anything else starts.
 pub use crate::sessiond::DAEMON_ARG;
+
+/// Raise this process's open-file limit. main.rs calls it before choosing a
+/// mode: the session daemon holds service terminals just as the app holds tabs.
+pub use crate::fdlimit::raise as raise_open_file_limit;
 
 /// Become the session daemon and never return. See sessiond.rs for why the
 /// daemon is this binary re-exec'd rather than a separate one.
