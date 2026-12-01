@@ -27,8 +27,16 @@ fn tabs() -> Vec<TalkTab> {
     }]
 }
 
+fn todos() -> Vec<TalkTodo> {
+    vec![TalkTodo {
+        id: "t1".into(),
+        project: "saas-app".into(),
+        text: "Move billing emails to the queue\nSend receipts from the jobs queue.".into(),
+    }]
+}
+
 fn ctx(can: TalkCan) -> TalkContext {
-    TalkContext { projects: projects(), agents: agents(), tabs: tabs(), can }
+    TalkContext { projects: projects(), agents: agents(), tabs: tabs(), todos: todos(), can }
 }
 
 fn now() -> NaiveDateTime {
@@ -74,7 +82,7 @@ fn an_unknown_project_is_asked_about() {
 fn a_label_names_the_project_it_shows_as() {
     let mut list = projects();
     list[2].label = "Storefront".into();
-    let c = TalkContext { projects: list, agents: agents(), tabs: tabs(), can: TalkCan::ALL };
+    let c = TalkContext { projects: list, agents: agents(), tabs: tabs(), todos: todos(), can: TalkCan::ALL };
     let raw = r#"{"project": "storefront", "where": "worktree", "agent": "CODEX", "prompt": "bump deps"}"#;
     let r = read_reply(raw, &c, now());
     assert_eq!(r["plan"]["project"], "saas-app");
@@ -209,4 +217,48 @@ fn an_approved_send_or_steps_plan_is_checked_again() {
     assert!(checked(&bad, &c, now_ms).is_err());
     let done_agent = json!({ "project": "glimpse", "agent": "claude", "prompt": "x", "when": "done" });
     assert!(checked(&done_agent, &c, now_ms).is_err());
+}
+
+#[test]
+fn a_todo_is_saved_with_its_project_title_and_prompt() {
+    let raw = r#"{"kind": "todo", "project": "saas-app", "title": "Add retries to the Stripe webhook", "prompt": "retry three times with backoff", "when": "at", "at": "2026-11-29 22:00"}"#;
+    let r = read(raw);
+    assert_eq!(r["plan"]["kind"], "todo");
+    assert_eq!(r["plan"]["project"], "saas-app");
+    assert_eq!(r["plan"]["label"], "Add retries to the Stripe webhook");
+    assert_eq!(r["plan"]["prompt"], "retry three times with backoff");
+    assert_eq!(r["plan"]["when"], "now");
+    let inbox = read(r#"{"kind": "todo", "project": null, "title": "", "prompt": "try postgres 18"}"#);
+    assert_eq!(inbox["plan"]["project"], "");
+    assert_eq!(inbox["plan"]["label"], "try postgres 18");
+}
+
+#[test]
+fn a_saved_todo_runs_as_an_agent_with_its_own_text() {
+    let r = read(r#"{"kind": "agent", "todo": "t1", "project": null, "agent": "codex", "prompt": ""}"#);
+    assert_eq!(r["plan"]["kind"], "agent");
+    assert_eq!(r["plan"]["todo"], "t1");
+    assert_eq!(r["plan"]["project"], "saas-app");
+    assert_eq!(r["plan"]["agent"], "codex");
+    assert_eq!(r["plan"]["prompt"], "Move billing emails to the queue\nSend receipts from the jobs queue.");
+}
+
+#[test]
+fn a_phone_without_todos_neither_saves_nor_sees_them() {
+    let older = ctx(TalkCan { todo: false, ..TalkCan::ALL });
+    let r = read_reply(r#"{"kind": "todo", "prompt": "x"}"#, &older, now());
+    assert_eq!(r["unsupported"], true);
+    let text = instruction(&older, now());
+    assert!(!text.contains("Saved to-dos"));
+    assert!(text.contains("saving to-dos"));
+    assert!(instruction(&ctx(TalkCan::ALL), now()).contains("- id \"t1\": \"Move billing emails to the queue\", in saas-app"));
+}
+
+#[test]
+fn an_approved_todo_plan_is_checked_again() {
+    let c = ctx(TalkCan::ALL);
+    let now_ms = ms(2026, 11, 29, 14, 5);
+    assert!(checked(&json!({ "kind": "todo", "project": "", "label": "x", "prompt": "" }), &c, now_ms).is_ok());
+    assert!(checked(&json!({ "kind": "todo", "project": "nope", "label": "x" }), &c, now_ms).is_err());
+    assert!(checked(&json!({ "kind": "todo", "label": " ", "prompt": "" }), &c, now_ms).is_err());
 }

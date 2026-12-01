@@ -33,6 +33,7 @@ import { initCrashReports } from "./crashReports";
 import { initStorageFullNotice } from "./storageFullNotice";
 import "./styles/globals.css";
 import { initSendLater } from "./store/sendLater";
+import { initTodos } from "./store/todos";
 import { initInterfaceSize } from "./interfaceSize";
 import { initInterfaceSizeMenu } from "./interfaceSizeMenu";
 
@@ -117,6 +118,7 @@ async function startApplication() {
     useAccountsStore.getState().hydrate();
     void useClaudePoolStore.getState().hydrate();
     void initSendLater();
+    void initTodos();
     initTTSEvents();
     logDiagnostic(
       "info",

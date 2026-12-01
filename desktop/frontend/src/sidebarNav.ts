@@ -5,6 +5,7 @@
 // top to bottom, the menu renders the rest. Moving an item out and back leaves
 // the footer exactly as it was.
 export const NAV_ITEM_IDS = [
+  "todos",
   "terminals",
   "awake",
   "automations",
@@ -25,9 +26,10 @@ export const NAV_UTILITY_IDS: readonly NavItemId[] = ["github"];
 // The lesson playlist the feedback lessons rail opens in the browser.
 export const TUTORIAL_PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLGgzBw1aFVk8";
 
-// Terminals start out in the open: a shell for anything not tied to a project
-// is reached often enough that a menu hop is a tax.
-export const DEFAULT_SIDEBAR_NAV: readonly NavItemId[] = ["terminals"];
+// To-dos and Terminals start out in the open: work written down for later and
+// a shell for anything not tied to a project are reached often enough that a
+// menu hop is a tax.
+export const DEFAULT_SIDEBAR_NAV: readonly NavItemId[] = ["todos", "terminals"];
 
 export function isNavItemId(value: unknown): value is NavItemId {
   return (

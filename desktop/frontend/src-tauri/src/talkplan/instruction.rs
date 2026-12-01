@@ -57,6 +57,11 @@ pub(super) fn instruction(ctx: &TalkContext, now: chrono::NaiveDateTime) -> Stri
     if !can.when {
         cannot.push("doing it later or on a schedule");
     }
+    if can.todo {
+        kinds.push(r#"- "todo": save a to-do for later, when the request asks to add a to-do, note something down or remember it for later, without naming a time ("add a to-do for saas-app: retry the webhook")."#.into());
+    } else {
+        cannot.push("saving to-dos");
+    }
     let mut fields = vec![
         r#"Fields for "agent":
 - "project": the exact name of one project from the list, or null when none fits or more than one fits equally.
@@ -67,6 +72,19 @@ pub(super) fn instruction(ctx: &TalkContext, now: chrono::NaiveDateTime) -> Stri
 - "label": for "copy" and "worktree", two or three plain words that name the task; otherwise ""."#
             .to_string(),
     ];
+    if can.todo {
+        fields[0].push_str(
+            r#"
+- "todo": the id of one saved to-do from the list when the request asks to run or start a saved to-do ("run the Stripe one with Codex"), otherwise null. With a to-do, "prompt" may be "" and "project" null: the to-do says both."#,
+        );
+        fields.push(
+            r#"Fields for "todo":
+- "project": the exact name of one project from the list, or null when the request names none (it waits in the Inbox).
+- "title": five to eight plain words that name the task, like a short commit message.
+- "prompt": the task in the speaker's words, without the parts that say it's a to-do or which project."#
+                .into(),
+        );
+    }
     if can.send {
         fields.push(
             r#"Fields for "send":
@@ -103,6 +121,20 @@ pub(super) fn instruction(ctx: &TalkContext, now: chrono::NaiveDateTime) -> Stri
     } else {
         String::new()
     };
+    let todos = if can.todo {
+        let lines: Vec<String> = ctx
+            .todos
+            .iter()
+            .map(|t| {
+                let place = if t.project.is_empty() { "the Inbox".to_string() } else { t.project.clone() };
+                format!("- id \"{}\": \"{}\", in {place}", t.id, t.title())
+            })
+            .collect();
+        let listed = if lines.is_empty() { "(none)".to_string() } else { lines.join("\n") };
+        format!("\n\nSaved to-dos:\n{listed}")
+    } else {
+        String::new()
+    };
     format!(
         r#"You turn one spoken request into a plan for lpm, an app that runs AI coding agents and the services of local projects. The request was dictated, so a project, tab, service, action or agent name may be misheard: match it to the closest name below. Reply with one JSON object and nothing else. Do not run tools.
 
@@ -116,7 +148,7 @@ pub(super) fn instruction(ctx: &TalkContext, now: chrono::NaiveDateTime) -> Stri
 Now: {now}
 
 Projects:
-{projects}{tabs}
+{projects}{tabs}{todos}
 
 Agents:
 {agents}"#,

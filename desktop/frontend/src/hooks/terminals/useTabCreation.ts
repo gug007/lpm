@@ -33,6 +33,7 @@ import {
   makeFiles,
   makeAutomations,
   makeCommands,
+  makeTodos,
   makeApp,
   type AppTabSeed,
   isTerminalTab,
@@ -511,6 +512,15 @@ export function useTabCreation({
     [addTerminal, forward],
   );
 
+  // To-dos tabs have no PTY either — they render the project's to-dos.
+  const addTodosToPane = useCallback(
+    (paneId?: string) => {
+      if (IS_MIRROR_WINDOW) return forward("addTodosToPane", paneId);
+      addTerminal(makeTodos(nextId("todos")), paneId);
+    },
+    [addTerminal, forward],
+  );
+
   // App tabs have no PTY either — they render an action's page.
   const addAppToPane = useCallback(
     (seed: AppTabSeed, paneId?: string) => {
@@ -536,5 +546,6 @@ export function useTabCreation({
     addFilesToPane,
     addAutomationsToPane,
     addCommandsToPane,
+    addTodosToPane,
   };
 }

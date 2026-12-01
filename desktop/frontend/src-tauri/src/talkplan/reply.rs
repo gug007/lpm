@@ -18,6 +18,11 @@ fn text_of(v: &Value, key: &str) -> String {
         .unwrap_or_default()
 }
 
+/// What the sentence asks an agent to do, trimmed but with its lines kept.
+fn prompt_of(v: &Value) -> &str {
+    v.get("prompt").and_then(Value::as_str).map(str::trim).unwrap_or_default()
+}
+
 fn match_project(said: &str, projects: &[TalkProject]) -> Option<String> {
     if said.is_empty() {
         return None;
@@ -80,16 +85,16 @@ fn timing(v: &Value, kind: TalkKind, now: NaiveDateTime) -> Result<(TalkWhen, i6
 }
 
 fn agent_plan(v: &Value, ctx: &TalkContext) -> Result<(TalkPlan, Vec<String>), String> {
-    let prompt = v
-        .get("prompt")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .unwrap_or_default()
-        .to_string();
+    let saved = ctx.todos.iter().find(|t| !t.id.is_empty() && t.id == text_of(v, "todo"));
+    let prompt = saved.map_or(prompt_of(v), |t| t.text.as_str()).to_string();
     if prompt.is_empty() {
         return Err("I didn't catch what the agent should do. Say the task too.".into());
     }
-    let project = match_project(&text_of(v, "project"), &ctx.projects).unwrap_or_default();
+    let said_project = match saved {
+        Some(t) if !t.project.is_empty() => t.project.clone(),
+        _ => text_of(v, "project"),
+    };
+    let project = match_project(&said_project, &ctx.projects).unwrap_or_default();
     let mut candidates: Vec<String> = Vec::new();
     if project.is_empty() {
         for said in v["candidates"].as_array().into_iter().flatten() {
@@ -117,19 +122,28 @@ fn agent_plan(v: &Value, ctx: &TalkContext) -> Result<(TalkPlan, Vec<String>), S
     } else {
         text_of(v, "label").chars().take(LABEL_MAX).collect::<String>().trim().to_string()
     };
-    let plan = TalkPlan { project, place, agent, prompt, label, ..TalkPlan::default() };
+    let todo = saved.map(|t| t.id.clone()).unwrap_or_default();
+    let plan = TalkPlan { project, place, agent, prompt, label, todo, ..TalkPlan::default() };
     Ok((plan, candidates))
+}
+
+const TITLE_MAX: usize = 80;
+
+fn todo_plan(v: &Value, ctx: &TalkContext) -> Result<TalkPlan, String> {
+    let title: String = text_of(v, "title").chars().take(TITLE_MAX).collect::<String>().trim().to_string();
+    let prompt = prompt_of(v).to_string();
+    if title.is_empty() && prompt.is_empty() {
+        return Err("I didn't catch the to-do. Say what you want done.".into());
+    }
+    let project = match_project(&text_of(v, "project"), &ctx.projects).unwrap_or_default();
+    let label = if title.is_empty() { prompt.lines().next().unwrap_or_default().to_string() } else { title };
+    Ok(TalkPlan { kind: TalkKind::Todo, project, label, prompt, ..TalkPlan::default() })
 }
 
 fn send_plan(v: &Value, ctx: &TalkContext) -> Result<TalkPlan, String> {
     let tab = match_tab(&text_of(v, "tab"), &ctx.tabs)
         .ok_or_else(|| "I couldn't tell which open agent you meant. Say its project or its tab's name.".to_string())?;
-    let prompt = v
-        .get("prompt")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .unwrap_or_default()
-        .to_string();
+    let prompt = prompt_of(v).to_string();
     if prompt.is_empty() {
         return Err("I didn't catch what to tell the agent.".into());
     }
@@ -221,19 +235,21 @@ pub(crate) fn read_reply(raw: &str, ctx: &TalkContext, now: NaiveDateTime) -> Va
     let kind = match text_of(&v, "kind").as_str() {
         "send" if ctx.can.send => TalkKind::Send,
         "steps" if ctx.can.steps => TalkKind::Steps,
-        "send" | "steps" => return failed("Update lpm Link to do that from your phone.", true),
+        "todo" if ctx.can.todo => TalkKind::Todo,
+        "send" | "steps" | "todo" => return failed("Update lpm Link to do that from your phone.", true),
         _ => TalkKind::Agent,
     };
     let made = match kind {
         TalkKind::Agent => agent_plan(&v, ctx),
         TalkKind::Send => send_plan(&v, ctx).map(|p| (p, Vec::new())),
         TalkKind::Steps => steps_plan(&v, &ctx.projects).map(|p| (p, Vec::new())),
+        TalkKind::Todo => todo_plan(&v, ctx).map(|p| (p, Vec::new())),
     };
     let (mut plan, candidates) = match made {
         Ok(made) => made,
         Err(error) => return failed(error, false),
     };
-    if ctx.can.when && kind != TalkKind::Steps {
+    if ctx.can.when && matches!(kind, TalkKind::Agent | TalkKind::Send) {
         match timing(&v, kind, now) {
             Ok((when, at, repeat)) => {
                 plan.when = when;
@@ -253,6 +269,7 @@ pub(crate) fn read_reply(raw: &str, ctx: &TalkContext, now: NaiveDateTime) -> Va
 fn check_when(plan: &TalkPlan, now_ms: i64) -> Result<(), String> {
     match plan.when {
         TalkWhen::Done if plan.kind != TalkKind::Send => Err("Only a message to an open agent waits for its turn.".into()),
+        TalkWhen::At if plan.kind == TalkKind::Todo => Err("A to-do waits until you run it.".into()),
         TalkWhen::At if plan.at <= 0 => Err("Pick a time for the plan first.".into()),
         TalkWhen::At if plan.repeat == TalkRepeat::Once && plan.at < now_ms - LATE_GRACE_MS => {
             Err("That time has already passed. Pick another.".into())
@@ -305,6 +322,15 @@ pub(crate) fn checked(v: &Value, ctx: &TalkContext, now_ms: i64) -> Result<TalkP
             }
             for step in &plan.steps {
                 check_step(step, &ctx.projects)?;
+            }
+            return Ok(plan);
+        }
+        TalkKind::Todo => {
+            if !plan.project.is_empty() && !ctx.projects.iter().any(|p| p.name == plan.project) {
+                return Err("That to-do names a project that isn't listed.".into());
+            }
+            if plan.label.trim().is_empty() && plan.prompt.trim().is_empty() {
+                return Err("The to-do has nothing in it.".into());
             }
             return Ok(plan);
         }

@@ -35,7 +35,8 @@ fn can_of(v: &Value) -> TalkCan {
 fn context(app: &AppHandle, can: TalkCan) -> TalkContext {
     let (projects, agents) = crate::talkplan::local_projects(app);
     let tabs = crate::talkplan::open_tabs(app, &projects);
-    TalkContext { projects, agents, tabs, can }
+    let todos = crate::talkplan::saved_todos(app, can);
+    TalkContext { projects, agents, tabs, todos, can }
 }
 
 pub(super) fn plan(out: &SyncSender<String>, app: &AppHandle, v: &Value) {
@@ -71,7 +72,7 @@ mod tests {
     #[test]
     fn an_older_phone_can_only_start_agents_now() {
         assert_eq!(can_of(&json!({ "text": "x" })), TalkCan::default());
-        let all = can_of(&json!({ "can": ["send", "steps", "when", "later"] }));
+        let all = can_of(&json!({ "can": ["send", "steps", "when", "todo", "later"] }));
         assert_eq!(all, TalkCan::ALL);
     }
 

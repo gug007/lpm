@@ -1,0 +1,156 @@
+import { useEffect, useState } from "react";
+import { ChevronDown, Loader2, Play, Trash2, X } from "lucide-react";
+import { agentName } from "../../agentHandoff";
+import { toast } from "../../notifications/toast";
+import { relativeAgo } from "../../relativeTime";
+import { removeTodo, updateTodo } from "../../store/todos";
+import {
+  errorText,
+  lastTodoAgent,
+  openTodoTab,
+  rememberTodoAgent,
+  runTodoIn,
+  setTodoStatus,
+  type TodoPlace,
+} from "../../todoRun";
+import { todoHasTab, type Todo } from "../../todos";
+import { AI_CLI_OPTIONS } from "../../types";
+import { AnchoredSelect } from "../ui/AnchoredSelect";
+import { BTN_PRIMARY, ICON_ACTION, ICON_ACTION_DANGER } from "../ui/buttons";
+import { SegmentedControl } from "../ui/SegmentedControl";
+import { TODO_RUN, TODO_SMALL } from "./todoStyles";
+import type { TodoProjectOption } from "./useTodoProjects";
+
+interface TodoPanelProps {
+  todo: Todo;
+  projects: TodoProjectOption[];
+  projectLabel: (name: string) => string;
+  onClose: () => void;
+}
+
+const PLACES: { value: TodoPlace; label: string }[] = [
+  { value: "here", label: "New tab" },
+  { value: "copy", label: "Duplicate" },
+  { value: "worktree", label: "Worktree" },
+];
+
+const failed = (what: string) => (e: unknown) => toast.error(`${what}: ${errorText(e)}`);
+
+// One to-do beside the list: its prompt to read and change, the project it's
+// for, and the one button that hands it to an agent.
+export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelProps) {
+  const [text, setText] = useState(todo.text);
+  const [agent, setAgent] = useState(lastTodoAgent);
+  const [place, setPlace] = useState<TodoPlace>("here");
+  const [options, setOptions] = useState(false);
+  useEffect(() => setText(todo.text), [todo.text]);
+
+  const saveText = () => {
+    if (text.trim() && text !== todo.text) void updateTodo(todo.id, { text }).catch(failed("Couldn't save the to-do"));
+  };
+  const run = () => {
+    saveText();
+    rememberTodoAgent(agent);
+    void runTodoIn({ ...todo, text: text.trim() || todo.text }, agent, place);
+  };
+  const ran = todo.status === "running" || todo.status === "review";
+
+  return (
+    <aside aria-label="To-do" className="flex w-[22rem] shrink-0 flex-col gap-3 overflow-y-auto border-l border-[var(--border)] pl-5">
+      <div className="flex items-center gap-1">
+        <span className="text-[12px] text-[var(--text-muted)]">Added {relativeAgo(Math.floor(todo.createdAt / 1000))}</span>
+        <span className="flex-1" />
+        <button type="button" onClick={() => void removeTodo(todo.id).catch(failed("Couldn't delete the to-do"))} aria-label="Delete to-do" title="Delete" className={ICON_ACTION_DANGER}>
+          <Trash2 size={14} />
+        </button>
+        <button type="button" onClick={onClose} aria-label="Close" className={ICON_ACTION}>
+          <X size={14} />
+        </button>
+      </div>
+
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={saveText}
+        rows={7}
+        aria-label="Prompt"
+        className="w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-2 text-[13px] leading-5 text-[var(--text-primary)] focus:border-[var(--text-muted)] focus:outline-none"
+      />
+      <p className="-mt-1.5 text-[11.5px] text-[var(--text-muted)]">The first line is the title. All of it is what the agent gets.</p>
+
+      <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
+        <span className="w-14 shrink-0">Project</span>
+        <AnchoredSelect
+          value={todo.project}
+          options={["", ...projects.map((p) => p.name)]}
+          onChange={(project) => void updateTodo(todo.id, { project }).catch(failed("Couldn't move the to-do"))}
+          label={projectLabel}
+          ariaLabel="Project"
+          triggerClassName="min-w-0 flex-1"
+        />
+      </div>
+
+      {todo.status === "todo" && (
+        <div className="mt-1 flex flex-col gap-2.5 rounded-lg border border-[var(--border)] p-3">
+          <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
+            <span className="w-14 shrink-0">Run with</span>
+            <AnchoredSelect
+              value={agent}
+              options={AI_CLI_OPTIONS.map((o) => o.value)}
+              onChange={setAgent}
+              label={agentName}
+              ariaLabel="Agent"
+              triggerClassName="min-w-0 flex-1"
+            />
+          </div>
+          <button type="button" onClick={run} disabled={!todo.project} className={`${BTN_PRIMARY} flex h-9 items-center justify-center gap-2`}>
+            <Play size={12} fill="currentColor" aria-hidden />
+            {todo.project ? `Run in ${projectLabel(todo.project)}` : "Pick a project to run it"}
+          </button>
+          <button type="button" onClick={() => setOptions((on) => !on)} aria-expanded={options} className="flex items-center gap-1 self-start text-[12px] text-[var(--text-muted)] hover:text-[var(--text-secondary)]">
+            {PLACES.find((p) => p.value === place)?.label} · Options
+            <ChevronDown size={12} className={`transition-transform ${options ? "rotate-180" : ""}`} />
+          </button>
+          {options && <SegmentedControl value={place} options={PLACES} onChange={setPlace} fullWidth ariaLabel="Where it runs" />}
+        </div>
+      )}
+
+      {ran && (
+        <div className="flex flex-col gap-2 rounded-lg border border-[var(--accent-blue)]/40 bg-[var(--accent-blue)]/10 p-3">
+          <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--text-primary)]">
+            {todo.status === "running" && <Loader2 size={13} className="animate-spin" />}
+            {agentName(todo.agent)} {todo.status === "running" ? "is working" : "finished"}
+          </p>
+          <p className="text-[12px] text-[var(--text-secondary)]">
+            {todo.status === "running"
+              ? "When its turn ends, this waits for your review."
+              : "Look over what it did, then mark it done, or run it again."}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {todo.status === "review" && (
+              <button type="button" onClick={() => void setTodoStatus(todo, "done")} className={TODO_RUN}>
+                Mark done
+              </button>
+            )}
+            {todoHasTab(todo) && (
+              <button type="button" onClick={() => openTodoTab(todo)} className={TODO_SMALL}>
+                Open tab
+              </button>
+            )}
+            {todo.status === "review" && (
+              <button type="button" onClick={() => void setTodoStatus(todo, "todo")} className={TODO_SMALL}>
+                Back to To do
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {todo.status === "done" && (
+        <button type="button" onClick={() => void setTodoStatus(todo, "todo")} className={`${TODO_SMALL} self-start`}>
+          Mark not done
+        </button>
+      )}
+    </aside>
+  );
+}

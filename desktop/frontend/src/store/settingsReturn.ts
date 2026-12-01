@@ -9,6 +9,7 @@ const APP_VIEWS: Partial<Record<View, string>> = {
   stats: "Stats",
   ports: "Ports",
   archive: "Archive",
+  todos: "To-dos",
   scheduled: "Automations",
   shared: "Shared tab",
 };

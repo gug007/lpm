@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import { runVerdict } from "./todoRunWatch";
+import {
+  openCount,
+  readTodoTabRef,
+  recentlyDone,
+  todoProjects,
+  todoSections,
+  todoTabRef,
+  todoText,
+  todoTitle,
+  type Todo,
+} from "./todos";
+
+const todo = (over: Partial<Todo>): Todo => ({
+  id: "a",
+  project: "saas-app",
+  text: "Fix it",
+  status: "todo",
+  agent: "",
+  tab: "",
+  createdAt: 0,
+  updatedAt: 0,
+  runAt: 0,
+  doneAt: 0,
+  ...over,
+});
+
+describe("to-do text", () => {
+  it("takes the first line as the title", () => {
+    expect(todoTitle("Add retries to the webhook\n\nRetry 3 times with backoff.")).toBe("Add retries to the webhook");
+  });
+
+  it("puts a title and detail back together without repeating one", () => {
+    expect(todoText("Title", "Detail")).toBe("Title\nDetail");
+    expect(todoText("Same", "Same")).toBe("Same");
+    expect(todoText("", "Just detail")).toBe("Just detail");
+  });
+});
+
+describe("sections", () => {
+  const items = [
+    todo({ id: "1", status: "todo", createdAt: 1 }),
+    todo({ id: "2", status: "todo", createdAt: 3 }),
+    todo({ id: "3", status: "review", project: "api" }),
+    todo({ id: "4", status: "done", doneAt: 10 }),
+    todo({ id: "5", status: "todo", project: "" }),
+  ];
+
+  it("puts what needs review first and leaves out empty sections", () => {
+    const sections = todoSections(items, { kind: "all" });
+    expect(sections.map((s) => s.status)).toEqual(["review", "todo"]);
+    expect(sections[1].items.map((t) => t.id)).toEqual(["2", "1", "5"]);
+  });
+
+  it("filters by project and by the Inbox", () => {
+    expect(todoSections(items, { kind: "project", name: "api" }).map((s) => s.status)).toEqual(["review"]);
+    expect(todoSections(items, { kind: "inbox" })[0].items.map((t) => t.id)).toEqual(["5"]);
+  });
+
+  it("counts open to-dos and lists done ones from this week", () => {
+    expect(openCount(items)).toBe(4);
+    expect(openCount(items, { kind: "project", name: "saas-app" })).toBe(2);
+    expect(recentlyDone(items, { kind: "all" }, 20).map((t) => t.id)).toEqual(["4"]);
+  });
+
+  it("orders projects as the sidebar does", () => {
+    expect(todoProjects(items, ["api", "saas-app"])).toEqual(["api", "saas-app"]);
+    expect(todoProjects(items, ["saas-app"])).toEqual(["saas-app", "api"]);
+  });
+});
+
+describe("runs", () => {
+  it("keeps the tab's project and id in one string", () => {
+    expect(readTodoTabRef(todoTabRef("saas-app", "t-3"))).toEqual({ project: "saas-app", tab: "t-3" });
+    expect(readTodoTabRef("")).toBeNull();
+  });
+
+  const running = todo({ status: "running", runAt: 0, tab: "saas-app|t-3" });
+
+  it("waits for review once the agent finished or stopped", () => {
+    expect(runVerdict(running, { state: "done", tabOpen: true, sawWork: true }, 1)).toBe("review");
+    expect(runVerdict(running, { state: "error", tabOpen: true, sawWork: false }, 1)).toBe("review");
+    expect(runVerdict(running, { state: "idle", tabOpen: true, sawWork: true }, 1)).toBe("review");
+    expect(runVerdict(running, { state: "idle", tabOpen: true, sawWork: false }, 1)).toBeNull();
+    expect(runVerdict(running, { state: "working", tabOpen: true, sawWork: true }, 1)).toBeNull();
+  });
+
+  it("takes a closed tab for a finished run, after a moment", () => {
+    expect(runVerdict(running, { state: null, tabOpen: false, sawWork: false }, 1000)).toBeNull();
+    expect(runVerdict(running, { state: null, tabOpen: false, sawWork: false }, 60_000)).toBe("review");
+    expect(runVerdict(running, { state: null, tabOpen: null, sawWork: false }, 60_000)).toBeNull();
+  });
+
+  it("goes back to To do when no tab ever opened", () => {
+    expect(runVerdict(running, null, 60_000)).toBeNull();
+    expect(runVerdict(running, null, 3 * 60_000)).toBe("todo");
+    expect(runVerdict(todo({}), null, 3 * 60_000)).toBeNull();
+  });
+});

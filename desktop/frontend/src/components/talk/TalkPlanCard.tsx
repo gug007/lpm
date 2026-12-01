@@ -9,6 +9,7 @@ import { TalkCardHeader } from "./TalkCardHeader";
 import { TalkHeard } from "./TalkHeard";
 import { TalkSendRows } from "./TalkSendRows";
 import { TalkStepRows } from "./TalkStepRows";
+import { TalkTodoRows } from "./TalkTodoRows";
 
 function footNote(plan: TalkPlan, projects: TalkProjectOption[]): string {
   if (plan.kind === "agent" && plan.when === "at") {
@@ -16,7 +17,17 @@ function footNote(plan: TalkPlan, projects: TalkProjectOption[]): string {
   }
   if (plan.kind === "send" && plan.when === "done") return "Waits for the agent to finish its turn";
   if (plan.kind === "send" && plan.when === "at") return "Waits in Send later until then";
+  if (plan.kind === "todo") return "Kept for later. Nothing runs.";
   return "Nothing runs until you approve";
+}
+
+// The card's heading for what the plan does, before and while it runs.
+function cardTitle(plan: TalkPlan, running: boolean): { title: string; subtitle: string } {
+  if (plan.kind === "todo") {
+    return { title: running ? "Saving the to-do" : "Save this to-do?", subtitle: "Change anything before it's saved" };
+  }
+  if (running) return { title: "Running the plan", subtitle: "Starting it now" };
+  return { title: plan.todo ? "Run this to-do?" : "Run this plan?", subtitle: "Change anything before it runs" };
 }
 
 // The plan as rows, every part of it changeable where it stands, and the one
@@ -39,7 +50,8 @@ export function TalkPlanCard() {
   if (!plan) return null;
 
   const refocus = () => cardRef.current?.focus();
-  const later = plan.kind !== "steps" && plan.when === "at";
+  const later = (plan.kind === "agent" || plan.kind === "send") && plan.when === "at";
+  const heading = cardTitle(plan, running);
 
   return (
     <section
@@ -61,11 +73,13 @@ export function TalkPlanCard() {
       <TalkCardHeader
         id="talk-plan-title"
         tile="rest"
-        title={running ? "Running the plan" : "Run this plan?"}
-        subtitle={running ? "Starting it now" : "Change anything before it runs"}
+        title={heading.title}
+        subtitle={heading.subtitle}
       />
       <TalkHeard fixed={running} />
-      {plan.kind === "steps" ? (
+      {plan.kind === "todo" ? (
+        <TalkTodoRows plan={plan} onPicked={refocus} />
+      ) : plan.kind === "steps" ? (
         <TalkStepRows plan={plan} onPicked={refocus} />
       ) : plan.kind === "send" ? (
         <TalkSendRows plan={plan} onPicked={refocus} />
@@ -85,7 +99,7 @@ export function TalkPlanCard() {
             className={`${BTN_PRIMARY} flex items-center gap-2`}
             title="Return"
           >
-            {later ? "Schedule" : "Approve"}
+            {later ? "Schedule" : plan.kind === "todo" ? "Save" : "Approve"}
             <CornerDownLeft size={12} aria-hidden className="opacity-60" />
           </button>
         </div>

@@ -16,7 +16,9 @@ import {
   type NavItemId,
 } from "../sidebarNav";
 import { starOnGithub } from "../githubStarred";
-import { Archive } from "lucide-react";
+import { Archive, ListChecks } from "lucide-react";
+import { openTodosView, useTodos } from "../store/todos";
+import { openCount } from "../todos";
 import { useAppStore } from "../store/app";
 import { openArchiveView, useArchivedCount } from "../store/projectArchive";
 import { useGlobalAgentStatus } from "../store/globalAgentStatus";
@@ -105,6 +107,10 @@ export function SidebarFooterNav({
   const recapOpen = useWeeklyRecapStore((s) => s.open);
   const archived = useArchivedCount();
   const showArchive = useAppStore((s) => s.view === "archive");
+  const showTodos = useAppStore((s) => s.view === "todos");
+  const todosOpen = useTodos((s) => openCount(s.items));
+  const todosToReview = useTodos((s) => s.items.filter((t) => t.status === "review").length);
+  const reviewDot = <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]" />;
   const showRecap = useWeeklyRecapStore((s) => s.show);
   const { running, unread, waiting } = useJobsAmbient();
   const [rowMenu, setRowMenu] = useState<RowMenu | null>(null);
@@ -167,7 +173,29 @@ export function SidebarFooterNav({
 
   // Rebuilt each render: every field but the label and icon is live state, so
   // there is nothing here a memo could hold on to.
+  const todosTrailing =
+    todosOpen > 0 ? (
+      <span
+        className="flex items-center gap-1.5 text-[10px] tabular-nums text-[var(--text-muted)]"
+        aria-label={`${todosOpen} open to-dos${todosToReview ? `, ${todosToReview} to review` : ""}`}
+      >
+        {todosToReview > 0 && reviewDot}
+        {todosOpen}
+      </span>
+    ) : undefined;
+
   const entries: Record<NavItemId, SidebarNavEntry> = {
+    todos: {
+      id: "todos",
+      label: "To-dos",
+      icon: <ListChecks size={14} strokeWidth={2} />,
+      active: showTodos,
+      onSelect: () => openTodosView(),
+      description: "Work you wrote down for later, in every project. Run one with an agent when you're ready.",
+      trailing: todosTrailing,
+      menuBadge: todosToReview > 0 ? reviewDot : undefined,
+      menuHints: todosToReview > 0 ? [`${todosToReview} to-do${todosToReview === 1 ? "" : "s"} to review`] : [],
+    },
     terminals: {
       id: "terminals",
       label: "Terminals",

@@ -77,7 +77,7 @@ describe("readTalkReply", () => {
     expect(readTalkReply({ ok: true, plan })).toEqual({ ok: true, plan, candidates: [], tabs: [] });
     const older = { project: "glimpse", where: "here", agent: "claude", prompt: "x", label: "" };
     const filled = readTalkReply({ ok: true, plan: older, tabs });
-    expect(filled.ok && filled.plan).toEqual({ ...older, kind: "agent", tab: "", when: "now", at: 0, repeat: "", steps: [] });
+    expect(filled.ok && filled.plan).toEqual({ ...older, kind: "agent", tab: "", when: "now", at: 0, repeat: "", steps: [], todo: "" });
     expect(filled.ok && filled.tabs).toEqual(tabs);
     expect(readTalkReply({ ok: false, error: "A plan can't delete projects.", unsupported: true })).toEqual({
       ok: false,

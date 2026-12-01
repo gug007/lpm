@@ -159,6 +159,7 @@ export function useTerminals(
     addFilesToPane,
     addAutomationsToPane,
     addCommandsToPane,
+    addTodosToPane,
   } = useTabCreation({
     projectName,
     treeRef,
@@ -343,6 +344,7 @@ export function useTerminals(
     addFilesToPane,
     addAutomationsToPane,
     addCommandsToPane,
+    addTodosToPane,
     closeTerminalById,
     closeOthersById,
     focusTerminal,
@@ -431,6 +433,7 @@ export function useTerminals(
     addFilesToPane,
     addAutomationsToPane,
     addCommandsToPane,
+    addTodosToPane,
     openAutomationsTab,
     openCommandsTab,
     openToolkitTab,

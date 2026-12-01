@@ -23,6 +23,8 @@ import { ServiceContextMenu } from "./project-detail/ServiceContextMenu";
 import { ServiceForm } from "./project-detail/ServiceForm";
 import { ResumeSessionModal } from "./project-detail/ResumeSessionModal";
 import { launchRemoteAgent, resumeRemoteSession } from "../remoteAgentTabs";
+import { attachTodoTab } from "../todoRun";
+import { todoTabRef } from "../todos";
 import { RowMenus } from "./project-detail/RowMenus";
 import { showMoveTarget, zoneTargetsFor } from "./project-detail/actionMenuZones";
 import { TerminalPane } from "./project-detail/TerminalPane";
@@ -343,7 +345,14 @@ export function ProjectDetail({
             `Couldn't run "${action}" in ${project.name} — no matching action.`,
           );
       } else if (tab?.agent) {
-        launchRemoteAgent(terminalRef.current, project.actions ?? [], tab.agent, background);
+        const { todoId } = tab.agent;
+        launchRemoteAgent(
+          terminalRef.current,
+          project.actions ?? [],
+          tab.agent,
+          background,
+          todoId ? (tabId) => void attachTodoTab(todoId, todoTabRef(project.name, tabId)) : undefined,
+        );
       } else if (tab?.resume) {
         resumeRemoteSession(terminalRef.current, project.name, tab.resume);
       } else {

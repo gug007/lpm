@@ -1,6 +1,7 @@
 import { toast } from "../notifications/toast";
 import { shortWhenLabel } from "../sendLater/time";
 import { useAppStore } from "../store/app";
+import { openTodosView } from "../store/todos";
 import { talkAgentLabel, talkProjectLabel, type TalkPlan, type TalkProjectOption, type TalkTab } from "./plan";
 import { talkWhenText } from "./when";
 
@@ -14,6 +15,13 @@ export function announceTalkRun(plan: TalkPlan, projects: TalkProjectOption[], t
     if (plan.when === "now") toast.success(`Sent to ${name}`, { description: where });
     else if (plan.when === "done") toast.success(`Sends to ${name} when its turn ends`, { description: where });
     else toast.success(`Scheduled for ${shortWhenLabel(plan.at, Date.now())}`, { description: `${name} · ${where}` });
+    return;
+  }
+  if (plan.kind === "todo") {
+    toast.success(plan.project ? `Saved to ${where}` : "Saved to the Inbox", {
+      description: plan.label,
+      action: { label: "Show", onClick: () => openTodosView() },
+    });
     return;
   }
   if (plan.kind !== "agent") return;

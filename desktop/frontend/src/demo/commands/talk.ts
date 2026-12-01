@@ -1,4 +1,6 @@
 import type { CommandMap } from "../backend";
+import { todoTitle } from "../../todos";
+import { demoWaitingTodos } from "./todos";
 import {
   fullTalkPlan,
   type TalkAgentOption,
@@ -46,6 +48,28 @@ function demoSteps(lower: string, project: TalkProjectOption): TalkPlan | null {
   return fullTalkPlan({ kind: "steps", steps: [{ do: verb, project: project.name, services, action: "", label: "" }] });
 }
 
+// "add a to-do for saas-app: retry the webhook": a to-do, its title the first
+// words of what's to be done.
+function demoTodo(said: string, lower: string, project: TalkProjectOption | undefined): TalkPlan | null {
+  if (!/\b(add|save|note|remember)\b.*\bto-?do\b|\bto-?do\b.*:/.test(lower)) return null;
+  const task = (said.includes(":") ? said.slice(said.indexOf(":") + 1) : said).trim();
+  const words = task.split(",")[0].split(/\s+/).slice(0, 7).join(" ").replace(/[.;]+$/, "");
+  const label = words.charAt(0).toUpperCase() + words.slice(1);
+  return fullTalkPlan({ kind: "todo", project: project?.name ?? "", label, prompt: task });
+}
+
+// "run the billing emails one with Codex": a saved to-do a word of whose title
+// the sentence says.
+function demoSavedTodo(lower: string) {
+  return demoWaitingTodos().find((t) =>
+    todoTitle(t.text)
+      .toLowerCase()
+      .split(/\W+/)
+      .filter((w) => w.length > 4)
+      .some((w) => lower.includes(w)),
+  );
+}
+
 // The sample Mac sorts a sentence by the words in it, with no AI behind it:
 // a project it names, "copy" or "worktree", an agent it names, a time, or a
 // service or action of the project.
@@ -61,6 +85,13 @@ function demoPlan(text: string, projects: TalkProjectOption[], agents: TalkAgent
     };
   }
   const named = projects.find((p) => lower.includes(p.name.toLowerCase()) || lower.includes(p.label.toLowerCase()));
+  const todo = demoTodo(said, lower, named);
+  if (todo) return { ok: true, plan: todo, candidates: [], tabs: [] };
+  const saved = /^run\b/.test(lower) && /\bone\b|\bto-?do\b/.test(lower) ? demoSavedTodo(lower) : undefined;
+  if (saved) {
+    const agent = agents.find((a) => lower.includes(a.id))?.id ?? agents[0]?.id ?? "claude";
+    return { ok: true, plan: fullTalkPlan({ project: saved.project, agent, prompt: saved.text, todo: saved.id }), candidates: [], tabs: [] };
+  }
   const steps = named ? demoSteps(lower, named) : null;
   if (steps) return { ok: true, plan: steps, candidates: [], tabs: [] };
   const where: TalkPlace = lower.includes("worktree")

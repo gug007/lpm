@@ -372,6 +372,8 @@ mod runguard_starts;
 mod runjob;
 mod send_later;
 mod send_later_model;
+mod todos;
+mod todos_model;
 mod readiness;
 mod readyplan;
 mod readyprobe;
@@ -667,6 +669,7 @@ use talkplan::talk_plan;
 use remote::*;
 use linkhelper_agent::remote_set_open_from_phone;
 use send_later::*;
+use todos::*;
 use limit_reminders::*;
 use services::*;
 use servicesbuild::{restart_services, services_build};
@@ -840,6 +843,7 @@ pub fn run() {
         .manage(std::sync::Arc::new(status::StatusStore::new()))
         .manage(std::sync::Arc::new(agent_limits::AgentLimitsStore::new()))
         .manage(std::sync::Arc::new(send_later::SendLaterStore::default()))
+        .manage(todos::TodoStore::default())
         .manage(updates::UpdateState::default())
         .manage(tts::TtsState::default())
         .manage(portforward::PortFwdState::default())

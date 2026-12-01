@@ -1,4 +1,5 @@
 import { CommandsView } from "./commands/CommandsView";
+import { ProjectTodosTab } from "./todos/ProjectTodosTab";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import type { ITheme } from "@xterm/xterm";
 import { type InteractivePaneHandle } from "./InteractivePane";
@@ -61,7 +62,7 @@ import type { UtilityTabKind } from "./terminal/utilityTabToggle";
 import { TerminalSearchBar } from "./terminal/TerminalSearchBar";
 import type { FindDirection, FindOptions, FindOutcome, FindResults } from "./terminal/terminalFind";
 import { XIcon, GlobeIcon, TerminalIcon, ZapIcon, BrainIcon, LayersIcon, FolderIcon, SourceControlIcon, ClockIcon } from "./icons";
-import { AppWindow, Columns2, SquareSlash } from "lucide-react";
+import { AppWindow, Columns2, ListChecks, SquareSlash } from "lucide-react";
 import { Tooltip } from "./ui/Tooltip";
 import { SortableTab, TabStrip } from "./TerminalTabDnd";
 import { PaneEdgeDropZones } from "./PaneEdgeDropZones";
@@ -177,6 +178,7 @@ function TabIcon({ tab }: { tab: TerminalInstance }) {
   if (tab.kind === "files") return <FilesTabIcon id={tab.id} />;
   if (tab.kind === "automations") return <ClockIcon size={14} />;
   if (tab.kind === "commands") return <SquareSlash size={14} strokeWidth={1.75} />;
+  if (tab.kind === "todos") return <ListChecks size={14} strokeWidth={1.75} />;
   if (tab.kind === "app" && !tab.emoji) return <AppWindow size={14} strokeWidth={1.75} />;
   if (tab.emoji)
     return (
@@ -255,6 +257,7 @@ export interface PaneViewProps {
   // Absent outside a local project, which takes the action off the header.
   onAddAutomations?: (paneId: string) => void;
   onAddCommands: (paneId: string) => void;
+  onAddTodos: (paneId: string) => void;
   onResumeSession?: () => void;
   onCloseTerminal: (paneId: string, tabIdx: number) => void;
   onCloseOtherTerminals: (paneId: string, tabIdx: number) => void;
@@ -365,6 +368,7 @@ function PaneViewImpl(props: PaneViewProps) {
     onAddFiles,
     onAddAutomations,
     onAddCommands,
+    onAddTodos,
     onResumeSession,
     onCloseTerminal,
     onCloseOtherTerminals,
@@ -447,7 +451,8 @@ function PaneViewImpl(props: PaneViewProps) {
       activeTerm?.kind === "toolkit" ||
       activeTerm?.kind === "files" ||
       activeTerm?.kind === "automations" ||
-      activeTerm?.kind === "commands")
+      activeTerm?.kind === "commands" ||
+      activeTerm?.kind === "todos")
       ? activeTerm.kind
       : null;
   // Memory and Automations are pages, not a terminal: none of the
@@ -455,6 +460,7 @@ function PaneViewImpl(props: PaneViewProps) {
   const pagePanel =
     activeUtilityTab === "memory" ||
     activeUtilityTab === "automations" ||
+    activeUtilityTab === "todos" ||
     (activeServiceName === null && activeTerm?.kind === "app");
   const paneActions = usePaneToolbar({
     resume: !!onResumeSession,
@@ -475,13 +481,15 @@ function PaneViewImpl(props: PaneViewProps) {
           return fromToolbar ? onToggleUtility(pane.id, "automations") : onAddAutomations?.(pane.id);
         case "commands":
           return fromToolbar ? onToggleUtility(pane.id, "commands") : onAddCommands(pane.id);
+        case "todos":
+          return fromToolbar ? onToggleUtility(pane.id, "todos") : onAddTodos(pane.id);
         case "browser":
           return onAddBrowser(pane.id);
         case "resume":
           return onResumeSession?.();
       }
     },
-    [pane.id, onToggleUtility, onReviewChanges, onAddFiles, onAddToolkit, onAddAutomations, onAddCommands, onAddBrowser, onResumeSession],
+    [pane.id, onToggleUtility, onReviewChanges, onAddFiles, onAddToolkit, onAddAutomations, onAddCommands, onAddTodos, onAddBrowser, onResumeSession],
   );
   const composerTab =
     activeServiceName === null && activeTerm && isTerminalTab(activeTerm)
@@ -1013,6 +1021,10 @@ function PaneViewImpl(props: PaneViewProps) {
                     visible={visible && isActive}
                     focused={visible && focused && isActive}
                   />
+                </ErrorBoundary>
+              ) : t.kind === "todos" ? (
+                <ErrorBoundary resetKey={t.id} scope="todos">
+                  <ProjectTodosTab projectName={projectName} projectLabel={projectLabel} />
                 </ErrorBoundary>
               ) : t.kind === "app" ? (
                 <ErrorBoundary resetKey={t.id} scope="app">

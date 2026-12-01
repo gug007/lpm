@@ -3,9 +3,9 @@ import { peerSlugOf } from "../peer/markers";
 import { AI_CLI_OPTIONS, type ProjectInfo } from "../types";
 
 export type TalkPlace = "copy" | "worktree" | "here";
-// A new agent with a task, a prompt for an agent already open in a tab, or
-// services and actions in order.
-export type TalkKind = "agent" | "send" | "steps";
+// A new agent with a task, a prompt for an agent already open in a tab,
+// services and actions in order, or a to-do saved for later.
+export type TalkKind = "agent" | "send" | "steps" | "todo";
 // "done": once the tab's agent finishes the turn it's on.
 export type TalkWhen = "now" | "done" | "at";
 export type TalkRepeat = "" | "daily" | "weekdays" | "weekly";
@@ -24,6 +24,8 @@ export interface TalkStep {
 // What the Talk button made of one sentence (talkplan.rs, PROTOCOL.md "Talk").
 // `project` is "" until the owner says which one was meant; `tab` is the open
 // tab's historyKey a "send" plan goes to; `at` is epoch ms for `when` "at".
+// A "todo" plan's `label` is its title; `todo` is the saved to-do an "agent"
+// plan runs.
 export interface TalkPlan {
   kind: TalkKind;
   project: string;
@@ -36,6 +38,7 @@ export interface TalkPlan {
   at: number;
   repeat: TalkRepeat;
   steps: TalkStep[];
+  todo: string;
 }
 
 // An agent's tab open on this computer, which a sentence may send to.
@@ -74,7 +77,7 @@ export interface TalkPlaceOption {
 export const WHICH_PROJECT = "Which project?";
 
 // Every kind of plan this window shows, sent with each sentence.
-export const TALK_CAN = ["send", "steps", "when"];
+export const TALK_CAN = ["send", "steps", "when", "todo"];
 
 export const TALK_AGENTS: TalkAgentOption[] = AI_CLI_OPTIONS.map((cli) => ({ id: cli.value, label: cli.label }));
 
@@ -102,6 +105,7 @@ const BLANK: TalkPlan = {
   at: 0,
   repeat: "",
   steps: [],
+  todo: "",
 };
 
 // `machines` names each paired computer by slug, so a project that lives on
@@ -147,6 +151,7 @@ export function talkTabLabel(key: string, tabs: TalkTab[], projects: TalkProject
 export function talkPlanReady(plan: TalkPlan): boolean {
   if (plan.kind === "steps") return plan.steps.length > 0;
   if (plan.kind === "send") return plan.tab !== "" && plan.prompt.trim() !== "";
+  if (plan.kind === "todo") return (plan.label + plan.prompt).trim() !== "";
   return plan.project !== "" && plan.prompt.trim() !== "";
 }
 

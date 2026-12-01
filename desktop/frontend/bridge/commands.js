@@ -882,6 +882,18 @@ export function MediaHttpBase() {
 export function NotifyUnattended(title, body, event) {
   return invoke("notify_unattended", { title, body, event });
 }
+export function TodosList() {
+  return invoke("todos_list");
+}
+export function TodoAdd(project, text) {
+  return invoke("todo_add", { project, text });
+}
+export function TodoUpdate(id, change) {
+  return invoke("todo_update", { id, change });
+}
+export function TodoRemove(id) {
+  return invoke("todo_remove", { id });
+}
 export function SendLaterList() {
   return invoke("send_later_list");
 }

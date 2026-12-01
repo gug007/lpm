@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { PaneActionId } from "../../paneActions";
-import { SquareSlash } from "lucide-react";
+import { ListChecks, SquareSlash } from "lucide-react";
 import { ClockIcon, FolderIcon, GlobeIcon, HistoryIcon, LayersIcon, SourceControlIcon } from "../icons";
 import type { UtilityTabKind } from "./utilityTabToggle";
 import { chordLabel } from "../../keys";
@@ -21,6 +21,7 @@ export const PANE_ACTION_META: Record<PaneActionId, PaneActionMeta> = {
   toolkit: { label: "Agent setup", icon: <LayersIcon />, shortcut: chordLabel({ key: "k", meta: true, shift: true }), tab: "toolkit" },
   commands: { label: "Skills", icon: <SquareSlash size={14} strokeWidth={1.75} />, shortcut: chordLabel({ key: "o", meta: true, shift: true }), tab: "commands" },
   automations: { label: "Automations", icon: <ClockIcon size={14} />, shortcut: chordLabel({ key: "j", meta: true, shift: true }), tab: "automations" },
+  todos: { label: "To-dos", icon: <ListChecks size={14} strokeWidth={1.75} />, tab: "todos" },
   browser: { label: "Open browser", icon: <GlobeIcon /> },
   resume: { label: "Resume session", icon: <HistoryIcon /> },
 };

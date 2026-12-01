@@ -270,6 +270,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     addFilesToPane,
     addAutomationsToPane,
     addCommandsToPane,
+    addTodosToPane,
     openAutomationsTab,
     openCommandsTab,
     openToolkitTab,
@@ -665,6 +666,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     (paneId: string) => focusOrAddUtility(paneId, "commands", addCommandsToPane),
     [focusOrAddUtility, addCommandsToPane],
   );
+  const openTodosInPane = useCallback(
+    (paneId: string) => focusOrAddUtility(paneId, "todos", addTodosToPane),
+    [focusOrAddUtility, addTodosToPane],
+  );
   // The Files tab has two views; ⌘⇧E asks for the tree and ⌘⇧R for the changes.
   const showFilesView = useCallback(
     (paneId: string, view: FilesView) => {
@@ -815,10 +820,11 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         toolkit: openToolkitInPane,
         automations: openAutomationsInPane,
         commands: openCommandsInPane,
+        todos: openTodosInPane,
       }[kind];
       toggleUtilityTab(kind, open, paneId);
     },
-    [toggleUtilityTab, toggleFilesView, openMemoryInPane, openToolkitInPane, openAutomationsInPane, openCommandsInPane],
+    [toggleUtilityTab, toggleFilesView, openMemoryInPane, openToolkitInPane, openAutomationsInPane, openCommandsInPane, openTodosInPane],
   );
 
   const findInPane = useCallback(
@@ -1366,6 +1372,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             onAddToolkit={openToolkitInPane}
             onAddAutomations={hasAutomations ? openAutomationsInPane : undefined}
             onAddCommands={openCommandsInPane}
+            onAddTodos={openTodosInPane}
             onAddFiles={(paneId) => showFilesView(paneId, "files")}
             onResumeSession={onResumeSession}
             onCloseTerminal={closeTerminal}

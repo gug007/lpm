@@ -111,6 +111,8 @@ export function isLocalOnlyCommand(cmd: string): boolean {
     // Syncing files with a paired computer runs here and reaches that computer
     // itself; the project and the other side's folder are separate arguments.
     cmd.startsWith("ignored_sync_") ||
+    // To-dos stay on the computer they were written on, a paired one's projects' too.
+    /^todos?_/.test(cmd) ||
     LOCAL_ONLY_EXACT.has(cmd)
   );
 }

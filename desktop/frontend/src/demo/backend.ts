@@ -27,6 +27,7 @@ import { statusCommands } from "./commands/status";
 import { terminalCommands } from "./commands/terminals";
 import { toolCommands } from "./commands/tools";
 import { usageCommands } from "./commands/usage";
+import { todoCommands } from "./commands/todos";
 import { DEFAULTS } from "./defaults";
 
 export type CommandMap = Record<string, (args: Record<string, unknown>) => unknown>;
@@ -59,6 +60,7 @@ export const HANDLERS: CommandMap = {
   ...talkCommands,
   ...lpmCommandCommands,
   ...notesCommands,
+  ...todoCommands,
   ...handoffCommands,
   ...globalConfigCommands,
 };

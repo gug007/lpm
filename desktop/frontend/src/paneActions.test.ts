@@ -15,6 +15,7 @@ describe("pane toolbar layout", () => {
       "toolkit",
       "commands",
       "automations",
+      "todos",
       "browser",
       "resume",
     ]);
@@ -24,7 +25,7 @@ describe("pane toolbar layout", () => {
   it("moves an item out and back without disturbing the order", () => {
     const withReview = withPaneToolbar(DEFAULT_PANE_TOOLBAR, "review", true);
     expect(withReview).toEqual(["review", "files"]);
-    expect(paneMenuActions(withReview)).toEqual(["toolkit", "commands", "automations", "browser", "resume"]);
+    expect(paneMenuActions(withReview)).toEqual(["toolkit", "commands", "automations", "todos", "browser", "resume"]);
     expect(withPaneToolbar(withReview, "review", false)).toEqual(["files"]);
     expect(withPaneToolbar(withReview, "files", false)).toEqual(["review"]);
     expect(isDefaultPaneToolbar(withReview)).toBe(false);

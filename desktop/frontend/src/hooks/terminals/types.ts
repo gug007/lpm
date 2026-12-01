@@ -72,6 +72,7 @@ export interface UseTerminalsResult {
   addFilesToPane: (paneId?: string) => void;
   addAutomationsToPane: (paneId?: string) => void;
   addCommandsToPane: (paneId?: string) => void;
+  addTodosToPane: (paneId?: string) => void;
   openAutomationsTab: () => Promise<void>;
   openCommandsTab: () => Promise<void>;
   openToolkitTab: () => Promise<void>;

@@ -57,6 +57,20 @@ pub struct TalkTab {
     pub agent: String,
 }
 
+/// A to-do the owner saved, which a sentence may ask to run.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TalkTodo {
+    pub id: String,
+    pub project: String,
+    pub text: String,
+}
+
+impl TalkTodo {
+    pub fn title(&self) -> &str {
+        self.text.lines().next().unwrap_or_default().trim()
+    }
+}
+
 /// What the asker shows and runs besides an agent started now. An lpm Link
 /// that predates them names none, and its sentences stay that one kind.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -64,14 +78,16 @@ pub struct TalkCan {
     pub send: bool,
     pub steps: bool,
     pub when: bool,
+    /// Saves to-dos and runs saved ones.
+    pub todo: bool,
 }
 
 impl TalkCan {
-    pub const ALL: TalkCan = TalkCan { send: true, steps: true, when: true };
+    pub const ALL: TalkCan = TalkCan { send: true, steps: true, when: true, todo: true };
 
     pub fn named(names: &[String]) -> Self {
         let has = |n: &str| names.iter().any(|x| x == n);
-        TalkCan { send: has("send"), steps: has("steps"), when: has("when") }
+        TalkCan { send: has("send"), steps: has("steps"), when: has("when"), todo: has("todo") }
     }
 }
 
@@ -81,6 +97,8 @@ pub struct TalkContext {
     pub projects: Vec<TalkProject>,
     pub agents: Vec<TalkAgent>,
     pub tabs: Vec<TalkTab>,
+    /// Saved to-dos not yet run, when the asker can run them.
+    pub todos: Vec<TalkTodo>,
     pub can: TalkCan,
 }
 
@@ -94,6 +112,8 @@ pub enum TalkKind {
     Send,
     /// Services started, stopped or restarted, and actions run, in order.
     Steps,
+    /// A to-do saved for later: `label` is its title, `prompt` the rest.
+    Todo,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
@@ -179,6 +199,9 @@ pub struct TalkPlan {
     pub repeat: TalkRepeat,
     #[serde(default)]
     pub steps: Vec<TalkStep>,
+    /// The saved to-do an "agent" plan runs; "" for any other.
+    #[serde(default)]
+    pub todo: String,
 }
 
 pub(crate) fn failed(error: impl Into<String>, unsupported: bool) -> Value {
@@ -255,6 +278,19 @@ pub(crate) fn local_projects(app: &AppHandle) -> (Vec<TalkProject>, Vec<TalkAgen
     (projects, agents)
 }
 
+/// The saved to-dos a sentence may ask to run (the ones waiting to be done),
+/// when the asker can run them.
+pub(crate) fn saved_todos(app: &AppHandle, can: TalkCan) -> Vec<TalkTodo> {
+    if !can.todo {
+        return Vec::new();
+    }
+    app.state::<crate::todos::TodoStore>()
+        .waiting()
+        .into_iter()
+        .map(|t| TalkTodo { id: t.id, project: t.project, text: t.text })
+        .collect()
+}
+
 /// The open agent tabs of `projects`, as this machine's window last reported them.
 pub(crate) fn open_tabs(app: &AppHandle, projects: &[TalkProject]) -> Vec<TalkTab> {
     let hub = app.state::<crate::remote::RemoteHub>();
@@ -285,6 +321,7 @@ pub fn talk_plan(
 ) -> Value {
     let can = can.map(|names| TalkCan::named(&names)).unwrap_or_default();
     let tabs = if can.send { open_tabs(&app, &projects) } else { Vec::new() };
-    let ctx = TalkContext { projects, agents, tabs, can };
+    let todos = saved_todos(&app, can);
+    let ctx = TalkContext { projects, agents, tabs, todos, can };
     plan(&app, &text, &ctx, &gen_id)
 }

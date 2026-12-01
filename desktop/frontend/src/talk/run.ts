@@ -1,11 +1,14 @@
 import { ListJobs, StartProjectWithServices } from "../../bridge/commands";
+import { makeCopyForTask } from "../copyForTask";
 import { saveJobDraft } from "../jobsSave";
 import { toast } from "../notifications/toast";
 import { projectStartProfile } from "../projectStartProfile";
 import { startPromptInNewTab } from "../sendToNewTab";
+import { addTodo, findTodo } from "../store/todos";
+import { runTodoIn } from "../todoRun";
+import { todoText } from "../todos";
 import { useAppStore } from "../store/app";
 import { schedulePrompt, sendPromptNow, type ScheduledPromptKind } from "../store/sendLater";
-import { useSettingsStore } from "../store/settings";
 import { useTerminalTargets } from "../store/terminalTargets";
 import type { TalkPlan, TalkStep } from "./plan";
 import { talkJobDraft } from "./when";
@@ -14,30 +17,27 @@ import { talkJobDraft } from "./when";
 // stands for would. False when nothing ran, which the step that failed has
 // already said in its own toast.
 export async function runTalkPlan(plan: TalkPlan): Promise<boolean> {
+  if (plan.kind === "todo") return saveTodo(plan);
   if (plan.kind === "steps") return runSteps(plan.steps);
   if (plan.kind === "send") return sendToTab(plan);
   if (plan.when === "at") return saveAutomation(plan);
   return startAgent(plan);
 }
 
+async function saveTodo(plan: TalkPlan): Promise<boolean> {
+  await addTodo(plan.project, todoText(plan.label, plan.prompt));
+  return true;
+}
+
 // The copy is made as the Duplicate dialog makes one, then the agent starts in
-// it with the prompt the way a phone's New Tab starts one.
+// it with the prompt the way a phone's New Tab starts one. A saved to-do runs
+// as the To-dos page runs it, so it shows Running until its agent is done.
 async function startAgent(plan: TalkPlan): Promise<boolean> {
+  const todo = plan.todo ? findTodo(plan.todo) : undefined;
+  if (todo) return runTodoIn({ ...todo, project: plan.project || todo.project }, plan.agent, plan.where);
   let target = plan.project;
   if (plan.where !== "here") {
-    const settings = useSettingsStore.getState();
-    target = "";
-    await useAppStore.getState().bulkDuplicate(plan.project, 1, {
-      mode: plan.where,
-      labels: [plan.label],
-      excludeUncommitted: settings.duplicateExcludeUncommitted ?? false,
-      reinstallDeps: settings.duplicateReinstallDeps ?? false,
-      pullLatest: settings.duplicatePullLatest ?? true,
-      keepSelection: true,
-      onCreated: (name) => {
-        target = name;
-      },
-    });
+    target = await makeCopyForTask(plan.project, plan.where, plan.label);
     if (!target) return false;
   }
   startPromptInNewTab(target, { agent: plan.agent }, plan.prompt, {});

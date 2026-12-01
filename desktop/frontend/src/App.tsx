@@ -7,6 +7,7 @@ import { GlobalTerminalsView } from "./components/GlobalTerminalsView";
 import { StatsView } from "./components/StatsView";
 import { PortsView } from "./components/ports/PortsView";
 import { ArchiveView } from "./components/archive/ArchiveView";
+import { TodosView } from "./components/todos/TodosView";
 import { ArchivedProjectBar } from "./components/archive/ArchivedProjectBar";
 import { ArchiveProjectDialog } from "./components/archive/ArchiveProjectDialog";
 import { useCloseLeftArchived } from "./hooks/useCloseLeftArchived";
@@ -54,6 +55,7 @@ import { useTabSwitcher } from "./hooks/useTabSwitcher";
 import { useProjectsSync } from "./hooks/useProjectsSync";
 import { useGlobalAgentStatusSync } from "./hooks/useGlobalTerminalStatus";
 import { useAgentToasts } from "./hooks/useAgentToasts";
+import { watchTodoRuns } from "./todoRunWatch";
 import { useAttentionBadge } from "./hooks/useAttentionBadge";
 import { GLOBAL_TERMINALS_KEY } from "./terminals";
 import { tabHomeName } from "./components/ProjectNameDisplay";
@@ -192,6 +194,7 @@ export default function App() {
   useCloseLeftArchived();
   useGlobalAgentStatusSync();
   useAgentToasts();
+  useEffect(() => watchTodoRuns(), []);
   useAttentionBadge();
   useAppEvents();
   useEffect(() => startSendLaterRunner(), []);
@@ -409,6 +412,7 @@ export default function App() {
           {isStatsView && <StatsView />}
           {isPortsView && <PortsView />}
           {view === "archive" && <ArchiveView />}
+          {view === "todos" && <TodosView />}
           {isScheduledView && <ScheduledView />}
           {view === "shared" && <SharedTabView />}
           {view === "projects" && selectedProject?.archived && <ArchivedProjectBar project={selectedProject} />}

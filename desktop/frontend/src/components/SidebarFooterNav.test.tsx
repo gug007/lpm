@@ -217,9 +217,10 @@ describe("SidebarFooterNav", () => {
     expect(buttonWithText("Settings")).toBeUndefined();
   });
 
-  it("starts with Terminals as the only row outside the menu", () => {
+  it("starts with To-dos and Terminals as the only rows outside the menu", () => {
     renderNav();
 
+    expect(buttonWithText("To-dos")).toBeDefined();
     expect(buttonWithText("Terminals")).toBeDefined();
     expect(buttonWithText("Keep awake")).toBeUndefined();
     expect(buttonWithText("Stats")).toBeUndefined();
@@ -237,7 +238,7 @@ describe("SidebarFooterNav", () => {
     openRowMenu("Stats");
     pick("Move to the sidebar");
 
-    expect(useSettingsStore.getState().sidebarNavInSidebar).toEqual(["terminals", "stats"]);
+    expect(useSettingsStore.getState().sidebarNavInSidebar).toEqual(["todos", "terminals", "stats"]);
 
     // Now a sidebar row: reachable with the menu shut, and gone from it.
     act(() => moreButton()!.click());
@@ -255,7 +256,7 @@ describe("SidebarFooterNav", () => {
 
     openRowMenu("Terminals");
     pick("Move to the More menu");
-    expect(useSettingsStore.getState().sidebarNavInSidebar).toEqual([]);
+    expect(useSettingsStore.getState().sidebarNavInSidebar).toEqual(["todos"]);
     expect(buttonWithText("Terminals")).toBeUndefined();
 
     openMore();
@@ -288,7 +289,7 @@ describe("SidebarFooterNav", () => {
     pick("Move to the sidebar");
     openRowMenu("Usage");
     pick("Move to the sidebar");
-    expect(useSettingsStore.getState().sidebarNavInSidebar).toEqual(["terminals", "usage", "stats"]);
+    expect(useSettingsStore.getState().sidebarNavInSidebar).toEqual(["todos", "terminals", "usage", "stats"]);
 
     // The menu stays open across moves, so Reset is right there.
     pick("Reset to default");
@@ -301,6 +302,7 @@ describe("SidebarFooterNav", () => {
   it("drops the More button once every row is in the sidebar, and resets from a row", () => {
     useSettingsStore.setState({
       sidebarNavInSidebar: [
+        "todos",
         "terminals",
         "awake",
         "automations",

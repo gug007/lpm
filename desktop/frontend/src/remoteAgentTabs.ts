@@ -14,6 +14,10 @@ export interface RemoteAgentLaunch {
   model?: string;
   effort?: string;
   prompt?: string;
+  // The tab's name, when it isn't the agent's own (a to-do's title).
+  label?: string;
+  // The to-do this agent runs, told the tab it opened in.
+  todoId?: string;
 }
 
 // A phone picked a past conversation to continue, named as its list showed it.
@@ -72,7 +76,7 @@ export function agentTabCommand(
   const action = agentLaunchAction(actions, cli.value);
   if (action) {
     return {
-      label: action.label,
+      label: launch.label || action.label,
       cmd: action.cmd,
       opts: {
         configName: action.name,
@@ -84,15 +88,17 @@ export function agentTabCommand(
       },
     };
   }
-  return { label: cli.label, cmd: cli.value, opts: { prompt, launchModel } };
+  return { label: launch.label || cli.label, cmd: cli.value, opts: { prompt, launchModel } };
 }
 
-// Opens the agent a phone asked for behind whatever this Mac shows.
+// Opens the agent a phone (or a to-do) asked for behind whatever this Mac
+// shows; `onStarted` hears which tab it opened in.
 export function launchRemoteAgent(
   view: TerminalViewHandle | null,
   actions: ActionInfo[],
   launch: RemoteAgentLaunch,
   background = true,
+  onStarted?: (tabId: string) => void,
 ): void {
   if (!view) return;
   const tab = agentTabCommand(actions, launch);
@@ -100,7 +106,8 @@ export function launchRemoteAgent(
     view.createTerminal(background);
     return;
   }
-  view.createTerminalWithCmd(tab.label, tab.cmd, { ...tab.opts, background });
+  const started = view.createTerminalWithCmd(tab.label, tab.cmd, { ...tab.opts, background });
+  if (onStarted) void started.then((t) => t && onStarted(t.id));
 }
 
 // Continues the conversation exactly as picking it in Resume session does —
