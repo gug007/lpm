@@ -17,7 +17,7 @@ export type PhoneClip = {
 // phone. Re-record it when the sidebar or composer changes look.
 export const NEEDS_YOU_CLIP: PhoneClip = {
   src: "/screenrecording/agent-needs-you.mp4",
-  poster: "/screenrecording/agent-needs-you-poster.jpg",
+  poster: "/screenrecording/agent-needs-you-poster.webp",
   label:
     "lpm with Claude Code working in saas-app while Codex in ml-pipeline waits on a question. The Codex row is opened, answered, and finishes with a check.",
   width: 1104,

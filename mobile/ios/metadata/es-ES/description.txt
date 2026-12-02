@@ -1,0 +1,35 @@
+Responde a tus agentes de IA desde el iPhone o el iPad. Cuando Claude Code, Codex, Gemini CLI u otro agente se detiene para preguntarte algo, lpm Link te avisa, y respondes, permites o rechazas con un toque. El agente sigue trabajando en tu propio equipo todo el tiempo.
+
+lpm Link se conecta con lpm, la app de escritorio gratuita para macOS, Windows y Linux, y con servidores Linux configurados como host de lpm.
+
+CUANDO UN AGENTE TE NECESITA
+• Una notificación en cuanto un agente te espera, termina o da un error
+• Permite, rechaza o responde desde la propia notificación
+• Los agentes trabajando en la pantalla bloqueada y en la Dynamic Island, donde también puedes responder
+• Horas de silencio y un nivel de notificaciones para cada proyecto
+
+LEE Y RESPONDE
+• Todas las terminales de tu equipo, en vivo: lee la pestaña de un agente como una conversación o como la propia terminal
+• Un editor de prompts pensado para el teléfono, con dictado, imágenes, comandos con / y menciones con @ de archivos, ramas y registros
+• Talk: di lo que quieres, como "inicia un agente cada día laborable a las 9", y lpm prepara un plan que solo se ejecuta cuando lo apruebas
+
+REVISA Y PUBLICA
+• El diff de cada archivo que cambió un agente; después, haz commit con un mensaje generado y push
+• Abre un pull request, sigue sus checks, resuelve conflictos de merge y fusiona, o devuélvele al agente los checks que fallan hasta que pasen
+
+EJECUTA TUS PROYECTOS
+• Inicia, detén y reinicia servidores de desarrollo y ejecuta las acciones del proyecto
+• Automatizaciones: prompts que se ejecutan según un horario, con cada ejecución lista para leer y responder
+• Los límites de uso y las estadísticas de tokens de Claude Code y Codex, con widgets para la pantalla de inicio
+• Bloquea tu equipo o ponlo en reposo, ahora o cuando terminen los agentes
+• Conecta varios equipos y cambia entre ellos; en el iPad, los proyectos y una pestaña lado a lado
+
+PRIVADA POR DISEÑO
+• Solo habla con los equipos que conectas, por TLS fijado al certificado propio de cada uno
+• La salida de la terminal, el código y los prompts van directamente entre tu teléfono y tu equipo, sin pasar por un servidor nuestro
+• Las notificaciones se cifran en tu equipo; el servicio que las entrega solo ve datos sellados
+• Sin cuenta ni inicio de sesión, y puedes bloquear la app con Face ID
+
+¿Aún no tienes nada que conectar? Abre la demo integrada y prueba todas las pantallas con proyectos de ejemplo.
+
+lpm Link necesita lpm en tu equipo. Descárgalo gratis en lpm.cx. Por ahora, la app está en inglés.

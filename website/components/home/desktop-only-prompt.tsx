@@ -14,8 +14,15 @@ import { SendLinkButton } from "./send-link-button";
 // lesson's title sits in the card, not on the poster, whose light screenshots
 // show through white text. A page with a clip loops that instead and links to
 // the lesson, so the phone sees the app move without starting a long video.
-// A video's poster loads even while CSS hides it, so until the page knows it
-// is on a phone (deferMedia) the clip's box is held empty at its own size.
+// A video's poster loads even while CSS hides it, so the clip's poster is a
+// picture whose source is blank at desktop widths: a phone fetches it straight
+// from the server HTML, as the first screen's largest paint, and a computer
+// never does. Once the page knows it is on a phone (deferMedia ends), the
+// video lands on top of it with the same, already loaded, poster.
+const DESKTOP_MEDIA = "(min-width: 768px)";
+const BLANK_IMAGE =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
 export function DesktopOnlyPrompt({
   lesson,
   message,
@@ -32,20 +39,33 @@ export function DesktopOnlyPrompt({
   const poster = lessonPoster(lesson);
   return (
     <div data-on-dark className={WINDOW_FRAME}>
-      {clip && deferMedia ? (
+      {clip ? (
         <div
-          className="w-full bg-[#1e1e1e]"
+          className="relative w-full bg-[#1e1e1e]"
           style={{ aspectRatio: `${clip.width} / ${clip.height}` }}
-        />
-      ) : clip ? (
-        <AutoVideo
-          src={clip.src}
-          poster={clip.poster}
-          label={clip.label}
-          width={clip.width}
-          height={clip.height}
-          className="block h-auto w-full bg-[#1e1e1e]"
-        />
+        >
+          <picture>
+            <source media={DESKTOP_MEDIA} srcSet={BLANK_IMAGE} />
+            <img
+              src={clip.poster}
+              alt=""
+              width={clip.width}
+              height={clip.height}
+              fetchPriority={posterPriority ? "high" : undefined}
+              className="block h-full w-full"
+            />
+          </picture>
+          {!deferMedia && (
+            <AutoVideo
+              src={clip.src}
+              poster={clip.poster}
+              label={clip.label}
+              width={clip.width}
+              height={clip.height}
+              className="absolute inset-0 block h-full w-full"
+            />
+          )}
+        </div>
       ) : (
         <YouTubeVideo
           lesson={lesson}

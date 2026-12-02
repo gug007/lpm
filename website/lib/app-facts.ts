@@ -2,6 +2,10 @@
 export const APP_DESCRIPTION =
   "A free, open-source desktop app for macOS, Windows and x86-64 Linux that starts, stops, duplicates, and switches between local dev projects, with a built-in terminal for running Claude Code, Codex, and other AI coding agents in parallel.";
 
+// "lpm" alone is shared with unrelated companies in search, and this is the
+// name people find us by, so the homepage title and structured data use it too.
+export const APP_SEARCH_NAME = "lpm terminal";
+
 export const OPERATING_SYSTEMS =
   "macOS 12 or later, Windows 11 (x64), Linux (x86-64, glibc 2.35 or later)";
 

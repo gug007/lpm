@@ -11,13 +11,6 @@
   },
   "shots": [
     {
-      "name": "projects",
-      "route": "list",
-      "title": "Your Mac's projects,\nin your pocket",
-      "subtitle": "Every project, dev server and AI agent at a glance",
-      "devices": ["iphone", "ipad", "duo-closed", "duo-open"]
-    },
-    {
       "name": "agent",
       "route": "project:storefront > terminal:storefront/demo-storefront-claude",
       "wait": 6,
@@ -42,6 +35,13 @@
       "wait": 5,
       "title": "Review changes\nbefore you commit",
       "subtitle": "Line-by-line diffs of everything your agents wrote",
+      "devices": ["iphone", "ipad", "duo-closed", "duo-open"]
+    },
+    {
+      "name": "projects",
+      "route": "list",
+      "title": "Your Mac's projects,\nin your pocket",
+      "subtitle": "Every project, dev server and AI agent at a glance",
       "devices": ["iphone", "ipad", "duo-closed", "duo-open"]
     },
     {

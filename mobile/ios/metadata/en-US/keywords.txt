@@ -1,0 +1,1 @@
+terminal,remote,prompt,git,diff,commit,code review,pull request,dev server,mac,cli,vibe,llm

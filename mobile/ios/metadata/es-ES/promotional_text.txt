@@ -1,0 +1,1 @@
+¿Un agente te está esperando? Respóndele desde la notificación, revisa lo que cambió y haz commit mientras sigue trabajando en tu propio equipo.

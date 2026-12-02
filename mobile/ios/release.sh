@@ -2,11 +2,13 @@
 set -euo pipefail
 
 # Sends the build deploy.sh last uploaded to App Review, with no browser.
-#   ./release.sh whats-new.txt     notes are at most 4000 characters
-# APP_VERSION picks another version. Screenshots and review notes carry over,
-# and it goes live once approved.
+#   ./release.sh whats-new/     the notes for each language in metadata/, as
+#                               en.txt, es.txt…, at most 4000 characters each
+# The product page text in metadata/ goes up with them (default/ holds what
+# every language shares). APP_VERSION picks another version. Screenshots and
+# review notes carry over, and it goes live once approved.
 # SUBMIT=false stops once the version has its notes, and SUBMIT=only then
-# submits it as it stands, with no notes file. Sending the notes also removes a
+# submits it as it stands, with no notes. Sending the notes also removes a
 # review attachment, so one added by hand has to go in between those two.
 
 BUNDLE_ID="cx.lpm.mobile"
@@ -23,14 +25,20 @@ case "$SUBMIT" in
     STEPS=(skip_metadata:true submit_for_review:true)
     ;;
   true | false)
-    [ -f "$NOTES" ] || { echo "Usage: ./release.sh whats-new.txt" >&2; exit 1; }
-    NOTES_LENGTH=$(LC_ALL=en_US.UTF-8 wc -m < "$NOTES" | tr -d ' ')
-    if [ "$NOTES_LENGTH" -gt "$NOTES_LIMIT" ]; then
-      echo "What's New is $NOTES_LENGTH characters; the App Store takes $NOTES_LIMIT." >&2
-      exit 1
-    fi
-    mkdir -p "$WORK/metadata/en-US"
-    cp "$NOTES" "$WORK/metadata/en-US/release_notes.txt"
+    [ -d "$NOTES" ] || { echo "Usage: ./release.sh whats-new/" >&2; exit 1; }
+    cp -RL "$(dirname "$0")/metadata" "$WORK/metadata"
+    for dir in "$WORK"/metadata/*/; do
+      locale=$(basename "$dir")
+      [ "$locale" = default ] && continue
+      notes="${NOTES%/}/${locale%%-*}.txt"
+      [ -f "$notes" ] || { echo "No What's New for $locale: write it to $notes." >&2; exit 1; }
+      NOTES_LENGTH=$(LC_ALL=en_US.UTF-8 wc -m < "$notes" | tr -d ' ')
+      if [ "$NOTES_LENGTH" -gt "$NOTES_LIMIT" ]; then
+        echo "What's New in $notes is $NOTES_LENGTH characters; the App Store takes $NOTES_LIMIT." >&2
+        exit 1
+      fi
+      cp "$notes" "$dir/release_notes.txt"
+    done
     STEPS=(automatic_release:true submit_for_review:"$SUBMIT")
     ;;
   *)

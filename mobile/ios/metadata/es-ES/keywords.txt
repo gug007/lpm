@@ -1,0 +1,1 @@
+terminal,remoto,prompt,git,diff,commit,revisión,código,servidor,desarrollo,programación,mac,cli

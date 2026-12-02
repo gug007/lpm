@@ -27,31 +27,32 @@ export function FooterGroup({
 }: Props) {
   const [open, setOpen] = useState(false);
   const listId = useId();
+  const headingId = useId();
 
   return (
     <nav
       aria-label={heading}
       className={`max-sm:border-b max-sm:border-gray-200 max-sm:dark:border-gray-800 ${className}`}
     >
-      <h2 className={headingClassName}>
+      <div
+        className={`relative max-sm:flex max-sm:min-h-12 max-sm:items-center max-sm:justify-between max-sm:gap-3 ${headingClassName}`}
+      >
+        <h2 id={headingId}>{heading}</h2>
         <button
           type="button"
+          aria-labelledby={headingId}
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setOpen((v) => !v)}
-          className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 text-left uppercase tracking-widest sm:hidden"
+          className="inline-flex cursor-pointer items-center gap-1.5 font-normal tabular-nums tracking-normal after:absolute after:inset-0 sm:hidden"
         >
-          {heading}
-          <span className="inline-flex items-center gap-1.5 font-normal tabular-nums tracking-normal text-gray-400 dark:text-gray-500">
-            {links.length}
-            <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-              aria-hidden
-            />
-          </span>
+          {links.length}
+          <ChevronDown
+            className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+            aria-hidden
+          />
         </button>
-        <span className="hidden sm:inline">{heading}</span>
-      </h2>
+      </div>
       <ul
         id={listId}
         className={`${open ? "max-sm:pb-4" : "max-sm:hidden"} ${listClassName}`}

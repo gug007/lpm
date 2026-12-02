@@ -18,7 +18,12 @@ import {
   TIKTOK_URL,
   YOUTUBE_CHANNEL_URL,
 } from "@/lib/links";
-import { APP_DESCRIPTION, FEATURE_LIST, OPERATING_SYSTEMS } from "@/lib/app-facts";
+import {
+  APP_DESCRIPTION,
+  APP_SEARCH_NAME,
+  FEATURE_LIST,
+  OPERATING_SYSTEMS,
+} from "@/lib/app-facts";
 import { APP_ID, WEBSITE_ID, jsonLdString } from "@/lib/structured-data";
 import { consentDefaultsScript, tagsRunScript } from "@/lib/consent";
 import { fetchLatestVersion } from "@/lib/github-stats";
@@ -34,10 +39,12 @@ const geistMono = Geist_Mono({
   preload: false,
 });
 
+const HOME_TITLE = `${APP_SEARCH_NAME}: Claude Code, Codex and dev servers in one app`;
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "lpm — Free Desktop App to Run Claude Code, Codex & Dev Projects",
+    default: HOME_TITLE,
     template: "%s — lpm",
   },
   description:
@@ -57,7 +64,7 @@ export const metadata: Metadata = {
     "dev tools",
   ],
   openGraph: {
-    title: "lpm — Free Desktop App to Run Claude Code, Codex & Dev Projects",
+    title: HOME_TITLE,
     description:
       "Start, switch, and duplicate dev projects, and run Claude Code and Codex side by side with live status. Free and open source for Mac, Windows and x86-64 Linux.",
     type: "website",
@@ -66,7 +73,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "lpm — Free Desktop App to Run Claude Code, Codex & Dev Projects",
+    title: HOME_TITLE,
     description:
       "Start, switch, and duplicate dev projects, and run Claude Code and Codex side by side with live status. Free and open source for Mac, Windows and x86-64 Linux.",
   },
@@ -118,6 +125,7 @@ const buildStructuredData = (softwareVersion: string | null) => ({
       "@type": "SoftwareApplication",
       "@id": APP_ID,
       name: "lpm",
+      alternateName: APP_SEARCH_NAME,
       description: APP_DESCRIPTION,
       applicationCategory: "DeveloperApplication",
       operatingSystem: OPERATING_SYSTEMS,
@@ -140,6 +148,7 @@ const buildStructuredData = (softwareVersion: string | null) => ({
       "@type": "WebSite",
       "@id": WEBSITE_ID,
       name: "lpm",
+      alternateName: [APP_SEARCH_NAME, new URL(SITE_URL).hostname],
       url: SITE_URL,
       publisher: { "@id": PUBLISHER_ID },
     },

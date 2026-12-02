@@ -1,0 +1,35 @@
+Answer your AI coding agents from your phone. When Claude Code, Codex, Gemini CLI or another agent stops to ask you something, lpm Link lets you know, and you reply, allow or deny in a tap. The agent keeps running on your own computer the whole time.
+
+lpm Link pairs with lpm, the free desktop app for macOS, Windows and Linux, and with Linux servers set up as an lpm host.
+
+WHEN AN AGENT NEEDS YOU
+• A notification the moment an agent is waiting for you, finishes or hits an error
+• Allow, Deny or Reply right from the notification
+• A live notification that keeps agents at work in view
+• Quiet hours and a notification level for each project
+
+READ AND REPLY
+• Every terminal on your computer, live: read an agent tab as a conversation or as the terminal itself
+• A prompt composer made for a phone keyboard, with dictation, images, slash commands and @-mentions of files, branches and logs
+• Talk: say what you want, like "start an agent every weekday at 9", and lpm makes a plan that runs only once you approve it
+
+REVIEW AND SHIP
+• The diff of every file an agent changed, then commit with a generated message and push
+• Open a pull request, follow its checks, resolve merge conflicts and merge, or send failing checks back to the agent until they pass
+
+RUN YOUR PROJECTS
+• Start, stop and restart dev servers and run project actions
+• Automations: prompts that run on a schedule, with every run to read and reply to
+• Claude Code and Codex usage limits and token stats, with home screen widgets
+• Lock your computer or put it to sleep, now or when agents finish
+• Pair several computers and switch between them; on a tablet, projects and a tab side by side
+
+PRIVATE BY DESIGN
+• Talks only to the computers you pair, over TLS pinned to each one's own certificate
+• Terminal output, code and prompts go straight between your phone and your computer, not through a server of ours
+• Notifications are encrypted on your computer; the relay that delivers them only sees sealed data
+• No account, no ads and no analytics of our own
+
+Nothing to pair yet? Open the built-in demo and try every screen with sample projects.
+
+lpm Link needs lpm running on your computer. Get it free at lpm.cx.

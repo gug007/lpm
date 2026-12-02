@@ -28,7 +28,7 @@ const TITLE = "lpm Link: Claude Code on Your Mac From iPhone & Android";
 const DESCRIPTION =
   "Pair your iPhone or Android phone with lpm on your Mac to drive Claude Code and Codex in a live terminal, review diffs, commit and push, and get encrypted alerts.";
 const appDescription = (devices: string) =>
-  `The lpm companion for ${devices}: live terminals from your Mac or Linux server, a prompt composer, git review and commits, automations, usage limits, and encrypted agent alerts.`;
+  `Answer Claude Code, Codex, Gemini CLI and other AI coding agents on ${devices}: encrypted alerts when an agent needs you, live terminals from lpm on your Mac, Windows or Linux computer, a prompt composer, git review and commits, automations, and usage limits.`;
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },

@@ -15,10 +15,11 @@ type Props = {
  * Looping product footage that stays still for visitors who ask for reduced
  * motion — they get the poster frame, and everyone keeps native controls.
  * Playback starts from the effect rather than `autoPlay` so the reduced-motion
- * preference is known before the first frame plays, and only while the clip is
- * on screen so off-screen footage is never fetched or decoded. A visitor who
- * pauses with the native controls stays paused: scrolling away and back never
- * restarts a clip they stopped themselves.
+ * preference is known before the first frame plays, only once the page has
+ * loaded so the footage never competes with the first screen, and only while
+ * the clip is on screen so off-screen footage is never fetched or decoded. A
+ * visitor who pauses with the native controls stays paused: scrolling away and
+ * back never restarts a clip they stopped themselves.
  */
 export function AutoVideo({
   src,
@@ -32,6 +33,7 @@ export function AutoVideo({
   const ownPause = useRef(false);
   const userPaused = useRef(false);
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [pageLoaded, setPageLoaded] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -39,6 +41,16 @@ export function AutoVideo({
     update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const done = () => setPageLoaded(true);
+    if (document.readyState === "complete") {
+      done();
+      return;
+    }
+    window.addEventListener("load", done, { once: true });
+    return () => window.removeEventListener("load", done);
   }, []);
 
   useEffect(() => {
@@ -53,6 +65,7 @@ export function AutoVideo({
       pause();
       return;
     }
+    if (!pageLoaded) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) pause();
@@ -62,7 +75,7 @@ export function AutoVideo({
     );
     observer.observe(video);
     return () => observer.disconnect();
-  }, [reduceMotion]);
+  }, [reduceMotion, pageLoaded]);
 
   return (
     <video

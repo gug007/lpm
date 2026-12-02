@@ -1,13 +1,16 @@
 import type { IndexGroup, IndexGroupId } from "./feature-index-data";
 import { FeatureIndexItem } from "./feature-index-item";
 
-// Explicit bento placement: agents takes the tall middle column, so the two
-// short groups stack under the two medium ones and every edge lines up.
+// Explicit bento placement: agents takes the tall middle column, and the two
+// longest groups share the top row, so neither row is stretched by a long group
+// beside a short one, and the grid reads left to right in the data's order.
+// Each list spreads to the height its card is stretched to, so the agents
+// column has no hole above its note.
 const PLACEMENT: Record<IndexGroupId, string> = {
   run: "lg:col-start-1 lg:row-start-1",
   agents: "lg:col-start-2 lg:row-start-1 lg:row-span-2",
-  ship: "lg:col-start-1 lg:row-start-2",
-  monitor: "lg:col-start-3 lg:row-start-1",
+  ship: "lg:col-start-3 lg:row-start-1",
+  monitor: "lg:col-start-1 lg:row-start-2",
   devices: "lg:col-start-3 lg:row-start-2",
 };
 
@@ -30,7 +33,7 @@ export function FeatureIndexGroup({ group }: { group: IndexGroup }) {
           </p>
         </div>
       </div>
-      <ul className="grid gap-0.5 sm:grid-cols-2 sm:[&>li:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-1 lg:[&>li:last-child:nth-child(odd)]:col-span-1">
+      <ul className="grid gap-0.5 sm:grid-cols-2 sm:[&>li:last-child:nth-child(odd)]:col-span-2 lg:flex-1 lg:grid-cols-1 lg:content-between lg:[&>li:last-child:nth-child(odd)]:col-span-1">
         {items.map((item) => (
           <FeatureIndexItem key={item.title} item={item} />
         ))}

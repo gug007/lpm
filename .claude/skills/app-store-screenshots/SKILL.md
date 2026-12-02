@@ -1,7 +1,7 @@
 ---
 name: app-store-screenshots
 description: "Make the App Store screenshots for lpm Link (iPhone 6.3\" 1206x2622, iPad 13\" 2064x2752 and iPhone Duo closed 1398x2034 and open 2007x2853) from the current mobile/ source: a screenshot build of the app opens each screen straight into Demo Mode sample data in the iOS Simulator (no taps, no personal data), and each capture is laid into a store image with a headline, a subline and a device frame. Captions, order and screens live in shots.json. Use when the user asks for new, updated or regenerated App Store / App Store Connect screenshots, store images, or product page screenshots for the iOS app."
-version: 1.0.0
+version: 1.1.0
 argument-hint: "[--device iphone|ipad|duo-closed|duo-open] [--only name,name]"
 metadata:
   lpm-created: "true"
@@ -76,9 +76,9 @@ are nearly square and its camera is a circle top-right, which `compose` draws ba
    Version page → App Previews and Screenshots → "iPhone with Dynamic Island (medium display)",
    "iPad 13\" display" and "iPhone Duo" → Remove All, then upload in order. The iPhone Duo slot
    (10 at most) takes both sizes in one set, and the user wants the terminal shown closed, then
-   open: inner `projects`, outer `agent`, inner `agent` (captioned "Unfold for more room"), inner
-   `diff`, `usage`, `stats`, `automation`, then outer `project` last (the only other closed shot
-   whose caption the open set doesn't already use). Duo screenshots put an
+   open: outer `agent`, then the inner set in `shots.json` order (its `agent` is captioned
+   "Unfold for more room"), then outer `project` last (the only other closed shot whose caption
+   the open set doesn't already use). Duo screenshots put an
    "optimized for iPhone Duo" badge on the product page, and from April 2027 Apple requires them
    for builds made with the iOS 27.1 SDK or later. Chrome's `file_upload` only reads files this
    session may read, and at most 10 MB per call: copy the PNGs into the scratchpad first and

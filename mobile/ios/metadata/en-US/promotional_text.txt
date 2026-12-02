@@ -1,0 +1,1 @@
+An agent is waiting on you? Answer it from the notification, check what it changed and commit, while it keeps running on your own computer.
