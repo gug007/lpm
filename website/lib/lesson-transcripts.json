@@ -5050,5 +5050,163 @@
    152.3,
    "and turn Chrome on by default."
   ]
+ ],
+ "todos": [
+  [
+   0.5,
+   "To-dos in lpm keep the work you want done later,"
+  ],
+  [
+   3.9,
+   "in every project, and hand each one to an AI coding agent,"
+  ],
+  [
+   7.8,
+   "like Claude Code or Codex, when you're ready."
+  ],
+  [
+   10.6,
+   "Say you're working in docs-site,"
+  ],
+  [
+   12.9,
+   "and an idea comes up for later."
+  ],
+  [
+   14.8,
+   "Type it in the composer, like any prompt."
+  ],
+  [
+   17.2,
+   "Then open the arrow beside Send,"
+  ],
+  [
+   19.4,
+   "and choose Save as to-do."
+  ],
+  [
+   22.1,
+   "It's kept for later, and nothing is sent."
+  ],
+  [
+   25.2,
+   "To see them all, click To-dos at the bottom of the sidebar."
+  ],
+  [
+   29.6,
+   "Every project's to-dos are on this one page."
+  ],
+  [
+   33.1,
+   "What needs your review comes first."
+  ],
+  [
+   36,
+   "Up next holds the next three to do, and Later holds the rest."
+  ],
+  [
+   40.3,
+   "Click a project to see only its to-dos,"
+  ],
+  [
+   43.6,
+   "and click All to see every one again."
+  ],
+  [
+   46.6,
+   "You can add one right here, too."
+  ],
+  [
+   49,
+   "Type an at sign to pick its project, auth-service."
+  ],
+  [
+   52.6,
+   "Then write it. The first line is its title,"
+  ],
+  [
+   55.9,
+   "and all of it is the prompt the agent gets. Press Return to save."
+  ],
+  [
+   60.2,
+   "It lines up after what's already up next,"
+  ],
+  [
+   63.5,
+   "so your plan stays as it is."
+  ],
+  [
+   65.8,
+   "To do it sooner, drag it up by its handle."
+  ],
+  [
+   69.9,
+   "When you're ready, click a to-do to open it."
+  ],
+  [
+   73,
+   "The whole prompt is here, and you can still change it."
+  ],
+  [
+   76.1,
+   "Pick an agent, like Claude Code or Codex,"
+  ],
+  [
+   79,
+   "then click Run in saas-app."
+  ],
+  [
+   81.8,
+   "lpm starts it in a new tab of saas-app,"
+  ],
+  [
+   84.8,
+   "named after the to-do, and sends the prompt. The to-do moves to Running."
+  ],
+  [
+   89.6,
+   "When the agent's turn ends,"
+  ],
+  [
+   91.8,
+   "the to-do waits for your review."
+  ],
+  [
+   94.2,
+   "Click Open tab to see what it did."
+  ],
+  [
+   96.8,
+   "Here's the agent's work in saas-app:"
+  ],
+  [
+   99.2,
+   "what it changed, and the tests it ran."
+  ],
+  [
+   101.8,
+   "Looks good? Go back to To-dos, and tick its box to mark it done."
+  ],
+  [
+   106.9,
+   "Got a few ready?"
+  ],
+  [
+   108.8,
+   "Command-click to pick them."
+  ],
+  [
+   110.9,
+   "Then run each one in its own duplicate, so they work side by side."
+  ],
+  [
+   115.5,
+   "So save work the moment you think of it,"
+  ],
+  [
+   118.5,
+   "keep it in order, and hand it to an agent when you're ready."
+  ]
  ]
 }

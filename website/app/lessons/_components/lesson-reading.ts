@@ -55,6 +55,7 @@ const READING: Record<YouTubeLessonId, string[]> = {
   "claude-code-codex-video-answers": [docsPath("agents"), AI_AGENTS_PATH],
   "claude-code-codex-nano-banana-images": [docsPath("agents"), AI_AGENTS_PATH],
   "talk-start-agent": [docsPath("copies-and-worktrees"), docsPath("agents"), MOBILE_PATH],
+  todos: [docsPath("agents"), docsPath("copies-and-worktrees"), PARALLEL_PATH],
   "manage-claude-code-codex-skills": [SKILLS_PATH],
   "organize-claude-code-codex-skills-folders": [SKILLS_PATH],
   "multiple-accounts": [

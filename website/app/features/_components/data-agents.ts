@@ -94,6 +94,13 @@ export const AGENTS_AREA: FeatureArea = {
       linkLabel: "Watch the Talk lesson",
     },
     {
+      title: "To-dos for later",
+      body: "Choose Save as to-do in the composer's Send menu to keep a prompt for later instead of sending it, or add one on the To-dos page and type @ to pick its project. Every project's to-dos sit on one page under Needs your review, Up next and Later, in the order you drag them. Run one with Claude Code or Codex and lpm opens a new tab named after it and sends the prompt, or pick several and run each in its own duplicate. When the agent's turn ends, the to-do waits for your review.",
+      since: "0.7.71",
+      href: lessonPath("todos"),
+      linkLabel: "Watch the To-dos lesson",
+    },
+    {
       title: "Standalone terminals",
       body: "Quick shells that aren't tied to a project, with the same tabs, splits, composer, and agent status.",
     },

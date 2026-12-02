@@ -261,6 +261,13 @@ const LESSONS = {
       "Give each Claude account its own Chrome, so a project on your second account can open and test pages in a browser too. Add the account in lpm, pick it for a project from its right-click menu, make a Chrome profile with the Claude extension signed in to the same account, then type /chrome and choose Turn on by default.",
     uploadDate: "2026-11-29T09:00:00+00:00",
   },
+  todos: {
+    id: "-NWRB1Qi5Ro",
+    name: "To-dos in lpm: Save Work for Later, Then Hand It to Claude Code or Codex",
+    description:
+      "Keep the work you want done later in lpm's To-dos, for every project, then hand each one to an AI coding agent like Claude Code or Codex with one click: save a prompt as a to-do, plan what's up next, run it in a new tab or in duplicates side by side, and review what the agent did.",
+    uploadDate: "2026-12-02T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

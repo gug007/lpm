@@ -400,4 +400,16 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [136, "Result"],
     ],
   },
+  todos: {
+    seconds: 125,
+    chapters: [
+      [0, "What to-dos are for"],
+      [10, "Save a prompt for later"],
+      [25, "See all your to-dos"],
+      [46, "Add a to-do"],
+      [69, "Run it with an agent"],
+      [89, "Review and finish"],
+      [106, "Run several at once"],
+    ],
+  },
 };
