@@ -83,3 +83,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Two Claude Subscriptions, One Mac, Chrome on Both
 - One sentence, and Claude starts working
 - Claude can't draw? ChatGPT can
+- What did Claude just change?
