@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,12 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.GitBranch
 import cx.lpm.mobile.core.model.MentionAgent
 import cx.lpm.mobile.core.model.MentionEntry
 import cx.lpm.mobile.core.model.MentionPlace
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.ServiceInfo
+import cx.lpm.mobile.core.ui.AgentToneText
 import cx.lpm.mobile.feature.terminal.R
 
 /** What a row of the @-mention menu does. */
@@ -96,6 +99,8 @@ internal fun MentionMenu(
                     icon = DesignR.drawable.ic_auto_awesome_fill,
                     title = agent.name,
                     subtitle = agent.agent,
+                    state = agent.state,
+                    paused = agent.paused,
                     onClick = { actions.pickAgent(agent) }
                 )
             }
@@ -246,7 +251,14 @@ private fun BranchRow(branch: GitBranch, actions: MentionActions) {
 }
 
 @Composable
-private fun ContextRow(icon: Int, title: String, subtitle: String, onClick: () -> Unit) {
+private fun ContextRow(
+    icon: Int,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    state: AgentState? = null,
+    paused: Boolean = false
+) {
     val colors = LpmTheme.colors
     Row(
         modifier = Modifier
@@ -258,13 +270,23 @@ private fun ContextRow(icon: Int, title: String, subtitle: String, onClick: () -
     ) {
         RowIcon(icon, colors.tint)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                title,
-                fontSize = 14.sp,
-                color = colors.label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            // An agent's name takes its tab's tone, as the tab's own row does.
+            if (state != null) {
+                AgentToneText(
+                    title,
+                    state,
+                    style = TextStyle(fontSize = 14.sp, color = colors.label),
+                    paused = paused
+                )
+            } else {
+                Text(
+                    title,
+                    fontSize = 14.sp,
+                    color = colors.label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (subtitle.isNotEmpty()) {
                 Text(
                     subtitle,

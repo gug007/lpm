@@ -478,7 +478,7 @@ struct NameOnly {
 
 // ---- parse helpers ----------------------------------------------------------
 
-fn read_yaml<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
+pub(crate) fn read_yaml<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
     serde_norway::from_slice(&std::fs::read(path).ok()?).ok()
 }
 

@@ -38,6 +38,17 @@ describe("normalizeRowLayout", () => {
     expect(layout.hideDefaultBranch).toBe(true);
   });
 
+  it("gives a preset saved before links its Links detail, once", () => {
+    const oldClassic = { lines: [{ left: ["alert"], right: ["origin"] }, { left: ["status"], right: [] }] };
+    const upgraded = normalizeRowLayout(oldClassic);
+    expect(upgraded.lines[0].left).toEqual(["alert", "links"]);
+    expect(presetOf(upgraded.lines)).toBe("today");
+    const linksTakenOff = normalizeRowLayout({ ...oldClassic, linkNames: false });
+    expect(linksTakenOff.lines[0].left).toEqual(["alert"]);
+    const custom = normalizeRowLayout({ lines: [{ left: ["branch"], right: [] }] });
+    expect(custom.lines).toEqual([{ left: ["branch"], right: [] }]);
+  });
+
   it("always keeps line 1", () => {
     expect(normalizeRowLayout({ lines: [] }).lines).toEqual([{ left: [], right: [] }]);
   });

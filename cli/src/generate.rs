@@ -8,7 +8,7 @@ use crate::error::RunError;
 use crate::util::print_json;
 use clap::Subcommand;
 use serde_json::{json, Value};
-use std::io::Read;
+use crate::util::read_stdin;
 use std::path::Path;
 
 #[derive(Subcommand)]
@@ -109,14 +109,6 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<(), RunError> {
         }
         Command::Models { json } => models(ctx, json),
     }
-}
-
-fn read_stdin() -> Result<String, RunError> {
-    let mut text = String::new();
-    std::io::stdin()
-        .read_to_string(&mut text)
-        .map_err(|e| RunError::Internal(format!("couldn't read the text from stdin: {e}")))?;
-    Ok(text)
 }
 
 fn make(ctx: &Ctx, mut request: Value, as_json: bool) -> Result<(), RunError> {

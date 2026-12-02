@@ -10,6 +10,7 @@ import {
 } from "./InputComposer";
 import { splitByImageTokens } from "./composerEditor";
 import { quoteImagePathForPaste } from "../composerValue";
+import { AboutField } from "./AboutField";
 import { CopyRow, focusLabelSuffix } from "./CopyRow";
 import { CopyMacSelect, type CopyTargetOption } from "./CopyMacSelect";
 import { ShellCommandInput } from "./ShellCommandInput";
@@ -75,6 +76,7 @@ function randomId6(): string {
 // itself, or the same project on another connected Mac.
 interface CopyDraft {
   label: string;
+  about: string;
   folderId: string;
   override: CopyOverride | null;
   target: string;
@@ -89,6 +91,8 @@ export interface BulkDuplicateOptions {
   reinstallDeps: boolean;
   pullLatest: boolean;
   labels: string[];
+  // Index-aligned with `labels`: what each copy is for, links included.
+  abouts: string[];
   // Index-aligned with `labels`: the id each copy's folder is named after
   // (`<original>-<id>`), fixed when the draft was made so an edited label never
   // renames the folder.
@@ -154,7 +158,7 @@ export function BulkDuplicateDialog({
 }: BulkDuplicateDialogProps) {
   const seeded = seed !== undefined;
   const [copies, setCopies] = useState<CopyDraft[]>([
-    { label: "", folderId: "", override: null, target: "", model: EMPTY_PICK },
+    { label: "", about: "", folderId: "", override: null, target: "", model: EMPTY_PICK },
   ]);
   const count = copies.length;
   // The shared default applied to every copy that doesn't override it.
@@ -217,6 +221,7 @@ export function BulkDuplicateDialog({
     const folderId = randomId6();
     return {
       label: defaultLabel(folderId),
+      about: "",
       folderId,
       override: null,
       target: project?.name ?? "",
@@ -364,6 +369,9 @@ export function BulkDuplicateDialog({
     setCopies((prev) =>
       prev.map((c, idx) => (idx === i ? { ...c, label: value } : c)),
     );
+
+  const setAboutAt = (i: number, about: string) =>
+    setCopies((prev) => prev.map((c, idx) => (idx === i ? { ...c, about } : c)));
 
   const setModelAt = (i: number, model: ModelPick) =>
     setCopies((prev) =>
@@ -637,6 +645,7 @@ export function BulkDuplicateDialog({
         const label = c.label.trim();
         return label === defaultLabel(c.folderId) ? "" : label;
       }),
+      abouts: copies.map((c) => c.about),
       folderIds: copies.map((c) => c.folderId),
       tasksPerCopy: buildTasksPerCopy(),
       targetsPerCopy: copies.map((c) => {
@@ -797,7 +806,7 @@ export function BulkDuplicateDialog({
             {!seeded && single ? (
               <div>
                 <div className="flex items-center gap-3">
-                  <span className={SECTION_LABEL}>Label</span>
+                  <span className={`${SECTION_LABEL} w-11 shrink-0`}>Label</span>
                   <input
                     value={copies[0]?.label ?? ""}
                     onChange={(e) => setLabelAt(0, e.target.value)}
@@ -816,10 +825,21 @@ export function BulkDuplicateDialog({
                     />
                   )}
                 </div>
+                <div className="mt-2 flex items-start gap-3">
+                  <span className={`${SECTION_LABEL} w-11 shrink-0 pt-2`}>About</span>
+                  <div className="min-w-0 flex-1">
+                    <AboutField
+                      value={copies[0]?.about ?? ""}
+                      onChange={(v) => setAboutAt(0, v)}
+                      ariaLabel="About"
+                    />
+                  </div>
+                </div>
                 <p className={`mt-2 ${HELPER_TEXT}`}>
                   A label to recognize the {item} by. It starts as the project's
                   name and the {item}'s id; type over it to call the {item} something
-                  else.
+                  else. The About says what it's for, and its links show as icons
+                  beside the name in the sidebar.
                   {showTargets &&
                     anyRemoteCopy &&
                     ` The copy is created on the chosen ${MACHINE.noun}, from its own copy of the project.`}
@@ -912,6 +932,8 @@ export function BulkDuplicateDialog({
                       index={seeded ? i + 1 : i}
                       label={copy.label}
                       onLabelChange={(value) => setLabelAt(i, value)}
+                      about={copy.about}
+                      onAboutChange={(value) => setAboutAt(i, value)}
                       override={copy.override}
                       summary={overrideSummary(copy.override)}
                       expanded={editing === i}

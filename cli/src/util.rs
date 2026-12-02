@@ -17,6 +17,14 @@ pub fn format_json(value: &Value, pretty: bool) -> String {
 /// Print a JSON value to stdout: pretty on a TTY, compact single-line when piped
 /// or redirected (same terminal gate as `Style`), so agents parsing the output
 /// pay for the fewest tokens.
+/// Everything piped in, for an argument given as `-`.
+pub fn read_stdin() -> Result<String, crate::error::RunError> {
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut text)
+        .map_err(|e| crate::error::RunError::Internal(format!("couldn't read the text from stdin: {e}")))?;
+    Ok(text)
+}
+
 pub fn print_json(value: &Value) {
     println!("{}", format_json(value, std::io::stdout().is_terminal()));
 }

@@ -449,6 +449,8 @@ export function SetInterfaceSize(size: number): Promise<number>;
 export function SearchBranches(...args: any[]): Promise<any>;
 export function SetClipboardText(...args: any[]): Promise<any>;
 export function SetProjectLabel(...args: any[]): Promise<any>;
+export function SetProjectAbout(name: string, about: string): Promise<void>;
+export function LinkIcon(url: string): Promise<string | null>;
 export function SetWorkStatus(...args: any[]): Promise<any>;
 export function SetClaudeAccount(...args: any[]): Promise<any>;
 export function SetAutoPull(...args: any[]): Promise<void>;

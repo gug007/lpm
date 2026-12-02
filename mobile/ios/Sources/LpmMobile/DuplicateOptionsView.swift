@@ -20,6 +20,8 @@ struct DuplicateProgress {
 struct DuplicateOptions {
     var count: Int = 1
     var labels: [String] = [""]
+    // Index-aligned with labels: what each copy is for, links included.
+    var abouts: [String] = [""]
     var groupName: String = ""
     var excludeUncommitted: Bool = false
     var pullLatest: Bool = true
@@ -38,6 +40,7 @@ struct DuplicateOptionsView: View {
     let project: Project
     let onConfirm: (DuplicateOptions) -> Void
 
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var options: DuplicateOptions
 
@@ -60,6 +63,7 @@ struct DuplicateOptionsView: View {
             if let seedCount {
                 seed.count = max(1, min(50, seedCount))
                 seed.labels = Array(repeating: "", count: seed.count)
+                seed.abouts = Array(repeating: "", count: seed.count)
             }
             let actions = project.actions.flatMap { $0.runnableLeaves }.filter { $0.app == nil }
             if let first = actions.first {
@@ -132,12 +136,17 @@ struct DuplicateOptionsView: View {
                 TextField("Auto-named", text: $options.labels[0])
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
+                if model.canEditAbout {
+                    AboutField(text: $options.abouts[0])
+                }
             }
         } header: {
             Text("Copies")
         } footer: {
             if single {
-                Text("A label to recognize the copy by. Leave blank to name it automatically.")
+                Text(model.canEditAbout
+                     ? "A label to recognize the copy by. Leave blank to name it automatically. The About says what it's for, and its links show as icons beside the name."
+                     : "A label to recognize the copy by. Leave blank to name it automatically.")
             }
         }
     }
@@ -145,9 +154,15 @@ struct DuplicateOptionsView: View {
     private var labelsSection: some View {
         Section {
             ForEach(Array(options.labels.indices), id: \.self) { i in
-                TextField("Copy \(i + 1) — auto-named", text: $options.labels[i])
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
+                VStack(alignment: .leading, spacing: 8) {
+                    TextField("Copy \(i + 1) — auto-named", text: $options.labels[i])
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                    if model.canEditAbout, options.abouts.indices.contains(i) {
+                        AboutField(text: $options.abouts[i], maxLines: 4)
+                            .font(.subheadline)
+                    }
+                }
             }
         } header: {
             Text("Labels")
@@ -217,11 +232,11 @@ struct DuplicateOptionsView: View {
     }
 
     private func syncLabels(to n: Int) {
-        if options.labels.count < n {
-            options.labels.append(contentsOf: Array(repeating: "", count: n - options.labels.count))
-        } else if options.labels.count > n {
-            options.labels.removeLast(options.labels.count - n)
+        func sized(_ list: [String]) -> [String] {
+            Array(list.prefix(n)) + Array(repeating: "", count: max(0, n - list.count))
         }
+        options.labels = sized(options.labels)
+        options.abouts = sized(options.abouts)
     }
 
     private func seedActionIfNeeded() {

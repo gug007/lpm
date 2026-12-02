@@ -189,6 +189,17 @@ private fun DemoServer.registerProjectMutationHandlers() {
         push(mapOf("t" to "renameProject", "project" to project, "ok" to true))
         pushAfter(0.1) { mapOf("t" to "projects-changed") }
     }
+    register("setProjectAbout") { o ->
+        val project = o.string("project") ?: return@register
+        world.projectIndex(project)?.let { idx ->
+            world.projects[idx].about = (o.string("about") ?: "").trimmingWhitespacesAndNewlines()
+        }
+        push(mapOf("t" to "setProjectAbout", "project" to project, "ok" to true))
+        pushAfter(0.1) { mapOf("t" to "projects-changed") }
+    }
+    register("linkIcon") { o ->
+        push(mapOf("t" to "linkIcon", "url" to (o.string("url") ?: ""), "icon" to null))
+    }
     register("setWorkStatus") { o ->
         val project = o.string("project") ?: return@register
         val idx = world.projectIndex(project)
@@ -250,6 +261,7 @@ private fun DemoServer.duplicate(o: Dict) {
     }
     val count = minOf(50, maxOf(1, o.int("count") ?: 1))
     val labels = o.strings("labels") ?: emptyList()
+    val abouts = o.strings("abouts") ?: emptyList()
     val groupName = o.string("groupName")?.takeIf { it.isNotEmpty() }
     val excludeUncommitted = o.bool("excludeUncommitted") ?: false
     val pullLatest = o.bool("pullLatest") ?: true
@@ -272,16 +284,18 @@ private fun DemoServer.duplicate(o: Dict) {
     val reserved = mutableSetOf<String>()
     val plans = (0 until count).map { i ->
         val label = labels.getOrElse(i) { "" }.trimmingWhitespacesAndNewlines()
+        val about = abouts.getOrElse(i) { "" }.trimmingWhitespacesAndNewlines()
         val copyName = duplicateName(name, label, reserved)
         reserved.add(copyName)
-        copyName to label
+        Triple(copyName, label, about)
     }
-    plans.forEachIndexed { i, (planName, planLabel) ->
+    plans.forEachIndexed { i, (planName, planLabel, planAbout) ->
         after(0.7 * (i + 1)) {
             createDuplicate(
                 source = name,
                 copyName = planName,
                 label = planLabel,
+                about = planAbout,
                 excludeUncommitted = excludeUncommitted,
                 pullLatest = pullLatest,
                 groupName = groupName,
@@ -319,6 +333,7 @@ internal fun DemoServer.createDuplicate(
     source: String,
     copyName: String,
     label: String,
+    about: String = "",
     excludeUncommitted: Boolean,
     pullLatest: Boolean,
     groupName: String?,
@@ -326,7 +341,10 @@ internal fun DemoServer.createDuplicate(
 ) {
     if (world.project(source) == null) return
     demoAddProject(name = copyName, copyOf = source)
-    if (label.isNotEmpty()) world.projectIndex(copyName)?.let { world.projects[it].label = label }
+    world.projectIndex(copyName)?.let { idx ->
+        if (label.isNotEmpty()) world.projects[idx].label = label
+        world.projects[idx].about = about
+    }
     if (excludeUncommitted) world.git[copyName]?.files = emptyList()
     if (pullLatest) world.git[copyName]?.behind = 0
     if (groupName != null) moveProjectToFolder(copyName, groupName)

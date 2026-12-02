@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.feature.projects.R
+import cx.lpm.mobile.feature.projects.about.ProjectAboutSheet
 import cx.lpm.mobile.feature.projects.duplicate.DuplicateOptionsSheet
 import cx.lpm.mobile.feature.projects.menu.WorkStatusNotePrompt
 
@@ -29,7 +30,9 @@ class ProjectsDialogActions(
     val deleteFolder: (ProjectFolder) -> Unit = {},
     val remove: (Project) -> Unit = {},
     val duplicate: (Project, DuplicateOptions) -> Unit = { _, _ -> },
-    val setWorkStatus: (project: String, WorkStatusInput) -> Unit = { _, _ -> }
+    val setWorkStatus: (project: String, WorkStatusInput) -> Unit = { _, _ -> },
+    /** Null when the Mac can't keep an About: it's shown, not edited. */
+    val setAbout: ((Project, String) -> Unit)? = null
 )
 
 /**
@@ -115,6 +118,14 @@ fun ProjectsDialogHost(
             project = dialog.project,
             defaults = duplicateDefaults,
             onConfirm = { actions.duplicate(dialog.project, it) },
+            onDismiss = onDismiss,
+            canEditAbout = actions.setAbout != null
+        )
+
+        is ProjectsDialog.About -> ProjectAboutSheet(
+            project = dialog.project,
+            editing = dialog.editing,
+            onSave = actions.setAbout?.let { set -> { set(dialog.project, it) } },
             onDismiss = onDismiss
         )
 

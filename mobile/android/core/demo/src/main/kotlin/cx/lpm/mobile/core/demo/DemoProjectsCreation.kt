@@ -209,6 +209,7 @@ internal fun DemoServer.demoAddProject(name: String, copyOf: String?) {
         val p = original.deepCopy()
         p.name = name
         p.label = name
+        p.about = ""
         p.parentName = copyOf
         p.running = false
         p.activeProfile = ""

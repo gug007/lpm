@@ -53,6 +53,7 @@ function info(p: Project): ProjectInfo {
     session: p.name,
     root: p.root,
     label: p.label,
+    about: p.about,
     running: p.running.size > 0,
     services: p.services.filter((s) => p.running.has(s.name)).map((s) => serviceInfo(p, s)),
     allServices: p.services.map((s) => serviceInfo(p, s)),
@@ -104,6 +105,15 @@ function remove(names: string[]): null {
 }
 
 export const projectCommands: CommandMap = {
+  set_project_about: ({ name, about }) => {
+    const p = project(String(name));
+    if (!p) throw new Error(`project "${name}" not found`);
+    const text = typeof about === "string" ? about.trim() : "";
+    p.about = text || undefined;
+    changed();
+    return null;
+  },
+  link_icon: () => null,
   list_projects: () =>
     [...projects.values()].filter((p) => demoListed(p.name, p.parentName)).map(info),
   get_project: ({ name }) => {

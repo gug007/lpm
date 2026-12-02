@@ -28,6 +28,10 @@ class ProjectRowActions(
     val move: (Project, folder: String?) -> Unit = { _, _ -> },
     val newFolderFor: (Project) -> Unit = {},
     val duplicate: (Project) -> Unit = {},
+    /** Null leaves About… out: the Mac can't keep one. */
+    val editAbout: ((Project) -> Unit)? = null,
+    /** The row's link icons: the About with every link. */
+    val openLinks: (Project) -> Unit = {},
     val remove: (Project) -> Unit = {},
     val openTerminal: (Project, terminalId: String) -> Unit = { _, _ -> },
     val toggleSeenAgents: (Project) -> Unit = {},
@@ -44,10 +48,13 @@ class ProjectRowActions(
     val pickDialog: (AgentDialogRead, AgentDialogOption) -> Unit = { _, _ -> }
 )
 
-/** Whether a long press on the row has anything to offer; [pinned] null hides Pin to top. */
-fun Project.hasRowMenu(pinned: Boolean? = null): Boolean =
+/**
+ * Whether a long press on the row has anything to offer; [pinned] null hides Pin to top,
+ * [about] false hides About….
+ */
+fun Project.hasRowMenu(pinned: Boolean? = null, about: Boolean = false): Boolean =
     (!running && profiles.isNotEmpty()) || canHaveWorkStatus || pinned != null || !isRemote ||
-        isDuplicate
+        isDuplicate || about
 
 /**
  * The project row's long-press menu, matching the desktop's but scoped to what's
@@ -83,6 +90,13 @@ fun ProjectRowMenu(
         }
         if (project.canHaveWorkStatus) {
             WorkStatusSubmenu(project.workStatus, statusChoices) { actions.pickStatus(project, it) }
+        }
+        actions.editAbout?.let { edit ->
+            ContextMenuItem(
+                title = stringResource(ProjectsR.string.about_menu),
+                onClick = { edit(project) },
+                icon = painterResource(R.drawable.ic_info)
+            )
         }
         if (pinned != null) {
             ContextMenuItem(

@@ -332,6 +332,7 @@ enum Wire {
             "name": name,
             "count": options.count,
             "labels": options.labels.prefix(options.count).map(trim),
+            "abouts": options.abouts.prefix(options.count).map(trim),
             "excludeUncommitted": options.excludeUncommitted,
             "reinstallDeps": options.reinstallDeps,
             "pullLatest": options.pullLatest,
@@ -355,6 +356,14 @@ enum Wire {
     /// the project id).
     static func renameProject(project: String, name: String) -> String {
         json(["t": "renameProject", "project": project, "name": name])
+    }
+    /// Set a project's About; empty clears it.
+    static func setProjectAbout(project: String, about: String) -> String {
+        json(["t": "setProjectAbout", "project": project, "about": about])
+    }
+    /// Ask for a link's site icon; the Mac fetches it, or reads its cache.
+    static func linkIcon(url: String) -> String {
+        json(["t": "linkIcon", "url": url])
     }
     /// Set a duplicate's work status; a nil `status` clears it.
     static func setWorkStatus(project: String, status: WorkStatusInput?) -> String {
@@ -923,6 +932,10 @@ enum Wire {
         // A rename-project reply (label change). `error` nil on success; the list
         // itself refreshes off the projects-changed push.
         case renameProject(project: String, error: String?)
+        // A setProjectAbout reply, settled like a rename.
+        case setProjectAbout(project: String, error: String?)
+        // A link's site icon as a data URL, nil when the site has none.
+        case linkIcon(url: String, icon: String?)
         // A setWorkStatus reply. `error` nil on success; the row itself refreshes
         // off the projects-changed push, over the optimistic status.
         case setWorkStatus(project: String, error: String?)
@@ -1340,6 +1353,12 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .renameProject(project: obj["project"] as? String ?? "",
                                       error: ok ? nil : (obj["error"] as? String ?? "Couldn't rename the project."))
+            case "setProjectAbout":
+                let ok = obj["ok"] as? Bool ?? false
+                return .setProjectAbout(project: obj["project"] as? String ?? "",
+                                        error: ok ? nil : (obj["error"] as? String ?? "Couldn't save the About."))
+            case "linkIcon":
+                return .linkIcon(url: obj["url"] as? String ?? "", icon: obj["icon"] as? String)
             case "setWorkStatus":
                 let ok = obj["ok"] as? Bool ?? false
                 return .setWorkStatus(project: obj["project"] as? String ?? "",
@@ -2112,6 +2131,9 @@ struct ControlOwner: Equatable {
 struct Project: Identifiable {
     let name: String
     let label: String
+    /// A few lines on what the project is for, with the links to its ticket or
+    /// thread; empty when none is set.
+    private(set) var about: String
     let running: Bool
     let isRemote: Bool
     // The project this is a duplicate of; empty for originals. Drives whether the
@@ -2156,6 +2178,7 @@ struct Project: Identifiable {
     init(_ o: [String: Any]) {
         name = o["name"] as? String ?? ""
         label = Wire.label(o, fallback: "name")
+        about = (o["about"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         running = o["running"] as? Bool ?? false
         isRemote = o["isRemote"] as? Bool ?? false
         parentName = o["parentName"] as? String ?? ""
@@ -2176,12 +2199,12 @@ struct Project: Identifiable {
         configError = (o["configError"] as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    private init(name: String, label: String, running: Bool, isRemote: Bool, parentName: String,
+    private init(name: String, label: String, about: String, running: Bool, isRemote: Bool, parentName: String,
                  worktree: Bool, worktreeBranch: String?, workStatus: WorkStatus?, autoPull: Bool?,
                  claude: ClaudeOwnChoice, statusEntries: [StatusEntry], seenEntries: [StatusEntry], services: [Service],
                  allServices: [Service], profiles: [Profile], activeProfile: String, actions: [Action],
                  actionErrors: [String], zones: [Zone], configError: String?) {
-        self.name = name; self.label = label; self.running = running; self.isRemote = isRemote
+        self.name = name; self.label = label; self.about = about; self.running = running; self.isRemote = isRemote
         self.parentName = parentName; self.worktree = worktree; self.worktreeBranch = worktreeBranch
         self.workStatus = workStatus
         self.autoPull = autoPull; self.claude = claude
@@ -2195,7 +2218,7 @@ struct Project: Identifiable {
     /// A copy with fresh status — used by the status-changed push, which must not
     /// erase the project's services/actions (a partial dict rebuild would).
     func withStatus(_ entries: [StatusEntry], seen: [StatusEntry]) -> Project {
-        Project(name: name, label: label, running: running, isRemote: isRemote, parentName: parentName,
+        Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
                 worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: autoPull, claude: claude,
                 statusEntries: entries, seenEntries: seen, services: services, allServices: allServices,
                 profiles: profiles, activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
@@ -2206,7 +2229,7 @@ struct Project: Identifiable {
     /// confirmed yet, so the row changes under the thumb rather than after the
     /// round trip. The projects push replaces it with what was written.
     func withWorkStatus(_ status: WorkStatus?) -> Project {
-        Project(name: name, label: label, running: running, isRemote: isRemote, parentName: parentName,
+        Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
                 worktree: worktree, worktreeBranch: worktreeBranch, workStatus: status, autoPull: autoPull, claude: claude,
                 statusEntries: statusEntries, seenEntries: seenEntries, services: services,
                 allServices: allServices, profiles: profiles,
@@ -2214,10 +2237,18 @@ struct Project: Identifiable {
                 configError: configError)
     }
 
+    /// A copy wearing the About the phone just saved, until the projects push
+    /// brings back what the Mac wrote.
+    func withAbout(_ text: String) -> Project {
+        var copy = self
+        copy.about = text
+        return copy
+    }
+
     /// A copy wearing the auto pull choice the phone just made, until the
     /// projects push brings back what the Mac wrote.
     func withAutoPull(_ value: Bool?) -> Project {
-        Project(name: name, label: label, running: running, isRemote: isRemote, parentName: parentName,
+        Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
                 worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: value, claude: claude,
                 statusEntries: statusEntries, seenEntries: seenEntries, services: services,
                 allServices: allServices, profiles: profiles, activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
@@ -2227,7 +2258,7 @@ struct Project: Identifiable {
     /// A copy wearing the Claude account keys the phone just chose, until the
     /// projects push brings back what the Mac wrote.
     func withClaude(_ own: ClaudeOwnChoice) -> Project {
-        Project(name: name, label: label, running: running, isRemote: isRemote, parentName: parentName,
+        Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
                 worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: autoPull, claude: own,
                 statusEntries: statusEntries, seenEntries: seenEntries, services: services,
                 allServices: allServices, profiles: profiles, activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,

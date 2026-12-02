@@ -186,6 +186,10 @@ const LESSON_CAPTION: Record<
     heading: "Save work for later, then hand it to an agent",
     blurb: "A short video: save a prompt as a to-do, put it in order, run it with Claude Code, and review what it did.",
   },
+  "project-about": {
+    heading: "Note what each copy is for, with its links",
+    blurb: "A short video: write an About when you duplicate a project, open its links from the sidebar, and read it all on hover.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

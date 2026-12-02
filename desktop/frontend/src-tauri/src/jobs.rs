@@ -4,6 +4,7 @@
 // wall-clock thread modelled on updates::start_auto_check so it survives sleep,
 // and the pipeline runs on worker threads so one slow job never stalls the tick.
 use crate::config;
+use crate::projects_crud::CopyMarks;
 use askform::Ask;
 use crate::jobcal::{self, AtValue, DateRule, DaysValue, IntervalLimits, ParsedDays, DAY_NAMES};
 use crate::notifychannels::NotificationEvent;
@@ -3010,19 +3011,19 @@ fn pipeline_body(
         runstep::copying(app, key);
         let dup = &job.duplicate;
         let result = if dup.worktree {
-            crate::projects_crud::duplicate_worktree_project(
-                app.clone(),
-                project.to_string(),
-                None,
+            crate::projects_crud::duplicate_worktree_one(
+                app,
+                project,
+                CopyMarks::default(),
                 dup.reinstall_deps,
                 None,
                 None,
             )
         } else {
-            crate::projects_crud::duplicate_project(
-                app.clone(),
-                project.to_string(),
-                None,
+            crate::projects_crud::duplicate_one(
+                app,
+                project,
+                CopyMarks::default(),
                 dup.exclude_uncommitted,
                 dup.reinstall_deps,
                 dup.pull_latest,

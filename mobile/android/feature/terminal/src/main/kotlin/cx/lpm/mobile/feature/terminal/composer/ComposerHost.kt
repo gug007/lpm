@@ -139,6 +139,12 @@ internal fun ComposerHost(
             full = false
         }
     }
+    val sendVideo = { subject: VideoSubject ->
+        if (viewModel.sendVideo(subject, mode.onSend)) {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            full = false
+        }
+    }
 
     Box(modifier) {
         TerminalComposer(
@@ -290,6 +296,8 @@ internal fun ComposerHost(
                             onSaveDraft = viewModel::saveDraft,
                             onTerminal = state.terminalTools,
                             answer = state.answerKind,
+                            videoSubjects = state.videoSubjects.takeIf { state.videoIdle },
+                            onVideo = sendVideo,
                             // A video or an image is made once, by this tab's agent: it
                             // isn't run in copies.
                             onRunInDuplicates = if (state.terminalTools &&

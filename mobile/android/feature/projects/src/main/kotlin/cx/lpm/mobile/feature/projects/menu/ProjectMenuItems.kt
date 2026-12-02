@@ -44,6 +44,8 @@ class ProjectMenuActions(
     val automations: () -> Unit = {},
     val pickStatus: (WorkStatusChoice?) -> Unit = {},
     val rename: () -> Unit = {},
+    /** Null leaves About… out: the Mac can't keep one. */
+    val about: (() -> Unit)? = null,
     val configure: () -> Unit = {},
     val terminalSettings: () -> Unit = {},
     val git: GitMenuActions = GitMenuActions(),
@@ -187,6 +189,13 @@ fun ColumnScope.ProjectMenuItems(
         onClick = actions.rename,
         icon = painterResource(R.drawable.ic_edit)
     )
+    actions.about?.let {
+        ContextMenuItem(
+            title = stringResource(ProjectsR.string.about_menu),
+            onClick = it,
+            icon = painterResource(R.drawable.ic_info)
+        )
+    }
     ContextMenuItem(
         title = stringResource(ProjectsR.string.menu_configure),
         onClick = actions.configure,

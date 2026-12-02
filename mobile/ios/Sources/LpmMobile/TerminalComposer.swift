@@ -222,8 +222,33 @@ struct TerminalComposer: View {
         guard !disabled else { return false }
         switch sendState {
         case .ready, .droppedFailures: return !store.transforming
-        case .pending, .empty: return false
+        case .empty: return videoIdle
+        case .pending: return false
         }
+    }
+
+    // MARK: video without a prompt
+
+    /// Video on with nothing typed: Send asks for a recap, and its menu lists
+    /// what else a video can be about, as on desktop.
+    private var videoIdle: Bool {
+        guard answerKind == .video, !disabled, !store.transforming, !stripShown,
+              case .empty = sendState else { return false }
+        return true
+    }
+
+    private var changedFileCount: Int {
+        (model.mentions[project] ?? []).filter { $0.changed && !$0.dir }.count
+    }
+
+    private var videoSubjects: [VideoSubject] {
+        let running = (model.services[project] ?? []).contains { $0.running && !$0.exited }
+        let gitRepo = !(model.git.branches[project] ?? []).isEmpty
+        return VideoSubject.available(gitRepo: gitRepo, changed: changedFileCount, appRunning: running)
+    }
+
+    private func sendVideo(_ subject: VideoSubject) {
+        deliver(outgoing(subject.prompt))
     }
 
     // Stable per-tab summaries for the (Equatable) strip. The active tab's preview
@@ -251,7 +276,7 @@ struct TerminalComposer: View {
     /// Keyed off an empty draft, not a disabled Send: Send is also disabled during
     /// an upload, when it has to stay.
     private var micInSendSeat: Bool {
-        guard case .empty = sendState else { return false }
+        guard case .empty = sendState, !videoIdle else { return false }
         return !disabled && !store.transforming
     }
     private var micBesideSend: Bool { !stripShown && !micInSendSeat && !disabled }
@@ -769,24 +794,22 @@ struct TerminalComposer: View {
 
     private var sendButton: some View {
         let answerKind = answerKind
+        let videoIdle = videoIdle
         return Menu {
-            Button {
-                let text = store.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty {
-                    model.historySaveDraft(message: store.text, project: project, id: termId, label: label)
-                    toast = ComposerToast(text: "Saved to your drafts", action: "Open Drafts")
-                }
-            } label: { Label("Save as draft", systemImage: "tray.and.arrow.down") }
-
-            // A video or an image is made once, by this tab's agent: it
-            // isn't run in copies.
-            if terminalTools && answerKind == nil {
-                Menu {
-                    ForEach(2...10, id: \.self) { n in
-                        Button("\(n) copies") { dupSeed = DupSeed(count: n, prompt: store.text) }
+            if videoIdle {
+                let changed = changedFileCount
+                Section("Video of") {
+                    ForEach(videoSubjects) { subject in
+                        Button { sendVideo(subject) } label: {
+                            Label {
+                                Text(subject.label)
+                                Text(subject.description(changed: changed))
+                            } icon: { Image(systemName: subject.symbol) }
+                        }
                     }
-                } label: { Label("Run in duplicates", systemImage: "plus.square.on.square") }
-                    .disabled(store.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            } else {
+                sendMenuItems(answerKind)
             }
         } label: {
             Image(systemName: answerKind?.sendSymbol ?? "arrow.up")
@@ -800,7 +823,28 @@ struct TerminalComposer: View {
             send()
         }
         .disabled(disabled || (!canSend && !isSendMenuUseful))
-        .accessibilityLabel(answerKind?.sendLabel ?? "Send")
+        .accessibilityLabel(videoIdle ? VideoSubject.sendLabel : answerKind?.sendLabel ?? "Send")
+    }
+
+    @ViewBuilder private func sendMenuItems(_ answerKind: AnswerKind?) -> some View {
+        Button {
+            let text = store.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty {
+                model.historySaveDraft(message: store.text, project: project, id: termId, label: label)
+                toast = ComposerToast(text: "Saved to your drafts", action: "Open Drafts")
+            }
+        } label: { Label("Save as draft", systemImage: "tray.and.arrow.down") }
+
+        // A video or an image is made once, by this tab's agent: it
+        // isn't run in copies.
+        if terminalTools && answerKind == nil {
+            Menu {
+                ForEach(2...10, id: \.self) { n in
+                    Button("\(n) copies") { dupSeed = DupSeed(count: n, prompt: store.text) }
+                }
+            } label: { Label("Run in duplicates", systemImage: "plus.square.on.square") }
+                .disabled(store.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
     }
 
     private var liveSendForeground: SwiftUI.Color { terminalTools ? .black : .white }
@@ -874,7 +918,7 @@ struct TerminalComposer: View {
     private func sendComposed() {
         switch sendState {
         case .empty:
-            return
+            if videoIdle { sendVideo(VideoSubject.defaultSubject) }
         case .pending:
             toast = ComposerToast(text: "Still uploading an attachment — try again in a moment.")
         case .ready(let body):

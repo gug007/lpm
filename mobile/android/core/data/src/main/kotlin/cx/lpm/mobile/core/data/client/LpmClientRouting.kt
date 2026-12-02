@@ -139,6 +139,10 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
 
         is Inbound.RenameProject -> onRenameProject?.invoke(frame.project, frame.error)
 
+        is Inbound.SetProjectAbout -> onSetProjectAbout?.invoke(frame.project, frame.error)
+
+        is Inbound.LinkIcon -> onLinkIcon?.invoke(frame.url, frame.icon)
+
         is Inbound.SetWorkStatus -> onSetWorkStatus?.invoke(frame.project, frame.error)
 
         is Inbound.SetAutoPull -> onSetAutoPull?.invoke(frame.project, frame.error)

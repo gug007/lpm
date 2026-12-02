@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.ServiceInfo
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.string
 import cx.lpm.mobile.core.testing.FakeSocket
@@ -287,5 +288,81 @@ class ComposerVideoTest {
         type(s.vm, "A logo")
         assertTrue(s.vm.send())
         assertEquals(listOf("A logo"), submitted)
+    }
+
+    @Test
+    fun `with nothing typed, Send asks for a recap and the next prompt is text again`() = runTest {
+        val s = setup()
+        assertFalse(s.vm.uiState.value.canSend)
+        turnOn(s.vm)
+        val idle = s.vm.uiState.value
+        assertTrue(idle.videoIdle)
+        assertTrue(idle.canSend)
+        assertFalse(idle.micInSendSeat(enabled = true))
+        assertTrue(s.vm.send())
+        testScheduler.runCurrent()
+        assertEquals(listOf("/explaincast " + VideoSubject.Recap.prompt), submitted)
+        assertFalse(s.vm.uiState.value.videoOn)
+        assertFalse(s.vm.uiState.value.canSend)
+    }
+
+    @Test
+    fun `Send's menu lists what the project shows, and a pick goes out as the skill's call`() =
+        runTest {
+            val s = setup()
+            turnOn(s.vm)
+            assertEquals(
+                listOf(VideoSubject.Recap, VideoSubject.Project),
+                s.vm.uiState.value.videoSubjects.list
+            )
+            s.socket.receive(
+                """{"t":"mentions","project":"storefront","entries":[""" +
+                    """{"path":"app/page.tsx","changed":true},""" +
+                    """{"path":"app/api.ts","changed":true},""" +
+                    """{"path":"app","dir":true,"changed":true},{"path":"README.md"}]}"""
+            )
+            s.t.store<GitStore>().loadBranches("storefront")
+            s.socket.receive(
+                """{"t":"gitBranches","project":"storefront","ok":true,"current":"main",""" +
+                    """"branches":[{"name":"main","committerDate":"1700000000"}]}"""
+            )
+            testScheduler.runCurrent()
+            val subjects = s.vm.uiState.value.videoSubjects
+            assertEquals(
+                listOf(
+                    VideoSubject.Recap,
+                    VideoSubject.Changes,
+                    VideoSubject.Commit,
+                    VideoSubject.Project
+                ),
+                subjects.list
+            )
+            assertEquals(2, subjects.changed)
+
+            assertTrue(s.vm.sendVideo(VideoSubject.Commit))
+            assertEquals("/explaincast " + VideoSubject.Commit.prompt, submitted.single())
+            assertFalse(s.vm.uiState.value.videoOn)
+        }
+
+    @Test
+    fun `typing a prompt puts Send back to sending it`() = runTest {
+        val s = setup()
+        turnOn(s.vm)
+        type(s.vm, "How does checkout work?")
+        val typed = s.vm.uiState.value
+        assertFalse(typed.videoIdle)
+        assertTrue(typed.videoSubjects.list.isEmpty())
+        assertTrue(s.vm.send())
+        assertEquals("/explaincast How does checkout work?", submitted.single())
+    }
+
+    @Test
+    fun `a running service offers a demo`() {
+        val web = ServiceInfo("web", 0, running = true, cmd = "npm run dev", port = 3000)
+        val demo = { svc: ServiceInfo ->
+            VideoSubject.Demo in videoSubjectsOf(emptyList(), emptyList(), listOf(svc)).list
+        }
+        assertTrue(demo(web))
+        assertFalse(demo(web.copy(exited = true)))
     }
 }

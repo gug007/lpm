@@ -86,6 +86,13 @@ export default function PrivacyPage() {
             Update runs npx skills update or git pull for you.
           </li>
           <li>
+            <strong>Link icons</strong>: when a project&rsquo;s About holds a
+            link, the desktop app asks that link&rsquo;s site for its icon,
+            from the site&rsquo;s home page, never the link itself, and keeps
+            it on your computer for 30 days. Phones get the icon from your
+            computer.
+          </li>
+          <li>
             <strong>AI features</strong> (commit and pull request text,
             Generate with AI, prompt rewrites) run through the agent CLI you
             installed, under your own account, so that provider receives what

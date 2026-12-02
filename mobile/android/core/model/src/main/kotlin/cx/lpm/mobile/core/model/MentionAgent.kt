@@ -6,7 +6,16 @@ package cx.lpm.mobile.core.model
  * it finishes its turn (`lpm when-done`), worded exactly as the desktop's
  * agentMentions.ts writes it (PROTOCOL.md, "Agent mentions").
  */
-data class MentionAgent(val id: String, val name: String, val agent: String, val insert: String) {
+data class MentionAgent(
+    val id: String,
+    val name: String,
+    val agent: String,
+    val insert: String,
+    /** What the agent is doing, which its name takes the tone of; null when it reports nothing. */
+    val state: AgentState? = null,
+    /** Its working turn sits paused, which holds the name still. */
+    val paused: Boolean = false
+) {
     companion object {
         private const val NAME_MAX = 200
         private val PEER_ID = Regex("^peer-[0-9a-f]{8}-(.+)$", RegexOption.DOT_MATCHES_ALL)
@@ -33,12 +42,23 @@ data class MentionAgent(val id: String, val name: String, val agent: String, val
             else -> cli
         }
 
-        /** The project's agent tabs other than [own]. */
-        fun list(terminals: List<TerminalInfo>, own: String): List<MentionAgent> =
-            terminals.filter { it.cli.isNotEmpty() && it.id != own }.map { t ->
-                val agent = agentName(t.cli)
-                val name = quotable(t.label).ifEmpty { agent }
-                MentionAgent(t.id, name, agent, text(name, agent, hostTabId(t.id)))
-            }
+        /** The project's agent tabs other than [own], each with what its row in [rows] reports. */
+        fun list(
+            terminals: List<TerminalInfo>,
+            own: String,
+            rows: Map<String, ProjectAgentRow> = emptyMap()
+        ): List<MentionAgent> = terminals.filter { it.cli.isNotEmpty() && it.id != own }.map { t ->
+            val agent = agentName(t.cli)
+            val name = quotable(t.label).ifEmpty { agent }
+            val row = rows[t.id]
+            MentionAgent(
+                t.id,
+                name,
+                agent,
+                text(name, agent, hostTabId(t.id)),
+                row?.state,
+                row?.pause != null
+            )
+        }
     }
 }

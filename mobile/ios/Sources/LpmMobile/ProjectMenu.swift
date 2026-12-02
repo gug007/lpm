@@ -37,6 +37,8 @@ struct ProjectRunControl: View {
     // On a terminal's screen Rename names that tab, not the project.
     let renamesTab: Bool
     let onRename: () -> Void
+    // nil hides About…: the Mac can't keep one.
+    let onAbout: (() -> Void)?
     let onTerminalSettings: () -> Void
     let onConfigure: () -> Void
     // The status waiting on its line; the host presents the prompt.
@@ -153,6 +155,11 @@ struct ProjectRunControl: View {
             Divider()
             Button(action: onRename) {
                 Label(renamesTab ? "Rename Tab…" : "Rename…", systemImage: "pencil")
+            }
+            if let onAbout {
+                Button(action: onAbout) {
+                    Label("About…", systemImage: "info.circle")
+                }
             }
             Button(action: onConfigure) {
                 Label("Configure…", systemImage: "slider.horizontal.3")

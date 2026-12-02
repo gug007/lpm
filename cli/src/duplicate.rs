@@ -24,6 +24,7 @@ pub fn run(
     project: Option<&str>,
     count: u32,
     labels: &[String],
+    abouts: &[String],
     group: Option<&str>,
     worktree: bool,
     run_action: Option<&str>,
@@ -46,6 +47,12 @@ pub fn run(
             labels.len()
         )));
     }
+    if abouts.len() > count as usize {
+        return Err(RunError::NotFound(format!(
+            "received {} --about values, but --count is {count}",
+            abouts.len()
+        )));
+    }
     control::require_app(ctx)?;
     let file_name = resolve_or_infer(ctx, project)?;
 
@@ -66,8 +73,13 @@ pub fn run(
         "{command} {} --count={count}",
         checked_arg("project name", &file_name).map_err(RunError::NotFound)?
     );
-    if let Some(flag) = labels_flag(labels)
+    if let Some(flag) = list_flag("labels", labels)
         .map_err(|e| RunError::Internal(format!("could not encode labels: {e}")))?
+    {
+        line.push_str(&flag);
+    }
+    if let Some(flag) = list_flag("abouts", abouts)
+        .map_err(|e| RunError::Internal(format!("could not encode abouts: {e}")))?
     {
         line.push_str(&flag);
     }
@@ -155,6 +167,7 @@ pub fn run(
             "project": file_name,
             "names": names,
             "labels": labels,
+            "abouts": abouts,
             "copies": copies
                 .iter()
                 .map(|(name, path)| json!({ "name": name, "path": path }))
@@ -211,12 +224,12 @@ fn exclude_uncommitted_flag(exclude_uncommitted: Option<bool>) -> Option<&'stati
     }
 }
 
-fn labels_flag(labels: &[String]) -> Result<Option<String>, serde_json::Error> {
-    if labels.is_empty() {
+fn list_flag(name: &str, values: &[String]) -> Result<Option<String>, serde_json::Error> {
+    if values.is_empty() {
         return Ok(None);
     }
-    let encoded = serde_json::to_string(labels)?.replace('\'', "\\u0027");
-    Ok(Some(format!(" --labels={}", quote_arg(&encoded))))
+    let encoded = serde_json::to_string(values)?.replace('\'', "\\u0027");
+    Ok(Some(format!(" --{name}={}", quote_arg(&encoded))))
 }
 
 fn task_echo(action: Option<&str>, command: Option<&str>, prompt: Option<&str>) -> Value {
@@ -265,10 +278,15 @@ mod tests {
     fn labels_flag_encodes_order_spaces_and_apostrophes() {
         let labels = vec!["First copy".to_string(), "O'Brien".to_string()];
         assert_eq!(
-            labels_flag(&labels).unwrap(),
+            list_flag("labels", &labels).unwrap(),
             Some(r#" --labels='["First copy","O\u0027Brien"]'"#.to_string())
         );
-        assert_eq!(labels_flag(&[]).unwrap(), None);
+        assert_eq!(list_flag("labels", &[]).unwrap(), None);
+        let abouts = vec!["Fix it\nhttps://x.io/a".to_string()];
+        assert_eq!(
+            list_flag("abouts", &abouts).unwrap(),
+            Some(r#" --abouts='["Fix it\nhttps://x.io/a"]'"#.to_string())
+        );
     }
 
     #[test]

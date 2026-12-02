@@ -6,6 +6,7 @@
 export const ROW_DETAILS = [
   "status",
   "alert",
+  "links",
   "pr",
   "checks",
   "origin",
@@ -35,6 +36,8 @@ export interface SidebarRowLayout {
   changesSince: ChangesSince;
   prStateWord: boolean;
   checksOnlyFailing: boolean;
+  // Each About link beside its icon: "AND-1423", "Slack thread".
+  linkNames: boolean;
 }
 
 export const MAX_ROW_LINES = 4;
@@ -43,20 +46,20 @@ export type RowPresetId = "today" | "two" | "three" | "all";
 
 const ROW_PRESETS: Record<RowPresetId, RowLine[]> = {
   today: [
-    { left: ["alert"], right: ["origin"] },
+    { left: ["alert", "links"], right: ["origin"] },
     { left: ["status"], right: [] },
   ],
   two: [
-    { left: ["alert"], right: ["pr", "checks", "origin"] },
+    { left: ["alert", "links"], right: ["pr", "checks", "origin"] },
     { left: ["status", "branch", "changes"], right: ["commit"] },
   ],
   three: [
-    { left: ["alert"], right: ["pr", "checks", "origin"] },
+    { left: ["alert", "links"], right: ["pr", "checks", "origin"] },
     { left: ["status", "branch"], right: ["ahead"] },
     { left: ["changes", "files"], right: ["ports", "commit"] },
   ],
   all: [
-    { left: ["alert"], right: ["pr", "checks", "origin"] },
+    { left: ["alert", "links"], right: ["pr", "checks", "origin"] },
     { left: ["status", "branch", "changes", "files"], right: ["ahead", "commit"] },
     { left: ["ports"], right: ["version"] },
   ],
@@ -72,12 +75,25 @@ export const ROW_PRESET_LABELS: Record<RowPresetId, string> = {
 const copyLines = (lines: readonly RowLine[]): RowLine[] =>
   lines.map((l) => ({ left: [...l.left], right: [...l.right] }));
 
+// A layout saved as one of the presets before they held links (so before it
+// had `linkNames`) reads as that preset now, so picking a preset kept meaning
+// the same thing. One saved since then is left as it is.
+const withoutLinks = (lines: readonly RowLine[]): string =>
+  JSON.stringify(lines.map((l) => ({ left: l.left.filter((d) => d !== "links"), right: l.right })));
+
+function upgradedPreset(lines: RowLine[]): RowLine[] {
+  const key = JSON.stringify(lines);
+  const id = (Object.keys(ROW_PRESETS) as RowPresetId[]).find((p) => withoutLinks(ROW_PRESETS[p]) === key);
+  return id ? copyLines(ROW_PRESETS[id]) : lines;
+}
+
 export const DEFAULT_ROW_LAYOUT: SidebarRowLayout = {
   lines: copyLines(ROW_PRESETS.today),
   hideDefaultBranch: false,
   changesSince: "commit",
   prStateWord: false,
   checksOnlyFailing: false,
+  linkNames: false,
 };
 
 const isDetail = (v: unknown): v is RowDetail => typeof v === "string" && (ROW_DETAILS as readonly string[]).includes(v);
@@ -106,11 +122,12 @@ export function normalizeRowLayout(raw: unknown): SidebarRowLayout {
     : copyLines(DEFAULT_ROW_LAYOUT.lines);
   if (lines.length === 0) lines.push({ left: [], right: [] });
   return {
-    lines,
+    lines: "linkNames" in r ? lines : upgradedPreset(lines),
     hideDefaultBranch: r.hideDefaultBranch === true,
     changesSince: r.changesSince === "branch" ? "branch" : "commit",
     prStateWord: r.prStateWord === true,
     checksOnlyFailing: r.checksOnlyFailing === true,
+    linkNames: r.linkNames === true,
   };
 }
 

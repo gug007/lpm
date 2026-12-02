@@ -170,6 +170,8 @@ const LIVE_REFRESH_GAP: Duration = Duration::from_secs(5); // established-sessio
 /// Sent in `paired` and `ready`: requests this Mac answers that an older one
 /// silently ignores, so the phone only sends what will get a reply.
 const PHONE_FEATURES: &[&str] = &[
+    crate::project_about::PHONE_FEATURE,
+    crate::link_icons::PHONE_FEATURE,
     crate::peeruploadhost::FILE_UPLOAD_FEATURE,
     crate::remote_service_logs::WATCH_FEATURE,
     SERVICE_RESTART_FEATURE,
@@ -2529,6 +2531,17 @@ fn handle_msg(
                 )?,
             }
         }
+        // A link's site icon for the About links on a project row. Fetched (or
+        // read from the cache) by the Mac, so the phone asks no site itself.
+        "linkIcon" => {
+            let url = str_field("url").unwrap_or_default();
+            let out = out.clone();
+            std::thread::spawn(move || {
+                let icon = crate::link_icons::icon_for(&url);
+                let reply = json!({ "t": "linkIcon", "url": url, "icon": icon });
+                let _ = out.try_send(reply.to_string());
+            });
+        }
         // One byte range of any file for the phone's preview (a path tapped in a
         // terminal). The phone keeps a few ranges in flight and reassembles them;
         // each reply carries size + mtime so it can tell the file changed under it.
@@ -3200,15 +3213,18 @@ fn handle_msg(
                 .and_then(Value::as_u64)
                 .unwrap_or(1)
                 .clamp(1, 50) as u32;
-            let labels: Vec<String> = v
-                .get("labels")
-                .and_then(Value::as_array)
-                .map(|a| {
-                    a.iter()
-                        .map(|x| x.as_str().unwrap_or_default().to_string())
-                        .collect()
-                })
-                .unwrap_or_default();
+            let strings = |key: &str| -> Vec<String> {
+                v.get(key)
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .map(|x| x.as_str().unwrap_or_default().to_string())
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            let labels = strings("labels");
+            let abouts = strings("abouts");
             let exclude_uncommitted = v
                 .get("excludeUncommitted")
                 .and_then(Value::as_bool)
@@ -3230,24 +3246,24 @@ fn handle_msg(
             let mut created: Vec<String> = Vec::new();
             let mut err: Option<String> = None;
             for i in 0..count as usize {
-                let label = labels
-                    .get(i)
-                    .map(|s| s.trim().to_string())
-                    .filter(|s| !s.is_empty());
+                let marks = crate::projects_crud::CopyMarks {
+                    label: labels.get(i).map(String::as_str),
+                    about: abouts.get(i).map(String::as_str),
+                };
                 let result = if worktree {
-                    crate::projects_crud::duplicate_worktree_project(
-                        app.clone(),
-                        name.clone(),
-                        label,
+                    crate::projects_crud::duplicate_worktree_one(
+                        app,
+                        &name,
+                        marks,
                         reinstall_deps,
                         None,
                         None,
                     )
                 } else {
-                    crate::projects_crud::duplicate_project(
-                        app.clone(),
-                        name.clone(),
-                        label,
+                    crate::projects_crud::duplicate_one(
+                        app,
+                        &name,
+                        marks,
                         exclude_uncommitted,
                         reinstall_deps,
                         pull_latest,
@@ -3346,6 +3362,15 @@ fn handle_msg(
             let name = str_field("name").unwrap_or_default();
             let r = crate::commands_real::set_project_label(app.clone(), project.clone(), name);
             send(ws, git_result_reply("renameProject", &project, r))?;
+        }
+        // A project's About (a few lines and the links to its ticket or
+        // thread), written to its own YAML exactly as the desktop's editor does.
+        // Blank clears it.
+        "setProjectAbout" => {
+            let project = str_field("project").unwrap_or_default();
+            let about = str_field("about").unwrap_or_default();
+            let r = crate::project_about::set_project_about(app.clone(), project.clone(), about);
+            send(ws, git_result_reply("setProjectAbout", &project, r))?;
         }
         // Set or clear a project's person-set work status, reusing the desktop's
         // set_work_status (writes the project's own YAML, emits `projects-changed`

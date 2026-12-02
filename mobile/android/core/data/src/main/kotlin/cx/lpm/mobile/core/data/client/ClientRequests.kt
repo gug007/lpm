@@ -164,6 +164,11 @@ fun LpmClient.removeProject(name: String) = send(Wire.remove(name))
 
 fun LpmClient.renameProject(project: String, name: String) = send(Wire.renameProject(project, name))
 
+fun LpmClient.setProjectAbout(project: String, about: String) =
+    send(Wire.setProjectAbout(project, about))
+
+fun LpmClient.requestLinkIcon(url: String) = send(Wire.linkIcon(url))
+
 /** Set a duplicate's work status; a null `status` clears it. */
 fun LpmClient.setWorkStatus(project: String, status: WorkStatusInput?) =
     send(Wire.setWorkStatus(project, status))

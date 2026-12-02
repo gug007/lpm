@@ -280,6 +280,9 @@ export interface ProjectInfo {
   session: string;
   root: string;
   label?: string;
+  // A few lines on what the project is for, with the links to its ticket or
+  // thread. Set in Duplicate or from the row's menu (About…).
+  about?: string;
   running: boolean;
   services: ServiceInfo[];
   allServices: ServiceInfo[];

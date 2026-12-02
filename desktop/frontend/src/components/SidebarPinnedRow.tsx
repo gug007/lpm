@@ -12,6 +12,7 @@ import { SidebarWindowMark } from "./SidebarWindowMark";
 import { projectNoteLine } from "./projectNoteLine";
 import { SidebarRowExtraLines } from "./SidebarRowExtraLines";
 import { SidebarRowSide } from "./SidebarRowSide";
+import { SidebarRowLinks } from "./SidebarRowLinks";
 import { useRowDataOf } from "../hooks/useRowDataOf";
 import { useSidebarRowLayout } from "../hooks/useSidebarRowLayout";
 import { rowLines } from "../sidebarRowDetails";
@@ -67,7 +68,19 @@ export function SidebarPinnedRow({
   const detailProps = {
     data,
     layout,
-    builtIns: { alert: alert && <SidebarAgentSummary agent={alert} />, status: noteLine },
+    builtIns: {
+      alert: alert && <SidebarAgentSummary agent={alert} />,
+      status: noteLine,
+      links: data.links && (
+        <SidebarRowLinks
+          project={project.name}
+          label={displayName}
+          about={project.about ?? ""}
+          links={data.links}
+          named={layout.linkNames}
+        />
+      ),
+    },
   };
   const twoLine = lines.length > 1;
   const controlTop = twoLine ? "top-[14px]" : "top-1/2";

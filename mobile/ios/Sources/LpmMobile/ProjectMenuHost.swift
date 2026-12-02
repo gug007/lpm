@@ -40,6 +40,7 @@ struct ProjectMenuHost: ViewModifier {
     @State private var renaming = false
     @State private var renameText = ""
     @State private var renamingTab: TabRename?
+    @State private var editingAbout = false
     @State private var noteFor: WorkStatusChoice?
     @State private var claudeConsent: ClaudeConsentRequest?
 
@@ -140,6 +141,9 @@ struct ProjectMenuHost: ViewModifier {
                 Text("Set a display name for this project. Leave it blank to use the project id.")
             }
             .workStatusNotePrompt(project: project, noteFor: $noteFor)
+            .sheet(isPresented: $editingAbout) {
+                ProjectAboutSheet(project: project, editing: true).environment(model)
+            }
             .claudeConsentPrompt($claudeConsent)
             .toolbar {
                 if !project.actions.isEmpty {
@@ -176,6 +180,7 @@ struct ProjectMenuHost: ViewModifier {
                                       viewMode: viewMode,
                                       renamesTab: terminal != nil,
                                       onRename: rename,
+                                      onAbout: model.canEditAbout ? { editingAbout = true } : nil,
                                       onTerminalSettings: { showTerminalSettings = true },
                                       onConfigure: { showingConfig = true },
                                       noteFor: $noteFor,

@@ -166,6 +166,21 @@
     <string name="video_needs_mac">Videos record on a Mac</string>
     <string name="video_placeholder">Ask for a video…</string>
     <string name="video_send">Send for a video</string>
+    <string name="video_recap_send">Recap as video</string>
+    <string name="video_subjects">Video of</string>
+    <string name="video_subject_recap">What you just did</string>
+    <string name="video_subject_recap_about">A recap of this session</string>
+    <string name="video_subject_changes">My changes</string>
+    <plurals name="video_subject_changes_about">
+        <item quantity="one">%1$d uncommitted file</item>
+        <item quantity="other">%1$d uncommitted files</item>
+    </plurals>
+    <string name="video_subject_commit">Last commit</string>
+    <string name="video_subject_commit_about">What it changed and why</string>
+    <string name="video_subject_project">This project</string>
+    <string name="video_subject_project_about">A tour of what it does and how it\'s built</string>
+    <string name="video_subject_demo">Demo the app</string>
+    <string name="video_subject_demo_about">Shows the running app in use</string>
     <string name="answer_image">Generate image</string>
     <string name="answer_not_in_ssh">Not available in SSH projects</string>
     <string name="answer_image_placeholder">Ask for an image…</string>

@@ -828,6 +828,7 @@ private struct ProjectRowActions: ViewModifier {
     @Binding var newFolderForProject: Project?
     // The status waiting on its line before it lands on the row.
     @State private var noteFor: WorkStatusChoice?
+    @State private var editingAbout = false
 
     // The folder this project currently sits in (nil = top level), so the menu can
     // offer "No folder" and skip the folder it's already in.
@@ -863,6 +864,11 @@ private struct ProjectRowActions: ViewModifier {
                 if project.canHaveWorkStatus {
                     WorkStatusMenu(project: project, noteFor: $noteFor)
                 }
+                if model.canEditAbout {
+                    Button { editingAbout = true } label: {
+                        Label("About…", systemImage: "info.circle")
+                    }
+                }
                 if model.canPinProjects {
                     let pinned = model.isPinned(project)
                     Button { model.setPinned(project, !pinned) } label: {
@@ -882,6 +888,9 @@ private struct ProjectRowActions: ViewModifier {
                 }
             }
             .workStatusNotePrompt(project: project, noteFor: $noteFor)
+            .sheet(isPresented: $editingAbout) {
+                ProjectAboutSheet(project: project, editing: true)
+            }
     }
 
     private var moveToFolderMenu: some View {
@@ -965,8 +974,11 @@ struct ProjectRow: View {
             }
             .frame(width: 14)
             VStack(alignment: .leading, spacing: 2) {
-                Text(project.label)
-                    .foregroundStyle(project.configError == nil ? .primary : .secondary)
+                HStack(spacing: 6) {
+                    Text(project.label)
+                        .foregroundStyle(project.configError == nil ? .primary : .secondary)
+                    ProjectLinkIcons(project: project)
+                }
                 if let status = project.workStatus {
                     WorkStatusLine(status: status)
                 }

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Bot, Brain, CircleDot, Copy, File, FileDiff, Folder, FolderGit2, GitBranch, GitCommitHorizontal, GitCompare, GitPullRequest, Monitor, Plus, ScrollText, SquareTerminal, type LucideIcon } from "lucide-react";
 import type { MentionItem, MentionKind } from "../mentions";
+import { MentionAgentName } from "./MentionAgentName";
 
 const GAP = 6;
 const EDGE_MARGIN = 8;
@@ -57,6 +58,8 @@ interface MentionMenuProps {
   // Muted, non-interactive hint under the rows. Rendered after every row so
   // listRef.children[selectedIndex] keeps pointing at rows.
   footer?: string;
+  // The project whose agent rows tone each name by what its agent is doing.
+  projectName?: string;
 }
 
 // Filterable popover of "@" mention targets, anchored to the composer caret.
@@ -72,6 +75,7 @@ export function MentionMenu({
   onSelect,
   onHoverIndex,
   footer,
+  projectName,
 }: MentionMenuProps) {
   const listRef = useRef<HTMLDivElement>(null);
   // The hover flyout: which row it belongs to and that row's rect. Opened by
@@ -80,6 +84,19 @@ export function MentionMenu({
   // by leaving the row itself, so the pointer can cross the gap into it.
   const [submenu, setSubmenu] = useState<{ index: number; rect: DOMRect } | null>(null);
   const lastSelected = useRef(selectedIndex);
+  const name = (item: MentionItem) => {
+    if (item.kind === "memory-save") {
+      return <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--accent-purple)]">{item.label}</span>;
+    }
+    const layout = `min-w-0 truncate font-mono text-[13px] ${item.detail ? "" : "flex-1"}`;
+    return item.kind === "agent" && item.terminalId && projectName ? (
+      <MentionAgentName projectName={projectName} terminalId={item.terminalId} className={layout}>
+        {item.label}
+      </MentionAgentName>
+    ) : (
+      <span className={`${layout} text-[var(--text-primary)]`}>{item.label}</span>
+    );
+  };
 
   useLayoutEffect(() => {
     setSubmenu(null);
@@ -156,17 +173,7 @@ export function MentionMenu({
             >
               <Icon size={14} strokeWidth={1.75} />
             </span>
-            <span
-              className={
-                item.kind === "memory-save"
-                  ? "min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--accent-purple)]"
-                  : `truncate font-mono text-[13px] text-[var(--text-primary)] ${
-                      item.detail ? "min-w-0" : "min-w-0 flex-1"
-                    }`
-              }
-            >
-              {item.label}
-            </span>
+            {name(item)}
             {item.detail && (
               <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--text-muted)]">
                 {item.detail}
@@ -226,17 +233,7 @@ export function MentionMenu({
                   >
                     <ChildIcon size={14} strokeWidth={1.75} />
                   </span>
-                  <span
-                    className={
-                      child.kind === "memory-save"
-                        ? "min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--accent-purple)]"
-                        : `truncate font-mono text-[13px] text-[var(--text-primary)] ${
-                            child.detail ? "shrink-0" : "min-w-0 flex-1"
-                          }`
-                    }
-                  >
-                    {child.label}
-                  </span>
+                  {name(child)}
                   {child.detail && (
                     <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--text-muted)]">
                       {child.detail}

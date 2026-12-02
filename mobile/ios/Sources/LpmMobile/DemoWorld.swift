@@ -40,6 +40,7 @@ struct DemoWorld {
     struct Project {
         var name: String
         var label: String
+        var about: String = ""
         var running: Bool
         var isRemote: Bool = false
         var parentName: String = ""
@@ -464,7 +465,10 @@ struct DemoWorld {
                            "configApp": true]]
             ),
             Project(
-                name: "mobile-app", label: "mobile-app", running: false,
+                name: "mobile-app", label: "mobile-app",
+                about: "Checkout button contrast in the dark theme.\nTicket: https://acme.atlassian.net/browse/MOB-142\n"
+                    + "New colors: https://acme.slack.com/archives/C05DSGN/p1733140012",
+                running: false,
                 claudeAccounts: ["work", claudeMainLogin],
                 services: [Svc(name: "metro", cmd: "npm start", port: 8081, running: false)],
                 actions: [["name": "clean", "label": "Clear caches", "type": "background",
@@ -759,6 +763,7 @@ extension DemoWorld {
             "actions": p.actions,
             "zones": p.zones,
         ]
+        if !p.about.isEmpty { d["about"] = p.about }
         if let ws = p.workStatus { d["workStatus"] = ws }
         if let autoPull = p.autoPull { d["autoPull"] = autoPull }
         if let account = p.claudeAccount { d["claudeAccount"] = account }

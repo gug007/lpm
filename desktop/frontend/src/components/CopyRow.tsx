@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import { AboutField } from "./AboutField";
 import { CopyRunConfig } from "./CopyRunConfig";
 import { CopyMacSelect, type CopyTargetOption } from "./CopyMacSelect";
 import type { ComposerHistory } from "./InputComposer";
@@ -21,6 +22,8 @@ interface CopyRowProps {
   index: number;
   label: string;
   onLabelChange: (value: string) => void;
+  about: string;
+  onAboutChange: (value: string) => void;
   override: CopyOverride | null;
   summary: string;
   expanded: boolean;
@@ -42,6 +45,8 @@ export function CopyRow({
   index,
   label,
   onLabelChange,
+  about,
+  onAboutChange,
   override,
   summary,
   expanded,
@@ -99,6 +104,10 @@ export function CopyRow({
           className={`shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}
         />
       </button>
+
+      <div className="col-start-2 -mt-1 mb-1">
+        <AboutField value={about} onChange={onAboutChange} ariaLabel={`About copy ${index + 1}`} maxLines={4} />
+      </div>
 
       {expanded && (
         <div className="col-span-3 ml-[1.625rem] mb-1 mt-2">

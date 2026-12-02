@@ -412,4 +412,14 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [106, "Run several at once"],
     ],
   },
+  "project-about": {
+    seconds: 103,
+    chapters: [
+      [0, "What About is for"],
+      [11, "Add an About to a copy"],
+      [41, "Open and read its links"],
+      [53, "Change it later"],
+      [74, "Name each link"],
+    ],
+  },
 };

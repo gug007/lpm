@@ -5,6 +5,7 @@
 //! delegates to the running app over the status socket. It never writes to
 //! `~/.lpm` or the repo configs directly — all mutation flows through the app.
 
+mod about;
 mod ask;
 mod auto_pull;
 mod awake;
@@ -394,6 +395,22 @@ of the tab. Exits with the command's exit code; stopping lpm exec stops the comm
         #[arg(long)]
         json: bool,
     },
+    /// Show or set a project's About: a few lines on what it's for, with the
+    /// links to its ticket or thread (the sidebar shows those links' icons).
+    About {
+        /// The new About; `-` reads it from stdin. Omit to print the current one.
+        text: Option<String>,
+        /// Take the About off.
+        #[arg(long, conflicts_with = "text")]
+        clear: bool,
+        /// Project to show or set; omit for the current one (in an automation
+        /// run, the copy it works in).
+        #[arg(long, short = 'p')]
+        project: Option<String>,
+        /// Emit a single machine-readable JSON object.
+        #[arg(long)]
+        json: bool,
+    },
     /// Set the status on a project or duplicate, as its Status menu does: In
     /// progress, Review, Blocked, Done, and so on. For an agent's own status,
     /// see set-status.
@@ -430,6 +447,10 @@ of the tab. Exits with the command's exit code; stopping lpm exec stops the comm
             help = "Display label in <project-name>-<short-description> form. Repeat in creation order"
         )]
         label: Vec<String>,
+        /// A few lines on what the copy is for, with the links to its ticket or
+        /// thread; the sidebar shows those links' icons. Repeat in creation order.
+        #[arg(long)]
+        about: Vec<String>,
         /// Group the copies under this sidebar folder.
         #[arg(long)]
         group: Option<String>,
@@ -470,6 +491,10 @@ of the tab. Exits with the command's exit code; stopping lpm exec stops the comm
             help = "Display label in <project-name>-<short-description> form. Repeat in creation order"
         )]
         label: Vec<String>,
+        /// A few lines on what the copy is for, with the links to its ticket or
+        /// thread; the sidebar shows those links' icons. Repeat in creation order.
+        #[arg(long)]
+        about: Vec<String>,
         /// Group the worktrees under this sidebar folder.
         #[arg(long)]
         group: Option<String>,
@@ -773,6 +798,12 @@ fn main() -> ExitCode {
             project,
             json,
         } => rename::run_rename(&ctx, name.as_deref(), project.as_deref(), json),
+        Commands::About {
+            text,
+            clear,
+            project,
+            json,
+        } => about::run(&ctx, text.as_deref(), clear, project.as_deref(), json),
         Commands::WorkStatus {
             status,
             note,
@@ -794,6 +825,7 @@ fn main() -> ExitCode {
             name,
             count,
             label,
+            about,
             group,
             run,
             command,
@@ -808,6 +840,7 @@ fn main() -> ExitCode {
             name.as_deref(),
             count,
             &label,
+            &about,
             group.as_deref(),
             false,
             run.as_deref(),
@@ -823,6 +856,7 @@ fn main() -> ExitCode {
             name,
             count,
             label,
+            about,
             group,
             run,
             command,
@@ -835,6 +869,7 @@ fn main() -> ExitCode {
             name.as_deref(),
             count,
             &label,
+            &about,
             group.as_deref(),
             true,
             run.as_deref(),

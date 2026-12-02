@@ -45,7 +45,9 @@ struct ComposerMentionMenu: View {
                 if !agents.isEmpty {
                     MenuSectionHeading("Agents")
                     ForEach(agents) { a in
-                        contextRow(icon: "sparkle", title: a.name, subtitle: a.agent, action: { pickAgent(a) })
+                        contextRow(icon: "sparkle", title: a.name, subtitle: a.agent,
+                                   agent: model.agentRow(terminal: a.id, project: project),
+                                   action: { pickAgent(a) })
                     }
                 }
                 if !issues.isEmpty {
@@ -136,13 +138,19 @@ struct ComposerMentionMenu: View {
         Divider().opacity(0.4)
     }
 
-    @ViewBuilder private func contextRow(icon: String, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
+    /// `agent` is what an agent row's tab is doing; its name takes that tone, as the tab's own row does.
+    @ViewBuilder private func contextRow(icon: String, title: String, subtitle: String, agent: ProjectAgentRow? = nil,
+                                         action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: icon)
                     .font(.system(size: 13)).foregroundStyle(SwiftUI.Color.accentColor).frame(width: 18)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 14)).foregroundStyle(.primary).lineLimit(1)
+                    if let agent {
+                        Text(title).font(.system(size: 14)).lineLimit(1).agentTone(agent)
+                    } else {
+                        Text(title).font(.system(size: 14)).foregroundStyle(.primary).lineLimit(1)
+                    }
                     if !subtitle.isEmpty {
                         Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary)
                             .lineLimit(1).truncationMode(.middle)

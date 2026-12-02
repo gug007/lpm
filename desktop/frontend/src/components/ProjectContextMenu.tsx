@@ -1,7 +1,7 @@
 import { ClipboardIcon, CopyIcon, DetachIcon, DownloadIcon, HardDriveIcon, PencilIcon, TrashIcon, WorktreeIcon } from "./icons";
 import type { SidebarAgentRow } from "../sidebarAgents";
 import { ProjectArchiveMenuItems } from "./ProjectArchiveMenuItems";
-import { Archive, Link2, Pin, PinOff } from "lucide-react";
+import { Archive, Info, Link2, Pin, PinOff } from "lucide-react";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { CopySpaceMenuItem } from "./CopySpaceMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
@@ -72,6 +72,7 @@ interface ProjectContextMenuProps extends ProjectMoreSubmenuProps {
   // Absent while the project can't be archived (it's being removed or copied).
   onArchive?: () => void;
   onRename: () => void;
+  onEditAbout: () => void;
   renameShortcut?: string;
   duplicateShortcut?: string;
   pinShortcut?: string;
@@ -123,6 +124,7 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
     onTogglePin,
     onArchive,
     onRename,
+    onEditAbout,
     renameShortcut,
     duplicateShortcut,
     pinShortcut,
@@ -276,6 +278,7 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
         shortcut={renameShortcut}
         onClick={close(onRename)}
       />
+      <ContextMenuItem label="About…" icon={<Info size={14} />} onClick={close(onEditAbout)} />
       <ContextMenuItem
         label={pinned ? "Unpin" : "Pin to top"}
         icon={pinned ? <PinOff size={14} /> : <Pin size={14} />}

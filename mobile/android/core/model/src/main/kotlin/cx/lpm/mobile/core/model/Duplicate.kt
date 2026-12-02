@@ -16,6 +16,8 @@ enum class RunMode(val rawValue: String) {
 data class DuplicateOptions(
     val count: Int = 1,
     val labels: List<String> = listOf(""),
+    // Index-aligned with labels: what each copy is for, links included.
+    val abouts: List<String> = listOf(""),
     val groupName: String = "",
     val excludeUncommitted: Boolean = false,
     val pullLatest: Boolean = true,

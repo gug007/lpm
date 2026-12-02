@@ -36,6 +36,7 @@ import {
   RemoveProjectCascade,
   RemoveProjects,
   ResolvePortConflict,
+  SetProjectAbout,
   SetProjectLabel,
   SetWorkStatus,
   StartCloneProject,
@@ -417,6 +418,8 @@ interface AppState {
       reinstallDeps?: boolean;
       pullLatest?: boolean;
       labels?: string[];
+      // Index-aligned with labels: what each copy is for, links included.
+      abouts?: string[];
       folderIds?: string[];
       tasksPerCopy?: SpawnTask[][];
       // Index-aligned with labels/tasksPerCopy: the project each copy is
@@ -440,6 +443,7 @@ interface AppState {
   removeProjectFromDisk: (name: string) => Promise<void>;
   removeProjectsBatch: (names: string[]) => Promise<string[]>;
   renameProject: (name: string, label: string) => Promise<void>;
+  setProjectAbout: (name: string, about: string) => Promise<void>;
   setWorkStatus: (name: string, input: WorkStatusInput | null) => Promise<void>;
   moveProjectRoot: (name: string, newRoot: string) => Promise<void>;
   createGroup: (name: string, opts?: { initialMembers?: string[] }) => Promise<void>;
@@ -489,6 +493,28 @@ function projectsEqual(a: ProjectInfo[], b: ProjectInfo[]): boolean {
 
 type AppSet = StoreApi<AppState>["setState"];
 type AppGet = StoreApi<AppState>["getState"];
+
+// A label or About shows at once; if the app can't keep it, the list goes back
+// to what's stored.
+async function setProjectText(
+  set: AppSet,
+  get: AppGet,
+  name: string,
+  key: "label" | "about",
+  text: string,
+  save: (name: string, text: string) => Promise<unknown>,
+  failed: string,
+) {
+  const next = text.trim();
+  if ((get().projects.find((p) => p.name === name)?.[key] ?? "") === next) return;
+  set((s) => ({ projects: s.projects.map((p) => (p.name === name ? { ...p, [key]: next || undefined } : p)) }));
+  try {
+    await save(name, next);
+  } catch (err) {
+    toast.error(`${failed}: ${err}`);
+    await get().refreshProjects();
+  }
+}
 
 function applyActionsLayoutToStore(
   set: AppSet,
@@ -1609,16 +1635,18 @@ export const useAppStore = create<AppState>((set, get) => ({
     // start call could still drop a fast duplicate's event.
     const sourceAt = (i: number) => opts.targetsPerCopy?.[i] || name;
     const folderIdAt = (i: number) => opts.folderIds?.[i] || undefined;
+    const aboutAt = (i: number) => (opts.abouts?.[i] ?? "").trim() || undefined;
     const copyArgs = (i: number) =>
       [
         (opts.labels?.[i] ?? "").trim(),
+        aboutAt(i),
         opts.excludeUncommitted ?? false,
         opts.reinstallDeps ?? false,
         opts.pullLatest ?? true,
         folderIdAt(i),
       ] as const;
     const worktreeArgs = (i: number) =>
-      [(opts.labels?.[i] ?? "").trim(), opts.reinstallDeps ?? false, folderIdAt(i), opts.issue] as const;
+      [(opts.labels?.[i] ?? "").trim(), aboutAt(i), opts.reinstallDeps ?? false, folderIdAt(i), opts.issue] as const;
     const pending: PendingDuplicate[] = Array.from({ length: count }, (_, i) => ({
       id: ++pendingDuplicateNonce,
       parent: sourceAt(i),
@@ -1827,22 +1855,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  renameProject: async (name, label) => {
-    const current = get().projects.find((p) => p.name === name)?.label ?? "";
-    const next = label.trim();
-    if (current === next) return;
-    set((s) => ({
-      projects: s.projects.map((p) =>
-        p.name === name ? { ...p, label: next || undefined } : p,
-      ),
-    }));
-    try {
-      await SetProjectLabel(name, next);
-    } catch (err) {
-      toast.error(`Failed to rename ${name}: ${err}`);
-      await get().refreshProjects();
-    }
-  },
+  renameProject: (name, label) =>
+    setProjectText(set, get, name, "label", label, SetProjectLabel, `Failed to rename ${name}`),
+
+  setProjectAbout: (name, about) =>
+    setProjectText(set, get, name, "about", about, SetProjectAbout, `Failed to save the About for ${name}`),
 
   setWorkStatus: async (name, input) => {
     set((s) => ({

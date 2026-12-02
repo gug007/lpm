@@ -441,6 +441,8 @@ final class AppModel {
     var runAfter = RunAfterStore()
     // The Mac's to-dos (`model.todos`).
     var todos = TodosStore()
+    // Site icons for the About links on project rows.
+    var linkIcons = LinkIconStore()
     // The other machines saved here, while the list shows them all.
     let machineFeeds = PairedMachineFeeds()
 
@@ -538,6 +540,7 @@ final class AppModel {
         actionPopups.model = self
         runAfter.model = self
         todos.model = self
+        linkIcons.model = self
         pushRegistrar.onIdentity = { [weak self] localId, serverId, serverName, platform in
             self?.learnIdentity(of: localId, serverId: serverId, serverName: serverName,
                                 platform: platform)
@@ -1521,6 +1524,8 @@ final class AppModel {
         runAfter.model = self
         todos = TodosStore()
         todos.model = self
+        linkIcons = LinkIconStore()
+        linkIcons.model = self
         fileFetches.cancelAll()
         answerRequests.failAll()
         pendingAgentPrompt = [:]
@@ -2568,6 +2573,7 @@ final class AppModel {
         conversations.handleConnectionReset()
         runAfter.handleConnectionReset()
         todos.handleConnectionReset()
+        linkIcons.handleConnectionReset()
         answerRequests.failAll()
         historyPending = []
         historyLoadingMore = false
@@ -2792,6 +2798,7 @@ final class AppModel {
         wireActionPopups(c)
         wireRunAfter(c)
         wireTodos(c)
+        wireAbout(c)
     }
 
     private func wireConnection(_ c: LpmClient) {

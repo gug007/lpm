@@ -24,6 +24,7 @@ import cx.lpm.mobile.core.navigation.TodosKey
 import cx.lpm.mobile.core.navigation.UsageKey
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.projects.ProjectsSlots
+import cx.lpm.mobile.feature.projects.about.ProvideLinkIcons
 import cx.lpm.mobile.feature.projects.talk.TalkButton
 import cx.lpm.mobile.feature.projects.talk.TalkSheetHost
 import cx.lpm.mobile.feature.projects.talk.TalkViewModel
@@ -64,146 +65,155 @@ fun ProjectsRoute(
     }
     HapticEffect(state.dialogFeedback)
 
-    ProjectsScreen(
-        state = state,
-        refreshing = refreshing,
-        onRefresh = {
-            scope.launch {
-                refreshing = true
-                viewModel.refresh()
-                refreshing = false
-            }
-        },
-        onExitDemo = viewModel::exitDemo,
-        modifier = modifier,
-        menuActions = ProjectsMenuActions(
-            automations = { onNavigate(AutomationsKey()) },
-            todos = { onNavigate(TodosKey()) },
-            stats = { onNavigate(StatsKey()) },
-            usage = { onNavigate(UsageKey()) },
-            settings = { onNavigate(SettingsKey) },
-            addProject = { onNavigate(AddProjectKey) },
-            newFolder = { dialog = ProjectsDialog.NewFolder },
-            updateItem = slots.macUpdateMenuItem,
-            pairDirectlyItems = slots.pairDirectlyMenuItems
-        ),
-        macActions = MacSwitcherActions(
-            exitDemo = viewModel::exitDemo,
-            toggleShown = viewModel::toggleShown,
-            addMachine = viewModel::addMachine,
-            manageMachines = viewModel::manageMachines,
-            showDetails = viewModel::showConnectionDetails,
-            pendingMachines = slots.pendingMachines,
-            keepAwake = slots.keepAwakeMenu,
-            keepAwakeIndicator = slots.keepAwakeIndicator,
-            power = slots.powerMenu,
-            powerIndicator = slots.powerIndicator
-        ),
-        rowActions = ProjectRowActions(
-            open = { onNavigate(ProjectKey(it.name)) },
-            start = viewModel::start,
-            pickStatus = { project, choice ->
-                if (choice != null && choice.asksNote) {
-                    dialog = ProjectsDialog.WorkStatusNote(project, choice)
-                } else {
-                    viewModel.setWorkStatus(project.name, choice?.input)
+    ProvideLinkIcons(viewModel.linkIcons, viewModel::requestLinkIcon) {
+        ProjectsScreen(
+            state = state,
+            refreshing = refreshing,
+            onRefresh = {
+                scope.launch {
+                    refreshing = true
+                    viewModel.refresh()
+                    refreshing = false
                 }
             },
-            move = viewModel::moveToFolder,
-            newFolderFor = { dialog = ProjectsDialog.NewFolderFor(it) },
-            duplicate = { dialog = ProjectsDialog.Duplicate(it) },
-            remove = {
-                viewModel.checkRemoval(it)
-                dialog = ProjectsDialog.RemoveDuplicate(it)
-            },
-            openTerminal = { project, id -> onNavigate(TerminalKey(project.name, id)) },
-            toggleSeenAgents = viewModel::toggleSeenAgents,
-            setPinned = { project, pinned ->
-                tap()
-                viewModel.setPinned(project, pinned)
-            },
-            archiveAgent = { project, row ->
-                tap()
-                viewModel.archiveAgent(project, row)
-            },
-            markAgentSeen = { project, row ->
-                tap()
-                viewModel.markAgentSeen(project, row)
-            },
-            markAgentUnread = { project, row ->
-                tap()
-                viewModel.markAgentUnread(project, row)
-            },
-            finishPausedAgent = { project, row ->
-                tap()
-                viewModel.finishPausedAgent(project, row)
-            },
-            cancelQueued = viewModel::cancelQueued,
-            retryQueued = viewModel::retryQueued,
-            followDialog = { project, terminal, key ->
-                viewModel.followDialog(project.name, terminal, key)
-            },
-            pickDialog = viewModel::pickDialog
-        ),
-        folderActions = FolderActions(
-            toggle = viewModel::toggleFolder,
-            rename = { dialog = ProjectsDialog.RenameFolder(it) },
-            delete = { dialog = ProjectsDialog.DeleteFolder(it) }
-        ),
-        machineActions = MachineActions(
-            toggle = viewModel::toggleMachine,
-            switchTo = viewModel::switchToMachine,
-            open = { slug, project ->
-                viewModel.visit(slug, project)?.let { onNavigate(it.destination) }
-            },
-            openTerminal = { slug, project, terminal ->
-                viewModel.visit(slug, project, terminal)?.let { onNavigate(it.destination) }
-            }
-        ),
-        onUndoArchive = {
-            tap()
-            viewModel.undoArchive()
-        },
-        onCloseTip = viewModel::closeTip,
-        talkButton = if (talkOffered) {
-            {
-                TalkButton(
-                    onClick = {
-                        tap()
-                        talkViewModel.begin()
+            onExitDemo = viewModel::exitDemo,
+            modifier = modifier,
+            menuActions = ProjectsMenuActions(
+                automations = { onNavigate(AutomationsKey()) },
+                todos = { onNavigate(TodosKey()) },
+                stats = { onNavigate(StatsKey()) },
+                usage = { onNavigate(UsageKey()) },
+                settings = { onNavigate(SettingsKey) },
+                addProject = { onNavigate(AddProjectKey) },
+                newFolder = { dialog = ProjectsDialog.NewFolder },
+                updateItem = slots.macUpdateMenuItem,
+                pairDirectlyItems = slots.pairDirectlyMenuItems
+            ),
+            macActions = MacSwitcherActions(
+                exitDemo = viewModel::exitDemo,
+                toggleShown = viewModel::toggleShown,
+                addMachine = viewModel::addMachine,
+                manageMachines = viewModel::manageMachines,
+                showDetails = viewModel::showConnectionDetails,
+                pendingMachines = slots.pendingMachines,
+                keepAwake = slots.keepAwakeMenu,
+                keepAwakeIndicator = slots.keepAwakeIndicator,
+                power = slots.powerMenu,
+                powerIndicator = slots.powerIndicator
+            ),
+            rowActions = ProjectRowActions(
+                open = { onNavigate(ProjectKey(it.name)) },
+                start = viewModel::start,
+                pickStatus = { project, choice ->
+                    if (choice != null && choice.asksNote) {
+                        dialog = ProjectsDialog.WorkStatusNote(project, choice)
+                    } else {
+                        viewModel.setWorkStatus(project.name, choice?.input)
                     }
-                )
-            }
-        } else {
-            null
-        },
-        slots = slots
-    )
-    TalkSheetHost()
+                },
+                move = viewModel::moveToFolder,
+                newFolderFor = { dialog = ProjectsDialog.NewFolderFor(it) },
+                duplicate = { dialog = ProjectsDialog.Duplicate(it) },
+                editAbout = if (state.canEditAbout) {
+                    { dialog = ProjectsDialog.About(it, editing = true) }
+                } else {
+                    null
+                },
+                openLinks = { dialog = ProjectsDialog.About(it, editing = false) },
+                remove = {
+                    viewModel.checkRemoval(it)
+                    dialog = ProjectsDialog.RemoveDuplicate(it)
+                },
+                openTerminal = { project, id -> onNavigate(TerminalKey(project.name, id)) },
+                toggleSeenAgents = viewModel::toggleSeenAgents,
+                setPinned = { project, pinned ->
+                    tap()
+                    viewModel.setPinned(project, pinned)
+                },
+                archiveAgent = { project, row ->
+                    tap()
+                    viewModel.archiveAgent(project, row)
+                },
+                markAgentSeen = { project, row ->
+                    tap()
+                    viewModel.markAgentSeen(project, row)
+                },
+                markAgentUnread = { project, row ->
+                    tap()
+                    viewModel.markAgentUnread(project, row)
+                },
+                finishPausedAgent = { project, row ->
+                    tap()
+                    viewModel.finishPausedAgent(project, row)
+                },
+                cancelQueued = viewModel::cancelQueued,
+                retryQueued = viewModel::retryQueued,
+                followDialog = { project, terminal, key ->
+                    viewModel.followDialog(project.name, terminal, key)
+                },
+                pickDialog = viewModel::pickDialog
+            ),
+            folderActions = FolderActions(
+                toggle = viewModel::toggleFolder,
+                rename = { dialog = ProjectsDialog.RenameFolder(it) },
+                delete = { dialog = ProjectsDialog.DeleteFolder(it) }
+            ),
+            machineActions = MachineActions(
+                toggle = viewModel::toggleMachine,
+                switchTo = viewModel::switchToMachine,
+                open = { slug, project ->
+                    viewModel.visit(slug, project)?.let { onNavigate(it.destination) }
+                },
+                openTerminal = { slug, project, terminal ->
+                    viewModel.visit(slug, project, terminal)?.let { onNavigate(it.destination) }
+                }
+            ),
+            onUndoArchive = {
+                tap()
+                viewModel.undoArchive()
+            },
+            onCloseTip = viewModel::closeTip,
+            talkButton = if (talkOffered) {
+                {
+                    TalkButton(
+                        onClick = {
+                            tap()
+                            talkViewModel.begin()
+                        }
+                    )
+                }
+            } else {
+                null
+            },
+            slots = slots
+        )
+        TalkSheetHost()
 
-    ProjectsDialogHost(
-        dialog = dialog,
-        duplicateDefaults = state.duplicateDefaults,
-        removal = removal,
-        actions = ProjectsDialogActions(
-            createFolder = viewModel::createFolder,
-            moveToFolder = viewModel::moveToFolder,
-            renameFolder = viewModel::renameFolder,
-            deleteFolder = viewModel::deleteFolder,
-            remove = viewModel::remove,
-            duplicate = viewModel::duplicate,
-            setWorkStatus = viewModel::setWorkStatus
-        ),
-        onDismiss = {
-            if (dialog is ProjectsDialog.RemoveDuplicate) viewModel.endRemovalCheck()
-            dialog = null
-        }
-    )
-    SessionAlertsHost(
-        alerts = alerts,
-        onDismissError = viewModel::dismissError,
-        onDismissNotice = viewModel::dismissNotice
-    )
+        ProjectsDialogHost(
+            dialog = dialog,
+            duplicateDefaults = state.duplicateDefaults,
+            removal = removal,
+            actions = ProjectsDialogActions(
+                createFolder = viewModel::createFolder,
+                moveToFolder = viewModel::moveToFolder,
+                renameFolder = viewModel::renameFolder,
+                deleteFolder = viewModel::deleteFolder,
+                remove = viewModel::remove,
+                duplicate = viewModel::duplicate,
+                setWorkStatus = viewModel::setWorkStatus,
+                setAbout = if (state.canEditAbout) viewModel::setAbout else null
+            ),
+            onDismiss = {
+                if (dialog is ProjectsDialog.RemoveDuplicate) viewModel.endRemovalCheck()
+                dialog = null
+            }
+        )
+        SessionAlertsHost(
+            alerts = alerts,
+            onDismissError = viewModel::dismissError,
+            onDismissNotice = viewModel::dismissNotice
+        )
+    }
 }
 
 private const val REACH_REFRESH_MS = 60_000L

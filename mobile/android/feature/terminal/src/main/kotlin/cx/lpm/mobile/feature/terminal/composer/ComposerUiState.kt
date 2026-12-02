@@ -69,7 +69,9 @@ data class ComposerUiState(
     /** A History pick went after the draft: the toast offers the draft back. */
     val restore: ComposerRestore? = null,
     /** Answers other than text the terminal's agent can make, and the one picked. */
-    val answer: ComposerAnswer = ComposerAnswer()
+    val answer: ComposerAnswer = ComposerAnswer(),
+    /** What an empty field can ask a video about; read only while the field is empty. */
+    val videoSubjects: VideoSubjects = VideoSubjects()
 ) {
     /** What the next prompt asks the agent for instead of a text answer. */
     val answerKind: AnswerKind? get() = answer.kind
@@ -83,12 +85,20 @@ data class ComposerUiState(
     val stripShown: Boolean get() = takeActive || takeFailure != null
 
     /**
+     * Video on with nothing typed: Send asks for a recap, and its menu lists what else
+     * a video can be about, as on desktop.
+     */
+    val videoIdle: Boolean
+        get() = answerKind == AnswerKind.Video && composer.sendState == SendState.Empty &&
+            !composer.transforming && !stripShown
+
+    /**
      * With nothing to send, the mic is the composer's main button, as on desktop.
      * Keyed off an empty draft, not a disabled Send: Send is also disabled during an
      * upload, when it has to stay.
      */
     fun micInSendSeat(enabled: Boolean): Boolean =
-        enabled && composer.sendState == SendState.Empty && !composer.transforming
+        enabled && composer.sendState == SendState.Empty && !composer.transforming && !videoIdle
 
     fun micBesideSend(enabled: Boolean): Boolean =
         enabled && !stripShown && !micInSendSeat(enabled = true)
@@ -104,7 +114,8 @@ data class ComposerUiState(
     val canSend: Boolean
         get() = when (composer.sendState) {
             is SendState.Ready, is SendState.DroppedFailures -> !composer.transforming
-            SendState.Pending, SendState.Empty -> false
+            SendState.Empty -> videoIdle
+            SendState.Pending -> false
         }
 
     /** Save as draft and the duplicates run are worth offering only with text to act on. */

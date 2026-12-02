@@ -280,7 +280,7 @@ at(52000, 'createSshProject', name='remote-box', ssh={'host': 'box.local', 'user
 at(52000, 'createSshProject', name='remote-2', ssh={'host': ''})
 at(52000, 'cloneProject', name='cloned', url=' https://github.com/x/y ')
 at(52000, 'cloneProject', name='cloned2', url='  ')
-at(52500, 'duplicate', name='storefront', count=2, labels=['', 'Feature X'], groupName='Copies', runMode='command', command=' npm run lint ', excludeUncommitted=True, pullLatest=False, reinstallDeps=True)
+at(52500, 'duplicate', name='storefront', count=2, labels=['', 'Feature X'], abouts=['', ' Ticket https://acme.atlassian.net/browse/SHOP-7 '], groupName='Copies', runMode='command', command=' npm run lint ', excludeUncommitted=True, pullLatest=False, reinstallDeps=True)
 at(52500, 'duplicate', name='nope')
 at(52600, 'duplicate', name='blog', count=1, runMode='action', action='new-post')
 at(52600, 'duplicateDefaults')
@@ -454,6 +454,9 @@ at(69000, 'gitCommit', project='nope', files=[])
 at(71000, 'gitUnwatch', project='storefront'); at(71000, 'git', project='storefront')
 at(71000, 'gitHistory', project='storefront', skip=0, limit=100)
 at(71000, 'renameProject', project='storefront', name='Store'); at(71000, 'renameProject', project='blog', name='')
+at(71200, 'setProjectAbout', project='storefront', about=' Checkout\nhttps://github.com/acme/storefront/pull/9 ')
+at(71200, 'setProjectAbout', project='mobile-app', about='')
+at(71200, 'linkIcon', url='https://acme.slack.com/archives/C05DSGN/p1733140012')
 at(71500, 'projects')
 
 # coverage: every fixture text, more runs and git-auto paths

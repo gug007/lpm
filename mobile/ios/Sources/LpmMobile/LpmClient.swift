@@ -208,6 +208,10 @@ final class LpmClient: NSObject {
     var onHistoryCreateFolder: ((_ folder: HistoryFolder?, _ error: String?) -> Void)?
     // Rename a project's label (error nil on success). New git branch reply.
     var onRenameProject: ((_ project: String, _ error: String?) -> Void)?
+    // An About write settled (error nil on success).
+    var onSetProjectAbout: ((_ project: String, _ error: String?) -> Void)?
+    // A link's site icon arrived, as a data URL (nil when the site has none).
+    var onLinkIcon: ((_ url: String, _ icon: String?) -> Void)?
     // A work-status write settled (error nil on success).
     var onSetWorkStatus: ((_ project: String, _ error: String?) -> Void)?
     // An auto pull choice write settled (error nil on success).
@@ -309,6 +313,8 @@ final class LpmClient: NSObject {
     static let agentAnswersFeature = "agentAnswers"
     static let agentConversationFeature = "agentConversation"
     static let restartTerminalFeature = "restartTerminal"
+    static let projectAboutFeature = "projectAbout"
+    static let linkIconFeature = "linkIcon"
     static let agentLaunchFeature = "agentLaunch"
     static let agentSessionsFeature = "agentSessions"
     static let actionPromptFeature = "actionPrompt"
@@ -624,7 +630,8 @@ final class LpmClient: NSObject {
                              Self.gitScanSecretsFeature, Self.gitBranchDiffFeature, Self.gitPrDiscussionFeature,
                              Self.gitIssuesFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature,
-                             Self.runAfterFeature, Self.todosFeature],
+                             Self.runAfterFeature, Self.todosFeature, Self.projectAboutFeature,
+                             Self.linkIconFeature],
             ]))
         }
     }
@@ -1180,6 +1187,10 @@ final class LpmClient: NSObject {
     func renameProject(project: String, name: String) {
         send(Wire.renameProject(project: project, name: name))
     }
+    func setProjectAbout(project: String, about: String) {
+        send(Wire.setProjectAbout(project: project, about: about))
+    }
+    func requestLinkIcon(url: String) { send(Wire.linkIcon(url: url)) }
     /// Set a duplicate's work status; a nil `status` clears it.
     func setWorkStatus(project: String, status: WorkStatusInput?) {
         send(Wire.setWorkStatus(project: project, status: status))
@@ -1770,6 +1781,8 @@ final class LpmClient: NSObject {
             case .remove(let error):
                 if let error { self.onActionError?(error) } else { self.onProjectsChanged?() }
             case .renameProject(let proj, let error): self.onRenameProject?(proj, error)
+            case .setProjectAbout(let proj, let error): self.onSetProjectAbout?(proj, error)
+            case .linkIcon(let url, let icon): self.onLinkIcon?(url, icon)
             case .setWorkStatus(let proj, let error): self.onSetWorkStatus?(proj, error)
             case .setAutoPull(let proj, let error): self.onSetAutoPull?(proj, error)
             case .claudeAccounts(let accounts): self.onClaudeAccounts?(accounts)

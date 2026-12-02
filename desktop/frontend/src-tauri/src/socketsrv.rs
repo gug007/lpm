@@ -292,6 +292,7 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
         "stop_job" => cmd_stop_job(args),
         "take_over_job" => cmd_take_over_job(args, app),
         "rename_project" => crate::projectmarks::cmd_rename_project(args, app),
+        "set_project_about" => crate::projectmarks::cmd_set_project_about(args, app),
         "set_project_status" => crate::projectmarks::cmd_set_project_status(args, app),
         "set_job_enabled" => cmd_set_job_enabled(args),
         "job_history" => cmd_job_history(args),
@@ -545,6 +546,10 @@ fn cmd_duplicate_project(
         .get("labels")
         .and_then(|value| serde_json::from_str(value).ok())
         .unwrap_or_default();
+    let abouts: Vec<String> = options
+        .get("abouts")
+        .and_then(|value| serde_json::from_str(value).ok())
+        .unwrap_or_default();
     let run_action = options.get("run-action").cloned().filter(|s| !s.is_empty());
     let run_command = options
         .get("run-command")
@@ -571,27 +576,30 @@ fn cmd_duplicate_project(
     let mut created: Vec<String> = Vec::new();
     let mut err: Option<String> = None;
     for i in 0..count as usize {
-        let label = labels
-            .get(i)
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty());
+        let marks = crate::projects_crud::CopyMarks {
+            label: labels.get(i).map(String::as_str),
+            about: abouts.get(i).map(String::as_str),
+        };
         let result = if worktree {
-            crate::projects_crud::duplicate_worktree_project(
-                app.clone(),
-                name.clone(),
-                label,
+            crate::projects_crud::duplicate_worktree_one(
+                &app,
+                &name,
+                marks,
                 reinstall_deps,
                 None,
-                issue.as_ref().map(|i| crate::issue_branch::IssueStart {
-                    number: i.number,
-                    title: i.title.clone(),
-                }),
+                issue
+                    .as_ref()
+                    .map(|i| crate::issue_branch::IssueStart {
+                        number: i.number,
+                        title: i.title.clone(),
+                    })
+                    .as_ref(),
             )
         } else {
-            crate::projects_crud::duplicate_project(
-                app.clone(),
-                name.clone(),
-                label,
+            crate::projects_crud::duplicate_one(
+                &app,
+                &name,
+                marks,
                 exclude_uncommitted,
                 reinstall_deps,
                 pull_latest,

@@ -134,15 +134,17 @@ describe("bulkDuplicate per-copy targets", () => {
     await useAppStore.getState().bulkDuplicate("app", 2, {
       mode: "worktree",
       labels: ["Local", "Remote"],
+      abouts: ["", " Fix it https://x.io/a "],
       folderIds: ["iCTt8J", "Qx7pL2"],
       reinstallDeps: true,
       targetsPerCopy: ["app", peerApp],
     });
 
-    expect(h.DuplicateWorktreeProject).toHaveBeenCalledWith("app", "Local", true, "iCTt8J", undefined);
+    expect(h.DuplicateWorktreeProject).toHaveBeenCalledWith("app", "Local", undefined, true, "iCTt8J", undefined);
     expect(h.StartDuplicateWorktreeProject).toHaveBeenCalledWith(
       peerApp,
       "Remote",
+      "Fix it https://x.io/a",
       true,
       "Qx7pL2",
       undefined,
@@ -157,7 +159,7 @@ describe("bulkDuplicate per-copy targets", () => {
 
     await useAppStore.getState().bulkDuplicate("app", 1, { mode: "worktree", folderIds: ["iCTt8J"], issue });
 
-    expect(h.DuplicateWorktreeProject).toHaveBeenCalledWith("app", "", false, "iCTt8J", issue);
+    expect(h.DuplicateWorktreeProject).toHaveBeenCalledWith("app", "", undefined, false, "iCTt8J", issue);
   });
 
   it("does not fall back to a standalone copy on an older peer", async () => {

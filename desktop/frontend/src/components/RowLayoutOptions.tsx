@@ -2,7 +2,10 @@ import type { ChangesSince, SidebarRowLayout } from "../sidebarRowLayout";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { Toggle } from "./ui/Toggle";
 
-type Options = Pick<SidebarRowLayout, "hideDefaultBranch" | "changesSince" | "prStateWord" | "checksOnlyFailing">;
+type Options = Pick<
+  SidebarRowLayout,
+  "hideDefaultBranch" | "changesSince" | "prStateWord" | "checksOnlyFailing" | "linkNames"
+>;
 
 interface RowLayoutOptionsProps {
   options: Options;
@@ -50,6 +53,11 @@ export function RowLayoutOptions({ options, onChange }: RowLayoutOptionsProps) {
         label="Checks only when not passing"
         enabled={options.checksOnlyFailing}
         onChange={(checksOnlyFailing) => onChange({ checksOnlyFailing })}
+      />
+      <ToggleRow
+        label="Name each link"
+        enabled={options.linkNames}
+        onChange={(linkNames) => onChange({ linkNames })}
       />
     </div>
   );

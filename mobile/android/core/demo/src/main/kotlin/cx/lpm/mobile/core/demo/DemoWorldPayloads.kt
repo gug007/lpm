@@ -46,6 +46,7 @@ internal fun projectDict(p: DemoWorld.Project): Dict {
         "actions" to p.actions,
         "zones" to p.zones
     )
+    if (p.about.isNotEmpty()) d["about"] = p.about
     p.workStatus?.let { d["workStatus"] = it }
     p.autoPull?.let { d["autoPull"] = it }
     p.claudeAccount?.let { d["claudeAccount"] = it }

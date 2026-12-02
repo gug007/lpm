@@ -801,12 +801,22 @@ pub(crate) fn prepare_duplicate(
     })
 }
 
+/// What a copy is called and what it's for, as typed for it.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct CopyMarks<'a> {
+    pub label: Option<&'a str>,
+    pub about: Option<&'a str>,
+}
+
 /// A label identical to the copy's name adds nothing, so only a distinct one is
-/// stored.
-fn copy_label<'a>(plan: &DuplicatePlan, label: Option<&'a str>) -> Option<&'a str> {
-    label
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && *l != plan.new_name)
+/// stored; a blank About is left out.
+fn write_marks(m: &mut Mapping, plan: &DuplicatePlan, marks: CopyMarks) {
+    if let Some(l) = marks.label.map(str::trim).filter(|l| !l.is_empty() && *l != plan.new_name) {
+        yset(m, "label", l);
+    }
+    if let Some(a) = marks.about.map(crate::project_about::normalize).filter(|a| !a.is_empty()) {
+        yset(m, "about", a.as_str());
+    }
 }
 
 /// Run the slow duplicate work for a prepared plan: clone the source tree,
@@ -817,12 +827,11 @@ fn copy_label<'a>(plan: &DuplicatePlan, label: Option<&'a str>) -> Option<&'a st
 pub(crate) fn run_duplicate(
     app: &AppHandle,
     plan: &DuplicatePlan,
-    label: Option<&str>,
+    marks: CopyMarks,
     exclude_uncommitted: bool,
     reinstall_deps: bool,
     pull_latest: bool,
 ) -> Result<(), String> {
-    let label = copy_label(plan, label);
     let new_root = &plan.new_root;
     let source_root = Path::new(&plan.src_root);
 
@@ -859,9 +868,7 @@ pub(crate) fn run_duplicate(
             config::collapse_home(&new_root.to_string_lossy()).as_str(),
         );
         yset(m, "parent_name", plan.original.as_str());
-        if let Some(l) = label {
-            yset(m, "label", l);
-        }
+        write_marks(m, plan, marks);
     });
     if let Err(e) = write {
         let _ = std::fs::remove_dir_all(new_root);
@@ -891,11 +898,10 @@ fn prepare_worktree_duplicate(
 fn run_worktree_duplicate(
     app: &AppHandle,
     plan: &DuplicatePlan,
-    label: Option<&str>,
+    marks: CopyMarks,
     reinstall_deps: bool,
     issue: Option<&IssueStart>,
 ) -> Result<(), String> {
-    let label = copy_label(plan, label);
     let source_root = Path::new(&plan.src_root);
     let branch = match issue {
         Some(i) => issue_branch::free(source_root, &issue_branch::name_for(i.number, &i.title)),
@@ -915,9 +921,7 @@ fn run_worktree_duplicate(
         if issue.is_some() {
             yset(m, "worktree_branch", branch.as_str());
         }
-        if let Some(l) = label {
-            yset(m, "label", l);
-        }
+        write_marks(m, plan, marks);
     });
     if let Err(error) = write {
         if let Err(cleanup_error) = remove_linked_worktree(source_root, &plan.new_root, Some(&branch)) {
@@ -945,37 +949,30 @@ fn run_worktree_duplicate(
     Ok(())
 }
 
-fn duplicate_one(
+pub(crate) fn duplicate_one(
     app: &AppHandle,
     name: &str,
-    label: Option<&str>,
+    marks: CopyMarks,
     exclude_uncommitted: bool,
     reinstall_deps: bool,
     pull_latest: bool,
     folder_id: Option<&str>,
 ) -> Result<String, String> {
     let plan = prepare_duplicate(name, folder_id)?;
-    run_duplicate(
-        app,
-        &plan,
-        label,
-        exclude_uncommitted,
-        reinstall_deps,
-        pull_latest,
-    )?;
+    run_duplicate(app, &plan, marks, exclude_uncommitted, reinstall_deps, pull_latest)?;
     Ok(plan.new_name)
 }
 
-fn duplicate_worktree_one(
+pub(crate) fn duplicate_worktree_one(
     app: &AppHandle,
     name: &str,
-    label: Option<&str>,
+    marks: CopyMarks,
     reinstall_deps: bool,
     folder_id: Option<&str>,
     issue: Option<&IssueStart>,
 ) -> Result<String, String> {
     let plan = prepare_worktree_duplicate(name, folder_id)?;
-    run_worktree_duplicate(app, &plan, label, reinstall_deps, issue)?;
+    run_worktree_duplicate(app, &plan, marks, reinstall_deps, issue)?;
     Ok(plan.new_name)
 }
 
@@ -984,6 +981,7 @@ pub fn duplicate_project(
     app: AppHandle,
     name: String,
     label: Option<String>,
+    about: Option<String>,
     exclude_uncommitted: bool,
     reinstall_deps: bool,
     pull_latest: bool,
@@ -992,7 +990,7 @@ pub fn duplicate_project(
     duplicate_one(
         &app,
         &name,
-        label.as_deref(),
+        CopyMarks { label: label.as_deref(), about: about.as_deref() },
         exclude_uncommitted,
         reinstall_deps,
         pull_latest,
@@ -1005,6 +1003,7 @@ pub fn duplicate_worktree_project(
     app: AppHandle,
     name: String,
     label: Option<String>,
+    about: Option<String>,
     reinstall_deps: bool,
     folder_id: Option<String>,
     issue: Option<IssueStart>,
@@ -1012,7 +1011,7 @@ pub fn duplicate_worktree_project(
     duplicate_worktree_one(
         &app,
         &name,
-        label.as_deref(),
+        CopyMarks { label: label.as_deref(), about: about.as_deref() },
         reinstall_deps,
         folder_id.as_deref(),
         issue.as_ref(),
@@ -1092,6 +1091,7 @@ pub fn start_duplicate_project(
     app: AppHandle,
     name: String,
     label: Option<String>,
+    about: Option<String>,
     exclude_uncommitted: bool,
     reinstall_deps: bool,
     pull_latest: bool,
@@ -1104,7 +1104,7 @@ pub fn start_duplicate_project(
         let result = run_duplicate(
             &app,
             &plan,
-            label.as_deref(),
+            CopyMarks { label: label.as_deref(), about: about.as_deref() },
             exclude_uncommitted,
             reinstall_deps,
             pull_latest,
@@ -1129,6 +1129,7 @@ pub fn start_duplicate_worktree_project(
     app: AppHandle,
     name: String,
     label: Option<String>,
+    about: Option<String>,
     reinstall_deps: bool,
     folder_id: Option<String>,
     issue: Option<IssueStart>,
@@ -1137,8 +1138,8 @@ pub fn start_duplicate_worktree_project(
     let new_name = plan.new_name.clone();
     dup_status_start(&new_name);
     std::thread::spawn(move || {
-        let result =
-            run_worktree_duplicate(&app, &plan, label.as_deref(), reinstall_deps, issue.as_ref());
+        let marks = CopyMarks { label: label.as_deref(), about: about.as_deref() };
+        let result = run_worktree_duplicate(&app, &plan, marks, reinstall_deps, issue.as_ref());
         let ok = result.is_ok();
         let error = result.err();
         dup_status_finish(&plan.new_name, ok, error.clone());
@@ -1174,7 +1175,7 @@ pub fn duplicate_projects(
         match duplicate_one(
             &app,
             &name,
-            None,
+            CopyMarks::default(),
             exclude_uncommitted,
             reinstall_deps,
             pull_latest,

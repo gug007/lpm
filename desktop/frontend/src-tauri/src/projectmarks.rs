@@ -3,6 +3,7 @@
 // open windows, phones and paired computers hear about it the same way.
 //
 //   rename_project <project> --label=NAME     (empty goes back to its own name)
+//   set_project_about <project> --about=TEXT   (empty clears it)
 //   set_project_status <project> --status=NAME [--note=X] [--emoji=X]
 //   set_project_status <project> --clear
 use crate::commands_real::{set_project_label, set_work_status, WorkStatusPatch};
@@ -19,6 +20,18 @@ pub fn cmd_rename_project(args: &[String], app: &AppHandle) -> String {
         return "ERROR: usage: rename_project <project> --label=NAME".into();
     };
     reply(set_project_label(app.clone(), project.clone(), label.clone()))
+}
+
+pub fn cmd_set_project_about(args: &[String], app: &AppHandle) -> String {
+    let (positional, options) = parse_options(args);
+    let (Some(project), Some(about)) = (positional.first(), options.get("about")) else {
+        return "ERROR: usage: set_project_about <project> --about=TEXT".into();
+    };
+    reply(crate::project_about::set_project_about(
+        app.clone(),
+        project.clone(),
+        about.clone(),
+    ))
 }
 
 fn folded(name: &str) -> String {

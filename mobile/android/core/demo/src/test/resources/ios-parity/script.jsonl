@@ -424,7 +424,7 @@
 {"at": 52000, "frame": {"t": "cloneProject", "name": "cloned", "url": " https://github.com/x/y "}}
 {"at": 52000, "frame": {"t": "cloneProject", "name": "cloned2", "url": "  "}}
 {"at": 52000, "frame": {"t": "jobHistory", "project": "storefront", "jobId": "nightly-tests"}}
-{"at": 52500, "frame": {"t": "duplicate", "name": "storefront", "count": 2, "labels": ["", "Feature X"], "groupName": "Copies", "runMode": "command", "command": " npm run lint ", "excludeUncommitted": true, "pullLatest": false, "reinstallDeps": true}}
+{"at": 52500, "frame": {"t": "duplicate", "name": "storefront", "count": 2, "labels": ["", "Feature X"], "abouts": ["", " Ticket https://acme.atlassian.net/browse/SHOP-7 "], "groupName": "Copies", "runMode": "command", "command": " npm run lint ", "excludeUncommitted": true, "pullLatest": false, "reinstallDeps": true}}
 {"at": 52500, "frame": {"t": "duplicate", "name": "nope"}}
 {"at": 52600, "frame": {"t": "duplicate", "name": "blog", "count": 1, "runMode": "action", "action": "new-post"}}
 {"at": 52600, "frame": {"t": "duplicateDefaults"}}
@@ -619,6 +619,9 @@
 {"at": 71000, "frame": {"t": "gitHistory", "project": "storefront", "skip": 0, "limit": 100}}
 {"at": 71000, "frame": {"t": "renameProject", "project": "storefront", "name": "Store"}}
 {"at": 71000, "frame": {"t": "renameProject", "project": "blog", "name": ""}}
+{"at": 71200, "frame": {"t": "setProjectAbout", "project": "storefront", "about": " Checkout\nhttps://github.com/acme/storefront/pull/9 "}}
+{"at": 71200, "frame": {"t": "setProjectAbout", "project": "mobile-app", "about": ""}}
+{"at": 71200, "frame": {"t": "linkIcon", "url": "https://acme.slack.com/archives/C05DSGN/p1733140012"}}
 {"at": 71500, "frame": {"t": "projects"}}
 {"at": 73000, "frame": {"t": "limits"}}
 {"at": 74000, "frame": {"t": "status", "project": "mobile-app"}}

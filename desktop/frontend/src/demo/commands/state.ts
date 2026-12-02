@@ -23,6 +23,7 @@ export const GLOBAL = "__global__";
 export interface Project {
   name: string;
   label?: string;
+  about?: string;
   root: string;
   remote: boolean;
   // The ~/.ssh/config host an SSH project was added from.
@@ -88,7 +89,7 @@ export const cloneGit = (git: SeedGit): SeedGit => ({
 });
 
 function fromSeed(p: SeedProject): Project {
-  return { ...build(p.name, p.root, asFolder(p)), label: p.label, session: p.session };
+  return { ...build(p.name, p.root, asFolder(p)), label: p.label, about: p.about, session: p.session };
 }
 
 function build(name: string, root: string, folder: SeedFolder | undefined, remote = false): Project {

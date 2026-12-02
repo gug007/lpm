@@ -54,6 +54,8 @@ data class ProjectsUiState(
     val repairFooter: RepairFooter? = null,
     val folders: List<ProjectFolder> = emptyList(),
     val duplicateDefaults: DuplicateOptions = DuplicateOptions(),
+    /** The Mac keeps a project's About: Duplicate asks for one and the menu edits it. */
+    val canEditAbout: Boolean = false,
     val duplicateProgress: DuplicateProgress? = null,
     val automationsUnread: Int = 0,
     /** The Mac's open to-dos, for the More menu's To-dos row; null on a Mac without them. */

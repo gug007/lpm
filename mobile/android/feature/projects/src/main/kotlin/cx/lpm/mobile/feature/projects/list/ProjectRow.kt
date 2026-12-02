@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
@@ -40,6 +41,7 @@ import cx.lpm.mobile.core.model.crashedServices
 import cx.lpm.mobile.core.model.isUp
 import cx.lpm.mobile.core.navigation.LocalOpenProject
 import cx.lpm.mobile.feature.projects.R
+import cx.lpm.mobile.feature.projects.about.ProjectLinkIcons
 import cx.lpm.mobile.feature.projects.detail.crashSummaryText
 
 /**
@@ -61,7 +63,8 @@ fun ProjectRow(
     onCancelAction: (String) -> Unit = {},
     onRetryAction: (String) -> Unit = {},
     onLongPress: (() -> Unit)? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    onOpenLinks: (() -> Unit)? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -94,15 +97,22 @@ fun ProjectRow(
         }
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = project.label,
-                style = LpmTheme.typography.body,
-                color = when {
-                    picked -> Color.White
-                    project.configError == null && enabled -> LpmTheme.colors.label
-                    else -> LpmTheme.colors.secondaryLabel
-                }
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = project.label,
+                    style = LpmTheme.typography.body,
+                    color = when {
+                        picked -> Color.White
+                        project.configError == null && enabled -> LpmTheme.colors.label
+                        else -> LpmTheme.colors.secondaryLabel
+                    },
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                ProjectLinkIcons(project.about, onOpenLinks)
+            }
             project.workStatus?.let { WorkStatusLine(it) }
             queued.forEach { action ->
                 QueuedActionLine(

@@ -5,6 +5,9 @@ import kotlinx.serialization.json.JsonObject
 data class Project(
     val name: String,
     val label: String,
+    // A few lines on what the project is for, with the links to its ticket or
+    // thread; empty when none is set.
+    val about: String = "",
     val running: Boolean,
     val isRemote: Boolean,
     // The project this is a duplicate of; empty for originals. Drives whether the
@@ -60,6 +63,9 @@ data class Project(
      */
     fun withWorkStatus(status: WorkStatus?): Project = copy(workStatus = status)
 
+    /** A copy wearing the About the phone just saved, until the projects push. */
+    fun withAbout(text: String): Project = copy(about = text)
+
     fun withAutoPull(value: Boolean?): Project = copy(autoPull = value)
 
     fun withClaude(own: ClaudeOwnChoice): Project = copy(claude = own)
@@ -68,6 +74,7 @@ data class Project(
         fun parse(o: JsonObject): Project = Project(
             name = o.string("name").orEmpty(),
             label = o.label(fallback = "name"),
+            about = o.string("about").orEmpty().trimmingWhitespace(),
             running = o.bool("running") ?: false,
             isRemote = o.bool("isRemote") ?: false,
             parentName = o.string("parentName").orEmpty(),

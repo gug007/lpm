@@ -20,7 +20,9 @@ import cx.lpm.mobile.core.model.MentionPlace
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.ServiceInfo
 import cx.lpm.mobile.core.model.SlashCommand
+import cx.lpm.mobile.core.model.agentRowsByTerminal
 import cx.lpm.mobile.core.model.parseCommandRun
+import cx.lpm.mobile.core.model.projectAgentRows
 import cx.lpm.mobile.feature.terminal.R
 import cx.lpm.mobile.feature.terminal.history.HistoryStore
 import dagger.assisted.Assisted
@@ -163,7 +165,12 @@ class ComposerViewModel @AssistedInject constructor(
                     ) {
                         MentionAgent.list(
                             terms?.terminals?.get(target.project).orEmpty(),
-                            target.termId
+                            target.termId,
+                            projectsState?.project(target.project)?.let { p ->
+                                agentRowsByTerminal(
+                                    projectAgentRows(p, System.currentTimeMillis(), emptyMap())
+                                )
+                            }.orEmpty()
                         )
                     } else {
                         emptyList()
@@ -174,7 +181,16 @@ class ComposerViewModel @AssistedInject constructor(
             terminalCli = cli,
             composerActions = actions,
             variantCounts = counts,
-            lastPrompt = terms.lastPrompt(target.project, target.label, composer.lastSent)
+            lastPrompt = terms.lastPrompt(target.project, target.label, composer.lastSent),
+            videoSubjects = if (composer.sendState == SendState.Empty) {
+                videoSubjectsOf(
+                    terms?.mentions?.get(target.project).orEmpty(),
+                    branches,
+                    projectsState?.services?.get(target.project).orEmpty()
+                )
+            } else {
+                VideoSubjects()
+            }
         )
     }.combine(warning) { state, sendWarning -> state.copy(sendWarning = sendWarning) }
         .combine(historyPicks.restore) { state, restore -> state.copy(restore = restore) }
@@ -274,7 +290,7 @@ class ComposerViewModel @AssistedInject constructor(
     private fun sendComposed(onSend: ((String) -> Unit)?): Boolean {
         pushInput(input.text.toString())
         return when (val state = store?.current?.sendState ?: SendState.Empty) {
-            SendState.Empty -> false
+            SendState.Empty -> uiState.value.videoIdle && sendVideo(VideoSubject.Default, onSend)
 
             SendState.Pending -> {
                 warning.value = R.string.composer_still_uploading
@@ -289,6 +305,10 @@ class ComposerViewModel @AssistedInject constructor(
             }
         }
     }
+
+    /** Ask this terminal's agent for a video about [subject], with nothing typed. */
+    fun sendVideo(subject: VideoSubject, onSend: ((String) -> Unit)? = null): Boolean =
+        deliver(answers.outgoing(subject.prompt), onSend)
 
     private fun lpmCommandsHere(): Boolean =
         lpmCommands.runHere(target.terminalTools, terminalCli())

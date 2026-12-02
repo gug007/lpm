@@ -1,0 +1,44 @@
+appId: cx.lpm.mobile
+name: 205-project-about
+tags: [demo, projects]
+---
+- runFlow: subflows/enter-demo.yaml
+# mobile-app's About holds a Jira ticket and a Slack thread: their icons sit after its name.
+- extendedWaitUntil:
+    visible: "2 links"
+    timeout: 5000
+- takeScreenshot: 1-row-icons
+- tapOn: "2 links"
+- extendedWaitUntil:
+    visible: "Links"
+    timeout: 5000
+- assertVisible: "MOB-142"
+- assertVisible: "Slack thread"
+- assertVisible: ".*Checkout button contrast in the dark theme.*"
+- takeScreenshot: 2-about-sheet
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible: "2 links:"
+    timeout: 5000
+- takeScreenshot: 3-editing
+- tapOn: "Cancel"
+# Any project's menu edits its About.
+- longPressOn: "blog"
+- extendedWaitUntil:
+    visible: "About…"
+    timeout: 5000
+- tapOn: "About…"
+- extendedWaitUntil:
+    visible: "What it.s for, with links to the ticket or thread"
+    timeout: 5000
+- tapOn: "What it.s for, with links to the ticket or thread"
+- inputText: "Post layout https://github.com/acme/blog/pull/9"
+- extendedWaitUntil:
+    visible: "1 link:"
+    timeout: 5000
+- takeScreenshot: 4-typed
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "1 link"
+    timeout: 5000
+- takeScreenshot: 5-saved

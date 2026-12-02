@@ -51,6 +51,7 @@ import cx.lpm.mobile.core.navigation.ProjectConfigKey
 import cx.lpm.mobile.core.navigation.ProjectFilesKey
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R as ProjectsR
+import cx.lpm.mobile.feature.projects.about.ProvideLinkIcons
 import cx.lpm.mobile.feature.projects.ci.CiMenuItem
 import cx.lpm.mobile.feature.projects.ci.FollowChecks
 import cx.lpm.mobile.feature.projects.ci.GitChecksSheetHost
@@ -144,6 +145,11 @@ fun ProjectMenuToolbar(
             }
         },
         rename = { dialog = terminal?.let(MenuDialog::RenameTab) ?: MenuDialog.Rename },
+        about = if (state.canEditAbout) {
+            { dialog = MenuDialog.About }
+        } else {
+            null
+        },
         configure = { onNavigate(ProjectConfigKey(project, session)) },
         terminalSettings = { dialog = MenuDialog.TerminalSettings },
         git = GitMenuActions(
@@ -183,20 +189,23 @@ fun ProjectMenuToolbar(
             onUndo = viewModel::restoreDiscarded
         )
     }
-    ProjectMenuDialogs(
-        dialog = dialog,
-        state = state,
-        project = live,
-        onRename = viewModel::rename,
-        onRenameTab = { term, name -> viewModel.renameTab(term.id, name) },
-        onDiscard = {
-            confirmRisky.confirm("Discard every change in $project") { viewModel.discardAll() }
-        },
-        onStatus = viewModel::setWorkStatus,
-        onDismissOpError = viewModel::dismissOpError,
-        terminalSettings = slots.terminalSettingsSheet,
-        onDismiss = { dialog = null }
-    )
+    ProvideLinkIcons(viewModel.linkIcons, viewModel::requestLinkIcon) {
+        ProjectMenuDialogs(
+            dialog = dialog,
+            state = state,
+            project = live,
+            onRename = viewModel::rename,
+            onSaveAbout = viewModel::setAbout,
+            onRenameTab = { term, name -> viewModel.renameTab(term.id, name) },
+            onDiscard = {
+                confirmRisky.confirm("Discard every change in $project") { viewModel.discardAll() }
+            },
+            onStatus = viewModel::setWorkStatus,
+            onDismissOpError = viewModel::dismissOpError,
+            terminalSettings = slots.terminalSettingsSheet,
+            onDismiss = { dialog = null }
+        )
+    }
     if (resumeOpen) {
         ResumeSessionSheet(
             project = project,

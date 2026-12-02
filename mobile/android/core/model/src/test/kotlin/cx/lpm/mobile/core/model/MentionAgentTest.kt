@@ -37,4 +37,37 @@ class MentionAgentTest {
         assertEquals(listOf("builder"), agents.map { it.name })
         assertEquals("Codex", agents.single().agent)
     }
+
+    @Test
+    fun carriesEachTabsAgentState() {
+        fun row(terminal: String, state: AgentState, pause: AgentPause? = null) = ProjectAgentRow(
+            id = "claude_code_$terminal",
+            state = state,
+            title = terminal,
+            provider = "Claude Code",
+            terminalId = terminal,
+            since = null,
+            until = null,
+            pause = pause
+        )
+        val agents = MentionAgent.list(
+            listOf(
+                tab("t2", "builder", "claude"),
+                tab("t3", "tester", "claude"),
+                tab("t4", "reviewer", "codex")
+            ),
+            own = "t1",
+            rows = mapOf(
+                "t2" to row("t2", AgentState.NeedsYou),
+                "t3" to
+                    row(
+                        "t3",
+                        AgentState.Working,
+                        AgentPause(since = 1L, shells = listOf("npm run dev"))
+                    )
+            )
+        )
+        assertEquals(listOf(AgentState.NeedsYou, AgentState.Working, null), agents.map { it.state })
+        assertEquals(listOf(false, true, false), agents.map { it.paused })
+    }
 }

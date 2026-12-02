@@ -168,6 +168,9 @@ const CHANGES: ChangeSpec[] = [
 export const MOBILE_APP: SeedProject = defineProject({
   name: "mobile-app",
   root: "~/Projects/mobile-app",
+  about:
+    "Checkout button contrast in the dark theme.\nTicket: https://acme.atlassian.net/browse/MOB-142\n" +
+    "New colors: https://acme.slack.com/archives/C05DSGN/p1733140012",
   services: SERVICES,
   actions: ACTIONS,
   profiles: [

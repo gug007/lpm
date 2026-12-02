@@ -182,6 +182,23 @@ pub fn edit_project_yaml(
     Ok(true)
 }
 
+/// Sets a text key on a project's YAML, or removes it when `wanted` is blank.
+/// False when nothing changed.
+pub(crate) fn set_text_key(doc: &mut serde_norway::Value, key: &str, wanted: &str) -> bool {
+    let Some(map) = doc.as_mapping_mut() else {
+        return false;
+    };
+    if map.get(key).and_then(|v| v.as_str()).unwrap_or("") == wanted {
+        return false;
+    }
+    if wanted.is_empty() {
+        map.shift_remove(key);
+    } else {
+        map.insert(key.into(), wanted.into());
+    }
+    true
+}
+
 /// config.PeekParent: a project's `parent_name`, or None when absent/empty/unreadable.
 pub fn peek_parent(name: &str) -> Option<String> {
     let y = parse_project_yaml(name).ok()?;
@@ -1287,6 +1304,10 @@ struct ProjectYaml {
     root: String,
     #[serde(default)]
     label: String,
+    /// Untyped like `claudeAccounts`: a hand-edited value that isn't text
+    /// drops only the About, never the project.
+    #[serde(default)]
+    about: Option<serde_norway::Value>,
     #[serde(default)]
     parent_name: String,
     #[serde(default)]
@@ -1314,6 +1335,14 @@ struct ProjectYaml {
     /// here would fail the whole parse and drop the project from the sidebar.
     #[serde(default)]
     work_status: Option<serde_norway::Value>,
+}
+
+fn project_about(value: Option<&serde_norway::Value>) -> Option<String> {
+    value
+        .and_then(serde_norway::Value::as_str)
+        .map(str::trim)
+        .filter(|a| !a.is_empty())
+        .map(str::to_string)
 }
 
 fn own_worktree_branch(value: Option<&serde_norway::Value>) -> Option<String> {
@@ -2749,6 +2778,9 @@ fn to_project_info(
     }
     if let Some(ws) = work_status_json(yaml.work_status.take()) {
         info["workStatus"] = ws;
+    }
+    if let Some(about) = project_about(yaml.about.as_ref()) {
+        info["about"] = json!(about);
     }
     if let Some(account) = yaml.claude_account.take() {
         info["claudeAccount"] = json!(account);

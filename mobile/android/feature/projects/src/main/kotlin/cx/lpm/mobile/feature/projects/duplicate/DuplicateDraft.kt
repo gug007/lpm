@@ -46,15 +46,22 @@ val Project.runnableActions: List<Action>
 fun Project.duplicateRunModes(): List<RunMode> =
     if (runnableActions.isEmpty()) listOf(RunMode.None, RunMode.Command) else RunMode.entries
 
-/** A new count, with one label field per copy (kept where they already were). */
-fun DuplicateOptions.withCount(count: Int): DuplicateOptions {
-    val labels = if (labels.size < count) {
-        labels + List(count - labels.size) { "" }
-    } else {
-        labels.take(count)
-    }
-    return copy(count = count, labels = labels)
-}
+/** A new count, with one label and About field per copy (kept where they already were). */
+fun DuplicateOptions.withCount(count: Int): DuplicateOptions =
+    copy(count = count, labels = labels.sized(count), abouts = abouts.sized(count))
+
+private fun List<String>.sized(count: Int): List<String> =
+    if (size < count) this + List(count - size) { "" } else take(count)
+
+/** The options with copy [i]'s label or About replaced. */
+fun DuplicateOptions.withLabel(i: Int, text: String): DuplicateOptions =
+    copy(labels = labels.replacing(i, text))
+
+fun DuplicateOptions.withAbout(i: Int, text: String): DuplicateOptions =
+    copy(abouts = abouts.replacing(i, text))
+
+private fun List<String>.replacing(i: Int, text: String): List<String> =
+    sized(maxOf(size, i + 1)).toMutableList().also { it[i] = text }
 
 /** Picking Action with none chosen yet picks the first runnable one. */
 fun DuplicateOptions.withRunMode(mode: RunMode, project: Project): DuplicateOptions {

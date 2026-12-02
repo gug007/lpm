@@ -84,6 +84,8 @@ export function ComposerToolbar({
   const dictationPhase = useDictationHost(boxRef);
   const dictating = dictationPhase !== null;
   const recording = dictating && dictationPhase !== "error";
+  // Nothing Send can do: an empty field, unless video is on and asks for a recap.
+  const sendIdle = send.disabled && !send.subjects;
   const layout = useComposerToolbar({
     mic: DICTATION_AVAILABLE,
     actions: actions !== null,
@@ -104,7 +106,7 @@ export function ComposerToolbar({
             into={editorRef}
             variant={variant}
             onPick={host?.close}
-            prominent={variant === "button" && (send.disabled || recording)}
+            prominent={variant === "button" && (sendIdle || recording)}
           />
         );
       case "actions":
@@ -248,7 +250,7 @@ export function ComposerToolbar({
       <div className="flex shrink-0 items-center gap-1.5">
         {layout.toolbar.includes("model") && slot("model")}
         {micBesideSend ? slot("mic") : recording && <ComposerMicButton into={editorRef} prominent />}
-        {!(micBesideSend && send.disabled) && !recording && <SendSplitButton {...send} />}
+        {!(micBesideSend && sendIdle) && !recording && <SendSplitButton {...send} />}
       </div>
       <TerminalHistoryPanel
         {...history}

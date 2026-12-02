@@ -74,6 +74,13 @@ internal val projectParsers = parsers {
             error = o.failure("Couldn't rename the project.")
         )
     }
+    put("setProjectAbout") { o ->
+        Inbound.SetProjectAbout(
+            project = o.str("project"),
+            error = o.failure("Couldn't save the About.")
+        )
+    }
+    put("linkIcon") { o -> Inbound.LinkIcon(url = o.str("url"), icon = o.string("icon")) }
     put("setWorkStatus") { o ->
         Inbound.SetWorkStatus(
             project = o.str("project"),

@@ -79,7 +79,12 @@ fun ProjectListItem(
                 queued = entry.queued,
                 onCancelAction = actions.cancelQueued,
                 onRetryAction = actions.retryQueued,
-                onLongPress = if (project.hasRowMenu(entry.pinned)) ({ menuOpen = true }) else null
+                onLongPress = if (project.hasRowMenu(entry.pinned, actions.editAbout != null)) {
+                    { menuOpen = true }
+                } else {
+                    null
+                },
+                onOpenLinks = { actions.openLinks(project) }
             )
             ProjectRowMenu(
                 expanded = menuOpen,

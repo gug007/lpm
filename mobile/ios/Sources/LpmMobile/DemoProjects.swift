@@ -164,6 +164,18 @@ extension DemoServer {
             self.push(["t": "renameProject", "project": project, "ok": true])
             self.pushAfter(0.1) { ["t": "projects-changed"] }
         }
+        register("setProjectAbout") { [weak self] o in
+            guard let self, let project = o["project"] as? String else { return }
+            if let idx = self.world.projectIndex(project) {
+                self.world.projects[idx].about = (o["about"] as? String ?? "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            self.push(["t": "setProjectAbout", "project": project, "ok": true])
+            self.pushAfter(0.1) { ["t": "projects-changed"] }
+        }
+        register("linkIcon") { [weak self] o in
+            self?.push(["t": "linkIcon", "url": o["url"] as? String ?? "", "icon": NSNull()])
+        }
         register("setWorkStatus") { [weak self] o in
             guard let self, let project = o["project"] as? String else { return }
             let idx = self.world.projectIndex(project)
@@ -212,6 +224,7 @@ extension DemoServer {
             }
             let count = min(50, max(1, o["count"] as? Int ?? 1))
             let labels = o["labels"] as? [String] ?? []
+            let abouts = o["abouts"] as? [String] ?? []
             let groupName = (o["groupName"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             let excludeUncommitted = o["excludeUncommitted"] as? Bool ?? false
             let pullLatest = o["pullLatest"] as? Bool ?? true
@@ -236,18 +249,20 @@ extension DemoServer {
             // Names are planned up front (so blank labels uniquify against each
             // other), but each copy lands at its progress tick so the list streams.
             var reserved = Set<String>()
-            var plans: [(name: String, label: String)] = []
+            var plans: [(name: String, label: String, about: String)] = []
             for i in 0..<count {
                 let label = (labels.indices.contains(i) ? labels[i] : "")
                     .trimmingCharacters(in: .whitespacesAndNewlines)
+                let about = (abouts.indices.contains(i) ? abouts[i] : "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
                 let copyName = self.duplicateName(of: name, label: label, reserved: reserved)
                 reserved.insert(copyName)
-                plans.append((copyName, label))
+                plans.append((copyName, label, about))
             }
             for (i, plan) in plans.enumerated() {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.7 * Double(i + 1)) { [weak self] in
                     guard let self else { return }
-                    self.createDuplicate(of: name, named: plan.name, label: plan.label,
+                    self.createDuplicate(of: name, named: plan.name, label: plan.label, about: plan.about,
                                          excludeUncommitted: excludeUncommitted,
                                          pullLatest: pullLatest, groupName: groupName,
                                          runCmd: runCmd)
@@ -268,13 +283,14 @@ extension DemoServer {
         uniqueProjectName(label.isEmpty ? source : label, reserved: reserved)
     }
 
-    func createDuplicate(of source: String, named copyName: String, label: String,
+    func createDuplicate(of source: String, named copyName: String, label: String, about: String = "",
                                  excludeUncommitted: Bool, pullLatest: Bool,
                                  groupName: String?, runCmd: String) {
         guard world.project(named: source) != nil else { return }
         demoAddProject(name: copyName, copyOf: source)
-        if !label.isEmpty, let idx = world.projectIndex(copyName) {
-            world.projects[idx].label = label
+        if let idx = world.projectIndex(copyName) {
+            if !label.isEmpty { world.projects[idx].label = label }
+            world.projects[idx].about = about
         }
         if excludeUncommitted { world.git[copyName]?.files = [] }
         if pullLatest { world.git[copyName]?.behind = 0 }
@@ -642,6 +658,7 @@ extension DemoServer {
         if let copyOf, var p = world.project(named: copyOf) {
             p.name = name
             p.label = name
+            p.about = ""
             p.parentName = copyOf
             p.running = false
             p.activeProfile = ""

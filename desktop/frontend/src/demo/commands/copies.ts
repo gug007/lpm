@@ -15,6 +15,7 @@ function copyOf(src: Project, name: string, root: string): Project {
     name,
     root,
     label: undefined,
+    about: undefined,
     parentName: src.parentName ?? src.name,
     running: new Set(),
     activeProfile: "",
@@ -26,22 +27,28 @@ function copyOf(src: Project, name: string, root: string): Project {
 
 // A full copy of the folder: same branch, uncommitted edits and all, unless the
 // dialog left them out.
-function duplicate({ name: source, label, excludeUncommitted }: Record<string, unknown>): string {
+function aboutOf(about: unknown): string | undefined {
+  return typeof about === "string" && about.trim() ? about.trim() : undefined;
+}
+
+function duplicate({ name: source, label, about, excludeUncommitted }: Record<string, unknown>): string {
   const src = project(String(source));
   if (!src) throw new Error(`project "${source}" not found`);
   const name = copyName(label, `${src.parentName ?? src.name}-2`);
   const copy = copyOf(src, name, joinPath(dirname(src.root), name));
+  copy.about = aboutOf(about);
   if (excludeUncommitted) atHead(copy);
   addProject(copy);
   return name;
 }
 
 // A Git worktree: the last commit, checked out on a branch of its own.
-function worktree({ name: source, label, issue }: Record<string, unknown>): string {
+function worktree({ name: source, label, about, issue }: Record<string, unknown>): string {
   const src = project(String(source));
   if (!src) throw new Error(`project "${source}" not found`);
   const name = copyName(label, `${src.parentName ?? src.name}-wt`);
   const copy = copyOf(src, name, joinPath(dirname(src.root), `.worktrees/${name}`));
+  copy.about = aboutOf(about);
   copy.worktree = true;
   atHead(copy);
   const from = issue as IssueStart | undefined;

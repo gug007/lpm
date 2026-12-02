@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.data.git.GitAutoStore
 import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitHistoryStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.mac.AgentTabSnapshots
 import cx.lpm.mobile.core.data.mac.CredentialStore
 import cx.lpm.mobile.core.data.mac.LastAnswers
@@ -131,7 +132,8 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::WaitingHeadsUp),
             SessionStore.Factory(::TalkStore),
             SessionStore.Factory(::RunAfterStore),
-            SessionStore.Factory(::TodosStore)
+            SessionStore.Factory(::TodosStore),
+            SessionStore.Factory(::LinkIconStore)
         )
     )
     val session = MacSession(env, visitHost = null)

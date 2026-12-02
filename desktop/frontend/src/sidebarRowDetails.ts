@@ -1,3 +1,4 @@
+import type { AboutLink } from "./aboutLinks";
 import { checksLabel, checksSummary, summarizeChecks, type ChecksSummary } from "./prChecks";
 import { prWords } from "./gitForge";
 import { originMark } from "./originStatus";
@@ -18,6 +19,7 @@ export interface RowDetailInfo {
 export const ROW_DETAIL_INFO: Record<RowDetail, RowDetailInfo> = {
   status: { label: "Status note", hint: "The note under a status you set, a crash, or folded copies" },
   alert: { label: "Agent alert", hint: "An agent that needs you or hit a problem" },
+  links: { label: "Links from About", hint: "The icons of the links in the project's About, all listed on hover" },
   pr: { label: "Pull request", hint: "The branch's pull request, colored by its state" },
   checks: { label: "Checks", hint: "Whether the branch's checks pass, fail or still run" },
   origin: { label: "Origin", hint: "Commits to pull from origin, with the button that pulls them" },
@@ -32,7 +34,7 @@ export const ROW_DETAIL_INFO: Record<RowDetail, RowDetailInfo> = {
 };
 
 export const ROW_DETAIL_GROUPS: { label: string; details: RowDetail[] }[] = [
-  { label: "Work", details: ["status", "alert", "todos"] },
+  { label: "Work", details: ["status", "alert", "todos", "links"] },
   { label: "Review", details: ["pr", "checks"] },
   { label: "Git", details: ["branch", "changes", "files", "origin", "ahead", "commit"] },
   { label: "Running", details: ["ports", "version"] },
@@ -56,6 +58,8 @@ export interface RowData {
   ports?: number[];
   // The project's open to-dos, in the order the To-dos page lists them.
   todos?: Todo[];
+  // The links in the project's About.
+  links?: AboutLink[];
 }
 
 // What a row already knows without any lookup of its own.
@@ -135,6 +139,8 @@ export function detailShows(
       return (data.ports?.length ?? 0) > 0;
     case "todos":
       return (data.todos?.length ?? 0) > 0;
+    case "links":
+      return (data.links?.length ?? 0) > 0;
     case "pr":
       return rowPr(data) !== null;
     case "checks": {
@@ -178,6 +184,8 @@ export function detailText(
       return portsText(data.ports ?? []);
     case "todos":
       return plural(data.todos?.length ?? 0, "to-do");
+    case "links":
+      return (data.links ?? []).map((l) => l.name).join(" · ");
     case "ahead":
       return `↑${unpushed(data.origin)}`;
     case "pr": {

@@ -517,6 +517,12 @@ class LpmClient internal constructor(
         // `todos` push.
         const val TODOS_FEATURE = "todos"
 
+        // `setProjectAbout` and a duplicate's `abouts`.
+        const val PROJECT_ABOUT_FEATURE = "projectAbout"
+
+        // `linkIcon`: a site's icon for the About links on project rows.
+        const val LINK_ICON_FEATURE = "linkIcon"
+
         const val OFFLINE_HINT =
             "Can't reach your Mac. On cellular, make sure Tailscale is connected on both devices."
 

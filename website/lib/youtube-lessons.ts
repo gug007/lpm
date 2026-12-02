@@ -268,6 +268,13 @@ const LESSONS = {
       "Keep the work you want done later in lpm's To-dos, for every project, then hand each one to an AI coding agent like Claude Code or Codex with one click: save a prompt as a to-do, plan what's up next, run it in a new tab or in duplicates side by side, and review what the agent did.",
     uploadDate: "2026-12-02T09:00:00+00:00",
   },
+  "project-about": {
+    id: "Iwvyw-PbeRI",
+    name: "Project About in lpm: Keep Each Copy's Ticket and Links in the Sidebar",
+    description:
+      "Give every project and copy in lpm an About: a short note on what it's for, with its Jira ticket, Slack thread and GitHub pull request one click away as site icons in the sidebar, and the whole note a hover away.",
+    uploadDate: "2026-12-02T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

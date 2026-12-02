@@ -166,6 +166,8 @@ import { isLinux, isMac } from "../platform";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { useSlashCommands } from "../hooks/useSlashCommands";
 import { useComposerAnswer } from "../hooks/useComposerAnswer";
+import { useVideoSubjects } from "../hooks/useVideoSubjects";
+import { DEFAULT_VIDEO_SUBJECT, type VideoSubject } from "../videoSubjects";
 import { VIDEO_SKILL } from "../videoRequest";
 import { missingNote, useLpmCommandRun } from "../hooks/useLpmCommandRun";
 import { useCommandsOpen } from "../store/commandsOpen";
@@ -430,6 +432,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     guest,
     ssh: projectIsRemote,
   });
+  // Video on with nothing typed: Send asks for a video about one of these.
+  const videoIdle = answer.kind === "video" && disabled;
+  const videoSubjects = useVideoSubjects(videoIdle, cwd, projectName);
   // Only Claude Code and Codex can be re-pointed at another model mid-session,
   // so only their terminals get the model switcher in the button row.
   const switchCli = switchableCLI(slashCli);
@@ -1341,7 +1346,11 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const editor = editorRef.current;
     if (!editor || rewriting()) return;
     const value = serializeEditor(editor);
-    if (!value.trim()) return;
+    if (!value.trim()) {
+      const recap = videoIdle && videoSubjects.find((s) => s.id === DEFAULT_VIDEO_SUBJECT);
+      if (recap) await sendVideoSubject(recap);
+      return;
+    }
     // Snapshot the token→local-path map now (before it's cleared) — a plain-object
     // copy, so a concurrent send clearing the live map can't strip paths mid-upload.
     const images = Object.fromEntries(imagePaths.current);
@@ -1354,6 +1363,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const run = slashCli ? lpmRun.match(value) : null;
     if (run) return runLpmCommand(run.name, run.args, images);
     await deliverPrompt(value, images);
+  };
+
+  const sendVideoSubject = async (subject: VideoSubject) => {
+    if (await deliverPrompt(answer.wrap(subject.prompt), {})) answer.turnOff();
   };
 
   // `/name args` for one of the user's lpm skills: the agent runs it as a skill
@@ -2726,6 +2739,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
                 },
             onRunInDuplicates: guest || answer.kind ? undefined : runInDuplicates,
             answer: answer.kind,
+            subjects: videoIdle ? { items: videoSubjects, onPick: (s) => void sendVideoSubject(s) } : undefined,
           }}
           draftsOpen={sendLater.draftsOpen}
           onDraftsClose={sendLater.closeDrafts}
@@ -2806,6 +2820,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           onSelect={insertMention}
           onHoverIndex={setMentionIndex}
           footer={mentionMode === "cmdArg" ? "Type a new name or leave blank to create a new memory" : undefined}
+          projectName={projectName}
         />
       )}
       <ComposerActionsModal open={actionsModalOpen} onClose={() => setActionsModalOpen(false)} />

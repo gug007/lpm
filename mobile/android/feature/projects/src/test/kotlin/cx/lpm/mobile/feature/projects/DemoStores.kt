@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitHistoryStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.machines.MachineImporter
 import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.SessionStore
@@ -42,7 +43,8 @@ val ScreenStores: Set<SessionStore.Factory> = setOf(
     SessionStore.Factory(::ProjectFilesStore),
     SessionStore.Factory(::LpmCommandsStore),
     SessionStore.Factory(::TalkStore),
-    SessionStore.Factory(::TodosStore)
+    SessionStore.Factory(::TodosStore),
+    SessionStore.Factory(::LinkIconStore)
 )
 
 /** A session in Demo Mode with the sample Mac's first answers in. */

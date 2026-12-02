@@ -10,6 +10,8 @@ import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.link.LinkState
 import cx.lpm.mobile.core.data.link.LinkStatusLine
 import cx.lpm.mobile.core.data.link.LinkView
+import cx.lpm.mobile.core.data.linkicons.LinkIconStore
+import cx.lpm.mobile.core.data.linkicons.SiteIcon
 import cx.lpm.mobile.core.data.mac.MacRecord
 import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.machines.MachineImporter
@@ -19,12 +21,14 @@ import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.projects.archiveAgent
 import cx.lpm.mobile.core.data.projects.canArchiveAgents
+import cx.lpm.mobile.core.data.projects.canEditAbout
 import cx.lpm.mobile.core.data.projects.canFinishPausedAgents
 import cx.lpm.mobile.core.data.projects.canPinProjects
 import cx.lpm.mobile.core.data.projects.finishPausedAgent
 import cx.lpm.mobile.core.data.projects.markAgentSeen
 import cx.lpm.mobile.core.data.projects.markAgentUnread
 import cx.lpm.mobile.core.data.projects.setPinned
+import cx.lpm.mobile.core.data.projects.setProjectAbout
 import cx.lpm.mobile.core.data.projects.undoAgentArchive
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MachineVisit
@@ -34,6 +38,7 @@ import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.tips.TipsStore
 import cx.lpm.mobile.core.data.tips.firstOpen
 import cx.lpm.mobile.core.data.todos.TodosStore
+import cx.lpm.mobile.core.model.AboutLink
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AppTip
@@ -73,10 +78,13 @@ class ProjectsViewModel @Inject constructor(
     private val git: GitStore = session.store()
     private val dialogs: AgentDialogStore = session.store()
     private val todos: TodosStore = session.store()
+    private val icons: LinkIconStore = session.store()
     private val expanded = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     private val removing = MutableStateFlow<String?>(null)
 
     val alerts: StateFlow<SessionAlerts.Alerts> = session.alerts.alerts
+
+    val linkIcons: StateFlow<Map<String, SiteIcon>> = icons.icons
 
     private val link: Flow<Pair<LinkState, LinkView>> =
         combine(session.link.state, session.link.views, ::Pair)
@@ -199,6 +207,7 @@ class ProjectsViewModel @Inject constructor(
                 .takeIf { s.needsRepair || link.identityRejected },
             folders = p.groups,
             duplicateDefaults = p.duplicateDefaults,
+            canEditAbout = projects.canEditAbout,
             duplicateProgress = p.duplicateProgress,
             automationsUnread = jobs.unread,
             todosOpen = extras.todosOpen,
@@ -288,6 +297,10 @@ class ProjectsViewModel @Inject constructor(
         projects.duplicateProject(project, options)
 
     fun remove(project: Project) = projects.removeProject(project)
+
+    fun setAbout(project: Project, about: String) = projects.setProjectAbout(project, about)
+
+    fun requestLinkIcon(link: AboutLink) = icons.request(link)
 
     /** Remove was asked for: read the copy's git status for what only it holds. */
     fun checkRemoval(project: Project) {

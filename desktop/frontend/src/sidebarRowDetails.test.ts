@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { linksIn } from "./aboutLinks";
 import type { OriginStatus } from "./originStatus";
 import { detailShows, detailText, type RowData, type RowStats } from "./sidebarRowDetails";
 import { DEFAULT_ROW_LAYOUT } from "./sidebarRowLayout";
@@ -83,6 +84,16 @@ describe("detailShows", () => {
   it("leaves the row's own details to the row", () => {
     expect(detailShows("alert", {}, { ...none, alert: true }, layout)).toBe(true);
     expect(detailShows("status", {}, none, layout)).toBe(false);
+  });
+});
+
+describe("links", () => {
+  it("shows a project's About links and names them in the tray", () => {
+    const builtIns = { alert: false, status: false, origin: false };
+    const links = linksIn("Ticket https://acme.atlassian.net/browse/AND-1 and https://acme.slack.com/archives/C1/p2");
+    expect(detailShows("links", {}, builtIns, DEFAULT_ROW_LAYOUT)).toBe(false);
+    expect(detailShows("links", { links }, builtIns, DEFAULT_ROW_LAYOUT)).toBe(true);
+    expect(detailText("links", { links }, builtIns, DEFAULT_ROW_LAYOUT)).toBe("AND-1 · Slack thread");
   });
 });
 

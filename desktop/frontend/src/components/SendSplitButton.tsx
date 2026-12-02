@@ -12,6 +12,8 @@ import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ChevronUpIcon, CopyIcon, ForwardIcon, SendIcon, SquarePenIcon } from "./icons";
 import { Tooltip } from "./ui/Tooltip";
 import { enterHint } from "../shortcutHints";
+import { VIDEO_SUBJECT_SEND_LABEL, type VideoSubject } from "../videoSubjects";
+import { VideoSubjectMenuItems } from "./VideoSubjectMenuItems";
 
 export interface SendSplitButtonProps {
   // Nothing to send (empty/whitespace) — disables both the send and draft paths.
@@ -36,6 +38,9 @@ export interface SendSplitButtonProps {
   // The prompt asks for a video or an image instead of a text answer:
   // the button says which and wears the accent for answers that aren't text.
   answer?: AnswerKind | null;
+  // Video is on and the field is empty: Send asks for a recap instead of
+  // waiting for a prompt, and its menu lists what else a video can be about.
+  subjects?: { items: VideoSubject[]; onPick: (s: VideoSubject) => void };
 }
 
 const MENU_WIDTH = 300;
@@ -51,12 +56,12 @@ const MAX_DUPES = 10;
 // or run it across several parallel duplicates instead. The
 // menu is anchored above the button (the composer sits at the bottom of the
 // pane) and portaled so the composer's rounded, clipping ancestors can't cut it off.
-export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null }: SendSplitButtonProps) {
+export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, subjects }: SendSplitButtonProps) {
   const [open, setOpen] = useState(false);
   // How many copies "Run in duplicates" spins up; adjusted inline in the menu
   // and carried over as the seeded Copies count when the dialog opens.
   const [dupes, setDupes] = useState(MIN_DUPES);
-  const inert = disabled || busy;
+  const inert = (disabled && !subjects) || busy;
   // Shared anchored-panel infra owns the upward positioning, viewport clamp, and
   // outside-click dismiss — the sibling SplitButton uses it the same way.
   const { triggerRef, panelRef, style } = useAnchoredPanel<HTMLDivElement, HTMLDivElement>({
@@ -87,7 +92,7 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, saveTodo,
   }, [inert, open]);
 
   const divider = inert ? "bg-[var(--composer-border)]" : "bg-[var(--bg-primary)]/20";
-  const sendLabel = answer ? answerSendLabel(answer) : "Send";
+  const sendLabel = subjects ? VIDEO_SUBJECT_SEND_LABEL : answer ? answerSendLabel(answer) : "Send";
 
   return (
     <div
@@ -139,106 +144,118 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, saveTodo,
         style &&
         createPortal(
           <div ref={panelRef} role="menu" style={style} className={`z-[80] ${MENU_PANEL_CLASS}`}>
-            {sendWhenDone && (
-              <ContextMenuItem
-                label="Send when done"
-                description={sendWhenDone.hint}
-                icon={<ListEnd size={13} strokeWidth={1.5} />}
-                shortcut={enterHint({ alt: true, shift: true })}
-                onClick={() => {
+            {subjects ? (
+              <VideoSubjectMenuItems
+                items={subjects.items}
+                onPick={(s) => {
                   setOpen(false);
-                  sendWhenDone.run();
+                  subjects.onPick(s);
                 }}
               />
-            )}
-            {onSendLater && (
-              <ContextMenuItem
-                label="Send later"
-                description="Pick a moment on a timeline, today or later"
-                icon={<AlarmClock size={13} strokeWidth={1.5} />}
-                shortcut={enterHint({ alt: true })}
-                onClick={() => {
-                  setOpen(false);
-                  onSendLater();
-                }}
-              />
-            )}
-            <ContextMenuItem
-              label="Save as draft"
-              description="Keep this prompt without sending it"
-              icon={<SquarePenIcon size={13} />}
-              shortcut={enterHint({ meta: true })}
-              onClick={() => {
-                setOpen(false);
-                onSaveDraft();
-              }}
-            />
-            {saveTodo && (
-              <ContextMenuItem
-                label="Save as to-do"
-                description={saveTodo.hint}
-                icon={<ListChecks size={13} strokeWidth={1.5} />}
-                onClick={() => {
-                  setOpen(false);
-                  saveTodo.run();
-                }}
-              />
-            )}
-            {onSendElsewhere && (
-              <ContextMenuItem
-                label="Send to another tab"
-                description="Pick a tab in this or another open project"
-                icon={<ForwardIcon size={13} />}
-                onClick={() => {
-                  setOpen(false);
-                  onSendElsewhere();
-                }}
-              />
-            )}
-            {onRunInDuplicates && (
-              <div className="flex w-full items-start gap-2 px-3 py-1.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">
-                <button
-                  type="button"
+            ) : (
+              <>
+                {sendWhenDone && (
+                  <ContextMenuItem
+                    label="Send when done"
+                    description={sendWhenDone.hint}
+                    icon={<ListEnd size={13} strokeWidth={1.5} />}
+                    shortcut={enterHint({ alt: true, shift: true })}
+                    onClick={() => {
+                      setOpen(false);
+                      sendWhenDone.run();
+                    }}
+                  />
+                )}
+                {onSendLater && (
+                  <ContextMenuItem
+                    label="Send later"
+                    description="Pick a moment on a timeline, today or later"
+                    icon={<AlarmClock size={13} strokeWidth={1.5} />}
+                    shortcut={enterHint({ alt: true })}
+                    onClick={() => {
+                      setOpen(false);
+                      onSendLater();
+                    }}
+                  />
+                )}
+                <ContextMenuItem
+                  label="Save as draft"
+                  description="Keep this prompt without sending it"
+                  icon={<SquarePenIcon size={13} />}
+                  shortcut={enterHint({ meta: true })}
                   onClick={() => {
                     setOpen(false);
-                    onRunInDuplicates(dupes);
+                    onSaveDraft();
                   }}
-                  className="flex min-w-0 flex-1 items-start gap-2 text-left"
-                >
-                  <span className="flex shrink-0 items-center pt-0.5">
-                    <CopyIcon size={13} />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate">Run in duplicates</span>
-                    <span className="text-[10px] leading-snug text-[var(--text-muted)]">
-                      Run in {dupes} copies at once, keep the best
-                    </span>
-                  </span>
-                </button>
-                <div className="flex shrink-0 items-center gap-1.5 pt-px text-[var(--text-muted)]">
-                  <button
-                    type="button"
-                    aria-label="Fewer duplicates"
-                    disabled={dupes <= MIN_DUPES}
-                    onClick={() => setDupes((n) => Math.max(MIN_DUPES, n - 1))}
-                    className="flex h-4 w-4 items-center justify-center text-[14px] leading-none transition-colors hover:text-[var(--text-primary)] disabled:opacity-30"
-                  >
-                    −
-                  </button>
-                  <span className="min-w-[0.75rem] text-center text-[11px] tabular-nums text-[var(--text-secondary)]">
-                    {dupes}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="More duplicates"
-                    disabled={dupes >= MAX_DUPES}
-                    onClick={() => setDupes((n) => Math.min(MAX_DUPES, n + 1))}
-                    className="flex h-4 w-4 items-center justify-center text-[14px] leading-none transition-colors hover:text-[var(--text-primary)] disabled:opacity-30"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
+                />
+                {saveTodo && (
+                  <ContextMenuItem
+                    label="Save as to-do"
+                    description={saveTodo.hint}
+                    icon={<ListChecks size={13} strokeWidth={1.5} />}
+                    onClick={() => {
+                      setOpen(false);
+                      saveTodo.run();
+                    }}
+                  />
+                )}
+                {onSendElsewhere && (
+                  <ContextMenuItem
+                    label="Send to another tab"
+                    description="Pick a tab in this or another open project"
+                    icon={<ForwardIcon size={13} />}
+                    onClick={() => {
+                      setOpen(false);
+                      onSendElsewhere();
+                    }}
+                  />
+                )}
+                {onRunInDuplicates && (
+                  <div className="flex w-full items-start gap-2 px-3 py-1.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        onRunInDuplicates(dupes);
+                      }}
+                      className="flex min-w-0 flex-1 items-start gap-2 text-left"
+                    >
+                      <span className="flex shrink-0 items-center pt-0.5">
+                        <CopyIcon size={13} />
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate">Run in duplicates</span>
+                        <span className="text-[10px] leading-snug text-[var(--text-muted)]">
+                          Run in {dupes} copies at once, keep the best
+                        </span>
+                      </span>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5 pt-px text-[var(--text-muted)]">
+                      <button
+                        type="button"
+                        aria-label="Fewer duplicates"
+                        disabled={dupes <= MIN_DUPES}
+                        onClick={() => setDupes((n) => Math.max(MIN_DUPES, n - 1))}
+                        className="flex h-4 w-4 items-center justify-center text-[14px] leading-none transition-colors hover:text-[var(--text-primary)] disabled:opacity-30"
+                      >
+                        −
+                      </button>
+                      <span className="min-w-[0.75rem] text-center text-[11px] tabular-nums text-[var(--text-secondary)]">
+                        {dupes}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="More duplicates"
+                        disabled={dupes >= MAX_DUPES}
+                        onClick={() => setDupes((n) => Math.min(MAX_DUPES, n + 1))}
+                        className="flex h-4 w-4 items-center justify-center text-[14px] leading-none transition-colors hover:text-[var(--text-primary)] disabled:opacity-30"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>,
           document.body,

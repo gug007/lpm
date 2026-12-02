@@ -295,21 +295,7 @@ pub fn set_project_label(app: AppHandle, name: String, label: String) -> Result<
     }
     // Write to the project's own file: list_projects reads each label per-file,
     // so routing a duplicate's label to its parent would rename the parent.
-    let wrote = config::edit_project_yaml(&name, |doc| {
-        let trimmed = label.trim();
-        let Some(map) = doc.as_mapping_mut() else {
-            return Ok(false);
-        };
-        if map.get("label").and_then(|v| v.as_str()).unwrap_or("") == trimmed {
-            return Ok(false);
-        }
-        if trimmed.is_empty() {
-            map.shift_remove("label"); // empty clears the label -> falls back to name
-        } else {
-            map.insert("label".into(), trimmed.into());
-        }
-        Ok(true)
-    })?;
+    let wrote = config::edit_project_yaml(&name, |doc| Ok(config::set_text_key(doc, "label", wanted)))?;
     if wrote {
         let _ = app.emit("projects-changed", ());
     }

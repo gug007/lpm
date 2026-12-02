@@ -170,6 +170,7 @@ export interface SeedSession {
 export interface SeedProject {
   name: string;
   label?: string;
+  about?: string;
   root: string;
   services: SeedService[];
   actions: SeedAction[];

@@ -244,6 +244,12 @@ sealed interface Inbound {
     // A restartService/stopService reply; `error` is null when the Mac took it.
     data class ServiceOp(val error: String?) : Inbound
     data class RenameProject(val project: String, val error: String?) : Inbound
+
+    // A setProjectAbout reply, settled like a rename.
+    data class SetProjectAbout(val project: String, val error: String?) : Inbound
+
+    // A link's site icon as a data URL; null when the site has none.
+    data class LinkIcon(val url: String, val icon: String?) : Inbound
     data class SetWorkStatus(val project: String, val error: String?) : Inbound
     data class SetAutoPull(val project: String, val error: String?) : Inbound
     data class ClaudeAccounts(val accounts: ClaudeAccountsReply?) : Inbound

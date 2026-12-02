@@ -80,6 +80,7 @@ sealed interface WireProjects {
         put("name", name)
         put("count", options.count)
         putStrings("labels", options.labels.take(options.count).map { it.trimmingWhitespace() })
+        putStrings("abouts", options.abouts.take(options.count).map { it.trimmingWhitespace() })
         put("excludeUncommitted", options.excludeUncommitted)
         put("reinstallDeps", options.reinstallDeps)
         put("pullLatest", options.pullLatest)
@@ -104,6 +105,15 @@ sealed interface WireProjects {
         put("project", project)
         put("name", name)
     }
+
+    /** Set a project's About; empty clears it. */
+    fun setProjectAbout(project: String, about: String): String = frame("setProjectAbout") {
+        put("project", project)
+        put("about", about)
+    }
+
+    /** Ask for a link's site icon; the Mac fetches it, or reads its cache. */
+    fun linkIcon(url: String): String = frame("linkIcon") { put("url", url) }
 
     /** Set a duplicate's work status; a null `status` clears it. */
     fun setWorkStatus(project: String, status: WorkStatusInput?): String = frame("setWorkStatus") {

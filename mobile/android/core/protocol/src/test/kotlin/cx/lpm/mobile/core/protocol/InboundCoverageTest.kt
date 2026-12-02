@@ -15,7 +15,8 @@ class InboundCoverageTest {
         "dismissJobQuestion", "jobConfig", "saveJob",
         "deleteJob", "jobs-changed", "limits-changed", "seed", "control", "o", "exit",
         "duplicateProgress", "duplicate", "duplicateDefaults", "remove", "renameProject",
-        "setWorkStatus", "setAutoPull", "claudeAccounts", "setClaudeAccount", "sidebarCreateFolder",
+        "setProjectAbout", "linkIcon", "setWorkStatus", "setAutoPull", "claudeAccounts",
+        "setClaudeAccount", "sidebarCreateFolder",
         "sidebarRenameFolder", "sidebarDeleteFolder", "sidebarMoveProject", "fileChunk",
         "runAction", "newTerminal", "projects-changed", "status-changed", "git", "gitDiff",
         "gitDiffs", "gitCommit", "gitPush", "gitGenMessage", "gitGenPr", "gitCreatePr", "gitPull",
@@ -61,7 +62,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(207, iosTypes.size)
+        assertEquals(209, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

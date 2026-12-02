@@ -138,7 +138,10 @@ import { CheckboxBox } from "./ChangedFilesTree";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { SpinnerIcon } from "./project-detail/icons";
 import { SidebarOriginMark } from "./SidebarOriginMark";
+import { AboutEditModal } from "./AboutEditModal";
+import { openAboutEditor } from "../store/aboutEditor";
 import { SidebarRowSide } from "./SidebarRowSide";
+import { SidebarRowLinks } from "./SidebarRowLinks";
 import { SidebarRowTodos } from "./SidebarRowTodos";
 import { SidebarRowExtraLines } from "./SidebarRowExtraLines";
 import { useSidebarRowLayout } from "../hooks/useSidebarRowLayout";
@@ -1200,6 +1203,15 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         status: secondLine,
         origin: <SidebarOriginMark root={project.root} />,
         todos: rowData.todos?.length ? <SidebarRowTodos todos={rowData.todos} label={displayName} /> : undefined,
+        links: rowData.links && (
+          <SidebarRowLinks
+            project={project.name}
+            label={displayName}
+            about={project.about ?? ""}
+            links={rowData.links}
+            named={rowLayout.linkNames}
+          />
+        ),
       },
     };
 
@@ -1962,6 +1974,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
                 : () => askArchiveProject({ name: contextMenu.name, label: contextProject?.label || contextMenu.name })
             }
             onRename={() => setRenamingName(contextMenu.name)}
+            onEditAbout={() => openAboutEditor(contextMenu.name)}
             renameShortcut={renameShortcut}
             duplicateShortcut={duplicateShortcut}
             pinShortcut={pinShortcut}
@@ -2182,6 +2195,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         }}
         onMoveFolder={(newRoot) => onMoveProjectRoot(renamingName!, newRoot)}
       />
+      <AboutEditModal />
       <RenameModal
         open={renamingGroupId !== null}
         title="Rename folder"

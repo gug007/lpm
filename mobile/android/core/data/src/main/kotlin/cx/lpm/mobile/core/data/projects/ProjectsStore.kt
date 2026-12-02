@@ -75,6 +75,13 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
         }
         // A rename succeeds silently (the projects push refreshes the label).
         c.onRenameProject = { _, error -> error?.let(session.alerts::showError) }
+        // A refused About leaves the optimistic row wearing it, so re-ask for the list.
+        c.onSetProjectAbout = { _, error ->
+            if (error != null) {
+                session.alerts.showError(error)
+                this.client?.requestProjects()
+            }
+        }
         c.onWorkStatusPalette = { statuses, order ->
             mutable.update { it.copy(workStatuses = statuses, workStatusOrder = order) }
         }

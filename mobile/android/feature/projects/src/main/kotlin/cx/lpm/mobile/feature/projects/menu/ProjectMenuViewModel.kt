@@ -12,12 +12,17 @@ import cx.lpm.mobile.core.data.git.GitHistoryStore
 import cx.lpm.mobile.core.data.git.GitNotice
 import cx.lpm.mobile.core.data.git.GitOpError
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.linkicons.LinkIconStore
+import cx.lpm.mobile.core.data.linkicons.SiteIcon
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.projects.canEditAbout
 import cx.lpm.mobile.core.data.projects.canFinishPausedAgents
 import cx.lpm.mobile.core.data.projects.finishPausedAgent
+import cx.lpm.mobile.core.data.projects.setProjectAbout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.AboutLink
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.AutoPulled
 import cx.lpm.mobile.core.model.GitAutoKind
@@ -69,7 +74,9 @@ data class ProjectMenuUiState(
     /** The Mac keeps lpm commands (Commands). */
     val canManageCommands: Boolean = false,
     /** The Mac marks a paused agent finished (a terminal's Mark as finished). */
-    val canFinishPaused: Boolean = false
+    val canFinishPaused: Boolean = false,
+    /** The Mac keeps a project's About (About…). */
+    val canEditAbout: Boolean = false
 )
 
 /**
@@ -121,7 +128,8 @@ class ProjectMenuViewModel @AssistedInject constructor(
             canResumeSessions = live != null && s.store<AgentLaunchStore>().canResumeSessions(live),
             canShowHistory = live != null && s.store<GitHistoryStore>().canShowHistory(live),
             canManageCommands = s.store<LpmCommandsStore>().available,
-            canFinishPaused = s.store<ProjectsStore>().canFinishPausedAgents
+            canFinishPaused = s.store<ProjectsStore>().canFinishPausedAgents,
+            canEditAbout = s.store<ProjectsStore>().canEditAbout
         )
     }
 
@@ -152,6 +160,20 @@ class ProjectMenuViewModel @AssistedInject constructor(
     fun rename(name: String) {
         val p = uiState.value.project ?: return
         projects?.renameProject(p, name)
+    }
+
+    fun setAbout(about: String) {
+        val p = uiState.value.project ?: return
+        projects?.setProjectAbout(p, about)
+    }
+
+    /** The site icons for the About's links, from the project's own Mac. */
+    val linkIcons: StateFlow<Map<String, SiteIcon>> = sessions.session(sessionKey)
+        .flatMapLatest { s -> s?.store<LinkIconStore>()?.icons ?: flowOf(emptyMap()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun requestLinkIcon(link: AboutLink) {
+        session?.store<LinkIconStore>()?.request(link)
     }
 
     /** [label] is already trimmed and differs from the tab's name. */

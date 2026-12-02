@@ -20,6 +20,9 @@ sealed interface ProjectsDialog {
 
     data class Duplicate(val project: Project) : ProjectsDialog
 
+    /** The project's About: to read from its row's link icons, to edit from its menu. */
+    data class About(val project: Project, val editing: Boolean) : ProjectsDialog
+
     data class WorkStatusNote(val project: Project, val choice: WorkStatusChoice) :
         ProjectsDialog
 }

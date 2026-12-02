@@ -552,6 +552,8 @@ macro_rules! all_command_handlers {
             set_interface_size,
             search_branches,
             set_project_label,
+            set_project_about,
+            link_icon,
             set_work_status,
             set_claude_account,
             start_log_streaming,

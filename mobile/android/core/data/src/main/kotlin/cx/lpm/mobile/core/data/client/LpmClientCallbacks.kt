@@ -391,6 +391,8 @@ abstract class LpmClientCallbacks {
     var onHistoryFolders: ((folders: List<HistoryFolder>) -> Unit)? = null
     var onHistoryCreateFolder: ((folder: HistoryFolder?, error: String?) -> Unit)? = null
     var onRenameProject: ((project: String, error: String?) -> Unit)? = null
+    var onSetProjectAbout: ((project: String, error: String?) -> Unit)? = null
+    var onLinkIcon: ((url: String, icon: String?) -> Unit)? = null
     var onSetWorkStatus: ((project: String, error: String?) -> Unit)? = null
     var onSetAutoPull: ((project: String, error: String?) -> Unit)? = null
     var onClaudeAccounts: ((accounts: ClaudeAccounts?) -> Unit)? = null

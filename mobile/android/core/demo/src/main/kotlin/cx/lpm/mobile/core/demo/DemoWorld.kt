@@ -46,6 +46,7 @@ internal class DemoWorld(val clock: Clock) {
     data class Project(
         var name: String,
         var label: String,
+        var about: String = "",
         var running: Boolean,
         var isRemote: Boolean = false,
         var parentName: String = "",

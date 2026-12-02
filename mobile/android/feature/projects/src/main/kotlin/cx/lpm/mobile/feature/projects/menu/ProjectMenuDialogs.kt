@@ -16,11 +16,14 @@ import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.WorkStatusChoice
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.feature.projects.R
+import cx.lpm.mobile.feature.projects.about.ProjectAboutSheet
 import cx.lpm.mobile.feature.projects.detail.TabRenameAlert
 
 /** The alert or sheet the project menu has open. */
 sealed interface MenuDialog {
     data object Rename : MenuDialog
+
+    data object About : MenuDialog
 
     /** On a terminal's screen Rename names that tab, not the project. */
     data class RenameTab(val terminal: TerminalInfo) : MenuDialog
@@ -44,6 +47,7 @@ fun ProjectMenuDialogs(
     state: ProjectMenuUiState,
     project: Project,
     onRename: (String) -> Unit,
+    onSaveAbout: (String) -> Unit,
     onRenameTab: (TerminalInfo, String) -> Unit,
     onDiscard: () -> Unit,
     onStatus: (WorkStatusInput) -> Unit,
@@ -64,6 +68,13 @@ fun ProjectMenuDialogs(
             },
             buttons = listOf(cancel, AlertButton(stringResource(R.string.save)) { onRename(name) }),
             onDismissRequest = onDismiss
+        )
+
+        MenuDialog.About -> ProjectAboutSheet(
+            project = project,
+            editing = true,
+            onSave = onSaveAbout,
+            onDismiss = onDismiss
         )
 
         is MenuDialog.RenameTab -> TabRenameAlert(

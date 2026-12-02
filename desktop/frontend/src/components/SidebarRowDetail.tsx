@@ -16,6 +16,7 @@ import {
 } from "../sidebarRowDetails";
 import type { RowDetail, SidebarRowLayout } from "../sidebarRowLayout";
 import type { PullRequestInfo } from "../types";
+import { RowLinkIcons } from "./RowLinkIcons";
 
 // What the row already draws for itself, handed in rather than looked up.
 export interface RowBuiltInNodes {
@@ -24,6 +25,8 @@ export interface RowBuiltInNodes {
   origin?: ReactNode;
   // The to-do count that lists them on hover; a plain count stands in elsewhere.
   todos?: ReactNode;
+  // The About's link icons that open them; plain icons stand in elsewhere.
+  links?: ReactNode;
 }
 
 export interface SidebarRowDetailProps {
@@ -108,6 +111,11 @@ export function SidebarRowDetail({ detail, data, layout, builtIns, chip }: Sideb
           )}
         </>
       );
+    }
+    case "links": {
+      const links = data.links ?? [];
+      if (links.length === 0) return null;
+      return <>{builtIns.links ?? <RowLinkIcons links={links} named={layout.linkNames} />}</>;
     }
     case "ahead": {
       const n = unpushed(data.origin);

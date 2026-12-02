@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { linksIn } from "../aboutLinks";
 import type { RowData, RowStats } from "../sidebarRowDetails";
 import { layoutShows, rowStatsWanted, type SidebarRowLayout } from "../sidebarRowLayout";
 import { useBranchPr, type BranchPrEntry } from "../store/branchPr";
@@ -41,6 +42,7 @@ export function useRowDataOf(layout: SidebarRowLayout): (project: ProjectInfo) =
   const origin = useOriginStatus((s) => (wantsOrigin ? s.entries : NO_ORIGIN));
   const todoItems = useTodos((s) => (layoutShows(layout, "todos") ? s.items : NO_TODOS));
   const todos = useMemo(() => openByProject(todoItems), [todoItems]);
+  const wantsLinks = layoutShows(layout, "links");
   return useCallback(
     (project: ProjectInfo) => ({
       stats: stats[project.root],
@@ -48,7 +50,8 @@ export function useRowDataOf(layout: SidebarRowLayout): (project: ProjectInfo) =
       origin: origin[project.root],
       ports: ports[project.name],
       todos: todos.get(project.name),
+      links: wantsLinks ? linksIn(project.about) : undefined,
     }),
-    [stats, ci, ports, origin, todos],
+    [stats, ci, ports, origin, todos, wantsLinks],
   );
 }

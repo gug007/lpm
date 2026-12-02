@@ -298,11 +298,11 @@ export function StartCloneProject(name, url, branch, destParent, cloneId) {
 export function CancelClone(id) {
   return invoke("cancel_clone", { id });
 }
-export function StartDuplicateProject(name, label, excludeUncommitted, reinstallDeps, pullLatest, folderId) {
-  return invoke("start_duplicate_project", { name, label, excludeUncommitted, reinstallDeps, pullLatest, folderId });
+export function StartDuplicateProject(name, label, about, excludeUncommitted, reinstallDeps, pullLatest, folderId) {
+  return invoke("start_duplicate_project", { name, label, about, excludeUncommitted, reinstallDeps, pullLatest, folderId });
 }
-export function StartDuplicateWorktreeProject(name, label, reinstallDeps, folderId, issue) {
-  return invoke("start_duplicate_worktree_project", { name, label, reinstallDeps, folderId, issue });
+export function StartDuplicateWorktreeProject(name, label, about, reinstallDeps, folderId, issue) {
+  return invoke("start_duplicate_worktree_project", { name, label, about, reinstallDeps, folderId, issue });
 }
 export function DuplicateStatus(name) {
   return invoke("duplicate_status", { name });
@@ -401,11 +401,11 @@ export function KillPortHolder(machine, pid, port) {
 export function DismissPortSuggestion(project, port) {
   return invoke("dismiss_port_suggestion", { project, port });
 }
-export function DuplicateProject(name, label, excludeUncommitted, reinstallDeps, pullLatest, folderId) {
-  return invoke("duplicate_project", { name, label, excludeUncommitted, reinstallDeps, pullLatest, folderId });
+export function DuplicateProject(name, label, about, excludeUncommitted, reinstallDeps, pullLatest, folderId) {
+  return invoke("duplicate_project", { name, label, about, excludeUncommitted, reinstallDeps, pullLatest, folderId });
 }
-export function DuplicateWorktreeProject(name, label, reinstallDeps, folderId, issue) {
-  return invoke("duplicate_worktree_project", { name, label, reinstallDeps, folderId, issue });
+export function DuplicateWorktreeProject(name, label, about, reinstallDeps, folderId, issue) {
+  return invoke("duplicate_worktree_project", { name, label, about, reinstallDeps, folderId, issue });
 }
 export function DuplicateProjects(name, count, excludeUncommitted, reinstallDeps, pullLatest) {
   return invoke("duplicate_projects", { name, count, excludeUncommitted, reinstallDeps, pullLatest });
@@ -1369,6 +1369,12 @@ export function SetClipboardText(text) {
 }
 export function SetProjectLabel(name, label) {
   return invoke("set_project_label", { name, label });
+}
+export function SetProjectAbout(name, about) {
+  return invoke("set_project_about", { name, about });
+}
+export function LinkIcon(url) {
+  return invoke("link_icon", { url });
 }
 export function SetWorkStatus(name, status) {
   return invoke("set_work_status", { name, status });

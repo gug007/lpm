@@ -84,6 +84,25 @@ export function CopiesGuide() {
         <code className={CODE}>--issue</code>{" "}and the issue&rsquo;s number.
       </p>
 
+      <DocsHeading id="about">Note what each one is for</DocsHeading>
+      <p className={`mb-4 ${P}`}>
+        Under a copy&rsquo;s label in the Duplicate or New worktree window,
+        About takes a few lines on what it&rsquo;s for. Paste in the ticket,
+        the Slack thread or the pull request: lpm names each link from its
+        address, such as a Jira or Linear key, Slack thread, or #418 for a pull
+        request, and shows it as that site&rsquo;s icon beside the
+        copy&rsquo;s name in the sidebar. Click an icon to open its link, or
+        rest on the icons to read the whole About, in Markdown, with every link
+        listed. To change it, or to give any project one, right-click the
+        project and choose About&hellip;. Customize project rows can name each
+        link beside its icon. From a terminal,{" "}
+        <code className={CODE}>lpm about</code>{" "}reads or sets it, and{" "}
+        <code className={CODE}>lpm duplicate</code>{" "}and{" "}
+        <code className={CODE}>lpm worktree</code>{" "}take{" "}
+        <code className={CODE}>--about</code>.
+      </p>
+      <GuideLesson lesson="project-about" />
+
       <DocsHeading id="archive">Archive a project</DocsHeading>
       <p className={`mb-4 ${P}`}>
         Right-click a project you&rsquo;re done with and choose Archive

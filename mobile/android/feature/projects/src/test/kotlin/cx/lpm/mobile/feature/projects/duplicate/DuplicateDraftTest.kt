@@ -55,6 +55,10 @@ class DuplicateDraftTest {
         val three = DuplicateOptions(labels = listOf("a")).withCount(3)
         assertEquals(listOf("a", "", ""), three.labels)
         assertEquals(listOf("a"), three.withCount(1).labels)
+        assertEquals(listOf("", "", ""), three.abouts)
+        val about = three.withAbout(1, "Ticket https://x.io/1")
+        assertEquals(listOf("", "Ticket https://x.io/1", ""), about.abouts)
+        assertEquals(listOf("", "Ticket https://x.io/1"), about.withCount(2).abouts)
     }
 
     @Test

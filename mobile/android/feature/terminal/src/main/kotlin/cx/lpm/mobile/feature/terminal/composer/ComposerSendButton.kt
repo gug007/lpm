@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
+import cx.lpm.mobile.core.designsystem.component.ContextMenuSectionHeader
 import cx.lpm.mobile.core.designsystem.component.ContextMenuSubmenu
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.terminal.R
@@ -34,7 +35,8 @@ private val DuplicateCopies = 2..10
  * Send, with a long-press menu: save the prompt as a draft, or run it in several
  * duplicates of the project at once (this terminal being the first copy). A prompt
  * that asks for an [answer] other than text goes out on that answer's mark in the
- * answer accent.
+ * answer accent. With [videoSubjects], video is on and nothing is typed: Send asks
+ * for a recap, and the menu lists what else a video can be about.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -46,7 +48,9 @@ internal fun ComposerSendButton(
     onRunInDuplicates: ((copies: Int) -> Unit)?,
     modifier: Modifier = Modifier,
     onTerminal: Boolean = true,
-    answer: AnswerKind? = null
+    answer: AnswerKind? = null,
+    videoSubjects: VideoSubjects? = null,
+    onVideo: (VideoSubject) -> Unit = {}
 ) {
     var open by remember { mutableStateOf(false) }
     val colors = LpmTheme.colors
@@ -84,7 +88,10 @@ internal fun ComposerSendButton(
                 Icon(
                     painterResource(answer?.sendIcon ?: DesignR.drawable.ic_arrow_upward),
                     contentDescription = stringResource(
-                        answer?.sendLabel ?: R.string.composer_send
+                        when {
+                            videoSubjects != null -> R.string.video_recap_send
+                            else -> answer?.sendLabel ?: R.string.composer_send
+                        }
                     ),
                     tint = glyph,
                     modifier = Modifier.size(if (answer == AnswerKind.Video) 23.dp else 22.dp)
@@ -92,22 +99,43 @@ internal fun ComposerSendButton(
             }
         }
         ContextMenu(expanded = open, onDismissRequest = { open = false }) {
-            ContextMenuItem(
-                title = stringResource(R.string.composer_save_draft),
-                icon = painterResource(DesignR.drawable.ic_move_to_inbox),
-                onClick = onSaveDraft
-            )
-            if (onRunInDuplicates != null) {
-                ContextMenuSubmenu(
-                    title = stringResource(R.string.composer_run_in_duplicates),
-                    icon = painterResource(DesignR.drawable.ic_library_add)
-                ) {
-                    DuplicateCopies.forEach { copies ->
-                        ContextMenuItem(
-                            title = pluralStringResource(R.plurals.composer_copies, copies, copies),
-                            onClick = { onRunInDuplicates(copies) },
-                            enabled = menuUseful
-                        )
+            if (videoSubjects != null) {
+                ContextMenuSectionHeader(stringResource(R.string.video_subjects))
+                videoSubjects.list.forEach { subject ->
+                    ContextMenuItem(
+                        title = stringResource(subject.label),
+                        subtitle =
+                            subject.about?.let { stringResource(it) } ?: pluralStringResource(
+                                R.plurals.video_subject_changes_about,
+                                videoSubjects.changed,
+                                videoSubjects.changed
+                            ),
+                        icon = painterResource(subject.icon),
+                        onClick = { onVideo(subject) }
+                    )
+                }
+            } else {
+                ContextMenuItem(
+                    title = stringResource(R.string.composer_save_draft),
+                    icon = painterResource(DesignR.drawable.ic_move_to_inbox),
+                    onClick = onSaveDraft
+                )
+                if (onRunInDuplicates != null) {
+                    ContextMenuSubmenu(
+                        title = stringResource(R.string.composer_run_in_duplicates),
+                        icon = painterResource(DesignR.drawable.ic_library_add)
+                    ) {
+                        DuplicateCopies.forEach { copies ->
+                            ContextMenuItem(
+                                title = pluralStringResource(
+                                    R.plurals.composer_copies,
+                                    copies,
+                                    copies
+                                ),
+                                onClick = { onRunInDuplicates(copies) },
+                                enabled = menuUseful
+                            )
+                        }
                     }
                 }
             }

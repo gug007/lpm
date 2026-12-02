@@ -15,6 +15,10 @@ const CONNECTIONS: Connection[] = [
     body: "For a global skill installed with skills.sh or linked in from a git clone, the Skills tab asks its source for a newer version at most once an hour: GitHub's API, without your account, or the clone's own remote through git. Update runs npx skills update or git pull for you.",
   },
   {
+    what: "Link icons",
+    body: "When a project's About holds a link, the desktop app asks that link's site for its icon, from the site's home page, never the link itself, and keeps it on your computer for 30 days. Phones get the icon from your computer.",
+  },
+  {
     what: "AI features",
     body: "Commit messages, Generate with AI and prompt rewrites run through the agent CLI you installed, under your own account. lpm hosts no model.",
   },

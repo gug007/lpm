@@ -155,6 +155,9 @@ internal fun DemoWorld.seedProjects() {
         Project(
             name = "mobile-app",
             label = "mobile-app",
+            about = "Checkout button contrast in the dark theme.\n" +
+                "Ticket: https://acme.atlassian.net/browse/MOB-142\n" +
+                "New colors: https://acme.slack.com/archives/C05DSGN/p1733140012",
             running = false,
             claudeAccounts = listOf("work", CLAUDE_MAIN_LOGIN),
             services = listOf(Svc(name = "metro", cmd = "npm start", port = 8081, running = false)),

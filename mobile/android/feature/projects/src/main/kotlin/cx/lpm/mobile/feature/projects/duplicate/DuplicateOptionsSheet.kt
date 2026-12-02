@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.projects.duplicate
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,10 +22,12 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
+import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.PickerRow
+import cx.lpm.mobile.core.designsystem.component.PlainTextField
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.designsystem.component.StepperRow
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
@@ -35,6 +38,8 @@ import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.RunMode
 import cx.lpm.mobile.feature.projects.R
+import cx.lpm.mobile.feature.projects.about.AboutField
+import cx.lpm.mobile.feature.projects.about.AboutFieldRow
 import cx.lpm.mobile.feature.projects.ui.PlainKeyboard
 
 /**
@@ -51,7 +56,8 @@ fun DuplicateOptionsSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     seedPrompt: String? = null,
-    seedCount: Int? = null
+    seedCount: Int? = null,
+    canEditAbout: Boolean = false
 ) {
     var options by remember(project.name) {
         mutableStateOf(duplicateSeed(project, defaults, seedPrompt, seedCount))
@@ -99,8 +105,8 @@ fun DuplicateOptionsSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(top = ListDefaults.ContentTopPadding)
         ) {
-            CopiesSection(options, single) { options = it }
-            if (!single) LabelsSections(options) { options = it }
+            CopiesSection(options, single, canEditAbout) { options = it }
+            if (!single) LabelsSections(options, canEditAbout) { options = it }
             RunSection(project, options) { options = it }
             ListSection(
                 header = stringResource(R.string.duplicate_options),
@@ -130,12 +136,18 @@ fun DuplicateOptionsSheet(
 private fun CopiesSection(
     options: DuplicateOptions,
     single: Boolean,
+    canEditAbout: Boolean,
     onChange: (DuplicateOptions) -> Unit
 ) {
+    val footer = when {
+        !single -> null
+        canEditAbout -> stringResource(R.string.duplicate_single_footer_about)
+        else -> stringResource(R.string.duplicate_single_footer)
+    }
     ListSection(
         header = stringResource(R.string.duplicate_copies),
         headerStyle = ListHeaderStyle.Title,
-        footer = if (single) stringResource(R.string.duplicate_single_footer) else null
+        footer = footer
     ) {
         StepperRow(
             title = stringResource(R.string.duplicate_copies),
@@ -146,37 +158,51 @@ private fun CopiesSection(
         if (single) {
             TextFieldRow(
                 value = options.labels.firstOrNull().orEmpty(),
-                onValueChange = { onChange(options.copy(labels = listOf(it))) },
+                onValueChange = { onChange(options.withLabel(0, it)) },
                 placeholder = stringResource(R.string.duplicate_auto_named),
                 keyboardOptions = PlainKeyboard
             )
+            if (canEditAbout) {
+                AboutFieldRow(
+                    value = options.abouts.firstOrNull().orEmpty(),
+                    onValueChange = { onChange(options.withAbout(0, it)) }
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun LabelsSections(options: DuplicateOptions, onChange: (DuplicateOptions) -> Unit) {
+private fun LabelsSections(
+    options: DuplicateOptions,
+    canEditAbout: Boolean,
+    onChange: (DuplicateOptions) -> Unit
+) {
     ListSection(
         header = stringResource(R.string.duplicate_labels),
         headerStyle = ListHeaderStyle.Title,
         footer = stringResource(R.string.duplicate_labels_footer)
     ) {
         options.labels.forEachIndexed { i, label ->
-            TextFieldRow(
-                value = label,
-                onValueChange = { text ->
-                    onChange(
-                        options.copy(
-                            labels = options.labels.toMutableList().also {
-                                it[i] =
-                                    text
-                            }
-                        )
+            ListRow {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlainTextField(
+                        value = label,
+                        onValueChange = { onChange(options.withLabel(i, it)) },
+                        placeholder = stringResource(R.string.duplicate_copy_auto_named, i + 1),
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = PlainKeyboard
                     )
-                },
-                placeholder = stringResource(R.string.duplicate_copy_auto_named, i + 1),
-                keyboardOptions = PlainKeyboard
-            )
+                    if (canEditAbout) {
+                        AboutField(
+                            value = options.abouts.getOrElse(i) { "" },
+                            onValueChange = { onChange(options.withAbout(i, it)) },
+                            maxLines = 4,
+                            textStyle = LpmTheme.typography.subheadline
+                        )
+                    }
+                }
+            }
         }
     }
     ListSection(footer = stringResource(R.string.duplicate_folder_footer)) {

@@ -110,6 +110,12 @@ export const PROJECTS_AREA: FeatureArea = {
       linkLabel: "Watch the project rows lesson",
     },
     {
+      title: "An About for each copy",
+      body: "Write a few lines on what a project or copy is for, with links to its ticket, Slack thread or pull request. Each link shows as its site's icon beside the name in the sidebar, named from its address, and resting on the icons shows the whole note. Write it when you duplicate, from the right-click menu, from lpm Link, or with lpm about.",
+      href: lessonPath("project-about"),
+      linkLabel: "Watch the Project About lesson",
+    },
+    {
       title: "Folders and work statuses",
       body: "Group projects into collapsible sidebar folders, drag to reorder, and tag projects In progress, Blocked, Review, Done, or your own emoji status.",
     },

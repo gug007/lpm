@@ -5208,5 +5208,135 @@
    118.5,
    "keep it in order, and hand it to an agent when you're ready."
   ]
+ ],
+ "project-about": [
+  [
+   0.5,
+   "In lpm, every project and every copy can have an About:"
+  ],
+  [
+   5.2,
+   "a short note on what it's for,"
+  ],
+  [
+   6.9,
+   "with links to the ticket,"
+  ],
+  [
+   8.4,
+   "the Slack thread or the pull request it belongs to."
+  ],
+  [
+   11.6,
+   "Say you're starting a ticket in a copy of saas-app."
+  ],
+  [
+   15.1,
+   "Right-click saas-app, and choose Duplicate."
+  ],
+  [
+   18.4,
+   "Give the copy a label."
+  ],
+  [
+   21,
+   "Then, in About, write what it's for,"
+  ],
+  [
+   23.1,
+   "and paste the ticket and the Slack thread."
+  ],
+  [
+   26.4,
+   "lpm finds each link as you type,"
+  ],
+  [
+   29.3,
+   "and names it from its address:"
+  ],
+  [
+   31.1,
+   "the ticket's key, and Slack thread."
+  ],
+  [
+   33.6,
+   "Click Create, and the copy joins the sidebar,"
+  ],
+  [
+   38,
+   "with each site's own icon beside its name."
+  ],
+  [
+   41.1,
+   "Each icon opens its link in your browser,"
+  ],
+  [
+   43.8,
+   "so the ticket is always one click away."
+  ],
+  [
+   46.5,
+   "Rest the pointer on the icons,"
+  ],
+  [
+   48.8,
+   "and a card shows the whole About,"
+  ],
+  [
+   50.9,
+   "with every link listed by name."
+  ],
+  [
+   53.4,
+   "To change it, click Edit About on the card."
+  ],
+  [
+   57.5,
+   "Add the pull request when you open one. lpm names it by its number."
+  ],
+  [
+   62.6,
+   "Press Command Return to save,"
+  ],
+  [
+   65.3,
+   "and GitHub's icon joins the row."
+  ],
+  [
+   68.3,
+   "A project with no links yet gets its About the same way:"
+  ],
+  [
+   72.6,
+   "right-click it, and choose About."
+  ],
+  [
+   74.9,
+   "To see each link's name beside its icon,"
+  ],
+  [
+   78.1,
+   "click Customize project rows, at the top of the sidebar."
+  ],
+  [
+   82.1,
+   "Under Options, turn on Name each link."
+  ],
+  [
+   85.4,
+   "Now the row reads the ticket's key and Slack thread,"
+  ],
+  [
+   88.9,
+   "and plus one stands for the pull request."
+  ],
+  [
+   92.1,
+   "So each copy keeps its ticket,"
+  ],
+  [
+   94.6,
+   "its thread and its pull request one click away, right in the sidebar."
+  ]
  ]
 }

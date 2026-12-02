@@ -6,6 +6,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.PresentationScope
+import cx.lpm.mobile.feature.projects.about.ProvideLinkIcons
 
 /**
  * The duplicate options sheet wired to the project's session, for another screen to
@@ -48,16 +49,19 @@ private fun DuplicateProjectContent(
         creationCallback = { it.create(session) }
     )
 ) {
-    DuplicateOptionsSheet(
-        project = project,
-        defaults = viewModel.defaults,
-        onConfirm = {
-            viewModel.duplicate(project, it)
-            onDuplicate()
-        },
-        onDismiss = onDismiss,
-        modifier = modifier,
-        seedPrompt = seedPrompt,
-        seedCount = seedCount
-    )
+    ProvideLinkIcons(viewModel.linkIcons, viewModel::requestLinkIcon) {
+        DuplicateOptionsSheet(
+            project = project,
+            defaults = viewModel.defaults,
+            onConfirm = {
+                viewModel.duplicate(project, it)
+                onDuplicate()
+            },
+            onDismiss = onDismiss,
+            modifier = modifier,
+            seedPrompt = seedPrompt,
+            seedCount = seedCount,
+            canEditAbout = viewModel.canEditAbout
+        )
+    }
 }
