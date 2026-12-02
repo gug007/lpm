@@ -4,6 +4,7 @@ import { useTerminalFontSize } from "../../hooks/useTerminalFontSize";
 import { defaultQuickTerminalKey, globalKeyLabel } from "../../quickTerminalKeys";
 import { useComposerStore } from "../../store/composer";
 import { useSettingsStore } from "../../store/settings";
+import { useReportTerminalInUse } from "../../hooks/useReportTerminalInUse";
 import { GLOBAL_TERMINALS_KEY } from "../../terminals";
 import { useResolvedTheme, useSystemThemeSync } from "../../theme";
 import { shortPath } from "../../toolkit";
@@ -30,6 +31,7 @@ export function QuickTerminalApp() {
   const pane = useRef<InteractivePaneHandle>(null);
   const terminalBox = useRef<HTMLDivElement>(null);
   useQuickTerminalEscape(terminalId, terminalBox);
+  useReportTerminalInUse(GLOBAL_TERMINALS_KEY, shown ? terminalId : null);
 
   useEffect(() => {
     if (shown && !composerOpen) pane.current?.focus();

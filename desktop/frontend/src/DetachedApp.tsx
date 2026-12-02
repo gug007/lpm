@@ -27,6 +27,8 @@ import { useProjectWatcher } from "./hooks/useProjectWatcher";
 import { useKeyboardShortcut } from "./hooks/useKeyboardShortcut";
 import { useIsFullscreen } from "./hooks/useIsFullscreen";
 import { useAppStore } from "./store/app";
+import { useTerminalTitles } from "./store/terminalTitles";
+import { useReportTerminalInUse } from "./hooks/useReportTerminalInUse";
 import { useFileViewerStore } from "./store/fileViewer";
 import { useResolvedTheme, useSystemThemeSync } from "./theme";
 import { FocusMainWindow } from "../bridge/commands";
@@ -82,6 +84,8 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
   useProjectArchiveSync();
   useGlobalAgentStatusSync();
   useAmbientAppEvents();
+  const onScreenTab = useTerminalTitles((s) => s.onScreenByProject[projectName] ?? null);
+  useReportTerminalInUse(projectName, onScreenTab);
 
   useEffect(
     () => onFocusDetachedTerminal(projectName, (id) => focusProjectTerminal(projectName, id)),

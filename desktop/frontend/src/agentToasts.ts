@@ -6,6 +6,7 @@ import { projectAgentRows, type SidebarAgentRow } from "./sidebarAgents";
 import { useAppStore } from "./store/app";
 import { useGlobalAgentStatus } from "./store/globalAgentStatus";
 import { knownTabTitles, useTerminalTitles } from "./store/terminalTitles";
+import { inUseElsewhere, listenTerminalsInUse, useTerminalsInUse } from "./terminalInUse";
 import { GLOBAL_TERMINALS_KEY } from "./terminals";
 
 type Notable = Extract<AgentState, "needs-you" | "done" | "error">;
@@ -62,19 +63,19 @@ export function agentChanges(
   return { arrivals, settled };
 }
 
-const tabOnScreen = (project: string, terminalId: string | null) =>
-  terminalId !== null && useTerminalTitles.getState().onScreenByProject[project] === terminalId;
+const tabInUse = (project: string, terminalId: string | null) =>
+  terminalId !== null &&
+  (useTerminalTitles.getState().onScreenByProject[project] === terminalId || inUseElsewhere(project, terminalId));
 
 function projectLabel(project: string): string {
   return tabHomeName(project, useAppStore.getState().projects);
 }
 
 /** A toast for an agent that needs you, finished or stopped in a tab you're not
- *  looking at — the in-app counterpart of the system banner. Says whether one
- *  was told. */
+ *  in — the in-app counterpart of the system banner. Says whether one was told. */
 function announceAgent({ project, row }: AgentArrival): boolean {
   const { event, kind, verb } = NOTABLE[row.state];
-  if (tabOnScreen(project, row.terminalId)) return false;
+  if (tabInUse(project, row.terminalId)) return false;
   const { terminalId } = row;
   toast[kind](`${row.title} ${verb}`, {
     id: agentToastId(project, row.key),
@@ -88,10 +89,11 @@ function announceAgent({ project, row }: AgentArrival): boolean {
 }
 
 /** Watches every project's agents, from the stores the sidebar reads, and
- *  toasts their news. Works off the stores directly so nothing re-renders. */
+ *  toasts their news. Works off the stores directly so nothing re-renders. A
+ *  toast goes once its tab is opened: the tab says the same. */
 export function watchAgents(): () => void {
   const seen = new Map<string, AgentState>();
-  const shown = new Set<string>();
+  const shown = new Map<string, { project: string; terminalId: string | null }>();
   let inputs: unknown[] = [];
 
   const retire = (id: string) => {
@@ -99,11 +101,13 @@ export function watchAgents(): () => void {
   };
 
   const check = () => {
-    const { projects } = useAppStore.getState();
+    const { projects, detached } = useAppStore.getState();
     const { entries } = useGlobalAgentStatus.getState();
-    const titles = useTerminalTitles.getState().byProject;
-    if (projects === inputs[0] && entries === inputs[1] && titles === inputs[2]) return;
-    inputs = [projects, entries, titles];
+    const { byProject: titles, onScreenByProject: onScreen } = useTerminalTitles.getState();
+    const elsewhere = useTerminalsInUse.getState().byWindow;
+    const next = [projects, detached, entries, titles, onScreen, elsewhere];
+    if (next.every((input, i) => input === inputs[i])) return;
+    inputs = next;
 
     const now = Date.now();
     const { arrivals, settled } = agentChanges(seen, [
@@ -115,10 +119,12 @@ export function watchAgents(): () => void {
     ]);
     settled.forEach(retire);
     for (const arrival of arrivals) {
-      const id = agentToastId(arrival.project, arrival.row.key);
-      if (announceAgent(arrival)) shown.add(id);
+      const { project, row } = arrival;
+      const id = agentToastId(project, row.key);
+      if (announceAgent(arrival)) shown.set(id, { project, terminalId: row.terminalId });
       else retire(id);
     }
+    for (const [id, { project, terminalId }] of shown) if (tabInUse(project, terminalId)) retire(id);
   };
 
   check();
@@ -126,6 +132,8 @@ export function watchAgents(): () => void {
     useAppStore.subscribe(check),
     useGlobalAgentStatus.subscribe(check),
     useTerminalTitles.subscribe(check),
+    useTerminalsInUse.subscribe(check),
+    listenTerminalsInUse(),
   ];
   return () => unsubscribe.forEach((stop) => stop());
 }

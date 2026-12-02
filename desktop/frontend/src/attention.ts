@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 // Whether someone is actually at the app, and when they next touch it.
 //
 // "The window is on screen" is not the same as "a person is looking at it": an
@@ -18,6 +20,22 @@ let wired = false;
 /** The window has key focus and isn't hidden or minimized. */
 export function isAttended(): boolean {
   return document.hasFocus() && !document.hidden;
+}
+
+function onAttendedChange(listener: Listener): () => void {
+  window.addEventListener("focus", listener);
+  window.addEventListener("blur", listener);
+  document.addEventListener("visibilitychange", listener);
+  return () => {
+    window.removeEventListener("focus", listener);
+    window.removeEventListener("blur", listener);
+    document.removeEventListener("visibilitychange", listener);
+  };
+}
+
+/** `isAttended`, kept current as the window gains or loses focus. */
+export function useAttended(): boolean {
+  return useSyncExternalStore(onAttendedChange, isAttended);
 }
 
 function fire() {
