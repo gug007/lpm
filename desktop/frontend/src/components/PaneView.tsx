@@ -1131,6 +1131,7 @@ function PaneViewImpl(props: PaneViewProps) {
             }
             onSubmit={(input) => onSubmitInput(composerTab.id, input)}
             onFocusTerminal={() => onFocusTerminalInput(composerTab.id)}
+            agentWaiting={composerStatus?.state === "needs-you"}
             onRunInDuplicates={onRunInDuplicates}
             onOpenMemorySession={onOpenMemorySession}
             memory={composerTab.memory}
