@@ -71,6 +71,7 @@ export function SidebarPinnedRow({
     builtIns: {
       alert: alert && <SidebarAgentSummary agent={alert} />,
       status: noteLine,
+      prOpens: true,
       links: data.links && (
         <SidebarRowLinks
           project={project.name}

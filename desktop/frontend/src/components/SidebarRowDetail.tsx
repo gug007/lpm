@@ -1,8 +1,6 @@
 import { CircleCheck, CircleDashed, CircleX, GitBranch, ListChecks } from "lucide-react";
 import type { ReactNode } from "react";
-import { prWords } from "../gitForge";
 import { checksLabel, type ChecksVerdict } from "../prChecks";
-import { prLook } from "../prLook";
 import { plural } from "../projectArchive";
 import { relativeAgo, relativeTime } from "../relativeTime";
 import {
@@ -15,8 +13,8 @@ import {
   type RowData,
 } from "../sidebarRowDetails";
 import type { RowDetail, SidebarRowLayout } from "../sidebarRowLayout";
-import type { PullRequestInfo } from "../types";
 import { RowLinkIcons } from "./RowLinkIcons";
+import { SidebarRowPr } from "./SidebarRowPr";
 
 // What the row already draws for itself, handed in rather than looked up.
 export interface RowBuiltInNodes {
@@ -27,6 +25,8 @@ export interface RowBuiltInNodes {
   todos?: ReactNode;
   // The About's link icons that open them; plain icons stand in elsewhere.
   links?: ReactNode;
+  // Pull requests open on a click; the Row builder's copy draws them still.
+  prOpens?: boolean;
 }
 
 export interface SidebarRowDetailProps {
@@ -44,13 +44,6 @@ const VERDICT_ICON: Record<ChecksVerdict, { Icon: typeof CircleX; color: string 
   pending: { Icon: CircleDashed, color: "var(--accent-amber)" },
   pass: { Icon: CircleCheck, color: "var(--accent-green)" },
 };
-
-function prTextColor(pr: PullRequestInfo): string {
-  if (pr.state === "MERGED") return "var(--accent-purple-text)";
-  if (pr.state === "CLOSED") return "var(--accent-red-text)";
-  if (pr.isDraft) return "var(--accent-gray-text)";
-  return "var(--accent-green-text)";
-}
 
 /** One detail on a project's sidebar row, or nothing when it has none. */
 export function SidebarRowDetail({ detail, data, layout, builtIns, chip }: SidebarRowDetailProps) {
@@ -128,19 +121,7 @@ export function SidebarRowDetail({ detail, data, layout, builtIns, chip }: Sideb
     case "pr": {
       const pr = rowPr(data);
       if (!pr) return null;
-      const look = prLook(pr);
-      const text = `${prWords(pr).ref(pr.number)}${layout.prStateWord ? ` ${look.label}` : ""}`;
-      return (
-        <span
-          className={`shrink-0 font-semibold tabular-nums ${
-            chip ? "inline-flex h-4 items-center rounded border border-current px-1 leading-none" : ""
-          }`}
-          style={{ color: prTextColor(pr) }}
-          title={`${look.label}: ${pr.title}`}
-        >
-          {text}
-        </span>
-      );
+      return <SidebarRowPr pr={pr} chip={chip} stateWord={layout.prStateWord} opens={!!builtIns.prOpens} />;
     }
     case "checks": {
       const summary = rowChecks(data);

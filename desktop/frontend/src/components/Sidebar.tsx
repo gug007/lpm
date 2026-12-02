@@ -1202,6 +1202,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         alert: alert && <SidebarAgentSummary agent={alert} />,
         status: secondLine,
         origin: <SidebarOriginMark root={project.root} />,
+        prOpens: true,
         todos: rowData.todos?.length ? <SidebarRowTodos todos={rowData.todos} label={displayName} /> : undefined,
         links: rowData.links && (
           <SidebarRowLinks
