@@ -209,11 +209,9 @@ export interface Settings {
   // + and ⌘T open the agent, model and level popup instead of a terminal.
   pickAgentOnNewTab?: boolean;
   appTipsDismissed?: boolean;
-  // Last week's recap on Mondays: a card at the top of Stats and one toast.
-  // Unset means on.
+  // One toast on Mondays when last week's recap is ready. Unset means on.
   weeklyRecap?: boolean;
-  // The week whose card was hidden from Stats, and the week already toasted.
-  weeklyRecapHidden?: string;
+  // The week already toasted.
   weeklyRecapToasted?: string;
   // How the card is shared: its theme (dark when unset) and the rows left off.
   weeklyRecapTheme?: RecapTheme;
@@ -373,7 +371,6 @@ function normalize(s: main.Settings): Settings {
     pickAgentOnNewTab: s.pickAgentOnNewTab,
     appTipsDismissed: s.appTipsDismissed,
     weeklyRecap: s.weeklyRecap,
-    weeklyRecapHidden: s.weeklyRecapHidden || undefined,
     weeklyRecapToasted: s.weeklyRecapToasted || undefined,
     weeklyRecapTheme: normalizeRecapTheme(s.weeklyRecapTheme),
     weeklyRecapLeftOut: normalizeRecapRows(s.weeklyRecapLeftOut),

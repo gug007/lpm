@@ -11,7 +11,6 @@ import { StatsSkeleton } from "./stats/StatsSkeleton";
 import { ComputerMenu } from "./stats/ComputerMenu";
 import { StatsScopeChip } from "./stats/StatsScopeChip";
 import { useStatsScope } from "./stats/useStatsScope";
-import { StatsWeeklyRecap } from "./recap/StatsWeeklyRecap";
 import { StatsPeriodPicker } from "./stats/StatsPeriodPicker";
 import { StatsScroll } from "./stats/StatsScroll";
 import { StatsEmpty } from "./stats/StatsEmpty";
@@ -145,7 +144,6 @@ export function StatsView() {
       />
 
       <StatsScroll>
-        <StatsWeeklyRecap />
         {error && (
           <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--accent-red)]/30 bg-[var(--accent-red)]/8 px-4 py-3 text-sm text-[var(--accent-red-text)]">
             <span>Could not load agent stats: {error}</span>

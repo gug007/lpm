@@ -318,8 +318,8 @@ export const ROWS = {
     tab: "notifications",
     id: "notifications.weeklyRecap",
     label: "Weekly recap",
-    description: "On Mondays, last week's agent hours, prompts and streak at the top of Stats, with one toast",
-    keywords: ["recap", "week", "weekly", "summary", "share", "stats", "monday", "streak"],
+    description: "On Mondays, a notification when last week's recap is ready",
+    keywords: ["recap", "week", "weekly", "summary", "share", "stats", "monday", "toast", "notification"],
   },
   "notifications.telegram": {
     kind: "row",
