@@ -5,7 +5,9 @@
 use crate::agent_conversation::{
     capped, list, str_of, Body, Item, ToolCall, ToolState, What, PROMPT_CHARS, TEXT_CHARS,
 };
+use crate::agent_conversation_outcome::test_summary;
 use crate::agent_conversation_tools::{files, lines, one_line, short_command};
+use crate::agent_usage::timestamp_millis;
 use serde_json::Value;
 
 #[derive(Default)]
@@ -42,22 +44,23 @@ impl CodexParser {
         let Some(payload) = record.get("payload") else {
             return;
         };
+        let at = written_at(&record, payload);
         match str_of(payload, "type") {
-            "item_completed" => self.completed(payload),
+            "item_completed" => self.completed(payload, at),
             "turn_aborted" => {
                 let id = format!("{}:aborted", str_of(payload, "turn_id"));
-                self.push(id, notice("Interrupted"));
+                self.push(id, at, notice("Interrupted"));
             }
             "thread_rolled_back" => {
                 let turns = payload.get("num_turns").and_then(Value::as_u64);
                 self.drop_turns(turns.unwrap_or(0) as usize);
             }
-            "message" => self.message(&record, payload),
+            "message" => self.message(&record, payload, at),
             _ => {}
         }
     }
 
-    fn completed(&mut self, payload: &Value) {
+    fn completed(&mut self, payload: &Value, at: Option<i64>) {
         let Some(item) = payload.get("item") else {
             return;
         };
@@ -70,36 +73,34 @@ impl CodexParser {
         match str_of(item, "type") {
             "UserMessage" => {
                 let text = texts(item).join("\n\n");
-                let images = list(item, "content")
-                    .filter(|block| str_of(block, "type").contains("image"))
-                    .count();
+                let images = list(item, "content").filter(|b| is_image(b)).count();
                 if !text.is_empty() || images > 0 {
                     let text = capped(&text, PROMPT_CHARS);
-                    self.push(id, Body::Prompt { text, images });
+                    self.push(id, at, Body::Prompt { text, images });
                 }
             }
-            "AgentMessage" => self.said(id, &texts(item).join("\n\n")),
-            "Plan" => self.said(id, str_of(item, "text")),
-            "CommandExecution" => self.push(id, Body::Tool(command_run(item))),
+            "AgentMessage" => self.said(id, at, &texts(item).join("\n\n")),
+            "Plan" => self.said(id, at, str_of(item, "text")),
+            "CommandExecution" => self.push(id, at, Body::Tool(command_run(item))),
             "FileChange" => {
                 for (n, call) in file_changes(item).into_iter().enumerate() {
-                    self.push(format!("{id}#{n}"), Body::Tool(call));
+                    self.push(format!("{id}#{n}"), at, Body::Tool(call));
                 }
             }
             "McpToolCall" => {
                 let mut call = ToolCall::new(What::Other, "Used", str_of(item, "tool")).code();
                 call.note = str_of(item, "server").replace('_', " ");
                 call.state = state(item);
-                self.push(id, Body::Tool(call));
+                self.push(id, at, Body::Tool(call));
             }
             "Extension" if str_of(item, "kind") == "web.search" => {
                 if let Some(call) = web_search(item) {
-                    self.push(id, Body::Tool(call));
+                    self.push(id, at, Body::Tool(call));
                 }
             }
             "ImageView" => {
                 let call = ToolCall::file(What::Read, "Viewed", str_of(item, "path"));
-                self.push(id, Body::Tool(call));
+                self.push(id, at, Body::Tool(call));
             }
             "SubAgentActivity" if str_of(item, "kind") == "started" => {
                 let agent = str_of(item, "agent_path")
@@ -107,14 +108,14 @@ impl CodexParser {
                     .next()
                     .unwrap_or_default();
                 let call = ToolCall::new(What::Other, "Started agent", agent);
-                self.push(id, Body::Tool(call));
+                self.push(id, at, Body::Tool(call));
             }
-            "ContextCompaction" => self.push(id, notice("Conversation compacted")),
+            "ContextCompaction" => self.push(id, at, notice("Conversation compacted")),
             _ => {}
         }
     }
 
-    fn message(&mut self, record: &Value, payload: &Value) {
+    fn message(&mut self, record: &Value, payload: &Value, at: Option<i64>) {
         if self.typed {
             return;
         }
@@ -130,7 +131,7 @@ impl CodexParser {
             },
             _ => return,
         };
-        self.untyped.push(Item { id, body });
+        self.untyped.push(Item { id, at, body });
     }
 
     /// The same wherever the reading started: several can share a time.
@@ -140,11 +141,11 @@ impl CodexParser {
         format!("{timestamp}:{n}")
     }
 
-    fn said(&mut self, id: String, text: &str) {
+    fn said(&mut self, id: String, at: Option<i64>, text: &str) {
         let text = text.trim();
         if !text.is_empty() {
             let text = capped(text, TEXT_CHARS);
-            self.push(id, Body::Text { text });
+            self.push(id, at, Body::Text { text });
         }
     }
 
@@ -160,9 +161,18 @@ impl CodexParser {
         }
     }
 
-    fn push(&mut self, id: String, body: Body) {
-        self.items.push(Item { id, body });
+    fn push(&mut self, id: String, at: Option<i64>, body: Body) {
+        self.items.push(Item { id, at, body });
     }
+}
+
+/// When an entry was written. A typed record is written once its item is over,
+/// and says when that started: for a command, when it was run.
+fn written_at(record: &Value, payload: &Value) -> Option<i64> {
+    let started = payload.get("started_at_ms").and_then(Value::as_i64);
+    started
+        .filter(|ms| *ms > 0)
+        .or_else(|| timestamp_millis(record))
 }
 
 fn matters(line: &str, typed: bool) -> bool {
@@ -229,7 +239,12 @@ fn command_run(item: &Value) -> ToolCall {
         ToolCall::new(What::Run, "Ran", short_command(&script(item))).code()
     };
     call.state = state(item);
-    if let Some(code) = item.get("exit_code").and_then(Value::as_i64) {
+    let tests = (call.what == What::Run && call.state != ToolState::Running)
+        .then(|| test_summary(output(item)))
+        .flatten();
+    if let Some(tests) = tests {
+        call.note = tests;
+    } else if let Some(code) = item.get("exit_code").and_then(Value::as_i64) {
         if code != 0 && call.state == ToolState::Failed {
             call.note = format!("exit {code}");
         }
@@ -237,6 +252,15 @@ fn command_run(item: &Value) -> ToolCall {
         call.note = "denied".into();
     }
     call
+}
+
+/// What a command printed.
+pub(crate) fn output(item: &Value) -> &str {
+    ["aggregated_output", "formatted_output", "stdout"]
+        .iter()
+        .map(|key| str_of(item, key))
+        .find(|text| !text.is_empty())
+        .unwrap_or_default()
 }
 
 /// What the shell was given to run.
@@ -300,6 +324,12 @@ fn web_search(item: &Value) -> Option<ToolCall> {
     }
     let query = str_of(item, "query");
     (!query.is_empty()).then(|| ToolCall::new(What::Search, "Searched the web", one_line(query)))
+}
+
+/// A picture pasted with a prompt: how the prompt counts them and how the phone
+/// asks for one by its place among them.
+pub(crate) fn is_image(block: &Value) -> bool {
+    str_of(block, "type").contains("image")
 }
 
 #[cfg(test)]

@@ -177,6 +177,7 @@ const PHONE_FEATURES: &[&str] = &[
     SERVICE_RESTART_FEATURE,
     crate::remote_answers::FEATURE,
     conversation::FEATURE,
+    conversation::IMAGES_FEATURE,
     RESTART_TERMINAL_FEATURE,
     tab_menu::FEATURE,
     tab_menu::MOVE_FEATURE,
@@ -4915,7 +4916,9 @@ fn handle_msg(
                 watches.insert(key, RemoteWatch { stop, _watcher: None, take: None });
             }
         }
-        "conversationPage" | "conversationDetail" => conversation::handle(hub, out, t, &v),
+        "conversationPage" | "conversationDetail" | "conversationImage" => {
+            conversation::handle(hub, out, t, &v)
+        }
         "answerAgent" => answer::handle(hub, app, out, &v),
         "agentDialog" => send(ws, dialog::reply(hub, app, &v))?,
         "limitReminders" | "setLimitReminder" | "clearLimitReminder" => {

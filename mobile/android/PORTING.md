@@ -318,7 +318,8 @@ intents beyond the Token activity widget's pills, speech recognition, biometrics
 | UserDefaults | `lpm.push.registered.<localId>` | last acknowledged push registration |
 | UserDefaults | `lpm.notify.enabled` / `.waiting` / `.done` / `.error` / `.automation.started` / `.automation.done` / `.automation.error` / `.liveActivity` | missing = on, except `automation.started` (off) |
 | Android only | `liveActivity.dismissed` | Macs whose agents-at-work card was swiped away, kept off until their agents are done (iOS's system ends a dismissed Live Activity) |
-| UserDefaults | `appearanceMode`, `terminalFontSize` (12, 8–24), `terminalTheme` (`claude-dark`), `terminal.view` (`conversation`; missing = terminal) | appearance |
+| UserDefaults | `appearanceMode`, `terminalFontSize` (12, 8–24), `terminalTheme` (`claude-dark`), `terminal.view` (`conversation`; missing = terminal), `conversation.appearance` (`light` or `dark`; missing = `system`, the app's) | appearance |
+| UserDefaults | `conversation.seen` (`[terminal, entry]` pairs, the latest tab last, the newest 200 kept; Android: a JSON array string) | where the reader got to in each agent tab's conversation: the "New" divider, and where it opens |
 | UserDefaults | `speech.engine`, `speech.voiceId`, `speech.rate` | read aloud |
 | UserDefaults | `builtInTailscale.enabled`, `pairing.usesTailscaleApp` | Tailscale |
 | UserDefaults | `automation.scheduleOpen`, `automation.setupOpen`, `filePreviewMarkdownSource`, `actionPrimaryLastUsed`, `zoneOpenLayers`, `newTab.lastPick`, `gitReview.wrap` (missing = on), `gitMerge.method` (missing = `squash`), `macUpdate.dismissed.<id>` | UI memory |

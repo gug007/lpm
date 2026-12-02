@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// One terminal's conversation as the phone has it.
 struct ConversationList: Equatable {
@@ -15,6 +15,7 @@ struct ConversationList: Equatable {
     /// A whole list. What was scrolled back to stays when the list goes on from
     /// it; anything else is another conversation.
     mutating func reset(_ update: ConversationUpdate) {
+        let known = Set(items.map(\.id))
         let head = update.items.first.flatMap { first in items.firstIndex { $0.id == first.id } }
         if let head, head > 0 {
             items = items[..<head] + update.items
@@ -22,7 +23,15 @@ struct ConversationList: Equatable {
             items = update.items
             more = update.more
         }
-        sending = []
+        // A list sent again, as on a reconnect, still lacks what's queued: only the
+        // prompts it brings say what got there.
+        var arrived = update.items.filter { !known.contains($0.id) }.compactMap(\.prompt)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        sending.removeAll { prompt in
+            guard let at = arrived.firstIndex(of: prompt.text) else { return false }
+            arrived.remove(at: at)
+            return true
+        }
     }
 
     /// Entries that changed, and new ones.
@@ -42,6 +51,14 @@ struct ConversationList: Equatable {
 struct PendingPrompt: Identifiable, Equatable {
     let id = UUID()
     let text: String
+}
+
+/// An image attached to a prompt, as the phone has it.
+enum ConversationImage: Equatable {
+    case loading
+    /// Small enough for its bubble, made off the main thread, and the picture whole.
+    case loaded(thumb: UIImage, full: UIImage)
+    case failed(String)
 }
 
 /// What a tool call's opened line shows.
@@ -67,11 +84,17 @@ final class ConversationStore {
     @ObservationIgnored private var watched: [String: (source: AnswerSource, screens: Int)] = [:]
     @ObservationIgnored private let pages = MacRequests<ConversationPage>(timeout: .seconds(20))
     @ObservationIgnored private let parts = MacRequests<[ConversationPart]>(timeout: .seconds(20))
+    /// Prompts' attached images by "terminal/entry/index", fetched as they show.
+    private(set) var images: [String: ConversationImage] = [:]
+    @ObservationIgnored private let pictures = MacRequests<Data>(timeout: .seconds(30))
+    /// Where each tab's reader got to.
+    @ObservationIgnored let seen = ConversationSeen()
 
     /// How long a prompt sent to an agent that isn't working may take to show up.
     private static let sendingLapse: Duration = .seconds(12)
 
     var available: Bool { client?.hostFeatures.contains(LpmClient.agentConversationFeature) == true }
+    var showsImages: Bool { client?.hostFeatures.contains(LpmClient.conversationImagesFeature) == true }
 
     func list(_ terminal: String) -> ConversationList { lists[terminal] ?? ConversationList() }
 
@@ -96,6 +119,7 @@ final class ConversationStore {
         if update.error == nil {
             list.loaded = true
             if update.reset { list.reset(update) } else { list.apply(update.items) }
+            seen.arrived(update.id, newest: list.items.last?.id)
         }
         guard lists[update.id] != list else { return }
         lists[update.id] = list
@@ -139,6 +163,43 @@ final class ConversationStore {
         }
     }
 
+    func image(_ source: AnswerSource, item: String, index: Int) -> ConversationImage? {
+        images[imageKey(source, item, index)]
+    }
+
+    func loadImage(_ source: AnswerSource, item: String, index: Int) async {
+        let key = imageKey(source, item, index)
+        switch images[key] {
+        case .loading, .loaded: return
+        case .failed, nil: images[key] = .loading
+        }
+        do {
+            let data = try await pictures.request { [weak self] reqId in
+                self?.client?.requestConversationImage(id: source.terminal, project: source.project, item: item,
+                                                       index: index, reqId: reqId)
+            }
+            guard let full = UIImage(data: data) else {
+                images[key] = .failed("Couldn't read the image.")
+                return
+            }
+            let thumb = await full.byPreparingThumbnail(ofSize: Self.thumbSize(full.size)) ?? full
+            images[key] = .loaded(thumb: thumb, full: full)
+        } catch {
+            images[key] = .failed(error.localizedDescription)
+        }
+    }
+
+    private func imageKey(_ source: AnswerSource, _ item: String, _ index: Int) -> String {
+        "\(source.terminal)/\(item)/\(index)"
+    }
+
+    /// A prompt's thumbnail is 120×84 points: enough pixels to fill that at 3×.
+    private static func thumbSize(_ size: CGSize) -> CGSize {
+        guard size.width > 0, size.height > 0 else { return size }
+        let scale = min(1, max(360 / size.width, 252 / size.height))
+        return CGSize(width: size.width * scale, height: size.height * scale)
+    }
+
     private func key(_ source: AnswerSource, _ item: ConversationItem) -> String {
         "\(source.terminal)/\(item.id)/\(item.tool?.state.rawValue ?? "")"
     }
@@ -165,6 +226,7 @@ final class ConversationStore {
     func handleConnectionReset() {
         pages.failAll()
         parts.failAll()
+        pictures.failAll()
     }
 
     func deliverPage(reqId: String, _ page: ConversationPage?, error: String?) {
@@ -173,5 +235,9 @@ final class ConversationStore {
 
     func deliverDetail(reqId: String, _ loaded: [ConversationPart]?, error: String?) {
         parts.deliver(reqId: reqId, loaded, error: error)
+    }
+
+    func deliverImage(reqId: String, _ data: Data?, error: String?) {
+        pictures.deliver(reqId: reqId, data, error: error)
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AppearanceMode
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.GitAutoKind
 import cx.lpm.mobile.core.model.TerminalViewChoice
@@ -90,8 +91,37 @@ class ProjectMenuItemsTest {
         }
         compose.onNodeWithText("View").assertExists()
         compose.onNodeWithText("Terminal").assertExists()
+        compose.onNodeWithText("Appearance").assertDoesNotExist()
         compose.onNodeWithText("Conversation").performClick()
         assertEquals(listOf("conversation"), events)
+    }
+
+    @Test
+    fun aConversationPicksHowItLooks() {
+        compose.setContent {
+            LpmTheme {
+                Box {
+                    ContextMenu(expanded = true, onDismissRequest = {}) {
+                        ProjectMenuItems(
+                            state = ProjectMenuUiState(),
+                            project = storefront,
+                            actions = ProjectMenuActions(
+                                view = TerminalViewChoice(
+                                    TerminalViewMode.Conversation,
+                                    appearance = AppearanceMode.Dark,
+                                    onPickAppearance = { events += it.rawValue }
+                                ) {}
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Appearance").assertExists()
+        compose.onNodeWithText("Dark").assertExists()
+        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithText("Light").performClick()
+        assertEquals(listOf("light"), events)
     }
 
     @Test

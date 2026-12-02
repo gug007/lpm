@@ -55,7 +55,6 @@
     <string name="git_file_no_changes">No changes to show</string>
     <string name="git_file_loading">Loading diff…</string>
     <string name="git_file_show_all" tools:ignore="PluralsCandidate">Show all %1$d lines</string>
-    <string name="git_hunk_indent">⇥ %1$d</string>
 
     <!-- Commit -->
     <string name="git_commit_title">Commit</string>

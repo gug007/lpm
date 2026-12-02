@@ -7,9 +7,9 @@ import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.core.testing.keepCollecting
+import cx.lpm.mobile.core.ui.diff.DiffBlockKind
 import cx.lpm.mobile.feature.git.ReviewStores
 import cx.lpm.mobile.feature.git.demoSession
-import cx.lpm.mobile.feature.git.diff.DiffBlockKind
 import cx.lpm.mobile.feature.git.settle
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope

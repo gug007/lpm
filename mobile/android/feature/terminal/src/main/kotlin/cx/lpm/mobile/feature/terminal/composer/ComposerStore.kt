@@ -90,9 +90,24 @@ class ComposerStore internal constructor(
     fun appendQuoted(selected: String) {
         val body = selected.trim { it in NEWLINES }
         if (body.isEmpty()) return
+        appendParagraph("```\n" + body + "\n```\n")
+    }
+
+    /**
+     * Text from the conversation, as a paragraph of its own after whatever is typed:
+     * a quote to answer, a prompt to send again.
+     */
+    fun appendParagraph(paragraph: String) {
+        if (paragraph.isEmpty()) return
         var text = current.text
-        if (text.isNotEmpty()) text += if (text.endsWith("\n")) "\n" else "\n\n"
-        setText(text + "```\n" + body + "\n```\n")
+        if (text.isNotEmpty()) {
+            text += when {
+                text.endsWith("\n\n") -> ""
+                text.endsWith("\n") -> "\n"
+                else -> "\n\n"
+            }
+        }
+        setText(text + paragraph)
     }
 
     /** Put a prompt's text back as it was (a toast's Undo). */

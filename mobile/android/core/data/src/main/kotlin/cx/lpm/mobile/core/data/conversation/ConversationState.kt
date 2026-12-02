@@ -28,12 +28,19 @@ data class ConversationList(
      * anything else is another conversation.
      */
     private fun reset(update: ConversationUpdate): ConversationList {
+        val known = items.mapTo(HashSet()) { it.id }
         val first = update.items.firstOrNull()?.id
         val head = items.indexOfFirst { it.id == first }
+        // A list sent again, as on a reconnect, still lacks what's queued: only the
+        // prompts it brings say what got there.
+        val arrived = update.items.filter { it.id !in known }
+            .mapNotNull { it.prompt?.trim() }
+            .toMutableList()
+        val waiting = sending.filterNot { arrived.remove(it.text) }
         return if (head > 0) {
-            copy(items = items.take(head) + update.items, sending = emptyList())
+            copy(items = items.take(head) + update.items, sending = waiting)
         } else {
-            copy(items = update.items, more = update.more, sending = emptyList())
+            copy(items = update.items, more = update.more, sending = waiting)
         }
     }
 
@@ -64,8 +71,22 @@ sealed interface ConversationDetail {
     data class Failed(val error: String) : ConversationDetail
 }
 
+/**
+ * An image attached to a prompt, as the phone has it: its bytes once loaded, which
+ * the screen decodes.
+ */
+sealed interface ConversationImage {
+    data object Loading : ConversationImage
+
+    class Loaded(val data: ByteArray) : ConversationImage
+
+    data class Failed(val error: String) : ConversationImage
+}
+
 data class ConversationState(
     val lists: Map<String, ConversationList> = emptyMap(),
     /** Opened tool calls, by [ConversationStore.detailKey]. */
-    val details: Map<String, ConversationDetail> = emptyMap()
+    val details: Map<String, ConversationDetail> = emptyMap(),
+    /** Prompts' attached images by [ConversationStore.imageKey], fetched as they show. */
+    val images: Map<String, ConversationImage> = emptyMap()
 )

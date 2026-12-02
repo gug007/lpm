@@ -137,3 +137,42 @@ fn work_sent_to_the_background_says_so() {
         ("Started agent", "Review")
     );
 }
+
+fn ran(result: Value, detail: Option<Value>) -> (String, ToolState) {
+    let mut call = started("Bash", &json!({"command": "npm test"})).unwrap();
+    finished(&mut call, &result, detail.as_ref());
+    (call.note, call.state)
+}
+
+#[test]
+fn a_command_says_how_its_tests_went() {
+    let passed = json!({"content": "      Tests  23 passed (23)\n"});
+    assert_eq!(
+        ran(passed, Some(json!({"stdout": "…"}))),
+        ("23 passed".into(), ToolState::Done)
+    );
+    let failed = json!({"is_error": true, "content": "Exit code 1\nTests:       2 failed, 21 passed, 23 total"});
+    assert_eq!(
+        ran(failed, None),
+        ("2 failed, 21 passed".into(), ToolState::Failed)
+    );
+    let failed = json!({"is_error": true, "content": "Exit code 2\nerror: no such file"});
+    assert_eq!(ran(failed, None).0, "exit 2");
+    assert_eq!(ran(json!({"content": "built"}), None).0, "");
+}
+
+#[test]
+fn a_note_said_for_another_reason_stays() {
+    let background = ran(
+        json!({"content": "Tests  23 passed (23)"}),
+        Some(json!({"backgroundTaskId": "b1"})),
+    );
+    assert_eq!(background.0, "in the background");
+    let mut read = started("Read", &json!({"file_path": "/p/a.log"})).unwrap();
+    finished(
+        &mut read,
+        &json!({"content": "Tests  23 passed (23)"}),
+        None,
+    );
+    assert_eq!(read.note, "");
+}

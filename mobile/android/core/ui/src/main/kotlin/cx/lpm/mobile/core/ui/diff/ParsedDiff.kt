@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.git.diff
+package cx.lpm.mobile.core.ui.diff
 
 import androidx.compose.runtime.Immutable
 import cx.lpm.mobile.core.designsystem.code.SyntaxHighlighter
@@ -89,6 +89,13 @@ class ParsedDiff(
             )
         }
     }
+}
+
+/** `NSString.pathExtension`: what follows the last dot of the last path component. */
+fun extension(path: String): String {
+    val name = path.trimEnd('/').substringAfterLast('/')
+    val dot = name.lastIndexOf('.')
+    return if (dot <= 0) "" else name.substring(dot + 1)
 }
 
 private class BlockBuilder(

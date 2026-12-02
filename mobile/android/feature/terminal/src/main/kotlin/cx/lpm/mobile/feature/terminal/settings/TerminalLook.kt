@@ -2,10 +2,12 @@ package cx.lpm.mobile.feature.terminal.settings
 
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
+import cx.lpm.mobile.core.model.AppearanceMode
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.web.TerminalPrefs
 import cx.lpm.mobile.core.web.TerminalTheme
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -34,6 +36,27 @@ internal fun AppPreferences.terminalViewModes(): Flow<TerminalViewMode> =
 
 internal fun AppPreferences.setTerminalViewMode(mode: TerminalViewMode) =
     setString(PreferenceKeys.TERMINAL_VIEW, mode.id)
+
+/** How conversations look (the "…" menu's View › Appearance); missing is the app's. */
+internal val AppPreferences.conversationAppearance: AppearanceMode
+    get() = AppearanceMode.of(string(PreferenceKeys.CONVERSATION_APPEARANCE))
+
+internal fun AppPreferences.conversationAppearances(): Flow<AppearanceMode> =
+    data.map { conversationAppearance }.distinctUntilChanged()
+
+internal fun AppPreferences.setConversationAppearance(appearance: AppearanceMode) =
+    setString(PreferenceKeys.CONVERSATION_APPEARANCE, appearance.rawValue)
+
+/** What an agent tab's screen shows and how, with whether its conversation was [read]. */
+internal data class TerminalViews(
+    val look: TerminalLook,
+    val mode: TerminalViewMode,
+    val appearance: AppearanceMode,
+    val read: Boolean
+)
+
+internal fun AppPreferences.terminalViews(read: Flow<Boolean>): Flow<TerminalViews> =
+    combine(terminalLooks(), terminalViewModes(), conversationAppearances(), read, ::TerminalViews)
 
 internal fun AppPreferences.setTerminalFontSize(size: Int) = setInt(
     PreferenceKeys.TERMINAL_FONT_SIZE,

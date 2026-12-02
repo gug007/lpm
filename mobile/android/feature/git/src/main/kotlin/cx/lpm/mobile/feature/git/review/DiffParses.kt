@@ -1,7 +1,8 @@
 package cx.lpm.mobile.feature.git.review
 
 import cx.lpm.mobile.core.model.GitDiffResult
-import cx.lpm.mobile.feature.git.diff.ParsedDiff
+import cx.lpm.mobile.core.ui.diff.ParsedDiff
+import cx.lpm.mobile.core.ui.diff.extension
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -53,13 +54,6 @@ internal class DiffParses(
         sources.remove(path)
         if (path in mutable.value) mutable.update { it - path }
     }
-}
-
-/** `NSString.pathExtension`: what follows the last dot of the last path component. */
-internal fun extension(path: String): String {
-    val name = path.trimEnd('/').substringAfterLast('/')
-    val dot = name.lastIndexOf('.')
-    return if (dot <= 0) "" else name.substring(dot + 1)
 }
 
 /** `NSString.lastPathComponent`. */

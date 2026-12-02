@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.git.diff
+package cx.lpm.mobile.core.ui.diff
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -25,11 +25,7 @@ import androidx.compose.ui.unit.dp
  * code, whose continuation rows hang under the code rather than under the gutter.
  */
 @Composable
-internal fun WrappedDiffCodeBlock(
-    block: DiffBlock,
-    colors: DiffColors,
-    modifier: Modifier = Modifier
-) {
+fun WrappedDiffCodeBlock(block: DiffBlock, colors: DiffColors, modifier: Modifier = Modifier) {
     Column(modifier) {
         block.lines.forEach { line ->
             key(line.id) {

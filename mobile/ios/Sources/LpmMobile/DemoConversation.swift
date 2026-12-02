@@ -54,6 +54,7 @@ extension DemoServer {
     private func demoConversationAdd(_ id: String, _ fields: [String: Any], name: String? = nil) {
         var item = fields
         item["id"] = "\(id)/\(name ?? String((world.conversations[id] ?? []).count))"
+        item["at"] = Int(Date().timeIntervalSince1970 * 1000)
         world.conversations[id, default: []].append(item)
         guard world.conversationWatches.contains(id) else { return }
         push(conversationFrame(id, reset: false, items: [item]))
@@ -88,7 +89,7 @@ extension DemoServer {
         5: ("payments", tool("edit", "Created", "payments.ts", path: "lib/payments.ts", note: "86 lines")),
         6: ("form", tool("edit", "Edited", "CheckoutForm.tsx", path: "components/CheckoutForm.tsx", added: 42, removed: 18)),
         7: ("page", tool("edit", "Edited", "page.tsx", path: "app/checkout/page.tsx", added: 9, removed: 3)),
-        8: ("test", tool("run", "Ran", "npm test")),
+        8: ("test", tool("run", "Ran", "npm test", note: "23 passed")),
         9: ("readme", tool("edit", "Edited", "README.md", path: "README.md", added: 6, removed: 0)),
         10: ("done", ["kind": "text", "text": "Done — checkout is now a two-step flow:\n\n- **lib/payments.ts** — payment intent creation and card validation\n- **components/CheckoutForm.tsx** — shipping and payment steps\n- **app/checkout/page.tsx** — wires up the step state\n- **README.md** — documents the new flow\n\nAll 23 tests pass. Want me to update the cart badge to match the new flow?"]),
     ]

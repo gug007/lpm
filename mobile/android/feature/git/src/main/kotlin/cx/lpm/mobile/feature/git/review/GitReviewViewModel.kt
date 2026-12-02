@@ -17,12 +17,12 @@ import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.navigation.GitReviewKey
+import cx.lpm.mobile.core.ui.diff.ParsedDiff
+import cx.lpm.mobile.core.ui.diff.promptDiff
 import cx.lpm.mobile.feature.git.data.CommitDraft
 import cx.lpm.mobile.feature.git.data.ReviewDraftsState
 import cx.lpm.mobile.feature.git.data.ReviewDraftsStore
 import cx.lpm.mobile.feature.git.di.DiffDispatcher
-import cx.lpm.mobile.feature.git.diff.ParsedDiff
-import cx.lpm.mobile.feature.git.diff.promptDiff
 import cx.lpm.mobile.feature.git.ui.AILimitContext
 import cx.lpm.mobile.feature.git.ui.AILimitSource
 import dagger.assisted.Assisted

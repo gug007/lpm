@@ -7,18 +7,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.ConversationTool.State
+import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.feature.terminal.ControlHandoffBar
 import cx.lpm.mobile.feature.terminal.conversation.ConversationActions
 import cx.lpm.mobile.feature.terminal.conversation.ConversationScreen
@@ -53,13 +57,18 @@ class ConversationUiTest {
                     )
                 },
                 detail = { details[it.id] },
-                onOpenPath = { events += "open $it" }
+                onOpenPath = { events += "open $it" },
+                onCompose = { events += "compose $it" },
+                links = ConversationFileLinks(state.items)
             )
         )
     }
 
-    private fun items(vararg items: ConversationItem) =
-        ConversationUiState(rows = ConversationRow.rows(items.toList()), loaded = true)
+    private fun items(vararg items: ConversationItem) = ConversationUiState(
+        items = items.toList(),
+        rows = ConversationRow.rows(items.toList()),
+        loaded = true
+    )
 
     private fun tool(
         id: String,
@@ -67,15 +76,64 @@ class ConversationUiTest {
         verb: String,
         subject: String,
         path: String = "",
-        changes: Pair<Int, Int>? = null
+        changes: Pair<Int, Int>? = null,
+        state: State = State.Done,
+        at: Long? = null
     ) = ConversationItem(
         id,
         Kind.Tool(
             ConversationTool(
-                what, verb, subject, true, path, changes?.first, changes?.second, "", State.Done
+                what, verb, subject, true, path, changes?.first, changes?.second, "", state
+            )
+        ),
+        at
+    )
+
+    @Test
+    fun `a finished turn says how long it took and what it changed`() {
+        val now = System.currentTimeMillis()
+        show(
+            items(
+                ConversationItem("p", Kind.Prompt("Fix it", 0), now),
+                tool("e1", "edit", "Edited", "a.ts", "/p/a.ts", 2 to 1, at = now + 60_000),
+                tool("e2", "edit", "Edited", "b.ts", "/p/b.ts", 3 to 0, at = now + 134_000)
             )
         )
-    )
+        compose.onNodeWithText("Worked 2m 14s").assertExists()
+        compose.onNodeWithContentDescription("2 files changed, 5 added, 1 removed").assertExists()
+        compose.onNodeWithContentDescription("b.ts, 3 added, 0 removed").performClick()
+        assertEquals(listOf("open /p/b.ts"), events)
+    }
+
+    @Test
+    fun `what came in since the last look starts under a divider`() {
+        val state = items(
+            ConversationItem("a", Kind.Text("seen")),
+            ConversationItem("b", Kind.Text("not yet"))
+        ).copy(newRow = "b")
+        show(state)
+        compose.onNodeWithContentDescription("New since you last looked").assertExists()
+    }
+
+    @Test
+    fun `an answer quotes into the reply and its files open`() {
+        show(
+            items(
+                tool("e1", "edit", "Edited", "page.tsx", "/p/app/page.tsx"),
+                ConversationItem("t", Kind.Text("Changed **page.tsx**.\n\nDone."))
+            )
+        )
+        compose.onNodeWithText("Done.").performTouchInput { longClick() }
+        compose.onNodeWithText("Quote in Reply").performClick()
+        assertEquals(listOf("compose > Changed page.tsx.\n> Done.\n\n"), events)
+    }
+
+    @Test
+    fun `a step that failed opens to why`() {
+        show(items(tool("x", "run", "Ran", "npm test", state = State.Failed)))
+        compose.onNodeWithText("all good").assertExists()
+        assertEquals(listOf("detail x"), events)
+    }
 
     @Test
     fun `every entry has its row and reads fold into one`() {

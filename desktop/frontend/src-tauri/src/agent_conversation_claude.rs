@@ -10,6 +10,7 @@ use crate::agent_conversation::{
 };
 use crate::agent_conversation_tools as tools;
 use crate::agent_last_answer::{is_injected, SYNTHETIC_MODEL};
+use crate::agent_usage::timestamp_millis;
 use crate::claude_turn::INTERRUPTED;
 use serde::Deserialize;
 use serde_json::Value;
@@ -164,7 +165,7 @@ impl ClaudeParser {
                             format!("{uuid}:{n}")
                         };
                         let text = capped(text, TEXT_CHARS);
-                        self.push(id, Body::Text { text });
+                        self.push(record, id, Body::Text { text });
                     }
                 }
                 "tool_use" => {
@@ -175,7 +176,7 @@ impl ClaudeParser {
                     };
                     call.state = ToolState::Running;
                     self.calls.insert(id.clone(), self.items.len());
-                    self.push(id, Body::Tool(call));
+                    self.push(record, id, Body::Tool(call));
                 }
                 _ => {}
             }
@@ -232,17 +233,20 @@ impl ClaudeParser {
             text: capped(&said.text, PROMPT_CHARS),
             images: said.images,
         };
-        self.push(id, body);
+        self.push(record, id, body);
     }
 
     fn notice(&mut self, record: &Value, text: &str) {
         let id = str_of(record, "uuid").to_string();
         let text = capped(text.lines().next().unwrap_or_default().trim(), 300);
-        self.push(id, Body::Notice { text });
+        self.push(record, id, Body::Notice { text });
     }
 
-    fn push(&mut self, id: String, body: Body) {
-        self.items.push(Item { id, body });
+    /// An entry of `record`, at the time it was written: a call's result comes
+    /// later and leaves it.
+    fn push(&mut self, record: &Value, id: String, body: Body) {
+        let at = timestamp_millis(record);
+        self.items.push(Item { id, at, body });
     }
 }
 
@@ -277,10 +281,7 @@ fn prompt(content: &Value) -> Option<Said> {
                 .iter()
                 .filter_map(|b| b.get("text")?.as_str())
                 .collect(),
-            blocks
-                .iter()
-                .filter(|b| str_of(b, "type") == "image")
-                .count(),
+            blocks.iter().filter(|b| is_image(b)).count(),
         ),
         _ => return None,
     };
@@ -384,6 +385,12 @@ pub(crate) fn tool_results(content: Option<&Value>) -> Option<Vec<&Value>> {
         .filter(|block| str_of(block, "type") == "tool_result")
         .collect();
     (!results.is_empty()).then_some(results)
+}
+
+/// A picture pasted with a prompt: how the prompt counts them and how the phone
+/// asks for one by its place among them.
+pub(crate) fn is_image(block: &Value) -> bool {
+    str_of(block, "type") == "image"
 }
 
 #[cfg(test)]

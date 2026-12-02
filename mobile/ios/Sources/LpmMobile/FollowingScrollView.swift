@@ -13,11 +13,29 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     /// Turning true takes the reader back to the end wherever they are, as
     /// sending a reply does.
     var returnToEnd = false
+    /// What's listed, oldest first. Given, a button back to the end shows while the
+    /// reader is away from it, with how many of these came in since they left.
+    var entries: [String]?
+    /// A view to open on rather than the end, put at the top. One less than a
+    /// screen from the end leaves the end in view.
+    var start: String?
+    /// Whether the end is on screen, each time that changes.
+    var onSeesEnd: ((Bool) -> Void)?
     @ViewBuilder let content: () -> Content
 
     @State private var atEnd = true
     @State private var viewportHeight: CGFloat = 0
-    @State private var contentTop: CGFloat?
+    /// Where the content is in the scroll view. Read only off the body, so scrolling
+    /// doesn't draw the view again.
+    @State private var placed: CGRect?
+    /// The end is on screen, and the reader got there.
+    @State private var seesEnd = false
+    /// The newest entry when the reader left the end.
+    @State private var leftAt: String?
+    /// On the way to the end or to `start`: passing by isn't the reader moving.
+    @State private var heading: Heading?
+
+    private enum Heading { case end, start }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -30,21 +48,97 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                 // decides where the reader is; new output just grows the content
                 // and can't count as them leaving the end.
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { frame in
-                    defer { contentTop = frame.minY }
-                    guard let top = contentTop, frame.minY != top, viewportHeight > 0 else { return }
-                    atEnd = frame.maxY - viewportHeight <= followSlack
+                    let old = placed
+                    placed = frame
+                    defer { settle() }
+                    // Turning the phone reflows the content and moves it too.
+                    guard let old, frame.minY != old.minY, frame.width == old.width,
+                          viewportHeight > 0 else { return }
+                    let end = nearEnd(frame)
+                    if heading == .end {
+                        if end { heading = nil }
+                        return
+                    }
+                    atEnd = end
                 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
-            .onAppear { proxy.scrollTo(followBottomID, anchor: .bottom) }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                viewportHeight = size.height
+                guard follows else { return }
+                DispatchQueue.main.async { proxy.scrollTo(followBottomID, anchor: .bottom) }
+            }
+            .overlay(alignment: .bottom) {
+                if entries != nil, !atEnd, heading == nil {
+                    JumpToEndButton(count: unseen) { toEnd(proxy) }
+                        .padding(.bottom, 10)
+                        .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                }
+            }
+            .animation(.easeOut(duration: 0.15), value: atEnd)
+            .onAppear {
+                if let start { open(at: start, proxy) } else { proxy.scrollTo(followBottomID, anchor: .bottom) }
+            }
+            .onChange(of: start) { _, id in
+                if let id { open(at: id, proxy) }
+            }
             .onChange(of: follow) { _, _ in
-                guard atEnd else { return }
-                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(followBottomID, anchor: .bottom) }
+                guard follows else { return }
+                // Once the new output is laid out: a lazy stack sizes a row only after
+                // it's there, so the end isn't where it will be until then.
+                DispatchQueue.main.async {
+                    guard follows else { return }
+                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(followBottomID, anchor: .bottom) }
+                }
             }
             .onChange(of: returnToEnd) { _, now in
-                guard now else { return }
-                atEnd = true
-                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(followBottomID, anchor: .bottom) }
+                if now { toEnd(proxy) }
+            }
+            .onChange(of: atEnd) { _, now in leftAt = now ? nil : entries?.last }
+            .onChange(of: seesEnd, initial: true) { _, now in onSeesEnd?(now) }
+        }
+    }
+
+    /// New output keeps the end in view.
+    private var follows: Bool { atEnd && heading != .start }
+
+    private func nearEnd(_ frame: CGRect) -> Bool {
+        viewportHeight > 0 && frame.maxY - viewportHeight <= followSlack
+    }
+
+    private func settle() {
+        let now = heading == nil && placed.map(nearEnd) == true
+        if seesEnd != now { seesEnd = now }
+    }
+
+    private var unseen: Int {
+        guard let entries, let leftAt, let at = entries.lastIndex(of: leftAt) else { return 0 }
+        return entries.count - 1 - at
+    }
+
+    private func toEnd(_ proxy: ScrollViewProxy) {
+        heading = .end
+        atEnd = true
+        settle()
+        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(followBottomID, anchor: .bottom) }
+        // A lazy stack learns its rows' heights on the way, so the end may have moved.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            guard heading == .end else { return }
+            heading = nil
+            proxy.scrollTo(followBottomID, anchor: .bottom)
+            settle()
+        }
+    }
+
+    private func open(at id: String, _ proxy: ScrollViewProxy) {
+        heading = .start
+        settle()
+        DispatchQueue.main.async {
+            proxy.scrollTo(id, anchor: .top)
+            DispatchQueue.main.async {
+                guard heading == .start else { return }
+                heading = nil
+                if let placed { atEnd = nearEnd(placed) }
+                settle()
             }
         }
     }

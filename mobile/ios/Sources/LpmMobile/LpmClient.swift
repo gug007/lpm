@@ -57,6 +57,7 @@ final class LpmClient: NSObject {
     var onConversation: ((_ update: ConversationUpdate) -> Void)?
     var onConversationPage: ((_ reqId: String, _ page: ConversationPage?, _ error: String?) -> Void)?
     var onConversationDetail: ((_ reqId: String, _ parts: [ConversationPart]?, _ error: String?) -> Void)?
+    var onConversationImage: ((_ reqId: String, _ data: Data?, _ error: String?) -> Void)?
     var onUpload: ((_ id: String, _ reqId: String, _ path: String) -> Void)?
     var onUploadStep: ((UploadStep) -> Void)?
     var onDictation: ((DictationEvent) -> Void)?
@@ -312,6 +313,7 @@ final class LpmClient: NSObject {
     static let serviceRestartFeature = "serviceRestart"
     static let agentAnswersFeature = "agentAnswers"
     static let agentConversationFeature = "agentConversation"
+    static let conversationImagesFeature = "conversationImages"
     static let restartTerminalFeature = "restartTerminal"
     static let projectAboutFeature = "projectAbout"
     static let linkIconFeature = "linkIcon"
@@ -1040,6 +1042,9 @@ final class LpmClient: NSObject {
     func requestConversationDetail(id: String, project: String, item: String, reqId: String) {
         sendLive(Wire.conversationDetail(id: id, project: project, item: item, reqId: reqId))
     }
+    func requestConversationImage(id: String, project: String, item: String, index: Int, reqId: String) {
+        sendLive(Wire.conversationImage(id: id, project: project, item: item, index: index, reqId: reqId))
+    }
     func uploadBlob(_ id: String, _ b64: String, mime: String, name: String?, reqId: String) {
         send(Wire.upload(id: id, data: b64, mime: mime, name: name, reqId: reqId))
     }
@@ -1732,6 +1737,7 @@ final class LpmClient: NSObject {
             case .conversation(let update): self.onConversation?(update)
             case .conversationPage(let reqId, let page, let error): self.onConversationPage?(reqId, page, error)
             case .conversationDetail(let reqId, let parts, let error): self.onConversationDetail?(reqId, parts, error)
+            case .conversationImage(let reqId, let data, let error): self.onConversationImage?(reqId, data, error)
             case .upload(let id, let reqId, let path): self.onUpload?(id, reqId, path)
             case .uploadStep(let step): self.onUploadStep?(step)
             case .dictation(let event): self.onDictation?(event)

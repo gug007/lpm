@@ -5,20 +5,25 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
+import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.data.conversation.ConversationList
+import cx.lpm.mobile.core.data.conversation.ConversationSeen
 import cx.lpm.mobile.core.data.conversation.ConversationState
 import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.conversation.firstNew
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionState
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.agentRow
+import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.ask
 import dagger.assisted.Assisted
@@ -31,7 +36,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** The terminal whose conversation is shown. */
@@ -59,7 +63,8 @@ class ConversationViewModel @AssistedInject constructor(
             MutableStateFlow(ConversationUiState(connected = false))
         } else {
             combine(
-                conversations.state.map(::shown).distinctUntilChanged(),
+                combine(conversations.state, conversations.seen.visits, ::shown)
+                    .distinctUntilChanged(),
                 projects.state,
                 dialogs.state,
                 session.state,
@@ -69,7 +74,7 @@ class ConversationViewModel @AssistedInject constructor(
                     viewModelScope,
                     SharingStarted.WhileSubscribed(5_000),
                     build(
-                        shown(conversations.state.value),
+                        shown(conversations.state.value, conversations.seen.visits.value),
                         projects.state.value,
                         dialogs.state.value,
                         session.state.value
@@ -80,14 +85,26 @@ class ConversationViewModel @AssistedInject constructor(
     /** This tab's conversation; its rows are folded again only when it changes. */
     private data class Shown(
         val list: ConversationList,
-        val details: Map<String, ConversationDetail>
+        val details: Map<String, ConversationDetail>,
+        val images: Map<String, ConversationImage>,
+        val visit: ConversationSeen.Visit?
     ) {
-        val rows by lazy { ConversationRow.rows(list.items) }
+        private val finished by lazy { ConversationRow.rows(list.items) }
+        private val going by lazy { ConversationRow.rows(list.items, live = true) }
+        val links by lazy { ConversationFileLinks(list.items) }
+        val firstNew by lazy { visit?.firstNew(list.items) }
+
+        fun rows(live: Boolean): List<ConversationRow> = if (live) going else finished
     }
 
-    private fun shown(conversations: ConversationState) = Shown(
+    private fun shown(
+        conversations: ConversationState,
+        visits: Map<String, ConversationSeen.Visit>
+    ) = Shown(
         list = conversations.lists[target.terminal] ?: ConversationList(),
-        details = conversations.details
+        details = conversations.details,
+        images = conversations.images,
+        visit = visits[target.terminal]
     )
 
     private fun build(
@@ -100,14 +117,24 @@ class ConversationViewModel @AssistedInject constructor(
         val agent = agent(projects)
         val ask: AgentAsk? = agent?.takeIf { it.state == AgentState.NeedsYou }
             ?.let { dialogs.ask(target.terminal, it.id) }
+        val live = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou
+        val rows = shown.rows(live)
+        val newRow = shown.firstNew?.let { id ->
+            rows.firstOrNull { row -> row.items.any { it.id == id } }?.id
+        }
         return ConversationUiState(
-            rows = shown.rows,
+            items = list.items,
+            rows = rows,
             more = list.more,
             loadingEarlier = list.loadingEarlier,
             loaded = list.loaded,
             error = list.error,
             sending = list.sending,
             details = shown.details,
+            images = shown.images,
+            showsImages = conversations?.showsImages == true,
+            links = shown.links,
+            newRow = newRow,
             agent = agent,
             ask = ask,
             connected = !session.away
@@ -125,6 +152,41 @@ class ConversationViewModel @AssistedInject constructor(
     fun unwatch() {
         conversations?.unwatch(target.terminal)
     }
+
+    private var visiting = false
+
+    /** A screen shows the conversation: what came in since the last look is marked. */
+    fun show() {
+        if (visiting) return
+        visiting = true
+        conversations?.seen?.begin(target.terminal)
+    }
+
+    /** The screen went, other than to come straight back turned. */
+    fun hide() {
+        if (!visiting) return
+        visiting = false
+        conversations?.seen?.end(target.terminal)
+    }
+
+    override fun onCleared() {
+        hide()
+    }
+
+    /** The reader has had the end on screen, up to [entry]. */
+    fun markSeen(entry: String) {
+        conversations?.seen?.mark(target.terminal, entry)
+    }
+
+    fun loadImage(item: String, index: Int) {
+        conversations?.loadImage(target.terminal, target.project, item, index)
+    }
+
+    fun image(
+        images: Map<String, ConversationImage>,
+        item: String,
+        index: Int
+    ): ConversationImage? = images[ConversationStore.imageKey(target.terminal, item, index)]
 
     fun loadEarlier() {
         conversations?.loadEarlier(target.terminal, target.project)

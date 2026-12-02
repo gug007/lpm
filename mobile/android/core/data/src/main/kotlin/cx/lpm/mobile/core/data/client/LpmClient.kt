@@ -473,6 +473,9 @@ class LpmClient internal constructor(
         // `conversationWatch` and its requests: an agent tab's conversation as a list.
         const val AGENT_CONVERSATION_FEATURE = "agentConversation"
 
+        // `conversationImage`: the images attached to a conversation's prompts.
+        const val CONVERSATION_IMAGES_FEATURE = "conversationImages"
+
         // `agentDialog`, and `answerAgent` with `action: "pick"`.
         const val AGENT_DIALOG_FEATURE = "agentDialog"
 

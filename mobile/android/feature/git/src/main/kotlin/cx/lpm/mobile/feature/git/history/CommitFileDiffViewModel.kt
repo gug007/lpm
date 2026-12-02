@@ -11,9 +11,9 @@ import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionState
 import cx.lpm.mobile.core.model.CommitFile
 import cx.lpm.mobile.core.navigation.GitCommitFileKey
+import cx.lpm.mobile.core.ui.diff.ParsedDiff
+import cx.lpm.mobile.core.ui.diff.extension
 import cx.lpm.mobile.feature.git.di.DiffDispatcher
-import cx.lpm.mobile.feature.git.diff.ParsedDiff
-import cx.lpm.mobile.feature.git.review.extension
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject

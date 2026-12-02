@@ -69,6 +69,7 @@ import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.WeeklyRecap
 import cx.lpm.mobile.core.protocol.AnswersReply
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
+import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
@@ -260,6 +261,7 @@ abstract class LpmClientCallbacks {
     var onConversation: ((update: ConversationUpdate) -> Unit)? = null
     var onConversationPage: ((reply: ConversationPageReply) -> Unit)? = null
     var onConversationDetail: ((reply: ConversationDetailReply) -> Unit)? = null
+    var onConversationImage: ((reply: ConversationImageReply) -> Unit)? = null
 
     // The Talk button: the plan the Mac made of a sentence, and whether it ran it.
     var onTalkPlan: ((reply: TalkPlanReply) -> Unit)? = null

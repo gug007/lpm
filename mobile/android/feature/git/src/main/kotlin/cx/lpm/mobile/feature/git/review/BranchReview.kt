@@ -4,8 +4,8 @@ import cx.lpm.mobile.core.data.git.GitExtrasState
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitState
 import cx.lpm.mobile.core.model.BranchScope
+import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.feature.git.data.ReviewDraftsState
-import cx.lpm.mobile.feature.git.diff.ParsedDiff
 
 /**
  * Changes' Branch scope (iOS `GitBranchReviewList`): every file the branch's own

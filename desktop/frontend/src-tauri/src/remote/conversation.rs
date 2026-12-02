@@ -4,8 +4,9 @@
 // `conversationWatch` pushes the newest entries at once and then whatever
 // changes, on the cadence of the live service logs: an agent at work appends to
 // its transcript all the time, and only what was appended is read and sent.
-// `conversationPage` answers with what came before an entry, and
-// `conversationDetail` with what one tool call was given and returned.
+// `conversationPage` answers with what came before an entry,
+// `conversationDetail` with what one tool call was given and returned, and
+// `conversationImage` with a picture pasted with a prompt.
 //
 // As with `answers`, the phone names a terminal and never a session. The session
 // is looked up again on every tick: /clear starts another one, and a Codex tab
@@ -21,6 +22,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub(crate) const FEATURE: &str = "agentConversation";
+/// The phone may send `conversationImage`.
+pub(crate) const IMAGES_FEATURE: &str = "conversationImages";
 
 const POLL: Duration = Duration::from_millis(500);
 /// A transcript that isn't there yet is looked for less often: the search walks
@@ -75,6 +78,7 @@ pub(super) fn handle(hub: &RemoteHub, out: &SyncSender<String>, t: &str, v: &Val
     std::thread::spawn(move || {
         let answer = match t.as_str() {
             "conversationPage" => page(&project, session, str_arg(&v, "before"), limit(&v)),
+            "conversationImage" => image(&project, session, str_arg(&v, "item"), index(&v)),
             _ => detail(&project, session, str_arg(&v, "item")),
         };
         let mut reply = answer.unwrap_or_else(|e| json!({ "ok": false, "error": e }));
@@ -288,6 +292,12 @@ fn transcript(project: &str, session: &AgentSession) -> Result<Option<Transcript
     locate(project, &session.provider, &session.session_id)
 }
 
+/// The session's transcript, or `gone` when there's none to read.
+fn found(project: &str, session: Option<AgentSession>, gone: &str) -> Result<Transcript, String> {
+    let session = session.ok_or_else(|| gone.to_string())?;
+    transcript(project, &session)?.ok_or_else(|| gone.to_string())
+}
+
 /// The entries before `before`, oldest first.
 fn page(
     project: &str,
@@ -296,7 +306,7 @@ fn page(
     limit: usize,
 ) -> Result<Value, String> {
     let gone = || "The conversation has moved on. Open it again.".to_string();
-    let transcript = transcript(project, &session.ok_or_else(gone)?)?.ok_or_else(gone)?;
+    let transcript = found(project, session, &gone())?;
     let reader = Reader::open_whole(transcript).map_err(|e| e.to_string())?;
     let items = reader.items();
     let end = items
@@ -308,12 +318,31 @@ fn page(
 }
 
 fn detail(project: &str, session: Option<AgentSession>, item: &str) -> Result<Value, String> {
-    let gone = || "This isn't in the conversation any more.".to_string();
-    let transcript = transcript(project, &session.ok_or_else(gone)?)?.ok_or_else(gone)?;
+    let transcript = found(project, session, NOT_THERE)?;
     let parts = crate::agent_conversation_detail::read(&transcript, item)
         .map_err(|e| e.to_string())?
-        .ok_or_else(gone)?;
+        .ok_or_else(|| NOT_THERE.to_string())?;
     Ok(json!({ "ok": true, "item": item, "parts": parts }))
+}
+
+/// Picture `index` of prompt `item`, as it was pasted.
+fn image(
+    project: &str,
+    session: Option<AgentSession>,
+    item: &str,
+    index: usize,
+) -> Result<Value, String> {
+    let transcript = found(project, session, NOT_THERE)?;
+    let picture = crate::agent_conversation_image::read(&transcript, item, index)?
+        .ok_or_else(|| NOT_THERE.to_string())?;
+    Ok(json!({ "ok": true, "mime": picture.mime, "data": picture.data }))
+}
+
+const NOT_THERE: &str = "This isn't in the conversation any more.";
+
+fn index(v: &Value) -> usize {
+    let asked = v.get("index").and_then(Value::as_u64).unwrap_or(0);
+    usize::try_from(asked).unwrap_or(usize::MAX)
 }
 
 fn limit(v: &Value) -> usize {

@@ -1,13 +1,15 @@
 package cx.lpm.mobile.core.model
 
+import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
 
 /**
  * One entry of an agent tab's conversation, as the Mac reads it from the transcript
  * the agent keeps (PROTOCOL.md, An agent's conversation). [id] stays the same while
- * the entry changes: a tool call that finishes.
+ * the entry changes: a tool call that finishes. [at] is when the agent wrote it, in
+ * Unix milliseconds, from Macs that say.
  */
-data class ConversationItem(val id: String, val kind: Kind) {
+data class ConversationItem(val id: String, val kind: Kind, val at: Long? = null) {
     sealed interface Kind {
         data class Prompt(val text: String, val images: Int) : Kind
         data class Text(val text: String) : Kind
@@ -17,6 +19,7 @@ data class ConversationItem(val id: String, val kind: Kind) {
 
     val tool: ConversationTool? get() = (kind as? Kind.Tool)?.tool
     val isPrompt: Boolean get() = kind is Kind.Prompt
+    val prompt: String? get() = (kind as? Kind.Prompt)?.text
 
     companion object {
         fun parse(o: JsonObject): ConversationItem? {
@@ -29,7 +32,7 @@ data class ConversationItem(val id: String, val kind: Kind) {
                 "notice" -> Kind.Notice(text)
                 else -> return null
             }
-            return ConversationItem(id, kind)
+            return ConversationItem(id, kind, o.numberLong("at"))
         }
     }
 }
@@ -93,16 +96,20 @@ data class ConversationPart(val label: String, val style: Style, val text: Strin
 
 /**
  * The conversation as it's drawn: each entry its own row, but for a run of reads and
- * searches, which is one.
+ * searches, which is one; a day's start; and what a finished turn came to.
  */
 sealed interface ConversationRow {
     val id: String
 
+    /** The entries the row shows. */
+    val items: List<ConversationItem>
+
     data class Entry(val item: ConversationItem) : ConversationRow {
         override val id: String get() = item.id
+        override val items: List<ConversationItem> get() = listOf(item)
     }
 
-    data class Lookups(val items: List<ConversationItem>) : ConversationRow {
+    data class Lookups(override val items: List<ConversationItem>) : ConversationRow {
         override val id: String get() = "lookups:" + items.first().id
 
         private val calls: List<ConversationTool> get() = items.mapNotNull { it.tool }
@@ -115,24 +122,18 @@ sealed interface ConversationRow {
             get() = calls.lastOrNull()?.takeIf { it.state == ConversationTool.State.Running }
     }
 
-    companion object {
-        fun rows(items: List<ConversationItem>): List<ConversationRow> = buildList {
-            val run = mutableListOf<ConversationItem>()
-            fun flush() {
-                if (run.size > 1) add(Lookups(run.toList())) else run.forEach { add(Entry(it)) }
-                run.clear()
-            }
-            for (item in items) {
-                if (item.tool?.isLookup == true) {
-                    run += item
-                } else {
-                    flush()
-                    add(Entry(item))
-                }
-            }
-            flush()
-        }
+    /** Where a day starts, above the entry [first]. */
+    data class Day(val day: LocalDate, val first: String) : ConversationRow {
+        override val id: String get() = "day:$first"
+        override val items: List<ConversationItem> get() = emptyList()
     }
+
+    data class TurnEnd(val end: ConversationTurnEnd) : ConversationRow {
+        override val id: String get() = "turnEnd:" + end.turn
+        override val items: List<ConversationItem> get() = emptyList()
+    }
+
+    companion object
 }
 
 /** What the Mac pushes of a watched conversation. */
@@ -179,5 +180,13 @@ enum class TerminalViewMode(val id: String) {
     }
 }
 
-/** The view an agent tab shows now, and picking another. */
-class TerminalViewChoice(val mode: TerminalViewMode, val onPick: (TerminalViewMode) -> Unit)
+/**
+ * The view an agent tab shows now, and picking another; with the conversation's
+ * [appearance] while it shows the conversation.
+ */
+class TerminalViewChoice(
+    val mode: TerminalViewMode,
+    val appearance: AppearanceMode = AppearanceMode.System,
+    val onPickAppearance: (AppearanceMode) -> Unit = {},
+    val onPick: (TerminalViewMode) -> Unit
+)

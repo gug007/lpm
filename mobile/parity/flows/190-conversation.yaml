@@ -76,6 +76,11 @@ tags: [demo, terminal, conversation]
     visible: "Good call.*"
     timeout: 8000
 - takeScreenshot: 4-sent
+# The turn the prompt ended closes with how long it took and the files it changed.
+- scrollUntilVisible:
+    element: "4 files changed.*"
+    direction: UP
+- assertVisible: "Worked.*"
 - tapOn: "More"
 - extendedWaitUntil:
     visible: "Conversation"

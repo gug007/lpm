@@ -4,6 +4,7 @@ use crate::agent_conversation::ToolCall;
 fn item(id: &str, body: Body) -> Item {
     Item {
         id: id.to_string(),
+        at: None,
         body,
     }
 }

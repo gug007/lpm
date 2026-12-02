@@ -1,6 +1,8 @@
 package cx.lpm.mobile.core.model
 
 import cx.lpm.mobile.core.model.ConversationItem.Kind
+import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -10,17 +12,50 @@ class ConversationRowTest {
     private fun call(
         id: String,
         what: String,
+        state: ConversationTool.State = ConversationTool.State.Done,
+        at: Long? = null
+    ) = ConversationItem(
+        id,
+        Kind.Tool(ConversationTool(what, "Did", id, true, "", null, null, "", state)),
+        at
+    )
+
+    private fun text(id: String, at: Long? = null) = ConversationItem(id, Kind.Text(id), at)
+
+    private fun prompt(id: String, at: Long? = null) = ConversationItem(id, Kind.Prompt(id, 0), at)
+
+    private fun edit(
+        id: String,
+        path: String,
+        added: Int?,
+        removed: Int?,
         state: ConversationTool.State = ConversationTool.State.Done
     ) = ConversationItem(
         id,
-        Kind.Tool(ConversationTool(what, "Did", id, true, "", null, null, "", state))
+        Kind.Tool(
+            ConversationTool(
+                "edit", "Edited",
+                path.substringAfterLast(
+                    '/'
+                ),
+                true, path, added, removed, "", state
+            )
+        )
     )
 
-    private fun text(id: String) = ConversationItem(id, Kind.Text(id))
+    private val zone = ZoneId.of("America/New_York")
+    private val today = LocalDate.of(2026, 12, 2)
+
+    // Noon on a day of the reader's zone, plus seconds.
+    private fun noon(day: LocalDate, seconds: Long = 0) =
+        day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli() + seconds * 1000
+
+    private fun rows(items: List<ConversationItem>, live: Boolean = false) =
+        ConversationRow.rows(items, live, zone, today)
 
     @Test
     fun `a run of reads and searches is one row`() {
-        val rows = ConversationRow.rows(
+        val rows = rows(
             listOf(
                 text("a"),
                 call("r1", "read"),
@@ -40,7 +75,7 @@ class ConversationRowTest {
 
     @Test
     fun `a run going on says what its last call is at`() {
-        val run = ConversationRow.rows(
+        val run = rows(
             listOf(
                 call("r1", "read", ConversationTool.State.Failed),
                 call("r2", "read", ConversationTool.State.Running)
@@ -51,9 +86,113 @@ class ConversationRowTest {
     }
 
     @Test
+    fun `a finished turn ends on how long it took and the files it changed`() {
+        val rows = rows(
+            listOf(
+                prompt("p1", noon(today)),
+                edit("e1", "app/page.tsx", 9, 3),
+                edit("e2", "lib/pay.ts", null, null),
+                edit("e3", "app/page.tsx", 1, 0),
+                edit("e4", "README.md", 2, 2, ConversationTool.State.Failed),
+                text("t1", noon(today, 134)),
+                prompt("p2", noon(today, 200)),
+                text("t2", noon(today, 230))
+            )
+        )
+        assertEquals(
+            listOf("p1", "e1", "e2", "e3", "e4", "t1", "turnEnd:p1", "p2", "t2", "turnEnd:p2"),
+            rows.map { it.id }
+        )
+        val first = (rows[6] as ConversationRow.TurnEnd).end
+        assertEquals(134.0, first.worked)
+        val changes = checkNotNull(first.changes)
+        assertEquals(listOf("page.tsx", "pay.ts"), changes.files.map { it.name })
+        assertEquals(ConversationChanges.File("app/page.tsx", "page.tsx", 10, 3), changes.files[0])
+        assertEquals(ConversationChanges.File("lib/pay.ts", "pay.ts", 0, 0), changes.files[1])
+        assertEquals(10 to 3, changes.added to changes.removed)
+        // One edit's line already says it all.
+        assertNull((rows[9] as ConversationRow.TurnEnd).end.changes)
+        assertEquals(30.0, (rows[9] as ConversationRow.TurnEnd).end.worked)
+    }
+
+    @Test
+    fun `the last turn ends only once the agent stops`() {
+        val items = listOf(prompt("p", noon(today)), text("t", noon(today, 5)))
+        assertEquals(listOf("p", "t"), rows(items, live = true).map { it.id })
+        assertEquals(listOf("p", "t", "turnEnd:p"), rows(items).map { it.id })
+    }
+
+    @Test
+    fun `a turn with nothing to tell has no end`() {
+        // No times, one edit; and a moment's work under a second.
+        assertEquals(
+            listOf("p", "e"),
+            rows(listOf(prompt("p"), edit("e", "a.ts", 1, 1))).map { it.id }
+        )
+        assertEquals(
+            listOf("p", "t"),
+            rows(listOf(prompt("p", noon(today)), text("t", noon(today) + 400))).map { it.id }
+        )
+        // Entries before the first prompt aren't a turn.
+        assertEquals(
+            listOf("t", "e1", "e2"),
+            rows(listOf(text("t"), edit("e1", "a.ts", 1, 1), edit("e2", "b.ts", 1, 1)))
+                .map { it.id }
+        )
+    }
+
+    @Test
+    fun `a day starts where the day changes, and above the first entry unless it's today`() {
+        val yesterday = today.minusDays(1)
+        val rows = rows(
+            listOf(
+                prompt("p1", noon(yesterday)),
+                call("r1", "read", at = noon(yesterday, 1)),
+                call("r2", "read", at = noon(yesterday, 2)),
+                text("t1", noon(today)),
+                text("t2")
+            ),
+            live = true
+        )
+        assertEquals(listOf("day:p1", "p1", "lookups:r1", "day:t1", "t1", "t2"), rows.map { it.id })
+        assertEquals(yesterday, (rows[0] as ConversationRow.Day).day)
+        assertEquals(
+            listOf("t"),
+            rows(listOf(text("t", noon(today))), live = true).map { it.id }
+        )
+    }
+
+    @Test
+    fun `answers name the files the steps touched`() {
+        val links = ConversationFileLinks(
+            listOf(
+                edit("e1", "/p/app/checkout/page.tsx", 1, 1),
+                edit("e2", "/p/app/cart/page.tsx", 1, 1),
+                edit("e3", "/p/lib/payments.ts", 1, 1)
+            )
+        )
+        assertEquals("/p/lib/payments.ts", links.path("payments.ts"))
+        assertEquals("/p/lib/payments.ts", links.path("lib/payments.ts:42"))
+        assertEquals("/p/lib/payments.ts", links.path("./lib/payments.ts:4:2"))
+        assertEquals("/p/lib/payments.ts", links.path("/p/lib/payments.ts"))
+        assertEquals("/p/app/checkout/page.tsx", links.path("checkout/page.tsx"))
+        // Two files share the name, so it opens neither.
+        assertNull(links.path("page.tsx"))
+        assertNull(links.path("other.ts"))
+    }
+
+    @Test
     fun `the view is the terminal unless the conversation was picked`() {
         assertEquals(TerminalViewMode.Terminal, TerminalViewMode.of(null))
         assertEquals(TerminalViewMode.Terminal, TerminalViewMode.of("other"))
         assertEquals(TerminalViewMode.Conversation, TerminalViewMode.of("conversation"))
+    }
+
+    @Test
+    fun `a conversation looks like the app unless it's set light or dark`() {
+        assertEquals(AppearanceMode.System, AppearanceMode.of(null))
+        assertEquals(AppearanceMode.Light, AppearanceMode.of("light"))
+        assertTrue(AppearanceMode.System.isDark(systemDark = true))
+        assertTrue(AppearanceMode.Dark.isDark(systemDark = false))
     }
 }

@@ -175,13 +175,19 @@ final class ComposerStore: ObservableObject {
         if i == activeIndex { self.text = text } else { tabs[i].text = text }
     }
 
+    /// Text taken from the conversation, as a paragraph after whatever is typed.
+    func appendParagraph(_ paragraph: String) {
+        guard !paragraph.isEmpty else { return }
+        var t = text
+        if !t.isEmpty { t += t.hasSuffix("\n\n") ? "" : t.hasSuffix("\n") ? "\n" : "\n\n" }
+        text = t + paragraph
+    }
+
     /// Terminal text picked for the prompt: a fenced block after whatever is typed.
     func appendQuoted(_ selected: String) {
         let body = selected.trimmingCharacters(in: .newlines)
         guard !body.isEmpty else { return }
-        var t = text
-        if !t.isEmpty { t += t.hasSuffix("\n") ? "\n" : "\n\n" }
-        text = t + "```\n" + body + "\n```\n"
+        appendParagraph("```\n" + body + "\n```\n")
     }
 
     /// Words from a take go to the prompt it started on, or the one on screen if

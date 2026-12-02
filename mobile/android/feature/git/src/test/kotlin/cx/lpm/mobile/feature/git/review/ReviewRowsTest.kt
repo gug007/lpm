@@ -2,8 +2,8 @@ package cx.lpm.mobile.feature.git.review
 
 import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitFile
-import cx.lpm.mobile.feature.git.diff.DiffBlockKind
-import cx.lpm.mobile.feature.git.diff.ParsedDiff
+import cx.lpm.mobile.core.ui.diff.DiffBlockKind
+import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.files.preview
+package cx.lpm.mobile.core.ui
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.toSize
 
 /** How far a pinch-zoomed preview is magnified and moved, kept inside its frame. */
 @Stable
-internal class ZoomState {
+class ZoomState {
     var scale by mutableFloatStateOf(1f)
         private set
     var offset by mutableStateOf(Offset.Zero)
@@ -65,14 +65,14 @@ internal class ZoomState {
 }
 
 @Composable
-internal fun rememberZoomState(): ZoomState = remember { ZoomState() }
+fun rememberZoomState(): ZoomState = remember { ZoomState() }
 
 /**
  * Pinch to zoom, double tap to zoom in or out. Two fingers always zoom and pan; one
  * finger pans only once zoomed and only when [panWithOneFinger] — a scrolling list
  * inside keeps one-finger drags.
  */
-internal fun Modifier.zoomable(state: ZoomState, panWithOneFinger: Boolean): Modifier = this
+fun Modifier.zoomable(state: ZoomState, panWithOneFinger: Boolean): Modifier = this
     .pointerInput(state) { detectTapGestures(onDoubleTap = { state.toggle(it, size) }) }
     .pointerInput(state, panWithOneFinger) {
         awaitEachGesture {

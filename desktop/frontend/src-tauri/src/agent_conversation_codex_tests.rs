@@ -236,3 +236,51 @@ fn an_older_rollouts_ids_do_not_depend_on_where_the_reading_started() {
     assert_eq!(ids(&[later])[0], whole[2]);
     assert_ne!(whole[0], whole[1]);
 }
+
+#[test]
+fn an_entry_is_at_the_time_its_item_started() {
+    let mut ran = item(
+        "c",
+        json!({"type": "CommandExecution", "command": ["ls"], "status": "completed", "exit_code": 0}),
+    );
+    ran["payload"]["started_at_ms"] = json!(1_796_043_861_343_i64);
+    let mut aborted = event(json!({"type": "turn_aborted", "turn_id": "turn"}));
+    aborted["timestamp"] = json!("2026-11-30T13:05:00Z");
+    let items = parse(&[
+        ran,
+        asked("1", "one"),
+        aborted,
+        event(json!({"type": "turn_aborted"})),
+    ]);
+    let times: Vec<_> = items.iter().map(|item| item.at).collect();
+    assert_eq!(
+        times,
+        [
+            Some(1_796_043_861_343),
+            Some(1_795_428_000_000),
+            Some(1_796_043_900_000),
+            None
+        ]
+    );
+}
+
+#[test]
+fn a_command_says_how_its_tests_went() {
+    let tested = |status: &str, exit: i64, output: &str| {
+        let unknown = json!([{"type": "unknown", "cmd": "npm test"}]);
+        call(item(
+            "c",
+            json!({
+                "type": "CommandExecution", "command": ["/bin/zsh", "-lc", "npm test"],
+                "parsed_cmd": unknown, "status": status, "exit_code": exit,
+                "aggregated_output": output,
+            }),
+        ))
+        .note
+    };
+    assert_eq!(tested("completed", 0, "  23 passing (40ms)\n"), "23 passed");
+    let failed = "test result: FAILED. 21 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n";
+    assert_eq!(tested("failed", 101, failed), "2 failed, 21 passed");
+    assert_eq!(tested("failed", 1, "boom\n"), "exit 1");
+    assert_eq!(tested("completed", 0, "built\n"), "");
+}

@@ -8,11 +8,16 @@ import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.ContextMenuSectionHeader
+import cx.lpm.mobile.core.designsystem.component.ContextMenuSubmenu
+import cx.lpm.mobile.core.model.AppearanceMode
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 
-/** The menu's View section: an agent tab as its terminal or as its conversation. */
+/**
+ * The menu's View section: an agent tab as its terminal or as its conversation, and
+ * how the conversation looks while it shows.
+ */
 @Composable
 internal fun ColumnScope.TerminalViewItems(view: TerminalViewChoice) {
     ContextMenuSectionHeader(stringResource(ProjectsR.string.menu_view))
@@ -34,6 +39,25 @@ internal fun ColumnScope.TerminalViewItems(view: TerminalViewChoice) {
             ),
             trailingIcon = if (picked) painterResource(R.drawable.ic_check) else null
         )
+    }
+    if (view.mode == TerminalViewMode.Conversation) {
+        ContextMenuSubmenu(
+            title = stringResource(ProjectsR.string.menu_view_appearance),
+            icon = painterResource(R.drawable.ic_contrast),
+            subtitle = view.appearance.label
+        ) {
+            AppearanceMode.entries.forEach { appearance ->
+                ContextMenuItem(
+                    title = appearance.label,
+                    onClick = { view.onPickAppearance(appearance) },
+                    trailingIcon = if (appearance == view.appearance) {
+                        painterResource(R.drawable.ic_check)
+                    } else {
+                        null
+                    }
+                )
+            }
+        }
     }
     ContextMenuDivider()
 }

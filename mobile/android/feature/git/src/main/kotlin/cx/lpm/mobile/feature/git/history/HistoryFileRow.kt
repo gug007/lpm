@@ -19,8 +19,8 @@ import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.CommitFile
 import cx.lpm.mobile.core.ui.GitStatusBadge
+import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.feature.git.R
-import cx.lpm.mobile.feature.git.review.DiffStat
 
 /** A file the commit changed: its status, name over folder (or where it was renamed from), line counts. */
 @Composable

@@ -64,7 +64,7 @@ internal fun DemoServer.demoConversationStep(id: String, index: Int) {
 
 private fun DemoServer.demoConversationAdd(id: String, fields: Dict, name: String? = null) {
     val items = world.conversations.getOrPut(id) { mutableListOf() }
-    val item = fields + ("id" to "$id/${name ?: items.size}")
+    val item = fields + ("id" to "$id/${name ?: items.size}") + ("at" to nowMillis())
     items += item
     if (id in world.conversationWatches) {
         push(conversationFrame(id, reset = false, items = listOf(item)))
@@ -139,7 +139,7 @@ private val scriptSteps: Map<Int, Pair<String, Dict>> = mapOf(
             tool("edit", "Edited", "CheckoutForm.tsx", path = FORM, added = 42, removed = 18)
         ),
     7 to ("page" to tool("edit", "Edited", "page.tsx", path = PAGE, added = 9, removed = 3)),
-    8 to ("test" to tool("run", "Ran", "npm test")),
+    8 to ("test" to tool("run", "Ran", "npm test", note = "23 passed")),
     9 to (
         "readme" to
             tool("edit", "Edited", "README.md", path = "README.md", added = 6, removed = 0)

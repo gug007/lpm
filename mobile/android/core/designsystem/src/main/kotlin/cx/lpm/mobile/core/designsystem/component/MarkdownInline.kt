@@ -8,21 +8,33 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 
 /**
  * Inline markdown — emphasis, strong, strikethrough, code spans, links and backslash
  * escapes — as iOS's inline-only `AttributedString(markdown:)` reads it. Whitespace is
  * kept as written. [code] paints code spans, which carry no font of their own; [link]
- * styles links.
+ * styles links. [named] makes a code or strong span a link, for the spans whose text
+ * it has one for.
  */
-fun markdownInline(text: String, code: SpanStyle, link: SpanStyle): AnnotatedString =
-    buildAnnotatedString { InlineParser(this, code, link).parse(text) }
+fun markdownInline(
+    text: String,
+    code: SpanStyle,
+    link: SpanStyle,
+    named: ((String) -> LinkAnnotation?)? = null
+): AnnotatedString = buildAnnotatedString { InlineParser(this, code, link, named).parse(text) }
+
+/** The words of inline markdown without its markers. */
+fun markdownInlineText(text: String): String = markdownInline(text, PLAIN, PLAIN).text
+
+private val PLAIN = SpanStyle()
 
 private class InlineParser(
     private val out: AnnotatedString.Builder,
     private val code: SpanStyle,
-    private val link: SpanStyle
+    private val link: SpanStyle,
+    private val named: ((String) -> LinkAnnotation?)?
 ) {
     fun parse(s: String) {
         var i = 0
@@ -65,7 +77,12 @@ private class InlineParser(
         if (inner.length > 2 && inner.startsWith(' ') && inner.endsWith(' ')) {
             inner = inner.substring(1, inner.length - 1)
         }
-        out.withStyle(code) { append(inner) }
+        val target = named?.invoke(inner)
+        if (target != null) {
+            out.withLink(target) { withStyle(code) { append(inner) } }
+        } else {
+            out.withStyle(code) { append(inner) }
+        }
         return close + ticks
     }
 
@@ -79,9 +96,13 @@ private class InlineParser(
             out.append(delimiter)
             return from
         }
+        val inner = s.substring(from, close)
+        val target = if (style == STRONG) named?.invoke(markdownInlineText(inner)) else null
+        val linked = target?.let(out::pushLink)
         val index = out.pushStyle(style)
-        parse(s.substring(from, close))
+        parse(inner)
         out.pop(index)
+        linked?.let(out::pop)
         return close + width
     }
 

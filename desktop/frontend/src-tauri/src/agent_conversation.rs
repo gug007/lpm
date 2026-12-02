@@ -27,6 +27,10 @@ pub(crate) const TEXT_CHARS: usize = 40_000;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Item {
     pub(crate) id: String,
+    /// When it was written, in ms since the epoch; for a tool call, when it was
+    /// called. Left out when the transcript doesn't say.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) at: Option<i64>,
     #[serde(flatten)]
     pub(crate) body: Body,
 }

@@ -10,10 +10,29 @@ struct MarkdownText: View {
     /// The block being read aloud, if any. Block ids come from the shared parse, so
     /// the reader and the renderer agree on what "this block" means.
     private let speakingBlock: Int?
+    private let selectable: Bool
+    /// Where a code or bold span goes when tapped, for the spans that go somewhere.
+    private let link: ((String) -> URL?)?
 
-    init(_ text: String, speakingBlock: Int? = nil) {
+    init(_ text: String, speakingBlock: Int? = nil, selectable: Bool = true, link: ((String) -> URL?)? = nil) {
         blocks = MarkdownBlock.parse(text)
         self.speakingBlock = speakingBlock
+        self.selectable = selectable
+        self.link = link
+    }
+
+    /// The words without their Markdown, a line a block.
+    nonisolated static func plainText(_ text: String) -> String {
+        MarkdownBlock.parse(text).map { block in
+            let words = String(MarkdownInline.render(block.text).characters)
+            switch block.kind {
+            case .code: return block.text
+            case .rule: return ""
+            case .listItem(let marker, let depth): return String(repeating: "  ", count: depth) + marker + " " + words
+            case .heading, .paragraph: return words
+            }
+        }
+        .joined(separator: "\n")
     }
 
     var body: some View {
@@ -24,19 +43,19 @@ struct MarkdownText: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .textSelection(.enabled)
+        .modifier(Selectable(on: selectable))
     }
 
     @ViewBuilder
     private func row(_ block: MarkdownBlock) -> some View {
         switch block.kind {
         case .heading(let level):
-            Text(MarkdownInline.render(block.text))
+            Text(MarkdownInline.render(block.text, link: link))
                 .font(Self.headingFont(level))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, level <= 2 ? 8 : 2)
         case .paragraph:
-            Text(MarkdownInline.render(block.text))
+            Text(MarkdownInline.render(block.text, link: link))
                 .font(.callout)
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .listItem(let marker, let depth):
@@ -44,7 +63,7 @@ struct MarkdownText: View {
                 Text(marker)
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(.secondary)
-                Text(MarkdownInline.render(block.text))
+                Text(MarkdownInline.render(block.text, link: link))
                     .font(.callout)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -232,7 +251,7 @@ private enum MarkdownInline {
     /// Emphasis and links are left to SwiftUI's own handling of the parsed
     /// presentation intents; only inline code needs painting, since a code span
     /// carries no font of its own.
-    static func render(_ text: String) -> AttributedString {
+    static func render(_ text: String, link: ((String) -> URL?)? = nil) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(
             allowsExtendedAttributes: true,
             interpretedSyntax: .inlineOnlyPreservingWhitespace,
@@ -240,13 +259,28 @@ private enum MarkdownInline {
         guard var attributed = try? AttributedString(markdown: text, options: options) else {
             return AttributedString(text)
         }
-        let codeRanges = attributed.runs.compactMap { run -> Range<AttributedString.Index>? in
-            (run.inlinePresentationIntent?.contains(.code) ?? false) ? run.range : nil
-        }
-        for range in codeRanges {
-            attributed[range].font = .system(.callout, design: .monospaced)
-            attributed[range].foregroundColor = SwiftUI.Color.accentColor
+        let runs = attributed.runs.map { ($0.range, $0.inlinePresentationIntent ?? []) }
+        for (range, intent) in runs {
+            if intent.contains(.code) {
+                attributed[range].font = .system(.callout, design: .monospaced)
+                attributed[range].foregroundColor = SwiftUI.Color.accentColor
+            }
+            // A file a step touched, named in code or bold, opens it.
+            if let link, intent.contains(.code) || intent.contains(.stronglyEmphasized),
+               let url = link(String(attributed[range].characters)) {
+                attributed[range].link = url
+                attributed[range].underlineStyle = .single
+            }
         }
         return attributed
+    }
+}
+
+/// Text selection, unless the text answers a long press of its own.
+private struct Selectable: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.textSelection(.enabled) } else { content }
     }
 }

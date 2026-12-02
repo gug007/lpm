@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.git.diff
+package cx.lpm.mobile.core.ui.diff
 
 import cx.lpm.mobile.core.designsystem.code.graphemes
 import cx.lpm.mobile.core.designsystem.code.isLetter
@@ -7,14 +7,14 @@ import cx.lpm.mobile.core.designsystem.code.utf16Length
 import java.text.Normalizer
 
 /** A word-level change inside a line: UTF-16 offset and length into its text. */
-internal data class WordEmphasis(val location: Int, val length: Int)
+data class WordEmphasis(val location: Int, val length: Int)
 
 /**
  * One token of a line: a run of word characters, a run of spaces and tabs, or one
  * punctuation character. Every whitespace run shares one [key], so a change in
  * spacing alone isn't one; [solid] counts the characters that aren't whitespace.
  */
-internal class WordToken(val key: String, val utf16Start: Int, val utf16Length: Int, val solid: Int)
+class WordToken(val key: String, val utf16Start: Int, val utf16Length: Int, val solid: Int)
 
 /**
  * Word-level emphasis for modified lines (iOS `WordDiff`), keyed by line index. Each
@@ -22,7 +22,7 @@ internal class WordToken(val key: String, val utf16Start: Int, val utf16Length: 
  * with the first added line, a few past the previous pair, similar enough for a word
  * diff to mean something. Only the tokens that differ are marked.
  */
-internal fun computeEmphasis(lines: List<DiffLine>): Map<Int, List<WordEmphasis>> {
+fun computeEmphasis(lines: List<DiffLine>): Map<Int, List<WordEmphasis>> {
     val result = mutableMapOf<Int, List<WordEmphasis>>()
     var i = 0
     val n = lines.size
@@ -58,7 +58,7 @@ internal fun computeEmphasis(lines: List<DiffLine>): Map<Int, List<WordEmphasis>
  * The line's tokens after its indentation, which is left out so a re-indented line
  * isn't a change; null for a line too long to diff.
  */
-internal fun wordTokens(line: String): List<WordToken>? {
+fun wordTokens(line: String): List<WordToken>? {
     val chars = graphemes(line)
     if (chars.size > MAX_LINE_LENGTH) return null
     val out = mutableListOf<WordToken>()
@@ -88,7 +88,7 @@ internal fun wordTokens(line: String): List<WordToken>? {
  * two share too little: kept non-whitespace characters must be at least 40% of both
  * lines' (a Dice similarity of 0.4).
  */
-internal fun wordDiff(
+fun wordDiff(
     a: List<WordToken>,
     b: List<WordToken>
 ): Pair<List<WordEmphasis>, List<WordEmphasis>>? {

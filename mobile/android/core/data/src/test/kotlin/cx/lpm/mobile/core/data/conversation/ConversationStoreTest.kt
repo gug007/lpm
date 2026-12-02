@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.data.testing.settleAlive
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationPart
+import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -189,6 +190,27 @@ class ConversationStoreTest {
     }
 
     @Test
+    fun `a queued prompt outlasts the list sent again, until a prompt brings it`() = runTest {
+        val f = ready()
+        f.h.terminals.openTerminalScreen(TERM, this, hooks())
+        f.store.watch(TERM, "api")
+        f.push(prompt("a"), reset = true)
+        f.h.terminals.submit(TERM, "b")
+        f.h.terminals.submit(TERM, "b")
+        f.h.terminals.submit(TERM, "c")
+        assertEquals(listOf("b", "b", "c"), f.list.sending.map { it.text })
+
+        // A reconnect sends the list again: what it already had says nothing of the queue.
+        f.push(prompt("a"), reset = true)
+        assertEquals(listOf("b", "b", "c"), f.list.sending.map { it.text })
+
+        // Each prompt it brings takes one of the same words, whatever its spacing.
+        val spaced = """{"id":"x","kind":"prompt","text":" b "}"""
+        f.push("${prompt("a")},${prompt("c")},$spaced", reset = true)
+        assertEquals(listOf("b"), f.list.sending.map { it.text })
+    }
+
+    @Test
     fun `a prompt that never shows up lapses once the agent isn't working`() = runTest {
         val f = ready()
         f.h.terminals.openTerminalScreen(TERM, this, hooks())
@@ -211,6 +233,93 @@ class ConversationStoreTest {
         f.store.unwatch(TERM)
         assertEquals(1, f.socket.sentOf("conversationUnwatch").size)
     }
+
+    @Test
+    fun `an attached image is fetched once and kept`() = runTest {
+        val f = ready()
+        f.store.loadImage(TERM, "api", "a", 0)
+        f.store.loadImage(TERM, "api", "a", 0)
+        f.h.scheduler.runCurrent()
+        val asked = f.socket.sentOf("conversationImage").single()
+        assertEquals("a", asked.string("item"))
+        assertEquals(0, asked.int("index"))
+        val key = ConversationStore.imageKey(TERM, "a", 0)
+        assertEquals(ConversationImage.Loading, f.store.state.value.images[key])
+        f.receive(
+            """{"t":"conversationImage","ok":true,"mime":"image/png","data":"AQID",""" +
+                """"reqId":"${asked.string("reqId")}"}"""
+        )
+        val loaded = f.store.state.value.images[key] as ConversationImage.Loaded
+        assertEquals(listOf<Byte>(1, 2, 3), loaded.data.toList())
+        f.store.loadImage(TERM, "api", "a", 0)
+        f.h.scheduler.runCurrent()
+        assertEquals(1, f.socket.sentOf("conversationImage").size)
+    }
+
+    @Test
+    fun `an image the Mac can't send says why and is asked for again`() = runTest {
+        val f = ready()
+        f.store.loadImage(TERM, "api", "a", 1)
+        f.h.scheduler.runCurrent()
+        val asked = f.socket.sentOf("conversationImage").single()
+        f.receive(
+            """{"t":"conversationImage","ok":false,"error":"Gone","reqId":"${asked.string(
+                "reqId"
+            )}"}"""
+        )
+        val key = ConversationStore.imageKey(TERM, "a", 1)
+        assertEquals(ConversationImage.Failed("Gone"), f.store.state.value.images[key])
+        f.store.loadImage(TERM, "api", "a", 1)
+        f.h.scheduler.runCurrent()
+        assertEquals(2, f.socket.sentOf("conversationImage").size)
+    }
+
+    @Test
+    fun `what came in since the reader last looked starts under a divider`() = runTest {
+        val f = ready()
+        val seen = f.store.seen
+        // Marking needs an open screen.
+        seen.mark(TERM, "a")
+        assertEquals(null, f.h.prefs.string("conversation.seen"))
+
+        seen.begin(TERM)
+        f.store.watch(TERM, "api")
+        f.push("${prompt("a")},${prompt("b")}", reset = true)
+        assertEquals(null, visit(f)?.firstNew(f.list.items))
+        seen.mark(TERM, "b")
+        assertEquals("""[["t-1","b"]]""", f.h.prefs.string("conversation.seen"))
+        seen.end(TERM)
+        f.store.unwatch(TERM)
+
+        // Opened again: what the Mac had then, after "b", is new; what comes in
+        // while the reader watches isn't.
+        seen.begin(TERM)
+        f.store.watch(TERM, "api")
+        f.push("${prompt("a")},${prompt("b")},${prompt("c")},${prompt("d")}", reset = true)
+        f.push(prompt("e"))
+        assertEquals("c", visit(f)?.firstNew(f.list.items))
+        seen.mark(TERM, "e")
+        assertEquals("c", visit(f)?.firstNew(f.list.items))
+        assertEquals("""[["t-1","e"]]""", f.h.prefs.string("conversation.seen"))
+        seen.end(TERM)
+        assertEquals(null, visit(f))
+    }
+
+    @Test
+    fun `the reader's place is kept for the latest tabs`() = runTest {
+        val f = ready()
+        val seen = f.store.seen
+        (0..200).forEach { n ->
+            seen.begin("t$n")
+            seen.mark("t$n", "e")
+        }
+        val kept = f.h.prefs.string("conversation.seen").orEmpty()
+        assertFalse(kept.contains("\"t0\""))
+        assertTrue(kept.endsWith("""["t200","e"]]"""))
+        assertEquals(200, Regex("""\["t""").findAll(kept).count())
+    }
+
+    private fun visit(f: Fixture) = f.store.seen.visits.value[TERM]
 
     private fun hooks() = TerminalHooks(
         seed = { _, _, _, _ -> },

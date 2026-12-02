@@ -22,4 +22,7 @@
     <string name="ui_dictation_no_speech">No speech detected.</string>
     <string name="ui_dictation_denied">Allow the microphone for lpm in Settings.</string>
     <string name="ui_dictation_unavailable">Speech recognition isn\'t available right now.</string>
+    <string name="ui_diff_hunk_indent">⇥ %1$d</string>
+    <string name="ui_diff_added">+%1$d</string>
+    <string name="ui_diff_removed">−%1$d</string>
 </resources>

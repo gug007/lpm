@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.git.diff
+package cx.lpm.mobile.core.ui.diff
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
  * The diff's monospaced code: iOS's `monospacedSystemFont(ofSize: 13)`, whose lines
  * are 15.4 pt apart. Compose rounds a line's height up to whole pixels.
  */
-internal val DiffCodeStyle = TextStyle(
+val DiffCodeStyle = TextStyle(
     fontFamily = FontFamily.Monospace,
     fontSize = 13.sp,
     lineHeight = 15.3.sp,
@@ -39,10 +39,16 @@ internal val DiffCodeStyle = TextStyle(
  * One block of code beside its gutter (iOS `DiffCodeBlock`): the line numbers stay
  * put on their deeper tint while the code scrolls sideways over its row bands, at
  * least as wide as the space left beside the gutter so a band reaches the edge.
+ * [marks] paint over the code, such as a search's matches.
  */
 @Composable
-internal fun DiffCodeBlock(block: DiffBlock, colors: DiffColors, modifier: Modifier = Modifier) {
-    val code = remember(block, colors) { codeText(block, colors) }
+fun DiffCodeBlock(
+    block: DiffBlock,
+    colors: DiffColors,
+    modifier: Modifier = Modifier,
+    marks: List<AnnotatedString.Range<SpanStyle>> = emptyList()
+) {
+    val code = remember(block, colors, marks) { codeText(block, colors, marks) }
     Layout(
         modifier = modifier,
         content = {
@@ -87,11 +93,16 @@ private fun DrawScope.drawRows(rows: List<DiffLineKind>, tint: (DiffLineKind) ->
     }
 }
 
-private fun codeText(block: DiffBlock, colors: DiffColors): AnnotatedString = buildAnnotatedString {
+private fun codeText(
+    block: DiffBlock,
+    colors: DiffColors,
+    marks: List<AnnotatedString.Range<SpanStyle>>
+): AnnotatedString = buildAnnotatedString {
     append(block.code)
     block.tokens.forEach { addStyle(SpanStyle(color = colors.token(it.token)), it.start, it.end) }
     block.emphasis.forEach {
         val tint = if (it.added) colors.addWord else colors.delWord
         addStyle(SpanStyle(background = tint), it.start, it.end)
     }
+    marks.forEach { addStyle(it.item, it.start, it.end) }
 }

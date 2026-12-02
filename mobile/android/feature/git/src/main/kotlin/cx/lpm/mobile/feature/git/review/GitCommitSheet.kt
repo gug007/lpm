@@ -40,6 +40,7 @@ import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.navigation.SheetStack
 import cx.lpm.mobile.core.navigation.rememberSheetNavigator
+import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.feature.git.R
 import cx.lpm.mobile.feature.git.ui.AILimitContext
 import cx.lpm.mobile.feature.git.ui.AILimitSection

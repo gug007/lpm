@@ -248,3 +248,26 @@ fn a_huge_prompt_is_cut() {
         other => panic!("{other:?}"),
     }
 }
+
+#[test]
+fn an_entry_is_at_the_time_it_was_written_and_a_call_at_its_start() {
+    let at = |mut record: Value, time: &str| {
+        record["timestamp"] = json!(time);
+        record
+    };
+    let items = parse(&[
+        at(said("u", None, "Test it"), "2026-11-30T13:04:21.343Z"),
+        at(
+            answer("a", "u", call("t", "Bash", json!({"command": "npm test"}))),
+            "2026-11-30T13:04:22Z",
+        ),
+        at(result("t", "ok", json!({})), "2026-11-30T13:05:00Z"),
+        answer("b", "a", text("Done.")),
+    ]);
+    let times: Vec<_> = items.iter().map(|item| item.at).collect();
+    assert_eq!(
+        times,
+        [Some(1_796_043_861_343), Some(1_796_043_862_000), None]
+    );
+    assert_eq!(only_call(&items[1..]).state, ToolState::Done);
+}

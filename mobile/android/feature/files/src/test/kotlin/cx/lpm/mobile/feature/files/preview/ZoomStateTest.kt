@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.files.preview
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
+import cx.lpm.mobile.core.ui.ZoomState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

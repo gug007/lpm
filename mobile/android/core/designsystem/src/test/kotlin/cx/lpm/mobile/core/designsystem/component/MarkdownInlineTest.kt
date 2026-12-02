@@ -43,4 +43,27 @@ class MarkdownInlineTest {
         assertEquals("[just brackets]", parse("[just brackets]").text)
         assertEquals("`open", parse("`open").text)
     }
+
+    @Test
+    fun namedCodeAndStrongSpansLinkWhereTheyGo() {
+        val s = markdownInline("Edited `a.ts`, **b.ts** and `c.ts`; *d.ts*", code, link) { name ->
+            if (name == "c.ts") null else LinkAnnotation.Clickable(name) {}
+        }
+        assertEquals("Edited a.ts, b.ts and c.ts; d.ts", s.text)
+        assertEquals(
+            listOf("a.ts", "b.ts"),
+            s.getLinkAnnotations(0, s.length).map { s.text.substring(it.start, it.end) }
+        )
+    }
+
+    @Test
+    fun plainTextDropsTheMarkdown() {
+        assertEquals(
+            "Title\nSome bold and code.\n• one\n  • two\nlet x = 1\n",
+            markdownPlainText(
+                "# Title\n\nSome **bold** and `code`.\n\n- one\n  - two\n\n" +
+                    "```\nlet x = 1\n```\n---"
+            )
+        )
+    }
 }

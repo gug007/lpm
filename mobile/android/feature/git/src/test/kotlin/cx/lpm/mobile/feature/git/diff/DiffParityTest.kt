@@ -8,6 +8,16 @@ import cx.lpm.mobile.core.designsystem.code.SyntaxHighlighter
 import cx.lpm.mobile.core.designsystem.code.SyntaxToken
 import cx.lpm.mobile.core.designsystem.theme.DarkLpmColors
 import cx.lpm.mobile.core.designsystem.theme.LightLpmColors
+import cx.lpm.mobile.core.ui.diff.DiffBlock
+import cx.lpm.mobile.core.ui.diff.DiffBlockKind
+import cx.lpm.mobile.core.ui.diff.DiffCodeLine
+import cx.lpm.mobile.core.ui.diff.DiffLineKind
+import cx.lpm.mobile.core.ui.diff.DiffPalette
+import cx.lpm.mobile.core.ui.diff.Dynamic
+import cx.lpm.mobile.core.ui.diff.EmphasisSpan
+import cx.lpm.mobile.core.ui.diff.ParsedDiff
+import cx.lpm.mobile.core.ui.diff.TokenSpan
+import cx.lpm.mobile.core.ui.diff.promptDiff
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

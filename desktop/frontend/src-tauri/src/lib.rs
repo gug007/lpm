@@ -9,6 +9,8 @@ mod agent_conversation;
 mod agent_conversation_claude;
 mod agent_conversation_codex;
 mod agent_conversation_detail;
+mod agent_conversation_image;
+mod agent_conversation_outcome;
 mod agent_conversation_tools;
 mod agent_handoff;
 mod agent_handoff_doc;

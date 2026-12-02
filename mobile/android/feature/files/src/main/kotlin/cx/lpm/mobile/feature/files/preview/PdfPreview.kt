@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.rememberZoomState
+import cx.lpm.mobile.core.ui.zoomable
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher

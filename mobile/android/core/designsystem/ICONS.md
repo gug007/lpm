@@ -242,3 +242,12 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `checklist` (To-dos) | `checklist` | 22 dp | the Projects "…" menu's To-dos row, an empty To-dos list | |
 | `square` / `checkmark.square.fill` / `square.inset.filled` (To-dos) | `check_box_outline_blank` / `check_box` (fill) / `select_check_box` | 22 dp | a to-do's box: waiting, done, waiting for review | "Mark Done", "Not Done" |
 | `play.fill` / `plus` / `arrow.up.to.line` (To-dos) | `play_arrow` (fill) / `add` / `vertical_align_top` | 14 dp on a 32 dp circle / 24 dp / 22 dp | a to-do's Run, New To-do, Move to Top | "Run", "New To-do" |
+| `circle.lefthalf.filled` | `contrast` | 22 dp | the "…" menu's View › Appearance, while a tab shows its conversation | |
+| `arrow.down` (conversation) | `arrow_downward` | 16 dp | the conversation's jump back to the latest | "Scroll to Latest" |
+| `clock` / `doc.text` (turn end) | `schedule` / `description` | 16 dp | a finished turn's "Worked …" and its changed files | |
+| `arrow.up.left.and.arrow.down.right` | `open_in_full` | 16 dp | a step's "Show All N Lines" | |
+| `doc.on.doc` / `doc.plaintext` / `text.quote` / `square.and.arrow.up` (answer) | `content_copy` / `article` / `format_quote` / `ios_share` | 22 dp | an answer's long-press Copy, Copy as Markdown, Quote in Reply, Share | |
+| `doc.on.doc` / `pencil` (prompt) | `content_copy` / `edit` | 22 dp | a prompt's long-press Copy, Edit and Resend | |
+| `terminal` / `text.alignleft` / `link` / `doc.text` (step) | `terminal` / `format_align_left` / `link` / `description` | 22 dp | a step's long-press Copy Command, Copy Output, Copy Path, Open File | |
+| `photo` (prompt image) | `image` | 22 dp | a prompt's image that couldn't load | |
+| `chevron.up` / `chevron.down` (find) | `keyboard_arrow_up` / `keyboard_arrow_down` | 24 dp | a step's output sheet: Previous Match, Next Match | "Previous Match", "Next Match" |

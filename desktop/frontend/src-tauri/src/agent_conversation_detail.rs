@@ -2,7 +2,7 @@
 //! the list itself carries only the line.
 use crate::agent_conversation::{capped, flag, list, str_of, Transcript};
 use crate::agent_conversation_claude::tool_results;
-use crate::agent_conversation_codex::{item_id, script};
+use crate::agent_conversation_codex::{item_id, output, script};
 use crate::agent_conversation_tools::result_text;
 use crate::agent_session_titles::AgentProvider;
 use serde::Serialize;
@@ -193,25 +193,30 @@ fn codex(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<Part>>> {
         Some((whole, nth)) => (whole, nth.parse::<usize>().unwrap_or(0)),
         None => (id, 0),
     };
-    let own = whole.rsplit_once(':').map_or(whole, |(_, own)| own);
+    Ok(codex_item(transcript, whole)?.map(|item| codex_parts(&item, nth)))
+}
+
+/// The item Codex completed that is entry `id`.
+pub(crate) fn codex_item(transcript: &Transcript, id: &str) -> io::Result<Option<Value>> {
+    let own = id.rsplit_once(':').map_or(id, |(_, own)| own);
     let mut found = None;
     each_line_with(transcript, own, |line| {
         if !line.contains("\"item_completed\"") {
             return true;
         }
-        let Ok(record) = serde_json::from_str::<Value>(line) else {
+        let Ok(mut record) = serde_json::from_str::<Value>(line) else {
             return true;
         };
-        let Some((payload, item)) = record
-            .get("payload")
-            .and_then(|payload| Some((payload, payload.get("item")?)))
-        else {
+        let Some(payload) = record.get_mut("payload") else {
             return true;
         };
-        if item_id(payload, item) != whole {
+        let ours = payload
+            .get("item")
+            .is_some_and(|item| item_id(payload, item) == id);
+        if !ours {
             return true;
         }
-        found = Some(codex_parts(item, nth));
+        found = payload.get_mut("item").map(Value::take);
         false
     })?;
     Ok(found)
@@ -222,15 +227,7 @@ fn codex_parts(item: &Value, nth: usize) -> Vec<Part> {
     match str_of(item, "type") {
         "CommandExecution" => {
             parts.extend(part("Command", Style::Code, &script(item)));
-            let output = ["aggregated_output", "formatted_output", "stdout"]
-                .iter()
-                .map(|key| str_of(item, key))
-                .find(|text| !text.is_empty());
-            parts.extend(ending_part(
-                "Output",
-                Style::Code,
-                output.unwrap_or_default(),
-            ));
+            parts.extend(ending_part("Output", Style::Code, output(item)));
         }
         "FileChange" => {
             let change = item.get("changes").and_then(Value::as_object);
@@ -283,7 +280,7 @@ fn pretty(value: &Value) -> String {
 
 /// The transcript's lines that hold `needle`, until `visit` says to stop. They run
 /// to megabytes, so the rest are passed over unparsed.
-fn each_line_with(
+pub(crate) fn each_line_with(
     transcript: &Transcript,
     needle: &str,
     mut visit: impl FnMut(&str) -> bool,

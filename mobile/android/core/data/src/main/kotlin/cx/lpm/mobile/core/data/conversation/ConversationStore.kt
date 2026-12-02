@@ -2,10 +2,12 @@ package cx.lpm.mobile.core.data.conversation
 
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.requestConversationDetail
+import cx.lpm.mobile.core.data.client.requestConversationImage
 import cx.lpm.mobile.core.data.client.requestConversationPage
 import cx.lpm.mobile.core.data.client.unwatchConversation
 import cx.lpm.mobile.core.data.client.watchConversation
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.session.MacAnswer
 import cx.lpm.mobile.core.data.session.MacRequests
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
@@ -16,6 +18,7 @@ import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
+import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
 import java.util.UUID
 import kotlinx.coroutines.delay
@@ -56,17 +59,31 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     private val watched = mutableMapOf<String, Watch>()
     private val pages = MacRequests<ConversationPageReply>(REQUEST_TIMEOUT_MS)
     private val parts = MacRequests<ConversationDetailReply>(REQUEST_TIMEOUT_MS)
+    private val pictures = MacRequests<ConversationImageReply>(IMAGE_TIMEOUT_MS)
+
+    /** Where each tab's reader got to. */
+    val seen = ConversationSeen(session.preferences)
 
     private data class Watch(val project: String, val screens: Int)
 
     private val client: LpmClient? get() = session.client
 
+    /** The Mac sends the images attached to prompts. */
+    val showsImages: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.CONVERSATION_IMAGES_FEATURE) == true
+
     override fun wire(client: LpmClient) {
         client.onConversation = { update ->
-            if (update.id.isNotEmpty()) edit(update.id) { it.with(update) }
+            if (update.id.isNotEmpty()) {
+                edit(update.id) { it.with(update) }
+                if (update.error == null) {
+                    seen.arrived(update.id, state.value.lists[update.id]?.items?.lastOrNull()?.id)
+                }
+            }
         }
         client.onConversationPage = { pages.deliver(it.reqId, it) }
         client.onConversationDetail = { parts.deliver(it.reqId, it) }
+        client.onConversationImage = { pictures.deliver(it.reqId, it) }
         session.store<TerminalsStore>().onSubmitted = ::noteSent
     }
 
@@ -87,6 +104,10 @@ class ConversationStore(private val session: MacSession) : SessionStore {
                 details = s.details.mapValues { (_, detail) ->
                     detail.takeUnless { it == ConversationDetail.Loading }
                         ?: ConversationDetail.Failed(DISCONNECTED)
+                },
+                images = s.images.mapValues { (_, image) ->
+                    image.takeUnless { it == ConversationImage.Loading }
+                        ?: ConversationImage.Failed(DISCONNECTED)
                 }
             )
         }
@@ -96,6 +117,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     private fun failRequests() {
         pages.failAll()
         parts.failAll()
+        pictures.failAll()
     }
 
     /** A screen showing the conversation came up; [unwatch] when it goes. */
@@ -167,6 +189,33 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         }
     }
 
+    /** Image [index] of the prompt [item], fetched once as it shows (again after a failure). */
+    fun loadImage(terminal: String, project: String, item: String, index: Int) {
+        val key = imageKey(terminal, item, index)
+        when (state.value.images[key]) {
+            ConversationImage.Loading, is ConversationImage.Loaded -> return
+            is ConversationImage.Failed, null -> Unit
+        }
+        val client = client ?: return
+        setImage(key, ConversationImage.Loading)
+        session.scope.launch {
+            val answer = pictures.ask {
+                client.requestConversationImage(terminal, project, item, index, it)
+            }
+            if (state.value.images[key] != ConversationImage.Loading) return@launch
+            val reply = (answer as? MacAnswer.Reply)?.value
+            val data = reply?.data
+            setImage(
+                key,
+                when {
+                    data != null -> ConversationImage.Loaded(data)
+                    reply != null -> ConversationImage.Failed(reply.error ?: IMAGE_FAILED)
+                    else -> ConversationImage.Failed((answer as MacAnswer.None).why.message)
+                }
+            )
+        }
+    }
+
     /**
      * Shows a prompt sent from here until the transcript has it: an agent at work
      * takes it only once it gets to it.
@@ -200,8 +249,13 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     private fun setDetail(key: String, detail: ConversationDetail) =
         mutable.update { it.copy(details = it.details + (key to detail)) }
 
+    private fun setImage(key: String, image: ConversationImage) =
+        mutable.update { it.copy(images = it.images + (key to image)) }
+
     companion object {
         private const val REQUEST_TIMEOUT_MS = 20_000L
+        private const val IMAGE_TIMEOUT_MS = 30_000L
+        private const val IMAGE_FAILED = "Couldn't load the image."
 
         // How long a prompt sent to an agent that isn't working may take to show up.
         private const val SENDING_LAPSE_MS = 12_000L
@@ -211,5 +265,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         /** A call that finishes has more to show than it did. */
         fun detailKey(terminal: String, item: ConversationItem): String =
             "$terminal/${item.id}/${item.tool?.state}"
+
+        fun imageKey(terminal: String, item: String, index: Int): String = "$terminal/$item/$index"
     }
 }

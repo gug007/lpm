@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.git.diff
+package cx.lpm.mobile.core.ui.diff
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -10,7 +10,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmColors
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 
 /** One color per appearance, as iOS's dynamic `UIColor(light:dark:)`. */
-internal class Dynamic(val light: Long, val dark: Long) {
+class Dynamic(val light: Long, val dark: Long) {
     fun resolve(dark: Boolean): Color = Color(0xFF000000 or if (dark) this.dark else light)
 }
 
@@ -18,7 +18,7 @@ internal class Dynamic(val light: Long, val dark: Long) {
  * GitHub-style opaque pastel diff colors (iOS `DiffPalette`): row bands behind the
  * code, a deeper gutter, and word-change tints over the row band.
  */
-internal object DiffPalette {
+object DiffPalette {
     val addWord = Dynamic(0xABF2BC, 0x2A6435)
     val delWord = Dynamic(0xFDB8C0, 0x78353B)
     val addRow = Dynamic(0xE6FFEC, 0x12261E)
@@ -59,7 +59,7 @@ class DiffColors(colors: LpmColors) {
 }
 
 @Composable
-internal fun rememberDiffColors(): DiffColors {
+fun rememberDiffColors(): DiffColors {
     val colors = LpmTheme.colors
     return remember(colors) { DiffColors(colors) }
 }

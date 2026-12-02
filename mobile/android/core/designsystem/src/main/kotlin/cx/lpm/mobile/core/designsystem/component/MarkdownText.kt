@@ -1,6 +1,8 @@
 package cx.lpm.mobile.core.designsystem.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,13 +17,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.MarkdownBlock.Kind
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -31,13 +46,19 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
  * bullet and numbered lists, fenced code, rules, and inline code, emphasis and links.
  * [speakingBlock] is the block being read aloud, washed in the tint. A long press
  * selects text unless [selectable] is off (where the press opens a menu instead).
+ * [spanLink] names where a code or bold span goes, for the spans that go somewhere,
+ * and [onSpanLink] takes a tap there. [onLongPress] takes a held press, which then
+ * doesn't open a link under it.
  */
 @Composable
 fun MarkdownText(
     text: String,
     modifier: Modifier = Modifier,
     speakingBlock: Int? = null,
-    selectable: Boolean = true
+    selectable: Boolean = true,
+    spanLink: ((String) -> String?)? = null,
+    onSpanLink: (String) -> Unit = {},
+    onLongPress: (() -> Unit)? = null
 ) {
     val blocks = remember(text) { MarkdownBlock.parse(text) }
     val colors = LpmTheme.colors
@@ -47,6 +68,29 @@ fun MarkdownText(
         color = colors.tint
     )
     val link = SpanStyle(color = colors.tint)
+    val open by rememberUpdatedState(onSpanLink)
+    val named: ((String) -> LinkAnnotation?)? = remember(spanLink, link) {
+        spanLink?.let { target ->
+            val styles = TextLinkStyles(link.copy(textDecoration = TextDecoration.Underline))
+            val annotate: (String) -> LinkAnnotation? = { name ->
+                target(name)?.let { to -> LinkAnnotation.Clickable(to, styles) { open(to) } }
+            }
+            annotate
+        }
+    }
+    val held by rememberUpdatedState(onLongPress)
+    val hold = if (onLongPress == null) {
+        Modifier
+    } else {
+        Modifier
+            .pointerInput(Unit) { detectHold { held?.invoke() } }
+            .semantics {
+                onLongClick {
+                    held?.invoke()
+                    true
+                }
+            }
+    }
     val content = @Composable {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             blocks.forEach { block ->
@@ -57,25 +101,62 @@ fun MarkdownText(
                     Color.Transparent
                 }
                 Column(Modifier.background(highlight, RoundedCornerShape(6.dp))) {
-                    MarkdownBlockView(block, code, link)
+                    MarkdownBlockView(block, code, link, named)
                 }
             }
         }
     }
     if (selectable) {
-        SelectionContainer(modifier.fillMaxWidth(), content = content)
+        SelectionContainer(modifier.then(hold).fillMaxWidth(), content = content)
     } else {
-        Box(modifier.fillMaxWidth()) { content() }
+        Box(modifier.then(hold).fillMaxWidth()) { content() }
+    }
+}
+
+/**
+ * A press held in place, seen before the links under it: a link opens on release
+ * however long it was held, so the rest of a held press is kept from it.
+ */
+private suspend fun PointerInputScope.detectHold(onHold: () -> Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            endsEarly(down, viewConfiguration.touchSlop)
+        }
+        if (ended != null) return@awaitEachGesture
+        onHold()
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            event.changes.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
+    }
+}
+
+/** The press lifted or moved off before it was held: true when it does. */
+private suspend fun AwaitPointerEventScope.endsEarly(
+    down: PointerInputChange,
+    slop: Float
+): Boolean {
+    while (true) {
+        val change =
+            awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                ?: return true
+        if (!change.pressed || (change.position - down.position).getDistance() > slop) return true
     }
 }
 
 @Composable
-private fun MarkdownBlockView(block: MarkdownBlock, code: SpanStyle, link: SpanStyle) {
+private fun MarkdownBlockView(
+    block: MarkdownBlock,
+    code: SpanStyle,
+    link: SpanStyle,
+    named: ((String) -> LinkAnnotation?)?
+) {
     val type = LpmTheme.typography
     val colors = LpmTheme.colors
     when (val kind = block.kind) {
         is Kind.Heading -> Text(
-            text = markdownInline(block.text, code, link),
+            text = rememberInline(block.text, code, link, named),
             style = headingStyle(kind.level),
             modifier = Modifier
                 .fillMaxWidth()
@@ -83,7 +164,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, code: SpanStyle, link: SpanS
         )
 
         Kind.Paragraph -> Text(
-            text = markdownInline(block.text, code, link),
+            text = rememberInline(block.text, code, link, named),
             style = type.callout,
             modifier = Modifier.fillMaxWidth()
         )
@@ -99,7 +180,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, code: SpanStyle, link: SpanS
                 modifier = Modifier.alignByBaseline()
             )
             Text(
-                text = markdownInline(block.text, code, link),
+                text = rememberInline(block.text, code, link, named),
                 style = type.callout,
                 modifier = Modifier
                     .weight(1f)
@@ -131,6 +212,29 @@ private fun MarkdownBlockView(block: MarkdownBlock, code: SpanStyle, link: SpanS
         )
     }
 }
+
+@Composable
+private fun rememberInline(
+    text: String,
+    code: SpanStyle,
+    link: SpanStyle,
+    named: ((String) -> LinkAnnotation?)?
+): AnnotatedString = remember(text, code, link, named) { markdownInline(text, code, link, named) }
+
+/** The words without their Markdown, a line a block (iOS `MarkdownText.plainText`). */
+fun markdownPlainText(text: String): String =
+    MarkdownBlock.parse(text).joinToString("\n") { block ->
+        when (val kind = block.kind) {
+            is Kind.Code -> block.text
+
+            Kind.Rule -> ""
+
+            is Kind.ListItem -> "  ".repeat(kind.depth) + kind.marker + " " +
+                markdownInlineText(block.text)
+
+            is Kind.Heading, Kind.Paragraph -> markdownInlineText(block.text)
+        }
+    }
 
 @Composable
 private fun headingStyle(level: Int): TextStyle {

@@ -21,5 +21,8 @@ extension AppModel {
         c.onConversationDetail = { [weak self] reqId, parts, error in
             self?.conversations.deliverDetail(reqId: reqId, parts, error: error)
         }
+        c.onConversationImage = { [weak self] reqId, data, error in
+            self?.conversations.deliverImage(reqId: reqId, data, error: error)
+        }
     }
 }

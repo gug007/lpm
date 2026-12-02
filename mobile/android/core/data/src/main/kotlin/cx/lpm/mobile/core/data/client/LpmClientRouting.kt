@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.protocol.BranchDiffsReply
 import cx.lpm.mobile.core.protocol.BranchFilesReply
 import cx.lpm.mobile.core.protocol.CheckLogReply
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
+import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
 import cx.lpm.mobile.core.protocol.ConversationPush
 import cx.lpm.mobile.core.protocol.FileWriteReply
@@ -470,6 +471,8 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is ConversationPageReply -> onConversationPage?.invoke(frame)
 
         is ConversationDetailReply -> onConversationDetail?.invoke(frame)
+
+        is ConversationImageReply -> onConversationImage?.invoke(frame)
 
         is TalkPlanReply -> onTalkPlan?.invoke(frame)
 

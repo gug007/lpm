@@ -239,6 +239,15 @@ class AgentsTest {
     }
 
     @Test
+    fun `a precise duration drops a zero remainder`() {
+        assertEquals("48s", formatDuration(48))
+        assertEquals("2m 14s", formatDuration(134))
+        assertEquals("2m", formatDuration(120))
+        assertEquals("1h 5m", formatDuration(3_930))
+        assertEquals("1h", formatDuration(3_600))
+    }
+
+    @Test
     fun `each terminal reads as its first row`() {
         val rows = projectAgentRows(
             project(entry("a", "Waiting", 1, pane = "t1"), entry("b", "Running", 2, pane = "t2")),

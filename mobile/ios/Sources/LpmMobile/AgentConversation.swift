@@ -13,6 +13,8 @@ struct ConversationItem: Identifiable, Equatable {
 
     let id: String
     let kind: Kind
+    /// When the agent wrote it, from Macs that say.
+    let at: Date?
 
     var tool: ConversationTool? {
         if case .tool(let tool) = kind { return tool }
@@ -24,9 +26,15 @@ struct ConversationItem: Identifiable, Equatable {
         return false
     }
 
+    var prompt: String? {
+        if case .prompt(let text, _) = kind { return text }
+        return nil
+    }
+
     init?(_ o: [String: Any]) {
         guard let id = o["id"] as? String, !id.isEmpty else { return nil }
         self.id = id
+        at = (o["at"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
         let text = o["text"] as? String ?? ""
         switch o["kind"] as? String {
         case "prompt": kind = .prompt(text: text, images: o["images"] as? Int ?? 0)
@@ -86,35 +94,29 @@ struct ConversationPart: Equatable {
 }
 
 /// The conversation as it's drawn: each entry its own row, but for a run of reads
-/// and searches, which is one.
+/// and searches, which is one; a day's start; and what a finished turn came to.
 enum ConversationRow: Identifiable, Equatable {
     case item(ConversationItem)
     case lookups([ConversationItem])
+    /// Where a day starts, above the entry `first`.
+    case day(Date, first: String)
+    case turnEnd(ConversationTurnEnd)
 
     var id: String {
         switch self {
         case .item(let item): return item.id
         case .lookups(let items): return "lookups:" + (items.first?.id ?? "")
+        case .day(_, let first): return "day:" + first
+        case .turnEnd(let end): return "turnEnd:" + end.turn
         }
     }
 
-    static func rows(_ items: [ConversationItem]) -> [ConversationRow] {
-        var rows: [ConversationRow] = []
-        var run: [ConversationItem] = []
-        func flush() {
-            if run.count > 1 { rows.append(.lookups(run)) } else { rows += run.map(ConversationRow.item) }
-            run = []
+    var items: [ConversationItem] {
+        switch self {
+        case .item(let item): return [item]
+        case .lookups(let items): return items
+        case .day, .turnEnd: return []
         }
-        for item in items {
-            if item.tool?.isLookup == true {
-                run.append(item)
-            } else {
-                flush()
-                rows.append(.item(item))
-            }
-        }
-        flush()
-        return rows
     }
 }
 
@@ -175,5 +177,8 @@ extension Wire {
     }
     static func conversationDetail(id: String, project: String, item: String, reqId: String) -> String {
         json(["t": "conversationDetail", "id": id, "project": project, "item": item, "reqId": reqId])
+    }
+    static func conversationImage(id: String, project: String, item: String, index: Int, reqId: String) -> String {
+        json(["t": "conversationImage", "id": id, "project": project, "item": item, "index": index, "reqId": reqId])
     }
 }

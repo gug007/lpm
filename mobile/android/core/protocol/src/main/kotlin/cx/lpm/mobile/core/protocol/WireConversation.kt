@@ -34,4 +34,19 @@ sealed interface WireConversation {
             put("item", item)
             put("reqId", reqId)
         }
+
+    /** An image attached to a prompt, from a Mac with "conversationImages". */
+    fun conversationImage(
+        id: String,
+        project: String,
+        item: String,
+        index: Int,
+        reqId: String
+    ): String = frame("conversationImage") {
+        put("id", id)
+        put("project", project)
+        put("item", item)
+        put("index", index)
+        put("reqId", reqId)
+    }
 }

@@ -891,6 +891,7 @@ enum Wire {
         case conversation(ConversationUpdate)
         case conversationPage(reqId: String, ConversationPage?, error: String?)
         case conversationDetail(reqId: String, parts: [ConversationPart]?, error: String?)
+        case conversationImage(reqId: String, data: Data?, error: String?)
         case mentions(project: String, [MentionEntry], computers: [MentionComputer])
         case history(project: String, [HistoryRow])
         case upload(id: String, reqId: String, path: String)
@@ -1243,6 +1244,10 @@ enum Wire {
                 return .conversationDetail(reqId: Wire.reqIdString(obj["reqId"]),
                                            parts: ok ? (obj["parts"] as? [[String: Any]] ?? []).map(ConversationPart.init) : nil,
                                            error: ok ? nil : (obj["error"] as? String ?? "Couldn't read this step."))
+            case "conversationImage":
+                let data = obj["ok"] as? Bool == true ? (obj["data"] as? String).flatMap { Data(base64Encoded: $0) } : nil
+                return .conversationImage(reqId: Wire.reqIdString(obj["reqId"]), data: data,
+                                          error: data != nil ? nil : (obj["error"] as? String ?? "Couldn't load the image."))
             case "mentions":
                 return .mentions(project: obj["project"] as? String ?? "",
                                  (obj["entries"] as? [[String: Any]] ?? []).map(MentionEntry.init),

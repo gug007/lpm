@@ -6,9 +6,9 @@ import cx.lpm.mobile.core.model.GitConflictSide
 import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.model.GitMergeState
-import cx.lpm.mobile.feature.git.diff.DiffBlock
-import cx.lpm.mobile.feature.git.diff.DiffBlockKind
-import cx.lpm.mobile.feature.git.diff.ParsedDiff
+import cx.lpm.mobile.core.ui.diff.DiffBlock
+import cx.lpm.mobile.core.ui.diff.DiffBlockKind
+import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import java.time.Instant
 
 /** A file Git left with merge conflicts. */

@@ -4,6 +4,7 @@ import SwiftUI
 /// came back.
 struct ConversationToolRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let source: AnswerSource
     let item: ConversationItem
     let tool: ConversationTool
@@ -14,9 +15,10 @@ struct ConversationToolRow: View {
 
     var body: some View {
         ConversationStepBox(state: tool.state, running: tool.state == .running && live, spoken: spoken,
-                            nested: nested) { expanded in
+                            nested: nested, opens: tool.state == .failed) { expanded in
             words
-                .lineLimit(expanded ? nil : 1)
+                // At the largest sizes one line holds only a few letters.
+                .lineLimit(expanded ? nil : typeSize.isAccessibilitySize ? 3 : 1)
                 .truncationMode(.tail)
             if let added = tool.added, let removed = tool.removed {
                 DiffStat(added: added, removed: removed)
@@ -30,19 +32,22 @@ struct ConversationToolRow: View {
                 // Once more when the call ends: it has more to show then.
                 .task(id: tool.state) { await model.conversations.loadDetail(source, item) }
         }
+        .contextMenu {
+            ConversationStepMenu(source: source, item: item, tool: tool, spoken: spoken, onOpenPath: onOpenPath)
+        }
     }
 
     private var words: Text {
         var text = Text(tool.verb).foregroundStyle(.secondary)
         if !tool.subject.isEmpty {
             text = text + Text(" ") + Text(tool.subject)
-                .font(tool.code ? .system(.footnote, design: .monospaced) : .footnote)
+                .font(tool.code ? .system(.subheadline, design: .monospaced) : .subheadline)
         }
         if !tool.note.isEmpty {
             text = text + Text(" · \(tool.note)")
                 .foregroundStyle(tool.state == .failed ? Color.red : Color.secondary)
         }
-        return text.font(.footnote)
+        return text.font(.subheadline)
     }
 
     private var spoken: String {
@@ -58,6 +63,7 @@ struct ConversationToolRow: View {
 
 /// A run of reads and searches on one line, opening to each of them.
 struct ConversationLookups: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let source: AnswerSource
     let items: [ConversationItem]
     let live: Bool
@@ -70,9 +76,9 @@ struct ConversationLookups: View {
     var body: some View {
         ConversationStepBox(state: failed ? .failed : .done, running: running, spoken: label) { _ in
             Text(label)
-                .font(.footnote)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
         } detail: {
             ForEach(items) { item in
                 if let tool = item.tool {
@@ -90,6 +96,8 @@ private struct ConversationStepBox<Line: View, Detail: View>: View {
     let running: Bool
     let spoken: String
     var nested = false
+    /// Opens itself when this turns true: a step that failed shows why.
+    var opens = false
     @ViewBuilder let line: (_ expanded: Bool) -> Line
     @ViewBuilder let detail: () -> Detail
     @State private var expanded = false
@@ -113,7 +121,10 @@ private struct ConversationStepBox<Line: View, Detail: View>: View {
         }
         .padding(.horizontal, nested ? 0 : 10)
         .padding(.vertical, nested ? 2 : 7)
-        .background(Color.white.opacity(nested ? 0 : 0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color.primary.opacity(nested ? 0 : 0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .onChange(of: opens, initial: true) { _, now in
+            if now { expanded = true }
+        }
     }
 }
 
@@ -168,7 +179,7 @@ private struct ConversationToolDetail: View {
                 Text(error).font(.footnote).foregroundStyle(.red)
             case .parts(let parts):
                 ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                    ConversationPartView(part: part)
+                    ConversationPartView(part: part, ext: (path as NSString).pathExtension)
                 }
                 if parts.isEmpty, path.isEmpty {
                     Text("Nothing more to show.").font(.footnote).foregroundStyle(.secondary)
@@ -182,7 +193,7 @@ private struct ConversationToolDetail: View {
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .controlSize(.small)
-                .tint(.white)
+                .tint(.primary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

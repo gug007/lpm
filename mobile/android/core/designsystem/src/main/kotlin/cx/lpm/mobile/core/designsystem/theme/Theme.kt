@@ -49,8 +49,12 @@ fun LpmTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable ()
  */
 @Composable
 fun AppAppearance(content: @Composable () -> Unit) {
-    LpmTheme(darkTheme = LocalAppDarkTheme.current ?: isSystemInDarkTheme(), content = content)
+    LpmTheme(darkTheme = appDarkTheme(), content = content)
 }
+
+/** Whether the app's own appearance is dark, under a screen that forces its own. */
+@Composable
+fun appDarkTheme(): Boolean = LocalAppDarkTheme.current ?: isSystemInDarkTheme()
 
 /** Gives [content] iOS's elevated backgrounds, as inside a sheet. */
 @Composable

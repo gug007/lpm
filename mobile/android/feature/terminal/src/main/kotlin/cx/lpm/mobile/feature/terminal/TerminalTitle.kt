@@ -11,6 +11,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentPause
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.GitSnapshot
+import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.core.ui.BarConnectionLine
 import cx.lpm.mobile.core.ui.BarTitle
 import cx.lpm.mobile.core.ui.barTitleLineStyle
@@ -64,7 +65,7 @@ private fun AgentLine(agent: AgentTiming) {
             value = System.currentTimeMillis()
         }
     }
-    val elapsed = preciseDuration((now - agent.since).coerceAtLeast(0) / MILLIS_PER_SECOND)
+    val elapsed = formatDuration((now - agent.since).coerceAtLeast(0) / MILLIS_PER_SECOND)
     val pause = agent.pause
     Text(
         text = when {
@@ -90,17 +91,4 @@ private fun nextTick(elapsed: Long): Long {
         MILLIS_PER_SECOND * SECONDS_PER_MINUTE
     }
     return step - ((elapsed % step) + step) % step
-}
-
-/** "45s", "4m 30s", "2h 5m". */
-private fun preciseDuration(secs: Long): String {
-    if (secs < SECONDS_PER_MINUTE) return "${secs}s"
-    val mins = secs / SECONDS_PER_MINUTE
-    if (mins < SECONDS_PER_MINUTE) {
-        val rest = secs % SECONDS_PER_MINUTE
-        return if (rest > 0) "${mins}m ${rest}s" else "${mins}m"
-    }
-    val rest = mins % SECONDS_PER_MINUTE
-    val hours = mins / SECONDS_PER_MINUTE
-    return if (rest > 0) "${hours}h ${rest}m" else "${hours}h"
 }

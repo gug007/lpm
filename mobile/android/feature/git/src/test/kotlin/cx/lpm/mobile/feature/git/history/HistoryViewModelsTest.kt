@@ -13,7 +13,7 @@ import cx.lpm.mobile.core.testing.FakeSocket
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.core.testing.keepCollecting
-import cx.lpm.mobile.feature.git.diff.DiffBlockKind
+import cx.lpm.mobile.core.ui.diff.DiffBlockKind
 import cx.lpm.mobile.feature.git.settle
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope

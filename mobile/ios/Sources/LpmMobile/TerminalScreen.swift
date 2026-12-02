@@ -111,6 +111,10 @@ struct TerminalScreen: View {
                 if let conversation {
                     AgentConversationView(source: conversation, background: theme.backgroundColor,
                                           onOpenPath: { openPaths([$0], in: term) },
+                                          onCompose: {
+                                              model.composerStore(for: term.id, project: term.project, label: term.label)
+                                                  .appendParagraph($0)
+                                          },
                                           onShowTerminal: { viewMode = .terminal })
                         .id(term.id)
                 }

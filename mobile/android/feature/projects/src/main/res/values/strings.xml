@@ -233,6 +233,7 @@
     <string name="menu_view">View</string>
     <string name="menu_view_terminal">Terminal</string>
     <string name="menu_view_conversation">Conversation</string>
+    <string name="menu_view_appearance">Appearance</string>
     <string name="menu_find_in_terminal">Find in Terminal</string>
     <string name="menu_stop">Stop</string>
     <string name="menu_start">Start</string>

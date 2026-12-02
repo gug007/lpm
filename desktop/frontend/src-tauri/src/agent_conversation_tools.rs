@@ -1,6 +1,7 @@
 //! How Claude Code's tool calls read as lines: "Reading page.tsx" while one runs,
 //! "Read page.tsx" once it's done, with what it changed.
 use crate::agent_conversation::{base_name, capped, flag, list, str_of, ToolCall, ToolState, What};
+use crate::agent_conversation_outcome::test_summary;
 use crate::agent_sessions::content_text;
 use serde_json::Value;
 
@@ -72,17 +73,33 @@ pub(crate) fn started(name: &str, input: &Value) -> Option<ToolCall> {
     })
 }
 
-/// The call once its result is in.
+/// The call once its result is in. A command says how it ended: how its tests
+/// went when it ran some.
 pub(crate) fn finished(call: &mut ToolCall, result: &Value, detail: Option<&Value>) {
-    if flag(result, "is_error") {
+    let ran = call.what == What::Run;
+    let failed = flag(result, "is_error");
+    let text = if ran || failed {
+        result_text(result)
+    } else {
+        String::new()
+    };
+    let tests = ran.then(|| test_summary(&text)).flatten();
+    if failed {
         call.over(ToolState::Failed);
-        call.note = failure(&result_text(result));
+        call.note = tests.unwrap_or_else(|| failure(&text));
         return;
     }
     call.over(ToolState::Done);
-    let Some(detail) = detail else {
-        return;
-    };
+    if let Some(detail) = detail {
+        described(call, detail);
+    }
+    if call.note.is_empty() {
+        call.note = tests.unwrap_or_default();
+    }
+}
+
+/// What a call's result says it did.
+fn described(call: &mut ToolCall, detail: &Value) {
     if let Some(patch) = detail.get("structuredPatch").and_then(Value::as_array) {
         if patch.is_empty() && str_of(detail, "type") == "create" {
             call.verb = "Created".into();

@@ -18,3 +18,11 @@ fun LpmClient.requestConversationPage(id: String, project: String, before: Strin
 
 fun LpmClient.requestConversationDetail(id: String, project: String, item: String, reqId: String) =
     sendLive(Wire.conversationDetail(id, project, item, reqId))
+
+fun LpmClient.requestConversationImage(
+    id: String,
+    project: String,
+    item: String,
+    index: Int,
+    reqId: String
+) = sendLive(Wire.conversationImage(id, project, item, index, reqId))

@@ -31,6 +31,7 @@ import cx.lpm.mobile.core.data.terminals.movedTab
 import cx.lpm.mobile.core.data.terminals.restoredTab
 import cx.lpm.mobile.core.data.terminals.switchTerminalAccount
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.AppearanceMode
 import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.Project
@@ -40,11 +41,14 @@ import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.feature.terminal.composer.ComposerSessions
 import cx.lpm.mobile.feature.terminal.settings.TerminalLook
+import cx.lpm.mobile.feature.terminal.settings.conversationAppearance
+import cx.lpm.mobile.feature.terminal.settings.setConversationAppearance
 import cx.lpm.mobile.feature.terminal.settings.setTerminalViewMode
 import cx.lpm.mobile.feature.terminal.settings.terminalLook
 import cx.lpm.mobile.feature.terminal.settings.terminalLooks
 import cx.lpm.mobile.feature.terminal.settings.terminalViewMode
 import cx.lpm.mobile.feature.terminal.settings.terminalViewModes
+import cx.lpm.mobile.feature.terminal.settings.terminalViews
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -119,12 +123,16 @@ class TerminalViewModel @AssistedInject constructor(
             combine(session.state, session.link.views, git.state, ::Triple),
             terminals.state,
             projects.state,
-            combine(prefs.terminalLooks(), prefs.terminalViewModes(), conversationRead(), ::Triple),
+            prefs.terminalViews(conversationRead()),
             combine(lastSeen, reopened, successor, saved, live) { seen, reopen, _, kept, shown ->
                 Own(seen, reopen, kept, shown)
             }
-        ) { (s, link, g), t, p, (look, view, read), own ->
-            build(s, t, p, link, g, look, own).copy(viewMode = view, conversationRead = read)
+        ) { (s, link, g), t, p, views, own ->
+            build(s, t, p, link, g, views.look, own).copy(
+                viewMode = views.mode,
+                conversationAppearance = views.appearance,
+                conversationRead = views.read
+            )
         }
             .stateIn(
                 viewModelScope,
@@ -137,7 +145,10 @@ class TerminalViewModel @AssistedInject constructor(
                     git.state.value,
                     prefs.terminalLook,
                     Own(lastSeen.value, reopened.value, saved.value, live.value)
-                ).copy(viewMode = prefs.terminalViewMode)
+                ).copy(
+                    viewMode = prefs.terminalViewMode,
+                    conversationAppearance = prefs.conversationAppearance
+                )
             )
     }
 
@@ -218,6 +229,14 @@ class TerminalViewModel @AssistedInject constructor(
         session?.store<ComposerSessions>()
             ?.store(term.id, term.project, term.label)
             ?.appendQuoted(text)
+    }
+
+    /** Puts text from the conversation in the composer: a quote, a prompt to send again. */
+    fun compose(text: String) {
+        val term = uiState.value.terminal ?: return
+        session?.store<ComposerSessions>()
+            ?.store(term.id, term.project, term.label)
+            ?.appendParagraph(text)
     }
 
     /**
@@ -346,6 +365,10 @@ class TerminalViewModel @AssistedInject constructor(
 
     fun setViewMode(mode: TerminalViewMode) {
         prefs.setTerminalViewMode(mode)
+    }
+
+    fun setConversationAppearance(appearance: AppearanceMode) {
+        prefs.setConversationAppearance(appearance)
     }
 
     fun claimControl() {

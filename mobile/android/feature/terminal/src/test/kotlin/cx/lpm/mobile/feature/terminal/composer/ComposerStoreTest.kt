@@ -348,6 +348,21 @@ class ComposerStoreTest {
     }
 
     @Test
+    fun `a paragraph from the conversation goes after what's typed, a blank line between`() =
+        runTest {
+            val store = composer(link, media)
+            store.appendParagraph("> Done.\n\n")
+            assertEquals("> Done.\n\n", store.current.text)
+            store.appendParagraph("again")
+            assertEquals("> Done.\n\nagain", store.current.text)
+            store.setText("why?\n")
+            store.appendParagraph("again")
+            assertEquals("why?\n\nagain", store.current.text)
+            store.appendParagraph("")
+            assertEquals("why?\n\nagain", store.current.text)
+        }
+
+    @Test
     fun `Undo puts a prompt's text back, in whichever tab it was`() = runTest {
         val store = composer(link, media)
         store.setText("first")

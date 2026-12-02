@@ -1,21 +1,38 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,46 +41,52 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.feature.terminal.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 
-/** What a conversation's rows do. */
-@Stable
-internal class ConversationActions(
-    val onLoadEarlier: () -> Unit = {},
-    val onLoadDetail: (ConversationItem) -> Unit = {},
-    val detail: (ConversationItem) -> ConversationDetail? = { null },
-    val onOpenPath: (String) -> Unit = {},
-    val onShowTerminal: () -> Unit = {},
-    val onPick: (AgentDialogOption) -> Unit = {}
-)
+/** The widest a conversation's lines get: what a reader takes in at once, with its margins. */
+private val MAX_WIDTH = 680.dp
+private val SIDE_MARGIN = 16.dp
+private val ROW_GAP = 14.dp
+private val END_MARKER = 1.dp
 
 /**
  * An agent tab as a conversation instead of a terminal: what was asked, what the agent
  * said, and a line for each thing it did. It covers the terminal, which stays live
- * underneath, so the composer below goes on sending to the same tab.
+ * underneath, so the composer below goes on sending to the same tab. Dark, it keeps
+ * the terminal's [background]. [onReadUpTo] hears the newest entry the reader has had
+ * on screen.
  */
 @Composable
 internal fun ConversationScreen(
     state: ConversationUiState,
     background: Color,
     actions: ConversationActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onReadUpTo: (String) -> Unit = {}
 ) {
+    val colors = LpmTheme.colors
     // A touch between the rows isn't one for the terminal underneath.
-    Box(modifier.fillMaxSize().background(background).pointerInput(Unit) { detectTapGestures {} }) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(if (colors.isDark) background else colors.systemBackground)
+            .pointerInput(Unit) { detectTapGestures {} }
+    ) {
         if (state.isEmpty) {
             Placeholder(state, Modifier.align(Alignment.Center))
         }
-        Rows(state, actions)
+        Rows(state, actions, onReadUpTo)
     }
 }
 
@@ -72,46 +95,164 @@ internal fun ConversationScreen(
  * scrolled back to read stays where it is, earlier entries included.
  */
 @Composable
-private fun Rows(state: ConversationUiState, actions: ConversationActions) {
+private fun Rows(
+    state: ConversationUiState,
+    actions: ConversationActions,
+    onReadUpTo: (String) -> Unit
+) {
     val list = rememberLazyListState()
-    LaunchedEffect(state.sending.size) {
-        if (state.sending.isNotEmpty()) list.animateScrollToItem(0)
+    val follow = rememberConversationFollow(list, END_MARKER + ROW_GAP)
+    val scope = rememberCoroutineScope()
+    val entries by rememberUpdatedState(state.items)
+    val sending by rememberUpdatedState(state.sending.isNotEmpty())
+    val seen by rememberUpdatedState(onReadUpTo)
+    // Only scrolling decides where the reader is.
+    LaunchedEffect(follow) {
+        var was = false
+        snapshotFlow { list.isScrollInProgress to follow.nearEnd }.collect { (scrolling, _) ->
+            if (scrolling || was) follow.scrolled()
+            was = scrolling
+        }
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        state = list,
-        reverseLayout = true,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top)
-    ) {
-        // What the list is held by while it's at its end.
-        item(key = "end") { Spacer(Modifier.height(1.dp)) }
-        state.agent?.let { agent ->
-            item(key = "status") { ConversationStatus(agent, state.ask, actions) }
+    LaunchedEffect(follow) {
+        snapshotFlow { follow.atEnd }.collect { now ->
+            follow.leftAt = if (now) null else entries.lastOrNull()?.id
         }
-        items(state.sending.asReversed(), key = { "sending:${it.id}" }) {
-            ConversationPendingPrompt(it.text, queued = state.working)
+    }
+    // Sending takes the reader back to the end, wherever they are.
+    LaunchedEffect(follow) {
+        snapshotFlow { sending }.drop(1).filter { it }.collect { follow.toEnd() }
+    }
+    // Where the screen opens: what came in since the last look, at the top. Once, so a
+    // turned screen stays where the reader took it.
+    val newRow = state.newRow
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(newRow) {
+        val at = newRow?.takeIf { it != opened }
+            ?.let { id -> state.rows.indexOfFirst { it.id == id } } ?: -1
+        if (at < 0) return@LaunchedEffect
+        opened = newRow
+        follow.open(firstRowIndex(state) + state.rows.lastIndex - at)
+    }
+    // Room taken by the keyboard, or given back, keeps the end in view.
+    LaunchedEffect(follow) {
+        snapshotFlow { list.layoutInfo.viewportSize }.drop(1).collect {
+            if (follow.atEnd && follow.heading != ConversationFollow.Heading.Start) {
+                list.scrollToItem(0)
+            }
         }
-        items(state.rows.asReversed(), key = { it.id }) { row ->
-            ConversationRowView(row, live = state.live, actions = actions)
+    }
+    // What, landing, takes the reader to the end while they're at it.
+    val landed =
+        listOf(
+            state.items.lastOrNull(),
+            state.items.size,
+            state.sending.size,
+            state.agent?.state,
+            state.ask
+        )
+    LaunchedEffect(landed) {
+        if (follow.atEnd &&
+            follow.heading != ConversationFollow.Heading.Start
+        ) {
+            list.animateScrollToItem(0)
         }
-        if (state.more) {
-            item(key = "earlier") {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CapsuleButton(
-                        text = stringResource(R.string.conversation_show_earlier),
-                        onClick = actions.onLoadEarlier,
-                        enabled = !state.loadingEarlier && state.connected,
-                        color = Color.White,
-                        leading = if (state.loadingEarlier) {
-                            { ActivityIndicator(size = ActivityIndicatorSize.Small) }
-                        } else {
-                            null
-                        }
-                    )
+    }
+    // Once the end has been on screen a moment: passing by on the way to where the
+    // screen opens isn't reading it.
+    val seesEnd by remember(follow) { derivedStateOf { follow.seesEnd } }
+    val last = state.items.lastOrNull()?.id
+    LaunchedEffect(seesEnd, last) {
+        if (seesEnd && last != null) {
+            delay(SEEN_AFTER_MS)
+            seen(last)
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = list,
+            reverseLayout = true,
+            contentPadding = PaddingValues(horizontal = SIDE_MARGIN, vertical = ROW_GAP),
+            verticalArrangement = Arrangement.spacedBy(ROW_GAP, Alignment.Top),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // What the list is held by while it's at its end.
+            item(key = "end") { Spacer(Modifier.height(END_MARKER)) }
+            state.agent?.let { agent ->
+                item(key = "status") {
+                    ConversationStatus(agent, state.ask, actions, Modifier.readable())
+                }
+            }
+            items(state.sending.asReversed(), key = { "sending:${it.id}" }) {
+                ConversationPendingPrompt(
+                    it.text,
+                    queued = state.working,
+                    modifier = Modifier.readable()
+                )
+            }
+            items(state.rows.asReversed(), key = { it.id }) { row ->
+                Column(Modifier.readable(), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
+                    if (row.id == state.newRow) ConversationNewDivider()
+                    ConversationRowView(row, live = state.live, actions = actions)
+                }
+            }
+            if (state.more) {
+                item(key = "earlier") {
+                    ShowEarlier(state, actions.onLoadEarlier, Modifier.readable())
                 }
             }
         }
+        AnimatedVisibility(
+            visible = !follow.atEnd && follow.heading == null,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 10.dp),
+            enter = fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.85f),
+            exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.85f)
+        ) {
+            JumpToEndButton(
+                count = unseen(state.items, follow.leftAt),
+                onClick = { scope.launch { follow.toEnd() } }
+            )
+        }
+    }
+}
+
+private const val SEEN_AFTER_MS = 600L
+
+/** A line a reader takes in at once, on a tablet or a phone on its side. */
+private fun Modifier.readable(): Modifier =
+    widthIn(max = MAX_WIDTH - SIDE_MARGIN * 2).fillMaxWidth()
+
+/** The list index of the newest row: after the end, the status and what's sending. */
+private fun firstRowIndex(state: ConversationUiState): Int =
+    1 + (if (state.agent != null) 1 else 0) + state.sending.size
+
+/** How many entries came in since the reader left the end. */
+private fun unseen(items: List<ConversationItem>, leftAt: String?): Int {
+    val at = leftAt?.let { id -> items.indexOfLast { it.id == id } } ?: return 0
+    return if (at < 0) 0 else items.size - 1 - at
+}
+
+@Composable
+private fun ShowEarlier(
+    state: ConversationUiState,
+    onLoad: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        CapsuleButton(
+            text = stringResource(R.string.conversation_show_earlier),
+            onClick = onLoad,
+            enabled = !state.loadingEarlier && state.connected,
+            color = LpmTheme.colors.label,
+            leading = if (state.loadingEarlier) {
+                { ActivityIndicator(size = ActivityIndicatorSize.Small) }
+            } else {
+                null
+            }
+        )
     }
 }
 

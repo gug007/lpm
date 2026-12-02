@@ -1,5 +1,10 @@
 package cx.lpm.mobile.feature.git.diff
 
+import cx.lpm.mobile.core.ui.diff.DiffLineKind
+import cx.lpm.mobile.core.ui.diff.computeEmphasis
+import cx.lpm.mobile.core.ui.diff.marker
+import cx.lpm.mobile.core.ui.diff.parseDiffLines
+import cx.lpm.mobile.core.ui.diff.wordTokens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

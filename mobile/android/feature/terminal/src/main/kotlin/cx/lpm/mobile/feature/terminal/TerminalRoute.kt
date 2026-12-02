@@ -35,6 +35,7 @@ import cx.lpm.mobile.feature.terminal.composer.ComposerRoute
 import cx.lpm.mobile.feature.terminal.composer.ComposerTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationRoute
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
+import cx.lpm.mobile.feature.terminal.conversation.ConversationTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -161,7 +162,12 @@ internal fun TerminalRoute(
                         project,
                         terminal,
                         key.session,
-                        TerminalViewChoice(state.viewMode, viewModel::setViewMode)
+                        TerminalViewChoice(
+                            mode = state.viewMode,
+                            appearance = state.conversationAppearance,
+                            onPickAppearance = viewModel::setConversationAppearance,
+                            onPick = viewModel::setViewMode
+                        )
                             .takeIf { state.offersView },
                         onFind.takeIf { state.showsComposer && !state.showsConversation }
                     ) { spawned ->
@@ -215,12 +221,15 @@ internal fun TerminalRoute(
                     }
                 },
                 conversation = {
-                    ConversationRoute(
-                        target = ConversationTarget(terminal.id, terminal.project, key.session),
-                        background = state.look.theme.backgroundColor,
-                        onOpenPath = { path -> openPaths(listOf(path), 0) },
-                        onShowTerminal = { viewModel.setViewMode(TerminalViewMode.Terminal) }
-                    )
+                    ConversationTheme(state.conversationAppearance) {
+                        ConversationRoute(
+                            target = ConversationTarget(terminal.id, terminal.project, key.session),
+                            background = state.look.theme.backgroundColor,
+                            onOpenPath = { path -> openPaths(listOf(path), 0) },
+                            onCompose = viewModel::compose,
+                            onShowTerminal = { viewModel.setViewMode(TerminalViewMode.Terminal) }
+                        )
+                    }
                 },
                 composer = {
                     ComposerRoute(

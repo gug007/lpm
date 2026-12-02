@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,15 +18,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
@@ -33,18 +36,24 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.data.conversation.ConversationDetail
+import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.ContextMenu
+import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
-import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.designsystem.theme.isLargeText
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTool
+import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.core.ui.pulseAlpha
 import cx.lpm.mobile.feature.terminal.R
+
+private const val LARGE_TEXT_LINES = 3
 
 /**
  * One thing the agent did, on a line that opens to what it was given and what came
@@ -60,28 +69,100 @@ internal fun ConversationToolRow(
     nested: Boolean = false
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val failed = tool.state == ConversationTool.State.Failed
+    // A step that failed shows why.
+    LaunchedEffect(failed) { if (failed) expanded = true }
     val added = tool.added
     val removed = tool.removed
+    val spoken = spoken(tool)
+    val large = isLargeText()
     // Once more when the call ends: it has more to show then.
     if (expanded) LaunchedEffect(item.id, tool.state) { actions.onLoadDetail(item) }
-    StepBox(nested, modifier) {
+    StepBox(
+        nested = nested,
+        modifier = modifier,
+        menu = {
+            ToolMenu(
+                expanded = menuOpen,
+                onDismiss = { menuOpen = false },
+                tool = tool,
+                spoken = spoken,
+                detail = actions.detail(item),
+                onOpenPath = actions.onOpenPath
+            )
+        }
+    ) {
         StepLine(
             expanded = expanded,
-            spoken = spoken(tool),
+            spoken = spoken,
             onClick = { expanded = !expanded },
+            onLongClick = { menuOpen = true },
             dot = { StepDot(tool.state, running = live && tool.isRunning) }
         ) {
             Text(
                 text = words(tool),
                 modifier = Modifier.weight(1f, fill = false),
-                style = LpmTheme.typography.footnote,
+                style = LpmTheme.typography.subheadline,
                 color = LpmTheme.colors.label,
-                maxLines = if (expanded) Int.MAX_VALUE else 1,
+                // At the largest text sizes a line is a few letters, so it takes three.
+                maxLines = when {
+                    expanded -> Int.MAX_VALUE
+                    large -> LARGE_TEXT_LINES
+                    else -> 1
+                },
                 overflow = TextOverflow.Ellipsis
             )
-            if (added != null && removed != null) ChangeCounts(added, removed)
+            if (added != null && removed != null) DiffStat(added, removed)
         }
         if (expanded) ConversationToolDetail(actions.detail(item), tool.path, actions.onOpenPath)
+    }
+}
+
+/** A step's long-press menu: its words, its command, what came back, its file. */
+@Composable
+private fun ToolMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    tool: ConversationTool,
+    spoken: String,
+    detail: ConversationDetail?,
+    onOpenPath: (String) -> Unit
+) {
+    val copy = rememberCopy()
+    ContextMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        ContextMenuItem(
+            title = stringResource(R.string.conversation_copy),
+            onClick = { copy(spoken) },
+            icon = painterResource(DesignR.drawable.ic_content_copy)
+        )
+        if (tool.what == "run" && tool.subject.isNotEmpty()) {
+            ContextMenuItem(
+                title = stringResource(R.string.conversation_copy_command),
+                onClick = { copy(tool.subject) },
+                icon = painterResource(DesignR.drawable.ic_terminal)
+            )
+        }
+        val parts = (detail as? ConversationDetail.Parts)?.parts.orEmpty()
+        if (parts.size > 1) {
+            ContextMenuItem(
+                title = stringResource(R.string.conversation_copy_output),
+                onClick = { copy(parts.last().text) },
+                icon = painterResource(DesignR.drawable.ic_format_align_left)
+            )
+        }
+        if (tool.path.isNotEmpty()) {
+            ContextMenuItem(
+                title = stringResource(R.string.conversation_copy_path),
+                onClick = { copy(tool.path) },
+                icon = painterResource(DesignR.drawable.ic_link)
+            )
+            ContextMenuItem(
+                title = stringResource(R.string.conversation_open_file),
+                onClick = { onOpenPath(tool.path) },
+                icon = painterResource(DesignR.drawable.ic_description)
+            )
+        }
     }
 }
 
@@ -101,6 +182,7 @@ internal fun ConversationLookups(
             expanded = expanded,
             spoken = label,
             onClick = { expanded = !expanded },
+            onLongClick = null,
             dot = {
                 StepDot(
                     if (run.failed) ConversationTool.State.Failed else ConversationTool.State.Done,
@@ -111,9 +193,9 @@ internal fun ConversationLookups(
             Text(
                 text = label,
                 modifier = Modifier.weight(1f, fill = false),
-                style = LpmTheme.typography.footnote,
+                style = LpmTheme.typography.subheadline,
                 color = LpmTheme.colors.secondaryLabel,
-                maxLines = 1,
+                maxLines = if (isLargeText()) LARGE_TEXT_LINES else 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -131,21 +213,25 @@ private val ConversationTool.isRunning: Boolean get() = state == ConversationToo
 private fun StepBox(
     nested: Boolean,
     modifier: Modifier = Modifier,
+    menu: @Composable () -> Unit = {},
     content: @Composable () -> Unit
 ) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(
-                Color.White.copy(alpha = if (nested) 0f else 0.05f),
-                RoundedCornerShape(10.dp)
-            )
-            .padding(
-                horizontal = if (nested) 0.dp else 10.dp,
-                vertical = if (nested) 2.dp else 7.dp
-            ),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) { content() }
+    Box(modifier) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    LpmTheme.colors.label.copy(alpha = if (nested) 0f else 0.05f),
+                    RoundedCornerShape(10.dp)
+                )
+                .padding(
+                    horizontal = if (nested) 0.dp else 10.dp,
+                    vertical = if (nested) 2.dp else 7.dp
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) { content() }
+        menu()
+    }
 }
 
 /** A step's line: its dot, its words, and a chevron that turns as it opens. */
@@ -154,6 +240,7 @@ private fun StepLine(
     expanded: Boolean,
     spoken: String,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
     dot: @Composable () -> Unit,
     words: @Composable RowScope.() -> Unit
 ) {
@@ -162,7 +249,13 @@ private fun StepLine(
     )
     Row(
         modifier = Modifier
-            .clickableNoIndication(onClick)
+            .combinedClickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Button,
+                onLongClick = onLongClick,
+                onClick = onClick
+            )
             .clearAndSetSemantics {
                 contentDescription = spoken
                 stateDescription = state
@@ -203,18 +296,6 @@ private fun StepDot(state: ConversationTool.State, running: Boolean) {
             .graphicsLayer { alpha = pulse?.invoke() ?: 1f }
             .background(color, CircleShape)
     )
-}
-
-@Composable
-private fun ChangeCounts(added: Int, removed: Int) {
-    val style = LpmTheme.typography.footnote.copy(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.SemiBold
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        if (added > 0) Text("+$added", style = style, color = LpmTheme.colors.green)
-        if (removed > 0) Text("−$removed", style = style, color = LpmTheme.colors.red)
-    }
 }
 
 @Composable

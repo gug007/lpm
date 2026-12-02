@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -36,6 +38,21 @@ fun ContentResolver.decodeImage(uri: Uri, maxDimension: Int): Bitmap? = try {
     null
 } catch (_: SecurityException) {
     null
+}
+
+/** An image as the screen shows it: decoded, and what it is for sharing. */
+class DecodedImage(val bitmap: ImageBitmap, val mimeType: String)
+
+/** [bytes] decoded no larger than [maxDimension] pixels; null when they aren't an image. */
+fun decodeImage(bytes: ByteArray, maxDimension: Int): DecodedImage? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDimension) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+    return DecodedImage(bitmap.asImageBitmap(), bounds.outMimeType ?: "image/*")
 }
 
 /** This image as a JPEG at [quality] (0–100), or null when it can't be compressed. */

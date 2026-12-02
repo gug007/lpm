@@ -3,8 +3,8 @@ package cx.lpm.mobile.feature.git.review
 import cx.lpm.mobile.core.data.git.GitExtrasState
 import cx.lpm.mobile.core.data.git.GitState
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.feature.git.data.ReviewDraftsState
-import cx.lpm.mobile.feature.git.diff.ParsedDiff
 
 /**
  * The review's uncommitted scope (iOS `GitReviewView`'s list): every changed file

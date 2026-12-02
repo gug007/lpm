@@ -66,6 +66,7 @@ struct GitFileName: View {
 struct DiffStat: View {
     let added: Int
     let removed: Int
+    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 12
 
     var body: some View {
         HStack(spacing: 6) {
@@ -76,7 +77,7 @@ struct DiffStat: View {
                 Text("−\(removed)").foregroundStyle(.red)
             }
         }
-        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+        .font(.system(size: size, weight: .semibold, design: .monospaced))
         .monospacedDigit()
     }
 }

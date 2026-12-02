@@ -14,8 +14,8 @@ import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.CommitFile
 import cx.lpm.mobile.core.model.lineTotals
+import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.feature.git.R
-import cx.lpm.mobile.feature.git.review.DiffStat
 
 /** The files section's header: "N files" and the lines they add and remove, or "Files". */
 @Composable

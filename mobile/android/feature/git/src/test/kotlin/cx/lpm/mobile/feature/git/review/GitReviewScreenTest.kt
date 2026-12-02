@@ -23,7 +23,7 @@ import cx.lpm.mobile.core.data.git.GitNotice
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitFile
-import cx.lpm.mobile.feature.git.diff.ParsedDiff
+import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

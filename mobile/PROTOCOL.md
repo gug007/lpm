@@ -143,7 +143,8 @@ ignores, so the phone sends them only where they will get a reply. Today:
 `stopService`, and an ended service reported as `exited`; `"agentAnswers"` — a terminal
 agent's answers for the copy key (`answers`); `"agentConversation"` — an agent tab's
 conversation as a list (`conversationWatch`, `conversationUnwatch`, `conversationPage`,
-`conversationDetail`); `"restartTerminal"` — running an ended
+`conversationDetail`); `"conversationImages"` — the pictures pasted with a prompt in that
+list (`conversationImage`); `"restartTerminal"` — running an ended
 terminal again in its tab (`restartTerminal`); `"agentLaunch"` — `agentOptions`, and
 `newTerminal` starting an agent; `"agentSessions"` — `agentSessions` and `resumeSession`;
 `"actionPrompt"` — `runAction` with a `prompt`; `"gitConflicts"` — `git`'s `merge` and the
@@ -1109,6 +1110,7 @@ tab's starts at the fork: its rollout holds nothing from before it.
 | `{ "t": "conversationUnwatch", "id": "<termId>" }` | — (no reply) |
 | `{ "t": "conversationPage", "id": "<termId>", "project": "<name>", "before": "<entry id>", "limit"?: N, "reqId": <any> }` | `{ "t": "conversationPage", "id": "<termId>", "ok": true, "items": [ConversationItem…], "more": bool, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the entries before `before`, oldest first; `more` is whether there are still earlier ones. Refused once `before` is no longer in the conversation. Worker thread |
 | `{ "t": "conversationDetail", "id": "<termId>", "project": "<name>", "item": "<entry id>", "reqId": <any> }` | `{ "t": "conversationDetail", "id": "<termId>", "ok": true, "item": "<entry id>", "parts": [ConversationPart…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what one tool call was given and what came back, read when its line is opened. `parts` is empty when the line says it all. A call still running has its input alone, so ask again once its `state` changes. Worker thread |
+| `{ "t": "conversationImage", "id": "<termId>", "project": "<name>", "item": "<entry id>", "index": N, "reqId": <any> }` | `{ "t": "conversationImage", "id": "<termId>", "ok": true, "mime": "image/png"\|"image/jpeg"\|…, "data": "<base64>", "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — picture `index` (from 0, below the prompt's `images`) of a `"prompt"` entry, so the list's frames never carry them. It comes as it was pasted, not scaled down: one over 2 MB is refused with "Too large to show here.", so draw it at the size the row needs. Claude Code keeps it in its transcript and Codex in a file it saved, which can be gone ("The image is no longer on this Mac."). Refused once `item` is no longer in the conversation. Only when `features` has `"conversationImages"`. Worker thread |
 
 **`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool }`,
 or `{ …, "ok": false, "error": "…" }` when it can't be read. With `reset: true` the
@@ -1120,8 +1122,10 @@ so a reconnect keeps what was scrolled back to. With `reset: false`, `items` are
 entries that changed or are new: replace those whose `id` the phone has, append the
 rest in order.
 
-**ConversationItem**: `{ "id": "…", "kind": … }`, oldest first,
-and one of:
+**ConversationItem**: `{ "id": "…", "at"?: N, "kind": … }`, oldest first, where `at` is
+when the transcript says the entry was written, in epoch ms — for a `"tool"` when it was
+called, which stays as it finishes — left out when it gives no time (and by a Mac that
+predates it). And one of:
 
 - `"kind": "prompt"`, `"text"`, `"images"?: N` — what the person asked, as they typed
   it (a slash command as `/name args`); `images` counts what was pasted with it.
@@ -1131,7 +1135,13 @@ and one of:
   `"state": "running"\|"done"\|"failed"` — one thing the agent did, worded by the Mac
   to read as a line: "Edited" "CheckoutForm.tsx" +42 −18, "Ran" "npm test" · "exit 1".
   `verb` follows the state ("Running", then "Ran"). `code` sets `subject` in the
-  monospaced font; `path` is the file to open. A call still `running` in a
+  monospaced font; `path` is the file to open. A finished `"run"` says in `note` how it
+  ended: how its tests went when it printed the summary vitest, jest, cargo test, pytest
+  or mocha end with — "23 passed", "2 failed, 21 passed", "23 passed, 1 skipped": failed
+  first, none of what counted 0, cargo's test binaries added up, ignored, pending and
+  todo as skipped, a pytest error as failed — else "exit N" for one that failed with a
+  known exit code. A call has "denied", "stopped" or "in the background" instead when
+  that is what happened. A call still `running` in a
   conversation whose agent isn't working was never finished: draw it as ended.
 - `"kind": "notice"`, `"text"` — what happened to the conversation itself
   ("Interrupted", "Conversation compacted", an API error).

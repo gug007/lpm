@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationUpdate
 import cx.lpm.mobile.core.model.objects
 import cx.lpm.mobile.core.model.string
+import java.util.Base64
 
 /** A watched conversation: its newest entries, then what changes. */
 data class ConversationPush(val update: ConversationUpdate) : Inbound
@@ -18,6 +19,9 @@ data class ConversationDetailReply(
     val parts: List<ConversationPart>?,
     val error: String?
 ) : Inbound
+
+/** An image attached to a prompt; [data] null when the Mac refused or sent none. */
+class ConversationImageReply(val reqId: String, val data: ByteArray?, val error: String?) : Inbound
 
 /** An agent tab's newest answer; null when the Mac refused or it has none. */
 data class AnswersReply(val reqId: String, val newest: String?) : Inbound
@@ -47,4 +51,15 @@ internal val conversationParsers = parsers {
             error = o.failure("Couldn't read this step.")
         )
     }
+    put("conversationImage") { o ->
+        val data = if (o.ok) o.string("data")?.let(::decodeBase64) else null
+        ConversationImageReply(
+            reqId = Wire.reqIdString(o["reqId"]),
+            data = data,
+            error = if (data != null) null else o.string("error") ?: "Couldn't load the image."
+        )
+    }
 }
+
+private fun decodeBase64(text: String): ByteArray? =
+    runCatching { Base64.getDecoder().decode(text) }.getOrNull()

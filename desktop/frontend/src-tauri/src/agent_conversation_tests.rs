@@ -154,18 +154,20 @@ fn an_entry_goes_out_as_one_flat_object() {
     (call.added, call.removed) = (Some(42), Some(18));
     let item = Item {
         id: "t".into(),
+        at: Some(1_796_043_861_343),
         body: Body::Tool(call),
     };
     assert_eq!(
         serde_json::to_value(item).unwrap(),
         json!({
-            "id": "t", "kind": "tool", "what": "edit", "verb": "Edited",
-            "subject": "Form.tsx", "code": true, "path": "/p/components/Form.tsx",
-            "added": 42, "removed": 18, "state": "done",
+            "id": "t", "at": 1_796_043_861_343_i64, "kind": "tool", "what": "edit",
+            "verb": "Edited", "subject": "Form.tsx", "code": true,
+            "path": "/p/components/Form.tsx", "added": 42, "removed": 18, "state": "done",
         })
     );
     let item = Item {
         id: "p".into(),
+        at: None,
         body: Body::Prompt {
             text: "hi".into(),
             images: 0,

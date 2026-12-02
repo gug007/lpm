@@ -37,7 +37,8 @@ if len(text.splitlines()) > 500:
 
 files = [skill_file, *sorted((folder / "references").glob("*.md"))] if (folder / "references").exists() else [skill_file]
 for source in files:
-    for target in re.findall(r"\[[^]]+\]\(([^)]+)\)", source.read_text()):
+    prose = re.sub(r"(`+).+?\1", "code", source.read_text())
+    for target in re.findall(r"\[[^]]+\]\(([^)]+)\)", prose):
         if target.startswith(("http://", "https://", "#")):
             continue
         local = target.split("#", 1)[0]

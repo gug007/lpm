@@ -47,7 +47,7 @@ struct DiffBlock: Identifiable {
     let hunkContext: String
     let indentHint: Int
     let gutter: AttributedString
-    let code: AttributedString
+    var code: AttributedString
     let rows: [DiffLineKind]
     let lineCount: Int
     let lines: [DiffCodeLine]

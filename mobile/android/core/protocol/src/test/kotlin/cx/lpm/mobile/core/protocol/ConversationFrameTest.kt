@@ -28,6 +28,10 @@ class ConversationFrameTest {
             """{"t":"conversationDetail","id":"p-1","project":"api","item":"e-9","reqId":"r"}""",
             Wire.conversationDetail("p-1", "api", "e-9", "r")
         )
+        assertFrame(
+            """{"t":"conversationImage","id":"p-1","project":"api","item":"e-9","index":1,"reqId":"r"}""",
+            Wire.conversationImage("p-1", "api", "e-9", 1, "r")
+        )
     }
 
     @Test
@@ -35,7 +39,7 @@ class ConversationFrameTest {
         val update = decode<ConversationPush>(
             """{"t":"conversation","id":"p-1","project":"api","ok":true,"reset":true,"more":true,
                 "items":[
-                  {"id":"a","kind":"prompt","text":"Fix it","images":2},
+                  {"id":"a","kind":"prompt","text":"Fix it","images":2,"at":1764676800123},
                   {"id":"b","kind":"text","text":"**Done**"},
                   {"id":"c","kind":"tool","what":"edit","verb":"Edited","subject":"a.ts",
                    "code":true,"path":"/p/a.ts","added":4,"removed":1,"note":"n","state":"failed"},
@@ -48,7 +52,7 @@ class ConversationFrameTest {
         assertNull(update.error)
         assertEquals(
             listOf(
-                ConversationItem("a", Kind.Prompt("Fix it", 2)),
+                ConversationItem("a", Kind.Prompt("Fix it", 2), at = 1_764_676_800_123),
                 ConversationItem("b", Kind.Text("**Done**")),
                 ConversationItem(
                     "c",
@@ -98,5 +102,24 @@ class ConversationFrameTest {
             ),
             detail.parts
         )
+    }
+
+    @Test
+    fun anAttachedImageComesAsBytes() {
+        val image = decode<ConversationImageReply>(
+            """{"t":"conversationImage","reqId":"r-3","ok":true,"mime":"image/png","data":"iVBORw=="}"""
+        )
+        assertEquals("r-3", image.reqId)
+        assertEquals(listOf(0x89, 0x50, 0x4E, 0x47), image.data?.map { it.toInt() and 0xFF })
+        assertNull(image.error)
+        val refused = decode<ConversationImageReply>(
+            """{"t":"conversationImage","reqId":"r-4","ok":false,"error":"Gone"}"""
+        )
+        assertNull(refused.data)
+        assertEquals("Gone", refused.error)
+        val unreadable = decode<ConversationImageReply>(
+            """{"t":"conversationImage","reqId":"r-5","ok":true,"data":"not base64!"}"""
+        )
+        assertEquals("Couldn't load the image.", unreadable.error)
     }
 }

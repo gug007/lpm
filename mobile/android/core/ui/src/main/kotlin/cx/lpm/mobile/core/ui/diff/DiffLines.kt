@@ -1,9 +1,9 @@
-package cx.lpm.mobile.feature.git.diff
+package cx.lpm.mobile.core.ui.diff
 
 enum class DiffLineKind { Added, Removed, Hunk, Context }
 
 /** The diff's own prefix: "+", "-", or a space for context. */
-internal val DiffLineKind.marker: String
+val DiffLineKind.marker: String
     get() = when (this) {
         DiffLineKind.Added -> "+"
         DiffLineKind.Removed -> "-"
@@ -32,7 +32,7 @@ data class DiffLine(
  * headers and "\ No newline" markers dropped, each hunk's common indentation trimmed,
  * old and new line numbers counted from the hunk header.
  */
-internal fun parseDiffLines(diff: String): List<DiffLine> {
+fun parseDiffLines(diff: String): List<DiffLine> {
     val raw = diff.replace("\r\n", "\n").split("\n").toMutableList()
     // The newline ending the diff leaves an empty piece behind, which would render
     // as a phantom numbered context line.

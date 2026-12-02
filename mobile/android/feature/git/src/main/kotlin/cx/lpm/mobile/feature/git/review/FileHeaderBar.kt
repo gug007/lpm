@@ -39,13 +39,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
@@ -57,6 +54,7 @@ import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.designsystem.theme.isLargeText
 import cx.lpm.mobile.core.ui.GitStatusBadge
+import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.feature.git.R
 import java.time.Instant
 import kotlinx.coroutines.launch
@@ -338,35 +336,6 @@ private fun DetailLine(row: ReviewRow.FileHeader, large: Boolean) {
                 text = stringResource(R.string.git_file_excluded),
                 style = style,
                 color = colors.orange,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-/** The per-file "+N −M", each only when nonzero. */
-@Composable
-internal fun DiffStat(added: Int, removed: Int, modifier: Modifier = Modifier) {
-    val colors = LpmTheme.colors
-    val style = TextStyle(
-        fontFamily = FontFamily.Monospace,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold
-    )
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (added > 0) {
-            Text(
-                stringResource(R.string.git_review_added, added),
-                style = style,
-                color = colors.green,
-                maxLines = 1
-            )
-        }
-        if (removed > 0) {
-            Text(
-                stringResource(R.string.git_review_removed, removed),
-                style = style,
-                color = colors.red,
                 maxLines = 1
             )
         }

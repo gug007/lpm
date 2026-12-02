@@ -255,6 +255,18 @@ fun agentRowsByTerminal(rows: List<ProjectAgentRow>): Map<String, ProjectAgentRo
 fun agentRow(project: Project, terminal: String, now: Long): ProjectAgentRow? =
     agentRowsByTerminal(projectAgentRows(project, now, tabTitles = emptyMap()))[terminal]
 
+/** "45s", "4m 30s", "2m", "2h 5m", "2h": [secs] to the second while under an hour. */
+fun formatDuration(secs: Long): String {
+    if (secs < 60) return "${maxOf(0, secs)}s"
+    val mins = secs / 60
+    if (mins < 60) {
+        val rest = secs % 60
+        return if (rest > 0) "${mins}m ${rest}s" else "${mins}m"
+    }
+    val rest = mins % 60
+    return if (rest > 0) "${mins / 60}h ${rest}m" else "${mins / 60}h"
+}
+
 /**
  * "45s", "4m", "2h 5m": a reading rather than a stopwatch. Takes millis and rounds
  * down like a stopwatch: it says what has elapsed, never more.
