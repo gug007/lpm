@@ -7,6 +7,7 @@
 export const NAV_ITEM_IDS = [
   "todos",
   "terminals",
+  "gallery",
   "awake",
   "automations",
   "archive",

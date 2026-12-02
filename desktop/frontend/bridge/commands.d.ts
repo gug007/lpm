@@ -549,6 +549,9 @@ export function ClearGenerateKey(provider: import("../src/generate").GeneratePro
 export function GenerateOptions(): Promise<import("../src/generate").GenerateOptions>;
 export function GenerateUsage(): Promise<import("../src/generate").GenerateUsage>;
 export function GeneratedFileRecord(path: string): Promise<import("../src/generate").GeneratedRecord | null>;
+export function GalleryMedia(machine: string): Promise<unknown>;
+export function GalleryTrash(path: string): Promise<void>;
+export function NoteVideoRequest(project: string, agent: string, prompt: string): Promise<void>;
 export function GenerateAllowedProjects(): Promise<string[]>;
 export function GenerateForgetProjects(): Promise<void>;
 export function PeerHostRevokeDevice(...args: any[]): Promise<any>;

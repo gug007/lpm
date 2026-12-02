@@ -8,6 +8,8 @@ interface HeaderProps {
   machineName?: string;
   // The WSL distro a Windows project runs in; absent for any other.
   wslDistro?: string | null;
+  // Rides after the name: the way to what the project's agents made.
+  gallery?: ReactNode;
   showProjectName: boolean;
   sidebarCollapsed: boolean;
   rowRef: RefObject<HTMLDivElement | null>;
@@ -27,6 +29,7 @@ export function Header({
   projectName,
   machineName,
   wslDistro,
+  gallery,
   showProjectName,
   sidebarCollapsed,
   rowRef,
@@ -67,6 +70,7 @@ export function Header({
                 WSL · {wslDistro}
               </span>
             )}
+            {gallery}
           </h1>
         )}
         {/* Children keep their width so useOverflowWrap can see the overflow and wrap. */}

@@ -267,6 +267,22 @@ function markPath(slug: string, entry: unknown): unknown {
   return typeof path === "string" && path ? { ...(entry as object), path: prefixRoot(slug, path) } : entry;
 }
 
+// The files stream from the host, and the project opens by the name that
+// routes back there.
+function translateGalleryItem(slug: string, entry: unknown): unknown {
+  if (!entry || typeof entry !== "object") return entry;
+  const item = entry as Record<string, unknown>;
+  const mark = (key: string) =>
+    typeof item[key] === "string" && item[key] ? { [key]: prefixRoot(slug, item[key] as string) } : {};
+  return {
+    ...item,
+    ...mark("path"),
+    ...mark("poster"),
+    ...mark("captions"),
+    ...(typeof item.project === "string" && item.project ? { project: prefixName(slug, item.project) } : {}),
+  };
+}
+
 function markPaths(slug: string, list: unknown): unknown {
   return Array.isArray(list) ? list.map((entry) => markPath(slug, entry)) : list;
 }
@@ -314,6 +330,9 @@ export function translateResult(cmd: string, slug: string, result: unknown): unk
   }
   // A path found on the host is opened by the name that routes back there.
   if (cmd === "locate_path") return markPath(slug, result);
+  if (cmd === "gallery_media" && Array.isArray(result)) {
+    return result.map((item) => translateGalleryItem(slug, item));
+  }
   // The memory folder is the host's, and its name is the owner's name there.
   if (cmd === "read_memory_sessions" && result && typeof result === "object") {
     const r = result as { dir?: unknown };

@@ -73,7 +73,7 @@ pub(crate) fn append(record: &Record) {
     }
 }
 
-fn records() -> Vec<Record> {
+pub(crate) fn records() -> Vec<Record> {
     let Ok(text) = std::fs::read_to_string(log_path()) else {
         return Vec::new();
     };

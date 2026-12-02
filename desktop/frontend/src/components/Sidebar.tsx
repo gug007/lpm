@@ -207,7 +207,7 @@ interface SidebarProps {
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   onSelect: (name: string) => void;
-  onOpenProjectView: (name: string, view: "config" | "notes" | "ai" | "memory") => void;
+  onOpenProjectView: (name: string, view: "config" | "notes" | "ai" | "memory" | "gallery") => void;
   onToggle: (name: string) => void;
   onTerminals: () => void;
   /** Opens one of the global Terminals' tabs. */
@@ -1997,6 +1997,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             onOpenNotes={() => onOpenProjectView(contextMenu.name, "notes")}
             onOpenAI={() => onOpenProjectView(contextMenu.name, "ai")}
             onOpenMemory={() => onOpenProjectView(contextMenu.name, "memory")}
+            onOpenGallery={() => onOpenProjectView(contextMenu.name, "gallery")}
             onBulkDuplicate={() => setBulkDuplicate({ name: contextMenu.name, mode: "copy" })}
             onWorktree={() => setBulkDuplicate({ name: contextMenu.name, mode: "worktree" })}
             onSyncHere={syncSource ? () => setSyncing(syncSource) : undefined}

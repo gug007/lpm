@@ -6,6 +6,8 @@ import { ActionDragOverlay } from "./ActionDragOverlay";
 import { ConfigEditor } from "./ConfigEditor";
 import { NotesView } from "./NotesView";
 import { ProjectAIInstructions } from "./ProjectAIInstructions";
+import { GalleryPage } from "./gallery/GalleryPage";
+import { ProjectGalleryChip } from "./project-detail/ProjectGalleryChip";
 import { type TerminalViewHandle } from "./TerminalView";
 import { useRemoteTerminalOps } from "../hooks/terminals/useRemoteTerminalOps";
 import { ConfigErrorView } from "./project-detail/ConfigErrorView";
@@ -869,6 +871,9 @@ export function ProjectDetail({
             projectName={displayName}
             machineName={machineName}
             wslDistro={isWindows ? wslDistroOf(project.root) : null}
+            gallery={
+              <ProjectGalleryChip project={project.name} label={displayName} onOpen={() => switchDetailView("gallery")} />
+            }
             showProjectName={showProjectName}
             sidebarCollapsed={sidebarCollapsed}
             rowRef={headerRowRef}
@@ -946,6 +951,11 @@ export function ProjectDetail({
           {detailView === "ai" && (
             <div className="mt-1.5 -mx-6 -mb-6 flex min-h-0 flex-1 flex-col overflow-hidden">
               <ProjectAIInstructions projectName={project.name} back={subpageBack} />
+            </div>
+          )}
+          {detailView === "gallery" && (
+            <div className="mt-1.5 -mx-6 -mb-6 flex min-h-0 flex-1 flex-col overflow-hidden px-6 pt-5">
+              <GalleryPage home={project.name} back={subpageBack} shown={visible} />
             </div>
           )}
 

@@ -1669,6 +1669,16 @@ export function GenerateUsage() {
 export function GeneratedFileRecord(path) {
   return invoke("generated_file_record", { path });
 }
+// `machine` routes the call: "" for this machine, a peer marker for a paired one.
+export function GalleryMedia(machine) {
+  return invoke("gallery_media", { machine });
+}
+export function GalleryTrash(path) {
+  return invoke("gallery_trash", { path });
+}
+export function NoteVideoRequest(project, agent, prompt) {
+  return invoke("note_video_request", { project, agent, prompt });
+}
 export function GenerateAllowedProjects() {
   return invoke("generate_allowed_projects");
 }

@@ -4,6 +4,7 @@ import { SETTINGS_CHORD } from "../appMenuKeys";
 import { chordLabel } from "../keys";
 import { useJobsAmbient } from "../hooks/useJobsAmbient";
 import { useFooterKeepAwake } from "../hooks/useFooterKeepAwake";
+import { useGalleryNavEntry } from "../hooks/useGalleryNavEntry";
 import { usePhonePaired } from "../hooks/usePhonePaired";
 import { hiddenKeys, useArchivingAgents } from "../agentArchive";
 import { sidebarProjectAlert } from "../sidebarAgents";
@@ -125,6 +126,7 @@ export function SidebarFooterNav({
   const [rowMenu, setRowMenu] = useState<RowMenu | null>(null);
   const footerRef = useRef<HTMLDivElement>(null);
   // The sidebar row's popup; in More, the row opens the same panel beside it.
+  const gallery = useGalleryNavEntry();
   const keepAwake = useFooterKeepAwake({ peers, footerRef, inSidebar: inSidebar.includes("awake") });
 
   // Agents in the global Terminals report under the reserved key, which no
@@ -229,6 +231,7 @@ export function SidebarFooterNav({
           agent.terminalId ? onOpenTerminalTab(agent.terminalId) : onTerminals(),
       },
     },
+    gallery,
     awake: keepAwake.entry,
     automations: {
       id: "automations",

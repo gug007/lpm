@@ -29,6 +29,8 @@ const VIDEO_EXT: &[&str] = &["mp4", "m4v", "mov", "webm", "mkv", "avi", "ogv"];
 const AUDIO_EXT: &[&str] = &[
     "mp3", "m4a", "aac", "wav", "flac", "ogg", "oga", "opus", "weba", "caf", "aif", "aiff",
 ];
+const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "avif"];
+const CAPTION_EXT: &[&str] = &["vtt"];
 
 pub fn handle<R: Runtime>(
     ctx: UriSchemeContext<'_, R>,
@@ -118,7 +120,11 @@ pub(crate) fn read(path: &str, range: Option<&str>) -> Result<Media, StatusCode>
         .extension()
         .and_then(|e| e.to_str())
         .map(str::to_ascii_lowercase)
-        .is_some_and(|e| VIDEO_EXT.contains(&e.as_str()) || AUDIO_EXT.contains(&e.as_str()));
+        .is_some_and(|e| {
+            [VIDEO_EXT, AUDIO_EXT, IMAGE_EXT, CAPTION_EXT]
+                .iter()
+                .any(|exts| exts.contains(&e.as_str()))
+        });
     if !ext_ok {
         return Err(StatusCode::FORBIDDEN);
     }
@@ -285,6 +291,24 @@ mod tests {
             read(&notes.to_string_lossy(), None),
             Err(StatusCode::FORBIDDEN)
         ));
+    }
+
+    #[test]
+    fn serves_gallery_images_and_captions_with_their_types() {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, mime) in [
+            ("hero.png", "image/png"),
+            ("thumbnail.JPG", "image/jpeg"),
+            ("tour.vtt", "text/vtt"),
+        ] {
+            let path = dir.path().join(name);
+            std::fs::write(&path, b"0123456789").unwrap();
+            let Ok(Media::Bytes(chunk)) = read(&path.to_string_lossy(), None) else {
+                panic!("{name} should be served");
+            };
+            assert_eq!(chunk.mime, mime);
+            assert!(!chunk.partial);
+        }
     }
 
     #[test]

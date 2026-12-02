@@ -39,6 +39,7 @@ mod agent_caps;
 mod agentexit;
 mod agentapprove;
 mod agentexec;
+mod gallery;
 mod generate;
 mod agentcp;
 mod agentfiles;
@@ -634,6 +635,7 @@ use msysmounts::get_msys_mounts;
 use notes_cmds::*;
 use openin::*;
 use agentapprove::{peer_agent_answer, peer_agent_requests};
+use gallery::{gallery_media, gallery_trash, note_video_request};
 use generate::approval::{generate_answer, generate_requests};
 use generate::commands::{
     clear_generate_key, generate_allowed_projects, generate_forget_projects, generate_key_status,

@@ -59,6 +59,7 @@ describe("withSidebarNav", () => {
 describe("menuNavItems", () => {
   it("is everything the sidebar does not hold", () => {
     expect(menuNavItems(DEFAULT_SIDEBAR_NAV)).toEqual([
+      "gallery",
       "awake",
       "automations",
       "archive",

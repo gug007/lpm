@@ -76,6 +76,20 @@ describe("translateResult", () => {
     expect(translateResult("locate_path", A, found)).toEqual({ ...found, path: `/@peer-${A}/var/log/api.log` });
   });
 
+  it("streams a gallery item's files from the host and names its project there", () => {
+    const [video, unclaimed] = translateResult("gallery_media", A, [
+      { kind: "video", path: "/m/tour/tour.mp4", poster: "/m/tour/thumbnail.jpg", captions: null, project: "web" },
+      { kind: "video", path: "/m/x/x.mp4", poster: null, captions: null, project: "" },
+    ]) as Record<string, unknown>[];
+    expect(video).toMatchObject({
+      path: `/@peer-${A}/m/tour/tour.mp4`,
+      poster: `/@peer-${A}/m/tour/thumbnail.jpg`,
+      captions: null,
+      project: `peer-${A}-web`,
+    });
+    expect(unclaimed.project).toBe("");
+  });
+
   it("marks a popup page's file as the host's", () => {
     const out = translateResult("action_popup", A, { html: "<p></p>", file: "/srv/app/page.html" }) as { file: string };
     expect(isPeerMarked(out.file)).toBe(true);

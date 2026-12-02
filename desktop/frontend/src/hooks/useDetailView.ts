@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getProjectTerminals, saveProjectTerminals } from "../terminals";
 import { useKeyboardShortcut } from "./useKeyboardShortcut";
 
-export type DetailView = "terminal" | "config" | "notes" | "ai";
+export type DetailView = "terminal" | "config" | "notes" | "ai" | "gallery";
 
 export interface UseDetailViewOptions {
   projectName: string;

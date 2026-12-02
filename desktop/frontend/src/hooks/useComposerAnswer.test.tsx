@@ -6,6 +6,11 @@ import { useAnswerMode } from "../store/answerMode";
 import { useComposerAnswer } from "./useComposerAnswer";
 
 vi.mock("../store/videoSetup", () => ({ ensureVideoReady: async () => true }));
+const noted = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("../../bridge/commands", async (actual) => ({
+  ...(await actual<typeof import("../../bridge/commands")>()),
+  NoteVideoRequest: noted,
+}));
 const host = vi.hoisted(() => ({ isMac: true }));
 vi.mock("../platform", () => ({
   get isMac() {
@@ -34,6 +39,7 @@ function render(props: Partial<Input> = {}) {
 }
 
 beforeEach(() => {
+  noted.mockClear();
   host.isMac = true;
   useAnswerMode.setState({ modes: {} });
   container = document.createElement("div");
@@ -87,6 +93,21 @@ describe("useComposerAnswer", () => {
     expect(wrap("Hi")).toBe("Make an image with `lpm generate image`: Hi");
     act(() => answer.turnOff());
     expect(wrap("Hi")).toBe("Hi");
+  });
+
+  it("notes a video request for the project's Gallery once it goes out", () => {
+    render({ project: "web" });
+    act(() => answer.tools.video!.onToggle());
+    act(() => answer.sent("Show checkout"));
+    expect(noted).toHaveBeenCalledWith("web", "claude", "Show checkout");
+    expect(answer.kind).toBeNull();
+
+    act(() => answer.tools.image!.onToggle());
+    act(() => answer.sent("A logo"));
+    render({ project: null });
+    act(() => answer.tools.video!.onToggle());
+    act(() => answer.sent("Show checkout"));
+    expect(noted).toHaveBeenCalledTimes(1);
   });
 
   it("says why and stays off in an SSH project", () => {

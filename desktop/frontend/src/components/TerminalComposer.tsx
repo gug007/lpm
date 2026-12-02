@@ -431,6 +431,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     local: !isRemotePeer && !projectIsRemote,
     guest,
     ssh: projectIsRemote,
+    project: lpmProject,
   });
   // Video on with nothing typed: Send asks for a video about one of these.
   const videoIdle = answer.kind === "video" && disabled;
@@ -1357,7 +1358,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // The mode covers one prompt: it ends once that prompt has gone out, and
     // stays for another try when it couldn't.
     if (answer.kind) {
-      if (await deliverPrompt(answer.wrap(value), images)) answer.turnOff();
+      if (await deliverPrompt(answer.wrap(value), images)) answer.sent(value);
       return;
     }
     const run = slashCli ? lpmRun.match(value) : null;
@@ -1366,7 +1367,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   };
 
   const sendVideoSubject = async (subject: VideoSubject) => {
-    if (await deliverPrompt(answer.wrap(subject.prompt), {})) answer.turnOff();
+    if (await deliverPrompt(answer.wrap(subject.prompt), {})) answer.sent(subject.prompt);
   };
 
   // `/name args` for one of the user's lpm skills: the agent runs it as a skill

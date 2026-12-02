@@ -7,11 +7,13 @@ import { GlobalTerminalsView } from "./components/GlobalTerminalsView";
 import { StatsView } from "./components/StatsView";
 import { PortsView } from "./components/ports/PortsView";
 import { ArchiveView } from "./components/archive/ArchiveView";
+import { GalleryPage } from "./components/gallery/GalleryPage";
 import { TodosView } from "./components/todos/TodosView";
 import { ArchivedProjectBar } from "./components/archive/ArchivedProjectBar";
 import { ArchiveProjectDialog } from "./components/archive/ArchiveProjectDialog";
 import { useCloseLeftArchived } from "./hooks/useCloseLeftArchived";
 import { useProjectArchiveSync } from "./hooks/useProjectArchiveSync";
+import { useGallerySync } from "./hooks/useGallerySync";
 import { listedProjects } from "./store/openedArchive";
 import { usePortsWiring } from "./components/ports/usePortsWiring";
 import { UsageModal } from "./components/UsageModal";
@@ -191,6 +193,7 @@ export default function App() {
 
   useProjectsSync();
   useProjectArchiveSync();
+  useGallerySync();
   useCloseLeftArchived();
   useGlobalAgentStatusSync();
   useAgentToasts();
@@ -412,6 +415,7 @@ export default function App() {
           {isStatsView && <StatsView />}
           {isPortsView && <PortsView />}
           {view === "archive" && <ArchiveView />}
+          {view === "gallery" && <GalleryPage home={null} shown />}
           {view === "todos" && <TodosView />}
           {isScheduledView && <ScheduledView />}
           {view === "shared" && <SharedTabView />}

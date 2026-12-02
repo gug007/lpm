@@ -30,6 +30,9 @@ export const generateCommands: CommandMap = {
   }),
   generate_usage: () => ({ images: 0, clips: 0, cents: 0, todayCents: 0 }),
   generated_file_record: () => null,
+  gallery_media: () => [],
+  gallery_trash: () => null,
+  note_video_request: () => null,
   generate_allowed_projects: () => [...allowed],
   generate_forget_projects: () => {
     allowed = [];
