@@ -4,6 +4,7 @@ import { SETTINGS_CHORD } from "../appMenuKeys";
 import { chordLabel } from "../keys";
 import { useJobsAmbient } from "../hooks/useJobsAmbient";
 import { useFooterKeepAwake } from "../hooks/useFooterKeepAwake";
+import { usePhonePaired } from "../hooks/usePhonePaired";
 import { hiddenKeys, useArchivingAgents } from "../agentArchive";
 import { sidebarProjectAlert } from "../sidebarAgents";
 import { sidebarAgentRows } from "../sidebarSeenAgents";
@@ -24,6 +25,10 @@ import { openArchiveView, useArchivedCount } from "../store/projectArchive";
 import { useGlobalAgentStatus } from "../store/globalAgentStatus";
 import { useSettingsStore } from "../store/settings";
 import { useWeeklyRecapStore } from "../store/weeklyRecap";
+import { useListeningPorts } from "../store/listeningPorts";
+import { projectPortCount } from "./ports/portsModel";
+import { openPortsView } from "./ports/portsActions";
+import { PORTS_CHORD } from "./ports/usePortsWiring";
 import { useTerminalTitles } from "../store/terminalTitles";
 import { useSavedTabTitles } from "../store/savedTabTitles";
 import { pastTabNamesFor } from "../pastTabNames";
@@ -36,6 +41,7 @@ import {
   SettingsIcon,
   SmartphoneIcon,
   StarIcon,
+  PortForwardIcon,
   StatsIcon,
   TerminalIcon,
   ZapIcon,
@@ -108,6 +114,9 @@ export function SidebarFooterNav({
   const archived = useArchivedCount();
   const showArchive = useAppStore((s) => s.view === "archive");
   const showTodos = useAppStore((s) => s.view === "todos");
+  const showPorts = useAppStore((s) => s.view === "ports");
+  const projectPorts = useListeningPorts((s) => projectPortCount(s.overview?.ports ?? []));
+  const phonePaired = usePhonePaired();
   const todosOpen = useTodos((s) => openCount(s.items));
   const todosToReview = useTodos((s) => s.items.filter((t) => t.status === "review").length);
   const reviewDot = <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]" />;
@@ -273,6 +282,20 @@ export function SidebarFooterNav({
       active: showStats,
       onSelect: onStats,
     },
+    ports: {
+      id: "ports",
+      label: "Ports",
+      icon: <PortForwardIcon />,
+      active: showPorts,
+      onSelect: openPortsView,
+      description: `Every listening port, with the project and service that holds it  ·  ${chordLabel(PORTS_CHORD)}`,
+      trailing:
+        projectPorts > 0 ? (
+          <span className="text-[10px] tabular-nums text-[var(--text-muted)]" aria-label={`${projectPorts} ports held by your projects`}>
+            {projectPorts}
+          </span>
+        ) : undefined,
+    },
     recap: {
       id: "recap",
       label: "Weekly recap",
@@ -299,13 +322,12 @@ export function SidebarFooterNav({
   };
 
   // A machine that can't be kept awake has no row for it, and someone who
-  // starred lpm isn't asked to again.
+  // starred lpm isn't asked to again. Once a phone is paired, the menu stops
+  // offering to pair one; a row the user pinned stays.
   const shown = (id: NavItemId) =>
-    (id !== "awake" || keepAwake.offered) &&
-    (id !== "github" || !githubStarred) &&
-    (id !== "archive" || archived > 0 || showArchive);
+    (id !== "awake" || keepAwake.offered) && (id !== "github" || !githubStarred);
   const sidebarIds = inSidebar.filter(shown);
-  const menuIds = menuNavItems(inSidebar).filter(shown);
+  const menuIds = menuNavItems(inSidebar).filter((id) => shown(id) && (id !== "mobile" || !phonePaired));
 
   return (
     <div ref={footerRef} className="flex flex-col p-2">

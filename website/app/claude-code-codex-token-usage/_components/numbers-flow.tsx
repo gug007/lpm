@@ -87,7 +87,7 @@ export default function NumbersFlow() {
         </div>
 
         <p className="mx-auto mt-8 max-w-3xl text-pretty text-center text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-          Stats and Usage are in the More menu at the bottom of lpm&apos;s
+          Stats and Usage are under More, then Tools, at the bottom of lpm&apos;s
           sidebar; right-click either and choose Move to the sidebar to keep it
           in view. Not counted in Stats: SSH projects, projects on other
           computers or Linux servers you control from lpm, and sessions outside your lpm

@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   githubSetStar: vi.fn(),
   getVersion: vi.fn(),
   checkForUpdate: vi.fn(),
+  openPortsView: vi.fn(),
+  remoteState: vi.fn(),
 }));
 
 vi.mock("../../bridge/commands", () => ({
@@ -30,6 +32,7 @@ vi.mock("../../bridge/commands", () => ({
   PeerInvoke: mocks.peerInvoke,
   GetVersion: mocks.getVersion,
   CheckForUpdate: mocks.checkForUpdate,
+  RemoteState: mocks.remoteState,
 }));
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: vi.fn(() => () => {}),
@@ -38,12 +41,15 @@ vi.mock("../../bridge/runtime", () => ({
 vi.mock("../store/app", () => ({
   useAppStore: (pick: (s: { view: string }) => unknown) => pick({ view: "projects" }),
 }));
+vi.mock("./ports/portsActions", () => ({ openPortsView: mocks.openPortsView }));
 vi.mock("../store/projectArchive", () => ({
   openArchiveView: vi.fn(),
   useArchivedCount: () => 0,
 }));
 
+import { EventsOn } from "../../bridge/runtime";
 import { useCollapsedAgents } from "../sidebarCollapsed";
+import { useReleaseVersions } from "../store/releaseVersions";
 import { useGlobalAgentStatus } from "../store/globalAgentStatus";
 import type { Settings } from "../store/settings";
 import { useSettingsStore } from "../store/settings";
@@ -103,6 +109,8 @@ const openMore = () => act(() => moreButton()!.click());
 const openRowMenu = (label: string) =>
   act(() => byLabel(`More options for ${label}`)!.click());
 const pick = (text: string) => act(() => buttonWithText(text)!.click());
+// The More menu's Tools row opens its panel on a click as well as on hover.
+const openTools = () => pick("Tools");
 
 const KEEP_AWAKE = {
   supported: true,
@@ -127,6 +135,7 @@ beforeEach(() => {
   mocks.peerInvoke.mockRejectedValue(new Error("no peer"));
   mocks.getVersion.mockResolvedValue("0.7.66");
   mocks.githubSetStar.mockRejectedValue(new Error("gh isn't installed"));
+  mocks.remoteState.mockResolvedValue({ devices: [] });
   useGlobalAgentStatus.setState({ entries: [] });
   useTerminalTitles.setState({ byProject: {}, focusedByProject: {} });
   useCollapsedAgents.setState({ collapsed: new Set() });
@@ -154,6 +163,7 @@ describe("SidebarFooterNav", () => {
     mocks.githubSetStar.mockResolvedValue("octocat");
     renderNav();
     openMore();
+    openTools();
     pick("Star on GitHub");
     await act(async () => {});
 
@@ -161,12 +171,15 @@ describe("SidebarFooterNav", () => {
     expect(mocks.browserOpenURL).not.toHaveBeenCalled();
     expect(useSettingsStore.getState().githubStarred).toBe(true);
     openMore();
+    openTools();
+    expect(buttonWithText("Usage")).toBeDefined();
     expect(buttonWithText("Star on GitHub")).toBeUndefined();
   });
 
   it("opens lpm's GitHub repo from the Star on GitHub row when gh can't star it", async () => {
     renderNav();
     openMore();
+    openTools();
     pick("Star on GitHub");
     await act(async () => {});
 
@@ -177,6 +190,7 @@ describe("SidebarFooterNav", () => {
     mocks.githubStarred.mockResolvedValue(true);
     renderNav();
     openMore();
+    openTools();
     pick("Star on GitHub");
     await act(async () => {});
     expect(mocks.githubStarred).not.toHaveBeenCalled();
@@ -188,7 +202,8 @@ describe("SidebarFooterNav", () => {
     expect(mocks.githubStarred).toHaveBeenCalledTimes(1);
     expect(useSettingsStore.getState().githubStarred).toBe(true);
     openMore();
-    expect(buttonWithText("Mobile app")).toBeDefined();
+    openTools();
+    expect(buttonWithText("Usage")).toBeDefined();
     expect(buttonWithText("Star on GitHub")).toBeUndefined();
   });
 
@@ -235,6 +250,7 @@ describe("SidebarFooterNav", () => {
     renderNav({ onStats });
 
     openMore();
+    openTools();
     openRowMenu("Stats");
     pick("Move to the sidebar");
 
@@ -249,6 +265,117 @@ describe("SidebarFooterNav", () => {
 
     openMore();
     expect([...container.querySelectorAll("button")].filter((b) => b.textContent?.includes("Stats"))).toHaveLength(1);
+  });
+
+  it("folds Usage, Stats, Ports, Weekly recap and Star on GitHub into Tools, above Check for updates", () => {
+    const onUsage = vi.fn();
+    renderNav({ onUsage });
+
+    openMore();
+    const tools = ["Usage", "Stats", "Ports", "Weekly recap", "Star on GitHub"];
+    for (const label of tools) expect(buttonWithText(label)).toBeUndefined();
+    const menu = moreButton()!.nextElementSibling!;
+    const rows = [...menu.querySelectorAll("button")]
+      .filter((b) => !b.getAttribute("aria-label"))
+      .map((b) => b.textContent);
+    expect(rows).toEqual(["Keep awake", "Automations", "Archive", "Mobile app", "Tools", "Check for updates"]);
+
+    openTools();
+    for (const label of tools) expect(buttonWithText(label)).toBeDefined();
+    pick("Usage");
+    expect(onUsage).toHaveBeenCalledOnce();
+    expect(moreButton()!.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("opens the Ports view from its row in Tools", () => {
+    renderNav();
+
+    openMore();
+    openTools();
+    pick("Ports");
+
+    expect(mocks.openPortsView).toHaveBeenCalledOnce();
+  });
+
+  it("keeps Tools open while one of its rows has its options menu up", async () => {
+    vi.useFakeTimers();
+    try {
+      renderNav();
+      openMore();
+      openTools();
+      openRowMenu("Ports");
+      const menuItem = buttonWithText("Move to the sidebar")!;
+      act(() => {
+        menuItem.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      });
+      await act(async () => vi.advanceTimersByTime(300));
+
+      expect(buttonWithText("Weekly recap")).toBeDefined();
+      act(() => menuItem.click());
+      expect(useSettingsStore.getState().sidebarNavInSidebar).toEqual(["todos", "terminals", "ports"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops Tools once every tool is in the sidebar, keeping Check for updates last", () => {
+    useReleaseVersions.setState({ app: "0.7.66" });
+    useSettingsStore.setState({
+      sidebarNavInSidebar: ["todos", "terminals", "usage", "stats", "ports", "recap", "github"],
+    });
+    renderNav();
+
+    openMore();
+
+    expect(buttonWithText("Tools")).toBeUndefined();
+    const menu = moreButton()!.nextElementSibling!;
+    expect([...menu.querySelectorAll("button")].at(-1)!.textContent).toBe("Check for updates");
+  });
+
+  it("shows Archive with nothing archived", () => {
+    renderNav();
+
+    openMore();
+
+    expect(buttonWithText("Archive")).toBeDefined();
+  });
+
+  it("stops offering Mobile app in the menu once a phone is paired", async () => {
+    mocks.remoteState.mockResolvedValue({ devices: [{ id: "phone" }] });
+    renderNav();
+    await act(async () => {});
+
+    openMore();
+    expect(buttonWithText("Mobile app")).toBeUndefined();
+    expect(buttonWithText("Automations")).toBeDefined();
+  });
+
+  it("offers Mobile app again when the last phone is removed", async () => {
+    let devices: unknown[] = [{ id: "phone" }];
+    mocks.remoteState.mockImplementation(async () => ({ devices }));
+    const handlers: Record<string, () => void> = {};
+    vi.mocked(EventsOn).mockImplementation((name: string, cb: () => void) => {
+      handlers[name] = cb;
+      return () => {};
+    });
+    renderNav();
+    await act(async () => {});
+    openMore();
+    expect(buttonWithText("Mobile app")).toBeUndefined();
+
+    devices = [];
+    await act(async () => handlers["remote-devices-changed"]!());
+
+    expect(buttonWithText("Mobile app")).toBeDefined();
+  });
+
+  it("keeps a Mobile app row the user pinned, phone or not", async () => {
+    mocks.remoteState.mockResolvedValue({ devices: [{ id: "phone" }] });
+    useSettingsStore.setState({ sidebarNavInSidebar: ["todos", "terminals", "mobile"] });
+    renderNav();
+    await act(async () => {});
+
+    expect(buttonWithText("Mobile app")).toBeDefined();
   });
 
   it("moves a sidebar row back into the menu", () => {
@@ -285,6 +412,7 @@ describe("SidebarFooterNav", () => {
     renderNav();
 
     openMore();
+    openTools();
     openRowMenu("Stats");
     pick("Move to the sidebar");
     openRowMenu("Usage");
@@ -306,8 +434,10 @@ describe("SidebarFooterNav", () => {
         "terminals",
         "awake",
         "automations",
+        "archive",
         "usage",
         "stats",
+        "ports",
         "recap",
         "mobile",
         "github",
@@ -577,7 +707,7 @@ describe("SidebarFooterNav Keep awake in the More menu", () => {
       await act(async () => vi.advanceTimersByTime(300));
       expect(panelText()).toBeDefined();
 
-      hover(buttonWithText("Usage")!);
+      hover(buttonWithText("Automations")!);
       await act(async () => vi.advanceTimersByTime(300));
       expect(panelText()).toBeUndefined();
     } finally {

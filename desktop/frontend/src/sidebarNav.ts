@@ -12,6 +12,7 @@ export const NAV_ITEM_IDS = [
   "archive",
   "usage",
   "stats",
+  "ports",
   "recap",
   "mobile",
   "github",
@@ -19,8 +20,13 @@ export const NAV_ITEM_IDS = [
 
 export type NavItemId = (typeof NAV_ITEM_IDS)[number];
 
-// The items the menu keeps below its divider — the app itself rather than a
-// view of your work. They only get a divider while both sides still have rows.
+// The items the menu folds into its Tools submenu, after its other rows: places
+// visited now and then, and the app itself, which as rows of their own would
+// make the menu a long list.
+export const NAV_TOOLS_IDS: readonly NavItemId[] = ["usage", "stats", "ports", "recap", "github"];
+
+// The tools kept below the panel's divider: the app itself rather than a view
+// of your work.
 export const NAV_UTILITY_IDS: readonly NavItemId[] = ["github"];
 
 // The lesson playlist the feedback lessons rail opens in the browser.

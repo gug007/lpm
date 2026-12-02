@@ -160,15 +160,16 @@ describe("SidebarFooterMore update check", () => {
     act(() => buttonWithText("More")!.click());
   }
 
-  it("sits below a divider and answers without closing the menu", async () => {
+  it("sits last, below a divider, and answers without closing the menu", async () => {
     mocks.checkForUpdate.mockResolvedValue(release("0.7.66"));
     renderMore();
 
     const row = checkRow()!;
     expect(row.previousElementSibling?.className).toContain("h-px");
+    expect(row.nextElementSibling).toBeNull();
 
     await act(async () => row.click());
-    expect(buttonWithText("Stats")).toBeDefined();
+    expect(buttonWithText("Tools")).toBeDefined();
     expect(checkRow()!.textContent).toContain("Up to date");
   });
 
@@ -178,6 +179,6 @@ describe("SidebarFooterMore update check", () => {
 
     act(() => checkRow()!.click());
     expect(onUpdate).toHaveBeenCalledTimes(1);
-    expect(buttonWithText("Stats")).toBeUndefined();
+    expect(buttonWithText("Tools")).toBeUndefined();
   });
 });

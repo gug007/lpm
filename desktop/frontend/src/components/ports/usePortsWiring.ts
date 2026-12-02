@@ -6,7 +6,7 @@ import { useSettingsStore } from "../../store/settings";
 import { usePortsFollowProjects } from "./usePortsFollowProjects";
 import { usePortsPolling } from "./usePortsPolling";
 
-const PORTS_CHORD: KeyboardShortcut = {
+export const PORTS_CHORD: KeyboardShortcut = {
   key: "y",
   meta: true,
   shift: false,

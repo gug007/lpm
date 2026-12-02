@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useEventListener } from "../hooks/useEventListener";
 import { useOutsideClick } from "../hooks/useOutsideClick";
-import { NAV_UTILITY_IDS, type NavItemId } from "../sidebarNav";
+import { NAV_TOOLS_IDS, type NavItemId } from "../sidebarNav";
 import { MoreHorizontalIcon, UndoIcon } from "./icons";
 import { SidebarNavRowMenu } from "./SidebarNavRowMenu";
 import { SidebarNavRow, type RowMenuAnchor, type SidebarNavEntry } from "./SidebarNavRow";
 import { SidebarNavSubmenuRow } from "./SidebarNavSubmenuRow";
+import { SidebarNavToolsRow } from "./SidebarNavToolsRow";
 import { SidebarUpdateCheckRow } from "./SidebarUpdateCheckRow";
 import { MENU_PANEL_CLASS } from "./ui/ContextMenuShell";
 
@@ -44,7 +45,31 @@ export function SidebarFooterMore({ entries, isDefault, onMove, onReset, onUpdat
   const anyActive = entries.some((entry) => entry.active);
   // The collapsed button speaks for the rows folded inside it.
   const hints = entries.flatMap((entry) => entry.menuHints ?? []);
-  const dividerAt = entries.findIndex((entry) => NAV_UTILITY_IDS.includes(entry.id));
+  const tools = entries.filter((entry) => NAV_TOOLS_IDS.includes(entry.id));
+  const rows = entries.filter((entry) => !NAV_TOOLS_IDS.includes(entry.id));
+  const pick = (entry: SidebarNavEntry) => {
+    close();
+    entry.onSelect();
+  };
+  const openRowMenu = (entry: SidebarNavEntry, anchor: RowMenuAnchor) => setRowMenu({ entry, ...anchor });
+
+  const itemRow = (entry: SidebarNavEntry) =>
+    entry.submenu ? (
+      <SidebarNavSubmenuRow
+        entry={{ ...entry, agents: undefined }}
+        panel={entry.submenu}
+        menu={ref}
+        menuOpen={rowMenu?.entry.id === entry.id}
+        onOpenMenu={(anchor) => openRowMenu(entry, anchor)}
+      />
+    ) : (
+      <SidebarNavRow
+        entry={{ ...entry, agents: undefined, onSelect: () => pick(entry) }}
+        menuOpen={rowMenu?.entry.id === entry.id}
+        onOpenMenu={(anchor) => openRowMenu(entry, anchor)}
+        inMenu
+      />
+    );
 
   return (
     <div ref={ref} className="relative min-w-0 flex-1">
@@ -67,41 +92,18 @@ export function SidebarFooterMore({ entries, isDefault, onMove, onReset, onUpdat
       </button>
       {open && (
         <div className={`absolute bottom-full left-0 z-[80] mb-1.5 w-max min-w-[max(100%,12rem)] px-1 ${MENU_PANEL_CLASS}`}>
-          {entries.map((entry, i) => (
-            <div key={entry.id}>
-              {i === dividerAt && i > 0 && <div className="my-1 h-px bg-[var(--border)]" />}
-              {entry.submenu ? (
-                <SidebarNavSubmenuRow
-                  entry={{ ...entry, agents: undefined }}
-                  panel={entry.submenu}
-                  menu={ref}
-                  menuOpen={rowMenu?.entry.id === entry.id}
-                  onOpenMenu={(anchor: RowMenuAnchor) => setRowMenu({ entry, ...anchor })}
-                />
-              ) : (
-                <SidebarNavRow
-                  entry={{
-                    ...entry,
-                    agents: undefined,
-                    onSelect: () => {
-                      close();
-                      entry.onSelect();
-                    },
-                  }}
-                  menuOpen={rowMenu?.entry.id === entry.id}
-                  onOpenMenu={(anchor: RowMenuAnchor) => setRowMenu({ entry, ...anchor })}
-                  inMenu
-                />
-              )}
-            </div>
+          {rows.map((entry) => (
+            <div key={entry.id}>{itemRow(entry)}</div>
           ))}
-          <SidebarUpdateCheckRow
-            divider={dividerAt < 0}
-            onUpdate={() => {
-              close();
-              onUpdate();
-            }}
-          />
+          {tools.length > 0 && (
+            <SidebarNavToolsRow
+              entries={tools}
+              menu={ref}
+              menuOpenId={rowMenu?.entry.id}
+              onSelect={pick}
+              onOpenMenu={openRowMenu}
+            />
+          )}
           {!isDefault && (
             <>
               <div className="my-1 h-px bg-[var(--border)]" />
@@ -120,6 +122,13 @@ export function SidebarFooterMore({ entries, isDefault, onMove, onReset, onUpdat
               </button>
             </>
           )}
+          <SidebarUpdateCheckRow
+            divider={isDefault}
+            onUpdate={() => {
+              close();
+              onUpdate();
+            }}
+          />
         </div>
       )}
       {rowMenu && (

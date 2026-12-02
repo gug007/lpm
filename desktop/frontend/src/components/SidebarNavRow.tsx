@@ -59,16 +59,17 @@ export interface RowMenuAnchor {
 }
 
 interface SidebarNavRowProps {
-  entry: SidebarNavEntry;
+  entry: Omit<SidebarNavEntry, "id">;
   // This row's options menu is the one currently open.
-  menuOpen: boolean;
-  onOpenMenu: (anchor: RowMenuAnchor) => void;
+  menuOpen?: boolean;
+  // Without it the row has no options: it stands for no one item to move.
+  onOpenMenu?: (anchor: RowMenuAnchor) => void;
   // In the More menu, which sizes itself to its rows: a row whose padding grew
   // on hover would widen the whole menu under the pointer.
   inMenu?: boolean;
 }
 
-export function SidebarNavRow({ entry, menuOpen, onOpenMenu, inMenu = false }: SidebarNavRowProps) {
+export function SidebarNavRow({ entry, menuOpen = false, onOpenMenu, inMenu = false }: SidebarNavRowProps) {
   const { status, agents } = entry;
   const canExpand = agents !== undefined && agents.rows.length > 0;
   const isExpanded = canExpand && agents.expanded;
@@ -78,9 +79,11 @@ export function SidebarNavRow({ entry, menuOpen, onOpenMenu, inMenu = false }: S
   // the row's end all the time and steps aside for that button on hover.
   const trailingPad = canExpand
     ? "pr-8 group-hover:pr-14"
-    : inMenu && entry.trailing
-      ? "pr-9"
-      : "group-hover:pr-9";
+    : !onOpenMenu
+      ? ""
+      : inMenu && entry.trailing
+        ? "pr-9"
+        : "group-hover:pr-9";
   const nameClass = status ? rowNameClass(status, isExpanded) : null;
   const label = nameClass ? <span className={nameClass}>{entry.label}</span> : entry.label;
 
@@ -91,7 +94,7 @@ export function SidebarNavRow({ entry, menuOpen, onOpenMenu, inMenu = false }: S
         onClick={(e) => entry.onSelect(e.currentTarget)}
         onContextMenu={(e) => {
           e.preventDefault();
-          onOpenMenu({ x: e.clientX, y: e.clientY });
+          onOpenMenu?.({ x: e.clientX, y: e.clientY });
         }}
         className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${trailingPad} ${
           entry.active
@@ -118,28 +121,30 @@ export function SidebarNavRow({ entry, menuOpen, onOpenMenu, inMenu = false }: S
           <SidebarAgentChevron expanded={isExpanded} label={entry.label} onToggle={agents.onToggle} />
         </span>
       )}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          // useOutsideClick's mousedown already closed the menu — skip the reopen so the second click toggles off.
-          if (menuOpen) return;
-          // Beside the row rather than below it: the footer is already at the
-          // bottom edge, so a menu dropped downwards would only fold back over
-          // the rows the user is rearranging.
-          const rect = e.currentTarget.getBoundingClientRect();
-          onOpenMenu({ x: rect.right + 4, y: rect.top });
-        }}
-        className={`absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-[var(--text-muted)] transition-opacity hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:opacity-100 ${
-          menuOpen
-            ? "opacity-100"
-            : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100"
-        }`}
-        title="Move this row, or reset the layout"
-        aria-label={`More options for ${entry.label}`}
-      >
-        <MoreVerticalIcon />
-      </button>
+      {onOpenMenu && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            // useOutsideClick's mousedown already closed the menu — skip the reopen so the second click toggles off.
+            if (menuOpen) return;
+            // Beside the row rather than below it: the footer is already at the
+            // bottom edge, so a menu dropped downwards would only fold back over
+            // the rows the user is rearranging.
+            const rect = e.currentTarget.getBoundingClientRect();
+            onOpenMenu({ x: rect.right + 4, y: rect.top });
+          }}
+          className={`absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-[var(--text-muted)] transition-opacity hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:opacity-100 ${
+            menuOpen
+              ? "opacity-100"
+              : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100"
+          }`}
+          title="Move this row, or reset the layout"
+          aria-label={`More options for ${entry.label}`}
+        >
+          <MoreVerticalIcon />
+        </button>
+      )}
     </div>
   );
 

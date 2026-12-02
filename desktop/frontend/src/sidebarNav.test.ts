@@ -64,6 +64,7 @@ describe("menuNavItems", () => {
       "archive",
       "usage",
       "stats",
+      "ports",
       "recap",
       "mobile",
       "github",
