@@ -62,7 +62,12 @@ private fun DemoServer.answerCommands(verb: String, o: Dict) {
 }
 
 /** The Mac's answer to [verb]: what [body] gives, or why it refused. */
-internal fun commandReply(verb: String, project: String, o: Dict, body: () -> Dict): Map<String, Any?> {
+internal fun commandReply(
+    verb: String,
+    project: String,
+    o: Dict,
+    body: () -> Dict
+): Map<String, Any?> {
     val reply: MutableMap<String, Any?> = try {
         body().toMutableMap().apply { put("ok", true) }
     } catch (e: DemoCommandError) {

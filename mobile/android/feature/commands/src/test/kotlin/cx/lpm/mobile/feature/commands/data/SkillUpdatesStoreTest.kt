@@ -57,7 +57,9 @@ class SkillUpdatesStoreTest {
         t.settle(2_000)
         assertEquals(CommandOutcome.Done(Unit), update.await())
         assertTrue(t.commands.state.value.updating.isEmpty())
-        assertFalse(t.commands.state.value.sourcesUi(CommandScope.Global).updateAvailable("find-docs"))
+        assertFalse(
+            t.commands.state.value.sourcesUi(CommandScope.Global).updateAvailable("find-docs")
+        )
     }
 
     @Test
