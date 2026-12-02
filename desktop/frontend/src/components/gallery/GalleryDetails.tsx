@@ -1,28 +1,31 @@
 import { AtSign, Copy, FolderOpen, Trash2 } from "lucide-react";
 import { agentName } from "../../agentHandoff";
-import { fileName, formatLength, type GalleryItem } from "../../gallery/galleryModel";
-import { money } from "../../generate";
+import type { GalleryItem } from "../../gallery/galleryModel";
+import { costLabel } from "../../generate";
 import { revealLabel } from "../../machineWords";
 import { stripMarker } from "../../peer/markers";
 import { trashName } from "../../platform";
 import { fullStamp } from "../../relativeTime";
 import { formatBytes } from "../../syncApi";
 import { copyText, revealInFinder } from "../files/fileActions";
+import { formatDuration } from "../mediaPreview";
 import { BTN_PRIMARY_TONE } from "../ui/buttons";
 import { GalleryChapters } from "./GalleryChapters";
-import { DETAILS_ACTION, DETAILS_HEADING } from "./galleryStyles";
+import { DETAILS_HEADING } from "./galleryStyles";
+
+const ACTION =
+  "inline-flex items-center gap-1.5 rounded-md px-1.5 py-[3px] text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
 
 interface GalleryDetailsProps {
   item: GalleryItem;
-  // Width × height once the file has loaded, when the log didn't say.
+  // Width × height, from the log or once the file has loaded.
   size: string | null;
   // Where the open item belongs, as a name; null for a video no request explains.
   projectLabel: string | null;
-  time: number;
-  onSeek: (seconds: number) => void;
-  // Why the file can't go into a message box yet; null when it can.
-  mentionBlocked: string | null;
-  mentionInto: string | null;
+  video: HTMLVideoElement | null;
+  canMention: boolean;
+  // What Use in prompt does, or why it can't yet.
+  mentionHint: string;
   onMention: () => void;
   onTrash: () => void;
 }
@@ -33,33 +36,31 @@ export function GalleryDetails({
   item,
   size,
   projectLabel,
-  time,
-  onSeek,
-  mentionBlocked,
-  mentionInto,
+  video,
+  canMention,
+  mentionHint,
   onMention,
   onTrash,
 }: GalleryDetailsProps) {
-  const cost = item.cents > 0 ? (item.cents < 1 ? "under 1¢" : money(item.cents)) : "";
-  const shared: [string, string][] = [
-    ["Asked by", item.agent ? agentName(item.agent) : ""],
-    ["Project", projectLabel ?? ""],
-    ["Made", item.at > 0 ? fullStamp(item.at) : ""],
-  ];
   const own: [string, string][] =
     item.kind === "image"
       ? [
           ["Model", item.model],
           ["Size", size ?? ""],
-          ["Cost", cost],
+          ["Cost", item.cents > 0 ? costLabel(item.cents) : ""],
         ]
       : [
           ["Made with", item.model || "explaincast"],
-          ["Length", formatLength(item.duration)],
+          ["Length", formatDuration(item.duration ?? 0)],
           ["Size", size ?? ""],
           ["File size", item.bytes > 0 ? formatBytes(item.bytes) : ""],
         ];
-  const facts = [...own, ...shared].filter(([, v]) => v);
+  const facts = [
+    ...own,
+    ["Asked by", item.agent ? agentName(item.agent) : ""],
+    ["Project", projectLabel ?? ""],
+    ["Made", item.at > 0 ? fullStamp(item.at) : ""],
+  ].filter(([, v]) => v);
   const path = stripMarker(item.path);
 
   return (
@@ -81,9 +82,7 @@ export function GalleryDetails({
             </button>
           </section>
         )}
-        {item.kind === "video" && item.chapters.length > 0 && (
-          <GalleryChapters chapters={item.chapters} time={time} onSeek={onSeek} />
-        )}
+        {item.kind === "video" && item.chapters.length > 0 && <GalleryChapters chapters={item.chapters} video={video} />}
         {facts.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className={DETAILS_HEADING}>Made with lpm</h2>
@@ -103,11 +102,11 @@ export function GalleryDetails({
             {path}
           </code>
           <div className="-mx-1.5 flex flex-wrap gap-1">
-            <button type="button" onClick={() => void revealInFinder(item.path)} className={DETAILS_ACTION}>
+            <button type="button" onClick={() => void revealInFinder(item.path)} className={ACTION}>
               <FolderOpen size={12} />
               {revealLabel()}
             </button>
-            <button type="button" onClick={() => void copyText(path, "Path copied")} className={DETAILS_ACTION}>
+            <button type="button" onClick={() => void copyText(path, "Path copied")} className={ACTION}>
               <Copy size={12} />
               Copy path
             </button>
@@ -115,7 +114,7 @@ export function GalleryDetails({
               type="button"
               onClick={onTrash}
               title={item.kind === "video" ? "Moves the video’s folder, with its captions and chapters" : undefined}
-              className={DETAILS_ACTION}
+              className={ACTION}
             >
               <Trash2 size={12} />
               {`Move to ${trashName()}`}
@@ -127,15 +126,13 @@ export function GalleryDetails({
         <button
           type="button"
           onClick={onMention}
-          disabled={mentionBlocked !== null}
+          disabled={!canMention}
           className={`flex h-8 items-center justify-center gap-1.5 rounded-lg text-[12px] font-medium ${BTN_PRIMARY_TONE} disabled:cursor-default disabled:opacity-40`}
         >
           <AtSign size={13} strokeWidth={2.2} />
           Use in prompt
         </button>
-        <p className="text-center text-[11px] leading-[1.45] text-[var(--text-muted)]">
-          {mentionBlocked ?? `Adds @${fileName(item.path)} to the agent’s message box in ${mentionInto}.`}
-        </p>
+        <p className="text-center text-[11px] leading-[1.45] text-[var(--text-muted)]">{mentionHint}</p>
       </div>
     </aside>
   );

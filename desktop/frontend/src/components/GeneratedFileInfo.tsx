@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { GeneratedFileRecord } from "../../bridge/commands";
-import { capitalized, type GeneratedRecord } from "../generate";
+import { capitalized, costLabel, type GeneratedRecord } from "../generate";
 import { relativeAgo } from "../relativeTime";
 import { copyText } from "./files/fileActions";
 
@@ -27,7 +27,7 @@ export function GeneratedFileInfo({ absPath }: { absPath: string }) {
     record.label,
     record.voice ? `${capitalized(record.voice)} voice` : "",
     record.width && record.height ? `${record.width}×${record.height}` : "",
-    record.cents < 1 ? "under 1¢" : `about ${Math.round(record.cents)}¢`,
+    costLabel(record.cents),
     [record.agent, record.project].filter(Boolean).join(" in "),
     relativeAgo(record.at),
   ].filter(Boolean);

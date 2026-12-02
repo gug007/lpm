@@ -1,11 +1,10 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { galleryEmpty, gallerySummary } from "../../gallery/galleryCopy";
 import {
   gallerySections,
   inProject,
   kindCounts,
   matchesGallery,
-  newestFirst,
   ofKind,
   projectCounts,
   type GalleryItem,
@@ -36,10 +35,9 @@ interface GalleryPageProps {
 // What agents made, as a grid by day: one project's, or every project's.
 export function GalleryPage({ home, back, shown }: GalleryPageProps) {
   useGalleryOnScreen(shown);
-  const byMachine = useGalleryStore((s) => s.byMachine);
+  const all = useGalleryStore((s) => s.items);
   const loaded = useGalleryStore((s) => s.loaded);
-  const viewing = useGalleryStore((s) => s.viewing);
-  const view = useGalleryStore((s) => s.view);
+  const request = useGalleryStore((s) => s.request);
   const projects = useAppStore((s) => s.projects);
   const selected = useAppStore((s) => s.selected);
   const selectProject = useAppStore((s) => s.selectProject);
@@ -49,34 +47,38 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const [kind, setKind] = useState<GalleryKindFilter>("all");
   const [query, setQuery] = useState("");
+  const [viewing, setViewing] = useState<string | null>(null);
+  const closeViewer = useCallback(() => setViewing(null), []);
+
+  // A file asked for from elsewhere opens in the Gallery of every project.
+  useEffect(() => {
+    if (!shown || home !== null || request === null) return;
+    setViewing(request);
+    useGalleryStore.setState({ request: null });
+  }, [shown, home, request]);
 
   const projectName = useCallback((name: string) => tabHomeName(name, projects), [projects]);
   const listed = (name: string | null) => (name && projects.some((p) => p.name === name) ? name : null);
   const current = picked ?? home ?? listed(selected);
   const inScope = scope === "project" ? current : null;
 
-  const all = useMemo(() => newestFirst(Object.values(byMachine).flat()), [byMachine]);
   const scoped = useMemo(() => inProject(all, inScope), [all, inScope]);
+  const counts = useMemo(() => kindCounts(scoped), [scoped]);
   const shownItems = useMemo(
     () => ofKind(scoped, kind).filter((item) => matchesGallery(item, query, projectName)),
     [scoped, kind, query, projectName],
   );
   const sections = useMemo(() => gallerySections(shownItems, new Date()), [shownItems]);
+  const used = useMemo(() => (inScope === null ? projectCounts(all) : null), [inScope, all]);
   const chips = useMemo(
-    () =>
-      inScope === null
-        ? projectCounts(all)
-            .slice(0, MAX_CHIPS)
-            .map(({ project, count }) => ({ project, count, label: projectName(project) }))
-        : null,
-    [inScope, all, projectName],
+    () => used?.slice(0, MAX_CHIPS).map(({ project, count }) => ({ project, count, label: projectName(project) })) ?? null,
+    [used, projectName],
   );
 
   // A file opened from elsewhere may be one the filters leave out.
   const stepList: GalleryItem[] = viewing && !shownItems.some((i) => i.path === viewing) ? all : shownItems;
-  const closeViewer = useCallback(() => view(null), [view]);
-  const pageBack: PageBack | null =
-    back && inScope === home ? back : inScope ? { label: projectName(inScope), onClick: () => selectProject(inScope) } : null;
+  const pageBack: PageBack | undefined =
+    back && inScope === home ? back : inScope ? { label: projectName(inScope), onClick: () => selectProject(inScope) } : undefined;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -84,15 +86,15 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
         <GalleryHeader
           global={home === null}
           scope={inScope ? "project" : "all"}
-          current={current ? { name: current, label: projectName(current) } : null}
+          currentLabel={current && projectName(current)}
           back={pageBack}
           onScope={setScope}
-          summary={gallerySummary(scoped, inScope)}
+          summary={gallerySummary(counts, used && used.length)}
         />
         {(scoped.length > 0 || query) && (
           <GalleryToolbar
             kind={kind}
-            counts={kindCounts(scoped)}
+            counts={counts}
             onKind={setKind}
             chips={chips}
             onChip={(project) => {
@@ -110,7 +112,7 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
             sections={sections}
             src={src}
             projectName={inScope === null ? projectName : null}
-            onOpen={(item) => view(item.path)}
+            onOpen={setViewing}
           />
         ) : (
           loaded && <GalleryEmpty copy={galleryEmpty(scoped.length, kind, query, inScope && projectName(inScope))} />
@@ -124,11 +126,8 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
           src={src}
           projectName={projectName}
           fallbackProject={current}
-          onPick={view}
+          onPick={setViewing}
           onClose={closeViewer}
-          onMentioned={(project) => {
-            if (project === home) back?.onClick();
-          }}
         />
       )}
     </div>

@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { Play } from "lucide-react";
-import { itemAspect, itemLabel, type GalleryItem } from "../../gallery/galleryModel";
+import { itemAspect, itemLabel, thumbPath, type GalleryItem } from "../../gallery/galleryModel";
 
 interface GalleryFilmstripProps {
   items: GalleryItem[];
@@ -11,7 +11,7 @@ interface GalleryFilmstripProps {
 
 const STRIP_PX = 40;
 
-export function GalleryFilmstrip({ items, current, src, onPick }: GalleryFilmstripProps) {
+export const GalleryFilmstrip = memo(function GalleryFilmstrip({ items, current, src, onPick }: GalleryFilmstripProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     stripRef.current
@@ -25,7 +25,7 @@ export function GalleryFilmstrip({ items, current, src, onPick }: GalleryFilmstr
       <div className="mx-auto flex gap-1.5">
         {items.map((item) => {
           const on = item.path === current;
-          const thumb = src(item.kind === "image" ? item.path : item.poster);
+          const thumb = src(thumbPath(item));
           return (
             <button
               key={item.path}
@@ -50,4 +50,4 @@ export function GalleryFilmstrip({ items, current, src, onPick }: GalleryFilmstr
       </div>
     </div>
   );
-}
+});

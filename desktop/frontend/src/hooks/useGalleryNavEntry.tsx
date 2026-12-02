@@ -8,7 +8,7 @@ import { openGalleryView, useNewGalleryCount } from "../store/gallery";
 export function useGalleryNavEntry(): SidebarNavEntry {
   const active = useAppStore((s) => s.view === "gallery");
   const fresh = useNewGalleryCount();
-  const badge = <CountBadge count={fresh} label="new in the Gallery" />;
+  const badge = fresh > 0 ? <CountBadge count={fresh} label="new in the Gallery" /> : undefined;
   return {
     id: "gallery",
     label: "Gallery",
@@ -16,8 +16,8 @@ export function useGalleryNavEntry(): SidebarNavEntry {
     active,
     onSelect: () => openGalleryView(),
     description: "The images and videos your agents made, in every project.",
-    trailing: fresh > 0 ? badge : undefined,
-    menuBadge: fresh > 0 ? badge : undefined,
-    menuHints: fresh > 0 ? [`${fresh} new in the Gallery`] : [],
+    trailing: badge,
+    menuBadge: badge,
+    menuHints: badge ? [`${fresh} new in the Gallery`] : [],
   };
 }

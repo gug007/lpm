@@ -2,7 +2,7 @@ import { Search } from "lucide-react";
 import type { GalleryKindFilter } from "../../gallery/galleryModel";
 import { SegmentedControl } from "../ui/SegmentedControl";
 
-export interface GalleryProjectChip {
+interface GalleryProjectChip {
   project: string;
   label: string;
   count: number;

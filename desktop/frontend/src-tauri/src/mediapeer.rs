@@ -54,7 +54,7 @@ pub(crate) fn host_file_name(path: &str) -> Option<&str> {
     std::path::Path::new(path).file_name().and_then(|n| n.to_str())
 }
 
-/// Host side: one range of a video or audio file for a paired Mac. Only the
+/// Host side: one range of a media file for a paired Mac. Only the
 /// extensions the local scheme serves are read, and a failure travels back as
 /// its HTTP status.
 pub(crate) fn serve_host(args: &Value) -> Result<Value, String> {

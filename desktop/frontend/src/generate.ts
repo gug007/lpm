@@ -79,6 +79,10 @@ export function money(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
+export function costLabel(cents: number): string {
+  return cents < 1 ? "under 1¢" : `about ${Math.round(cents)}¢`;
+}
+
 export function limitLabel(dollars: number): string {
   return dollars > 0 ? `$${dollars} a day` : "No limit";
 }

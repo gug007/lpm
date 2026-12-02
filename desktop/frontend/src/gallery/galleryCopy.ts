@@ -1,14 +1,14 @@
 import { count } from "../generate";
-import type { GalleryItem, GalleryKindFilter } from "./galleryModel";
+import type { GalleryKindFilter } from "./galleryModel";
 
-export function gallerySummary(items: GalleryItem[], project: string | null): string {
-  if (project === null) {
-    const projects = new Set(items.map((i) => i.project).filter(Boolean)).size;
-    return `Everything your agents have made: ${count(items.length, "item", "items")} across ${count(projects, "project", "projects")}.`;
+// `projects` is how many projects made something, while every project is in
+// scope; null while one project is.
+export function gallerySummary(counts: Record<GalleryKindFilter, number>, projects: number | null): string {
+  if (projects !== null) {
+    return `Everything your agents have made: ${count(counts.all, "item", "items")} across ${count(projects, "project", "projects")}.`;
   }
-  if (items.length === 0) return "Images and videos agents make in this project show up here.";
-  const images = items.filter((i) => i.kind === "image").length;
-  return `${count(images, "image", "images")} and ${count(items.length - images, "video", "videos")} made in this project.`;
+  if (counts.all === 0) return "Images and videos agents make in this project show up here.";
+  return `${count(counts.image, "image", "images")} and ${count(counts.video, "video", "videos")} made in this project.`;
 }
 
 export interface GalleryEmptyCopy {

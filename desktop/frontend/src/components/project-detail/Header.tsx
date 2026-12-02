@@ -1,6 +1,7 @@
 import { type MouseEvent, type ReactNode, type RefObject } from "react";
 import { LaptopIcon } from "../connections/LaptopIcon";
 import { SquareTerminal } from "lucide-react";
+import { NAME_BADGE } from "./nameBadge";
 
 interface HeaderProps {
   projectName: string;
@@ -8,8 +9,8 @@ interface HeaderProps {
   machineName?: string;
   // The WSL distro a Windows project runs in; absent for any other.
   wslDistro?: string | null;
-  // Rides after the name: the way to what the project's agents made.
-  gallery?: ReactNode;
+  // More badges after the name's own, such as the way to the project's Gallery.
+  badges?: ReactNode;
   showProjectName: boolean;
   sidebarCollapsed: boolean;
   rowRef: RefObject<HTMLDivElement | null>;
@@ -29,7 +30,7 @@ export function Header({
   projectName,
   machineName,
   wslDistro,
-  gallery,
+  badges,
   showProjectName,
   sidebarCollapsed,
   rowRef,
@@ -59,18 +60,18 @@ export function Header({
           >
             {projectName}
             {machineName && (
-              <span className="ml-2 inline-flex -translate-y-0.5 items-center gap-1 rounded-md bg-[var(--bg-active)] px-1.5 py-0.5 align-middle text-[11px] font-medium tracking-normal text-[var(--text-muted)]">
+              <span className={NAME_BADGE}>
                 <LaptopIcon size={11} />
                 {machineName}
               </span>
             )}
             {wslDistro && (
-              <span className="ml-2 inline-flex -translate-y-0.5 items-center gap-1 rounded-md bg-[var(--bg-active)] px-1.5 py-0.5 align-middle text-[11px] font-medium tracking-normal text-[var(--text-muted)]">
+              <span className={NAME_BADGE}>
                 <SquareTerminal size={11} />
                 WSL · {wslDistro}
               </span>
             )}
-            {gallery}
+            {badges}
           </h1>
         )}
         {/* Children keep their width so useOverflowWrap can see the overflow and wrap. */}

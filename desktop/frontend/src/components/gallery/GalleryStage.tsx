@@ -1,59 +1,55 @@
-import { useEffect, useState, type Ref, type SyntheticEvent } from "react";
-import { canPlay } from "../fileMedia";
+import { useState, type Ref } from "react";
 import type { GalleryItem } from "../../gallery/galleryModel";
+import type { MediaPreview } from "../mediaPreview";
 
 interface GalleryStageProps {
   item: GalleryItem;
-  src: string | null;
+  image: string | null;
+  video: MediaPreview;
   poster: string | null;
   captions: string | null;
   videoRef: Ref<HTMLVideoElement>;
-  onTime: (seconds: number) => void;
-  onSize: (w: number, h: number) => void;
+  onImageSize: (w: number, h: number) => void;
 }
 
 const FRAME = "rounded-lg shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_25px_50px_-12px_rgba(0,0,0,0.6)]";
 
-// The open image, or the open video playing with its captions.
-export function GalleryStage({ item, src, poster, captions, videoRef, onTime, onSize }: GalleryStageProps) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [item.path]);
+const status = (text: string) => <p className="text-[13px] text-white/60">{text}</p>;
 
-  if (failed || !src || (item.kind === "video" && !canPlay(item.path, "video"))) {
-    return (
-      <p className="text-[13px] text-white/60">
-        {!src && !failed ? "Loading…" : "This file can’t be shown here. It may have moved, or its computer is offline."}
-      </p>
-    );
-  }
+// The open image, or the open video playing with its captions. Keyed by the
+// file, so nothing carries over from the one before.
+export function GalleryStage({ item, image, video, poster, captions, videoRef, onImageSize }: GalleryStageProps) {
+  const [failed, setFailed] = useState(false);
+
   if (item.kind === "image") {
+    if (failed) return status("This image can’t be shown here. It may have moved, or its computer is offline.");
+    if (!image) return status("Loading…");
     return (
       <img
-        key={item.path}
-        src={src}
+        src={image}
         alt={item.prompt}
         draggable={false}
         onError={() => setFailed(true)}
-        onLoad={(e: SyntheticEvent<HTMLImageElement>) => onSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
+        onLoad={(e) => onImageSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
         className={`max-h-full max-w-full object-contain ${FRAME}`}
       />
     );
   }
+  if (video.error) return status(video.error);
+  if (!video.src) return status("Loading…");
   return (
     // Opened with a click on Play, so it plays straight away.
     <video
-      key={item.path}
       ref={videoRef}
-      src={src}
+      src={video.src}
       poster={poster ?? undefined}
       crossOrigin={captions ? "anonymous" : undefined}
       controls
       autoPlay
       playsInline
       preload="metadata"
-      onError={() => setFailed(true)}
-      onTimeUpdate={(e) => onTime(e.currentTarget.currentTime)}
-      onLoadedMetadata={(e) => onSize(e.currentTarget.videoWidth, e.currentTarget.videoHeight)}
+      onError={video.onError}
+      onLoadedMetadata={video.onLoadedMetadata}
       className={`max-h-full max-w-full bg-black ${FRAME}`}
     >
       {captions && <track kind="captions" src={captions} srcLang="en" label="Captions" default />}

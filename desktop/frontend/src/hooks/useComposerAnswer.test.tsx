@@ -33,7 +33,17 @@ function Probe(props: Input) {
 function render(props: Partial<Input> = {}) {
   act(() => {
     root.render(
-      <Probe terminalId="t1" cli="claude" cwd="/work" listed local={false} guest={false} ssh={false} {...props} />,
+      <Probe
+        terminalId="t1"
+        cli="claude"
+        cwd="/work"
+        listed
+        local={false}
+        guest={false}
+        ssh={false}
+        project={null}
+        {...props}
+      />,
     );
   });
 }

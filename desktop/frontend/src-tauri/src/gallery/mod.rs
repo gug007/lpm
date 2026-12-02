@@ -7,11 +7,20 @@ mod videos;
 use crate::generate::ledger::{self, Record};
 use serde::Serialize;
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use tauri::{AppHandle, Emitter};
 
 pub use requests::note_video_request;
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+/// What lpm made changed, so a Gallery reads it again now rather than at its
+/// next look. explaincast's videos have no such signal and are polled for.
+const CHANGED_EVENT: &str = "gallery-changed";
+
+pub(crate) fn announce(app: &AppHandle) {
+    let _ = app.emit(CHANGED_EVENT, ());
+}
+
+#[derive(Serialize, Debug, PartialEq)]
 pub struct Chapter {
     pub at: u32,
     pub title: String,
@@ -19,7 +28,7 @@ pub struct Chapter {
 
 /// One image or video. `at` is in epoch seconds; a video's `project` is empty
 /// when no request from lpm explains it.
-#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct GalleryItem {
     pub kind: &'static str,
@@ -46,7 +55,6 @@ pub fn gallery_media() -> Vec<GalleryItem> {
     if let Some(root) = videos::root() {
         items.extend(videos::scan(&root, &requests::notes()));
     }
-    items.sort_by(|a, b| b.at.cmp(&a.at));
     items
 }
 
@@ -54,17 +62,13 @@ pub fn gallery_media() -> Vec<GalleryItem> {
 /// video's whole folder, since what explaincast kept beside it is that video's.
 #[tauri::command(async)]
 pub fn gallery_trash(path: String) -> Result<(), String> {
-    let item = gallery_media()
-        .into_iter()
-        .find(|item| item.path == path)
-        .ok_or("That file is no longer in the Gallery")?;
-    let target = match item.kind {
-        "video" => Path::new(&item.path)
-            .parent()
-            .ok_or("No folder for that video")?,
-        _ => Path::new(&item.path),
+    let video = videos::root().and_then(|root| videos::folder_of(&root, Path::new(&path)));
+    let target = match video {
+        Some(folder) => folder,
+        None if ledger::for_path(&path).is_some_and(|r| r.kind == "image") => PathBuf::from(&path),
+        None => return Err("That file is no longer in the Gallery".into()),
     };
-    crate::trash::move_to_trash(target)
+    crate::trash::move_to_trash(&target)
 }
 
 fn images(records: Vec<Record>) -> Vec<GalleryItem> {

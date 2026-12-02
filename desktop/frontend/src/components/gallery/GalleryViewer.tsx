@@ -1,15 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEventListener } from "../../hooks/useEventListener";
 import { itemLabel, type GalleryItem } from "../../gallery/galleryModel";
 import { arrowStep } from "../../keys";
+import { basename } from "../../path";
 import { mentionTarget } from "../files/mentionInAgent";
+import { useMediaPreview } from "../mediaPreview";
 import { Modal } from "../ui/Modal";
 import { mentionInPrompt, trashGalleryItem } from "./galleryActions";
 import { GalleryDetails } from "./GalleryDetails";
 import { GalleryFilmstrip } from "./GalleryFilmstrip";
 import { GalleryStage } from "./GalleryStage";
-import { VIEWER_BUTTON } from "./galleryStyles";
+
+// The viewer is dark whatever the theme, like a photo app's.
+const BUTTON =
+  "flex items-center justify-center rounded-md bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-white/10";
+
+const TYPING = new Set(["INPUT", "TEXTAREA", "VIDEO"]);
 
 interface GalleryViewerProps {
   items: GalleryItem[];
@@ -22,36 +29,14 @@ interface GalleryViewerProps {
   fallbackProject: string | null;
   onPick: (path: string) => void;
   onClose: () => void;
-  // The file went into the message box of `project`'s agent.
-  onMentioned?: (project: string) => void;
 }
 
-const TYPING = new Set(["INPUT", "TEXTAREA", "VIDEO"]);
-
-export function GalleryViewer({
-  items,
-  path,
-  where,
-  src,
-  projectName,
-  fallbackProject,
-  onPick,
-  onClose,
-  onMentioned,
-}: GalleryViewerProps) {
+export function GalleryViewer({ items, path, where, src, projectName, fallbackProject, onPick, onClose }: GalleryViewerProps) {
   const index = items.findIndex((i) => i.path === path);
   const item = index >= 0 ? items[index] : null;
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [time, setTime] = useState(0);
-  const [size, setSize] = useState<string | null>(null);
-
-  useEffect(() => {
-    setTime(0);
-    setSize(null);
-  }, [path]);
-  useEffect(() => {
-    if (!item) onClose();
-  }, [item, onClose]);
+  const video = useMediaPreview(path, item?.kind === "video" ? "video" : null);
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
+  const [loaded, setLoaded] = useState<{ path: string; w: number; h: number } | null>(null);
 
   const step = (by: -1 | 1) => {
     const next = items[index + by];
@@ -75,19 +60,21 @@ export function GalleryViewer({
 
   if (!item) return null;
 
+  const size =
+    item.width && item.height
+      ? { w: item.width, h: item.height }
+      : item.kind === "video"
+        ? video.size
+        : loaded?.path === path
+          ? loaded
+          : null;
   const project = item.project || fallbackProject;
   const canMention = project !== null && mentionTarget(project) !== null;
-  const mentionBlocked = !project
+  const mentionHint = !project
     ? "Open a project to mention this file to its agent."
     : canMention
-      ? null
+      ? `Adds @${basename(item.path)} to the agent’s message box in ${projectName(project)}.`
       : `Open a terminal in ${projectName(project)} to mention this file.`;
-  const seek = (seconds: number) => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.currentTime = seconds;
-    void video.play().catch(() => {});
-  };
   const trash = async () => {
     const next = items[index + 1] ?? items[index - 1] ?? null;
     if (!(await trashGalleryItem(item))) return;
@@ -105,7 +92,7 @@ export function GalleryViewer({
     >
       <div className="flex min-w-0 flex-1 flex-col bg-[rgba(10,10,10,0.95)] text-white">
         <div className="flex items-center gap-2.5 px-3.5 py-3">
-          <button type="button" onClick={onClose} aria-label="Close" title="Close (Esc)" className={`${VIEWER_BUTTON} h-7 w-7 shrink-0`}>
+          <button type="button" onClick={onClose} aria-label="Close" title="Close (Esc)" className={`${BUTTON} h-7 w-7 shrink-0`}>
             <X size={14} />
           </button>
           <span className="min-w-0 truncate text-[13px] font-medium">{itemLabel(item)}</span>
@@ -122,18 +109,19 @@ export function GalleryViewer({
             disabled={index === 0}
             aria-label="Previous"
             title="Previous (←)"
-            className={`${VIEWER_BUTTON} absolute left-4 top-1/2 h-9 w-9 -translate-y-1/2 rounded-full`}
+            className={`${BUTTON} absolute left-4 top-1/2 h-9 w-9 -translate-y-1/2 rounded-full`}
           >
             <ChevronLeft size={18} />
           </button>
           <GalleryStage
+            key={item.path}
             item={item}
-            src={src(item.path)}
+            image={item.kind === "image" ? src(item.path) : null}
+            video={video}
             poster={src(item.poster)}
             captions={src(item.captions)}
-            videoRef={videoRef}
-            onTime={setTime}
-            onSize={(w, h) => setSize(w > 0 && h > 0 ? `${w} × ${h}` : null)}
+            videoRef={setVideoEl}
+            onImageSize={(w, h) => setLoaded(w > 0 && h > 0 ? { path, w, h } : null)}
           />
           <button
             type="button"
@@ -141,7 +129,7 @@ export function GalleryViewer({
             disabled={index === items.length - 1}
             aria-label="Next"
             title="Next (→)"
-            className={`${VIEWER_BUTTON} absolute right-4 top-1/2 h-9 w-9 -translate-y-1/2 rounded-full`}
+            className={`${BUTTON} absolute right-4 top-1/2 h-9 w-9 -translate-y-1/2 rounded-full`}
           >
             <ChevronRight size={18} />
           </button>
@@ -150,16 +138,13 @@ export function GalleryViewer({
       </div>
       <GalleryDetails
         item={item}
-        size={item.width && item.height ? `${item.width} × ${item.height}` : size}
+        size={size ? `${size.w} × ${size.h}` : null}
         projectLabel={item.project ? projectName(item.project) : null}
-        time={time}
-        onSeek={seek}
-        mentionBlocked={mentionBlocked}
-        mentionInto={project ? projectName(project) : null}
+        video={videoEl}
+        canMention={canMention}
+        mentionHint={mentionHint}
         onMention={() => {
-          if (!project || !mentionInPrompt(item, project)) return;
-          onMentioned?.(project);
-          onClose();
+          if (project && mentionInPrompt(item, project)) onClose();
         }}
         onTrash={() => void trash()}
       />

@@ -157,6 +157,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "job-status",
   "job-seen",
   "memory-changed",
+  // Something lpm generated on the host, for the Gallery.
+  "gallery-changed",
   // A command saved on the host, so a Mac showing its project lists it again.
   "lpm-commands-changed",
   // A skill folder closed on the host, so a Mac showing its project closes it too.

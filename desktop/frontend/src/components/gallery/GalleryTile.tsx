@@ -1,16 +1,25 @@
 import { memo, type SyntheticEvent } from "react";
 import { Play } from "lucide-react";
-import { formatLength, itemLabel, type GalleryItem } from "../../gallery/galleryModel";
-import { GALLERY_BADGE, GALLERY_ROW_PX } from "./galleryStyles";
+import { itemLabel, type GalleryItem } from "../../gallery/galleryModel";
+import { formatDuration } from "../mediaPreview";
+
+// How tall a row of tiles starts before it stretches to fill the width.
+const ROW_PX = 168;
+
+// A label laid over a tile: readable on any picture, in either theme.
+const BADGE =
+  "pointer-events-none absolute rounded-[5px] bg-[rgba(20,20,20,0.72)] px-1.5 py-[3px] text-[10.5px] font-medium leading-[1.2] text-white";
 
 interface GalleryTileProps {
   item: GalleryItem;
-  src: string | null;
-  poster: string | null;
+  // The picture it shows: the image, or a video's thumbnail.
+  thumb: string | null;
+  // A video with no thumbnail shows a frame of itself instead.
+  frame: string | null;
   ratio: number;
   // The project's name, on tiles that show every project's work.
   project: string | null;
-  onOpen: (item: GalleryItem) => void;
+  onOpen: (path: string) => void;
   onMeasured: (path: string, ratio: number) => void;
 }
 
@@ -18,8 +27,8 @@ interface GalleryTileProps {
 // tall as the others.
 export const GalleryTile = memo(function GalleryTile({
   item,
-  src,
-  poster,
+  thumb,
+  frame,
   ratio,
   project,
   onOpen,
@@ -31,18 +40,17 @@ export const GalleryTile = memo(function GalleryTile({
   };
   const onImg = (e: SyntheticEvent<HTMLImageElement>) =>
     measure(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
-  const thumb = item.kind === "image" ? src : poster;
 
   return (
     <button
       type="button"
-      onClick={() => onOpen(item)}
+      onClick={() => onOpen(item.path)}
       title={item.prompt || label}
       aria-label={`${item.kind === "video" ? "Play video" : "Open image"} ${label}`}
       className="group/tile relative block min-w-0 overflow-hidden rounded-lg bg-[var(--bg-secondary)] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)]"
       style={{
-        flex: `${ratio} ${ratio} ${ratio * GALLERY_ROW_PX}px`,
-        maxWidth: `${ratio * GALLERY_ROW_PX * 2}px`,
+        flex: `${ratio} ${ratio} ${ratio * ROW_PX}px`,
+        maxWidth: `${ratio * ROW_PX * 2}px`,
         aspectRatio: String(ratio),
       }}
     >
@@ -57,10 +65,9 @@ export const GalleryTile = memo(function GalleryTile({
           className="h-full w-full object-cover transition-transform duration-200 group-hover/tile:scale-[1.03]"
         />
       ) : (
-        item.kind === "video" &&
-        src && (
+        frame && (
           <video
-            src={`${src}#t=0.5`}
+            src={`${frame}#t=0.5`}
             preload="metadata"
             muted
             playsInline
@@ -71,15 +78,15 @@ export const GalleryTile = memo(function GalleryTile({
         )
       )}
       <span className="pointer-events-none absolute inset-0 rounded-lg ring-1 ring-inset ring-[var(--border)]" />
-      {project && <span className={`${GALLERY_BADGE} left-1.5 top-1.5 max-w-[calc(100%-12px)] truncate`}>{project}</span>}
+      {project && <span className={`${BADGE} left-1.5 top-1.5 max-w-[calc(100%-12px)] truncate`}>{project}</span>}
       {item.kind === "video" && (
-        <span className={`${GALLERY_BADGE} bottom-1.5 right-1.5 flex items-center gap-1 font-semibold tabular-nums`}>
+        <span className={`${BADGE} bottom-1.5 right-1.5 flex items-center gap-1 font-semibold tabular-nums`}>
           <Play size={8} fill="currentColor" strokeWidth={0} />
-          {formatLength(item.duration)}
+          {formatDuration(item.duration ?? 0)}
         </span>
       )}
       <span
-        className={`${GALLERY_BADGE} bottom-1.5 left-1.5 max-w-[calc(100%-70px)] truncate font-mono text-[10px] opacity-0 transition-opacity group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100`}
+        className={`${BADGE} bottom-1.5 left-1.5 max-w-[calc(100%-70px)] truncate font-mono text-[10px] opacity-0 transition-opacity group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100`}
       >
         {label}
       </span>

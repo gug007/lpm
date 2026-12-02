@@ -40,7 +40,7 @@ const COPY: Record<
   },
 };
 
-function formatDuration(seconds: number): string {
+export function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return "";
   const total = Math.round(seconds);
   const h = Math.floor(total / 3600);

@@ -158,6 +158,9 @@ fn run(
         voice: (plan.kind == Kind::Speech).then(|| plan.voice.clone()),
     };
     ledger::append(&record);
+    if plan.kind == Kind::Image {
+        crate::gallery::announce(app);
+    }
     Ok(json!({
         "ok": true,
         "path": record.path,

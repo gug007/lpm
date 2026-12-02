@@ -13,13 +13,11 @@ const WINDOW_SECS: i64 = 2 * 60 * 60;
 // A folder made just before the request was noted still answers it.
 const SLACK_SECS: i64 = 60;
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[derive(Serialize, Deserialize)]
 pub(super) struct Note {
     pub at: i64,
     pub project: String,
-    #[serde(default)]
     pub agent: String,
-    #[serde(default)]
     pub prompt: String,
 }
 

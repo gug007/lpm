@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  fileName,
-  formatLength,
   freshItems,
   gallerySections,
   itemAspect,
@@ -11,6 +9,7 @@ import {
   parseGalleryItems,
   projectCounts,
   sectionOf,
+  thumbPath,
   type GalleryItem,
 } from "./galleryModel";
 
@@ -59,14 +58,13 @@ describe("labels", () => {
   it("names a video by its title and an image by its file", () => {
     expect(itemLabel(item())).toBe("hero.png");
     expect(itemLabel(item({ kind: "video", title: "Switching plans", path: "/m/a/a.mp4" }))).toBe("Switching plans");
-    expect(fileName("/@peer-mac/Users/me/pic.jpg")).toBe("pic.jpg");
-    expect(fileName("C:\\Users\\me\\pic.jpg")).toBe("pic.jpg");
+    expect(itemLabel(item({ path: "/@peer-mac/Users/me/pic.jpg" }))).toBe("pic.jpg");
   });
 
-  it("writes lengths as a player does", () => {
-    expect(formatLength(63.87)).toBe("1:04");
-    expect(formatLength(3723)).toBe("1:02:03");
-    expect(formatLength(null)).toBe("");
+  it("stands an image for itself and a video for its thumbnail", () => {
+    expect(thumbPath(item())).toBe("/work/web/generated/hero.png");
+    expect(thumbPath(item({ kind: "video", poster: "/m/a/thumbnail.jpg" }))).toBe("/m/a/thumbnail.jpg");
+    expect(thumbPath(item({ kind: "video" }))).toBeNull();
   });
 
   it("keeps a tile's shape within what a row can hold", () => {

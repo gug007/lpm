@@ -28,11 +28,22 @@ pub(super) fn scan(root: &Path, notes: &[Note]) -> Vec<GalleryItem> {
     found.into_iter().map(|(_, item)| item).collect()
 }
 
+/// The folder of the video at `path`, when it is one `scan` lists.
+pub(super) fn folder_of(root: &Path, path: &Path) -> Option<PathBuf> {
+    let dir = path.parent()?;
+    let slug = dir.file_name()?.to_str()?;
+    let listed = dir.parent() == Some(root)
+        && !slug.starts_with(['_', '.'])
+        && path.file_name()?.to_str()? == format!("{slug}.mp4")
+        && path.is_file();
+    listed.then(|| dir.to_path_buf())
+}
+
 /// The video in `dir` and when its folder was made, which is when the agent
 /// began it.
 fn video(dir: &Path) -> Option<(i64, GalleryItem)> {
     let slug = dir.file_name()?.to_str()?;
-    if slug.starts_with('_') || slug.starts_with('.') {
+    if slug.starts_with(['_', '.']) {
         return None;
     }
     let mp4 = dir.join(format!("{slug}.mp4"));
@@ -157,6 +168,22 @@ mod tests {
         assert_eq!(item.chapters.len(), 2);
         assert_eq!(item.bytes, 3);
         assert!(item.project.is_empty());
+    }
+
+    #[test]
+    fn only_a_listed_video_has_a_folder_to_trash() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("tour");
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::write(dir.join("tour.mp4"), b"mp4").unwrap();
+        std::fs::write(dir.join("record.mp4"), b"mp4").unwrap();
+        assert_eq!(
+            folder_of(root.path(), &dir.join("tour.mp4")),
+            Some(dir.clone())
+        );
+        assert_eq!(folder_of(root.path(), &dir.join("record.mp4")), None);
+        assert_eq!(folder_of(root.path(), &dir.join("gone.mp4")), None);
+        assert_eq!(folder_of(&dir, &dir.join("tour.mp4")), None);
     }
 
     #[test]

@@ -419,8 +419,9 @@ export function ProjectDetail({
     focusTerminalConsumed.current = pendingFocusTerminal.nonce;
     const { terminalId } = pendingFocusTerminal;
     clearPendingFocusTerminal();
+    switchDetailView("terminal");
     terminalRef.current?.focusTerminalById(terminalId);
-  }, [pendingFocusTerminal, selectedProject, project.name, clearPendingFocusTerminal]);
+  }, [pendingFocusTerminal, selectedProject, project.name, clearPendingFocusTerminal, switchDetailView]);
 
   // A port link or the sidebar asked to show one of our servers' pages.
   useBrowserRequests(project.name, selectedProject === project.name, (request) => {
@@ -871,7 +872,7 @@ export function ProjectDetail({
             projectName={displayName}
             machineName={machineName}
             wslDistro={isWindows ? wslDistroOf(project.root) : null}
-            gallery={
+            badges={
               <ProjectGalleryChip project={project.name} label={displayName} onOpen={() => switchDetailView("gallery")} />
             }
             showProjectName={showProjectName}

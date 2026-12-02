@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { itemAspect, type GalleryItem, type GallerySection } from "../../gallery/galleryModel";
+import { itemAspect, thumbPath, type GallerySection } from "../../gallery/galleryModel";
 import { GalleryTile } from "./GalleryTile";
 
 interface GalleryGridProps {
@@ -7,7 +7,7 @@ interface GalleryGridProps {
   src: (path: string | null) => string | null;
   // Names each tile's project, when tiles from every project share the page.
   projectName: ((project: string) => string) | null;
-  onOpen: (item: GalleryItem) => void;
+  onOpen: (path: string) => void;
 }
 
 export function GalleryGrid({ sections, src, projectName, onOpen }: GalleryGridProps) {
@@ -28,18 +28,21 @@ export function GalleryGrid({ sections, src, projectName, onOpen }: GalleryGridP
             <span className="font-normal tabular-nums text-[var(--text-muted)]">{section.items.length}</span>
           </h2>
           <div className="flex flex-wrap gap-2">
-            {section.items.map((item) => (
-              <GalleryTile
-                key={item.path}
-                item={item}
-                src={src(item.path)}
-                poster={src(item.poster)}
-                ratio={itemAspect(item, measured[item.path])}
-                project={projectName && item.project ? projectName(item.project) : null}
-                onOpen={onOpen}
-                onMeasured={onMeasured}
-              />
-            ))}
+            {section.items.map((item) => {
+              const thumb = src(thumbPath(item));
+              return (
+                <GalleryTile
+                  key={item.path}
+                  item={item}
+                  thumb={thumb}
+                  frame={!thumb && item.kind === "video" ? src(item.path) : null}
+                  ratio={itemAspect(item, measured[item.path])}
+                  project={projectName && item.project ? projectName(item.project) : null}
+                  onOpen={onOpen}
+                  onMeasured={onMeasured}
+                />
+              );
+            })}
             <span aria-hidden="true" className="h-0" style={{ flex: "1000 1 0px" }} />
           </div>
         </section>

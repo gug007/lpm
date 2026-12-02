@@ -1,6 +1,6 @@
-import { stripMarker } from "../peer/markers";
+import { basename } from "../path";
 
-export type GalleryKind = "image" | "video";
+type GalleryKind = "image" | "video";
 export type GalleryKindFilter = "all" | GalleryKind;
 
 export interface GalleryChapter {
@@ -43,11 +43,11 @@ export function parseGalleryItems(raw: unknown): GalleryItem[] {
     const path = str(o.path);
     if (!kind || !path) return [];
     const chapters = Array.isArray(o.chapters)
-      ? o.chapters.flatMap((c) =>
-          c && typeof c === "object" && str((c as GalleryChapter).title)
-            ? [{ at: num((c as GalleryChapter).at), title: str((c as GalleryChapter).title) }]
-            : [],
-        )
+      ? o.chapters.flatMap((c) => {
+          const ch = (c && typeof c === "object" ? c : {}) as Record<string, unknown>;
+          const title = str(ch.title);
+          return title ? [{ at: num(ch.at), title }] : [];
+        })
       : [];
     return [
       {
@@ -76,15 +76,15 @@ export function newestFirst(items: GalleryItem[]): GalleryItem[] {
   return [...items].sort((a, b) => b.at - a.at);
 }
 
-export function fileName(path: string): string {
-  const bare = stripMarker(path);
-  return bare.slice(Math.max(bare.lastIndexOf("/"), bare.lastIndexOf("\\")) + 1);
-}
-
 // What a tile and the viewer call the item: a video by its title, an image by
 // its file.
 export function itemLabel(item: GalleryItem): string {
-  return item.kind === "video" && item.title ? item.title : fileName(item.path);
+  return item.kind === "video" && item.title ? item.title : basename(item.path);
+}
+
+// The picture that stands for the item: an image itself, a video's thumbnail.
+export function thumbPath(item: GalleryItem): string | null {
+  return item.kind === "image" ? item.path : item.poster;
 }
 
 // Width over height, kept within what a justified row can lay out.
@@ -92,15 +92,6 @@ export function itemAspect(item: GalleryItem, measured?: number): number {
   const known = item.width && item.height ? item.width / item.height : null;
   const ratio = measured ?? known ?? (item.kind === "video" ? 16 / 9 : 1);
   return Math.min(2.4, Math.max(0.5, ratio));
-}
-
-export function formatLength(seconds: number | null): string {
-  if (!seconds || seconds <= 0) return "";
-  const total = Math.round(seconds);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = String(total % 60).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
 export function inProject(items: GalleryItem[], project: string | null): GalleryItem[] {
@@ -115,7 +106,7 @@ export function ofKind(items: GalleryItem[], kind: GalleryKindFilter): GalleryIt
 export function matchesGallery(item: GalleryItem, query: string, projectName: (name: string) => string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [item.prompt, item.title, fileName(item.path), item.project ? projectName(item.project) : ""].some((field) =>
+  return [item.prompt, item.title, basename(item.path), item.project ? projectName(item.project) : ""].some((field) =>
     field.toLowerCase().includes(q),
   );
 }
@@ -174,13 +165,10 @@ export function gallerySections(items: GalleryItem[], now: Date): GallerySection
   return sections;
 }
 
+const FRESH_SECS = 180;
+
 // What a read turned up that the last one didn't, made just now: an older
 // file that only now appears (a paired computer connecting, say) isn't news.
-export function freshItems(
-  known: ReadonlySet<string>,
-  items: GalleryItem[],
-  now: number,
-  withinSecs = 180,
-): GalleryItem[] {
-  return newestFirst(items.filter((i) => !known.has(i.path) && now - i.at <= withinSecs));
+export function freshItems(known: ReadonlySet<string>, items: GalleryItem[], now: number): GalleryItem[] {
+  return newestFirst(items.filter((i) => !known.has(i.path) && now - i.at <= FRESH_SECS));
 }

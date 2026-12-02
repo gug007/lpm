@@ -9,26 +9,27 @@ interface GalleryHeaderProps {
   // The app-wide page, whose title sits in the window's title-bar row.
   global: boolean;
   scope: GalleryScope;
-  // The project the first scope names; null when none can be.
-  current: { name: string; label: string } | null;
-  back: PageBack | null;
+  // The name of the project the first scope shows; null when there is none.
+  currentLabel: string | null;
+  // The way back to the project in scope.
+  back: PageBack | undefined;
   onScope: (scope: GalleryScope) => void;
   summary: string;
 }
 
-export function GalleryHeader({ global, scope, current, back, onScope, summary }: GalleryHeaderProps) {
+export function GalleryHeader({ global, scope, currentLabel, back, onScope, summary }: GalleryHeaderProps) {
   const props = {
     title: "Gallery",
     icon: scope === "all" ? Images : undefined,
-    back: scope === "project" && back ? back : undefined,
+    back,
     description: summary,
-    actions: current && (
+    actions: currentLabel && (
       <SegmentedControl
         ariaLabel="Show media from"
         value={scope}
         onChange={onScope}
         options={[
-          { value: "project", label: <span className="block max-w-[180px] truncate">{current.label}</span> },
+          { value: "project", label: <span className="block max-w-[180px] truncate">{currentLabel}</span> },
           { value: "all", label: "All projects" },
         ]}
       />
