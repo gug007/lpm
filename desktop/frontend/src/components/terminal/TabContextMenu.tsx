@@ -31,6 +31,8 @@ interface TabContextMenuProps {
   onFinishPause?: () => void;
   onFork: () => void;
   onForkCopy: () => void;
+  // "View", on a Claude Code or Codex tab whose conversation can be read.
+  viewMenu?: ReactNode;
   // The Claude account submenu, on a Claude tab when there's more than one.
   accountMenu?: ReactNode;
   // "Continue on", where the tab's session can move to another computer.
@@ -70,6 +72,7 @@ export function TabContextMenu({
   onFinishPause,
   onFork,
   onForkCopy,
+  viewMenu,
   accountMenu,
   continueMenu,
   agentMenu,
@@ -88,6 +91,12 @@ export function TabContextMenu({
   };
   return (
     <ContextMenuShell x={x} y={y} onClose={onClose}>
+      {viewMenu && (
+        <>
+          {viewMenu}
+          <ContextMenuSeparator />
+        </>
+      )}
       <ContextMenuItem
         label="Rename"
         icon={<PencilIcon />}

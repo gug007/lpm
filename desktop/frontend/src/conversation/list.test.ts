@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { applyFrame, EMPTY_LIST, prependPage } from "./list";
+import type { ConversationItem } from "./types";
+
+const text = (id: string, body = id): ConversationItem => ({ id, kind: "text", text: body });
+const ids = (items: ConversationItem[]) => items.map((item) => item.id);
+
+describe("applyFrame", () => {
+  it("replaces the list on a reset and keeps whether there's more", () => {
+    const list = applyFrame(EMPTY_LIST, { ok: true, reset: true, items: [text("a")], more: true });
+    expect(ids(list.items)).toEqual(["a"]);
+    expect(list).toMatchObject({ more: true, loaded: true });
+  });
+
+  it("keeps what was scrolled back to when a reset goes on from it", () => {
+    const list = { items: [text("x"), text("a"), text("b")], more: true, loaded: true };
+    const next = applyFrame(list, { ok: true, reset: true, items: [text("a"), text("c")], more: false });
+    expect(ids(next.items)).toEqual(["x", "a", "c"]);
+    expect(next.more).toBe(true);
+  });
+
+  it("updates changed entries and appends new ones", () => {
+    const list = { items: [text("a"), text("b", "running")], more: false, loaded: true };
+    const next = applyFrame(list, { ok: true, reset: false, items: [text("b", "done"), text("c")] });
+    expect(next.items).toEqual([text("a"), text("b", "done"), text("c")]);
+  });
+
+  it("keeps the list and says why on an error", () => {
+    const list = { items: [text("a")], more: false, loaded: true };
+    expect(applyFrame(list, { ok: false, error: "gone" })).toMatchObject({ error: "gone", items: [text("a")] });
+    expect(applyFrame(list, { ok: false }).error).toBe("Couldn't read the conversation.");
+  });
+});
+
+describe("prependPage", () => {
+  it("puts earlier entries in front while the list still starts there", () => {
+    const list = { items: [text("b")], more: true, loaded: true };
+    const page = { ok: true, items: [text("a")], more: false };
+    expect(prependPage(list, "b", page)).toMatchObject({ more: false });
+    expect(ids(prependPage(list, "b", page).items)).toEqual(["a", "b"]);
+    expect(prependPage(list, "z", page)).toBe(list);
+  });
+});

@@ -1,0 +1,51 @@
+import { useState } from "react";
+import { copyToClipboard } from "../../copyToClipboard";
+import { clockLabel } from "../../sendLater/time";
+import type { PromptItem } from "../../conversation/types";
+import { ConversationImage } from "./ConversationImage";
+import { BUBBLE, LINK_BUTTON, useConversationScope } from "./conversationScope";
+import { useConversationMenu } from "./useConversationMenu";
+
+const FOLD_LINES = 12;
+
+// What the person asked, on the right, with when they asked it.
+export function ConversationPrompt({ item }: { item: PromptItem }) {
+  const { edit } = useConversationScope();
+  const [whole, setWhole] = useState(false);
+  const { onContextMenu, menu } = useConversationMenu();
+  const long = item.text.split("\n").length > FOLD_LINES || item.text.length > FOLD_LINES * 80;
+  const images = Array.from({ length: item.images ?? 0 }, (_, i) => i);
+  return (
+    <div className="flex flex-col items-end gap-1 pl-[18%]">
+      {images.length > 0 && (
+        <div className="flex max-w-full gap-1.5 overflow-x-auto">
+          {images.map((i) => (
+            <ConversationImage key={i} item={item.id} index={i} />
+          ))}
+        </div>
+      )}
+      {item.text && (
+        <div
+          onContextMenu={onContextMenu}
+          className={`max-w-full select-text whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2 text-sm leading-[1.45] text-[var(--text-primary)] ${BUBBLE}`}
+        >
+          <p className={long && !whole ? "line-clamp-[12]" : ""}>{item.text}</p>
+          {long && (
+            <button
+              type="button"
+              onClick={() => setWhole((was) => !was)}
+              className={`mt-1 ${LINK_BUTTON}`}
+            >
+              {whole ? "Show less" : "Show more"}
+            </button>
+          )}
+        </div>
+      )}
+      {item.at !== undefined && <span className="text-[11px] text-[var(--text-muted)]">{clockLabel(item.at)}</span>}
+      {menu([
+        { label: "Copy", onClick: () => void copyToClipboard(item.text) },
+        { label: "Edit and resend", onClick: () => edit(item.text) },
+      ])}
+    </div>
+  );
+}

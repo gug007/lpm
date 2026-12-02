@@ -142,6 +142,8 @@ export interface InteractivePaneHandle {
 interface InteractivePaneProps {
   terminalId: string;
   visible?: boolean;
+  /** Hidden behind another view of the tab; showing again refocuses like a tab switch. */
+  covered?: boolean;
   fontSize?: number;
   onScrollStateChange?: (atBottom: boolean) => void;
   themeOverride?: ITheme | null;
@@ -1438,6 +1440,7 @@ function shouldAutoFocus(host: Element): boolean {
 export function InteractivePane({
   terminalId,
   visible = true,
+  covered = false,
   fontSize = 12,
   onScrollStateChange,
   themeOverride,
@@ -1650,6 +1653,7 @@ export function InteractivePane({
       filterRef.current?.setQuery(null);
       return;
     }
+    if (covered) return;
     const session = sessionRef.current;
     if (!session) return;
     const term = session.term;
@@ -1664,7 +1668,7 @@ export function InteractivePane({
         term.focus();
       }
     });
-  }, [visible]);
+  }, [visible, covered]);
 
   // Presence + focus-follows control: while its pane is the visible active tab,
   // this window shows the terminal. If the window is focused it OWNS it (claim →

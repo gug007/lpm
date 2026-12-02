@@ -8,10 +8,12 @@ import { useIsControlled, useControlOwner } from "../store/terminalControl";
 // "take control" placeholder instead. The InteractivePane stays MOUNTED but
 // display:none behind the placeholder so this window keeps draining the PTY and
 // serving mirror snapshots (it's still the PTY owner / a presenter) without
-// grabbing focus, driving the shared size, or showing a mis-fitted copy.
+// grabbing focus, driving the shared size, or showing a mis-fitted copy. A tab
+// `covered` by its Conversation view stays mounted the same way.
 export function InteractiveTab({
   terminalId,
   visible,
+  covered = false,
   fontSize,
   themeOverride,
   cwd,
@@ -20,6 +22,7 @@ export function InteractiveTab({
 }: {
   terminalId: string;
   visible: boolean;
+  covered?: boolean;
   fontSize: number;
   themeOverride: ITheme | null;
   cwd: string;
@@ -36,11 +39,12 @@ export function InteractiveTab({
           ownerLabel={owner?.label ?? "another window"}
         />
       )}
-      <div className={controlled ? "contents" : "hidden"}>
+      <div className={controlled && !covered ? "contents" : "hidden"}>
         <InteractivePane
           ref={paneRef}
           terminalId={terminalId}
           visible={visible}
+          covered={covered}
           fontSize={fontSize}
           themeOverride={themeOverride}
           cwd={cwd}

@@ -530,6 +530,9 @@ describe("isLocalOnlyCommand", () => {
   it("reads a paired machine's agent answers there, from its transcript", () => {
     expect(isLocalOnlyCommand("agent_last_answer")).toBe(false);
     expect(isLocalOnlyCommand("agent_recent_answers")).toBe(false);
+    for (const cmd of ["poll", "close", "page", "detail", "image"]) {
+      expect(isLocalOnlyCommand(`agent_conversation_${cmd}`)).toBe(false);
+    }
     const args = { projectName: prefixName(A, "web"), provider: "claude", sessionId: "s-1" };
     expect(findAgreedSlug(args)).toBe(A);
     expect(stripArgs(args)).toEqual({ projectName: "web", provider: "claude", sessionId: "s-1" });

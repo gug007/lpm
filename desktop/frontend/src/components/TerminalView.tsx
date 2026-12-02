@@ -44,6 +44,7 @@ import {
   type UtilityTabKind,
 } from "./terminal/utilityTabToggle";
 import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
+import { AGENT_TAB_VIEW_CHORD, conversationSessionOf, toggleAgentTabView } from "../conversation/agentTabView";
 import { usePaneNavKeys } from "../hooks/usePaneNavKeys";
 import { useServicePorts } from "../hooks/useServicePorts";
 import { linkedPorts, movedFromPort } from "../servicePorts";
@@ -989,6 +990,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       { key: "j", meta: true, shift: true },
       { key: "o", meta: true, shift: true },
       { key: "p", meta: true, shift: false, alt: false },
+      AGENT_TAB_VIEW_CHORD,
       { key: "Escape", preventDefault: false },
     ],
     (event, matched) => {
@@ -1016,6 +1018,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       }
       if (matched.key === "i") {
         if (focusedComposerTerminalId) useComposerStore.getState().toggle();
+        return;
+      }
+      if (matched.key === "y") {
+        if (conversationSessionOf(activeTab, projectName, sessionsReachable)) toggleAgentTabView();
         return;
       }
       if (matched.key === "w") {

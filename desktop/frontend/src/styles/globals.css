@@ -208,6 +208,17 @@
   --border: color-mix(in srgb, var(--terminal-fg) 18%, transparent);
 }
 
+/* A tab's Conversation view, a whole pane of chrome on the terminal background:
+   its raised panels, and accent text mixed toward the terminal's own text so it
+   reads on a light or a dark terminal theme alike. */
+.conversation-surface {
+  --bg-secondary: color-mix(in srgb, var(--terminal-fg) 8%, var(--terminal-bg));
+  --bg-active: color-mix(in srgb, var(--terminal-fg) 14%, var(--terminal-bg));
+  --accent-green-text: color-mix(in srgb, var(--accent-green) 70%, var(--terminal-fg));
+  --accent-red-text: color-mix(in srgb, var(--accent-red) 70%, var(--terminal-fg));
+  --accent-amber-text: color-mix(in srgb, var(--accent-amber) 70%, var(--terminal-fg));
+}
+
 body {
   margin: 0;
   font-family:

@@ -30,6 +30,10 @@ import { TabContinueOnSubmenu } from "./terminal/TabContinueOnSubmenu";
 import { TabContinueInSubmenu } from "./terminal/TabContinueInSubmenu";
 import { TabMoveToSubmenu } from "./terminal/TabMoveToSubmenu";
 import { ClaudeSwitchOverlay } from "./terminal/ClaudeSwitchOverlay";
+import { TabViewSubmenu } from "./terminal/TabViewSubmenu";
+import { TabConversation } from "./conversation/TabConversation";
+import { ConversationViewToggle } from "./conversation/ConversationViewToggle";
+import { conversationSessionOf, useAgentTabView } from "../conversation/agentTabView";
 import { useClaudeSwitches } from "../store/claudeSwitches";
 import { isClaudeTab } from "../claudeTab";
 import { useHasClaudeAccounts } from "../hooks/useHasClaudeAccounts";
@@ -87,7 +91,6 @@ import {
   type TerminalInstance,
 } from "../paneTree";
 import { agentSessionOf } from "../agentSession";
-import { peerSlugOf } from "../peer/markers";
 import { TerminalCopyAnswerOverlay } from "./TerminalCopyAnswerOverlay";
 import { useClearStatusOnInteraction } from "../hooks/useClearStatusOnInteraction";
 import { useUnreadHold } from "../hooks/useUnreadHold";
@@ -103,7 +106,6 @@ import { CloseWhenDoneMark } from "./CloseWhenDoneMark";
 import { SendLaterTabMark } from "./SendLaterTabMark";
 import { SkillsUnsavedMark } from "./commands/SkillsUnsavedMark";
 import { SharedTabMark } from "./share/SharedTabMark";
-import { PaneShareButton } from "./share/PaneShareButton";
 import { useTabShares } from "../store/tabShares";
 import { chordLabel } from "../keys";
 import { isMac } from "../platform";
@@ -513,11 +515,8 @@ function PaneViewImpl(props: PaneViewProps) {
   // The agent conversation behind the active terminal, when its transcript is
   // readable: a connected computer's terminal too, since the project's marked
   // name sends each read to the machine both are on.
-  const projectPeer = peerSlugOf(projectName);
-  const composerSession =
-    agentSessionsReadable && composerTab && peerSlugOf(composerTab.id) === projectPeer
-      ? agentSessionOf(composerTab)
-      : null;
+  const composerSession = conversationSessionOf(composerTab, projectName, agentSessionsReadable);
+  const showsConversation = useAgentTabView() === "conversation" && composerSession !== null;
 
   // A finish that lands on the tab already in front is the easiest one to miss:
   // it arrives while the user is somewhere else entirely. So the badge stays put
@@ -790,6 +789,7 @@ function PaneViewImpl(props: PaneViewProps) {
         <div className="flex shrink-0 items-center gap-0.5">
           {!pagePanel && (
             <>
+              {composerSession && <ConversationViewToggle />}
               {paneActions.menu.length > 0 && (
                 <PaneMenuButton
                   actions={paneActions.menu}
@@ -797,13 +797,6 @@ function PaneViewImpl(props: PaneViewProps) {
                   onRun={(id) => runPaneAction(id, false)}
                   onMove={(id) => paneActions.move(id, true)}
                   onReset={paneActions.reset}
-                />
-              )}
-              {composerTab && (
-                <PaneShareButton
-                  terminalId={composerTab.id}
-                  project={projectName}
-                  label={terminalDisplayLabel(composerTab)}
                 />
               )}
               <Tooltip
@@ -1054,12 +1047,26 @@ function PaneViewImpl(props: PaneViewProps) {
                   <InteractiveTab
                     terminalId={t.id}
                     visible={visible && isActive}
+                    covered={showsConversation && t.id === composerTab?.id}
                     fontSize={fontSize}
                     themeOverride={themeOverride}
                     cwd={interactiveCwd}
                     sshRoot={sshRoot}
                     paneRef={(el) => onRegisterTerminalHandle(t.id, el)}
                   />
+                  {showsConversation && t.id === composerTab?.id && (
+                    <TabConversation
+                      paneId={pane.id}
+                      terminalId={t.id}
+                      historyKey={t.historyKey ?? t.id}
+                      projectName={projectName}
+                      cwd={interactiveCwd}
+                      session={composerSession}
+                      status={composerStatus}
+                      visible={visible}
+                      onReviewChanges={onReviewChanges}
+                    />
+                  )}
                   {t.historyKey && <ClaudeSwitchOverlay tabKey={t.historyKey} />}
                 </>
               )}
@@ -1077,7 +1084,7 @@ function PaneViewImpl(props: PaneViewProps) {
             // Hidden only while the agent is visibly producing the next
             // answer. Anything else — waiting, done, error, or no status
             // reported at all — leaves the last answer worth copying.
-            show={composerStatus?.state !== "working"}
+            show={composerStatus?.state !== "working" && !showsConversation}
           />
         </div>
       )}
@@ -1213,6 +1220,11 @@ function PaneViewImpl(props: PaneViewProps) {
                 tab.id,
                 terminalDisplayLabel(tab),
               )
+            }
+            viewMenu={
+              conversationSessionOf(tab, projectName, agentSessionsReadable) ? (
+                <TabViewSubmenu onClose={() => setTabMenu(null)} />
+              ) : undefined
             }
             accountMenu={
               switchAccount && isClaudeTab(tab) ? (

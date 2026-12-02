@@ -1,0 +1,98 @@
+//! The desktop's Conversation view: the same feed the phone's watch reads
+//! (agent_conversation_feed.rs), asked for by the view on its own cadence. Each
+//! open view names a watch, so two panes showing one tab each get every change.
+use crate::agent_conversation_feed::{detail, image, page, Feed, DEFAULT_LIMIT};
+use crate::remote_answers::AgentSession;
+use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
+/// A watch no view asked about for this long was left behind by a window that
+/// closed or reloaded.
+const ABANDONED: Duration = Duration::from_secs(60);
+
+struct Watch {
+    feed: Arc<Mutex<Feed>>,
+    asked: Instant,
+}
+
+static WATCHES: LazyLock<Mutex<HashMap<String, Watch>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn session(provider: String, session_id: String) -> Option<AgentSession> {
+    Some(AgentSession {
+        provider,
+        session_id,
+    })
+}
+
+fn feed_for(watch: &str, project: &str) -> Arc<Mutex<Feed>> {
+    let mut watches = WATCHES.lock().unwrap();
+    watches.retain(|key, kept| key == watch || kept.asked.elapsed() < ABANDONED);
+    let entry = watches.entry(watch.to_string()).or_insert_with(|| Watch {
+        feed: Arc::new(Mutex::new(Feed::new(
+            watch.to_string(),
+            project.to_string(),
+            DEFAULT_LIMIT,
+        ))),
+        asked: Instant::now(),
+    });
+    entry.asked = Instant::now();
+    entry.feed.clone()
+}
+
+/// What changed in the conversation since this watch last asked: the newest
+/// entries the first time, `null` while nothing did.
+#[tauri::command(async)]
+pub fn agent_conversation_poll(
+    watch: String,
+    project_name: String,
+    provider: String,
+    session_id: String,
+) -> Option<Value> {
+    let feed = feed_for(&watch, &project_name);
+    let mut feed = feed.lock().unwrap();
+    feed.read(session(provider, session_id));
+    let (frame, sent) = feed.frame()?;
+    feed.sent(sent);
+    Some(frame)
+}
+
+/// Named with the project, so a connected computer's watch is closed where it is.
+#[tauri::command]
+pub fn agent_conversation_close(watch: String, project_name: String) {
+    let _ = project_name;
+    WATCHES.lock().unwrap().remove(&watch);
+}
+
+#[tauri::command(async)]
+pub fn agent_conversation_page(
+    project_name: String,
+    provider: String,
+    session_id: String,
+    before: String,
+) -> Result<Value, String> {
+    page(&project_name, session(provider, session_id), &before, DEFAULT_LIMIT)
+}
+
+#[tauri::command(async)]
+pub fn agent_conversation_detail(
+    project_name: String,
+    provider: String,
+    session_id: String,
+    item: String,
+) -> Result<Value, String> {
+    detail(&project_name, session(provider, session_id), &item)
+}
+
+#[tauri::command(async)]
+pub fn agent_conversation_image(
+    project_name: String,
+    provider: String,
+    session_id: String,
+    item: String,
+    index: usize,
+) -> Result<Value, String> {
+    image(&project_name, session(provider, session_id), &item, index)
+}

@@ -95,7 +95,9 @@ const RESERVED_SHARED = [
   "cmd+t",
   // App.tsx — the Ports view
   "cmd+y",
-  // TerminalView.tsx — tabs, panes, search, composer, utility tabs, zoom
+  // TerminalView.tsx — tabs, panes, search, composer, utility tabs, zoom, an
+  // agent tab's terminal or conversation
+  "cmd+shift+y",
   "cmd+w",
   "cmd+d",
   "cmd+shift+d",

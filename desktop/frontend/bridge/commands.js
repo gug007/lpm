@@ -75,6 +75,21 @@ export function AgentRecentAnswers(projectName, provider, sessionId, limit) {
     limit,
   });
 }
+export function AgentConversationPoll(watch, projectName, provider, sessionId) {
+  return invoke("agent_conversation_poll", { watch, projectName, provider, sessionId });
+}
+export function AgentConversationClose(watch, projectName) {
+  return invoke("agent_conversation_close", { watch, projectName });
+}
+export function AgentConversationPage(projectName, provider, sessionId, before) {
+  return invoke("agent_conversation_page", { projectName, provider, sessionId, before });
+}
+export function AgentConversationDetail(projectName, provider, sessionId, item) {
+  return invoke("agent_conversation_detail", { projectName, provider, sessionId, item });
+}
+export function AgentConversationImage(projectName, provider, sessionId, item, index) {
+  return invoke("agent_conversation_image", { projectName, provider, sessionId, item, index });
+}
 export function ListAgentSessions(projectName, limit, search) {
   return invoke("list_agent_sessions", { projectName, limit, search });
 }

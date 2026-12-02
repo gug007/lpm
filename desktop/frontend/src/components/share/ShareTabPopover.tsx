@@ -47,11 +47,7 @@ export function ShareTabPopover() {
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const copiedTimer = useRef(0);
-  const panelRef = useOutsideClick<HTMLDivElement>((event) => {
-    // The Share button toggles the popover itself.
-    if ((event.target as Element | null)?.closest?.("[data-share-button]")) return;
-    close();
-  }, !!target);
+  const panelRef = useOutsideClick<HTMLDivElement>(close, !!target);
 
   useEffect(() => watchTabShares(), []);
 

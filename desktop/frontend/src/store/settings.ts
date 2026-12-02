@@ -40,6 +40,7 @@ export interface DetachedWindowState {
 }
 
 export type FilesTreeSide = "left" | "right";
+export type AgentTabView = "terminal" | "conversation";
 
 export type UpdateChannel = "stable" | "beta";
 function isGenerateApproval(v: unknown): v is GenerateApprovalMode {
@@ -118,6 +119,10 @@ export interface Settings {
   savedLayouts?: SavedLayoutsConfig;
   // Which side of the Files tab holds the folder tree. Unset means the right.
   filesTreeSide?: FilesTreeSide;
+  // How Claude Code and Codex tabs show: their terminal, or the conversation
+  // read from the agent's transcript. One choice for every agent tab, as in
+  // lpm Link. Unset means the terminal.
+  agentTabView?: AgentTabView;
   autoGenerateCommitMessage?: boolean;
   autoGeneratePRDescription?: boolean;
   claudeLimitsEnabled?: boolean;
@@ -293,6 +298,7 @@ function normalize(s: main.Settings): Settings {
     composerToolbarKnown: normalizeComposerToolbar(s.composerToolbarKnown),
     savedLayouts: normalizeSavedLayouts(s.savedLayouts),
     filesTreeSide: s.filesTreeSide === "left" || s.filesTreeSide === "right" ? s.filesTreeSide : undefined,
+    agentTabView: s.agentTabView === "conversation" || s.agentTabView === "terminal" ? s.agentTabView : undefined,
     autoGenerateCommitMessage: s.autoGenerateCommitMessage,
     autoGeneratePRDescription: s.autoGeneratePRDescription,
     claudeLimitsEnabled: s.claudeLimitsEnabled,

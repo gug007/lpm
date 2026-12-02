@@ -1,4 +1,5 @@
 import type { AgentKind, AgentStep, ReplyIntent, SeedSession } from "../seed/types";
+import { forgetSession, recordPrompt, recordStep } from "./transcript";
 import { CLEAR, clip } from "../ansi";
 import type { AgentHost, AgentLaunch, AgentSession } from "./api";
 import { launchModel } from "./brand";
@@ -155,6 +156,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     pendingIntent = undefined;
     fresh = false;
     const startedAt = Date.now();
+    recordPrompt(sessionId, text, startedAt);
     turn = {
       id: ++turns,
       steps: [...steps],
@@ -180,6 +182,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     const i = t.revealed++;
     const step = t.steps[i];
     if (step.kind === "tool") work++;
+    recordStep(sessionId, step);
     commit.push(...t.lines.reveal(step, { closing: i >= t.closingFrom, ms: Date.now() - t.startedAt }));
   }
 
@@ -263,8 +266,11 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     const closingFrom = closingStart(seed.task.steps);
     fresh = false;
     commit.push(...look.query(seed.task.prompt, ctx()));
+    const askedAt = now - seed.ageMs;
+    recordPrompt(sessionId, seed.task.prompt, askedAt);
     seed.task.steps.forEach((step, i) => {
       if (step.kind === "tool") work++;
+      recordStep(sessionId, step, askedAt + Math.round((ms * (i + 1)) / seed.task.steps.length));
       commit.push(...lines.reveal(step, { closing: i >= closingFrom, ms }));
     });
     commit.push(...lines.end({ ms, interrupted: false, seed: id }));
@@ -278,6 +284,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
   }
 
   function clearSession() {
+    forgetSession(sessionId);
     host.write(CLEAR);
     screen.reset();
     commit = [...look.banner(ctx())];
