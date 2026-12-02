@@ -1,4 +1,5 @@
 import { projectAgentRows, tabRankIn, type SidebarAgentRow } from "./sidebarAgents";
+import { withPinnedTabs, type PinnedTabs } from "./sidebarPinnedAgents";
 import type { ProjectInfo, StatusEntry } from "./types";
 
 /** Whether a row can be archived: only a turn that has ended. Work still going
@@ -9,20 +10,24 @@ export function canArchive(row: SidebarAgentRow): boolean {
 
 /** Why Archive is out of reach for a row `canArchive` turns down. */
 export function archiveBlocked(row: SidebarAgentRow): string {
-  return row.state === "needs-you" ? "Answer it first" : "Available once the turn ends";
+  if (row.state === "needs-you") return "Answer it first";
+  if (row.quiet) return row.terminalId ? "Pinned tabs stay listed" : "Open its project to unpin it";
+  return "Available once the turn ends";
 }
 
 /** The rows the sidebar lists under a project: its agents as `projectAgentRows`
  *  gives them, plus the finished ones the user already opened (`seenEntries`),
- *  muted, in their tabs' places. A tab has one row, so a seen agent on a tab
- *  that has something newer to say gives way to it. Keys in `hidden` are being
- *  archived behind an Undo and are left out. */
+ *  muted, and its pinned tabs (`withPinnedTabs`), in their tabs' places. A tab
+ *  has one row, so a seen agent on a tab that has something newer to say gives
+ *  way to it. Keys in `hidden` are being archived behind an Undo and are left
+ *  out. */
 export function sidebarAgentRows(
   project: Pick<ProjectInfo, "statusEntries" | "seenEntries">,
   now: number,
   tabTitles: Record<string, string> = {},
   hidden: ReadonlySet<string> = new Set(),
   pastNames: Record<string, string> = {},
+  pins?: PinnedTabs,
 ): SidebarAgentRow[] {
   const shown = (e: StatusEntry) => !hidden.has(e.key);
   const live = (project.statusEntries ?? []).filter(shown);
@@ -31,16 +36,18 @@ export function sidebarAgentRows(
     (e) => shown(e) && !(e.paneID && livePanes.has(e.paneID)),
   );
   const rows = projectAgentRows({ statusEntries: live }, now, tabTitles, pastNames);
-  if (seen.length === 0) return rows;
   const seenAt = new Map(seen.map((e) => [e.key, e.seenAt ?? 0]));
   const seenRows = projectAgentRows({ statusEntries: seen }, now, tabTitles, pastNames).map((row) => ({
     ...row,
     holdsError: false,
     seenAt: Math.max(...row.keys.map((key) => seenAt.get(key) ?? 0)),
   }));
+  const all = pins ? withPinnedTabs([...rows, ...seenRows], pins) : [...rows, ...seenRows];
+  // Nothing joined the live rows, which are in tab order already.
+  if (all.length === rows.length) return all;
   const rank = tabRankIn(tabTitles);
   // Stable, so rows on tabs this window can't name keep the order they came in.
-  return [...rows, ...seenRows].sort((a, b) => rank(a.terminalId) - rank(b.terminalId));
+  return all.sort((a, b) => rank(a.terminalId) - rank(b.terminalId));
 }
 
 /** Which rows show while the seen ones are folded: every row that isn't seen,

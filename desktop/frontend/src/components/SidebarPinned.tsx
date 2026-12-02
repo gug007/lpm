@@ -1,5 +1,6 @@
 import { agentOnScreen, sidebarProjectAlert, type SidebarAgentRow } from "../sidebarAgents";
 import { useCollapsedPinnedAgents } from "../sidebarCollapsed";
+import { foldAgentRows } from "../sidebarPinnedAgents";
 import { isPeerName } from "../peer/markers";
 import type { ProjectInfo } from "../types";
 import type { ProjectWindow } from "../windowFocus";
@@ -24,6 +25,8 @@ interface SidebarPinnedProps {
   onReorder: (order: string[]) => void;
   onOpenAgent: SidebarAgentRowsProps["onOpenAgent"];
   onAgentAction: SidebarAgentRowsProps["onAgentAction"];
+  /** The setting that keeps pinned tabs listed while a project is folded. */
+  keepPinned: boolean;
 }
 
 /** The projects pinned above the list, in an order of their own that ⌘1–⌘9
@@ -43,6 +46,7 @@ export function SidebarPinned({
   onReorder,
   onOpenAgent,
   onAgentAction,
+  keepPinned,
 }: SidebarPinnedProps) {
   const collapsed = useCollapsedPinnedAgents((s) => s.collapsed);
   const toggle = useCollapsedPinnedAgents((s) => s.toggle);
@@ -57,8 +61,7 @@ export function SidebarPinned({
           {projects.map((project, i) => {
             const parent = project.parentName ? byName.get(project.parentName) : undefined;
             const agents = agentsByProject.get(project.name) ?? [];
-            const canExpand = agents.length > 0;
-            const expanded = canExpand && !collapsed.has(project.name);
+            const { canExpand, listed, showsAll } = foldAgentRows(agents, collapsed.has(project.name), keepPinned);
             const isSelected = selected === project.name;
             return (
               <SortableItem key={project.name} id={project.name}>
@@ -69,18 +72,20 @@ export function SidebarPinned({
                   alert={sidebarProjectAlert(agents)}
                   opensIn={windowOf(project.name)}
                   canExpand={canExpand}
-                  expanded={expanded}
-                  selected={isSelected && !(expanded && agentOnScreen(agents, focusedTerminals[project.name]))}
+                  // Its chevron only shows while there's something to fold, and
+                  // then every row is listed exactly when it's open.
+                  expanded={showsAll}
+                  selected={isSelected && !agentOnScreen(listed, focusedTerminals[project.name])}
                   menuOpen={menuFor === project.name}
                   onSelect={() => onSelect(project.name)}
                   onToggleAgents={() => toggle(project.name)}
                   onOpenMenu={(x, y) => onOpenMenu(project.name, x, y)}
                 />
-                {expanded && (
+                {listed.length > 0 && (
                   <SidebarAgentRows
                     projectName={project.name}
                     label={isPeerName(project.name) ? projectDisplayName(project, parent) : undefined}
-                    agents={agents}
+                    agents={listed}
                     activeTerminalId={isSelected ? focusedTerminals[project.name] ?? null : null}
                     onOpenAgent={onOpenAgent}
                     onAgentAction={onAgentAction}

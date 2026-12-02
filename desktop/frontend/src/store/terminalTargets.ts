@@ -22,6 +22,9 @@ export interface TerminalTargetInfo {
   historyKey: string;
   // The agent CLI it runs ("claude", "codex"…); empty or absent for a shell.
   agent?: string;
+  pinned?: boolean;
+  // Its agent was quit and the tab is a plain shell now.
+  ended?: boolean;
 }
 
 interface TerminalTargetsState {
@@ -57,7 +60,9 @@ function sameTargets(a: TerminalTargetInfo[], b: TerminalTargetInfo[]): boolean 
         t.label === b[i].label &&
         t.emoji === b[i].emoji &&
         t.historyKey === b[i].historyKey &&
-        t.agent === b[i].agent,
+        t.agent === b[i].agent &&
+        t.pinned === b[i].pinned &&
+        t.ended === b[i].ended,
     )
   );
 }

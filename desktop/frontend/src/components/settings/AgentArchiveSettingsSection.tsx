@@ -1,5 +1,11 @@
 import { rowProps } from "../../settings-registry";
-import { DEFAULT_KEEP_FINISHED_AGENTS, DEFAULT_SEEN_SHOWN, SEEN_SHOWN_MAX, SEEN_SHOWN_MIN } from "../../store/settings";
+import {
+  DEFAULT_KEEP_FINISHED_AGENTS,
+  DEFAULT_SEEN_SHOWN,
+  DEFAULT_SHOW_PINNED_AGENT_TABS,
+  SEEN_SHOWN_MAX,
+  SEEN_SHOWN_MIN,
+} from "../../store/settings";
 import { SettingsRow } from "../SettingsRow";
 import { SettingsSection } from "../SettingsSection";
 import { Toggle } from "../ui/Toggle";
@@ -7,15 +13,21 @@ import { ArchiveAfterControl } from "./ArchiveAfterControl";
 import { StepperControl } from "./StepperControl";
 import { useRowReach, useSettingsTarget } from "./settingsTarget";
 
+const ROW_IDS = [
+  "general.keepFinishedAgents",
+  "general.autoArchiveAgents",
+  "general.seenAgentsShown",
+  "general.showPinnedAgentTabs",
+] as const;
+
 export function AgentArchiveSettingsSection() {
   const { settings, update } = useSettingsTarget();
   const shows = useRowReach();
   const keep = settings.keepFinishedAgents ?? DEFAULT_KEEP_FINISHED_AGENTS;
   const shown = settings.seenAgentsShown ?? DEFAULT_SEEN_SHOWN;
+  const keepPinned = settings.showPinnedAgentTabs ?? DEFAULT_SHOW_PINNED_AGENT_TABS;
 
-  if (!shows("general.keepFinishedAgents") && !shows("general.autoArchiveAgents") && !shows("general.seenAgentsShown")) {
-    return null;
-  }
+  if (!ROW_IDS.some(shows)) return null;
 
   return (
     <SettingsSection title="In the sidebar">
@@ -59,6 +71,27 @@ export function AgentArchiveSettingsSection() {
             canIncrease={shown < SEEN_SHOWN_MAX}
             onDecrease={() => void update({ seenAgentsShown: shown - 1 })}
             onIncrease={() => void update({ seenAgentsShown: shown + 1 })}
+          />
+        </SettingsRow>
+      )}
+      {shows("general.showPinnedAgentTabs") && (
+        <SettingsRow
+          {...rowProps("general.showPinnedAgentTabs")}
+          details={
+            <>
+              <p>
+                On: a pinned tab running an agent always has a row under its project, with a pin
+                where the time would be once it has nothing to report. Folding the project hides
+                only its other tasks.
+              </p>
+              <p>Off: a pinned tab shows only while its agent has something to report, as before.</p>
+            </>
+          }
+        >
+          <Toggle
+            aria-label="Keep pinned tabs in the sidebar"
+            enabled={keepPinned}
+            onChange={(v) => void update({ showPinnedAgentTabs: v })}
           />
         </SettingsRow>
       )}

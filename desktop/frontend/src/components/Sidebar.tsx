@@ -16,7 +16,9 @@ import { SortableContext, verticalListSortingStrategy, type SortingStrategy } fr
 import { ProjectStatusLight } from "./ProjectStatusLight";
 import { projectNoteLine } from "./projectNoteLine";
 import { RowMenuButton } from "./RowMenuButton";
-import { getSettings, saveSettings, useSettingsStore } from "../store/settings";
+import { DEFAULT_SHOW_PINNED_AGENT_TABS, getSettings, saveSettings, useSettingsStore } from "../store/settings";
+import { useTerminalTargets } from "../store/terminalTargets";
+import { foldAgentRows, pinnedAgentTabsOf } from "../sidebarPinnedAgents";
 import { type RemoteTerminalOp, useAppStore } from "../store/app";
 import { useTabShares } from "../store/tabShares";
 import { pickClaudeAccount } from "../store/claudeAccountPick";
@@ -340,6 +342,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   // back to naming their agent.
   const terminalTitles = useTerminalTitles((s) => s.byProject);
   const savedTitles = useSavedTabTitles((s) => s.byProject);
+  const terminalTargets = useTerminalTargets((s) => s.byProject);
+  const keepPinned = useSettingsStore((s) => s.showPinnedAgentTabs ?? DEFAULT_SHOW_PINNED_AGENT_TABS);
   const focusedTerminals = useTerminalTitles((s) => s.focusedByProject);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -518,10 +522,11 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           terminalTitles[p.name] ?? savedTitles[p.name],
           hiddenKeys(archiving, p.name),
           terminalTitles[p.name] ? undefined : pastTabNamesFor(p.name, p.statusEntries, p.seenEntries),
+          { ...pinnedAgentTabsOf(p.name, terminalTargets[p.name]), keep: keepPinned },
         ),
       ]),
     );
-  }, [projects, terminalTitles, savedTitles, archiving]);
+  }, [projects, terminalTitles, savedTitles, archiving, terminalTargets, keepPinned]);
   useArchiveAgentShortcut(agentsByProject, selected);
   const rowLayout = useSidebarRowLayout();
   const rowDataOf = useRowDataOf(rowLayout);
@@ -1136,9 +1141,13 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     const merged = !selecting && Boolean(project.parentName) && mergedEntries[project.root] !== undefined;
     // Bulk select is a list of names to tick off — the agents belong to the
     // working list, not to that one.
-    const canExpand = !selecting && agents.length > 0;
-    const isExpanded = canExpand && !collapsedAgents.has(project.name);
-    const nameClass = rowNameClass(status, isExpanded);
+    const {
+      canExpand,
+      expanded: isExpanded,
+      listed: listedAgents,
+      showsAll,
+    } = foldAgentRows(selecting ? [] : agents, collapsedAgents.has(project.name), keepPinned);
+    const nameClass = rowNameClass(status, showsAll);
     const mark = peerRow?.mark;
     const trailing = rowTrailing(canExpand, Boolean(mark));
     const trailingPad = isContextTarget ? trailing.menu : trailing.rest;
@@ -1162,7 +1171,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     // duplicate, which has no row of its own on screen.
     const deckHoldsSelected =
       deckCollapsed && selected !== null && deckChildren.some((c) => c.name === selected);
-    const agentHoldsSelected = isSelected && isExpanded && agentOnScreen(agents, focusedTerminals[project.name]);
+    const agentHoldsSelected = isSelected && agentOnScreen(listedAgents, focusedTerminals[project.name]);
     const controlTop = twoLine ? "top-[14px]" : "top-1/2";
     const edgeAgents = unpinnedEdgeAgents([
       ...(isExpanded ? [] : [project]),
@@ -1359,11 +1368,11 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             />
           )}
         </div>
-        {isExpanded && (
+        {listedAgents.length > 0 && (
           <SidebarAgentRows
             projectName={project.name}
             label={peerRow ? displayName : undefined}
-            agents={agents}
+            agents={listedAgents}
             indented={indented}
             // Only the project being looked at has a tab on screen; the rest
             // keep publishing whichever tab they were left on.
@@ -1801,6 +1810,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           projects={pinned}
           byName={allByName}
           agentsByProject={agentsByProject}
+          keepPinned={keepPinned}
           focusedTerminals={focusedTerminals}
           selected={selected}
           menuFor={contextMenu?.name ?? null}

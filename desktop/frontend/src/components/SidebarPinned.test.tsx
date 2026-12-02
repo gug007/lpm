@@ -75,6 +75,7 @@ function renderPinned(onOpenAgent = vi.fn()) {
         onReorder={vi.fn()}
         onOpenAgent={onOpenAgent}
         onAgentAction={vi.fn()}
+        keepPinned
       />,
     );
   });

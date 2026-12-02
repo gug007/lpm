@@ -1,5 +1,9 @@
 // Which release was the newest on a day, and who was on it.
+import { apart } from "./dates.mjs";
+
 const SHOWN = 4;
+// A version that has been out this many days is a week or more behind.
+export const BEHIND = 7;
 const isRelease = (version) => /^\d+\.\d+\.\d+$/.test(version);
 
 // Newest last; a prerelease comes before its release.
@@ -27,16 +31,34 @@ export function newestOn(releases, day) {
   return releases.filter((release) => release.day <= day).at(-1)?.version;
 }
 
-// The versions of one day, newest first, the rest added up.
-export function versionRows(rows, releases, newest) {
-  const before = newest && releases.filter((r) => compareVersions(r.version, newest) < 0).at(-1)?.version;
+export function releaseBefore(releases, newest) {
+  return newest && releases.filter((r) => compareVersions(r.version, newest) < 0).at(-1)?.version;
+}
+
+// How long a version had been out on `day`, read from its release.
+export function daysOut(releases, version, day) {
+  const release = releases.find((r) => r.version === version);
+  return release ? apart(release.day, day) : null;
+}
+
+function age(days, day, today, older) {
+  if (days == null) return { age: "", old: false };
+  const said = days <= 0 && !older ? (day === today ? "out today" : "out that day") : `${days}${older ? "+" : ""} ${days === 1 && !older ? "day" : "days"} old`;
+  return { age: said, old: days >= BEHIND };
+}
+
+// The versions of one day, newest first, each with how long it had been out,
+// and the rest added up under the newest of them.
+export function versionRows(rows, releases, newest, day, today) {
+  const before = releaseBefore(releases, newest);
   const kind = (version) => (newest && compareVersions(version, newest) >= 0 ? "newest" : version === before ? "prev" : "older");
   const list = rows.map(({ version, n }) => ({ name: `v${version}`, n, kind: kind(version), version }));
   if (newest && list.length && !list.some((row) => row.version === newest)) list.push({ name: `v${newest}`, n: 0, kind: "newest", version: newest });
   list.sort((a, b) => compareVersions(b.version, a.version));
-  const out = list.slice(0, SHOWN).map(({ version, ...row }) => ({ ...row, newest: version === newest }));
+  const row = ({ version, ...rest }, older) => ({ ...rest, newest: version === newest, ...age(daysOut(releases, version, day), day, today, older) });
+  const out = list.slice(0, SHOWN).map((r) => row(r, false));
   const rest = list.slice(SHOWN);
-  if (rest.length === 1) out.push({ name: rest[0].name, n: rest[0].n, kind: rest[0].kind, newest: false });
-  else if (rest.length) out.push({ name: `${rest.length} older versions`, n: rest.reduce((sum, row) => sum + row.n, 0), kind: "older", newest: false });
+  if (rest.length === 1) out.push(row(rest[0], false));
+  else if (rest.length) out.push({ ...row(rest[0], true), name: `${rest[0].name} or older`, n: rest.reduce((sum, r) => sum + r.n, 0), kind: "older" });
   return out;
 }

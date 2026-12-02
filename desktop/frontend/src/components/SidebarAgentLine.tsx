@@ -1,10 +1,10 @@
-import { Archive, Settings2 } from "lucide-react";
+import { Archive, Pin, PinOff, Settings2 } from "lucide-react";
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { ARCHIVE_AGENT_CHORD } from "../agentArchive";
 import { PAUSED_TONE, pauseTooltip } from "../agentPause";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../agentStatus";
 import { chordLabel } from "../keys";
-import type { SidebarAgentRow } from "../sidebarAgents";
+import { PINNED_QUIET, type SidebarAgentRow } from "../sidebarAgents";
 import { archiveBlocked } from "../sidebarSeenAgents";
 import { AgentShellChip } from "./AgentShellChip";
 import { AgentStateIcon, MARK_SLOT } from "./AgentStateIcon";
@@ -54,6 +54,8 @@ interface SidebarAgentLineProps {
   onArchive?: (viaKeyboard: boolean) => void;
   /** Opens the sidebar's agent settings beside this row. */
   onSettings?: (at: { anchor: HTMLElement; trigger: HTMLElement }) => void;
+  /** Present on a quiet pinned tab, whose row has nothing to archive. */
+  onUnpin?: (at: { x: number; y: number }) => void;
   settingsOpen?: boolean;
 }
 
@@ -70,18 +72,22 @@ export function SidebarAgentLine({
   onMenu,
   onArchive,
   onSettings,
+  onUnpin,
   settingsOpen = false,
 }: SidebarAgentLineProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const seen = agent.seenAt !== undefined;
   // With a settings button beside it, Archive shows on every row and says why
   // it waits, so each button keeps one place from row to row.
-  const showsArchive = onArchive !== undefined || onSettings !== undefined;
+  const showsArchive = onArchive !== undefined || onSettings !== undefined || onUnpin !== undefined;
+  // A pinned tab with nothing to say stays listed, and its pin, where a mark
+  // and a clock would be, is what says why.
+  const quiet = agent.quiet && PINNED_QUIET[agent.quiet];
   const givesWay = showsArchive ? GIVES_WAY : undefined;
   const state = `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
   const title = agent.pause
     ? pauseTooltip(agent.pause, agent.since, `${agent.provider} in ${where}`, agent.provider)
-    : `${state} — ${agent.provider} in ${where}`;
+    : `${quiet ? quiet.title : state} — ${agent.provider} in ${where}`;
   const onKeyDown = (e: KeyboardEvent) => {
     if (!onArchive || (e.key !== "Delete" && e.key !== "Backspace")) return;
     e.preventDefault();
@@ -135,6 +141,16 @@ export function SidebarAgentLine({
         )}
         {agent.pause ? (
           <AgentShellChip pause={agent.pause} className={givesWay} />
+        ) : quiet ? (
+          // As wide as a mark with no clock, so the buttons still clear the name.
+          <span
+            className={`flex min-w-7 shrink-0 items-center justify-end gap-1.5 text-[var(--text-muted)] ${givesWay ?? ""}`}
+          >
+            {quiet.tag && <span className="text-[10.5px]">{quiet.tag}</span>}
+            <span data-pinned-mark="" aria-hidden="true" className="flex items-center">
+              <Pin size={11} />
+            </span>
+          </span>
         ) : (
           <>
             <span className={`flex shrink-0 ${givesWay ?? ""}`}>
@@ -172,15 +188,18 @@ export function SidebarAgentLine({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onArchive?.(false);
+              if (onUnpin) onUnpin({ x: e.clientX, y: e.clientY });
+              else onArchive?.(false);
             }}
             onPointerDown={stopPointer}
             className={END_BUTTON_CLASS}
-            aria-disabled={onArchive ? undefined : true}
-            aria-label={`Archive ${agent.title}`}
-            title={onArchive ? `Archive (${chordLabel(ARCHIVE_AGENT_CHORD)})` : archiveBlocked(agent)}
+            aria-disabled={onUnpin || onArchive ? undefined : true}
+            aria-label={`${onUnpin ? "Unpin" : "Archive"} ${agent.title}`}
+            title={
+              onUnpin ? "Unpin tab" : onArchive ? `Archive (${chordLabel(ARCHIVE_AGENT_CHORD)})` : archiveBlocked(agent)
+            }
           >
-            <Archive size={12} />
+            {onUnpin ? <PinOff size={12} /> : <Archive size={12} />}
           </button>
         </div>
       )}

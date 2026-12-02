@@ -107,6 +107,11 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
     next?.focus();
   };
   const pause = menu?.agent.pause;
+  // A quiet pinned tab has nothing to archive: its row offers Unpin instead.
+  const unpin = (agent: SidebarAgentRow) =>
+    onAgentAction && agent.terminalId && agent.quiet
+      ? (at: { x: number; y: number }) => onAgentAction(projectName, agent, "pin", at)
+      : undefined;
 
   return (
     <div
@@ -133,6 +138,7 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
             onOpen={() => open(agent)}
             onMenu={(at) => setMenu({ agent, ...at })}
             onArchive={canArchive(agent) ? (viaKeyboard) => archive(agent, viaKeyboard) : undefined}
+            onUnpin={unpin(agent)}
             onSettings={({ anchor, trigger }) =>
               setSettings((open) => (open?.key === agent.key ? null : { key: agent.key, anchor, trigger }))
             }

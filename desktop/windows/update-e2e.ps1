@@ -249,9 +249,9 @@ try {
         }
     }
 
-    $null = Invoke-SmokeCheck -Results $Results -Name 'the downloaded installer is in the temp folder' -Optional -SkipReason (Get-Skip 'Updated') -Test {
+    $null = Invoke-SmokeCheck -Results $Results -Name 'the new release deleted the downloaded installer' -Optional -SkipReason (Get-Skip 'Updated') -Test {
         $found = @(Get-ChildItem -LiteralPath ([System.IO.Path]::GetTempPath()) -Filter 'lpm-update-*-setup.exe' -ErrorAction SilentlyContinue)
-        @{ Pass = ($found.Count -ge 1); Detail = ($found.Name -join ', ') }
+        @{ Pass = ($found.Count -eq 0); Detail = "left: $($found.Name -join ', ')" }
     }
 } catch {
     Add-SmokeResult -Results $Results -Name 'update e2e harness' -Status FAIL -Detail "$($_.Exception.Message) $($_.ScriptStackTrace)"

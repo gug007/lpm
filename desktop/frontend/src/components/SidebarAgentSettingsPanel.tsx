@@ -5,7 +5,13 @@ import { archiveAfterOf } from "../archiveAfter";
 import { useNow } from "../hooks/useNow";
 import { rowProps, type SettingsRowId } from "../settings-registry";
 import type { SidebarAgentRow } from "../sidebarAgents";
-import { DEFAULT_KEEP_FINISHED_AGENTS, DEFAULT_SEEN_SHOWN, SEEN_SHOWN_MAX, SEEN_SHOWN_MIN } from "../store/settings";
+import {
+  DEFAULT_KEEP_FINISHED_AGENTS,
+  DEFAULT_SEEN_SHOWN,
+  DEFAULT_SHOW_PINNED_AGENT_TABS,
+  SEEN_SHOWN_MAX,
+  SEEN_SHOWN_MIN,
+} from "../store/settings";
 import { ArchiveAfterControl } from "./settings/ArchiveAfterControl";
 import type { SettingsTarget } from "./settings/settingsTarget";
 import { StepperControl } from "./settings/StepperControl";
@@ -69,6 +75,7 @@ export function SidebarAgentSettingsPanel({
   const keep = target?.settings.keepFinishedAgents ?? DEFAULT_KEEP_FINISHED_AGENTS;
   const shown = target?.settings.seenAgentsShown ?? DEFAULT_SEEN_SHOWN;
   const after = target?.settings.autoArchiveAgentsAfter;
+  const keepPinned = target?.settings.showPinnedAgentTabs ?? DEFAULT_SHOW_PINNED_AGENT_TABS;
 
   return (
     <ContextMenuShell anchor={anchor} trigger={trigger} side="right" minWidth={WIDTH} onClose={onClose}>
@@ -117,6 +124,14 @@ export function SidebarAgentSettingsPanel({
                 />,
                 true,
               )}
+            {settingRow(
+              "general.showPinnedAgentTabs",
+              <Toggle
+                aria-label="Keep pinned tabs in the sidebar"
+                enabled={keepPinned}
+                onChange={(v) => void target.update({ showPinnedAgentTabs: v })}
+              />,
+            )}
           </div>
         ) : (
           <div className="px-3 pb-3 text-[11.5px] leading-snug text-[var(--text-muted)]">

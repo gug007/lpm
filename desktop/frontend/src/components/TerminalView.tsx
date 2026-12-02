@@ -559,15 +559,17 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   useEffect(() => {
     useTerminalTargets.getState().setProjectTargets(
       projectName,
-      allTerminals.map((t) => ({
+      allTerminals.map((t, i) => ({
         id: t.id,
         label: t.label,
         emoji: t.emoji,
         historyKey: t.historyKey,
         agent: t.cli,
+        pinned: t.pinned,
+        ended: terminalTabs[i]?.agentEnded === true,
       })),
     );
-  }, [projectName, allTerminals]);
+  }, [projectName, allTerminals, terminalTabs]);
 
   // Withdrawing the list is its own effect, so a change to what the submit below
   // closes over can never take the project out of every picker as a side effect.

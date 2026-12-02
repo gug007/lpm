@@ -356,12 +356,6 @@ mod sys {
         })
     }
 
-    /// The foreground job of the pty whose shell is `shell` (see
-    /// `super::foreground`), from a fresh snapshot.
-    pub fn foreground_pid(shell: u32) -> u32 {
-        super::foreground(&snapshot(), shell, created)
-    }
-
     /// `super::subtree` over a fresh snapshot.
     pub fn trees(roots: &[u32]) -> Vec<u32> {
         super::subtree(&snapshot(), roots, created)

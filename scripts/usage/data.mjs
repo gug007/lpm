@@ -1,10 +1,12 @@
 // What the Usage button shows, read from the ping Worker's database (ping/).
 //   node scripts/usage/data.mjs            the page's data, as JSON
 //   node scripts/usage/data.mjs --label    desktop computers seen today
+//   node scripts/usage/data.mjs --svg      the same with today's new installs, as the button's <svg>
 // Add --local to read the database `npm run dev` in ping/ writes to.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { buttonSvg } from "./button.mjs";
 import { firstWeek, firstWeekQueries } from "./firstweek.mjs";
 import { build } from "./model.mjs";
 import { queries, todayQuery } from "./queries.mjs";
@@ -13,7 +15,8 @@ const root = join(import.meta.dirname, "..", "..");
 const ping = join(root, "ping");
 const wrangler = join(ping, "node_modules", "wrangler", "bin", "wrangler.js");
 const where = process.argv.includes("--local") ? "--local" : "--remote";
-const today = new Date().toISOString().slice(0, 10);
+const now = Date.now();
+const today = new Date(now).toISOString().slice(0, 10);
 
 function fail(message) {
   console.error(message);
@@ -56,6 +59,12 @@ if (process.argv.includes("--label")) {
   process.exit(0);
 }
 
+if (process.argv.includes("--svg")) {
+  const [[row]] = query([todayQuery(today)]);
+  console.log(buttonSvg(row));
+  process.exit(0);
+}
+
 const named = (sql, results) => results && Object.fromEntries(Object.keys(sql).map((name, i) => [name, results[i]]));
 const sql = queries(today);
 const weekSql = firstWeekQueries(today);
@@ -63,4 +72,4 @@ const weekSql = firstWeekQueries(today);
 const all = query([...Object.values(sql), ...Object.values(weekSql)], true);
 const read = named(sql, all ?? query(Object.values(sql)));
 const week = named(weekSql, all?.slice(Object.keys(sql).length));
-console.log(JSON.stringify({ ...build({ today, releases: releases(), ...read }), firstWeek: firstWeek(week, today) }));
+console.log(JSON.stringify({ ...build({ today, now, releases: releases(), ...read }), firstWeek: firstWeek(week, today) }));

@@ -17,6 +17,13 @@ describe("agentSettingsLine", () => {
     expect(agentSettingsLine({ state: "idle" }, hour, NOW)).toBe("Idle");
   });
 
+  it("says a quiet pinned tab stays", () => {
+    expect(agentSettingsLine({ state: "idle", quiet: "idle" }, hour, NOW)).toBe("Idle · Pinned, stays in the sidebar");
+    expect(agentSettingsLine({ state: "idle", quiet: "ended" }, hour, NOW)).toBe(
+      "Agent exited · Pinned, stays in the sidebar",
+    );
+  });
+
   it("says what opening a new finish will do", () => {
     expect(agentSettingsLine({ state: "done" }, hour, NOW)).toBe(
       "Done · Not opened yet · Once opened, it's archived 1 hour later",

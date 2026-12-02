@@ -1,7 +1,7 @@
 // The numbers at the top of the Usage page, each compared only with time that
 // was counted too, and only through yesterday: today is still running.
-import { add, apart, dayName, monday, weekday } from "./dates.mjs";
-import { compareVersions } from "./versions.mjs";
+import { add, apart, dayName, monday, weekday, when } from "./dates.mjs";
+import { BEHIND, compareVersions, daysOut, newestOn, releaseBefore } from "./versions.mjs";
 
 const EARLY_DAYS = 14;
 const fmt = (n) => n.toLocaleString("en-US");
@@ -28,6 +28,36 @@ function newestNote(newest, releases, today) {
   const days = apart(release.day, today);
   if (!release.tagged) return `v${newest}`;
   return `v${newest}, out ${days === 0 ? "today" : count(days, "day")}`;
+}
+
+// Yesterday is the yardstick for today, which runs until midnight UTC.
+function yesterdayNote(days, since) {
+  const full = days.filter((p) => !p.current);
+  const day = full.at(-1);
+  if (!day) return null;
+  const best = full.length > 2 && full.every((p) => p.total <= day.total);
+  const all = days[0].start <= since;
+  return { n: day.total, note: best ? (all ? "the best yet" : `the best in ${full.length} days`) : "" };
+}
+
+// While this month is younger than this week its count is the smaller one, so
+// the month before stands in for it.
+function previousMonth(months, today) {
+  const [before, now] = [months.at(-2), months.at(-1)];
+  if (!before || now.start < monday(today)) return null;
+  return { name: when(before.start, { month: "long" }), n: before.total, note: before.short ? before.note : "", now: `${when(now.start, { month: "long" })} so far: ${fmt(now.total)}` };
+}
+
+// Of today's computers, how many run the newest release or the one before it,
+// and how many run a release that has been out a week or more.
+function current({ today, releases, versionsOn }) {
+  const rows = versionsOn.get(today) ?? [];
+  const before = releaseBefore(releases, newestOn(releases, today));
+  const all = rows.reduce((n, row) => n + row.n, 0);
+  if (!all || !before) return null;
+  const up = rows.reduce((n, row) => (compareVersions(row.version, before) >= 0 ? n + row.n : n), 0);
+  const behind = rows.reduce((n, row) => ((daysOut(releases, row.version, today) ?? 0) >= BEHIND ? n + row.n : n), 0);
+  return { share: up / all, before, behind };
 }
 
 // Right after counting began, some of a day's computers have had lpm for a
@@ -60,7 +90,10 @@ export function figures({ days, weeks, months }, context) {
   const installsBefore = since <= add(today, -13) ? against("installs", installsFrom, past, add(today, -13)) : null;
 
   return {
-    today: { n: now.total, installs: now.installs, note: todayNote(now, yesterday) },
+    today: {
+      n: now.total, installs: now.installs, note: todayNote(now, yesterday),
+      yesterday: yesterdayNote(days, since), gone: Math.min(1, Math.max(0, (context.now - Date.parse(today)) / 86400000)),
+    },
     week: {
       n: weeks.at(-1).total, change: weekBefore,
       note: weekBefore ? "vs same days last week" : weekday(today) === 0 ? "week began today" : since > week ? `since ${dayName(since)}` : "since Monday",
@@ -68,12 +101,14 @@ export function figures({ days, weeks, months }, context) {
     month: {
       n: months.at(-1).total, change: monthBefore,
       note: monthBefore ? "vs same days last month" : month === today ? "month began today" : `since ${dayName(since > month ? since : month)}`,
+      last: previousMonth(months, today),
     },
     installs: {
       n: sum(installsFrom, today, "installs"), change: installsBefore,
       note: installsBefore ? "vs the 7 days before" : now.installs ? `${fmt(now.installs)} of them today` : "none today",
     },
     newest: { share: now.share, note: newestNote(now.newest, releases, today) },
+    current: current(context),
     early: earlyNote(days, context),
   };
 }

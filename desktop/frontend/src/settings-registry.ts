@@ -655,6 +655,15 @@ export const ROWS = {
     parent: "general.keepFinishedAgents",
     keywords: ["archive", "sidebar", "agent", "seen", "fold", "limit"],
   },
+  "general.showPinnedAgentTabs": {
+    kind: "row",
+    tab: "agents",
+    id: "general.showPinnedAgentTabs",
+    reach: "any",
+    label: "Keep pinned tabs in the sidebar",
+    description: "A pinned agent tab stays listed even with nothing running",
+    keywords: ["pin", "pinned", "tab", "sidebar", "agent", "always", "show", "list", "fold"],
+  },
   "ai.statusLine": {
     kind: "row",
     tab: "agents",

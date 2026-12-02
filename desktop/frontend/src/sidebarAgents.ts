@@ -1,5 +1,5 @@
 import type { AgentPause } from "./agentPause";
-import { agentStateOf, providerMeta, statusProvider, type AgentState } from "./agentStatus";
+import { AGENT_STATE_LABEL, agentStateOf, providerMeta, statusProvider, type AgentState } from "./agentStatus";
 import { agentStatusOf } from "./hooks/usePaneStatus";
 import { byUrgency, foldByPane, paneHoldsError } from "./statusByPane";
 import type { ProjectInfo, StatusEntry } from "./types";
@@ -38,7 +38,24 @@ export interface SidebarAgentRow {
   seenAt?: number;
   /** Set while the row's working turn sits paused (agentPause.ts). */
   pause?: AgentPause;
+  /** Whether the row's tab is pinned. Absent where that isn't known: a project
+   *  not open in this window. */
+  pinned?: boolean;
+  /** Set on a pinned tab the sidebar keeps with nothing to report: its agent
+   *  waits for a prompt, was quit, or hasn't started because its project isn't
+   *  open yet. */
+  quiet?: PinnedQuiet;
 }
+
+export type PinnedQuiet = "idle" | "ended" | "closed";
+
+/** How a quiet pinned row reads: its state, its tooltip, and the word beside
+ *  its pin. */
+export const PINNED_QUIET: Record<PinnedQuiet, { state: string; title: string; tag?: string }> = {
+  idle: { state: AGENT_STATE_LABEL.idle, title: "Pinned, nothing running" },
+  ended: { state: "Agent exited", title: "Pinned, its agent was quit", tag: "exited" },
+  closed: { state: "Not started", title: "Pinned, starts when its project opens", tag: "not started" },
+};
 
 /** Whether one of these rows is the tab on screen. That row then carries the
  *  selection, and the project's row above it doesn't. */

@@ -55,6 +55,7 @@ const SHARED: &[(&str, Kind)] = &[
     ("keepFinishedAgents", Kind::Flag),
     ("autoArchiveAgentsAfter", Kind::ArchiveAfter),
     ("seenAgentsShown", Kind::Number { min: 1.0, max: 10.0 }),
+    ("showPinnedAgentTabs", Kind::Flag),
     ("autoPull", Kind::OneOf(&["off", "chosen", "all"])),
     (
         "gitPull",

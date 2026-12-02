@@ -10,11 +10,11 @@
     --soft: color-mix(in srgb, var(--text) 72%, var(--muted)); --edge: color-mix(in srgb, var(--text) 13%, transparent);
     --line: color-mix(in srgb, var(--text) 8%, transparent); --chip: color-mix(in srgb, var(--text) 8%, transparent); --link: #1d4ed8; --raise: #fff; --card: color-mix(in srgb, var(--surface) 55%, var(--bg));
     --macos: #2a78d6; --macos-alt: #86b6ef; --windows: #eb6834; --windows-alt: #f0a17f; --linux: #1a9e6f; --linux-alt: #83cdb0;
-    --new: #d0447a; --newest: #6250d6; --had: #8a8a8a; --older: #c4c4c4; --up: #15803d; --down: #c53030; --shade: rgb(0 0 0 / 0.14);
+    --new: #d0447a; --newest: #6250d6; --had: #8a8a8a; --older: #c4c4c4; --up: #15803d; --down: #c53030; --warn: #a15c07; --shade: rgb(0 0 0 / 0.14);
   }
   :root[data-theme="dark"] {
     --link: var(--lpm-accent, #60a5fa); --raise: #3d3d3d; --macos: #3987e5; --macos-alt: #1c5cab; --windows: #d95926; --windows-alt: #8f3a18; --linux: #199e70; --linux-alt: #0f6146;
-    --new: #d55181; --newest: #9085e9; --had: #858585; --older: #565656; --up: var(--lpm-green, #4ade80); --down: var(--lpm-red, #f87171); --shade: rgb(0 0 0 / 0.4);
+    --new: #d55181; --newest: #9085e9; --had: #858585; --older: #565656; --up: var(--lpm-green, #4ade80); --down: var(--lpm-red, #f87171); --warn: #f5b041; --shade: rgb(0 0 0 / 0.4);
   }
   * { box-sizing: border-box; }
   html { background: var(--bg); }
@@ -31,7 +31,11 @@
   .link:hover { text-decoration: underline; text-underline-offset: 2px; }
 
   .hero { display: grid; grid-template-columns: minmax(290px, 1.45fr) 4fr; gap: 20px 28px; align-items: center; }
-  .lead { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .head { min-width: 0; } .lead { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .pace { position: relative; height: 8px; margin-top: 14px; border-radius: 4px; background: var(--chip); }
+  .pace i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--macos); } .pace em { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+  .paced { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; margin-top: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; } .paced b { color: var(--text); font-weight: 650; }
+  .note .line { display: block; }
   .big { font-size: 62px; font-weight: 650; letter-spacing: -0.04em; line-height: 0.95; }
   .about { display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; color: var(--muted); }
   .about b { font-size: 15px; font-weight: 650; color: var(--text); line-height: 1.35; }
@@ -41,7 +45,7 @@
   .stat .value { font-size: 27px; font-weight: 650; letter-spacing: -0.025em; line-height: 1.25; }
   .stat .note { font-size: 12px; color: var(--muted); text-wrap: balance; }
   .change { font-weight: 650; margin-right: 5px; }
-  .up { color: var(--up); } .down { color: var(--down); }
+  .up { color: var(--up); } .down { color: var(--down); } .warn { color: var(--warn); }
   .early { display: flex; gap: 10px; padding: 9px 13px; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); font-size: 12.5px; color: var(--soft); }
   .early::before { content: "i"; flex: none; width: 15px; height: 15px; margin-top: 2px; border: 1.5px solid currentColor; border-radius: 50%; font: 700 10px/12.5px ui-serif, Georgia, serif; text-align: center; opacity: 0.75; }
 
@@ -58,14 +62,12 @@
   .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; font-size: 12px; color: var(--muted); }
   .key { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; } .key > i { align-self: center; }
   .key b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
-  .key.end { margin-left: auto; }
-  .sw { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+  .sw { flex: none; width: 10px; height: 10px; border-radius: 3px; } .sw.dash { border: 1.5px dashed var(--muted); }
 
-  .chart { position: relative; flex: 1; display: flex; flex-direction: column; padding: 26px 4px 0 34px; }
+  .chart { position: relative; flex: 1; display: flex; flex-direction: column; padding: 26px 4px 0; }
   .plot, .ticks, .strip, .minis { position: relative; z-index: 1; pointer-events: none; }
   .plot { flex: 1 0 auto; min-height: 210px; }
   .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); } .grid:first-child { border-color: var(--edge); }
-  .grid span { position: absolute; right: 100%; top: -8px; margin-right: 8px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .cols { display: flex; } .plot .cols { position: absolute; inset: 0; }
   .cols > * { position: relative; flex: 1 1 0; min-width: 0; display: flex; justify-content: center; align-items: flex-end; }
   .stack { position: relative; width: calc(100% - max(2px, 22%)); max-width: 34px; display: flex; flex-direction: column-reverse; gap: 2px; }
@@ -78,16 +80,19 @@
   .tick { position: absolute; top: 7px; white-space: nowrap; text-align: center; line-height: 16px; }
   .many .ticks > :last-child .tick { right: 0; }
   .tick small { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; }
-  .dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--newest); } .ticks > * > .dot { position: absolute; top: 28px; } .many .ticks > * > .dot { top: 3px; width: 3px; height: 3px; }
+  .ghost { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: calc(100% - max(2px, 22%)); max-width: 34px; border: 1.5px dashed color-mix(in srgb, var(--text) 38%, transparent); border-bottom: 0; border-radius: 5px 5px 0 0; }
+  .ghost span { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding-bottom: 2px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .plot .live .stack i { background-image: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.3) 0 3px, transparent 3px 7px); } .plot .first .stack { opacity: 0.4; }
   .on .tick, .on .cap { color: var(--text); } .on .tick { font-weight: 600; } .on .tick small { font-weight: 400; color: var(--muted); }
   .future { opacity: 0.7; }
-  .strip { margin: 0 -4px 0 -34px; border-top: 1px solid var(--line); padding: 9px 0 0; display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+  .strip { margin: 0 -4px; border-top: 1px solid var(--line); padding: 9px 0 0; display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
   .strip span { color: var(--muted); }
   .minis { height: 58px; padding-top: 22px; margin-bottom: 11px; } .chart > .minis:last-of-type { margin-bottom: 0; }
   .many .minis { height: 46px; padding-top: 8px; }
   .minis .stack { height: 100%; justify-content: flex-start; } .minis .track { background: var(--chip); border-radius: var(--round, 4px) var(--round, 4px) 0 0; }
   .minis .stack i { flex: none; } .minis .cap { font-size: 11px; font-weight: 400; color: var(--muted); } .minis .on .cap { font-weight: 650; }
-  .hits { position: absolute; inset: 6px 4px 0 34px; }
+  .minis.marked { height: 74px; padding-top: 38px; } .minis .sep { box-shadow: inset 1px 0 0 var(--edge); } .rl { position: absolute; top: -34px; left: 4px; font-size: 10.5px; color: var(--newest); white-space: nowrap; }
+  .hits { position: absolute; inset: 6px 4px 0; }
   .hits button { align-self: stretch; } .hits button:focus-visible { outline: 0; }
   .hits button::before { content: ""; align-self: stretch; flex: 0 1 104px; border-radius: min(8px, var(--round, 8px)); }
   .hits button:hover::before { background: color-mix(in srgb, var(--text) 4%, transparent); } .hits button[aria-pressed="true"]::before { background: color-mix(in srgb, var(--text) 7%, transparent); }
@@ -97,22 +102,22 @@
   .tip strong { display: block; font-size: 17px; font-weight: 650; color: var(--text); line-height: 1.35; }
   .tip .key { display: flex; margin-top: 2px; } .tip .key b { min-width: 22px; text-align: right; } .tip p { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--line); }
 
-  .sections { flex: 1; display: flex; flex-direction: column; margin-top: 12px; } .section.fill { flex: 1; display: flex; flex-direction: column; }
+  .sections { flex: 1; display: flex; flex-direction: column; margin-top: 12px; }
   .section { border-top: 1px solid var(--line); padding: 13px 0 14px; min-width: 0; }
   .section header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
   .section header span, .aside { font-size: 12px; color: var(--muted); }
   .thin { display: flex; gap: 2px; height: 8px; margin-bottom: 7px; border-radius: 4px; overflow: hidden; } .thin i { flex-basis: 0; min-width: 2px; }
   .row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 40px; align-items: center; gap: 8px; padding: 2.5px 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .row b { font-weight: 650; } .row span:last-child { text-align: right; color: var(--muted); }
+  .row .name small { margin-left: 6px; font-size: 11.5px; color: var(--muted); } .row.old .name { color: var(--warn); }
   .tag { margin-left: 8px; padding: 1px 7px; border: 1px solid var(--edge); border-radius: 99px; font-size: 11px; color: var(--soft); }
   .aside { padding-top: 5px; }
-  .months { flex: 1; min-height: 104px; max-height: 220px; gap: 3px; } .months > * { flex-direction: column; align-items: center; justify-content: flex-end; font-size: 11px; }
-  .months b { font-size: 11.5px; font-weight: 650; min-height: 17px; } .months i { flex: 0 1 auto; width: 100%; max-width: 26px; border-radius: 4px 4px 0 0; }
-  .months span { width: 100%; border-top: 1px solid var(--edge); padding-top: 4px; text-align: center; color: var(--muted); font-size: 10.5px; white-space: nowrap; }
   .stay { display: grid; gap: 2px; font-size: 12px; font-variant-numeric: tabular-nums; } .stay span { padding: 3px 0; border-radius: 4px; text-align: center; min-width: 0; }
   .stay .head { font-size: 11px; color: var(--muted); } .stay .now { color: var(--text); font-weight: 600; } .stay .name { text-align: left; color: var(--soft); white-space: nowrap; }
 
   .week { flex: none; display: block; padding: 16px 18px 6px; } .week .sections { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; margin-top: 8px; }
+  .board.line { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 16px; font-size: 12.5px; color: var(--muted); } .board.line b { color: var(--text); font-weight: 650; }
+  .pill { flex: none; margin-left: auto; padding: 2px 9px; border-radius: 99px; background: var(--chip); font-size: 11.5px; color: var(--soft); white-space: nowrap; }
   .funnel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(36px, 0.8fr) 34px 42px 62px; align-items: center; gap: 4px 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .funnel > b, .funnel > span { text-align: right; } .funnel > span { color: var(--muted); } .funnel > .name { text-align: left; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .funnel .head { font-size: 11px; color: var(--muted); font-weight: 400; }
   .meter { height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; } .meter i { display: block; height: 100%; border-radius: 4px; }
@@ -177,16 +182,16 @@
     return node;
   }
   const fmt = (n) => Number(n).toLocaleString("en-US");
-  const short = (n) => (n < 1000 ? n : n / 1000 + "K");
   const pct = (part, whole) => (!whole ? "–" : part && part / whole < 0.01 ? "<1%" : Math.round((part / whole) * 100) + "%");
   const share = (p) => (p.share == null ? "–" : pct(p.share, 1));
   const sum = (list, f) => list.reduce((all, x) => all + f(x), 0);
-  const button = (name, pressed, onclick) => h("button", { type: "button", "aria-pressed": String(pressed), onclick }, name);
+  const button = (name, pressed, onclick, title) => h("button", { type: "button", "aria-pressed": String(pressed), onclick, title }, name);
   const link = (name, onclick) => h("button", { type: "button", class: "link", onclick }, name);
   const computers = (n) => (n === 1 ? "computer" : "computers");
   const newInstalls = (n) => fmt(n) + (n === 1 ? " new install" : " new installs");
   const percent = (change) => h("span", "change " + (change.percent > 0 ? "up" : change.percent < 0 ? "down" : ""), (change.percent > 0 ? "+" : change.percent < 0 ? "−" : "") + fmt(Math.abs(change.percent)) + "%");
   const set = (change) => { Object.assign(state, change); render(); };
+  const GHOST = { days: "Yesterday", weeks: "Last week", months: "Last month" };
 
   // What a period's column is made of, bottom first.
   function parts(p, split) {
@@ -199,13 +204,7 @@
     return [["macos", "macOS", p.os.macos], ["windows", "Windows", p.os.windows], ["linux", "Linux", p.os.linux]];
   }
 
-  function scale(max) {
-    const raw = Math.max(1, max) / 4, size = 10 ** Math.floor(Math.log10(raw) + 1e-9);
-    const step = Math.max(1, [1, 2, 5, 10].find((n) => n >= raw / size) * size);
-    return { step, top: step * Math.max(1, Math.ceil(max / step)) };
-  }
-
-  const key = ([kind, name, n], numberFirst) => h("span", "key", h("i", "sw " + kind), numberFirst ? [h("b", "", fmt(n)), name] : [name + " ", h("b", "", fmt(n))]);
+  const key = ([kind, name, n]) => h("span", "key", h("i", "sw " + kind), n == null ? name : [h("b", "", fmt(n)), name]);
 
   function release(p, long) {
     if (!p.released.length) return "";
@@ -214,29 +213,33 @@
 
   function tip(p, split) {
     const extra = [p.installs && split !== "fresh" ? fmt(p.installs) + " new" : "", p.servers ? fmt(p.servers) + (p.servers === 1 ? " server" : " servers") : "", release(p, true)].filter(Boolean);
-    return [p.title + (p.note ? ", " + p.note : ""), h("strong", "", fmt(p.total)), parts(p, split).filter((part) => part[2]).map((part) => key(part, true)), extra.length > 0 && h("p", "", extra.join(" · "))];
+    return [p.title + (p.note ? ", " + p.note : ""), h("strong", "", fmt(p.total)), parts(p, split).filter((part) => part[2]).map(key), extra.length > 0 && h("p", "", extra.join(" · "))];
   }
 
   // Columns that share one row of days: how many computers, then the strips
   // under them. Each column is one button from the top of the chart to its foot.
   // With `point`, the column under the pointer is handed to it instead of a tip.
+  // On the page (`axis`), the running period is hatched over a dashed outline
+  // of the one before, and the first period counted is faded.
   function chart(list, { split, at, pick, point, ahead = [], strips = [], axis, days }) {
     const n = list.length + ahead.length, wide = plotWidth / n, many = wide < 34;
     const size = (p) => sum(parts(p, split), (part) => part[2]);
-    const max = Math.max(...list.map(size)), { step, top } = axis ? scale(max) : { step: 0, top: Math.max(1, max) };
+    const ghost = axis && list.length > 1 && list.at(-1).current ? size(list.at(-2)) : 0;
+    const max = Math.max(...list.map(size)), top = Math.max(1, max, ghost);
     const last = list.length - 1, peak = list.findIndex((p) => size(p) === max);
     const terse = days && wide >= 34 && wide < 46, every = terse ? 1 : (days ? [1, 2, 7, 14, 28, 56] : [1, 2, 3, 4, 6]).find((k) => k * wide >= (many ? 52 : 46));
     const brief = (name) => (terse ? name.split(" ")[0] : name);
-    const col = (p, ...kids) => h("div", p === at ? "on" : "", ...kids);
+    const col = (p, ...kids) => h("div", [p === at && "on", axis && p.current && "live", axis && p.first && "first"].filter(Boolean).join(" "), ...kids);
     const empty = () => ahead.map(() => h("div", ""));
     const cols = list.map((p, i) => {
       const live = parts(p, split).filter((part) => part[2] > 0);
       const cap = wide >= 26 || i === peak;
-      return col(p, h("div", { class: "stack", style: `height:${(size(p) / top) * 100}%` },
+      const outline = ghost > 0 && i === last && h("span", { class: "ghost", style: `height:${(ghost / top) * 100}%` }, !many && size(p) < ghost * 0.85 && h("span", "", fmt(ghost)));
+      return col(p, outline, h("div", { class: "stack", style: `height:${(size(p) / top) * 100}%` },
         live.map(([kind, , count]) => h("i", { class: kind, style: `flex-grow:${count}` })), cap && h("span", "cap", fmt(size(p)))));
     });
     const ticks = list.map((p, i) => col(p, (last - i) % every === 0 && i * wide + wide / 2 >= (i ? 12 : 0) && h("div", "tick", every < 7 || i === last ? brief(p.tick) : p.day,
-      axis && wide >= 58 && (p.released.length ? h("small", "", h("i", "dot"), release(p)) : p.current && h("small", "", "so far"))), axis && wide < 58 && p.released.length > 0 && h("i", "dot")));
+      axis && wide >= 58 && (p.current ? h("small", "", "so far") : p.first && h("small", "", p.first)))));
     const mark = (p) => {
       box.classList.toggle("pointing", !!p);
       for (const row of box.querySelectorAll(".plot > .cols, .ticks")) [...row.children].forEach((node, i) => node.classList.toggle("on", list[i] === (p ?? at)));
@@ -245,7 +248,7 @@
     const show = (p, i) => {
       const x = (i + 0.5) * wide, gap = Math.min(26, wide / 2) + 8;
       hide();
-      box.append(h("div", { class: "tip", style: x > (n * wide) / 2 ? `right:${n * wide - x + gap + 4}px` : `left:${34 + x + gap}px` }, ...tip(p, split).flat()));
+      box.append(h("div", { class: "tip", style: x > (n * wide) / 2 ? `right:${n * wide - x + gap + 4}px` : `left:${4 + x + gap}px` }, ...tip(p, split).flat()));
     };
     const hide = () => (point ? mark() : box.querySelector(".tip")?.remove());
     const hits = h("div", { class: "cols hits", role: "group", "aria-label": "Pick a period", onpointerleave: hide },
@@ -266,15 +269,16 @@
     };
     const box = h("div", "chart" + (many ? " many" : "") + (wide < 16 ? " thin-cols" : ""),
       h("div", "plot",
-        axis ? Array.from({ length: top / step + 1 }, (_, i) => h("div", { class: "grid", style: `bottom:${(i * step * 100) / top}%` }, h("span", "", short(i * step)))) : h("div", { class: "grid", style: "bottom:0%" }),
+        h("div", { class: "grid", style: "bottom:0%" }),
         h("div", "cols", cols, empty())),
       h("div", "cols ticks", ticks, ahead.map((name) => h("div", "future", !many && h("div", "tick", brief(name))))),
-      strips.map(({ name, said, kind, full, value, text }) => {
+      strips.map(({ name, said, kind, full, value, text, mark }) => {
         const most = full ?? Math.max(1, ...list.map(value));
+        const marked = (p, i, node = col(p, mark && wide >= 46 && mark(p) && h("span", "rl", mark(p)), h("div", "stack" + (full ? " track" : ""), value(p) > 0 && h("i", { class: kind, style: `height:${(value(p) / most) * 100}%` }),
+          !many && h("span", { class: "cap", style: full ? "" : `bottom:${(value(p) / most) * 100}%` }, text(p))))) => (node.classList.toggle("sep", !!(mark && i > 0 && mark(p))), node);
         return [
           h("div", "strip", h("h3", "", name), said && h("span", "", said)),
-          h("div", "cols minis", list.map((p) => col(p, h("div", "stack" + (full ? " track" : ""), value(p) > 0 && h("i", { class: kind, style: `height:${(value(p) / most) * 100}%` }),
-            !many && h("span", { class: "cap", style: full ? "" : `bottom:${(value(p) / most) * 100}%` }, text(p))))), empty()),
+          h("div", "cols minis" + (mark && wide >= 46 ? " marked" : ""), list.map((p, i) => marked(p, i)), empty()),
         ];
       }).flat(),
       hits);
@@ -286,13 +290,19 @@
       note && h("div", { class: "note", title: change?.title }, change && percent(change), note));
   }
 
+  // Today runs until midnight UTC, so it's drawn against all of yesterday with
+  // a mark for how much of the day has gone.
   function hero(f) {
-    const fresh = f.today.installs === 0 ? "no new installs yet" : f.today.installs === 1 ? "1 of them a new install" : fmt(f.today.installs) + " of them new installs";
+    const t = f.today, y = t.yesterday, gone = Math.round((t.gone ?? 0) * 100), c = f.current, last = f.month.last;
+    const fresh = t.installs === 0 ? "no new installs yet" : t.installs === 1 ? "1 of them a new install" : fmt(t.installs) + " of them new installs";
+    const pace = y && [h("div", { class: "pace", role: "img", "aria-label": `${fmt(t.n)} of yesterday’s ${fmt(y.n)} so far, ${gone}% of the UTC day gone` },
+      h("i", { style: `width:${Math.min(100, (t.n / Math.max(1, y.n)) * 100)}%` }), h("em", { style: `left:${gone}%` })),
+      h("div", "paced", h("span", "", "Yesterday: ", h("b", "", fmt(y.n)), y.note && ", " + y.note), h("span", "", `UTC day ${gone}% gone`))];
     return h("section", { class: "hero", "aria-label": "Headline numbers" },
-      h("div", "lead", h("span", "big", fmt(f.today.n)), h("div", "about", h("b", "", computers(f.today.n) + " today"), h("span", "", f.today.note), h("span", "", fresh))),
-      h("div", "stats",
-        stat("This week", fmt(f.week.n), f.week.note, f.week.change), stat("This month", fmt(f.month.n), f.month.note, f.month.change),
-        stat("New installs, 7 days", fmt(f.installs.n), f.installs.note, f.installs.change), stat("On the newest release", share(f.newest), f.newest.note)));
+      h("div", "head", h("div", "lead", h("span", "big", fmt(t.n)), h("div", "about", h("b", "", computers(t.n) + (y ? " so far today" : " today")), !y && h("span", "", t.note), h("span", "", fresh))), pace),
+      h("div", "stats", stat("This week", fmt(f.week.n), f.week.note, f.week.change), last ? stat(last.name, fmt(last.n), [last.note, h("span", "line", last.now)]) : stat("This month", fmt(f.month.n), f.month.note, f.month.change),
+        stat("New installs, 7 days", fmt(f.installs.n), f.installs.note, f.installs.change),
+        c ? stat("On the last two releases", pct(c.share, 1), [`v${c.before} or newer`, c.behind > 0 && h("span", "line warn", `${fmt(c.behind)} a week or more behind`)]) : stat("On the newest release", share(f.newest), f.newest.note)));
   }
 
   function table(list, at) {
@@ -309,38 +319,36 @@
     const ahead = data.ahead[range].slice(0, Math.max(0, data.slots[range] - list.length)), wide = plotWidth / (list.length + ahead.length);
     return h("section", { class: "time", "aria-label": "Computers over time" },
       h("div", "bar", h("h2", "", "Desktop computers"),
-        h("span", { class: "segs", role: "group", "aria-label": "Period" }, Object.entries(RANGES).map(([id, name]) => button(name, id === range, () => set({ range: id, at: "" })))),
+        h("span", { class: "segs", role: "group", "aria-label": "Period" }, Object.entries(RANGES).map(([id, name]) =>
+          button(name, id === range, () => set({ range: id, at: "" }), id !== "days" ? `${data[id].length} counted${data[id][0].first ? ", the first " + data[id][0].first : ""}` : null))),
         h("div", "group",
           !state.table && [h("span", "label", "Color by"), h("span", { class: "segs", role: "group", "aria-label": "Color by" },
             Object.entries(SPLITS).filter(([id]) => id !== "version" || range === "days").map(([id, name]) => button(name, id === chosen, () => set({ split: id }))))],
           link(state.table ? "Chart" : "Table", () => set({ table: !state.table })))),
       state.table ? table(list, at) : [
-        h("div", "legend", parts(at, chosen).map((part) => key(part)), wide < 58 && list.some((p) => p.released.length) && h("span", "key end", h("i", "dot"), "release")),
+        h("div", "legend", parts(at, chosen).map(([kind, name]) => key([kind, name])), list.length > 1 && list.at(-1).current && key(["dash", `${GHOST[range]}, for scale`])),
         chart(list, {
           split: chosen, at, ahead, axis: true, days: range === "days", pick: (p) => set({ at: p.key }),
           strips: [
             { name: "New installs", said: wide < 34 && fmt(at.installs), kind: "new", value: (p) => p.installs, text: (p) => fmt(p.installs) },
-            { name: "On the newest release", said: at.share == null ? "" : `${share(at)} on v${at.newest}${at.versionsDay ? ", " + at.versionsDay : ""}`, kind: "newest", full: 1, value: (p) => p.share ?? 0, text: share },
+            { name: "On the newest release", said: at.share == null ? "" : `${share(at)} on v${at.newest}${at.versionsDay ? ", " + at.versionsDay : ""}`, kind: "newest", full: 1, value: (p) => p.share ?? 0, text: share,
+              mark: range === "days" && ((p) => (p.released.length ? "v" + p.released.at(-1) : "")) },
           ],
         }),
       ]);
   }
 
   function section(title, note, ...kids) {
-    return h("div", "section" + (kids[0]?.classList.contains("months") ? " fill" : ""), h("header", "", h("h3", "", title), note && h("span", "", note)), ...kids);
+    return h("div", "section", h("header", "", h("h3", "", title), note && h("span", "", note)), ...kids);
   }
 
   function shares(rows) {
     const whole = sum(rows, (row) => row.n);
     return [
       h("div", { class: "thin", "aria-hidden": "true" }, rows.filter((row) => row.n).map((row) => h("i", { class: row.kind, style: `flex-grow:${row.n}` }))),
-      rows.map((row) => h("div", "row", h("i", "sw " + row.kind), h("span", { class: "name", title: row.name }, row.name, row.newest && h("span", "tag", "newest")), h("b", "", fmt(row.n)), h("span", "", pct(row.n, whole)))),
+      rows.map(({ name, kind, n, newest, old, detail, age, more = detail || age }) => h("div", "row" + (old ? " old" : ""), h("i", "sw " + kind),
+        h("span", { class: "name", title: more ? `${name}, ${more}` : name }, name, newest && h("span", "tag", "newest"), more && h("small", "", more)), h("b", "", fmt(n)), h("span", "", pct(n, whole)))),
     ].flat();
-  }
-
-  function installMonths(rows) {
-    const max = Math.max(1, ...rows.map((row) => row.n));
-    return h("div", "cols months", rows.map((row) => h("div", { title: `${row.full}: ${fmt(row.n)}` }, h("b", "", row.n ? fmt(row.n) : ""), row.n > 0 && h("i", { class: row.kind, style: `height:max(2px, calc((100% - 38px) * ${(row.n / max).toFixed(3)}))` }), h("span", "", row.name))));
   }
 
   function stay({ months, rows }, at) {
@@ -355,15 +363,22 @@
     return h("section", { class: "who", "aria-label": "Who they are" },
       h("div", "bar", h("h2", "", p.title), !p.current && link(BACK[state.range], () => set({ at: "" })), h("span", "label", `${fmt(p.total)} ${computers(p.total)}`)),
       h("div", "sections",
+        section("Platform", p.servers > 0 && `${fmt(p.servers)} ${p.servers === 1 ? "server" : "servers"}, counted apart`, ...(p.total ? shares(p.platforms) : [])),
         p.versions.length > 0 && section("Version", p.versionsDay && "on " + p.versionsDay, ...shares(p.versions)),
-        section("Platform", "", ...(p.total ? shares(p.platforms) : []), p.servers > 0 && h("div", "aside", `${fmt(p.servers)} ${p.servers === 1 ? "server" : "servers"}, counted apart`)),
-        around ? section("Who is still around", "by month installed", stay(data.stay, p)) : section("Month they installed lpm", "", installMonths(p.cohorts))));
+        around ? section("Who is still around", "by month installed", stay(data.stay, p)) : p.total > 0 && section("When they installed lpm", "", ...shares(p.installed ?? []))));
   }
 
   // How far new installs get, who comes back the next day, and why people left
-  // (firstweek.mjs).
+  // (firstweek.mjs). One line until there's anything to show.
   function week(fw) {
-    const os = state.weekOs ?? "all", b = fw.ready && fw.os[os];
+    const said = sum(fw.reasons ?? [], (r) => r.n), all = fw.ready && fw.os.all;
+    if (!all || (!all.installs && !all.returned.of && !said)) {
+      return h("section", { class: "board line", "aria-label": "First week of new installs" },
+        h("span", "", h("b", "", "First week of new installs"), " ", fw.ready ? "fills in once a new install runs a release that reports its first steps: how far new installs got, who came back the next day, and why people left."
+          : "starts when the ping server update is deployed and a release that sends install age and first steps is out."),
+        fw.since && h("span", "pill", `counted from ${fw.since}`));
+    }
+    const os = state.weekOs ?? "all", b = fw.os[os];
     const meter = (part, whole, kind) => h("div", "meter", h("i", { class: kind, style: `width:${whole ? Math.min(100, (part / whole) * 100) : 0}%` }));
     const wait = (text) => h("div", "aside", text);
     const funnel = b && b.installs ? h("div", "funnel",
@@ -371,12 +386,10 @@
       b.steps.flatMap((step) => [h("span", "name", step.name), meter(step.n, b.installs, "newest"), h("b", "", fmt(step.n)), h("span", "", pct(step.n, b.installs)), h("span", "", step.back == null ? "–" : pct(step.back, 1))])) : null;
     const counted = b ? b.days.filter((d) => d.installs) : [];
     const days = counted.length > 0 && h("div", "funnel days", counted.flatMap((d) => [h("span", "name", d.name), meter(d.back, d.installs, "macos"), h("b", "", `${fmt(d.back)} of ${fmt(d.installs)}`), h("span", "", pct(d.back, d.installs))]));
-    const said = sum(fw.reasons ?? [], (r) => r.n);
     return h("section", { class: "board week", "aria-label": "First week of new installs" },
       h("div", "bar", h("h2", "", "First week of new installs"),
-        fw.ready && h("span", { class: "segs", role: "group", "aria-label": "Platform" }, [["all", "All"], ["macos", "macOS"], ["windows", "Windows"], ["linux", "Linux"]].map(([id, name]) => button(name, id === os, () => set({ weekOs: id })))),
+        h("span", { class: "segs", role: "group", "aria-label": "Platform" }, [["all", "All"], ["macos", "macOS"], ["windows", "Windows"], ["linux", "Linux"]].map(([id, name]) => button(name, id === os, () => set({ weekOs: id })))),
         fw.since && h("span", "label", `counted from ${fw.since}`)),
-      !fw.ready ? wait("Starts when the ping server update is deployed and a release that sends install age and first steps is out.") :
       h("div", "sections",
         section("How far they got", `${fmt(b.installs)} ${b.installs === 1 ? "install" : "installs"}, 14 days`, funnel ?? wait("No new installs on a release that counts first steps yet.")),
         section("Back the next day", b.returned.of ? `${pct(b.returned.n, b.returned.of)} of ${fmt(b.returned.of)}` : "", days || wait("Shows once a day's installs have had their next day.")),

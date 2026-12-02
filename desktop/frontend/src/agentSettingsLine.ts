@@ -1,7 +1,7 @@
 import { PAUSED_LABEL } from "./agentPause";
 import { AGENT_STATE_LABEL } from "./agentStatus";
 import { archiveAfterMillis, describeArchiveAfter, type ArchiveAfter } from "./archiveAfter";
-import type { SidebarAgentRow } from "./sidebarAgents";
+import { PINNED_QUIET, type SidebarAgentRow } from "./sidebarAgents";
 
 /** The sidebar settings that decide how long a finished agent's row stays. */
 export interface SeenAgentRules {
@@ -26,13 +26,14 @@ function span(ms: number, round: (n: number) => number = Math.floor): string {
 /** What the sidebar settings mean for one agent row, in its own terms:
  *  "Seen 12m ago · Archived in 48m". */
 export function agentSettingsLine(
-  row: Pick<SidebarAgentRow, "state" | "seenAt" | "pause">,
+  row: Pick<SidebarAgentRow, "state" | "seenAt" | "pause" | "quiet">,
   rules: SeenAgentRules,
   now: number,
 ): string {
   const state = row.pause ? PAUSED_LABEL : AGENT_STATE_LABEL[row.state];
   if (row.state === "working") return `${state} · Archive waits until the turn ends`;
   if (row.state === "needs-you") return `${state} · Archive waits for your answer`;
+  if (row.quiet) return `${PINNED_QUIET[row.quiet].state} · Pinned, stays in the sidebar`;
   if (row.state === "idle") return state;
 
   if (row.seenAt === undefined) {

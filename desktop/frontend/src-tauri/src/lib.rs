@@ -494,6 +494,7 @@ mod winhandoff;
 #[cfg(windows)]
 mod winpath;
 mod wsl;
+mod wslprompt;
 mod wslstatus;
 #[cfg(windows)]
 mod wslterm;

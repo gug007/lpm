@@ -142,10 +142,12 @@ impl PtySession {
     pub fn shell_at_prompt_now(&self) -> Option<bool> {
         let told = self.shell_at_prompt();
         #[cfg(windows)]
-        let told = told.or_else(|| {
-            let shell = self.child.lock().unwrap().process_id().filter(|_| !self.remote)?;
-            crate::shellprompt::at_prompt_now(shell)
-        });
+        let told = told
+            .or_else(|| {
+                let shell = self.child.lock().unwrap().process_id().filter(|_| !self.remote)?;
+                crate::shellprompt::at_prompt_now(shell)
+            })
+            .or_else(|| crate::wslprompt::foreground(&self.id).map(|f| f.at_prompt));
         told
     }
 
@@ -311,14 +313,19 @@ pub fn terminal_foreground_command(state: State<'_, PtyState>, id: String) -> St
         .as_ref()
         .and_then(|m| m.process_group_leader())
         .filter(|p| *p > 0);
-    // No tty foreground group on Windows: the job is found under the shell.
+    // No tty foreground group on Windows: the job is found from the shell's
+    // console (shellprompt.rs), or inside the distro for a WSL terminal.
+    #[cfg(windows)]
+    if let Some(told) = crate::wslprompt::foreground(&sess.id) {
+        return told.command;
+    }
     #[cfg(windows)]
     let leader = sess
         .child
         .lock()
         .unwrap()
         .process_id()
-        .map(|shell| crate::procwin::foreground_pid(shell) as i32);
+        .map(|shell| crate::shellprompt::foreground_now(shell) as i32);
     let Some(pid) = leader else {
         return String::new();
     };

@@ -16,6 +16,7 @@ pub(crate) fn builder(
     extra_env: &BTreeMap<String, String>,
 ) -> CommandBuilder {
     crate::wslstatus::ensure_bridge(app, &target.distro);
+    crate::wslprompt::remember(pane_id, &target.distro);
     crate::hooks::install_wsl_agent_hooks_once(&target.distro);
     let mut env: BTreeMap<String, String> = BTreeMap::new();
     env.insert("TERM".into(), "xterm-256color".into());

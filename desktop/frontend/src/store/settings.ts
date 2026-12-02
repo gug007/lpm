@@ -50,6 +50,7 @@ export type VideoNarrator = "local" | "openai";
 
 export const DEFAULT_KEEP_FINISHED_AGENTS = true;
 export const DEFAULT_SEEN_SHOWN = 5;
+export const DEFAULT_SHOW_PINNED_AGENT_TABS = true;
 export const SEEN_SHOWN_MIN = 1;
 export const SEEN_SHOWN_MAX = 10;
 
@@ -167,6 +168,9 @@ export interface Settings {
   autoArchiveAgentsAfter?: string;
   // How many seen agents a project lists before the rest fold. Unset means 5.
   seenAgentsShown?: number;
+  // A pinned tab running an agent keeps its sidebar row even with nothing to
+  // report, and stays when its project's tasks fold. Unset means on.
+  showPinnedAgentTabs?: boolean;
   experimentalTTS?: boolean;
   ttsEnabled?: boolean;
   ttsEngine?: string;
@@ -332,6 +336,7 @@ function normalize(s: main.Settings): Settings {
       typeof s.seenAgentsShown === "number"
         ? Math.min(SEEN_SHOWN_MAX, Math.max(SEEN_SHOWN_MIN, Math.round(s.seenAgentsShown)))
         : undefined,
+    showPinnedAgentTabs: s.showPinnedAgentTabs === false ? false : undefined,
     experimentalTTS: s.experimentalTTS,
     ttsEnabled: s.ttsEnabled,
     ttsEngine: s.ttsEngine || undefined,

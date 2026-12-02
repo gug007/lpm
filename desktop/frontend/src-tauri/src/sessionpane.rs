@@ -349,7 +349,7 @@ impl Pane {
         if self.pid <= 0 {
             return self.pid;
         }
-        crate::procwin::foreground_pid(self.pid as u32) as i32
+        crate::shellprompt::foreground_now(self.pid as u32) as i32
     }
 
     /// Close the pty. The caller reaps the process tree, snapshotting every

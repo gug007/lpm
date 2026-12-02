@@ -1,4 +1,4 @@
-import { Archive, ArrowUpRight, Circle, CircleCheck, CircleDot, Copy, GitFork, Settings2, Users } from "lucide-react";
+import { Archive, ArrowUpRight, Circle, CircleCheck, CircleDot, Copy, GitFork, Pin, PinOff, Settings2, Users } from "lucide-react";
 import { ARCHIVE_AGENT_CHORD } from "../agentArchive";
 import { FINISH_PAUSED_LABEL, PAUSED_LABEL } from "../agentPause";
 import { AGENT_STATE_LABEL } from "../agentStatus";
@@ -12,7 +12,7 @@ import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
 
-export type AgentTabAction = "copyAnswer" | "fork" | "share" | "close";
+export type AgentTabAction = "copyAnswer" | "fork" | "share" | "pin" | "close";
 
 interface SidebarAgentMenuProps {
   x: number;
@@ -78,6 +78,13 @@ export function SidebarAgentMenu({
           )}
           {agent.terminalId && (
             <TabMoveToSubmenu projectName={projectName} terminalId={agent.terminalId} onClose={onClose} />
+          )}
+          {agent.pinned !== undefined && (
+            <ContextMenuItem
+              label={agent.pinned ? "Unpin tab" : "Pin tab"}
+              icon={agent.pinned ? <PinOff size={12} /> : <Pin size={12} />}
+              onClick={act("pin")}
+            />
           )}
         </>
       )}
