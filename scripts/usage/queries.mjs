@@ -39,5 +39,6 @@ export function queries(today) {
 }
 
 export function todayQuery(today) {
-  return `SELECT COALESCE(SUM(daily), 0) AS n FROM counts WHERE day = '${today}' AND kind = 'desktop'`;
+  return `SELECT COALESCE(SUM(daily), 0) AS n, COALESCE(SUM(installs), 0) AS installs
+    FROM counts WHERE day = '${today}' AND kind = 'desktop'`;
 }

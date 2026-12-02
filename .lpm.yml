@@ -59,6 +59,7 @@ actions:
 
   usage:
     label: $(node scripts/usage/data.mjs --label)
+    labelSvg: $(node scripts/usage/data.mjs --svg)
     emoji: 📈
     labelRefresh: 15m
     display: footer

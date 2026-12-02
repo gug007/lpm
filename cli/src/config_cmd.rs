@@ -1631,10 +1631,10 @@ fn validate_effective_action(
     report: &mut Report,
 ) {
     let path = format!("{parent_path}.{}", action.name);
-    if action.cmd.trim().is_empty() && action.children.is_empty() {
+    if action.cmd.trim().is_empty() && action.children.is_empty() && action.kind != "app" {
         report.error(
             &path,
-            "must define a command or child actions after layering",
+            "must define a command, child actions or an app after layering",
         );
     }
     if !project.is_remote && !action.cwd.is_empty() {
@@ -1766,6 +1766,45 @@ mod tests {
         let mut report = validate_value(&ctx, &path, ConfigKind::Project, &value);
         validate_effective_project(&ctx, &path, &mut report);
         assert!(report.errors.is_empty(), "{:?}", report.errors);
+    }
+
+    #[test]
+    fn candidate_validation_accepts_a_button_that_opens_its_app() {
+        let (dir, ctx) = context();
+        let root = dir.path().join("project");
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join(".lpm.yml");
+        let page = "    popup:\n      html: <p>usage</p>\n";
+        std::fs::write(
+            &path,
+            format!("actions:\n  usage:\n    label: Usage\n{page}    app: true\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            ctx.project_path("web"),
+            format!("root: {}\nservices:\n  web: run-web\n", root.display()),
+        )
+        .unwrap();
+        let target = ConfigTarget {
+            layer: ConfigLayer::Repo,
+            project: "web".into(),
+            template: String::new(),
+        };
+
+        for app in ["app: true", "type: app"] {
+            let candidate =
+                format!("actions:\n  usage:\n    label: Usage today\n{page}    {app}\n");
+            let report = validate_candidate(&ctx, &target, &path, &candidate);
+            assert!(report.errors.is_empty(), "{app}: {:?}", report.errors);
+        }
+
+        let candidate =
+            format!("actions:\n  usage:\n    label: Usage today\n{page}    app: false\n");
+        let report = validate_candidate(&ctx, &target, &path, &candidate);
+        assert!(report
+            .errors
+            .iter()
+            .any(|error| error.contains("actions.usage")));
     }
 
     #[test]

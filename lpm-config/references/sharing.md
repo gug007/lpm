@@ -82,6 +82,6 @@ Unset fields inherit from lower layers. An empty string, `false` for `confirm` a
 
 These fields replace the lower value whole instead of merging: `env`, `port`, `inputs`, and child `actions`. A sparse override that sets any child `actions` drops every child of the lower entry.
 
-The validator warns `no command or child actions; ensure this is a sparse override` for an override entry without `cmd`. That is expected; it errors only when no layer supplies a command or children.
+The validator warns `no command or child actions; ensure this is a sparse override` for an override entry without `cmd`. That is expected; it errors only when no layer supplies a command, children or an `app`.
 
 When the requested layer is ambiguous, default to the personal project file and tell the user they can say “share with the team” to use `.lpm.yml` instead.

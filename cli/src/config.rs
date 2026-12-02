@@ -334,6 +334,9 @@ pub struct ActionFull {
     _prompt: String,
     #[serde(rename = "type", default)]
     pub kind: String,
+    /// An `app` makes a click open the mini app, as `type: app` does.
+    #[serde(default, deserialize_with = "opens_app")]
+    app: bool,
     #[serde(default)]
     pub reuse: bool,
     #[serde(default)]
@@ -366,6 +369,14 @@ impl ActionDef {
             }
         }
     }
+}
+
+fn opens_app<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    let value = serde_norway::Value::deserialize(d)?;
+    Ok(!matches!(
+        value,
+        serde_norway::Value::Null | serde_norway::Value::Bool(false)
+    ))
 }
 
 impl ActionFull {
@@ -848,6 +859,9 @@ fn merge_action(d: &mut ActionFull, s: &ActionFull) {
     if d.kind.is_empty() {
         d.kind = s.kind.clone();
     }
+    if !d.app {
+        d.app = s.app;
+    }
     if !d.reuse {
         d.reuse = s.reuse;
     }
@@ -953,7 +967,7 @@ fn to_resolved_action(name: &str, a: &ActionFull) -> ResolvedAction {
         cmd: a.cmd.clone(),
         cwd: a.cwd.clone(),
         ports: a.ports(),
-        kind: a.kind.clone(),
+        kind: if a.app { "app".into() } else { a.kind.clone() },
         display: a.display.clone(),
         confirm: a.confirm,
         reuse: a.reuse,
