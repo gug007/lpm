@@ -1,6 +1,6 @@
 // A push that catches up when origin moved on: a background commit & push
 // shouldn't fail just because someone else pushed to the branch in the meantime.
-use crate::git::{git_merge_conflicts, git_out, git_push};
+use crate::git::{git_merge_conflicts, git_out, git_push, pull_out};
 
 /// `git push -u origin HEAD`; when origin rejects it only because it has commits
 /// we don't, rebase onto them and push once more. Returns whether it rebased.
@@ -15,7 +15,7 @@ pub fn git_push_rebasing(cwd: String, flags: Vec<String>) -> Result<bool, String
     };
     // Detached HEAD (e.g. an interactive rebase stopped mid-way) isn't ours to rebase.
     let branch = git_out(&cwd, &["symbolic-ref", "--short", "HEAD"]).map_err(|_| rejected)?;
-    if let Err(e) = git_out(&cwd, &["pull", "--rebase", "--autostash", "origin", &branch]) {
+    if let Err(e) = pull_out(&cwd, &["pull", "--rebase", "--autostash", "origin", &branch]) {
         let conflicts = git_merge_conflicts(cwd.clone());
         let _ = git_out(&cwd, &["rebase", "--abort"]);
         if conflicts.is_empty() {
@@ -125,6 +125,69 @@ mod tests {
             "not left mid-rebase"
         );
         assert_eq!(origin_log(&r.mine), "shared.txt\nshared.txt");
+    }
+
+    /// What a `git fetch` running alongside the next one leaves in FETCH_HEAD:
+    /// each empties the file as it starts and adds its lines as it ends, so the
+    /// branch is listed twice and the pull refuses to go on. Only the next fetch.
+    #[cfg(unix)]
+    fn fetch_alongside_next_fetch(r: &Repos) {
+        let root = Path::new(&r.mine).parent().unwrap();
+        let _ = std::fs::remove_file(root.join("alongside.done"));
+        let sha = git_out(&r.theirs, &["rev-parse", "HEAD"]).unwrap();
+        let script = root.join("alongside.sh");
+        std::fs::write(
+            &script,
+            format!(
+                "if [ ! -e '{done}' ]; then\n  : > '{done}'\n  printf '%s\\t\\tbranch main of elsewhere\\n' {sha} >> '{fetch_head}'\nfi\nexec git upload-pack \"$@\"\n",
+                done = root.join("alongside.done").display(),
+                fetch_head = Path::new(&r.mine).join(".git").join("FETCH_HEAD").display(),
+            ),
+        )
+        .unwrap();
+        let uploadpack = format!("sh '{}'", script.display());
+        git_out(
+            &r.mine,
+            &["config", "remote.origin.uploadpack", &uploadpack],
+        )
+        .unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_fetch_running_alongside_the_catch_up_does_not_stop_the_push() {
+        let r = setup();
+        commit(&r.theirs, "theirs.txt", "theirs\n");
+        git_out(&r.theirs, &["push", "-q"]).unwrap();
+        commit(&r.mine, "mine.txt", "mine\n");
+        fetch_alongside_next_fetch(&r);
+
+        assert_eq!(git_push_rebasing(r.mine.clone(), vec![]), Ok(true));
+        assert_eq!(origin_log(&r.mine), "mine.txt\ntheirs.txt\nshared.txt");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_fetch_running_alongside_a_pull_does_not_stop_it() {
+        let r = setup();
+        commit(&r.theirs, "theirs.txt", "theirs\n");
+        git_out(&r.theirs, &["push", "-q"]).unwrap();
+        let base = git_out(&r.mine, &["rev-parse", "HEAD"]).unwrap();
+
+        for strategy in ["ff-only", "rebase"] {
+            git_out(&r.mine, &["reset", "-q", "--hard", &base]).unwrap();
+            fetch_alongside_next_fetch(&r);
+            assert_eq!(
+                crate::git::pull_branch(r.mine.clone(), strategy.into(), vec![]),
+                Ok(()),
+                "{strategy}"
+            );
+            assert_eq!(
+                git_out(&r.mine, &["log", "--format=%s"]).unwrap(),
+                "theirs.txt\nshared.txt",
+                "{strategy}"
+            );
+        }
     }
 
     #[test]

@@ -192,6 +192,16 @@ fn pull_args(strategy: &str) -> Vec<&'static str> {
     }
 }
 
+/// `git pull`, run once more when another fetch in the same repo (the origin
+/// check, an editor, an agent) finished mid-pull: both list the branch in
+/// FETCH_HEAD, and git refuses before it changes anything.
+pub(crate) fn pull_out(cwd: &str, args: &[&str]) -> Result<String, String> {
+    match git_out(cwd, args) {
+        Err(e) if e.contains("to multiple branches") => git_out(cwd, args),
+        pulled => pulled,
+    }
+}
+
 // ---- structs (JSON field names must match the frontend) ---------------------
 
 #[derive(Serialize, Default)]
@@ -1435,7 +1445,7 @@ pub fn pull_branch(cwd: String, strategy: String, flags: Vec<String>) -> Result<
     let mut args: Vec<String> = pull_args(&strategy).into_iter().map(String::from).collect();
     args.extend(flags);
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    let pulled = git_out(&cwd, &refs);
+    let pulled = pull_out(&cwd, &refs);
     if pulled.is_ok() {
         crate::gitmoved::announce(&cwd);
     }
