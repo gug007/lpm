@@ -83,7 +83,7 @@ private struct TabChip: View {
         .padding(.leading, 10)
         .padding(.trailing, 8)
         .padding(.vertical, 6)
-        .background(active ? SwiftUI.Color.accentColor.opacity(0.16) : SwiftUI.Color.white.opacity(0.06))
+        .background(active ? SwiftUI.Color.accentColor.opacity(0.16) : SwiftUI.Color.primary.opacity(0.06))
         .clipShape(Capsule())
         .overlay(Capsule().strokeBorder(active ? SwiftUI.Color.accentColor.opacity(0.5) : .clear))
     }

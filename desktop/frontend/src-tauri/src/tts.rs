@@ -1,10 +1,14 @@
 // Kokoro text-to-speech — port of desktop/tts.go.
 //
 // One session at a time: python3 runs an inline Kokoro script that prints
-// {"type":"audio","audio":"<base64 WAV>"} JSON lines; a reader thread re-emits
-// each as a "tts-audio" event (bare base64 string — a complete 24kHz WAV the
-// frontend's Web Audio player decodes per chunk). State transitions go out as
-// "tts-state" ("playing"/"paused"/"stopped"/"error"); errors as "tts-error".
+// {"type":"audio","audio":"<base64 WAV>","text":...,"words":[[token,start,end]]}
+// JSON lines; a reader thread re-emits each as a "tts-audio" event — a complete
+// 24kHz WAV the frontend's Web Audio player decodes per chunk, with the text it
+// speaks and when each token is heard, so the word being read can be marked —
+// and the end of its output as "tts-done". Both carry the frontend's `reading`
+// id, so a chunk of a reading it has moved on from is never played. State
+// transitions go out as "tts-state" ("playing"/"paused"/"stopped"/"error");
+// errors as "tts-error".
 // Pause/Resume are SIGSTOP/SIGCONT; Stop wakes (SIGCONT) then kills. Windows
 // has no such signals, so it suspends and resumes the process's threads.
 use crate::config;
@@ -50,10 +54,12 @@ const PLAYING: &str = "playing";
 const PAUSED: &str = "paused";
 const STOPPED: &str = "stopped";
 
-// Verbatim from desktop/tts.go (leading + trailing newline preserved). r#"..."#
-// avoids escaping the embedded JSON double-quotes.
+// From desktop/tts.go, plus each chunk's text and token timings (leading +
+// trailing newline preserved). Older kokoro releases yield bare
+// (graphemes, phonemes, audio) tuples with no tokens; their chunks go out with
+// no words. r#"..."# avoids escaping the embedded JSON double-quotes.
 const TTS_SCRIPT: &str = r#"
-import sys, json, base64, io
+import sys, json, base64, io, math
 try:
     import soundfile as sf
     from kokoro import KPipeline
@@ -65,13 +71,25 @@ text = sys.argv[1]
 voice = sys.argv[2]
 speed = float(sys.argv[3])
 
+def timed(result):
+    words = []
+    for t in getattr(result, "tokens", None) or []:
+        start, end = getattr(t, "start_ts", None), getattr(t, "end_ts", None)
+        if start is None or end is None:
+            continue
+        start, end = float(start), float(end)
+        if math.isfinite(start) and math.isfinite(end):
+            words.append([t.text, start, end])
+    return words
+
 try:
     pipeline = KPipeline(lang_code=voice[0])
-    for gs, ps, audio in pipeline(text, voice=voice, speed=speed):
+    for result in pipeline(text, voice=voice, speed=speed):
+        gs, ps, audio = result
         buf = io.BytesIO()
         sf.write(buf, audio, 24000, format="WAV")
         b64 = base64.b64encode(buf.getvalue()).decode()
-        print(json.dumps({"type":"audio","audio":b64}))
+        print(json.dumps({"type":"audio","audio":b64,"text":gs,"words":timed(result)}))
         sys.stdout.flush()
     print(json.dumps({"type":"done","percent":100}))
 except Exception as e:
@@ -96,6 +114,10 @@ struct TtsChunk {
     kind: String,
     #[serde(default)]
     audio: String,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    words: Vec<(String, f64, f64)>,
     #[serde(default)]
     error: String,
 }
@@ -133,7 +155,12 @@ fn is_current(inner: &Inner, id: u64) -> bool {
 }
 
 #[tauri::command(async)]
-pub fn start_tts(app: AppHandle, state: State<'_, TtsState>, text: String) -> Result<(), String> {
+pub fn start_tts(
+    app: AppHandle,
+    state: State<'_, TtsState>,
+    text: String,
+    reading: u64,
+) -> Result<(), String> {
     if text.trim().is_empty() {
         return Err("text is empty".into());
     }
@@ -206,9 +233,16 @@ pub fn start_tts(app: AppHandle, state: State<'_, TtsState>, text: String) -> Re
             }
             match chunk.kind.as_str() {
                 "audio" => {
-                    let _ = app2.emit("tts-audio", chunk.audio);
+                    let _ = app2.emit(
+                        "tts-audio",
+                        serde_json::json!({
+                            "reading": reading,
+                            "audio": chunk.audio,
+                            "text": chunk.text,
+                            "words": chunk.words,
+                        }),
+                    );
                 }
-                "done" => {} // no-op (frontend ends via the audio player)
                 "error" => {
                     let _ = app2.emit("tts-state", "error");
                     let _ = app2.emit("tts-error", chunk.error);
@@ -218,6 +252,8 @@ pub fn start_tts(app: AppHandle, state: State<'_, TtsState>, text: String) -> Re
         }
         // EOF: if this is still the current session, reap it and emit "stopped"
         // (iff it was playing). A Stop / new Start already took it -> do nothing.
+        // Ended either way, by "done" or a crash: the player ends the reading
+        // once it has played what came.
         let mut guard = inner.lock().unwrap();
         let current = guard.as_ref().map(|s| s.id == id).unwrap_or(false);
         if current {
@@ -228,6 +264,7 @@ pub fn start_tts(app: AppHandle, state: State<'_, TtsState>, text: String) -> Re
             if was_playing {
                 let _ = app2.emit("tts-state", STOPPED);
             }
+            let _ = app2.emit("tts-done", reading);
         }
     });
     Ok(())

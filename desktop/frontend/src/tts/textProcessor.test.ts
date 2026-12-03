@@ -21,6 +21,12 @@ describe("resumeOffset", () => {
     expect(quoted.slice(resumeOffset(quoted, 0.9))).toBe("Then he left.");
   });
 
+  it("rewinds to the start of a line, which ends a sentence too", () => {
+    const lines = "Heading\nA list item\nAnother item";
+    const middle = lines.indexOf("Another") / lines.length + 0.05;
+    expect(lines.slice(resumeOffset(lines, middle))).toBe("Another item");
+  });
+
   it("falls back to a word boundary when no sentence has ended", () => {
     const run = "a long clause with no terminator at all";
     expect(run.slice(resumeOffset(run, 0.5))).toBe("no terminator at all");

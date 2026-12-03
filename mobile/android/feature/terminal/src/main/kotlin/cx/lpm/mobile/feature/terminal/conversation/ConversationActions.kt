@@ -1,8 +1,10 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.ConversationImage
+import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationItem
@@ -41,5 +43,7 @@ internal class ConversationActions(
     val showsImages: Boolean = false,
     /** A prompt's image [index], as fetched so far. */
     val image: (item: String, index: Int) -> ConversationImage? = { _, _ -> null },
-    val onLoadImage: (item: String, index: Int) -> Unit = { _, _ -> }
+    val onLoadImage: (item: String, index: Int) -> Unit = { _, _ -> },
+    /** Reads a reply aloud, by its row's id; null where the app doesn't. */
+    val reading: (@Composable (row: String, markdown: String) -> MessageReading)? = null
 )

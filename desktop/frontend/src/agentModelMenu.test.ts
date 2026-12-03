@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { effortBlurb, menuCommit, menuEffect, shortEffortLabel, type MenuCursor } from "./agentModelMenu";
+import {
+  effortBlurb,
+  levelLayout,
+  levelStep,
+  menuCommit,
+  menuEffect,
+  shortEffortLabel,
+  type MenuCursor,
+} from "./agentModelMenu";
+import { switchEffortUnion } from "./agentModelSwitch";
 
 const cursor = (over: Partial<MenuCursor> = {}): MenuCursor => ({
   model: "opus",
@@ -108,5 +117,31 @@ describe("shortEffortLabel", () => {
     expect(shortEffortLabel("medium", "Medium")).toBe("Med");
     expect(shortEffortLabel("xhigh", "Extra High")).toBe("XHigh");
     expect(shortEffortLabel("ultracode", "Ultracode")).toBe("Ultracode");
+  });
+});
+
+describe("levelLayout", () => {
+  const values = (levels: { value: string }[]) => levels.map((l) => l.value);
+
+  it("keeps Auto and Ultracode off Claude's track", () => {
+    const layout = levelLayout(switchEffortUnion("claude"));
+    expect(layout.auto?.value).toBe("auto");
+    expect(values(layout.steps)).toEqual(["low", "medium", "high", "xhigh", "max"]);
+    expect(values(layout.modes)).toEqual(["ultracode"]);
+  });
+
+  it("puts every Codex level on the track, Ultra included", () => {
+    const layout = levelLayout(switchEffortUnion("codex"));
+    expect(layout.auto).toBeNull();
+    expect(values(layout.steps)).toEqual(["low", "medium", "high", "xhigh", "max", "ultra"]);
+    expect(layout.modes).toEqual([]);
+  });
+});
+
+describe("levelStep", () => {
+  it("fills Ultracode to the step it rides on and leaves the rest alone", () => {
+    expect(levelStep("ultracode")).toBe("xhigh");
+    expect(levelStep("high")).toBe("high");
+    expect(levelStep("ultra")).toBe("ultra");
   });
 });

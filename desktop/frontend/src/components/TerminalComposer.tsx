@@ -75,6 +75,7 @@ import { openFileViewer } from "../store/fileViewer";
 import type { SendTargetRow } from "../sendTargets";
 import { useAppStore } from "../store/app";
 import { ComposerTabStrip, type ComposerTabView } from "./ComposerTabStrip";
+import { ComposerReadAloudBar } from "./ComposerReadAloudBar";
 import { SendToTerminalModal, type SendTargetMode } from "./SendToTerminalModal";
 import type { SendPrompt } from "./SendPromptPreview";
 import { openSentTarget, promptWithImagePaths, sentToastText, startPromptInNewTab } from "../sendToNewTab";
@@ -2620,6 +2621,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         }`}
       >
         {dragOver && <TerminalDropOverlay compact label="Drop files to add" />}
+        <ComposerReadAloudBar docked={shown && focused} />
+        <div className="relative">
         <div
           ref={editorRef}
           contentEditable={!busy}
@@ -2676,6 +2679,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             {composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, queues })}
           </div>
         )}
+        </div>
         {hint && (
           <div
             aria-hidden

@@ -49,8 +49,8 @@ internal fun AttachmentChip(
             modifier = Modifier
                 .size(116.dp, 56.dp)
                 .clip(ChipShape)
-                .background(Color.White.copy(alpha = 0.08f))
-                .border(1.dp, Color.White.copy(alpha = 0.08f), ChipShape)
+                .background(LpmTheme.colors.label.copy(alpha = 0.08f))
+                .border(1.dp, LpmTheme.colors.label.copy(alpha = 0.08f), ChipShape)
                 .clickable(role = Role.Button, onClick = onTap)
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -108,7 +108,7 @@ private fun Thumbnail(attachment: Attachment) {
             modifier = Modifier
                 .size(38.dp)
                 .clip(ThumbShape)
-                .background(Color.White.copy(alpha = 0.06f)),
+                .background(LpmTheme.colors.label.copy(alpha = 0.06f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(

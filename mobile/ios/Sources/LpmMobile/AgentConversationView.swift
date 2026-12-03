@@ -43,6 +43,7 @@ struct AgentConversationView: View {
 
     private var ready: Bool { model.demoMode || model.link.isReady }
     private var scheme: ColorScheme { appearance.colorScheme ?? systemScheme }
+    private var surface: Color { scheme == .dark ? background : Color(.systemBackground) }
 
     var body: some View {
         let list = model.conversations.list(source.terminal)
@@ -54,11 +55,13 @@ struct AgentConversationView: View {
         let firstNew = model.conversations.seen.firstNew(source.terminal, in: list.items)
         let shown = cache.shown(list.items, live: live, settled: settled, firstNew: firstNew)
         let newRow = shown.newRow
+        let named = agent.map { providerMeta($0.provider).short }
         let actions = ConversationRowActions(source: source, links: shown.links,
                                              onOpenPath: onOpenPath, onReview: onReview, onCompose: onCompose,
                                              onFork: onFork, onForkCopy: onForkCopy, onRunCommand: onRunCommand,
                                              opened: $opened,
-                                             agent: agent.map { providerMeta($0.provider).short } ?? "the agent", onSend: onSend,
+                                             agent: named ?? "the agent", agentName: named ?? "Agent",
+                                             onSend: onSend,
                                              onShowTerminal: onShowTerminal,
                                              onRewind: onRewind != nil && !shown.live
                                                  ? { rewinding = ConversationRewind.plan(list.items, id: $0.id) } : nil)
@@ -114,8 +117,9 @@ struct AgentConversationView: View {
         .overlay { placeholder(list, live: live) }
         .modifier(ConversationRewindPrompt(plan: $rewinding, rewind: { await onRewind?($0, $1) ?? nil },
                                            onCompose: onCompose))
+        .modifier(SpeechBarInset(store: model.speech, background: surface))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(scheme == .dark ? background : Color(.systemBackground))
+        .background(surface)
         .environment(\.colorScheme, scheme)
         .task(id: live) {
             settled = nil

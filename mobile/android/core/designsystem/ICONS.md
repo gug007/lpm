@@ -120,6 +120,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `chevron.up` | `keyboard_arrow_up` | 22 dp | terminal key bar | "Up" |
 | `chevron.left` (key) | `chevron_left` | 22 dp | terminal key bar | "Left" |
 | `return` (⏎ cap) | `keyboard_return` | 17 dp | terminal key bar ⏎ (the platform font's ⏎ is thin) | "⏎" |
+| `terminal` / `text.bubble` (key bar) | `terminal` / `chat_bubble` | 15 dp | an agent tab's key bar, beside "Terminal" / "Chat" | |
 | `doc.on.clipboard` | `content_paste` | 22 dp | "Paste Image" | |
 | `keyboard.chevron.compact.down` | `keyboard_hide` | 22 dp | key bar, closes the keyboard | "Hide keyboard" |
 | `wand.and.stars` | `auto_fix_high` | 15–22 dp | "Rewrite", default rewrite action | |

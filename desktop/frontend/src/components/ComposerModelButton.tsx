@@ -22,7 +22,7 @@ import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { Tooltip } from "./ui/Tooltip";
 import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
 
-const PANEL_WIDTH = 320;
+const PANEL_WIDTH = 336;
 
 export interface ComposerModelButtonProps {
   // Which agent runs in the target terminal — it decides both the model list and
@@ -261,6 +261,7 @@ export function ComposerModelButton({
             rowId={rowId}
             cli={cli}
             pick={pick}
+            name={name}
             model={cursorModel}
             effort={effortCursor}
             top={order.top}

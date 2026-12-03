@@ -40,6 +40,7 @@ import cx.lpm.mobile.feature.speech.R as SpeechR
 import cx.lpm.mobile.feature.speech.settings.SpeechSettings
 import cx.lpm.mobile.feature.speech.ui.ReadAloudButton
 import cx.lpm.mobile.feature.speech.ui.SpeechBarRoute
+import cx.lpm.mobile.feature.speech.ui.rememberMessageReading
 import cx.lpm.mobile.feature.speech.ui.speakingBlockOf
 import cx.lpm.mobile.feature.terminal.TerminalSlots
 import cx.lpm.mobile.feature.terminal.composer.ComposerTarget
@@ -117,7 +118,11 @@ internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = Term
             seedCount = copies,
             onDuplicate = onDuplicated
         )
-    }
+    },
+    messageReading = { sourceId, title, subtitle, markdown, session ->
+        rememberMessageReading(sourceId, title, subtitle, markdown, session)
+    },
+    speechBar = { background -> SpeechBarRoute(background = background) }
 )
 
 internal fun automationsSlots(navigator: Navigator) = AutomationsSlots(

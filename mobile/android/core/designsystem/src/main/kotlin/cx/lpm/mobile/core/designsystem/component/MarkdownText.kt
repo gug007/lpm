@@ -32,6 +32,7 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -42,7 +43,8 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 /**
  * The markdown lpm documents use, drawn natively (iOS `MarkdownText`): headings,
  * bullet and numbered lists, fenced code, rules, and inline code, emphasis and links.
- * [speakingBlock] is the block being read aloud, washed in the tint. A long press
+ * [speakingBlock] is the block being read aloud, washed in the tint; [spoken] marks the
+ * sentence being read aloud in the tint and the word in it deeper. A long press
  * selects text unless [selectable] is off (where the press opens a menu instead).
  * [spanLink] names where a code or bold span goes, for the spans that go somewhere,
  * and where a link to the same place goes, and [onSpanLink] takes a tap there. [onLongPress] takes a held press, which then
@@ -53,6 +55,7 @@ fun MarkdownText(
     text: String,
     modifier: Modifier = Modifier,
     speakingBlock: Int? = null,
+    spoken: SpokenMark? = null,
     selectable: Boolean = true,
     spanLink: ((String) -> String?)? = null,
     onSpanLink: (String) -> Unit = {},
@@ -95,12 +98,22 @@ fun MarkdownText(
             blocks.forEach { block ->
                 // Code blocks paint their own background and are never spoken.
                 val highlight = if (block.id == speakingBlock && !block.isCode) {
-                    colors.tint.copy(alpha = 0.14f)
+                    colors.tint.copy(alpha = SPEAKING_ALPHA)
                 } else {
                     Color.Transparent
                 }
                 Column(Modifier.background(highlight, RoundedCornerShape(6.dp))) {
-                    MarkdownBlockView(block, code, link, named, run)
+                    MarkdownBlockView(
+                        block,
+                        code,
+                        link,
+                        named,
+                        run,
+                        spoken?.takeIf {
+                            it.block ==
+                                block.id
+                        }
+                    )
                 }
             }
         }
@@ -150,13 +163,14 @@ private fun MarkdownBlockView(
     code: SpanStyle,
     link: SpanStyle,
     named: ((String) -> LinkAnnotation?)?,
-    run: ((String) -> Unit)?
+    run: ((String) -> Unit)?,
+    spoken: SpokenMark?
 ) {
     val type = LpmTheme.typography
     val colors = LpmTheme.colors
     when (val kind = block.kind) {
         is Kind.Heading -> Text(
-            text = rememberInline(block.text, code, link, named),
+            text = rememberInline(block.text, code, link, named, spoken),
             style = headingStyle(kind.level),
             modifier = Modifier
                 .fillMaxWidth()
@@ -164,7 +178,7 @@ private fun MarkdownBlockView(
         )
 
         Kind.Paragraph -> Text(
-            text = rememberInline(block.text, code, link, named),
+            text = rememberInline(block.text, code, link, named, spoken),
             style = type.callout,
             modifier = Modifier.fillMaxWidth()
         )
@@ -180,7 +194,7 @@ private fun MarkdownBlockView(
                 modifier = Modifier.alignByBaseline()
             )
             Text(
-                text = rememberInline(block.text, code, link, named),
+                text = rememberInline(block.text, code, link, named, spoken),
                 style = type.callout,
                 modifier = Modifier
                     .weight(1f)
@@ -205,8 +219,31 @@ private fun rememberInline(
     text: String,
     code: SpanStyle,
     link: SpanStyle,
-    named: ((String) -> LinkAnnotation?)?
-): AnnotatedString = remember(text, code, link, named) { markdownInline(text, code, link, named) }
+    named: ((String) -> LinkAnnotation?)?,
+    spoken: SpokenMark?
+): AnnotatedString {
+    val words = remember(text, code, link, named) { markdownInline(text, code, link, named) }
+    val tint = LpmTheme.colors.tint
+    return remember(words, spoken, tint) { spoken?.let { words.marked(it, tint) } ?: words }
+}
+
+/** The sentence being read aloud washed in the tint, and its word deeper. */
+private fun AnnotatedString.marked(spoken: SpokenMark, tint: Color): AnnotatedString =
+    buildAnnotatedString {
+        append(this@marked)
+        listOf(
+            spoken.sentence to SPEAKING_ALPHA,
+            spoken.word to WORD_ALPHA
+        ).forEach { (range, alpha) ->
+            if (range != null && range.max <= length) {
+                addStyle(SpanStyle(background = tint.copy(alpha = alpha)), range.min, range.max)
+            }
+        }
+    }
+
+/** How deep the tint washes what's being read aloud: a block, or a reply's sentence. */
+private const val SPEAKING_ALPHA = 0.14f
+private const val WORD_ALPHA = 0.4f
 
 /** The words without their Markdown, a line a block (iOS `MarkdownText.plainText`). */
 fun markdownPlainText(text: String): String =

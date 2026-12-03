@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.speech.data
 
 import cx.lpm.mobile.core.data.prefs.SpeechPrefs
+import cx.lpm.mobile.core.designsystem.component.SpokenMark
 
 /** What the reader is doing (iOS `SpeechStore`'s observable properties). Times are seconds. */
 data class SpeechState(
@@ -13,6 +14,8 @@ data class SpeechState(
     val progress: Double = 0.0,
     /** The markdown block being spoken, for the reader's highlight. */
     val speakingBlock: Int? = null,
+    /** The sentence being spoken and the word in it, for a reply's marks. */
+    val mark: SpokenMark? = null,
     /** Surfaced by the reader bar when audio couldn't be produced. */
     val error: SpeechError? = null,
     /** True while the Mac is rendering audio and nothing is audible yet. */
@@ -24,6 +27,9 @@ data class SpeechState(
     enum class Mode { Idle, Speaking, Paused }
 
     val isActive: Boolean get() = mode != Mode.Idle
+
+    /** Whether message [id] is the one being read. */
+    fun isReading(id: String): Boolean = isActive && sourceId == id
     val canSeek: Boolean get() = duration > 0
 }
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { bringIntoView } from "../../conversation/bringIntoView";
 import { matchRanges, setFindHighlights } from "../../conversation/findHighlights";
 
 export interface ConversationFind {
@@ -13,14 +14,6 @@ export interface ConversationFind {
   close: () => void;
   search: (query: string) => void;
   step: (by: 1 | -1) => void;
-}
-
-// Keeps a match clear of the scroller's edges, a third of the way down.
-function bringIntoView(scroller: HTMLElement, range: Range) {
-  const match = range.getBoundingClientRect();
-  const box = scroller.getBoundingClientRect();
-  if (match.top >= box.top + 48 && match.bottom <= box.bottom - 48) return;
-  scroller.scrollTop += match.top - box.top - box.height / 3;
 }
 
 // The first match not above the top edge. Matches run down the page in order,

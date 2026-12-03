@@ -64,6 +64,8 @@ private val ConversationItem.isPlan: Boolean get() = tool?.todos != null
  *   the turn ends with the files it changed;
  * - to-do updates draw as the list they leave: a finished turn's last one where it
  *   happened, while the live turn's newest is pinned under the list ([livePlan]);
+ * - a finished turn's closing words are its reply, which stays out of the fold and
+ *   keeps its actions under it, drawn as one entry when written in pieces;
  * - a day divider where the date changes, the first only when it isn't [today], and a
  *   gap where a prompt comes over an hour after what came before.
  *
@@ -80,8 +82,11 @@ fun ConversationRow.Companion.rows(
 ): List<ConversationRow> {
     val rows = mutableListOf<ConversationRow>()
     val marks = dayMarks(zone, today)
-    fun draw(part: List<ConversationItem>, plan: ConversationItem?) =
-        drawn(part, marks, plan, splitAt)
+    fun draw(
+        part: List<ConversationItem>,
+        plan: ConversationItem?,
+        reply: List<ConversationItem>? = null
+    ) = drawn(part, marks, plan, splitAt, reply)
     val starts = items.indices.filter { it == 0 || items[it].isPrompt }
     var lastAt: Long? = null
     starts.forEachIndexed { n, start ->
@@ -97,14 +102,15 @@ fun ConversationRow.Companion.rows(
             }
         }
         val plan = if (finished) turn.lastOrNull { it.isPlan } else null
+        val reply = if (finished) closingWords(turn) else null
         val fold = if (prompt != null && finished) foldOf(turn) else null
         if (prompt != null && fold != null) {
             val work = turn.subList(1, fold)
             rows += draw(turn.subList(0, 1), plan)
             rows += ConversationRow.Work(tally(prompt.id, workedOf(turn), work, draw(work, plan)))
-            rows += draw(turn.subList(fold, turn.size), plan)
+            rows += draw(turn.subList(fold, turn.size), plan, reply)
         } else {
-            rows += draw(turn, plan)
+            rows += draw(turn, plan, reply)
         }
         if (finished) {
             turnEnd(turn, folded = fold != null)?.let { rows += ConversationRow.TurnEnd(it) }
@@ -171,8 +177,11 @@ private fun drawn(
     part: List<ConversationItem>,
     dayOf: (ConversationItem) -> LocalDate?,
     plan: ConversationItem?,
-    splitAt: String?
+    splitAt: String?,
+    reply: List<ConversationItem>?
 ): List<ConversationRow> = buildList {
+    val last = reply?.lastOrNull()
+    val lead = reply?.dropLast(1).orEmpty()
     val run = mutableListOf<ConversationStep>()
     val lookups = mutableListOf<ConversationItem>()
     fun settle() {
@@ -200,7 +209,11 @@ private fun drawn(
         when {
             tool == null -> {
                 flush()
-                add(ConversationRow.Entry(item))
+                if (item === last) {
+                    add(ConversationRow.Reply(item, lead))
+                } else if (lead.none { it === item }) {
+                    add(ConversationRow.Entry(item))
+                }
             }
 
             todos != null -> if (item === plan && todos.isNotEmpty()) {
@@ -243,6 +256,15 @@ private fun failures(calls: List<ConversationItem>): Pair<List<ConversationStep.
         if (putRight) fixed++ else failed += ConversationStep.Call(item, call)
     }
     return failed to fixed
+}
+
+/** A turn's closing words: the run of text that ends with its last. */
+private fun closingWords(turn: List<ConversationItem>): List<ConversationItem>? {
+    val last = turn.indexOfLast { it.kind is ConversationItem.Kind.Text }
+    if (last == -1) return null
+    var first = last
+    while (first > 0 && turn[first - 1].kind is ConversationItem.Kind.Text) first--
+    return turn.subList(first, last + 1)
 }
 
 /**

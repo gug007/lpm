@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, type RefObject } from "react";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { AgentSessionRef } from "../../agentSession";
@@ -35,6 +35,8 @@ export interface ConversationActions {
 export interface ConversationScope extends ConversationActions {
   projectName: string;
   session: AgentSessionRef;
+  /** The conversation's scrolling list, which a reply read aloud keeps its words in view in. */
+  scroller: RefObject<HTMLElement | null>;
 }
 
 // Where the conversation is at, for the few rows that show it.
@@ -91,4 +93,8 @@ export const HAIRLINE = "border-[color-mix(in_srgb,var(--text-primary)_9%,transp
 export const HAIRLINE_DIVIDE = "divide-[color-mix(in_srgb,var(--text-primary)_9%,transparent)]";
 export const FAILED_TINT = "bg-[color-mix(in_srgb,var(--accent-red)_6%,transparent)]";
 export const PILL_BUTTON = `flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-[var(--text-primary)] ${BUBBLE} hover:bg-[color-mix(in_srgb,var(--text-primary)_16%,transparent)]`;
+/** A pill floating over the conversation, centered across it, and its usual surface. */
+export const FLOATING_PILL =
+  "absolute left-1/2 flex -translate-x-1/2 items-center rounded-full border text-xs font-medium shadow-lg";
+export const FLOATING_SURFACE = "border-[var(--border)] bg-[var(--bg-secondary)]";
 export const LINK_BUTTON = "text-xs font-medium text-[var(--accent-blue)] hover:underline";

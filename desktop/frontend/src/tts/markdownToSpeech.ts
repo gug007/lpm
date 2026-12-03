@@ -29,7 +29,7 @@ const SPACED = /[_|<>[\]{}=#]/g;
  * Spoken, these become "check mark", "rightwards arrow", "black square".
  * Currency and "+" are meaning, not decoration, so they survive.
  */
-const DECORATIVE =
+export const DECORATIVE =
   /[←-⇿⌀-⏿─-➿⬀-⯿️\u{1F000}-\u{1FAFF}]/gu;
 
 /** One spoken run of text, tagged with the 1-based source line it came from. */
@@ -86,10 +86,9 @@ export function speechBlocks(markdown: string): SpeechBlock[] {
 /**
  * Which block is being spoken at `progress` (0–1), by character offset.
  *
- * Approximate by construction: no TTS engine here reports word timings, so this
- * assumes a roughly uniform speaking rate. Good enough at block granularity —
- * a second of drift rarely crosses a paragraph — and deliberately not used for
- * anything finer.
+ * Approximate by construction: it assumes a roughly uniform speaking rate.
+ * Good enough at block granularity — a second of drift rarely crosses a
+ * paragraph — and deliberately not used for anything finer.
  */
 export function speakingLineAt(blocks: SpeechBlock[], progress: number): number | null {
   if (!blocks.length) return null;

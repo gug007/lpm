@@ -16,6 +16,9 @@ export interface EntryAction {
   confirm?: { done: string; failed: string };
   /** Its menu is open: the button keeps its tooltip down, and the card stays up. */
   expanded?: boolean;
+  /** Under way (a reading aloud): the button is tinted, and the card stays up. */
+  active?: boolean;
+  spin?: boolean;
 }
 
 // What an entry offers: a row that stays under it when `inline`, otherwise a
@@ -31,17 +34,17 @@ export function ConversationEntryActions({
   inline?: boolean;
 }) {
   const [flashed, flash] = useConfirmFlashFor<{ label: string; ok: boolean; said: string }>();
-  const buttons = actions.map(({ label, icon: Icon, onClick, expanded, confirm }) => {
+  const buttons = actions.map(({ label, icon: Icon, onClick, expanded, confirm, active, spin }, i) => {
     const answer = flashed?.label === label ? flashed : null;
     const Shown = !answer ? Icon : answer.ok ? Check : X;
     const tone = !answer
-      ? `hover:text-[var(--text-primary)] ${expanded ? "bg-[var(--bg-hover)] text-[var(--text-primary)]" : inline ? "text-[var(--text-muted)]" : "text-[var(--text-secondary)]"}`
+      ? `hover:text-[var(--text-primary)] ${expanded ? "bg-[var(--bg-hover)] text-[var(--text-primary)]" : active ? "text-[var(--accent-blue)]" : inline ? "text-[var(--text-muted)]" : "text-[var(--text-secondary)]"}`
       : answer.ok
         ? "text-[var(--accent-green-text)]"
         : "text-[var(--accent-red-text)]";
     return (
       // Under a reply the tooltip opens below the row, off the words it copies.
-      <Tooltip key={label} content={answer?.said ?? label} side={inline ? "bottom" : "top"}>
+      <Tooltip key={i} content={answer?.said ?? label} side={inline ? "bottom" : "top"}>
         <button
           type="button"
           aria-label={label}
@@ -56,7 +59,7 @@ export function ConversationEntryActions({
           }}
           className={`flex h-6 w-6 items-center justify-center rounded-md hover:bg-[var(--bg-hover)] ${tone}`}
         >
-          <Shown size={13} aria-hidden="true" className={answer ? POP : undefined} />
+          <Shown size={13} aria-hidden="true" className={answer ? POP : spin ? "animate-spin" : undefined} />
         </button>
       </Tooltip>
     );
@@ -74,7 +77,7 @@ export function ConversationEntryActions({
       </div>
     );
   }
-  const shown = actions.some((a) => a.expanded) || flashed
+  const shown = actions.some((a) => a.expanded || a.active) || flashed
     ? "opacity-100"
     : "pointer-events-none opacity-0 group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100";
   return (

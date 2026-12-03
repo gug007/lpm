@@ -1,0 +1,105 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
+
+type Reading = {
+  status: string;
+  source: string | null;
+  text: string;
+  at: number | null;
+  progress: number;
+  duration: number;
+};
+
+const calls = vi.hoisted(() => ({
+  togglePause: vi.fn(),
+  seekBack: vi.fn(),
+  seekTo: vi.fn(),
+  stopReading: vi.fn(),
+}));
+const stores = vi.hoisted(() => ({ tts: null as unknown as UseBoundStore<StoreApi<Reading>> }));
+
+vi.mock("../store/tts", () => {
+  stores.tts = create<Reading>(() => ({ status: "idle", source: null, text: "", at: null, progress: 0, duration: 0 }));
+  return { useTTSStore: (select: (s: object) => unknown) => stores.tts((s) => select({ ...s, ...calls })) };
+});
+vi.mock("./TTSSpeedMenu", () => ({ TTSSpeedMenu: () => <button type="button">1.5×</button> }));
+
+import { ComposerReadAloudBar } from "./ComposerReadAloudBar";
+import { TTSControls } from "./TTSControls";
+
+const TEXT = "The four reviews are running. I'll apply fixes once all of them report.";
+
+let host: HTMLDivElement;
+let root: Root;
+const labelled = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+const bar = () => host.querySelector('[role="group"][aria-label="Reading aloud"]');
+const show = (node: React.ReactNode) => act(() => root.render(node));
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  Object.values(calls).forEach((c) => c.mockClear());
+  stores.tts.setState({ status: "playing", source: null, text: TEXT, at: TEXT.indexOf("them"), progress: 40, duration: 31 });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+it("shows the sentence being heard, the time and the controls", () => {
+  show(<ComposerReadAloudBar docked />);
+  expect(host.textContent).toContain("Reading");
+  expect(host.textContent).toContain("I'll apply fixes once all of them report.");
+  expect(host.textContent).toContain("0:12 / 0:31");
+  act(() => labelled("Pause")!.click());
+  expect(calls.togglePause).toHaveBeenCalled();
+  act(() => labelled("Back 5 seconds")!.click());
+  expect(calls.seekBack).toHaveBeenCalledWith(5);
+  act(() => labelled("Stop reading")!.click());
+  expect(calls.stopReading).toHaveBeenCalled();
+
+  act(() => stores.tts.setState({ status: "paused" }));
+  expect(host.textContent).toContain("Paused");
+  expect(labelled("Play")).not.toBeNull();
+});
+
+it("waits on the voice without a time to show", () => {
+  stores.tts.setState({ status: "loading", at: null, progress: 0, duration: 0 });
+  show(<ComposerReadAloudBar docked />);
+  expect(host.textContent).toContain("Preparing voice…");
+  expect(labelled("Preparing voice")!.disabled).toBe(true);
+  expect(host.textContent).not.toContain("/");
+});
+
+it("shows only in a composer in front, and only while reading", () => {
+  show(<ComposerReadAloudBar docked={false} />);
+  expect(bar()).toBeNull();
+  stores.tts.setState({ status: "idle" });
+  show(<ComposerReadAloudBar docked />);
+  expect(bar()).toBeNull();
+});
+
+it("keeps the floating player away while a composer has it", () => {
+  show(
+    <>
+      <ComposerReadAloudBar docked />
+      <TTSControls />
+    </>,
+  );
+  expect(host.querySelectorAll('button[aria-label="Stop reading"]')).toHaveLength(1);
+
+  show(
+    <>
+      <ComposerReadAloudBar docked={false} />
+      <TTSControls />
+    </>,
+  );
+  expect(bar()).toBeNull();
+  expect(host.querySelector(".backdrop-blur-xl")).not.toBeNull();
+});

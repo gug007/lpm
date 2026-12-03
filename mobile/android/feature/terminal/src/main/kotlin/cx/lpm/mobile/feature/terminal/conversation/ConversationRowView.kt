@@ -47,6 +47,19 @@ internal fun ConversationRowView(
 
         is ConversationRow.TurnEnd -> ConversationTurnEndView(row.end, actions, modifier)
 
+        is ConversationRow.Reply -> ConversationAnswer(
+            text = row.text,
+            links = actions.links,
+            onOpenPath = actions.onOpenPath,
+            onCompose = actions.onCompose,
+            modifier = modifier,
+            reply = true,
+            onFork = actions.onFork,
+            onForkCopy = actions.onForkCopy,
+            onRunCommand = actions.onRunCommand,
+            reading = actions.reading?.invoke(row.id, row.text)
+        )
+
         is ConversationRow.Entry -> when (val kind = row.item.kind) {
             is Kind.Prompt -> ConversationPrompt(
                 text = kind.text,

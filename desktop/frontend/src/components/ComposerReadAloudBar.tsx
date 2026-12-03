@@ -1,0 +1,108 @@
+import { AudioLines, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, X } from "lucide-react";
+import { canHighlight } from "../conversation/findHighlights";
+import { useDockReadAloud } from "../store/readAloudDock";
+import { useTTSStore } from "../store/tts";
+import { showHeardWord } from "../tts/heardWord";
+import { sentenceAt } from "../tts/sentenceAt";
+import { readingClock, TTSSeekTrack } from "./TTSSeekTrack";
+import { TTSSpeedMenu } from "./TTSSpeedMenu";
+import { Tooltip } from "./ui/Tooltip";
+
+const BACK_SECONDS = 5;
+const QUIET =
+  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--composer-fg-muted)] transition-colors hover:bg-[color-mix(in_srgb,var(--composer-fg)_10%,transparent)] hover:text-[var(--composer-fg)] disabled:opacity-40";
+
+// A reading's player as the top row of the composer it's docked in, so it never
+// covers the input: the sentence being heard, the time, and the line under it
+// is how far along it is. Only the composer of the pane in front docks it.
+export function ComposerReadAloudBar({ docked }: { docked: boolean }) {
+  const status = useTTSStore((s) => s.status);
+  const fromChat = useTTSStore((s) => s.source !== null);
+  const sentence = useTTSStore((s) => (s.at === null ? "" : sentenceAt(s.text, s.at)));
+  const progress = useTTSStore((s) => s.progress);
+  const duration = useTTSStore((s) => s.duration);
+  const togglePause = useTTSStore((s) => s.togglePause);
+  const seekBack = useTTSStore((s) => s.seekBack);
+  const stop = useTTSStore((s) => s.stopReading);
+  const shown = docked && status !== "idle";
+  useDockReadAloud(shown);
+  if (!shown) return null;
+
+  const loading = status === "loading";
+  const playing = status === "playing";
+  const toggleLabel = loading ? "Preparing voice" : playing ? "Pause" : "Play";
+  const elapsed = (Math.min(100, Math.max(0, progress)) / 100) * duration;
+
+  return (
+    <div role="group" aria-label="Reading aloud" className="@container">
+      <div className="flex h-9 items-center gap-1.5 pl-1.5 pr-1 text-[var(--composer-fg-muted)]">
+        <Tooltip content={toggleLabel}>
+          <button
+            type="button"
+            aria-label={toggleLabel}
+            onClick={togglePause}
+            disabled={loading}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--composer-fg)] text-[var(--composer-surface)] transition-opacity hover:opacity-85 disabled:cursor-default disabled:hover:opacity-100"
+          >
+            {loading ? (
+              <LoaderCircle size={12} strokeWidth={2.5} aria-hidden="true" className="animate-spin" />
+            ) : playing ? (
+              <Pause size={10} fill="currentColor" aria-hidden="true" />
+            ) : (
+              <Play size={10} fill="currentColor" aria-hidden="true" className="translate-x-px" />
+            )}
+          </button>
+        </Tooltip>
+        <Tooltip content={`Back ${BACK_SECONDS} seconds`}>
+          <button
+            type="button"
+            aria-label={`Back ${BACK_SECONDS} seconds`}
+            onClick={() => seekBack(BACK_SECONDS)}
+            disabled={loading || duration === 0}
+            className={QUIET}
+          >
+            <RotateCcw size={13} aria-hidden="true" />
+          </button>
+        </Tooltip>
+        <AudioLines
+          size={14}
+          aria-hidden="true"
+          className={`ml-0.5 shrink-0 ${playing ? "text-[var(--accent-blue)]" : ""}`}
+        />
+        <div className="flex min-w-0 flex-1 items-baseline gap-2 whitespace-nowrap text-[12px]">
+          <span className="shrink-0">{loading ? "Preparing voice…" : playing ? "Reading" : "Paused"}</span>
+          {sentence && !loading && (
+            <span
+              className={`hidden min-w-0 truncate @lg:block ${playing ? "text-[var(--composer-fg)]" : "text-[var(--composer-fg-secondary)]"}`}
+            >
+              {sentence}
+            </span>
+          )}
+        </div>
+        {duration > 0 && (
+          <span className="shrink-0 text-[11px] tabular-nums">
+            {readingClock(elapsed)} / {readingClock(duration)}
+          </span>
+        )}
+        <TTSSpeedMenu className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--composer-fg)_8%,transparent)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--composer-fg)] transition-colors hover:bg-[color-mix(in_srgb,var(--composer-fg)_14%,transparent)] data-[open=true]:bg-[var(--composer-fg)] data-[open=true]:text-[var(--composer-surface)]" />
+        {fromChat && canHighlight() && (
+          <Tooltip content="Show in chat" triggerClassName="hidden @md:inline-flex">
+            <button type="button" aria-label="Show in chat" onClick={showHeardWord} className={QUIET}>
+              <LocateFixed size={13} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        )}
+        <Tooltip content="Stop reading">
+          <button type="button" aria-label="Stop reading" onClick={stop} className={QUIET}>
+            <X size={13} aria-hidden="true" />
+          </button>
+        </Tooltip>
+      </div>
+      <TTSSeekTrack
+        className="h-0.5 bg-[var(--composer-border)] before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
+        fillClassName="bg-[var(--accent-blue)]"
+        knobClassName="bg-[var(--composer-fg)]"
+      />
+    </div>
+  );
+}

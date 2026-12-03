@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
+import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.designsystem.theme.appDarkTheme
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.web.TerminalWebController
 import cx.lpm.mobile.core.web.TerminalWebView
@@ -90,6 +92,8 @@ internal fun TerminalScreen(
     composer: @Composable () -> Unit = {}
 ) {
     val ground = state.look.theme.backgroundColor
+    val light = state.lightAround()
+    val around = if (light) Color.White else ground
     val textExtent = remember { TextExtent() }
     var hasContent by remember { mutableStateOf(false) }
     var savedShown by remember { mutableStateOf(false) }
@@ -100,26 +104,28 @@ internal fun TerminalScreen(
         delay(FIRST_CONTENT_FALLBACK_MS)
         hasContent = true
     }
-    Column(modifier.fillMaxSize().background(ground)) {
-        LpmTopBar(
-            containerColor = ground,
-            leading = {
-                GlassIconButton(
-                    icon = painterResource(DesignR.drawable.ic_arrow_back_ios_new),
-                    contentDescription = stringResource(R.string.terminal_back),
-                    onClick = onBack
+    Column(modifier.fillMaxSize().background(around)) {
+        LpmTheme(darkTheme = !light) {
+            LpmTopBar(
+                containerColor = around,
+                leading = {
+                    GlassIconButton(
+                        icon = painterResource(DesignR.drawable.ic_arrow_back_ios_new),
+                        contentDescription = stringResource(R.string.terminal_back),
+                        onClick = onBack
+                    )
+                },
+                trailing = trailing,
+                keepTitleCentered = true
+            ) {
+                TerminalTitle(
+                    label = terminal.label,
+                    statusLine = state.statusLine,
+                    agent = state.agent,
+                    git = state.git,
+                    gitLoading = state.gitLoading
                 )
-            },
-            trailing = trailing,
-            keepTitleCentered = true
-        ) {
-            TerminalTitle(
-                label = terminal.label,
-                statusLine = state.statusLine,
-                agent = state.agent,
-                git = state.git,
-                gitLoading = state.gitLoading
-            )
+            }
         }
         Column(
             Modifier.weight(
@@ -191,27 +197,37 @@ internal fun TerminalScreen(
                 Box(Modifier.align(Alignment.TopCenter)) { findBar() }
             }
             val endedHere = state.endedHere
-            limitBar()
-            if (state.showsComposer) {
-                composer()
-            } else if (state.showsConversation && state.ended == null && state.kept == null) {
-                ControlHandoffBar(
-                    ownerLabel = state.ownerLabel,
-                    background = ground,
-                    onTakeControl = onTakeControl
-                )
-            } else if (endedHere != null) {
-                TerminalEndedBar(
-                    label = terminal.label,
-                    ending = endedHere,
-                    background = ground,
-                    onRestart = onRestart.takeIf { state.canRestart },
-                    onClose = onCloseTab
-                )
+            LpmTheme(darkTheme = !light) {
+                limitBar()
+                if (state.showsComposer) {
+                    composer()
+                } else if (state.showsConversation && state.ended == null && state.kept == null) {
+                    ControlHandoffBar(
+                        ownerLabel = state.ownerLabel,
+                        background = around,
+                        onTakeControl = onTakeControl
+                    )
+                } else if (endedHere != null) {
+                    TerminalEndedBar(
+                        label = terminal.label,
+                        ending = endedHere,
+                        background = around,
+                        onRestart = onRestart.takeIf { state.canRestart },
+                        onClose = onCloseTab
+                    )
+                }
             }
         }
     }
 }
+
+/**
+ * A light conversation lights the screen around it too: the bar, the keys and the
+ * composer. Otherwise it's the terminal's dark.
+ */
+@Composable
+internal fun TerminalUiState.lightAround(): Boolean =
+    showsConversation && keptAnswer == null && !conversationAppearance.isDark(appDarkTheme())
 
 @Composable
 private fun AccountMoveOverlay(move: String?, background: Color) {

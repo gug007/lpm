@@ -20,6 +20,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { ConversationAsk } from "./ConversationAsk";
 import { ConversationAwaiting } from "./ConversationAwaiting";
 import { ConversationFindBar } from "./ConversationFindBar";
+import { ConversationBackToReading } from "./ConversationBackToReading";
 import { ConversationJumpButton } from "./ConversationJumpButton";
 import { ConversationKeys } from "./ConversationKeys";
 import { ConversationNewDivider } from "./ConversationNewDivider";
@@ -166,7 +167,7 @@ export function ConversationView({
     true,
   );
   const scope = useMemo<ConversationScope>(
-    () => ({ ...actions, projectName, session: { provider, sessionId } }),
+    () => ({ ...actions, projectName, session: { provider, sessionId }, scroller }),
     [actions, projectName, provider, sessionId],
   );
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
@@ -258,6 +259,7 @@ export function ConversationView({
               onEarlier={showEarlier}
             />
           )}
+          <ConversationBackToReading scroller={scroller} lower={find.open} />
           {!scroll.atEnd && (
             <ConversationJumpButton
               count={scroll.newCount}

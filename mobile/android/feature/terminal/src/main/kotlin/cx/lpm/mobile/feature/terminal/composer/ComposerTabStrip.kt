@@ -74,7 +74,7 @@ private fun TabChip(
     Row(
         modifier = modifier
             .background(
-                if (active) colors.tint.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f),
+                if (active) colors.tint.copy(alpha = 0.16f) else colors.label.copy(alpha = 0.06f),
                 CircleShape
             )
             .border(

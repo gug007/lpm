@@ -7,6 +7,7 @@ struct TerminalEndedBar: View {
     let label: String
     let ending: TerminalEnding
     let background: Color
+    var scheme: ColorScheme = .dark
     var onRestart: (() -> Void)?
     let onClose: () -> Void
 
@@ -18,7 +19,7 @@ struct TerminalEndedBar: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("\(label) \(how) — it no longer takes input.")
                 .font(.footnote)
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Color.primary.opacity(0.7))
                 .lineLimit(2)
             HStack(spacing: 10) {
                 if let onRestart {
@@ -40,12 +41,12 @@ struct TerminalEndedBar: View {
                     Label("Close tab", systemImage: "xmark")
                 }
                 .buttonStyle(.borderless)
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Color.primary.opacity(0.7))
                 Spacer(minLength: 0)
             }
             .font(.subheadline)
-            .tint(.white)
+            .tint(.primary)
         }
-        .terminalBottomBar(background)
+        .terminalBottomBar(background, scheme: scheme)
     }
 }

@@ -1,10 +1,10 @@
 import { ArrowDown, BellRing } from "lucide-react";
 import { useAgentDialog } from "../../agentDialogScreen";
 import { AGENT_STATE_LABEL } from "../../agentStatus";
+import { FLOATING_PILL, FLOATING_SURFACE } from "./conversationScope";
 
-const PILL =
-  "absolute bottom-3 left-1/2 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] shadow-lg";
-const PLAIN = "border-[var(--border)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)]";
+const PILL = `${FLOATING_PILL} bottom-3 max-w-[calc(100%-2rem)] gap-1.5 px-3 py-1.5 text-[var(--text-primary)]`;
+const PLAIN = `${FLOATING_SURFACE} hover:bg-[var(--bg-hover)]`;
 const WAITING =
   "border-[color-mix(in_srgb,var(--accent-amber)_50%,transparent)] bg-[color-mix(in_srgb,var(--accent-amber)_22%,var(--terminal-bg))] hover:bg-[color-mix(in_srgb,var(--accent-amber)_30%,var(--terminal-bg))]";
 

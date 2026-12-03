@@ -10,6 +10,8 @@ struct MarkdownText: View {
     /// The block being read aloud, if any. Block ids come from the shared parse, so
     /// the reader and the renderer agree on what "this block" means.
     private let speakingBlock: Int?
+    /// How deep the tint washes what's being read aloud.
+    static let speakingOpacity: CGFloat = 0.14
     private let selectable: Bool
     /// Where a code or bold span goes when tapped, for the spans that go somewhere.
     private let link: ((String) -> URL?)?
@@ -83,7 +85,7 @@ struct MarkdownText: View {
     /// out of the highlight.
     private func highlight(_ block: MarkdownBlock) -> Color {
         guard block.id == speakingBlock, !block.isCode else { return .clear }
-        return Color.accentColor.opacity(0.14)
+        return Color.accentColor.opacity(Self.speakingOpacity)
     }
 
     private static func headingFont(_ level: Int) -> Font {

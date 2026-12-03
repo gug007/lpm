@@ -19,6 +19,8 @@ struct ConversationRowActions {
     let opened: Binding<Set<String>>
     /// The agent, as a notice names it.
     var agent = "the agent"
+    /// The agent, as the lock screen names a reply read aloud.
+    var agentName = "Agent"
     /// Sends a prompt to the tab's agent; false when it couldn't go.
     var onSend: (String) -> Bool = { _ in false }
     var onShowTerminal: () -> Void = {}
@@ -45,6 +47,7 @@ struct ConversationRowView: View, Equatable {
     static func == (a: Self, b: Self) -> Bool {
         a.row == b.row && a.live == b.live && a.open == b.open && a.next == b.next
             && a.stoppedAfter == b.stoppedAfter && a.preview == b.preview && a.actions.agent == b.actions.agent
+            && a.actions.agentName == b.actions.agentName
             && a.actions.source == b.actions.source
             && a.actions.links == b.actions.links
             && (a.actions.onFork == nil) == (b.actions.onFork == nil)
@@ -80,16 +83,33 @@ struct ConversationRowView: View, Equatable {
                                    onCompose: actions.onCompose,
                                    onRewind: actions.onRewind.map { rewind in { rewind(item) } })
             case .text(let text):
-                ConversationAnswer(text: text, links: actions.links, onOpenPath: actions.onOpenPath,
-                                   onCompose: actions.onCompose, onFork: actions.onFork,
-                                   onForkCopy: actions.onForkCopy, onRunCommand: actions.onRunCommand)
-                    .equatable()
+                answer(text, reply: false)
             case .tool:
                 ConversationStepsCard(steps: [.tool(item)], live: live, actions: actions)
             case .notice(let text, let kind):
                 ConversationNoticeView(text: text, kind: kind, after: stoppedAfter, next: next, actions: actions)
             }
+        case .reply(let item, let lead):
+            answer((lead + [item]).compactMap(\.answer).joined(separator: "\n\n"), reply: true)
         }
+    }
+
+    private func answer(_ text: String, reply: Bool) -> some View {
+        ConversationAnswer(text: text, links: actions.links, reply: reply,
+                           reading: reply ? ConversationReading(id: "\(actions.source.terminal):\(row.id)",
+                                                                title: actions.agentName,
+                                                                subtitle: actions.source.project) : nil,
+                           onOpenPath: actions.onOpenPath,
+                           onCompose: actions.onCompose, onFork: actions.onFork,
+                           onForkCopy: actions.onForkCopy, onRunCommand: actions.onRunCommand)
+            .equatable()
+    }
+}
+
+private extension ConversationItem {
+    var answer: String? {
+        if case .text(let text) = kind { return text }
+        return nil
     }
 }
 

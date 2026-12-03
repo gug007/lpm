@@ -5,6 +5,9 @@ import Foundation
 enum ConversationRow: Identifiable, Equatable {
     /// A prompt, an answer or a notice.
     case item(ConversationItem)
+    /// A finished turn's closing words, which keep their actions under them: one
+    /// entry when written in pieces, `lead` the pieces before `item`.
+    case reply(ConversationItem, lead: [ConversationItem])
     /// Neighbouring calls on one card.
     case steps([ConversationStep])
     /// A subagent's call, on a card of its own.
@@ -21,7 +24,7 @@ enum ConversationRow: Identifiable, Equatable {
 
     var id: String {
         switch self {
-        case .item(let item), .agent(let item): return item.id
+        case .item(let item), .reply(let item, _), .agent(let item): return item.id
         case .plan(let id, _): return id
         case .steps(let steps): return "steps:" + (steps.first?.firstCall?.id ?? "")
         case .work(let work): return "work:" + work.turn
@@ -35,6 +38,7 @@ enum ConversationRow: Identifiable, Equatable {
     func holds(_ id: String) -> Bool {
         switch self {
         case .item(let item), .agent(let item): return item.id == id
+        case .reply(let item, let lead): return item.id == id || lead.contains { $0.id == id }
         case .plan(let plan, _): return plan == id
         case .steps(let steps): return steps.contains { $0.calls.contains { $0.id == id } }
         case .work(let work): return work.rows.contains { $0.holds(id) }

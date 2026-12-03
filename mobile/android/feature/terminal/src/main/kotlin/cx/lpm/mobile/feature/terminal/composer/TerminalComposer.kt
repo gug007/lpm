@@ -30,6 +30,7 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SlashCommand
+import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.feature.terminal.R
 
 private const val MENU_ANIMATION_MS = 120
@@ -64,7 +65,9 @@ internal class ComposerCallbacks(
     /** A prompt that wasn't sent, waiting again. */
     val onRetryWaiting: (String) -> Unit = {},
     /** The tab's queued prompts: back into the field, off, or into the turn now. */
-    val queued: QueuedPromptActions = QueuedPromptActions()
+    val queued: QueuedPromptActions = QueuedPromptActions(),
+    /** A reply from the key bar, sent as Send sends; null leaves the replies out. */
+    val onReply: ((String) -> Unit)? = null
 )
 
 /**
@@ -86,7 +89,8 @@ internal fun TerminalComposer(
     dictationStrip: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
     full: Boolean = false,
-    onToggleFull: () -> Unit = {}
+    onToggleFull: () -> Unit = {},
+    view: TerminalViewChoice? = null
 ) {
     val composer = state.composer
     val compact = with(LocalDensity.current) {
@@ -157,6 +161,7 @@ internal fun TerminalComposer(
             dictationStrip,
             full,
             onToggleFull,
+            view,
             if (full) Modifier.weight(1f) else Modifier
         )
     }
@@ -174,6 +179,7 @@ private fun KeysAndInput(
     dictationStrip: @Composable (Modifier) -> Unit,
     full: Boolean,
     onToggleFull: () -> Unit,
+    view: TerminalViewChoice?,
     modifier: Modifier = Modifier
 ) {
     val heightDp = with(LocalDensity.current) {
@@ -183,7 +189,9 @@ private fun KeysAndInput(
         SpecialKeyBar(
             onKey = callbacks.onKey,
             onHideKeyboard = callbacks.onHideKeyboard,
-            modifier = slot
+            modifier = slot,
+            view = view,
+            onReply = callbacks.onReply
         )
     }
     val pill = @Composable { slot: Modifier ->

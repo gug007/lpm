@@ -122,11 +122,26 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertEqual(done?.fixedLabel, "1 failed, then passed")
     }
 
-    func testKeepsAReplyWrittenInPiecesOutOfTheFold() {
+    func testKeepsAReplyWrittenInPiecesOutOfTheFoldAsOneEntry() {
         let items = [prompt("p"), text("t0"), tool("e1", "edit"), tool("x1", "run"), text("t1"), text("t2")]
         let drawn = rows(items)
-        XCTAssertEqual(drawn.map(\.id), ["p", "work:p", "t1", "t2"])
+        XCTAssertEqual(drawn.map(\.id), ["p", "work:p", "t2"])
         XCTAssertEqual(work(drawn[1])?.rows.map(\.id), ["t0", "steps:e1"])
+        XCTAssertEqual(drawn[2], .reply(items[5], lead: [items[4]]))
+        XCTAssertTrue(drawn[2].holds("t1"))
+        XCTAssertEqual(ids(items, live: true), ["p", "t0", "steps:e1", "t1", "t2"])
+    }
+
+    func testMarksAFinishedTurnsLastWordsAsItsReplyAndTheLiveTurnsNone() {
+        let items = [prompt("p1"), text("t0"), tool("e1", "edit"), text("t1"), prompt("p2"), text("t2")]
+        func replies(live: Bool) -> [String] {
+            rows(items, live: live).compactMap { row in
+                if case .reply = row { return row.id }
+                return nil
+            }
+        }
+        XCTAssertEqual(replies(live: true), ["t1"])
+        XCTAssertEqual(replies(live: false), ["t1", "t2"])
     }
 
     func testFoldsUpToTheLastStepWhenATurnEndedWithoutWordsAndNotALoneStep() {

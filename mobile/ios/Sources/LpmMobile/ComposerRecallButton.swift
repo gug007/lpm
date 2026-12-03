@@ -28,7 +28,7 @@ struct ComposerRecallButton: View {
             .foregroundStyle(Color.orange)
             .padding(.horizontal, 10)
             .frame(maxWidth: Self.maxWidth, minHeight: 30)
-            .background(Color.white.opacity(0.1), in: Capsule())
+            .background(Color.primary.opacity(0.1), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

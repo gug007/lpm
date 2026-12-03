@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +64,12 @@ private val SIDE_MARGIN = 16.dp
 internal val ROW_GAP = 14.dp
 private val END_MARKER = 1.dp
 
+/** What a conversation is drawn on: the terminal's [background] when it's dark. */
+@Composable
+@ReadOnlyComposable
+internal fun conversationSurface(background: Color): Color =
+    LpmTheme.colors.let { if (it.isDark) background else it.systemBackground }
+
 /**
  * An agent tab as a conversation instead of a terminal: what was asked, what the agent
  * said, and a line for each thing it did. It covers the terminal, which stays live
@@ -83,7 +90,7 @@ internal fun ConversationScreen(
     Box(
         modifier
             .fillMaxSize()
-            .background(if (colors.isDark) background else colors.systemBackground)
+            .background(conversationSurface(background))
             .pointerInput(Unit) { detectTapGestures {} }
     ) {
         if (state.isEmpty) {

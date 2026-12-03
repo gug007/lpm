@@ -3,6 +3,8 @@ package cx.lpm.mobile.feature.terminal
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -59,5 +61,20 @@ class TerminalSlots(
             onDuplicated: () -> Unit,
             onDismiss: () -> Unit
         ) -> Unit
-    )? = null
+    )? = null,
+    /**
+     * Reads a conversation's reply aloud from its own button, `sourceId` telling the
+     * reader which; `title` and `subtitle` are what the lock screen shows.
+     */
+    val messageReading: (
+        @Composable (
+            sourceId: String,
+            title: String,
+            subtitle: String,
+            markdown: String,
+            session: SessionKey
+        ) -> MessageReading
+    )? = null,
+    /** The reader under the conversation's top edge while it speaks, its band on `background`. */
+    val speechBar: @Composable (background: Color) -> Unit = {}
 )

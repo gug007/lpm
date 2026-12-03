@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -11,19 +12,22 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationPace
 import cx.lpm.mobile.core.ui.providerMeta
+import cx.lpm.mobile.feature.terminal.R
+import cx.lpm.mobile.feature.terminal.TerminalSlots
 import kotlinx.coroutines.delay
 
 /**
  * The conversation over an agent's terminal; [onShowTerminal] for what only it can
  * answer, [onCompose] to put text in the tab's composer, [onFork] and [onForkCopy] to
  * continue the session elsewhere. [background] is the terminal's, behind a dark
- * conversation.
+ * conversation. [slots] read a reply aloud, with the reader over the conversation.
  */
 @Composable
 internal fun ConversationRoute(
@@ -43,6 +47,7 @@ internal fun ConversationRoute(
     onRunCommand: ((String) -> Unit)? = null,
     /** The tab runs Claude Code, which can go back to before a prompt. */
     rewindable: Boolean = false,
+    slots: TerminalSlots = TerminalSlots(),
     viewModel: ConversationViewModel =
         hiltViewModel<ConversationViewModel, ConversationViewModel.Factory>(
             key = "conversation:${target.session}:${target.terminal}",
@@ -82,6 +87,14 @@ internal fun ConversationRoute(
     val items by rememberUpdatedState(state.items)
     val canRewind = rewindable && !state.paced && viewModel.canRewind()
     val agent = state.agent?.provider?.let { providerMeta(it).short }
+    val title = agent ?: stringResource(R.string.conversation_agent)
+    val reading = remember(slots, target, title) {
+        slots.messageReading?.let { read ->
+            @Composable { row: String, markdown: String ->
+                read("${target.terminal}:$row", title, target.project, markdown, target.session)
+            }
+        }
+    }
     val actions = remember(
         viewModel,
         agent,
@@ -97,7 +110,8 @@ internal fun ConversationRoute(
         onShowTerminal,
         onFork,
         onForkCopy,
-        onRunCommand
+        onRunCommand,
+        reading
     ) {
         ConversationActions(
             onLoadEarlier = viewModel::loadEarlier,
@@ -123,16 +137,20 @@ internal fun ConversationRoute(
             links = links,
             showsImages = showsImages,
             image = { item, index -> viewModel.image(images, item, index) },
-            onLoadImage = viewModel::loadImage
+            onLoadImage = viewModel::loadImage,
+            reading = reading
         )
     }
-    Box(modifier) {
-        ConversationScreen(
-            state = state,
-            background = background,
-            actions = actions,
-            onReadUpTo = viewModel::markSeen
-        )
-        rewind.Shown(Modifier.align(Alignment.BottomCenter))
+    Column(modifier) {
+        slots.speechBar(conversationSurface(background))
+        Box(Modifier.weight(1f)) {
+            ConversationScreen(
+                state = state,
+                background = background,
+                actions = actions,
+                onReadUpTo = viewModel::markSeen
+            )
+            rewind.Shown(Modifier.align(Alignment.BottomCenter))
+        }
     }
 }

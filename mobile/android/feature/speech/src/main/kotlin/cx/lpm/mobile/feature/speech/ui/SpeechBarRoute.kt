@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -29,11 +30,15 @@ import cx.lpm.mobile.feature.speech.data.SpeechError
 /**
  * The reader under a screen's navigation bar while it speaks, not over the composer:
  * it stays put while the conversation scrolls, and the reply field keeps the thumb
- * zone. The band takes the screen's own background so scrolled text doesn't show
+ * zone. The band takes the screen's own [background] so scrolled text doesn't show
  * around the capsule. Also raises "Couldn't read aloud".
  */
 @Composable
-fun SpeechBarRoute(modifier: Modifier = Modifier, viewModel: SpeechViewModel = hiltViewModel()) {
+fun SpeechBarRoute(
+    modifier: Modifier = Modifier,
+    background: Color = LpmTheme.colors.systemGroupedBackground,
+    viewModel: SpeechViewModel = hiltViewModel()
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     AnimatedVisibility(
         visible = state.isActive,
@@ -53,7 +58,7 @@ fun SpeechBarRoute(modifier: Modifier = Modifier, viewModel: SpeechViewModel = h
             onStop = viewModel::stop,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(LpmTheme.colors.systemGroupedBackground)
+                .background(background)
                 .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
         )
     }

@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Project
+import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.feature.terminal.R
 import cx.lpm.mobile.feature.terminal.TerminalSlots
 
@@ -20,7 +22,9 @@ internal fun ComposerRoute(
     modifier: Modifier = Modifier,
     onManageCommands: (() -> Unit)? = null,
     onSaveAsCommand: ((String) -> Unit)? = null,
-    onStop: (() -> Unit)? = null
+    onStop: (() -> Unit)? = null,
+    view: TerminalViewChoice? = null,
+    replies: Boolean = true
 ) {
     val duplicates = slots.duplicateSheet
     ComposerHost(
@@ -29,7 +33,7 @@ internal fun ComposerRoute(
         mode = ComposerMode(
             look = ComposerLook(
                 background = background,
-                field = Color.White.copy(alpha = FIELD_ALPHA),
+                field = LpmTheme.colors.label.copy(alpha = FIELD_ALPHA),
                 placeholder = stringResource(R.string.composer_placeholder)
             ),
             onPreviewFile = onPreviewFile,
@@ -37,6 +41,8 @@ internal fun ComposerRoute(
             onStop = onStop,
             onManageCommands = onManageCommands,
             onSaveAsCommand = onSaveAsCommand,
+            view = view,
+            replies = replies,
             memorySheet = slots.memorySheet,
             duplicateSheet = duplicates?.let { sheet ->
                 { prompt, copies, onDuplicated, onDismiss ->

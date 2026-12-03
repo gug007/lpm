@@ -41,9 +41,11 @@ import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.ui.tickingNow
 
-/** The desktop's dark `--accent-red` and `--accent-amber`. */
+/** The desktop's `--accent-red` and `--accent-amber`, dark and light. */
 private val Red = Color(0xFFF87171)
 private val Amber = Color(0xFFFBBF24)
+private val LightRed = Color(0xFFEF4444)
+private val LightAmber = Color(0xFFF59E0B)
 private val Shape = RoundedCornerShape(14.dp)
 private const val CLOCK_TICK_MS = 60_000L
 
@@ -67,9 +69,14 @@ internal fun TerminalLimitStopBar(
 ) {
     val now = tickingNow(periodMs = CLOCK_TICK_MS)
     if (!stop.holds(now.toDouble())) return
-    val tone = if (stop.kind == "model") Amber else Red
+    val dark = LpmTheme.colors.isDark
+    val tone = when {
+        stop.kind == "model" -> if (dark) Amber else LightAmber
+        else -> if (dark) Red else LightRed
+    }
     val offer = stop.offer.takeIf { canContinue }
     val reset = stop.reset(now.toDouble())
+    val ink = LpmTheme.colors.label
     Column(
         modifier
             .fillMaxWidth()
@@ -89,25 +96,25 @@ internal fun TerminalLimitStopBar(
                             append(stop.headline)
                         }
                         if (reset.isNotEmpty()) {
-                            withStyle(SpanStyle(color = Color.White.copy(alpha = 0.6f))) {
+                            withStyle(SpanStyle(color = ink.copy(alpha = 0.6f))) {
                                 append(" · $reset")
                             }
                         }
                     },
                     style = LpmTheme.typography.footnote,
-                    color = Color.White
+                    color = ink
                 )
                 Text(
                     text = stop.detail(now.toDouble()),
                     style = LpmTheme.typography.caption1,
-                    color = Color.White.copy(alpha = 0.55f)
+                    color = ink.copy(alpha = 0.55f)
                 )
             }
             PlainIconButton(
                 icon = painterResource(DesignR.drawable.ic_close),
                 contentDescription = stringResource(R.string.terminal_limit_dismiss),
                 onClick = onDismiss,
-                tint = Color.White.copy(alpha = 0.6f),
+                tint = ink.copy(alpha = 0.6f),
                 iconSize = 12.dp,
                 frame = 24.dp
             )
@@ -145,12 +152,12 @@ private fun PrimaryChoice(text: String, onClick: () -> Unit) {
     Text(
         text = text,
         style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-        color = Color.Black,
+        color = LpmTheme.colors.systemBackground,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color.White)
+            .background(LpmTheme.colors.label)
             .clickable(onClick = onClick)
             .padding(vertical = 9.dp)
     )
@@ -163,7 +170,7 @@ private fun OtherChoices(label: String, choices: @Composable ColumnScope.() -> U
         LinkButton(
             text = label,
             onClick = { open = true },
-            color = Color.White.copy(alpha = 0.7f),
+            color = LpmTheme.colors.label.copy(alpha = 0.7f),
             textStyle = LpmTheme.typography.footnote
         )
         ContextMenu(expanded = open, onDismissRequest = { open = false }, content = choices)

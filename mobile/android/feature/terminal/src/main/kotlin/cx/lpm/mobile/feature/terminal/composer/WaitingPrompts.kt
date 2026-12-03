@@ -68,13 +68,13 @@ private fun WaitingPromptRow(prompt: WaitingPrompt, onEdit: () -> Unit, onRetry:
         Text(
             prompt.text,
             style = LpmTheme.typography.body,
-            color = Color.White.copy(alpha = 0.6f),
+            color = LpmTheme.colors.label.copy(alpha = 0.6f),
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .widthIn(max = 320.dp)
                 .semantics { contentDescription = described }
-                .background(Color.White.copy(alpha = 0.06f), BubbleShape)
+                .background(LpmTheme.colors.label.copy(alpha = 0.06f), BubbleShape)
                 .dashedBorder(tint.copy(alpha = 0.55f))
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         )

@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -187,7 +186,7 @@ internal fun ComposerPill(
         if (showsToggle) {
             FullToggle(
                 full = full,
-                color = if (state.terminalTools) Color.White else LpmTheme.colors.label,
+                color = LpmTheme.colors.label,
                 onClick = onToggleFull,
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)
             )

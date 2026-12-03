@@ -35,7 +35,7 @@ internal fun ControlHandoffBar(
                 text = stringResource(R.string.terminal_active_on, ownerLabel),
                 modifier = Modifier.weight(1f),
                 style = LpmTheme.typography.footnote,
-                color = Color.White.copy(alpha = 0.7f),
+                color = LpmTheme.colors.label.copy(alpha = 0.7f),
                 maxLines = 2
             )
             CapsuleButton(
@@ -44,7 +44,7 @@ internal fun ControlHandoffBar(
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     onTakeControl()
                 },
-                color = Color.White,
+                color = LpmTheme.colors.label,
                 textStyle = LpmTheme.typography.subheadline
             )
         }

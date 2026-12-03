@@ -87,8 +87,11 @@
     <string name="conversation_rewinding">Rewinding…</string>
     <string name="conversation_rewind_failed">Couldn\'t Rewind</string>
     <string name="conversation_copy">Copy</string>
+    <string name="conversation_more">More</string>
     <string name="conversation_copy_markdown">Copy as Markdown</string>
     <string name="conversation_quote">Quote in Reply</string>
+    <string name="conversation_read_aloud">Read aloud</string>
+    <string name="conversation_stop_reading">Stop reading</string>
     <string name="conversation_share">Share</string>
     <string name="conversation_fork">Fork Session</string>
     <string name="conversation_fork_copy">Fork into Copy</string>
@@ -170,6 +173,11 @@
     <string name="key_left">Left</string>
     <string name="key_right">Right</string>
     <string name="key_hide_keyboard">Hide keyboard</string>
+    <string name="key_view_terminal">Terminal</string>
+    <string name="key_view_chat">Chat</string>
+    <string name="key_reply_yes">Yes</string>
+    <string name="key_reply_no">No</string>
+    <string name="key_reply_continue">Continue</string>
 
     <!-- Composer -->
     <string name="composer_placeholder">Message</string>

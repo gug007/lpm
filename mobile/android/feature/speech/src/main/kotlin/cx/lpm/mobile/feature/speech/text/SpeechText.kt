@@ -157,7 +157,7 @@ object SpeechText {
     }
 
     /** Foundation's `.alphanumerics`: letters, marks and numbers of every kind. */
-    private fun isAlphanumeric(cp: Int): Boolean = when (Character.getType(cp).toByte()) {
+    internal fun isAlphanumeric(cp: Int): Boolean = when (Character.getType(cp).toByte()) {
         Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER,
         Character.MODIFIER_LETTER, Character.OTHER_LETTER, Character.NON_SPACING_MARK,
         Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK,

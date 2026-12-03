@@ -1,0 +1,138 @@
+import CoreText
+import SwiftUI
+import UIKit
+
+/// A run of Markdown's prose blocks (headings, paragraphs, list items) as one
+/// attributed string, set as `MarkdownText` sets them, for a text view whose words
+/// can be selected across the run.
+enum MarkdownProse {
+    /// One color, so a string built again compares equal to the one shown.
+    static let accent = UIColor(Color.accentColor)
+    /// What's being read aloud: its sentence washed in the tint, as `MarkdownText`
+    /// washes a block, and the word deeper.
+    static let spokenSentence = accent.withAlphaComponent(MarkdownText.speakingOpacity)
+    static let spokenWord = accent.withAlphaComponent(0.4)
+
+    /// `mark` is what's being read aloud, in its block's words.
+    static func attributed(_ blocks: [MarkdownBlock], link: ((String) -> URL?)?,
+                           traits: UITraitCollection, mark: SpokenMark? = nil) -> NSAttributedString {
+        let out = NSMutableAttributedString()
+        let body = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: traits)
+        for (n, block) in blocks.enumerated() {
+            let style = NSMutableParagraphStyle()
+            style.paragraphSpacing = 8
+            var font = body
+            var marker: NSAttributedString?
+            switch block.kind {
+            case .heading(let level):
+                font = headingFont(level, traits: traits)
+                style.paragraphSpacingBefore = level <= 2 ? 8 : 2
+            case .listItem(let symbol, let depth):
+                let markerFont = body.monospacedDigits
+                let indent = CGFloat(depth) * 16
+                let width = (symbol as NSString).size(withAttributes: [.font: markerFont]).width
+                style.firstLineHeadIndent = indent
+                style.headIndent = indent + ceil(width) + 7
+                style.tabStops = [NSTextTab(textAlignment: .left, location: style.headIndent)]
+                marker = NSAttributedString(string: symbol + "\t", attributes: [
+                    .font: markerFont, .foregroundColor: UIColor.secondaryLabel,
+                ])
+            case .paragraph, .code, .rule:
+                break
+            }
+            let start = out.length
+            if n > 0 { out.append(NSAttributedString(string: "\n")) }
+            if let marker { out.append(marker) }
+            let words = out.length
+            out.append(inline(block.text, font: font, body: body, link: link))
+            out.addAttribute(.paragraphStyle, value: style, range: NSRange(location: start, length: out.length - start))
+            if let mark, mark.block == block.id {
+                let shown = NSRange(location: 0, length: out.length - words)
+                for (range, color) in [(mark.sentence, spokenSentence), (mark.word, spokenWord)] {
+                    guard let range, NSMaxRange(range) <= shown.length else { continue }
+                    out.addAttribute(.backgroundColor, value: color,
+                                     range: NSRange(location: words + range.location, length: range.length))
+                }
+            }
+        }
+        return out
+    }
+
+    /// A block's words as `attributed` draws them, without their styles.
+    static func plain(_ text: String) -> String {
+        String(parse(text).characters).replacingOccurrences(of: "\n", with: "\u{2028}")
+    }
+
+    /// Emphasis, code and links, read by Foundation's own Markdown parser as
+    /// `MarkdownText` reads them. A soft break stays inside its paragraph.
+    private static func parse(_ text: String) -> AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(
+            allowsExtendedAttributes: true,
+            interpretedSyntax: .inlineOnlyPreservingWhitespace,
+            failurePolicy: .returnPartiallyParsedIfPossible)
+        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+    }
+
+    private static func inline(_ text: String, font: UIFont, body: UIFont,
+                               link: ((String) -> URL?)?) -> NSAttributedString {
+        let parsed = parse(text)
+        let out = NSMutableAttributedString()
+        for run in parsed.runs {
+            let words = String(parsed[run.range].characters).replacingOccurrences(of: "\n", with: "\u{2028}")
+            let intent = run.inlinePresentationIntent ?? []
+            var attributes: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor.label]
+            if intent.contains(.code) {
+                attributes[.font] = UIFont.monospacedSystemFont(ofSize: body.pointSize, weight: .regular)
+                attributes[.foregroundColor] = accent
+            } else {
+                attributes[.font] = font.adding(bold: intent.contains(.stronglyEmphasized),
+                                                italic: intent.contains(.emphasized))
+            }
+            if intent.contains(.strikethrough) {
+                attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+            }
+            // A file a step touched, named in code or bold, opens it.
+            if let link, intent.contains(.code) || intent.contains(.stronglyEmphasized),
+               let url = link(String(parsed[run.range].characters)) {
+                attributes[.link] = url
+                attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
+            } else if let url = run.link {
+                attributes[.link] = url
+            }
+            out.append(NSAttributedString(string: words, attributes: attributes))
+        }
+        return out
+    }
+
+    private static func headingFont(_ level: Int, traits: UITraitCollection) -> UIFont {
+        switch level {
+        case 1: return UIFont.preferredFont(forTextStyle: .title3, compatibleWith: traits).adding(bold: true)
+        case 2: return UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traits)
+        case 3: return UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits).weighted(.semibold)
+        default: return UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits).weighted(.semibold)
+        }
+    }
+}
+
+private extension UIFont {
+    func adding(bold: Bool = false, italic: Bool = false) -> UIFont {
+        var traits = fontDescriptor.symbolicTraits
+        if bold { traits.insert(.traitBold) }
+        if italic { traits.insert(.traitItalic) }
+        guard traits != fontDescriptor.symbolicTraits,
+              let descriptor = fontDescriptor.withSymbolicTraits(traits) else { return self }
+        return UIFont(descriptor: descriptor, size: pointSize)
+    }
+
+    func weighted(_ weight: UIFont.Weight) -> UIFont {
+        UIFont.systemFont(ofSize: pointSize, weight: weight)
+    }
+
+    var monospacedDigits: UIFont {
+        let descriptor = fontDescriptor.addingAttributes([.featureSettings: [[
+            UIFontDescriptor.FeatureKey.type: kNumberSpacingType,
+            UIFontDescriptor.FeatureKey.selector: kMonospacedNumbersSelector,
+        ]]])
+        return UIFont(descriptor: descriptor, size: pointSize)
+    }
+}

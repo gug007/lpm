@@ -41,6 +41,8 @@ struct TerminalScreen: View {
     @AppStorage(TerminalPrefs.themeKey) private var themeRaw = TerminalPrefs.defaultTheme.rawValue
     // What agent tabs show, terminal or conversation (the "…" menu's View).
     @AppStorage(TerminalViewMode.storageKey) private var viewMode = TerminalViewMode.terminal
+    @AppStorage(AppearanceMode.conversationKey) private var conversationAppearance = AppearanceMode.system
+    @Environment(\.colorScheme) private var systemScheme
 
     private var theme: TerminalTheme { TerminalPrefs.theme(themeRaw) }
     private var liveProject: Project { model.projects.first(where: { $0.name == term.project }) ?? project }
@@ -74,9 +76,16 @@ struct TerminalScreen: View {
         // A conversation read earlier says more than its last answer.
         let reads = conversation != nil && !model.conversations.list(term.id).items.isEmpty
         let keptAnswer = kept.flatMap { !reads && (viewMode == .conversation || $0.screen == nil) ? $0.answer : nil }
+        // Terminal and Chat, in the "…" menu and on the composer's key bar.
+        let views = source != nil || (kept?.screen != nil && kept?.answer != nil) ? $viewMode : nil
         // The Mac still has the tab, so it can be run again or closed from here.
         let listed = model.terminals[term.project]?.contains { $0.id == term.id } == true
         let endedHere = ended.flatMap { !$0.restarted && listed && accountMove == nil ? $0 : nil }
+        // A light conversation lights the screen around it too: the bar, the keys and
+        // the composer.
+        let chrome: ColorScheme = conversation != nil && keptAnswer == nil
+            ? conversationAppearance.colorScheme ?? systemScheme : .dark
+        let ground = chrome == .dark ? theme.backgroundColor : .white
         // The terminal sits WITHIN the safe area (below the nav bar), so its top
         // rows aren't hidden under the title; the composer sits below it and rides
         // above the keyboard when it opens.
@@ -177,7 +186,7 @@ struct TerminalScreen: View {
             .animation(.easeOut(duration: 0.2), value: reopened)
             .animation(.easeOut(duration: 0.2), value: accountMove)
             if ended == nil, accountMove == nil, let stop = model.limitStop(for: term) {
-                TerminalLimitStopBar(term: term, stop: stop) { t in
+                TerminalLimitStopBar(term: term, stop: stop, scheme: chrome) { t in
                     model.claimControl(t.id)
                     switched = t
                 }
@@ -185,17 +194,17 @@ struct TerminalScreen: View {
             }
             if controlled && ended == nil {
                 TerminalComposer(store: model.composerStore(for: term.id, project: term.project, label: term.label),
-                                 terminalBackground: theme.backgroundColor,
-                                 fullHeight: composerRoom)
+                                 terminalBackground: ground, scheme: chrome,
+                                 fullHeight: composerRoom, viewMode: views)
                     .environment(model)
                     .id(term.id)
             } else if conversation != nil, ended == nil, kept == nil {
                 ControlHandoffBar(ownerLabel: model.controlOwnerLabel(term.id),
-                                  background: theme.backgroundColor) {
+                                  background: ground, scheme: chrome) {
                     model.claimControl(term.id)
                 }
             } else if let endedHere {
-                TerminalEndedBar(label: term.label, ending: endedHere, background: theme.backgroundColor,
+                TerminalEndedBar(label: term.label, ending: endedHere, background: ground, scheme: chrome,
                                  onRestart: model.canRestartTerminals ? { model.restartTerminal(term) } : nil,
                                  onClose: {
                                      model.closeTerminal(term.project, id: term.id)
@@ -203,7 +212,7 @@ struct TerminalScreen: View {
                                  })
             }
         }
-            .background(theme.backgroundColor.ignoresSafeArea(.all, edges: .all))
+            .background(ground.ignoresSafeArea(.all, edges: .all))
             // The space on offer, not what's in it: a composer taller than the screen
             // after rotating would otherwise keep reading as the room it needs.
             .frame(minHeight: 0, maxHeight: .infinity)
@@ -217,7 +226,7 @@ struct TerminalScreen: View {
             .followsGitChanges(term.project)
             .projectMenuToolbar(project: liveProject, terminal: term,
                                 onFind: controlled && ended == nil && conversation == nil ? { find.open() } : nil,
-                                viewMode: source != nil || (kept?.screen != nil && kept?.answer != nil) ? $viewMode : nil,
+                                viewMode: views,
                                 onSpawnedTerminal: openSpawned)
             .navigationDestination(item: $switched) { TerminalScreen(term: $0, project: liveProject).environment(model) }
             .tabMenuConfirmations(forkingIntoCopy: $forkingIntoCopy, closingOthers: .constant(nil))
@@ -282,13 +291,13 @@ struct TerminalScreen: View {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
                 withAnimation { hasContent = true }
             }
-            // Solid bar matching the terminal ground, scoped to this screen — the
-            // terminal sits below it (safe area), so the bar reads as one continuous
-            // surface with the terminal instead of letting the light background show
-            // through. `.dark` keeps title/back white (every theme has a dark bg).
-            .toolbarBackground(theme.backgroundColor, for: .navigationBar)
+            // Solid bar matching the ground, scoped to this screen — the terminal sits
+            // below it (safe area), so the bar reads as one continuous surface with it
+            // instead of letting the app's background show through. `.dark` keeps
+            // title/back white on a terminal (every theme has a dark bg).
+            .toolbarBackground(ground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarColorScheme(chrome, for: .navigationBar)
     }
 
     // The new terminal is owned by the desktop that opened it; claim it for this

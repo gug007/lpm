@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.navigation.PresentationScope
 import cx.lpm.mobile.core.ui.dictation.DictationCancelButton
 import cx.lpm.mobile.core.ui.dictation.DictationGhostMic
@@ -55,6 +56,10 @@ internal class ComposerMode(
     val onManageCommands: (() -> Unit)? = null,
     /** The command editor seeded with the field's text, from Send's "Save as command". */
     val onSaveAsCommand: ((String) -> Unit)? = null,
+    /** An agent tab's Terminal and Chat, for the key bar to switch; null with only a terminal. */
+    val view: TerminalViewChoice? = null,
+    /** The key bar offers replies in the chat; off while the agent asks. */
+    val replies: Boolean = true,
     val memorySheet: (
         @Composable (
             project: String,
@@ -106,9 +111,9 @@ internal fun ComposerHost(
         onRefuse = viewModel::refuseDictation
     )
     // What's drawn on the composer's field: a live Send's colors, and "+"'s color.
-    val liveGround = if (state.terminalTools) Color.White else LpmTheme.colors.tint
-    val liveGlyph = if (state.terminalTools) Color.Black else Color.White
-    val controlColor = if (state.terminalTools) Color.White else LpmTheme.colors.label
+    val liveGround = if (state.terminalTools) LpmTheme.colors.label else LpmTheme.colors.tint
+    val liveGlyph = if (state.terminalTools) LpmTheme.colors.systemBackground else Color.White
+    val controlColor = LpmTheme.colors.label
     val focusAsked = state.composer.focusAsked
     val focusAskedBefore = remember { focusAsked }
     LaunchedEffect(focusAsked) { if (focusAsked != focusAskedBefore) focusField = true }
@@ -155,6 +160,7 @@ internal fun ComposerHost(
         TerminalComposer(
             full = full,
             onToggleFull = { full = !full },
+            view = mode.view,
             state = state,
             input = viewModel.input,
             look = mode.look,
@@ -217,7 +223,12 @@ internal fun ComposerHost(
                     onEdit = viewModel::editQueued,
                     onRemove = viewModel::removeQueued,
                     onSendNow = viewModel::sendQueuedNow
-                )
+                ),
+                onReply = { text: String ->
+                    if (viewModel.sendReply(text)) {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    }
+                }.takeIf { mode.replies }
             ),
             dictationStrip = { stripModifier ->
                 DictationStrip(

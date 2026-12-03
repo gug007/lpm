@@ -5,6 +5,7 @@ import {
   type ModelPick,
   type SwitchableCLI,
 } from "./agentModelSwitch";
+import type { AIEffortOption } from "./types";
 
 // What each reasoning level actually buys you, in the CLI's own words — Claude's
 // from `claude --model <m> -p "/effort help"`, Codex's from the rows of its
@@ -44,6 +45,35 @@ const SHORT_LEVELS: Record<string, string> = {
 
 export function shortEffortLabel(effort: string, label: string): string {
   return SHORT_LEVELS[effort] ?? label;
+}
+
+// Levels kept off the menu's low-to-high track. Auto hands the choice back to
+// the model, so it has no place on the scale. Ultracode is Extra High plus
+// workflow orchestration for this session: a switch on top of a step, not a
+// step past Max, so it names the step it rides on.
+const AUTO_LEVEL = "auto";
+const MODE_STEPS: Record<string, string> = { ultracode: "xhigh" };
+
+/** A CLI's levels as the menu lays them out: the Auto chip, the steps of the
+ *  track in order, and the session modes listed under it. */
+export interface LevelLayout {
+  auto: AIEffortOption | null;
+  steps: AIEffortOption[];
+  modes: AIEffortOption[];
+}
+
+export function levelLayout(levels: AIEffortOption[]): LevelLayout {
+  return {
+    auto: levels.find((l) => l.value === AUTO_LEVEL) ?? null,
+    steps: levels.filter((l) => l.value !== AUTO_LEVEL && !(l.value in MODE_STEPS)),
+    modes: levels.filter((l) => l.value in MODE_STEPS),
+  };
+}
+
+/** The track step a level fills to: the level itself, or the step a mode
+ *  rides on. */
+export function levelStep(effort: string): string {
+  return MODE_STEPS[effort] ?? effort;
 }
 
 /** What the menu's cursor points at: a model, and a level for it ("" = none). */

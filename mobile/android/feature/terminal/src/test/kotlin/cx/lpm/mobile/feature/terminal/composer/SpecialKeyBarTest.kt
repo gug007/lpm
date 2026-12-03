@@ -2,9 +2,12 @@ package cx.lpm.mobile.feature.terminal.composer
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.TerminalViewChoice
+import cx.lpm.mobile.core.model.TerminalViewMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -21,11 +24,51 @@ class SpecialKeyBarTest {
     val compose = createComposeRule()
 
     private val sent = mutableListOf<String>()
+    private val replies = mutableListOf<String>()
+    private val picked = mutableListOf<TerminalViewMode>()
 
-    private fun show() = compose.setContent {
-        LpmTheme(darkTheme = true) {
-            SpecialKeyBar(onKey = { sent += it }, onHideKeyboard = {})
+    private fun show(mode: TerminalViewMode? = null, replying: Boolean = true) {
+        val onReply: ((String) -> Unit)? = if (replying) ({ replies += it }) else null
+        compose.setContent {
+            LpmTheme(darkTheme = true) {
+                SpecialKeyBar(
+                    onKey = { sent += it },
+                    onHideKeyboard = {},
+                    view = mode?.let {
+                        TerminalViewChoice(it, onPick = { pick -> picked += pick })
+                    },
+                    onReply = onReply
+                )
+            }
         }
+    }
+
+    @Test
+    fun `while the agent asks the chat's bar offers no replies`() {
+        show(TerminalViewMode.Conversation, replying = false)
+        compose.onNodeWithContentDescription("Control C").assertExists()
+        compose.onNodeWithText("No").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an agent tab's bar starts with the view it switches to`() {
+        show(TerminalViewMode.Terminal)
+        compose.onNodeWithText("Chat").performClick()
+        assertEquals(listOf(TerminalViewMode.Conversation), picked)
+    }
+
+    @Test
+    fun `in the chat the bar keeps esc and Control C, then offers replies`() {
+        show(TerminalViewMode.Conversation)
+        compose.onNodeWithText("Terminal").performClick()
+        compose.onNodeWithContentDescription("Escape").performClick()
+        compose.onNodeWithContentDescription("Control C").performClick()
+        compose.onNodeWithContentDescription("Tab").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Up").assertDoesNotExist()
+        listOf("Yes", "No", "Continue").forEach { compose.onNodeWithText(it).performClick() }
+        assertEquals(listOf(TerminalViewMode.Terminal), picked)
+        assertEquals(listOf(TerminalKeys.ESCAPE, TerminalKeys.CTRL_C), sent)
+        assertEquals(listOf("Yes", "No", "Continue"), replies)
     }
 
     @Test

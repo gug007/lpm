@@ -5,13 +5,14 @@ import SwiftUI
 struct ControlHandoffBar: View {
     let ownerLabel: String
     let background: Color
+    var scheme: ColorScheme = .dark
     let onTakeControl: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
             Text("Active on \(ownerLabel)")
                 .font(.footnote)
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Color.primary.opacity(0.7))
                 .lineLimit(2)
             Spacer(minLength: 8)
             Button("Take control") {
@@ -21,8 +22,8 @@ struct ControlHandoffBar: View {
             .font(.subheadline)
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
-            .tint(.white)
+            .tint(.primary)
         }
-        .terminalBottomBar(background)
+        .terminalBottomBar(background, scheme: scheme)
     }
 }

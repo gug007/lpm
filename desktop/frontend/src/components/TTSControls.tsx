@@ -1,34 +1,20 @@
-import { useCallback, useRef } from "react";
+import { useReadAloudDock } from "../store/readAloudDock";
 import { useTTSStore } from "../store/tts";
+import { TTSSeekTrack } from "./TTSSeekTrack";
 import { TTSSpeedMenu } from "./TTSSpeedMenu";
 
+// The reading's player when no composer is open to dock it.
 export function TTSControls() {
   const status = useTTSStore((s) => s.status);
-  const progress = useTTSStore((s) => s.progress);
-  const duration = useTTSStore((s) => s.duration);
+  const docked = useReadAloudDock((s) => s.docks > 0);
   const stopReading = useTTSStore((s) => s.stopReading);
   const seekBack = useTTSStore((s) => s.seekBack);
-  const seekTo = useTTSStore((s) => s.seekTo);
   const togglePause = useTTSStore((s) => s.togglePause);
 
-  const trackRef = useRef<HTMLDivElement>(null);
-
-  const handleTrackClick = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      const track = trackRef.current;
-      if (!track || duration === 0) return;
-      const rect = track.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      seekTo(ratio * duration);
-    },
-    [duration, seekTo],
-  );
-
-  if (status === "idle") return null;
+  if (status === "idle" || docked) return null;
 
   const isPlaying = status === "playing";
   const isLoading = status === "loading";
-  const pct = Math.min(100, Math.max(0, progress));
 
   return (
     <div className="absolute bottom-8 left-1/2 z-10 -translate-x-1/2">
@@ -49,20 +35,11 @@ export function TTSControls() {
           {isLoading ? <Spinner /> : isPlaying ? <PauseIcon /> : <PlayIcon />}
         </button>
 
-        <div
-          ref={trackRef}
-          onClick={handleTrackClick}
-          className="group relative h-1 flex-1 cursor-pointer overflow-hidden rounded-full bg-white/10"
-        >
-          <div
-            className="absolute inset-y-0 left-0 rounded-full bg-white/60 transition-[width] duration-150"
-            style={{ width: `${pct}%` }}
-          />
-          <div
-            className="absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-white opacity-0 shadow transition-opacity group-hover:opacity-100"
-            style={{ left: `calc(${pct}% - 5px)` }}
-          />
-        </div>
+        <TTSSeekTrack
+          className="h-1 flex-1 rounded-full bg-white/10"
+          fillClassName="rounded-full bg-white/60"
+          knobClassName="bg-white"
+        />
 
         <TTSSpeedMenu className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums text-white/50 transition-colors hover:bg-white/10 hover:text-white/90 data-[open=true]:bg-white/15 data-[open=true]:text-white" />
 

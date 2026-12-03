@@ -1,6 +1,7 @@
-# An agent tab as a conversation, from the "…" menu's View: the sample run's prompt,
-# what the agent said and a line for each step. Reads fold into one line, a step
-# opens to what it was given and what came back, and the composer sends to the tab.
+# An agent tab as a conversation, from the key bar's switch (the "…" menu's View
+# offers it too): the sample run's prompt, what the agent said and a line for each
+# step. Reads fold into one line, a step opens to what it was given and what came
+# back, and the composer sends to the tab.
 appId: cx.lpm.mobile
 name: 190-conversation
 tags: [demo, terminal, conversation]
@@ -15,6 +16,7 @@ tags: [demo, terminal, conversation]
 - extendedWaitUntil:
     visible: "Message"
     timeout: 10000
+- assertNotVisible: "Chat"
 - tapOn: "More"
 - extendedWaitUntil:
     visible: "Find in Terminal"
@@ -32,10 +34,16 @@ tags: [demo, terminal, conversation]
     timeout: 10000
 - tapOn: "More"
 - extendedWaitUntil:
-    visible: "Chat"
+    visible: "View"
     timeout: 5000
-- assertVisible: "View"
 - takeScreenshot: 1-menu
+- tapOn:
+    point: "50%,90%"
+- extendedWaitUntil:
+    notVisible: "View"
+    timeout: 5000
+# The key bar starts with the view it switches to.
+- assertVisible: "Escape"
 - tapOn: "Chat"
 - extendedWaitUntil:
     visible: "Implement the checkout redesign.*"
@@ -57,6 +65,9 @@ tags: [demo, terminal, conversation]
     visible: "Update the cart badge to match.*"
     timeout: 60000
 - assertVisible: ".*4 of 4 done"
+# While the agent asks, its question's card answers it: the key bar offers no replies.
+- assertVisible: "Control C"
+- assertNotVisible: "Yes"
 - takeScreenshot: 2-conversation
 - scrollUntilVisible:
     element: "(.*, )?Ran npm test.*"
@@ -104,10 +115,9 @@ tags: [demo, terminal, conversation]
     direction: UP
 - assertVisible: "Explore agent.*"
 - takeScreenshot: 5-work
-- tapOn: "More"
-- extendedWaitUntil:
-    visible: "Chat"
-    timeout: 5000
+# The chat's key bar keeps only the keys that stop the agent.
+- assertVisible: "Control C"
+- assertNotVisible: "Shift Tab"
 - tapOn: "Terminal"
 - extendedWaitUntil:
     notVisible: "(.*, )?Read 2 files.*"

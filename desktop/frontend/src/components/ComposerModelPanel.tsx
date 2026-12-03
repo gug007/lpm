@@ -1,9 +1,10 @@
 import { useState, type CSSProperties, type MouseEvent, type Ref } from "react";
 import { ChevronRight } from "lucide-react";
-import { effortBlurb, menuEffect } from "../agentModelMenu";
+import { effortBlurb, levelLayout, levelStep, menuEffect } from "../agentModelMenu";
 import { effortLabel, modelLabel, type ModelPick, type SwitchableCLI } from "../agentModelSwitch";
 import type { AIEffortOption, AIModelOption } from "../types";
-import { ComposerLevelSegments } from "./ComposerLevelSegments";
+import { ComposerLevelModeRow as ModeRow } from "./ComposerLevelModeRow";
+import { ComposerLevelTrack } from "./ComposerLevelTrack";
 import { ComposerModelCaption as Caption } from "./ComposerModelCaption";
 import { ComposerModelMenuRow as Row } from "./ComposerModelMenuRow";
 
@@ -18,6 +19,8 @@ interface ComposerModelPanelProps {
   rowId: string;
   cli: SwitchableCLI;
   pick: ModelPick;
+  // The running model's full name when the session reported one ("Opus 5.5").
+  name: string;
   // The cursor: the model the level row belongs to, and the level picked for it.
   model: string;
   effort: string;
@@ -34,13 +37,14 @@ interface ComposerModelPanelProps {
 }
 
 // The composer's model menu as one panel: the models, the levels of the one
-// under the cursor in a row beneath them, and what a switch will send.
+// under the cursor on a track beneath them, and what a switch will send.
 export function ComposerModelPanel({
   ref,
   style,
   rowId,
   cli,
   pick,
+  name,
   model,
   effort,
   top,
@@ -57,16 +61,22 @@ export function ComposerModelPanel({
   // A level under the pointer, described in place of the picked one.
   const [hoverEffort, setHoverEffort] = useState<string | null>(null);
   const described = hoverEffort ?? effort;
+  const previewing = hoverEffort !== null && hoverEffort !== effort;
   // What committing the cursor sends, said in words; "" when it is what runs.
   const effect = menuEffect(cli, { model, effort }, pick);
   const blurb = described ? effortBlurb(cli, described) : "";
+  const layout = levelLayout(levels);
+  const runningModel = pick.model ? name || modelLabel(cli, pick.model) : "";
+  const running = [runningModel, pick.effort ? effortLabel(cli, pick.model, pick.effort) : ""]
+    .filter(Boolean)
+    .join(" · ");
   const renderRow = (m: AIModelOption) => (
     <Row
       key={m.value}
       id={`${rowId}-model-${m.value}`}
-      label={m.label}
-      checked={pick.model === m.value}
+      label={pick.model === m.value ? runningModel : m.label}
       cursor={model === m.value}
+      running={pick.model === m.value}
       onMouseDown={onMouseDown}
       onClick={() => onSelectModel(m.value)}
     />
@@ -107,22 +117,30 @@ export function ComposerModelPanel({
       </div>
 
       <div className="border-t border-[var(--border)] pb-2">
-        <Caption label="Level" />
-        <ComposerLevelSegments
+        <Caption label="Level" trailing={effort ? effortLabel(cli, model, effort) : undefined} />
+        <ComposerLevelTrack
           idPrefix={`${rowId}-effort`}
-          levels={levels}
+          auto={layout.auto}
+          steps={layout.steps}
           allowed={allowed}
           cursor={effort}
+          hover={hoverEffort}
           running={model === pick.model ? pick.effort : ""}
           onMouseDown={onMouseDown}
           onHover={setHoverEffort}
           onChoose={onChooseLevel}
         />
         {/* Two lines held open, so the panel keeps its height as the
-            description changes under the pointer. */}
-        <p className="mt-1.5 line-clamp-2 min-h-[32px] px-3 text-[11.5px] leading-4 text-[var(--text-secondary)]">
+            description changes under the pointer. It describes the cursor's
+            level unless a hovered one is marked as a preview. */}
+        <p className="mt-2 line-clamp-2 min-h-[32px] px-3 text-[11.5px] leading-4 text-[var(--text-secondary)]">
           {described ? (
             <>
+              {previewing && (
+                <span className="mr-1.5 rounded bg-[var(--bg-active)] px-1 py-px align-[1px] text-[9px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                  Preview
+                </span>
+              )}
               <span className="font-medium text-[var(--text-primary)]">
                 {effortLabel(cli, model, described)}
               </span>
@@ -132,6 +150,29 @@ export function ComposerModelPanel({
             <span className="text-[var(--text-muted)]">Pick a level for {modelLabel(cli, model)}</span>
           )}
         </p>
+        {layout.modes.length > 0 && (
+          <div className="mt-1.5 border-t border-[var(--border)] pt-1.5">
+            {layout.modes.map((mode) => {
+              const offered = allowed.has(mode.value);
+              const on = offered && effort === mode.value;
+              return (
+                <ModeRow
+                  key={mode.value}
+                  id={`${rowId}-effort-${mode.value}`}
+                  label={mode.label}
+                  description={
+                    offered ? effortBlurb(cli, mode.value) : `Not available on ${modelLabel(cli, model)}`
+                  }
+                  on={on}
+                  offered={offered}
+                  onMouseDown={onMouseDown}
+                  // Off drops back to the step the mode rides on.
+                  onToggle={() => onChooseLevel(on ? levelStep(mode.value) : mode.value)}
+                />
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col gap-1 border-t border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-2">
@@ -150,7 +191,15 @@ export function ComposerModelPanel({
             </>
           ) : (
             <>
-              <span className="min-w-0 flex-1 text-[var(--text-muted)]">Pick a model, then its level</span>
+              <span className="min-w-0 flex-1 truncate text-[var(--text-muted)]">
+                {running ? (
+                  <>
+                    Running <span className="text-[var(--text-secondary)]">{running}</span>
+                  </>
+                ) : (
+                  "Pick a model, then its level"
+                )}
+              </span>
               <span className="shrink-0 text-[10.5px] text-[var(--text-muted)]">↑↓ model · ←→ level</span>
             </>
           )}

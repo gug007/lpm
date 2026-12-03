@@ -11,6 +11,7 @@ import cx.lpm.mobile.feature.speech.engine.ClipPlayer
 import cx.lpm.mobile.feature.speech.engine.SpeechEngine
 import cx.lpm.mobile.feature.speech.engine.Utterance
 import cx.lpm.mobile.feature.speech.playback.NowPlaying
+import cx.lpm.mobile.feature.speech.text.SpeechMarks
 import cx.lpm.mobile.feature.speech.text.SpeechText
 import java.util.Base64
 import java.util.UUID
@@ -51,6 +52,7 @@ class SpeechStore @Inject constructor(
     val state: StateFlow<SpeechState> = mutableState.asStateFlow()
 
     private var clip: ClipPlayer? = null
+    private var marks: SpeechMarks? = null
     private var pendingReqId: String? = null
     private val progress = SegmentProgress()
     private var ticker: Job? = null
@@ -94,6 +96,7 @@ class SpeechStore @Inject constructor(
             it.copy(rate = prefs.rate, title = title, subtitle = subtitle, sourceId = sourceId)
         }
         progress.reset(segments)
+        marks = SpeechMarks(markdown, segments)
 
         if (prefs.engine == SpeechPrefs.ENGINE_MAC) {
             // The Mac renders the whole document in one clip, so nothing reports
@@ -162,6 +165,7 @@ class SpeechStore @Inject constructor(
         clip = null
         pendingReqId = null
         progress.reset(emptyList())
+        marks = null
         mutableState.update { SpeechState(rate = it.rate, error = it.error) }
         nowPlaying.clear()
         audio.deactivate()
@@ -298,18 +302,24 @@ class SpeechStore @Inject constructor(
         } else {
             0.0
         }
+        val segment = progress.segmentAt(fraction)
         mutableState.update {
             it.copy(
                 elapsed = player.currentTime,
                 duration = player.duration,
                 progress = fraction,
-                speakingBlock = progress.blockAt(fraction)
+                speakingBlock = segment?.let { i -> progress.segments[i].blockId },
+                mark = segment?.let { i -> marks?.mark(i, null) }
             )
         }
     }
 
     private fun publishProgress() = mutableState.update {
-        it.copy(progress = progress.fraction, speakingBlock = progress.block)
+        it.copy(
+            progress = progress.fraction,
+            speakingBlock = progress.block,
+            mark = marks?.mark(progress.index, progress.word)
+        )
     }
 
     private fun fail(error: SpeechError) {

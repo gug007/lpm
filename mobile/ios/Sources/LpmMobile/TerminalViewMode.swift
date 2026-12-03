@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What an agent tab's screen shows: its terminal, or the conversation in it. Picked
-/// in the screen's "…" menu and kept for every agent tab.
+/// in the screen's "…" menu or on the composer's key bar, and kept for every agent tab.
 enum TerminalViewMode: String, CaseIterable, Identifiable {
     case terminal, conversation
 

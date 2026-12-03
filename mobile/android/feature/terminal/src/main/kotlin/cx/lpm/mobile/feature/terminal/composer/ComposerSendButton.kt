@@ -54,11 +54,13 @@ internal fun ComposerSendButton(
 ) {
     var open by remember { mutableStateOf(false) }
     val colors = LpmTheme.colors
-    // White on the dark terminal; the tint on a reply box, as iOS draws each.
+    // The label's color on a terminal or conversation; the tint on a reply box, as iOS
+    // draws each.
     val (ground, glyph) = when {
-        onTerminal && canSend -> (if (answer != null) answerAccent else Color.White) to Color.Black
+        onTerminal && canSend ->
+            (if (answer != null) answerAccent else colors.label) to colors.systemBackground
 
-        onTerminal -> Color.White.copy(alpha = 0.12f) to Color.White.copy(alpha = 0.35f)
+        onTerminal -> colors.label.copy(alpha = 0.12f) to colors.label.copy(alpha = 0.35f)
 
         canSend -> colors.tint to Color.White
 

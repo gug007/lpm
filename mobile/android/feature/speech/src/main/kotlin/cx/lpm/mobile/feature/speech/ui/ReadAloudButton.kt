@@ -7,8 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -19,7 +17,6 @@ import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.feature.speech.R
-import cx.lpm.mobile.feature.speech.data.ReadAloudResult
 
 /**
  * "Read aloud" beside a message's copy button; while that message is being read it
@@ -35,25 +32,8 @@ fun ReadAloudButton(
     session: SessionKey = SessionKey.Live,
     viewModel: SpeechViewModel = hiltViewModel()
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val haptics = LocalHapticFeedback.current
-    ReadAloudToggle(
-        reading = state.isActive && state.sourceId == sourceId,
-        onClick = {
-            when (viewModel.toggle(sourceId, title, subtitle, markdown, session)) {
-                ReadAloudResult.Started -> haptics.performHapticFeedback(
-                    HapticFeedbackType.ContextClick
-                )
-
-                ReadAloudResult.NothingToRead -> haptics.performHapticFeedback(
-                    HapticFeedbackType.Reject
-                )
-
-                ReadAloudResult.Stopped -> Unit
-            }
-        },
-        modifier = modifier
-    )
+    val reading = rememberMessageReading(sourceId, title, subtitle, markdown, session, viewModel)
+    ReadAloudToggle(reading = reading.reading, onClick = reading.toggle, modifier = modifier)
 }
 
 @Composable
@@ -81,5 +61,5 @@ fun ReadAloudToggle(reading: Boolean, onClick: () -> Unit, modifier: Modifier = 
 @Composable
 fun speakingBlockOf(sourceId: String, viewModel: SpeechViewModel = hiltViewModel()): Int? {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    return if (state.isActive && state.sourceId == sourceId) state.speakingBlock else null
+    return if (state.isReading(sourceId)) state.speakingBlock else null
 }

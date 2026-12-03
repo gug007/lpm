@@ -5,10 +5,12 @@ import { FIND_RESULT_LIMIT } from "../components/terminal/terminalFind";
 // still moves from match to match.
 const owners = new Map<symbol, { ranges: Range[]; current: Range | null }>();
 
+export const canHighlight = () => typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
+
 export function setFindHighlights(owner: symbol, ranges: Range[], current: Range | null): void {
   if (ranges.length === 0) owners.delete(owner);
   else owners.set(owner, { ranges, current });
-  if (typeof CSS === "undefined" || !("highlights" in CSS) || typeof Highlight === "undefined") return;
+  if (!canHighlight()) return;
   const found = [...owners.values()];
   CSS.highlights.set("conversation-find", new Highlight(...found.flatMap((f) => f.ranges.filter((r) => r !== f.current))));
   CSS.highlights.set("conversation-find-current", new Highlight(...found.flatMap((f) => (f.current ? [f.current] : []))));

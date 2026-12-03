@@ -23,8 +23,13 @@ final class SpeechStore {
     private(set) var progress: Double = 0
     /// The markdown block being spoken, for the reader's highlight.
     private(set) var speakingBlock: Int?
+    /// The sentence being spoken and the word in it, for a reply's marks.
+    private(set) var mark: SpokenMark?
 
     var isActive: Bool { mode != .idle }
+
+    /// Whether message `id` is the one being read.
+    func isReading(_ id: String) -> Bool { isActive && sourceID == id }
     /// Surfaced by the reader bar when the Mac couldn't produce audio.
     var speechError: String?
     /// True while the Mac is rendering audio and nothing is audible yet.
@@ -46,6 +51,7 @@ final class SpeechStore {
     @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
     @ObservationIgnored private let forwarder = SpeechDelegate()
     @ObservationIgnored private var segments: [SpeechSegment] = []
+    @ObservationIgnored private var marks: SpeechMarks?
     /// Characters before each segment, for the progress bar.
     @ObservationIgnored private var prefixChars: [Int] = []
     @ObservationIgnored private var totalChars = 0
@@ -83,6 +89,7 @@ final class SpeechStore {
         }
         stop()
         rate = SpeechPrefs.rate // Settings can have moved it since the last reading
+        marks = SpeechMarks(markdown, segments: segs)
 
         if SpeechPrefs.engine == "mac" {
             // The Mac renders the whole document in one clip, so nothing reports
@@ -185,7 +192,8 @@ final class SpeechStore {
         charsInCurrent = 0
         progress = 0
         elapsed = 0
-        speakingBlock = nil
+        marks = nil
+        heard(nil)
         sourceID = nil
         title = ""
         subtitle = ""
@@ -234,21 +242,30 @@ final class SpeechStore {
         elapsed = clip.currentTime
         duration = clip.duration
         progress = clip.duration > 0 ? min(1, clip.currentTime / clip.duration) : 0
-        speakingBlock = blockAt(progress)
+        heard(segmentAt(progress))
     }
 
-    /// Which block a fraction through the clip lands in, by character offset.
+    /// Where the voice is, for the reader's highlight and a reply's marks; the word in
+    /// segment `segment` when the voice says which.
+    private func heard(_ segment: Int?, word: NSRange? = nil) {
+        let block = segment.flatMap { segments.indices.contains($0) ? segments[$0].blockID : nil }
+        if block != speakingBlock { speakingBlock = block }
+        let mark = segment.flatMap { marks?.mark(segment: $0, word: word) }
+        if mark != self.mark { self.mark = mark }
+    }
+
+    /// Which segment a fraction through the clip lands in, by character offset.
     /// Assumes a roughly uniform speaking rate — the only option when the engine
     /// reports no timings.
-    private func blockAt(_ fraction: Double) -> Int? {
+    private func segmentAt(_ fraction: Double) -> Int? {
         guard !segments.isEmpty, totalChars > 0 else { return nil }
         let target = Double(totalChars) * min(max(0, fraction), 1)
         var seen = 0
-        for segment in segments {
+        for (i, segment) in segments.enumerated() {
             seen += segment.text.count
-            if Double(seen) >= target { return segment.blockID }
+            if Double(seen) >= target { return i }
         }
-        return segments.last?.blockID
+        return segments.count - 1
     }
 
     func setRate(_ rate: Double) {
@@ -312,7 +329,7 @@ final class SpeechStore {
         index = start
         charsInCurrent = 0
         elapsedAtSegmentStart = elapsed
-        speakingBlock = segments.indices.contains(start) ? segments[start].blockID : nil
+        heard(start)
         updateProgress()
 
         let voice = SpeechPrefs.voice()
@@ -349,13 +366,14 @@ final class SpeechStore {
         index = info.index
         charsInCurrent = 0
         elapsedAtSegmentStart = elapsed
-        speakingBlock = segments.indices.contains(info.index) ? segments[info.index].blockID : nil
+        heard(info.index)
         updateProgress()
     }
 
     fileprivate func willSpeak(range: NSRange, utterance: AVSpeechUtterance) {
         guard let info = utterances[ObjectIdentifier(utterance)], info.generation == generation else { return }
         charsInCurrent = range.location + range.length
+        heard(info.index, word: range)
         updateProgress()
     }
 

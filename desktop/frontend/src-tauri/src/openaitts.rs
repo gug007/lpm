@@ -9,6 +9,7 @@
 // and concatenated. AAC's self-framing ADTS stream makes naive concatenation
 // play as one file; that would not hold for WAV, which carries a header.
 use crate::secrets;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 const ENDPOINT: &str = "https://api.openai.com/v1/audio/speech";
@@ -91,6 +92,21 @@ pub fn synthesize(text: &str, voice: &str, speed: f64) -> Result<Vec<u8>, String
     speak(&key, &chunks, voice, speed, FORMAT)
 }
 
+// One client for every request, so a reading asked for a few sentences at a
+// time reuses its connection rather than shaking hands again for each.
+fn client() -> Result<&'static reqwest::blocking::Client, String> {
+    static CLIENT: OnceLock<reqwest::blocking::Client> = OnceLock::new();
+    if let Some(client) = CLIENT.get() {
+        return Ok(client);
+    }
+    let built = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(120))
+        .user_agent("lpm")
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(CLIENT.get_or_init(|| built))
+}
+
 /// Speak each piece in turn and join the audio, which holds together only for
 /// formats made of self-contained frames (AAC, MP3).
 pub(crate) fn speak(
@@ -110,11 +126,7 @@ pub(crate) fn speak(
         return Err("text is empty".into());
     }
 
-    let client = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(120))
-        .user_agent("lpm")
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = client()?;
 
     let mut audio = Vec::new();
     for piece in pieces {

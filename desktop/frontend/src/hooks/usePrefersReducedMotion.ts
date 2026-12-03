@@ -7,8 +7,8 @@ const subscribe = (onChange: () => void) => {
   return () => mql.removeEventListener("change", onChange);
 };
 
-const getSnapshot = () => mql.matches;
+export const prefersReducedMotion = () => mql.matches;
 
 export function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(subscribe, getSnapshot);
+  return useSyncExternalStore(subscribe, prefersReducedMotion);
 }

@@ -21,8 +21,6 @@ import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 
-private val MUTED = Color.White.copy(alpha = 0.7f)
-
 /**
  * In place of the composer once a terminal's process has ended: nothing typed here
  * could reach it, so this says so and offers the two ways on, as the desktop's bar
@@ -37,6 +35,8 @@ internal fun TerminalEndedBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ink = LpmTheme.colors.label
+    val muted = ink.copy(alpha = 0.7f)
     TerminalBottomBar(background, modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -46,7 +46,7 @@ internal fun TerminalEndedBar(
                     stringResource(R.string.terminal_exited_with_code, label, ending.code)
                 },
                 style = LpmTheme.typography.footnote,
-                color = MUTED,
+                color = muted,
                 maxLines = 2
             )
             Row(
@@ -58,7 +58,7 @@ internal fun TerminalEndedBar(
                         text = stringResource(R.string.terminal_restart),
                         onClick = onRestart,
                         enabled = !ending.restarting,
-                        color = Color.White,
+                        color = ink,
                         textStyle = LpmTheme.typography.subheadline,
                         leading = {
                             if (ending.restarting) {
@@ -67,7 +67,7 @@ internal fun TerminalEndedBar(
                                 Icon(
                                     painter = painterResource(DesignR.drawable.ic_refresh),
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = ink,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -79,7 +79,7 @@ internal fun TerminalEndedBar(
                     onClick = onClose,
                     icon = painterResource(DesignR.drawable.ic_close),
                     iconSize = 16.dp,
-                    color = MUTED
+                    color = muted
                 )
             }
         }

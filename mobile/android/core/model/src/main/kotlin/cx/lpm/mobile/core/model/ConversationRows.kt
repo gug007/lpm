@@ -17,6 +17,20 @@ sealed interface ConversationRow {
         override val id: String get() = item.id
     }
 
+    /**
+     * A finished turn's closing words, which keep their actions under them: one entry
+     * when written in pieces, [lead] the pieces before [item].
+     */
+    data class Reply(val item: ConversationItem, val lead: List<ConversationItem>) :
+        ConversationRow {
+        override val id: String get() = item.id
+
+        /** The pieces' words, as one answer. */
+        val text: String
+            get() = (lead + item).mapNotNull { (it.kind as? ConversationItem.Kind.Text)?.text }
+                .joinToString("\n\n")
+    }
+
     /** Neighbouring calls on one card, a line each. */
     data class Steps(val steps: List<ConversationStep>) : ConversationRow {
         override val id: String get() = "steps:" + steps.first().items.first().id
@@ -59,6 +73,7 @@ sealed interface ConversationRow {
     /** Whether entry [entry] is in the row, folded away or not. */
     fun holds(entry: String): Boolean = when (this) {
         is Entry -> item.id == entry
+        is Reply -> item.id == entry || lead.any { it.id == entry }
         is Agent -> item.id == entry
         is Plan -> id == entry
         is Steps -> steps.any { step -> step.items.any { it.id == entry } }

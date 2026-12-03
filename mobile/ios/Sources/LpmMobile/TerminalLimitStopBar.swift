@@ -8,6 +8,8 @@ struct TerminalLimitStopBar: View {
     @Environment(AppModel.self) private var model
     let term: TerminalInfo
     let stop: LimitStop
+    /// The screen's colors: the terminal's dark, or a light conversation's.
+    var scheme: ColorScheme = .dark
     var onSpawned: ((TerminalInfo) -> Void)? = nil
 
     private var tone: Color { ActionTint(stop.kind == "model" ? "amber" : "red")?.accent ?? .red }
@@ -31,17 +33,17 @@ struct TerminalLimitStopBar: View {
                 Circle().fill(tone).frame(width: 6, height: 6).padding(.top, 6)
                 VStack(alignment: .leading, spacing: 3) {
                     (Text(stop.headline).fontWeight(.semibold)
-                        + Text(reset.isEmpty ? "" : " · \(reset)").foregroundStyle(.white.opacity(0.6)))
+                        + Text(reset.isEmpty ? "" : " · \(reset)").foregroundStyle(Color.primary.opacity(0.6)))
                         .font(.footnote)
                     Text(stop.detail(now: now))
                         .font(.caption)
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(Color.primary.opacity(0.55))
                 }
                 Spacer(minLength: 0)
                 Button { model.dismissLimitStop(term) } label: {
                     Image(systemName: "xmark")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(Color.primary.opacity(0.6))
                         .frame(width: 24, height: 24)
                 }
                 .buttonStyle(.plain)
@@ -69,7 +71,7 @@ struct TerminalLimitStopBar: View {
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tone.opacity(0.4), lineWidth: 1))
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, scheme)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("terminal-limit-stop")
     }
@@ -100,8 +102,8 @@ struct TerminalLimitStopBar: View {
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
-                .background(.white, in: RoundedRectangle(cornerRadius: 10))
-                .foregroundStyle(.black)
+                .background(Color.primary, in: RoundedRectangle(cornerRadius: 10))
+                .foregroundStyle(Color(.systemBackground))
         }
         .buttonStyle(.plain)
     }
@@ -109,7 +111,7 @@ struct TerminalLimitStopBar: View {
     private func otherLabel(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(.white.opacity(0.7))
+            .foregroundStyle(Color.primary.opacity(0.7))
             .frame(maxWidth: .infinity)
     }
 }

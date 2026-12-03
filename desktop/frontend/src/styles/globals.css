@@ -228,6 +228,16 @@
   color: #1a1a1a;
 }
 
+/* A message being read aloud: a band on the sentence, a stronger one on the
+   word being heard. */
+::highlight(speech-sentence) {
+  background-color: color-mix(in srgb, var(--accent-blue) 14%, transparent);
+}
+
+::highlight(speech-word) {
+  background-color: color-mix(in srgb, var(--accent-blue) 40%, transparent);
+}
+
 body {
   margin: 0;
   font-family:

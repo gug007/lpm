@@ -1,227 +1,200 @@
 import { getAudioCtx } from "../sounds";
 
 export interface TTSPlayer {
-  play(audioData: ArrayBuffer): Promise<void>;
+  /** Begin a reading whose audio is still to come, clip by clip through `enqueue`. */
+  start(): void;
   enqueue(audioData: ArrayBuffer): void;
+  /** No more clips are coming: the reading ends with the last one. */
+  finish(): void;
   pause(): void;
   resume(): void;
   stop(): void;
-  seekBack(seconds: number): void;
+  /** Seconds from the start of the first clip, within what has been decoded. */
   seekTo(seconds: number): void;
-  onProgress(cb: (percent: number, elapsed: number, total: number) => void): void;
+  /** The clip being heard and how far into it, or null when nothing is being read. */
+  position(): { clip: number; time: number } | null;
+  /** Each clip once decoded, by its index in the reading. */
+  onDecoded(cb: (clip: number, audio: AudioBuffer) => void): void;
   onEnd(cb: () => void): void;
-  isPlaying(): boolean;
 }
 
+// Plays a reading's clips back to back as they arrive. A clip is decoded as soon
+// as it's handed over, so its length is known before it plays; when the voice
+// catches up with the engine it waits for the next clip rather than ending,
+// until `finish` says there are no more.
 export function createTTSPlayer(): TTSPlayer {
-  const queue: ArrayBuffer[] = [];
-  const history: AudioBuffer[] = [];
-  let progressCb: ((percent: number, elapsed: number, total: number) => void) | null = null;
+  const clips: AudioBuffer[] = [];
+  let decoding: Promise<void> = Promise.resolve();
+  let pending = 0;
+  let more = false;
+  let active = false;
+  let paused = false;
+  // Bumped by stop: decodes for an earlier reading are dropped.
+  let reading = 0;
+  // Bumped whenever playback jumps or halts: an earlier loop stops there.
+  let run = 0;
+  let wake: (() => void) | null = null;
+  let source: AudioBufferSourceNode | null = null;
+  let clip = 0;
+  let offset = 0;
+  let startedAt = 0;
+  let decodedCb: ((clip: number, audio: AudioBuffer) => void) | null = null;
   let endCb: (() => void) | null = null;
 
-  let currentSource: AudioBufferSourceNode | null = null;
-  let currentChunkIdx = -1;
-  let playing = false;
-  let paused = false;
-  let startTime = 0;
-  let pauseOffset = 0;
-  let progressTimer: ReturnType<typeof setInterval> | null = null;
-  let totalDuration = 0;
-
-  function chunkStartTime(): number {
-    let t = 0;
-    for (let i = 0; i < currentChunkIdx; i++) t += history[i].duration;
-    return t;
-  }
-
-  function absolutePosition(): number {
-    const base = chunkStartTime();
-    if (paused) return base + pauseOffset;
-    const ctx = getAudioCtx();
-    return base + pauseOffset + (ctx.currentTime - startTime);
-  }
-
-  function reportProgress() {
-    if (!progressCb || totalDuration === 0) return;
-    const pos = absolutePosition();
-    const percent = Math.min(100, (pos / totalDuration) * 100);
-    progressCb(percent, pos, totalDuration);
-  }
-
-  function startProgressTracking() {
-    stopProgressTracking();
-    progressTimer = setInterval(reportProgress, 100);
-  }
-
-  function stopProgressTracking() {
-    if (progressTimer !== null) {
-      clearInterval(progressTimer);
-      progressTimer = null;
-    }
+  function nudge() {
+    const w = wake;
+    wake = null;
+    w?.();
   }
 
   function stopSource() {
-    if (currentSource) {
-      currentSource.onended = null;
-      currentSource.stop();
-      currentSource.disconnect();
-      currentSource = null;
+    if (!source) return;
+    source.onended = null;
+    try {
+      source.stop();
+    } catch {
+      /* never started */
     }
+    source.disconnect();
+    source = null;
   }
 
-  function finishIfDone() {
-    if (playing) {
-      stopProgressTracking();
-      playing = false;
-      reportProgress();
-      endCb?.();
-    }
+  function heard(): number {
+    if (!source) return offset;
+    const length = clips[clip]?.duration ?? 0;
+    return Math.min(length, offset + getAudioCtx().currentTime - startedAt);
   }
 
-  function findChunkAt(pos: number): { idx: number; offset: number } | null {
-    let idx = 0;
-    let remaining = pos;
-    while (idx < history.length && remaining > history[idx].duration) {
-      remaining -= history[idx].duration;
-      idx++;
-    }
-    return idx < history.length ? { idx, offset: remaining } : null;
-  }
-
-  function playChunkFrom(idx: number, offset: number): Promise<void> {
-    const buf = history[idx];
-    if (!buf) return Promise.resolve();
-
-    currentChunkIdx = idx;
-    pauseOffset = offset;
-
-    return new Promise<void>((resolve) => {
-      const ctx = getAudioCtx();
-      const source = ctx.createBufferSource();
-      source.buffer = buf;
-      source.connect(ctx.destination);
-      currentSource = source;
-
-      source.onended = () => {
-        source.disconnect();
-        if (!playing) { resolve(); return; }
-        currentSource = null;
-        pauseOffset = 0;
+  function playClip(index: number, from: number): Promise<void> {
+    const ctx = getAudioCtx();
+    const buffer = clips[index];
+    return new Promise((resolve) => {
+      const node = ctx.createBufferSource();
+      node.buffer = buffer;
+      node.connect(ctx.destination);
+      node.onended = () => {
+        node.disconnect();
+        if (source === node) {
+          source = null;
+          offset = buffer.duration;
+        }
         resolve();
       };
-
-      startTime = ctx.currentTime;
-      source.start(0, offset);
+      source = node;
+      startedAt = ctx.currentTime;
+      node.start(0, Math.min(from, buffer.duration));
     });
   }
 
-  async function playFrom(chunkIdx: number, offset: number): Promise<void> {
-    await playChunkFrom(chunkIdx, offset);
-    if (!playing) return;
-
-    for (let i = chunkIdx + 1; i < history.length && playing; i++) {
-      await playChunkFrom(i, 0);
-      if (!playing) return;
-    }
-
-    while (queue.length > 0 && playing) {
-      const data = queue.shift()!;
-      const ctx = getAudioCtx();
-      const buffer = await ctx.decodeAudioData(data);
-      history.push(buffer);
-      totalDuration += buffer.duration;
-      await playChunkFrom(history.length - 1, 0);
-      if (!playing) return;
-    }
-  }
-
-  function seekToPosition(targetPos: number) {
-    const target = findChunkAt(Math.max(0, Math.min(targetPos, totalDuration)));
-    if (!target) return;
+  function stop() {
+    reading++;
+    run++;
+    active = false;
+    paused = false;
+    more = false;
+    pending = 0;
     stopSource();
-    paused = false;
-    playFrom(target.idx, target.offset).then(finishIfDone);
-    startProgressTracking();
+    clips.length = 0;
+    clip = 0;
+    offset = 0;
+    nudge();
   }
 
-  async function startPlayback(firstData: ArrayBuffer): Promise<void> {
-    playing = true;
-    paused = false;
-    totalDuration = 0;
-    history.length = 0;
-    currentChunkIdx = -1;
-
+  async function playFrom(index: number, from: number) {
+    const mine = ++run;
+    stopSource();
+    const live = () => mine === run && active && !paused;
     const ctx = getAudioCtx();
     if (ctx.state === "suspended") await ctx.resume();
-
-    const buffer = await ctx.decodeAudioData(firstData);
-    history.push(buffer);
-    totalDuration += buffer.duration;
-
-    startProgressTracking();
-    await playFrom(0, 0);
-    stopProgressTracking();
-    finishIfDone();
+    for (let at = index, start = from; live(); at++, start = 0) {
+      clip = at;
+      offset = start;
+      while (live() && at >= clips.length) {
+        if (pending === 0 && !more) {
+          active = false;
+          endCb?.();
+          return;
+        }
+        await new Promise<void>((r) => (wake = r));
+      }
+      if (!live()) return;
+      await playClip(at, start);
+    }
   }
 
   return {
-    async play(audioData: ArrayBuffer): Promise<void> {
-      if (playing) this.stop();
-      await startPlayback(audioData);
+    start() {
+      stop();
+      active = true;
+      more = true;
+      void playFrom(0, 0);
     },
 
-    enqueue(audioData: ArrayBuffer): void {
-      queue.push(audioData);
+    enqueue(audioData) {
+      if (!active) return;
+      const mine = reading;
+      pending++;
+      decoding = decoding.then(async () => {
+        const ctx = getAudioCtx();
+        let audio: AudioBuffer;
+        try {
+          audio = await ctx.decodeAudioData(audioData);
+        } catch {
+          // A silent stand-in keeps every later clip at its index.
+          audio = ctx.createBuffer(1, 1, ctx.sampleRate);
+        }
+        if (mine !== reading) return;
+        pending--;
+        clips.push(audio);
+        decodedCb?.(clips.length - 1, audio);
+        nudge();
+      });
     },
 
-    pause(): void {
-      if (!playing || paused || !currentSource) return;
-      const ctx = getAudioCtx();
+    finish() {
+      more = false;
+      nudge();
+    },
+
+    pause() {
+      if (!active || paused) return;
+      offset = heard();
       paused = true;
-      pauseOffset += ctx.currentTime - startTime;
+      run++;
       stopSource();
-      stopProgressTracking();
+      nudge();
     },
 
-    resume(): void {
-      if (!playing || !paused || currentChunkIdx < 0) return;
+    resume() {
+      if (!active || !paused) return;
       paused = false;
-      playFrom(currentChunkIdx, pauseOffset).then(finishIfDone);
-      startProgressTracking();
+      void playFrom(clip, offset);
     },
 
-    seekBack(seconds: number): void {
-      if (!playing || currentChunkIdx < 0) return;
-      seekToPosition(absolutePosition() - seconds);
-    },
+    stop,
 
-    seekTo(seconds: number): void {
-      if (!playing || history.length === 0) return;
-      seekToPosition(seconds);
-    },
-
-    stop(): void {
-      playing = false;
+    seekTo(seconds) {
+      if (!active || clips.length === 0) return;
+      let rest = Math.max(0, seconds);
+      let index = 0;
+      while (index < clips.length - 1 && rest >= clips[index].duration) {
+        rest -= clips[index].duration;
+        index++;
+      }
       paused = false;
-      stopProgressTracking();
-      stopSource();
-      currentChunkIdx = -1;
-      queue.length = 0;
-      history.length = 0;
-      totalDuration = 0;
-      pauseOffset = 0;
+      void playFrom(index, Math.min(rest, clips[index].duration));
     },
 
-    onProgress(cb: (percent: number, elapsed: number, total: number) => void): void {
-      progressCb = cb;
+    position() {
+      return active ? { clip, time: heard() } : null;
     },
 
-    onEnd(cb: () => void): void {
+    onDecoded(cb) {
+      decodedCb = cb;
+    },
+
+    onEnd(cb) {
       endCb = cb;
-    },
-
-    isPlaying(): boolean {
-      return playing && !paused;
     },
   };
 }

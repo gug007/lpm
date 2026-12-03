@@ -1,0 +1,59 @@
+# An agent's reply read aloud from its row in the conversation, between Copy and
+# Quote in Reply: the reader's bar appears over the conversation with the transport,
+# Pause turns into Play, and "Stop reading" ends it and gives the reply its "Read
+# aloud" back. Nothing here depends on hearing the voice.
+appId: cx.lpm.mobile
+name: 102-read-aloud-reply
+tags: [demo, terminal, conversation, speech]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
+- tapOn: "Chat"
+- extendedWaitUntil:
+    visible: "Implement the checkout redesign.*"
+    timeout: 10000
+# The sample agent works through its turn and asks; the next prompt ends the turn,
+# whose last words keep their actions under them.
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 90000
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    visible: "Noted.*"
+    timeout: 8000
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Good call.*"
+    timeout: 8000
+- scrollUntilVisible:
+    element: "Read aloud"
+    direction: UP
+    centerElement: true
+- tapOn: "Read aloud"
+- extendedWaitUntil:
+    visible: "Pause"
+    timeout: 5000
+- assertVisible: "Previous sentence"
+- assertVisible: "Next sentence"
+- tapOn: "Pause"
+- extendedWaitUntil:
+    visible: "Play"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-reading-paused
+- tapOn:
+    text: "Stop reading"
+    index: 0
+- extendedWaitUntil:
+    notVisible: "Play"
+    timeout: 5000
+- assertVisible: "Read aloud"
+- assertNotVisible: "Stop reading"

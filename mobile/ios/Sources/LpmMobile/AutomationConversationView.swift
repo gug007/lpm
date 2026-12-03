@@ -71,21 +71,7 @@ struct AutomationConversationView: View {
             .padding(16)
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        // The reader sits under the nav bar, not over the composer: it stays put
-        // while the conversation scrolls, and the reply field keeps the thumb zone.
-        // The band takes the chat's own background so scrolled text doesn't show
-        // through around the capsule.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if model.speech.isActive {
-                SpeechBar(store: model.speech)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 4)
-                    .padding(.bottom, 8)
-                    .background(Color(.systemGroupedBackground))
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .animation(.easeOut(duration: 0.2), value: model.speech.isActive)
+        .modifier(SpeechBarInset(store: model.speech, background: Color(.systemGroupedBackground)))
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if job?.runKind == "prompt" {
                 TerminalComposer(
@@ -133,23 +119,11 @@ struct AutomationConversationView: View {
         .onChange(of: model.automationFollowupError[key]) { _, error in
             if error != nil { pendingMessage = nil }
         }
-        .alert("Couldn't read aloud", isPresented: speechErrorPresented) {
-            Button("OK", role: .cancel) { model.speech.speechError = nil }
-        } message: {
-            Text(model.speech.speechError ?? "")
-        }
         .alert("Couldn't send message", isPresented: followupErrorPresented) {
             Button("OK", role: .cancel) { model.automationFollowupError[key] = nil }
         } message: {
             Text(model.automationFollowupError[key] ?? "")
         }
-    }
-
-    private var speechErrorPresented: Binding<Bool> {
-        Binding(
-            get: { model.speech.speechError != nil },
-            set: { if !$0 { model.speech.speechError = nil } }
-        )
     }
 
     private var followupErrorPresented: Binding<Bool> {
@@ -188,7 +162,7 @@ private struct AutomationMessage: View {
     let jobId: String
 
     private var quiet: Bool { !isRoot && entry.result == "completed" }
-    private var isReading: Bool { model.speech.isActive && model.speech.sourceID == sourceID }
+    private var isReading: Bool { model.speech.isReading(sourceID) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

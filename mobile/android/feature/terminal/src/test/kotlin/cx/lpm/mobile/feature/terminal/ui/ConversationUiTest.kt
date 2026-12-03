@@ -7,11 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -129,9 +127,37 @@ class ConversationUiTest {
                 ConversationItem("t", Kind.Text("Changed **page.tsx**.\n\nDone."))
             )
         )
-        compose.onNodeWithText("Done.").performTouchInput { longClick() }
-        compose.onNodeWithText("Quote in Reply").performClick()
+        compose.onNodeWithContentDescription("Quote in Reply").performClick()
         assertEquals(listOf("compose > Changed page.tsx.\n> Done.\n\n"), events)
+    }
+
+    @Test
+    fun `a turn's reply copies with a check and has the rest under More`() {
+        val answer = ConversationItem("t", Kind.Text("Done."))
+        show(items(ConversationItem("p", Kind.Prompt("Fix it", 0)), answer))
+        compose.onNodeWithContentDescription("Copy").performClick()
+        compose.onNodeWithContentDescription("Copied").assertExists()
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Copy as Markdown").assertExists()
+        compose.onNodeWithText("Share").assertExists()
+    }
+
+    @Test
+    fun `words still coming have no actions under them`() {
+        val items =
+            listOf(
+                ConversationItem("p", Kind.Prompt("Fix it", 0)),
+                ConversationItem("t", Kind.Text("Looking"))
+            )
+        show(
+            ConversationUiState(
+                items = items,
+                rows = ConversationRow.rows(items, live = true),
+                loaded = true
+            )
+        )
+        compose.onNodeWithText("Looking").assertExists()
+        compose.onNodeWithContentDescription("Quote in Reply").assertDoesNotExist()
     }
 
     @Test

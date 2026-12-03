@@ -111,6 +111,17 @@ class ComposerViewModelTest {
     }
 
     @Test
+    fun `a reply from the key bar goes out and leaves the draft be`() = runTest {
+        val s = setup()
+        type(s.vm, "half a thought")
+        assertTrue(s.vm.sendReply("Continue"))
+        testScheduler.runCurrent()
+        assertEquals(listOf("Continue"), submitted)
+        assertEquals("Continue", s.socket.sentOf("historyAdd").single().string("text"))
+        assertEquals("half a thought", s.vm.input.text.toString())
+    }
+
+    @Test
     fun `a send with no terminal on screen keeps the text and says why`() = runTest {
         val s = setup(screenOpen = false)
         type(s.vm, "keep me")

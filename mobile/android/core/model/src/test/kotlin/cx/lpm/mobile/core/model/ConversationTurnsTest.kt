@@ -172,7 +172,7 @@ class ConversationTurnsTest {
     }
 
     @Test
-    fun `keeps a reply written in pieces out of the fold`() {
+    fun `keeps a reply written in pieces out of the fold, as one entry`() {
         val items = listOf(
             prompt("p"),
             text("t0"),
@@ -182,13 +182,33 @@ class ConversationTurnsTest {
             text("t2")
         )
         val rows = rows(items)
-        assertEquals(listOf("p", "work:p", "t1", "t2"), rows.map { it.id })
+        assertEquals(listOf("p", "work:p", "t2"), rows.map { it.id })
         assertEquals(
             listOf("t0", "steps:e1"),
             (rows[1] as ConversationRow.Work).work.rows.map {
                 it.id
             }
         )
+        assertEquals(ConversationRow.Reply(items[5], listOf(items[4])), rows[2])
+        assertEquals("t1\n\nt2", (rows[2] as ConversationRow.Reply).text)
+        assertTrue(rows[2].holds("t1"))
+        assertEquals(listOf("p", "t0", "steps:e1", "t1", "t2"), ids(items, live = true))
+    }
+
+    @Test
+    fun `marks a finished turn's last words as its reply, and the live turn's none`() {
+        val items = listOf(
+            prompt("p1"),
+            text("t0"),
+            tool("e1", "edit"),
+            text("t1"),
+            prompt("p2"),
+            text("t2")
+        )
+        fun replies(live: Boolean) =
+            rows(items, live).filterIsInstance<ConversationRow.Reply>().map { it.id }
+        assertEquals(listOf("t1"), replies(live = true))
+        assertEquals(listOf("t1", "t2"), replies(live = false))
     }
 
     @Test

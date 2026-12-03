@@ -39,6 +39,11 @@ internal class SegmentProgress {
 
     val block: Int? get() = segments.getOrNull(index)?.blockId
 
+    /** The word being spoken in the current segment's text, once the voice has named one. */
+    val word: IntRange? get() = (wordStart until charsInCurrent).takeIf {
+        charsInCurrent > wordStart
+    }
+
     fun reset(segments: List<SpeechSegment>) {
         this.segments = segments
         prefixChars = segments.runningFold(0) { acc, s -> acc + s.text.length }
@@ -79,18 +84,18 @@ internal class SegmentProgress {
     }
 
     /**
-     * Which block a fraction through the whole text lands in, by character offset.
+     * Which segment a fraction through the whole text lands in, by character offset.
      * Assumes a roughly uniform speaking rate — the only option with no timings.
      */
-    fun blockAt(fraction: Double): Int? {
+    fun segmentAt(fraction: Double): Int? {
         if (segments.isEmpty()) return null
         val target = totalChars * fraction.coerceIn(0.0, 1.0)
         var seen = 0
-        for (segment in segments) {
+        segments.forEachIndexed { i, segment ->
             seen += segment.text.length
-            if (seen >= target) return segment.blockId
+            if (seen >= target) return i
         }
-        return segments.last().blockId
+        return segments.lastIndex
     }
 
     private fun base(i: Int): Int = if (i == runStart) offset else 0

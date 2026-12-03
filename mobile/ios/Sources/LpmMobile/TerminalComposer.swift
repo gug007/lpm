@@ -24,19 +24,27 @@ struct TerminalComposer: View {
     /// The terminal theme background, so the composer ground matches the terminal
     /// it sits under (used only in terminal-tools mode).
     private let terminalBackground: SwiftUI.Color
+    /// Its colors in terminal-tools mode: the terminal's dark, or a light
+    /// conversation's.
+    private let scheme: ColorScheme
     /// How tall the composer can grow over what's above it, for a long prompt.
     private let fullHeight: CGFloat
+    /// An agent tab's view, for the key bar to switch; nil when it has only its terminal.
+    private let viewMode: Binding<TerminalViewMode>?
 
     init(store: ComposerStore, onSend: ((String) -> Void)? = nil,
          terminalTools: Bool = true, disabled: Bool = false, placeholder: String = "Message",
-         terminalBackground: SwiftUI.Color = .black, fullHeight: CGFloat = 0) {
+         terminalBackground: SwiftUI.Color = .black, scheme: ColorScheme = .dark, fullHeight: CGFloat = 0,
+         viewMode: Binding<TerminalViewMode>? = nil) {
         _store = ObservedObject(wrappedValue: store)
         self.onSend = onSend
         self.terminalTools = terminalTools
         self.disabled = disabled
         self.placeholder = placeholder
         self.terminalBackground = terminalBackground
+        self.scheme = scheme
         self.fullHeight = fullHeight
+        self.viewMode = viewMode
     }
 
     @State private var isFull = false
@@ -132,11 +140,10 @@ struct TerminalComposer: View {
         terminalTools ? terminalBackground : SwiftUI.Color(.systemGroupedBackground)
     }
     private var fieldGround: SwiftUI.Color {
-        terminalTools ? SwiftUI.Color.white.opacity(0.08) : SwiftUI.Color(.secondarySystemGroupedBackground)
+        terminalTools ? SwiftUI.Color.primary.opacity(0.08) : SwiftUI.Color(.secondarySystemGroupedBackground)
     }
-    private var composerControlColor: SwiftUI.Color {
-        terminalTools ? SwiftUI.Color.white : SwiftUI.Color.primary
-    }
+    private var composerControlColor: SwiftUI.Color { .primary }
+    private var colorScheme: ColorScheme { terminalTools ? scheme : systemColorScheme }
 
     private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
@@ -326,8 +333,8 @@ struct TerminalComposer: View {
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
                 if !isFull { restingHeight = height }
             }
-            .environment(\.colorScheme, terminalTools ? .dark : systemColorScheme)
-            .darkKeyboard(terminalTools)
+            .environment(\.colorScheme, colorScheme)
+            .darkKeyboard(terminalTools && scheme == .dark)
             .animation(.easeOut(duration: 0.12), value: slashMatches.count)
             .animation(.easeOut(duration: 0.12), value: hasMentionContent)
             .animation(.easeOut(duration: 0.15), value: store.transforming)
@@ -464,7 +471,8 @@ struct TerminalComposer: View {
             : AnyLayout(VStackLayout(spacing: 0))
         return layout {
             if terminalTools {
-                SpecialKeyBar(key: key, answers: model.answerSource(terminal: termId, project: project))
+                SpecialKeyBar(key: key, answers: model.answerSource(terminal: termId, project: project),
+                              view: viewMode, reply: replies)
                     .padding(.bottom, sideBySide ? 8 : 0)
             }
             if !sideBySide {
@@ -774,7 +782,7 @@ struct TerminalComposer: View {
                 .font(.footnote)
                 .padding(12)
                 .presentationCompactAdaptation(.popover)
-                .preferredColorScheme(terminalTools ? .dark : systemColorScheme)
+                .preferredColorScheme(colorScheme)
         }
     }
 
@@ -881,17 +889,17 @@ struct TerminalComposer: View {
         }
     }
 
-    private var liveSendForeground: SwiftUI.Color { terminalTools ? .black : .white }
-    private var liveSendGround: SwiftUI.Color { terminalTools ? .white : .accentColor }
+    private var liveSendForeground: SwiftUI.Color { terminalTools ? SwiftUI.Color(.systemBackground) : .white }
+    private var liveSendGround: SwiftUI.Color { terminalTools ? .primary : .accentColor }
 
     private var sendForeground: SwiftUI.Color {
         if canSend { return liveSendForeground }
-        return terminalTools ? SwiftUI.Color.white.opacity(0.35) : SwiftUI.Color.secondary.opacity(0.55)
+        return terminalTools ? SwiftUI.Color.primary.opacity(0.35) : SwiftUI.Color.secondary.opacity(0.55)
     }
 
     private var sendGround: SwiftUI.Color {
         if canSend { return answerOn ? Self.answerAccent : liveSendGround }
-        return terminalTools ? SwiftUI.Color.white.opacity(0.12) : SwiftUI.Color(.tertiarySystemFill)
+        return terminalTools ? SwiftUI.Color.primary.opacity(0.12) : SwiftUI.Color(.tertiarySystemFill)
     }
 
     // The menu (save draft / duplicates) is still worth offering even when there's
@@ -972,6 +980,26 @@ struct TerminalComposer: View {
     /// Deliver a composed body and reset the active tab (closing it if others
     /// exist). Sent while the Mac is away, it waits above the composer instead.
     private func deliver(_ body: String) {
+        guard dispatch(body) else { return }
+        store.afterSend()
+        store.answer = nil
+        dictation.noteSent()
+        withAnimation(.easeOut(duration: 0.2)) { isFull = false }
+    }
+
+    /// The key bar's replies, except while the agent asks: Return in its menu would
+    /// pick whichever option is highlighted, so its question's card answers it.
+    private var replies: ((String) -> Void)? {
+        model.agentRow(terminal: termId, project: project)?.state == .needsYou ? nil : sendReply
+    }
+
+    /// A reply from the key bar goes out as Send would send it, and leaves the draft be.
+    private func sendReply(_ text: String) {
+        _ = dispatch(text)
+    }
+
+    /// Sends a prompt, or has it wait on the Mac or the phone; false when it can't go.
+    private func dispatch(_ body: String) -> Bool {
         if queues {
             model.queued.queue(project: project, terminal: termId, text: body)
         } else if sendNow(body) {
@@ -980,13 +1008,10 @@ struct TerminalComposer: View {
             store.queue(body)
         } else {
             toast = ComposerToast(text: notSentWarning)
-            return
+            return false
         }
         Haptics.tap()
-        store.afterSend()
-        store.answer = nil
-        dictation.noteSent()
-        withAnimation(.easeOut(duration: 0.2)) { isFull = false }
+        return true
     }
 
     /// Send a piece of text straight into the terminal without touching the active
@@ -1268,80 +1293,5 @@ private struct CameraPicker: UIViewControllerRepresentable {
             parent.dismiss()
         }
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { parent.dismiss() }
-    }
-}
-
-/// Horizontally scrolling row of control keys. Each key sends its raw
-/// escape/control sequence to the terminal immediately — independent of the
-/// compose field — so Ctrl-C, Esc, and arrow navigation work without composing a
-/// message. For an agent whose answers the Mac can read, the row ends with a copy
-/// key. While the keyboard is open, a key pinned at the end closes it.
-private struct SpecialKeyBar: View {
-    let key: (String) -> Void
-    let answers: AnswerSource?
-    @StateObject private var keyboard = KeyboardObserver()
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    cap("esc", spoken: "Escape") { key("\u{1b}") }
-                    cap("tab", spoken: "Tab") { key("\t") }
-                    cap("⇧⇥", spoken: "Shift Tab") { key("\u{1b}[Z") }
-                    cap("⌃C", spoken: "Control C") { key("\u{03}") }
-                    cap("⏎", spoken: "Return") { key("\r") }
-                    Divider().frame(height: 18)
-                    arrow("chevron.up", "Up", repeats: true) { key("\u{1b}[A") }
-                    arrow("chevron.down", "Down", repeats: true) { key("\u{1b}[B") }
-                    arrow("chevron.left", "Left", repeats: true) { key("\u{1b}[D") }
-                    arrow("chevron.right", "Right", repeats: true) { key("\u{1b}[C") }
-                    if let answers {
-                        Divider().frame(height: 18)
-                        CopyAnswerKey(source: answers)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-            }
-            if keyboard.isShown {
-                Divider().frame(height: 18)
-                arrow("keyboard.chevron.compact.down", "Hide keyboard", action: Keyboard.dismiss)
-                    .padding(.horizontal, 12)
-            }
-        }
-        // The scroll view runs on under the side safe areas, which on a closed iPhone
-        // Duo hold the vertical toolbar: end the row where the message field ends.
-        .clipped()
-        .swipeDownDismissesKeyboard()
-    }
-
-    private func cap(_ label: String, spoken: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label)
-                .font(.system(size: 13, weight: .medium, design: .rounded))
-                .frame(minWidth: 34)
-                .padding(.vertical, 7)
-                .padding(.horizontal, 9)
-                .background(Color(.tertiarySystemFill))
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.primary)
-        .accessibilityLabel(spoken)
-    }
-
-    private func arrow(_ systemName: String, _ label: String, repeats: Bool = false,
-                       action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 13, weight: .semibold))
-                .frame(width: 38, height: 32)
-                .background(Color(.tertiarySystemFill))
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .buttonRepeatBehavior(repeats ? .enabled : .automatic)
-        .foregroundStyle(.primary)
-        .accessibilityLabel(label)
     }
 }

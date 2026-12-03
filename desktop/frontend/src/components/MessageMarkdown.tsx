@@ -215,7 +215,7 @@ function CodeBlock({ code, lang }: CodeBlockProps) {
   }, [code, lang]);
 
   return (
-    <div className="group relative my-2 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-code,var(--bg-hover))]">
+    <div data-speech-skip className="group relative my-2 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-code,var(--bg-hover))]">
       {lang ? (
         <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
           <span>{lang}</span>

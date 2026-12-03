@@ -1,0 +1,81 @@
+package cx.lpm.mobile.feature.speech.text
+
+import androidx.compose.ui.text.TextRange
+import cx.lpm.mobile.core.designsystem.component.SpokenMark
+import cx.lpm.mobile.core.designsystem.component.markdownInlineText
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** iOS `SpeechMarksTests`, against the port. Robolectric supplies the sentence breaker. */
+@RunWith(RobolectricTestRunner::class)
+class SpeechMarksTest {
+    private val markdown = "Regenerated the API reference — **authentication** now works. " +
+        "See https://example.com/docs for more."
+
+    /** Segment [segment] of [text] marked, at [word] in what's read when given. */
+    private fun mark(
+        text: String,
+        segment: Int,
+        word: String? = null,
+        last: Boolean = false
+    ): SpokenMark? {
+        val segments = SpeechText.segments(text)
+        val said = segments.getOrNull(segment)?.text.orEmpty()
+        val range = word?.let { w ->
+            (if (last) said.lastIndexOf(w) else said.indexOf(w)).let {
+                it until
+                    it + w.length
+            }
+        }
+        return SpeechMarks(text, segments).mark(segment, range)
+    }
+
+    private fun shown(mark: SpokenMark?, text: String): Pair<String, String?> {
+        val page = markdownInlineText(text)
+        mark ?: return "" to null
+        return page.substring(mark.sentence.min, mark.sentence.max) to
+            mark.word?.let { page.substring(it.min, it.max) }
+    }
+
+    @Test
+    fun `marks the sentence and word as shown though reading dropped some`() {
+        val first = mark(markdown, 0, "authentication")
+        assertEquals(0, first?.block)
+        assertEquals(
+            "Regenerated the API reference — authentication now works." to "authentication",
+            shown(first, markdown)
+        )
+        val second = mark(markdown, 1, "for")
+        assertEquals("See https://example.com/docs for more." to "for", shown(second, markdown))
+    }
+
+    @Test
+    fun `a word said twice is found where the voice is`() {
+        assertEquals(
+            TextRange(15, 18),
+            mark("Put the cat by the door.", 0, "the", last = true)?.word
+        )
+    }
+
+    @Test
+    fun `the Mac's clip marks only the sentence`() {
+        assertEquals(
+            "See https://example.com/docs for more." to null,
+            shown(mark(markdown, 1), markdown)
+        )
+    }
+
+    @Test
+    fun `a list item is marked in its own words`() {
+        val text = "Two steps:\n\n- Build the app\n- Ship it"
+        assertEquals(SpokenMark(2, TextRange(0, 7), TextRange(0, 4)), mark(text, 2, "Ship"))
+    }
+
+    @Test
+    fun `a position past the text marks nothing`() {
+        assertNull(mark(markdown, 9))
+    }
+}

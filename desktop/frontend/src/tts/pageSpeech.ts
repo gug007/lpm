@@ -1,0 +1,147 @@
+import { basename } from "../path";
+import { DECORATIVE } from "./markdownToSpeech";
+import { lastAtOrBefore, SPEAKABLE, STOP } from "./timedWords";
+
+// A rendered message as the voice reads it: its words in order, each with the
+// stretch of the page it came from, so the word being heard can be marked
+// where it shows without touching the markup. Code blocks, buttons and
+// whatever is marked `data-speech-skip` or `data-find-skip` aren't read; each
+// block (paragraph, list item, heading, table cell) is a line of its own, which
+// both engines take as a pause.
+
+export interface PageWord {
+  /** Where the word is in the spoken text. */
+  start: number;
+  end: number;
+  /** The word on the page, without the punctuation around it. */
+  range: Range;
+  /** Where the word ends on the page with its punctuation, which a sentence's mark takes in. */
+  tokenEnd: [Text, number];
+  sentence: number;
+}
+
+export interface PageSpeech {
+  text: string;
+  words: PageWord[];
+  /** Each sentence's first and last word. */
+  sentences: { first: number; last: number }[];
+}
+
+const SKIP = "pre, button, svg, img, video, audio, [data-speech-skip], [data-find-skip], [aria-hidden='true']";
+const BLOCKS = new Set([
+  "P", "LI", "UL", "OL", "DL", "DT", "DD", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE",
+  "TABLE", "THEAD", "TBODY", "TR", "TD", "TH", "DIV", "SECTION", "ARTICLE", "FIGURE", "FIGCAPTION",
+  "DETAILS", "SUMMARY", "HR", "BR",
+]);
+const URL = /^\(?(?:https?:\/\/|www\.)/i;
+const DASH = /^[—–-]+$/;
+const FILE = /\.[A-Za-z]\w{0,5}(?::\d+)*$/;
+
+export function pageSpeech(root: HTMLElement): PageSpeech {
+  const speech: PageSpeech = { text: "", words: [], sentences: [] };
+  let run = "";
+  let nodes: Text[] = [];
+  let offsets: number[] = [];
+  let newBlock = true;
+
+  const addText = (node: Text) => {
+    const value = node.data;
+    for (let i = 0; i < value.length; i++) {
+      if (/\s/.test(value[i])) {
+        if (!run || run.endsWith(" ")) continue;
+        run += " ";
+      } else {
+        run += value[i];
+      }
+      nodes.push(node);
+      offsets.push(i);
+    }
+  };
+
+  const endBlock = () => {
+    for (const m of run.matchAll(/\S+/g)) {
+      const spoken = spokenForm(m[0]);
+      if (!spoken) {
+        pauseAfterLast(speech, m[0], newBlock);
+        continue;
+      }
+      const range = wordRange(m[0], m.index, nodes, offsets);
+      const last = m.index + m[0].length - 1;
+      const prev = speech.words[speech.words.length - 1];
+      if (!prev || newBlock || STOP.test(speech.text.slice(prev.start, prev.end))) {
+        speech.sentences.push({ first: speech.words.length, last: speech.words.length });
+      }
+      if (speech.text) speech.text += newBlock ? "\n" : " ";
+      newBlock = false;
+      speech.words.push({
+        start: speech.text.length,
+        end: speech.text.length + spoken.length,
+        range,
+        tokenEnd: [nodes[last], offsets[last] + 1],
+        sentence: speech.sentences.length - 1,
+      });
+      speech.text += spoken;
+      speech.sentences[speech.sentences.length - 1].last = speech.words.length - 1;
+    }
+    run = "";
+    nodes = [];
+    offsets = [];
+    newBlock = true;
+  };
+
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) return addText(node as Text);
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const el = node as Element;
+    const block = BLOCKS.has(el.tagName);
+    if (block) endBlock();
+    if (!el.matches(SKIP)) el.childNodes.forEach(walk);
+    if (block) endBlock();
+  };
+
+  walk(root);
+  endBlock();
+  return speech;
+}
+
+/** The sentence `word` is in, as one range on the page. */
+export function sentenceRange(speech: PageSpeech, word: PageWord): Range {
+  const { first, last } = speech.sentences[word.sentence];
+  const range = speech.words[first].range.cloneRange();
+  range.setEnd(...speech.words[last].tokenEnd);
+  return range;
+}
+
+/** The word that starts at or before `at` in the spoken text. */
+export const wordAtChar = (words: PageWord[], at: number) => lastAtOrBefore(words, (w) => w.start, at);
+
+// How a word is said: links are skipped, decoration dropped, and a file path
+// is just its file — "src/components/App.tsx" reads as "App.tsx".
+function spokenForm(raw: string): string | null {
+  if (URL.test(raw)) return null;
+  let word = raw.replace(DECORATIVE, "");
+  const file = basename(word, true);
+  if (file !== word && FILE.test(file.replace(/[,.;:!?)]+$/, "")) && /\p{L}/u.test(file)) word = file;
+  return SPEAKABLE.test(word) ? word : null;
+}
+
+// A dash between words isn't said, but it is a pause: the word before it takes a comma.
+function pauseAfterLast(speech: PageSpeech, raw: string, newBlock: boolean) {
+  const last = speech.words[speech.words.length - 1];
+  if (!last || newBlock || !DASH.test(raw) || last.end !== speech.text.length) return;
+  if (/[\p{P}]$/u.test(speech.text.slice(last.start, last.end))) return;
+  speech.text += ",";
+  last.end++;
+}
+
+// The word's letters and digits on the page, leaving the punctuation around it unmarked.
+function wordRange(raw: string, index: number, nodes: Text[], offsets: number[]): Range {
+  let a = 0;
+  let b = raw.length - 1;
+  while (a < b && !SPEAKABLE.test(raw[a])) a++;
+  while (b > a && !SPEAKABLE.test(raw[b])) b--;
+  const range = document.createRange();
+  range.setStart(nodes[index + a], offsets[index + a]);
+  range.setEnd(nodes[index + b], offsets[index + b] + 1);
+  return range;
+}

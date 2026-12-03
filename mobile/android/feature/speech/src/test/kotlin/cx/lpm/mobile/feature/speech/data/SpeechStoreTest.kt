@@ -1,10 +1,12 @@
 package cx.lpm.mobile.feature.speech.data
 
+import androidx.compose.ui.text.TextRange
 import cx.lpm.mobile.core.data.prefs.SpeechPrefs
 import cx.lpm.mobile.core.data.prefs.setSpeechEngine
 import cx.lpm.mobile.core.data.prefs.setSpeechRate
 import cx.lpm.mobile.core.data.prefs.setSpeechVoiceId
 import cx.lpm.mobile.core.data.prefs.speechPrefs
+import cx.lpm.mobile.core.designsystem.component.SpokenMark
 import cx.lpm.mobile.core.testing.settle
 import cx.lpm.mobile.feature.speech.SpeechFixture
 import cx.lpm.mobile.feature.speech.data.SpeechState.Mode
@@ -50,8 +52,10 @@ class SpeechStoreTest {
         val total = "Results".length + "All tests passed.".length + "Nothing to do.".length
 
         f.engine.start(1)
+        assertEquals(SpokenMark(1, TextRange(0, 17), null), f.store.state.value.mark)
         f.engine.range(1, 4, 9)
         assertEquals(1, f.store.state.value.speakingBlock)
+        assertEquals(SpokenMark(1, TextRange(0, 17), TextRange(4, 9)), f.store.state.value.mark)
         assertEquals(("Results".length + 9).toDouble() / total, f.store.state.value.progress, 1e-9)
 
         f.engine.done(1)
@@ -199,6 +203,8 @@ class SpeechStoreTest {
         f.store.skip(1)
         assertEquals(15.0, f.store.state.value.elapsed, 0.0)
         assertEquals(1, f.store.state.value.speakingBlock)
+        assertEquals(1, f.store.state.value.mark?.block)
+        assertNull(f.store.state.value.mark?.word)
         f.store.seek(0.0)
         assertEquals(0, f.store.state.value.speakingBlock)
         f.store.seek(59.0)

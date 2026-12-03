@@ -1498,8 +1498,8 @@ export function OpenAIVoices() {
 export function OpenAITTSSpeak(text) {
   return invoke("openai_tts_speak", { text });
 }
-export function StartTTS(text) {
-  return invoke("start_tts", { text });
+export function StartTTS(text, reading) {
+  return invoke("start_tts", { text, reading });
 }
 export function StartWatchingProject(path, owner) {
   return invoke("start_watching_project", { path, owner });

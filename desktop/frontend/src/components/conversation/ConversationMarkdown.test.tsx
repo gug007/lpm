@@ -16,6 +16,7 @@ const openPath = vi.fn<(path: AnswerPath) => void>();
 const files = new Set<string>();
 
 const scope: ConversationScope = {
+  scroller: { current: null },
   openFile: vi.fn(),
   openDiff: vi.fn(),
   relative: (path) => path,

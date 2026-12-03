@@ -338,6 +338,19 @@ class ComposerViewModel @AssistedInject constructor(
      * while the Mac is away, it waits above the composer instead.
      */
     private fun deliver(body: String, onSend: ((String) -> Unit)?): Boolean {
+        if (!dispatch(body, onSend)) return false
+        store?.afterSend()
+        answers.turnOff()
+        historyPicks.dismiss()
+        dictation.noteSent()
+        return true
+    }
+
+    /** A reply from the key bar goes out as Send would send it, and leaves the draft be. */
+    fun sendReply(text: String): Boolean = dispatch(text, onSend = null)
+
+    /** Sends a prompt, or has it wait on the Mac or the phone; false when it can't go. */
+    private fun dispatch(body: String, onSend: ((String) -> Unit)?): Boolean {
         when {
             onSend == null && queue.queues() -> queue.queue(body)
 
@@ -350,10 +363,6 @@ class ComposerViewModel @AssistedInject constructor(
                 return false
             }
         }
-        store?.afterSend()
-        answers.turnOff()
-        historyPicks.dismiss()
-        dictation.noteSent()
         return true
     }
 

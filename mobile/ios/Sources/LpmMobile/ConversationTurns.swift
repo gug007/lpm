@@ -61,6 +61,8 @@ extension ConversationRow {
     ///   line, and the turn ends with the files it changed;
     /// - to-do updates draw as the list they leave: a finished turn's last one where
     ///   it happened, while the live turn's newest is pinned under the list (`livePlan`);
+    /// - a finished turn's closing words are its reply, which stays out of the fold
+    ///   and keeps its actions under it, drawn as one entry when written in pieces;
     /// - a day divider where the date changes, and a gap where a prompt comes over
     ///   an hour after what came before.
     /// The last turn counts as finished only once the agent isn't `live`. A run of
@@ -82,6 +84,7 @@ extension ConversationRow {
                 }
             }
             let plan = finished ? turn.last(where: \.isPlan)?.id : nil
+            let reply = finished ? closingWords(turn) : nil
             let fold = prompt != nil && finished ? foldOf(turn) : nil
             if let prompt, let fold {
                 let work = turn[1..<fold]
@@ -89,14 +92,22 @@ extension ConversationRow {
                 let inner = drawer.draw(work, plan: plan)
                 let worked = workedOf(turn[...])
                 rows.append(.work(ConversationWork(turn: prompt.id, worked: worked, tally: work, rows: inner)))
-                rows += drawer.draw(turn[fold...], plan: plan)
+                rows += drawer.draw(turn[fold...], plan: plan, reply: reply)
             } else {
-                rows += drawer.draw(turn[...], plan: plan)
+                rows += drawer.draw(turn[...], plan: plan, reply: reply)
             }
             if finished, let end = turnEnd(turn[...], folded: fold != nil) { rows.append(.turnEnd(end)) }
             lastAt = turn.last { $0.at != nil }?.at ?? lastAt
         }
         return rows
+    }
+
+    /// A turn's closing words: the run of text that ends with its last.
+    private static func closingWords(_ turn: [ConversationItem]) -> [ConversationItem]? {
+        guard let last = turn.lastIndex(where: \.isText) else { return nil }
+        var first = last
+        while first > 0, turn[first - 1].isText { first -= 1 }
+        return Array(turn[first...last])
     }
 
     /// Where a finished turn's answer starts: its work runs from the prompt to its
@@ -190,8 +201,11 @@ private struct RowDrawer {
         return starts ? day : nil
     }
 
-    mutating func draw(_ part: ArraySlice<ConversationItem>, plan: String?) -> [ConversationRow] {
+    mutating func draw(_ part: ArraySlice<ConversationItem>, plan: String?,
+                       reply: [ConversationItem]? = nil) -> [ConversationRow] {
         var rows: [ConversationRow] = []
+        let last = reply?.last
+        let lead = reply?.dropLast() ?? []
         var run: [ConversationStep] = []
         var lookups: [ConversationItem] = []
         func settle() {
@@ -215,7 +229,11 @@ private struct RowDrawer {
             }
             guard let tool = item.tool else {
                 flush()
-                rows.append(.item(item))
+                if item.id == last?.id {
+                    rows.append(.reply(item, lead: Array(lead)))
+                } else if !lead.contains(where: { $0.id == item.id }) {
+                    rows.append(.item(item))
+                }
                 continue
             }
             if let todos = tool.todos {

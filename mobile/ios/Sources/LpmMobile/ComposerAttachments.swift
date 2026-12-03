@@ -48,10 +48,10 @@ private struct AttachmentChip: View {
             Button(action: onTap) {
                 content
                     .frame(width: 116, height: 56)
-                    .background(SwiftUI.Color.white.opacity(0.08))
+                    .background(SwiftUI.Color.primary.opacity(0.08))
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(SwiftUI.Color.white.opacity(0.08)))
+                        .strokeBorder(SwiftUI.Color.primary.opacity(0.08)))
             }
             .buttonStyle(.plain)
 
@@ -103,7 +103,7 @@ private struct AttachmentChip: View {
                 .font(.system(size: 20))
                 .foregroundStyle(.secondary)
                 .frame(width: 38, height: 38)
-                .background(SwiftUI.Color.white.opacity(0.06))
+                .background(SwiftUI.Color.primary.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
     }
