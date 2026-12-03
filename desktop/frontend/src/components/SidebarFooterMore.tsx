@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useEventListener } from "../hooks/useEventListener";
 import { useOutsideClick } from "../hooks/useOutsideClick";
-import { NAV_TOOLS_IDS, type NavItemId } from "../sidebarNav";
+import { NAV_TOOLS_IDS, strongestSignal, type NavItemId } from "../sidebarNav";
 import { MoreHorizontalIcon, UndoIcon } from "./icons";
+import { MenuSignalDot } from "./MenuSignalDot";
 import { SidebarNavRowMenu } from "./SidebarNavRowMenu";
 import { SidebarNavRow, type RowMenuAnchor, type SidebarNavEntry } from "./SidebarNavRow";
 import { SidebarNavSubmenuRow } from "./SidebarNavSubmenuRow";
@@ -44,6 +45,7 @@ export function SidebarFooterMore({ entries, isDefault, onMove, onReset, onUpdat
 
   const anyActive = entries.some((entry) => entry.active);
   // The collapsed button speaks for the rows folded inside it.
+  const signal = strongestSignal(entries.map((entry) => entry.menuSignal));
   const hints = entries.flatMap((entry) => entry.menuHints ?? []);
   const tools = entries.filter((entry) => NAV_TOOLS_IDS.includes(entry.id));
   const rows = entries.filter((entry) => !NAV_TOOLS_IDS.includes(entry.id));
@@ -75,7 +77,7 @@ export function SidebarFooterMore({ entries, isDefault, onMove, onReset, onUpdat
     <div ref={ref} className="relative min-w-0 flex-1">
       <button
         onClick={() => (open ? close() : setOpen(true))}
-        className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
+        className={`flex w-full items-center overflow-hidden rounded-md px-3 py-2 text-sm transition-colors ${
           open || anyActive
             ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
             : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
@@ -84,10 +86,16 @@ export function SidebarFooterMore({ entries, isDefault, onMove, onReset, onUpdat
         aria-label="More"
         aria-expanded={open}
       >
-        <MoreHorizontalIcon />
-        More
-        <span className="flex items-center gap-1">
-          {entries.map((entry) => entry.menuBadge && <span key={entry.id} className="flex">{entry.menuBadge}</span>)}
+        <span className="relative flex shrink-0">
+          <MoreHorizontalIcon />
+          {signal && <MenuSignalDot signal={signal} />}
+        </span>
+        {/* Too narrow for the label, it wraps whole onto a second line that is
+            cut off, rather than showing half a word. The empty first item holds
+            the first line open. */}
+        <span className="flex h-5 min-w-0 flex-wrap overflow-hidden">
+          <span className="h-5" />
+          <span className="pl-2">More</span>
         </span>
       </button>
       {open && (

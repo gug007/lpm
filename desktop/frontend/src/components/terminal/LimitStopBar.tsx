@@ -21,6 +21,8 @@ interface LimitStopBarProps {
   onContinue?: (account: string, label: string) => void;
   // Moves the conversation to another agent; absent where that isn't possible.
   onContinueIn?: (agent: AICLI) => void;
+  // The tab shows its conversation, whose failed-request card offers the account.
+  inConversation?: boolean;
 }
 
 const AGENTS = otherAgents("claude");
@@ -32,7 +34,7 @@ const PRIMARY =
 // when it resets, and the account lpm would carry the conversation on. With no
 // account to offer, another agent can continue it. The move happens only on a
 // click.
-export function LimitStopBar({ projectName, terminalId, onContinue, onContinueIn }: LimitStopBarProps) {
+export function LimitStopBar({ projectName, terminalId, onContinue, onContinueIn, inConversation }: LimitStopBarProps) {
   const { stop, dismiss } = useLimitStop(projectName, terminalId);
   const now = useNow(!!stop, 60000);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -41,6 +43,7 @@ export function LimitStopBar({ projectName, terminalId, onContinue, onContinueIn
 
   const reset = limitStopReset(stop, now);
   const offer = stop.offer;
+  if (inConversation && stop.kind === "limit" && offer && onContinue) return null;
   const [firstAgent, ...moreAgents] = onContinueIn && !(offer && onContinue) ? AGENTS : [];
   const tone = stop.kind === "model" ? "var(--accent-amber)" : "var(--accent-red)";
   const machine = isPeerName(terminalId) ? peerSlugOf(projectName) : null;

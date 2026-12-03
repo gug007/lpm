@@ -1,0 +1,159 @@
+import { useCallback, useRef, useState, type KeyboardEvent } from "react";
+import { EMPTY_PICK, switchableCLI } from "../../agentModelSwitch";
+import type { AgentSessionRef } from "../../agentSession";
+import { buildTerminalPayload } from "../../composerPayload";
+import type { ComposerValue } from "../../composerValue";
+import { heldBySwitch, useAgentModelSwitch } from "../../hooks/useAgentModelSwitch";
+import { terminalFontSizeOf } from "../../hooks/useTerminalFontSize";
+import { isImeComposing } from "../../imeComposing";
+import { toast } from "../../notifications/toast";
+import { DRAFT_FAILED, fileDraft, queueWhenDone } from "../../sendLater/actions";
+import { whenDoneCopy } from "../../sendLater/status";
+import { useAgentModelName, useAgentModelPicks } from "../../store/agentModelPicks";
+import { recordMessage } from "../../store/messageHistory";
+import { useSendLater } from "../../store/sendLater";
+import { useSettingsStore } from "../../store/settings";
+import { sendToTerminal } from "../../store/terminalTargets";
+import { ComposerModelButton } from "../ComposerModelButton";
+import { InputComposer } from "../InputComposer";
+import { SendSplitButton } from "../SendSplitButton";
+import { composerFontSize } from "../terminal-utils";
+import type { PromptEdit } from "./conversationScope";
+
+// The tab a prompt edited in its place goes to. What changes while the
+// conversation shows is read when it's needed.
+export interface PromptComposerTab {
+  terminalId: string;
+  historyKey: string;
+  projectName: string;
+  cwd: string;
+  label: () => string;
+  session: () => AgentSessionRef;
+  working: () => boolean;
+}
+
+type Hand = (text: string, images: Record<string, string>) => Promise<boolean>;
+
+// The terminal input, drawn in a sent prompt's place and holding it: the same
+// field, tools, model and Send. Sent, it goes to the tab as the input would,
+// waiting in the tray while the agent works.
+export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: PromptComposerTab }) {
+  const { terminalId, historyKey, projectName, cwd } = tab;
+  const session = tab.session();
+  const [value, setValue] = useState(edit.seed);
+  const [busy, setBusy] = useState(false);
+  const fontSize = useSettingsStore((s) => composerFontSize(terminalFontSizeOf(s.terminalFontSize)));
+  const sender = useSendLater((s) => s.sender);
+  const cli = switchableCLI(session.provider);
+  const pick = useAgentModelPicks((s) => s.byTerminal[terminalId]) ?? EMPTY_PICK;
+  const modelName = useAgentModelName(terminalId, pick.model);
+  const modelSwitch = useAgentModelSwitch({
+    terminalId,
+    projectName,
+    cli,
+    session,
+    submit: (text) => sendToTerminal(projectName, terminalId, text),
+  });
+  const latest = useRef(edit);
+  latest.current = edit;
+  const change = useCallback((next: ComposerValue) => {
+    setValue(next);
+    latest.current.onChange(next);
+  }, []);
+  const copy = whenDoneCopy(session.provider, tab.label());
+
+  const hand = async (go: Hand) => {
+    if (busy || value.pending || !value.text.trim()) return;
+    setBusy(true);
+    const images = Object.fromEntries(value.images.map((image) => [image.token, image.path]));
+    let gone = false;
+    try {
+      gone = await go(value.text, images);
+    } finally {
+      if (!gone) setBusy(false);
+    }
+    if (gone) edit.onDone();
+  };
+
+  const queue = (text: string, images: Record<string, string>, done: string | null) =>
+    queueWhenDone({ projectName, historyKey, terminalLabel: tab.label(), agent: session.provider, text, images }, done);
+
+  const send: Hand = async (text, images) => {
+    if (heldBySwitch(terminalId)) return false;
+    if (tab.working() && sender) return queue(text, images, null);
+    const payload = await buildTerminalPayload(terminalId, text, images);
+    if (!sendToTerminal(projectName, terminalId, payload)) {
+      toast.error("Couldn't send it: the terminal isn't running");
+      return false;
+    }
+    recordMessage({ text, projectName, terminalId: historyKey, terminalLabel: tab.label(), images });
+    return true;
+  };
+
+  const whenDone: Hand = (text, images) => queue(text, images, copy.queued);
+
+  const keepAsDraft: Hand = async (text, images) => {
+    try {
+      const announce = await fileDraft({ projectName, historyKey, terminalLabel: tab.label(), text, images });
+      announce();
+      return true;
+    } catch {
+      toast.error(DRAFT_FAILED);
+      return false;
+    }
+  };
+
+  // The input's own chords, ahead of the field's ↵: ⌘↵ keeps the prompt as a
+  // draft and ⌥⇧↵ sends it once the agent is done. ⌥↵ asks the input for Send
+  // later, which isn't offered here, so it sends nothing.
+  const onKeyDownCapture = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || isImeComposing(e) || !(e.target instanceof HTMLElement && e.target.isContentEditable)) return;
+    const draft = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey;
+    if (!draft && !(e.altKey && !e.metaKey && !e.ctrlKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (draft) void hand(keepAsDraft);
+    else if (e.shiftKey) void hand(whenDone);
+  };
+
+  return (
+    <div onKeyDownCapture={onKeyDownCapture} className="composer-terminal-surface w-full">
+      <InputComposer
+        tone="terminal-input"
+        defaultValue={edit.seed}
+        autoFocus={edit.fresh}
+        onChange={change}
+        onSubmit={() => void hand(send)}
+        fontSize={fontSize}
+        placeholder={`Send to ${tab.label()}`}
+        history={{ terminalId: historyKey, projectName, terminalLabel: tab.label() }}
+        aiCwd={cwd}
+        memory={{ project: projectName, agent: session.provider }}
+        aside={
+          cli && (
+            <ComposerModelButton
+              cli={cli}
+              pick={pick}
+              name={cli === "claude" ? modelName : ""}
+              applying={modelSwitch.applying}
+              onOpen={modelSwitch.refresh}
+              onPick={modelSwitch.apply}
+            />
+          )
+        }
+        footer={
+          <SendSplitButton
+            disabled={!value.text.trim() || value.pending}
+            busy={busy}
+            onSend={() => void hand(send)}
+            onSaveDraft={() => void hand(keepAsDraft)}
+            sendWhenDone={{
+              run: () => void hand(whenDone),
+              hint: copy.hint,
+            }}
+          />
+        }
+      />
+    </div>
+  );
+}

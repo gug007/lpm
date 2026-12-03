@@ -22,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -36,16 +35,12 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.PlainIconButton
+import cx.lpm.mobile.core.designsystem.theme.ActionTint
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.ui.tickingNow
 
-/** The desktop's `--accent-red` and `--accent-amber`, dark and light. */
-private val Red = Color(0xFFF87171)
-private val Amber = Color(0xFFFBBF24)
-private val LightRed = Color(0xFFEF4444)
-private val LightAmber = Color(0xFFF59E0B)
 private val Shape = RoundedCornerShape(14.dp)
 private const val CLOCK_TICK_MS = 60_000L
 
@@ -69,11 +64,8 @@ internal fun TerminalLimitStopBar(
 ) {
     val now = tickingNow(periodMs = CLOCK_TICK_MS)
     if (!stop.holds(now.toDouble())) return
-    val dark = LpmTheme.colors.isDark
-    val tone = when {
-        stop.kind == "model" -> if (dark) Amber else LightAmber
-        else -> if (dark) Red else LightRed
-    }
+    val tone = checkNotNull(ActionTint.of(if (stop.kind == "model") "amber" else "red"))
+        .accent(LpmTheme.colors.isDark)
     val offer = stop.offer.takeIf { canContinue }
     val reset = stop.reset(now.toDouble())
     val ink = LpmTheme.colors.label

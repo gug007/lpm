@@ -74,3 +74,13 @@ export function isDefaultSidebarNav(current: readonly NavItemId[]): boolean {
     DEFAULT_SIDEBAR_NAV.every((id, i) => current[i] === id)
   );
 }
+
+/** What a row folded into More has for the user, as the button's dot shows it. */
+export type MenuSignal = "needs-you" | "new" | "running";
+
+const BY_URGENCY: MenuSignal[] = ["needs-you", "new", "running"];
+
+/** The one signal the More button shows for every row folded inside it. */
+export function strongestSignal(signals: (MenuSignal | undefined)[]): MenuSignal | undefined {
+  return BY_URGENCY.find((signal) => signals.includes(signal));
+}

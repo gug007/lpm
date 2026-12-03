@@ -14,7 +14,12 @@ data class ConversationItem(
     val kind: Kind,
     val at: Long? = null,
     /** On an answer: the pictures and videos it names that are files on the Mac. */
-    val media: List<ConversationMedia> = emptyList()
+    val media: List<ConversationMedia> = emptyList(),
+    /**
+     * On a prompt, or what teammates sent: the model that answered it and the tokens its
+     * replies used.
+     */
+    val turn: ConversationTurnStats? = null
 ) {
     sealed interface Kind {
         data class Prompt(val text: String, val images: Int) : Kind
@@ -24,10 +29,16 @@ data class ConversationItem(
             val text: String,
             val notice: ConversationNoticeKind? = ConversationNoticeKind.of(null, text)
         ) : Kind
+
+        /** What teammates sent, delivered together. */
+        data class Teammate(val messages: List<ConversationTeammateMessage>) : Kind
     }
 
     val tool: ConversationTool? get() = (kind as? Kind.Tool)?.tool
     val isPrompt: Boolean get() = kind is Kind.Prompt
+
+    /** A turn starts at it: what the person asked, or what teammates sent. */
+    val opensTurn: Boolean get() = kind is Kind.Prompt || kind is Kind.Teammate
     val prompt: String? get() = (kind as? Kind.Prompt)?.text
 
     companion object {
@@ -36,13 +47,24 @@ data class ConversationItem(
             val text = o.string("text").orEmpty()
             val kind = when (o.string("kind")) {
                 "prompt" -> Kind.Prompt(text, o.int("images") ?: 0)
+
                 "text" -> Kind.Text(text)
+
                 "tool" -> Kind.Tool(ConversationTool.parse(o))
+
                 "notice" -> Kind.Notice(text, ConversationNoticeKind.of(o.string("notice"), text))
+
+                "teammate" -> Kind.Teammate(
+                    o.objects("messages").orEmpty()
+                        .map(ConversationTeammateMessage::parse)
+                        .ifEmpty { return null }
+                )
+
                 else -> return null
             }
             val media = o.objects("media").orEmpty().mapNotNull(ConversationMedia::parse)
-            return ConversationItem(id, kind, o.numberLong("at"), media)
+            val turn = o.obj("turn")?.let(ConversationTurnStats::parse)
+            return ConversationItem(id, kind, o.numberLong("at"), media, turn)
         }
     }
 }
@@ -170,7 +192,9 @@ data class ConversationUpdate(
     val reset: Boolean,
     val items: List<ConversationItem>,
     val more: Boolean,
-    val error: String?
+    val error: String?,
+    /** How full the agent's context is; null in a frame that leaves it as it was. */
+    val usage: ConversationUsage? = null
 ) {
     companion object {
         fun parse(o: JsonObject): ConversationUpdate = ConversationUpdate(
@@ -182,7 +206,8 @@ data class ConversationUpdate(
                 null
             } else {
                 o.string("error") ?: "Couldn't read the conversation."
-            }
+            },
+            usage = o.obj("usage")?.let(ConversationUsage::parse)
         )
     }
 }

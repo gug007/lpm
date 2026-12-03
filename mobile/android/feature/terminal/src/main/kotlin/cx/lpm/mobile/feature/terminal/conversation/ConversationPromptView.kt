@@ -1,6 +1,5 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -24,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -39,7 +37,6 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.terminal.R
-import java.util.Date
 
 private const val FOLDED_LINES = 12
 
@@ -103,9 +100,8 @@ internal fun ConversationPrompt(
                 }
             }
         }
-        if (at != null) {
-            val context = LocalContext.current
-            val time = remember(at, context) { DateFormat.getTimeFormat(context).format(Date(at)) }
+        val time = rememberClockTime(at)
+        if (time != null) {
             Text(
                 text = time,
                 modifier = Modifier.padding(end = 6.dp),
@@ -164,7 +160,8 @@ private fun Attached(images: Int, attached: PromptImages?) {
     if (attached != null && attached.actions.showsImages) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Bottom
         ) {
             repeat(images) { index ->
                 ConversationImageThumb(

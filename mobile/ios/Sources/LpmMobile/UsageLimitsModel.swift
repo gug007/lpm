@@ -122,10 +122,8 @@ func claudeCards(_ snapshot: LimitsSnapshot, accounts: [ClaudeAccountInfo]) -> [
         }
 }
 
-/// Codex reports a single entry per Mac; take the freshest one anyway so a stray
-/// duplicate key can never pin the card to an older reading.
-func codexEntry(_ snapshot: LimitsSnapshot) -> ProviderLimits? {
-    snapshot.entries.values
-        .filter { $0.provider == "codex" }
-        .max { $0.updatedAt < $1.updatedAt }
+/// The freshest reading `provider` gave, so a stray duplicate key can never pin it to an
+/// older one.
+func latestEntry(_ entries: some Sequence<ProviderLimits>, provider: String) -> ProviderLimits? {
+    entries.filter { $0.provider == provider }.max { $0.updatedAt < $1.updatedAt }
 }

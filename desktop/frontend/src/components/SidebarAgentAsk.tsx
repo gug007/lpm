@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { sameDialog, type AgentDialog, type AgentDialogOption } from "../agentDialog";
+import { Square, SquareCheck } from "lucide-react";
+import { keyLabel, sameDialog, toggles, type AgentDialog, type AgentDialogOption } from "../agentDialog";
 import { answerAgentDialog, useAgentDialog } from "../agentDialogScreen";
 import { toast } from "../notifications/toast";
 
@@ -14,7 +15,8 @@ interface SidebarAgentAskProps {
 }
 
 /** Under a task waiting on the user: what its agent asks, read off its
- *  terminal, with the agent's own choices to answer from here. */
+ *  terminal, with the agent's own choices to answer from here — in a pick-many
+ *  question, boxes to tick and the Submit that moves on. */
 export function SidebarAgentAsk({ terminalId, lead, onOpen }: SidebarAgentAskProps) {
   const dialog = useAgentDialog(terminalId);
   const [sent, setSent] = useState<AgentDialog | null>(null);
@@ -32,6 +34,8 @@ export function SidebarAgentAsk({ terminalId, lead, onOpen }: SidebarAgentAskPro
   }, [sent, dialog]);
 
   if (!dialog) return null;
+  const choices = dialog.submit ? [...dialog.options, dialog.submit] : dialog.options;
+  const primary = dialog.submit ?? dialog.options[0];
 
   const answer = async (option: AgentDialogOption) => {
     try {
@@ -66,21 +70,28 @@ export function SidebarAgentAsk({ terminalId, lead, onOpen }: SidebarAgentAskPro
           </div>
         ))}
         <div className="flex flex-col gap-0.5" role="group" aria-label="Answers">
-          {dialog.options.map((option, i) => (
+          {choices.map((option) => (
             <button
               key={option.key}
               type="button"
               disabled={sent !== null && !stuck}
               title={option.description ? `${option.label}\n${option.description}` : option.label}
               onClick={() => void answer(option)}
+              aria-pressed={toggles(option) ? option.checked : undefined}
               className={`flex min-w-0 items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[11px] transition-colors disabled:opacity-50 ${
-                i === 0
+                option === primary
                   ? "bg-[var(--text-primary)] text-[var(--bg-primary)] hover:opacity-90"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               }`}
             >
-              <span className="shrink-0 tabular-nums opacity-60">{option.key}</span>
+              <span className="shrink-0 tabular-nums opacity-60">{keyLabel(option)}</span>
               <span className="min-w-0 truncate">{option.label}</span>
+              {toggles(option) &&
+                (option.checked ? (
+                  <SquareCheck size={11} aria-hidden="true" className="ml-auto shrink-0" />
+                ) : (
+                  <Square size={11} aria-hidden="true" className="ml-auto shrink-0 opacity-60" />
+                ))}
             </button>
           ))}
         </div>

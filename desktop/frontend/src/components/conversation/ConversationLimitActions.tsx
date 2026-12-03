@@ -1,0 +1,60 @@
+import { useState } from "react";
+import { useLimitSwitchOffer } from "../../hooks/useLimitSwitchOffer";
+import { ChevronDownIcon } from "../icons";
+import { TabClaudeAccountList } from "../terminal/TabClaudeAccountList";
+import { ContextMenuShell } from "../ui/ContextMenuShell";
+import { LINK_BUTTON, PILL_BUTTON, useConversationScope, type AccountMove } from "./conversationScope";
+
+const QUIET_BUTTON =
+  "flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
+
+interface ConversationLimitActionsProps {
+  accounts: AccountMove;
+  onTryAgain: () => void;
+}
+
+// Under a turn the account's plan limit stopped: carry the conversation on on
+// the account with the most room, or pick another. Trying again on the same
+// account only fails again, so it's offered only when no account has room.
+export function ConversationLimitActions({ accounts, onTryAgain }: ConversationLimitActionsProps) {
+  const { projectName, showTerminal } = useConversationScope();
+  const offer = useLimitSwitchOffer(projectName, accounts.terminalId);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      {offer ? (
+        <button type="button" onClick={() => accounts.move(offer.account, offer.label)} className={PILL_BUTTON}>
+          Continue on {offer.label}
+        </button>
+      ) : (
+        <button type="button" onClick={onTryAgain} className={PILL_BUTTON}>
+          Try again
+        </button>
+      )}
+      <button
+        type="button"
+        aria-expanded={!!menuAnchor}
+        onClick={(e) => setMenuAnchor(menuAnchor ? null : e.currentTarget)}
+        className={QUIET_BUTTON}
+      >
+        Other account
+        <ChevronDownIcon />
+      </button>
+      <button type="button" onClick={showTerminal} className={LINK_BUTTON}>
+        Show terminal
+      </button>
+      {menuAnchor && (
+        <ContextMenuShell anchor={menuAnchor} side="top" onClose={() => setMenuAnchor(null)}>
+          <TabClaudeAccountList
+            projectName={projectName}
+            terminalId={accounts.terminalId}
+            working={false}
+            onPick={accounts.move}
+            onClose={() => setMenuAnchor(null)}
+          />
+        </ContextMenuShell>
+      )}
+    </div>
+  );
+}

@@ -6,6 +6,8 @@ import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationTodo
 import cx.lpm.mobile.core.model.ConversationTool
+import cx.lpm.mobile.core.model.ConversationTurnStats
+import cx.lpm.mobile.core.model.ConversationUsage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -97,6 +99,40 @@ class ConversationFrameTest {
             items[2].tool?.agent
         )
         assertNull(items[1].tool?.todos)
+    }
+
+    @Test
+    fun aPromptCarriesItsTurnAndAFrameTheContextsFill() {
+        val update = decode<ConversationPush>(
+            """{"t":"conversation","id":"p-1","project":"api","ok":true,"reset":true,
+                "items":[{"id":"a","kind":"prompt","text":"Fix it","turn":{
+                  "model":"claude-fable-5-2","effort":"high","fast":true,"tokens":{
+                  "inputTokens":1201000,"cachedInputTokens":1200000,"cacheCreationInputTokens":0,
+                  "cacheCreation1hInputTokens":0,"cacheReadInputTokens":1200000,
+                  "outputTokens":18400,"reasoningTokens":0,"totalTokens":1219400}}},
+                  {"id":"b","kind":"prompt","text":"Again"}],
+                "usage":{"used":61234,"window":200000,"left":70,"cost":0.42}}"""
+        ).update
+        val turn = update.items[0].turn
+        assertEquals("claude-fable-5-2", turn?.model)
+        assertEquals("high", turn?.effort)
+        assertEquals(true, turn?.fast)
+        assertEquals(18_400L, turn?.tokens?.outputTokens)
+        assertEquals(1_200_000L, turn?.tokens?.cacheReadInputTokens)
+        assertNull(update.items[1].turn)
+        assertEquals(ConversationUsage(61_234, 200_000, 70, 0.42), update.usage)
+        val alone = decode<ConversationPush>(
+            """{"t":"conversation","id":"p-1","ok":true,"reset":false,"items":[],
+                "usage":{"used":258400,"window":258400,"left":0}}"""
+        ).update
+        assertEquals(ConversationUsage(258_400, 258_400, 0), alone.usage)
+        assertTrue(alone.items.isEmpty())
+        val bare = decode<ConversationPush>(
+            """{"t":"conversation","id":"p-1","ok":true,"reset":false,"items":[
+                {"id":"a","kind":"prompt","text":"x","turn":{}}]}"""
+        ).update
+        assertNull(bare.usage)
+        assertEquals(ConversationTurnStats(), bare.items[0].turn)
     }
 
     @Test

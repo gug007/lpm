@@ -42,6 +42,7 @@ import cx.lpm.mobile.feature.terminal.composer.ComposerTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationRoute
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTheme
+import cx.lpm.mobile.feature.terminal.conversation.conversationLimitOffered
 import cx.lpm.mobile.feature.terminal.conversation.conversationProjectPath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -151,7 +152,10 @@ internal fun TerminalRoute(
                     onRevive = viewModel::resync,
                     onPageRestart = viewModel::reseed,
                     onFirstContent = viewModel::contentShown,
-                    onScreen = viewModel::keepScreen.takeIf { state.keepsScreen },
+                    // A chat sets no width, so the screen under it isn't worth keeping.
+                    onScreen = viewModel::keepScreen.takeIf {
+                        state.keepsScreen && !state.showsConversation
+                    },
                     onOpenPath = openPaths,
                     onAddToPrompt = if (state.showsComposer) {
                         { text ->
@@ -203,7 +207,16 @@ internal fun TerminalRoute(
                     }
                 },
                 limitBar = {
-                    state.shownLimitStop?.let { stop ->
+                    val shown = state.shownLimitStop
+                    // A conversation's error card offers the move itself.
+                    val carded = if (shown?.kind == "limit" && state.showsConversation) {
+                        conversationLimitOffered(
+                            ConversationTarget(terminal.id, terminal.project, key.session)
+                        )
+                    } else {
+                        false
+                    }
+                    shown?.takeUnless { carded }?.let { stop ->
                         TerminalLimitStopBar(
                             stop = stop,
                             canContinue = state.canSwitchAccount,

@@ -11,11 +11,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -32,32 +32,30 @@ import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationPart
-import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.feature.terminal.R
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal const val FOLDED_OUTPUT_LINES = 24
 
 /**
- * What a tool call was given or returned, under its line. A long one stops at
- * [FOLDED_OUTPUT_LINES], fading out, and opens full screen. [ext] is the file's
- * extension, for a diff's syntax colours.
+ * What a tool call was given or returned, under its line: words, code or output, or a
+ * diff, under the [file] it's of when that's an edit's, with [onOpenPath] the way to it.
+ * A long one stops at [FOLDED_OUTPUT_LINES], fading out, and opens full screen. [ext] is
+ * the file's extension, for the full screen diff's syntax colours.
  */
 @Composable
 internal fun ConversationPartView(
     part: ConversationPart,
     ext: String,
     modifier: Modifier = Modifier,
-    fold: Int = FOLDED_OUTPUT_LINES
+    fold: Int = FOLDED_OUTPUT_LINES,
+    file: ConversationDiffFile? = null,
+    onOpenPath: (String) -> Unit = {}
 ) {
     var full by rememberSaveable { mutableStateOf(false) }
     val lines = remember(part.text) { part.text.split("\n") }
     val folds = part.style != ConversationPart.Style.Markdown && lines.size > fold
-    val diff = if (part.style == ConversationPart.Style.Diff) {
-        rememberParsedDiff(part.text, ext)?.takeIf { it.blocks.isNotEmpty() }
-    } else {
-        null
+    val shown = remember(lines, folds, fold) {
+        if (folds) lines.take(fold).joinToString("\n") else part.text
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (part.label.isNotEmpty()) {
@@ -67,21 +65,10 @@ internal fun ConversationPartView(
                 color = LpmTheme.colors.secondaryLabel
             )
         }
-        when (part.style) {
-            ConversationPart.Style.Markdown -> MarkdownText(part.text)
-
-            ConversationPart.Style.Code -> CodeBlock(lines, fold.takeIf { folds })
-
-            ConversationPart.Style.Diff -> if (diff != null) {
-                ConversationDiffView(
-                    parsed = diff,
-                    modifier = Modifier.fade(folds),
-                    limit = fold.takeIf { folds }
-                )
-            } else {
-                // Until it's parsed, and for one without hunks.
-                CodeBlock(lines, fold.takeIf { folds })
-            }
+        if (part.style == ConversationPart.Style.Markdown) {
+            MarkdownText(part.text)
+        } else {
+            PartBox(part.style, shown, folds, file, onOpenPath)
         }
         if (folds) {
             LinkButton(
@@ -94,45 +81,52 @@ internal fun ConversationPartView(
             )
         }
     }
-    if (full) ConversationOutputSheet(part, diff, onDismiss = { full = false })
+    if (full) ConversationOutputSheet(part, ext, onDismiss = { full = false })
 }
 
-/** [text] parsed and coloured off the main thread, as Git review does; null until then. */
+/** Code, output or a diff on its ground, under its file's header when it's an edit's. */
 @Composable
-private fun rememberParsedDiff(text: String, ext: String): ParsedDiff? {
-    val parsed by produceState<ParsedDiff?>(null, text, ext) {
-        value = withContext(Dispatchers.Default) { ParsedDiff.parse(text, ext) }
-    }
-    return parsed
-}
-
-@Composable
-private fun CodeBlock(lines: List<String>, fold: Int?) {
+private fun PartBox(
+    style: ConversationPart.Style,
+    shown: String,
+    folds: Boolean,
+    file: ConversationDiffFile?,
+    onOpenPath: (String) -> Unit
+) {
     val colors = LpmTheme.colors
-    val folds = fold != null
-    val shown = remember(lines, fold) {
-        (if (fold != null) lines.take(fold) else lines).joinToString("\n")
-    }
-    SelectionContainer {
-        Text(
-            text = shown,
-            modifier = Modifier
-                .fillMaxWidth()
-                .fade(folds)
-                .background(
-                    if (colors.isDark) {
-                        Color.Black.copy(
-                            alpha = 0.28f
-                        )
-                    } else {
-                        colors.label.copy(alpha = 0.05f)
-                    },
-                    RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .fade(folds)
+            .clip(shape)
+            .background(
+                if (colors.isDark) {
+                    Color.Black.copy(
+                        alpha = 0.28f
+                    )
+                } else {
+                    colors.label.copy(alpha = 0.05f)
+                },
+                shape
+            )
+    ) {
+        if (file != null) {
+            ConversationDiffHeader(file, onOpenPath)
+            ConversationHairline()
+        }
+        if (style == ConversationPart.Style.Diff) {
+            ConversationFoldedDiff(shown)
+        } else {
+            SelectionContainer {
+                Text(
+                    text = shown,
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    style = LpmTheme.typography.footnote.copy(fontFamily = FontFamily.Monospace),
+                    color = colors.label
                 )
-                .padding(8.dp),
-            style = LpmTheme.typography.footnote.copy(fontFamily = FontFamily.Monospace),
-            color = colors.label
-        )
+            }
+        }
     }
 }
 

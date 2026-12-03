@@ -1,8 +1,10 @@
-import { createContext, useContext, type RefObject } from "react";
+import { createContext, useContext, type ReactNode, type RefObject } from "react";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { AgentSessionRef } from "../../agentSession";
+import type { ComposerValue } from "../../composerValue";
 import type { PromptItem } from "../../conversation/types";
+import type { TerminalUsage } from "../../store/conversationUsage";
 import type { AnswerPath } from "./answerPaths";
 import { useKept } from "./useKept";
 
@@ -27,9 +29,30 @@ export interface ConversationActions {
   /** Into the composer, as a quote or as the text to send again. */
   quote: (text: string) => void;
   edit: (text: string) => void;
+  /** The tab's composer, drawn where a sent prompt was to change it and send it again. */
+  composer: (edit: PromptEdit) => ReactNode;
   /** Into a new tab, or a copy of the project; absent for a session that can't fork. */
   fork?: () => void;
   forkCopy?: () => void;
+  /** Onto another Claude account; absent where the tab can't move. */
+  accounts?: AccountMove;
+}
+
+// A Claude tab carrying its conversation on on another of the machine's accounts.
+export interface AccountMove {
+  terminalId: string;
+  move: (account: string, label: string) => void;
+}
+
+// A sent prompt open in the tab's composer, in its place.
+export interface PromptEdit {
+  /** The prompt, or what was typed over it before its row was drawn again. */
+  seed: ComposerValue;
+  /** Opened just now, not drawn again on coming back into view: the keyboard goes to it. */
+  fresh: boolean;
+  onChange: (value: ComposerValue) => void;
+  /** Sent, or let go with Esc. */
+  onDone: () => void;
 }
 
 // What every row of one tab's conversation needs to read more and act. It
@@ -40,6 +63,8 @@ export interface ConversationScope extends ConversationActions {
   session: AgentSessionRef;
   /** The conversation's scrolling list, which a reply read aloud keeps its words in view in. */
   scroller: RefObject<HTMLElement | null>;
+  /** What's typed in each prompt open in the composer, by prompt, while the conversation shows. */
+  drafts: Map<string, ComposerValue>;
 }
 
 // Where the conversation is at, for the few rows that show it.
@@ -56,6 +81,9 @@ export interface ConversationState {
   preview?: string;
   /** Asks to go back to before a prompt; only for Claude Code between turns. */
   rewind?: (item: PromptItem) => void;
+  /** How full the context window is now, which the newest compaction tells. */
+  meter?: TerminalUsage;
+  compaction?: string;
 }
 
 export const ConversationScopeContext = createContext<ConversationScope | null>(null);
@@ -97,6 +125,7 @@ export const FAINT_FILL = "bg-[color-mix(in_srgb,var(--text-primary)_9%,transpar
 export const HAIRLINE = "border-[color-mix(in_srgb,var(--text-primary)_9%,transparent)]";
 export const HAIRLINE_DIVIDE = "divide-[color-mix(in_srgb,var(--text-primary)_9%,transparent)]";
 export const FAILED_TINT = "bg-[color-mix(in_srgb,var(--accent-red)_6%,transparent)]";
+export const FAILED_RING = "shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-red)_35%,transparent)]";
 export const PILL_BUTTON = `flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-[var(--text-primary)] ${BUBBLE} hover:bg-[color-mix(in_srgb,var(--text-primary)_16%,transparent)]`;
 /** A pill floating over the conversation, centered across it, and its usual surface. */
 export const FLOATING_PILL =

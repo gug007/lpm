@@ -4,6 +4,7 @@ import { BRAND, CLAUDE_STARS, settledVerb, workingVerb } from "./brand";
 import { dot, promptRows, type Composer, type Look, type LookContext } from "./look";
 import type { Palette } from "./theme";
 import { claudeTool } from "./tools";
+import { claudeAsk } from "./look-claude-ask";
 
 const ORANGE = "#d97757";
 const LOGO = [" ▐▛███▜▌", "▝▜█████▛▘", "  ▘▘ ▝▝"];
@@ -137,4 +138,6 @@ export const claudeLook: Look = {
   },
 
   farewell: () => [],
+
+  ask: claudeAsk,
 };

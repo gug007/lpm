@@ -6,6 +6,7 @@ use super::{
     append_hook, changed_json, has_marker, strip_hooks_json_at, strip_lpm_hooks, write_remote_file,
     Agent, MARKER,
 };
+use crate::agent_conversation_teammate::OPENING;
 use crate::hookform::HookForm;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -483,7 +484,7 @@ fn claude_child_cmd(phase: &str) -> String {
 /// a teammate's message — wakes the session rather than coming from the user.
 fn claude_prompt_cmd() -> String {
     let prep = format!(
-        "p=$(cat); case \"${{p%%hook_event_name*}}\" in *\\\"agent_id\\\"*) exit 0;; esac; sid=$(printf '%s' \"$p\" | {SID_SED}); w=; printf '%s' \"$p\" | grep -Eq '\"prompt\"[[:space:]]*:[[:space:]]*\"<(task-notification|agent-message|teammate-message)' && w=' --wake';"
+        "p=$(cat); case \"${{p%%hook_event_name*}}\" in *\\\"agent_id\\\"*) exit 0;; esac; sid=$(printf '%s' \"$p\" | {SID_SED}); w=; printf '%s' \"$p\" | grep -Eq '\"prompt\"[[:space:]]*:[[:space:]]*\"(<(task-notification|agent-message|teammate-message)|{OPENING})' && w=' --wake';"
     );
     Hook {
         read: NOT_UNDER_CURSOR,

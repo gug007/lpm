@@ -9,6 +9,13 @@ export function whenDoneSubject(agent: string, terminalLabel: string): string {
   return agent ? label : `the command in ${label}`;
 }
 
+// What Send when done says for a terminal: the toast once a prompt is queued,
+// and the hint on its menu item.
+export function whenDoneCopy(agent: string, terminalLabel: string): { queued: string; hint: string } {
+  const subject = whenDoneSubject(agent, terminalLabel);
+  return { queued: `Sends when ${subject} finishes`, hint: `Waits for ${subject} to finish, then sends` };
+}
+
 // "Queued" for a prompt waiting on its agent, "Scheduled" for one set for a time.
 export function promptNoun(item: Pick<ScheduledPrompt, "kind">): string {
   return isWhenDone(item) ? "Queued" : "Scheduled";

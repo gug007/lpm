@@ -1,8 +1,9 @@
-import type { ConversationItem, ConversationPart, ToolItem } from "../../conversation/types";
+import type { ConversationItem, ConversationPart, ToolItem, TurnStats } from "../../conversation/types";
 import type { AgentStep, SeedChange } from "../seed/types";
 import { unifiedDiff } from "./editDiff";
 import { formatDuration } from "../../jobsFormat";
 import { basename, DIFF, type ToolStep } from "./tools";
+import { contextOf, withStep } from "./turnTokens";
 
 // What each demo agent session said and did, as the Mac would read it from the
 // CLI's transcript, so a demo tab's Conversation view shows what its terminal
@@ -10,6 +11,9 @@ import { basename, DIFF, type ToolStep } from "./tools";
 interface Recorded {
   items: ConversationItem[];
   steps: Map<string, ToolStep>;
+  // Entries changed after they were added, by id, and when: a question once
+  // it's answered.
+  edits: Map<string, number>;
 }
 
 const sessions = new Map<string, Recorded>();
@@ -21,20 +25,33 @@ let next = 0;
 function recorded(sessionId: string): Recorded {
   let found = sessions.get(sessionId);
   if (!found) {
-    found = { items: [], steps: new Map() };
+    found = { items: [], steps: new Map(), edits: new Map() };
     sessions.set(sessionId, found);
   }
   return found;
 }
 
 const id = () => `demo-${++next}`;
+let edited = 0;
 
-export function recordPrompt(sessionId: string, text: string, at = Date.now()): void {
-  recorded(sessionId).items.push({ id: id(), at, kind: "prompt", text });
+export function recordPrompt(sessionId: string, text: string, at = Date.now(), turn?: TurnStats): void {
+  recorded(sessionId).items.push({ id: id(), at, kind: "prompt", text, ...(turn && { turn }) });
+}
+
+// The turn's prompt carries what the turn has used so far, as a transcript's
+// does once the reply's usage is read.
+function tallyStep(into: Recorded, step: AgentStep): void {
+  const at = into.items.findLastIndex((item) => item.kind === "prompt");
+  const prompt = into.items[at];
+  if (prompt?.kind !== "prompt" || !prompt.turn) return;
+  const tokens = withStep(prompt.turn.tokens, step, contextOf(into.items.slice(0, -1)));
+  into.items[at] = { ...prompt, turn: { ...prompt.turn, tokens } };
+  into.edits.set(prompt.id, ++edited);
 }
 
 export function recordStep(sessionId: string, step: AgentStep, at = Date.now()): void {
   const into = recorded(sessionId);
+  tallyStep(into, step);
   if (step.kind === "thinking") {
     if (!step.words) return;
     const verb = step.secs ? `Thought for ${formatDuration(step.secs)}` : "Thought";
@@ -48,6 +65,45 @@ export function recordStep(sessionId: string, step: AgentStep, at = Date.now()):
   }
   into.steps.set(entry, step);
   into.items.push({ id: entry, at, ...toolLine(step) });
+}
+
+// A question put as a choice of answers, as the Mac reads Claude's
+// AskUserQuestion: "Asking" until it's answered. Returns its entry.
+export function recordAsk(sessionId: string, question: string, at = Date.now()): string {
+  const entry = id();
+  recorded(sessionId).items.push({
+    id: entry,
+    at,
+    kind: "tool",
+    what: "other",
+    verb: "Asking",
+    past: "Asked",
+    subject: question,
+    state: "running",
+  });
+  return entry;
+}
+
+// `answer` is null for a question put away unanswered.
+export function recordAnswer(sessionId: string, entry: string, answer: string | null): void {
+  const into = sessions.get(sessionId);
+  const at = into?.items.findIndex((item) => item.id === entry) ?? -1;
+  const item = into?.items[at];
+  if (!into || item?.kind !== "tool") return;
+  into.items[at] = { ...item, verb: "Asked", past: undefined, state: "done", note: answer ?? "No answer" };
+  into.edits.set(entry, ++edited);
+}
+
+// The entries changed since edit `after`, and the newest edit's number.
+export function demoEdits(sessionId: string, after: number): { ids: Set<string>; last: number } {
+  const ids = new Set<string>();
+  let last = after;
+  for (const [entry, n] of sessions.get(sessionId)?.edits ?? []) {
+    if (n <= after) continue;
+    ids.add(entry);
+    last = Math.max(last, n);
+  }
+  return { ids, last };
 }
 
 export interface RecordedTurn {

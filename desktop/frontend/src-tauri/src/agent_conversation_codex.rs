@@ -9,6 +9,7 @@ use crate::agent_conversation::{
 use crate::agent_conversation_outcome::test_summary;
 use crate::agent_conversation_thought as thought;
 use crate::agent_conversation_tools::{files, one_line, short_command};
+use crate::agent_conversation_turn::{Context, TurnTally};
 use crate::agent_usage::timestamp_millis;
 use serde_json::Value;
 
@@ -21,6 +22,7 @@ pub(crate) struct CodexParser {
     typed: bool,
     /// Turns were taken away from before what was read.
     lost: bool,
+    turn: TurnTally,
 }
 
 impl CodexParser {
@@ -36,6 +38,10 @@ impl CodexParser {
         self.lost
     }
 
+    pub(crate) fn context(&self) -> Option<Context> {
+        self.turn.context()
+    }
+
     pub(crate) fn feed(&mut self, line: &str) {
         if !matters(line, self.typed) {
             return;
@@ -46,8 +52,17 @@ impl CodexParser {
         let Some(payload) = record.get("payload") else {
             return;
         };
+        if str_of(&record, "type") == "turn_context" {
+            self.turn.codex_context(payload);
+            return;
+        }
         let at = written_at(&record, payload);
         match str_of(payload, "type") {
+            "token_count" => {
+                self.turn
+                    .codex_count(payload.get("info").unwrap_or(&Value::Null));
+                self.turn.write(&mut self.items);
+            }
             "item_completed" => self.completed(payload, at),
             "turn_aborted" => {
                 let id = format!("{}:aborted", str_of(payload, "turn_id"));
@@ -78,7 +93,9 @@ impl CodexParser {
                 let images = list(item, "content").filter(|b| is_image(b)).count();
                 if !text.is_empty() || images > 0 {
                     let text = capped(&text, PROMPT_CHARS);
-                    self.push(id, at, Body::Prompt { text, images });
+                    let turn = None;
+                    self.push(id, at, Body::Prompt { text, images, turn });
+                    self.turn.started(self.items.len() - 1);
                 }
             }
             "AgentMessage" => self.said(id, at, &texts(item).join("\n\n")),
@@ -144,6 +161,7 @@ impl CodexParser {
             "user" if !injected(&text) => Body::Prompt {
                 text: capped(&text, PROMPT_CHARS),
                 images: 0,
+                turn: None,
             },
             "assistant" if !text.trim().is_empty() => Body::Text {
                 text: capped(text.trim(), TEXT_CHARS),
@@ -185,6 +203,7 @@ impl CodexParser {
                 return;
             };
             self.items.truncate(at);
+            self.turn.cut(at);
         }
     }
 
@@ -214,6 +233,8 @@ fn written_at(record: &Value, payload: &Value) -> Option<i64> {
 
 fn matters(line: &str, typed: bool) -> bool {
     line.contains("\"item_completed\"")
+        || line.contains("\"turn_context\"")
+        || line.contains("\"token_count\"")
         || line.contains("\"turn_aborted\"")
         || line.contains("\"thread_rolled_back\"")
         || (!typed && line.contains("\"type\":\"message\""))

@@ -1,24 +1,28 @@
 import type { CommandMap } from "../backend";
 import type { ConversationItem } from "../../conversation/types";
-import { demoConversation, demoStepParts } from "../agents/transcript";
+import { demoConversation, demoEdits, demoStepParts } from "../agents/transcript";
+import { demoUsage } from "../agents/turnTokens";
 import { project } from "./state";
 
-// Each open Conversation view: the session list it read and how much of it it
-// was sent. A session's entries are only ever added to, so a poll sends what
-// was added since, as the Mac's feed does, and a list started afresh whole.
-const watched = new Map<string, { items: ConversationItem[]; sent: number }>();
+// Each open Conversation view: the session list it read, how much of it it
+// was sent and the last edit it saw. A poll sends what was added or changed
+// since, as the Mac's feed does, and a list started afresh whole.
+const watched = new Map<string, { items: ConversationItem[]; sent: number; edit: number }>();
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
 export const conversationCommands: CommandMap = {
   agent_conversation_poll: (args) => {
-    const items = demoConversation(str(args.sessionId));
+    const sessionId = str(args.sessionId);
+    const items = demoConversation(sessionId);
     const last = watched.get(str(args.watch));
     const reset = last?.items !== items;
-    if (!reset && last.sent === items.length) return null;
-    watched.set(str(args.watch), { items, sent: items.length });
-    const added = reset ? items : items.slice(last.sent);
-    return { ok: true, reset, items: structuredClone(added), more: false };
+    const edits = demoEdits(sessionId, reset ? 0 : last.edit);
+    if (!reset && last.sent === items.length && edits.ids.size === 0) return null;
+    watched.set(str(args.watch), { items, sent: items.length, edit: edits.last });
+    const changed = reset ? items : [...items.slice(0, last.sent).filter((item) => edits.ids.has(item.id)), ...items.slice(last.sent)];
+    const usage = demoUsage(items, args.provider === "codex" ? "codex" : "claude");
+    return { ok: true, reset, items: structuredClone(changed), more: false, usage };
   },
   agent_conversation_close: (args) => {
     watched.delete(str(args.watch));

@@ -104,6 +104,15 @@ extension DemoWorld {
                           reply: "The snapshot still differs on CI: fonts render differently there.")
         stopped.limitStop = Self.weeklyLimitStop(nowS: nowMs / 1000)
         terminals["design-system"] = [stopped]
+        let stoppedAt = nowMs - 65 * minute
+        conversations[stopped.id] = [
+            ["id": "\(stopped.id)/0", "kind": "prompt", "text": "Fix the flaky Button snapshot test",
+             "at": stoppedAt - 6 * minute - 5_000],
+            ["id": "\(stopped.id)/1", "kind": "text",
+             "text": "The snapshot still differs on CI: fonts render differently there.", "at": stoppedAt - 20_000],
+            ["id": "\(stopped.id)/2", "kind": "notice", "notice": "error",
+             "text": "You've hit your weekly limit", "at": stoppedAt],
+        ]
         if let idx = projectIndex("mobile-app") {
             projects[idx].seen = [
                 seen("claude_code_demo-mobile-app-claude", "Done", pane: "demo-mobile-app-claude",

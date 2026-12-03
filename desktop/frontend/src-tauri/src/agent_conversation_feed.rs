@@ -8,10 +8,12 @@ use crate::agent_conversation_fork as fork;
 use crate::agent_conversation_media::Found;
 use crate::agent_conversation_rewound as rewound;
 use crate::agent_conversation_subagent::{any_running, Subagents};
+use crate::agent_conversation_usage::Usage;
 use crate::agent_conversation_whole::with_whole;
 use crate::agent_session_titles::AgentProvider;
 use crate::remote_answers::AgentSession;
 use serde_json::{json, Value};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// A transcript that isn't there yet is looked for less often: the search walks
@@ -26,8 +28,10 @@ const FRAME_BUDGET: usize = 512 << 10;
 /// What a reader has been sent: the conversation, and its entries from `first` on.
 pub(crate) struct Sent {
     session: Option<AgentSession>,
-    items: Vec<Item>,
+    /// Shared, so a frame of the meter alone doesn't copy every entry.
+    items: Arc<Vec<Item>>,
     error: Option<String>,
+    usage: Option<Usage>,
 }
 
 /// One terminal's conversation, kept current for one reader.
@@ -184,17 +188,42 @@ impl Feed {
         self.dirty = false;
     }
 
+    fn usage(&self) -> Option<Usage> {
+        crate::agent_conversation_usage::of(self.reader.as_ref()?, self.session.as_ref()?)
+    }
+
+    /// The meter alone, when only it changed.
+    fn usage_frame(&self, usage: Option<Usage>) -> Option<(Value, Sent)> {
+        let sent = self.sent.as_ref()?;
+        if sent.error.is_some() || sent.usage == usage || usage.is_none() {
+            return None;
+        }
+        let frame = json!({
+            "t": "conversation", "id": self.id, "project": self.project,
+            "ok": true, "reset": false, "items": [], "usage": usage,
+        });
+        let now = Sent {
+            session: sent.session.clone(),
+            items: sent.items.clone(),
+            error: None,
+            usage,
+        };
+        Some((frame, now))
+    }
+
     /// What to send, and what the reader has once it's through; `None` while it
     /// has everything.
     pub(crate) fn frame(&mut self) -> Option<(Value, Sent)> {
+        let usage = self.usage();
         if !self.dirty {
-            return None;
+            return self.usage_frame(usage);
         }
         let (items, _) = self.entries();
         let mut now = Sent {
             session: self.session.clone(),
-            items,
+            items: Arc::new(items),
             error: self.error.clone(),
+            usage: usage.clone(),
         };
         let mut frame = json!({ "t": "conversation", "id": self.id, "project": self.project });
         if let Some(error) = &now.error {
@@ -211,9 +240,16 @@ impl Feed {
             return Some((frame, now));
         }
         frame["ok"] = json!(true);
+        if usage.is_some() {
+            frame["usage"] = json!(usage);
+        }
         match self.sent.as_ref().and_then(|sent| changes(sent, &now)) {
             // Agents end a turn on records that show nothing.
-            Some(items) if items.is_empty() => {
+            Some(items)
+                if items.is_empty()
+                    && (usage.is_none()
+                        || self.sent.as_ref().is_some_and(|s| s.usage == usage)) =>
+            {
                 self.dirty = false;
                 return None;
             }
@@ -228,7 +264,7 @@ impl Feed {
                 frame["reset"] = json!(true);
                 frame["items"] = json!(items);
                 frame["more"] = json!(more);
-                now.items = items;
+                now.items = Arc::new(items);
             }
         }
         Some((frame, now))
@@ -242,7 +278,7 @@ fn changes(sent: &Sent, now: &Sent) -> Option<Vec<Item>> {
     if sent.session != now.session || sent.error.is_some() || now.items.len() < sent.items.len() {
         return None;
     }
-    let same = sent.items.iter().zip(&now.items).all(|(a, b)| a.id == b.id);
+    let same = sent.items.iter().zip(now.items.iter()).all(|(a, b)| a.id == b.id);
     // An empty list says nothing of whether there were earlier entries.
     if !same || (sent.items.is_empty() && !now.items.is_empty()) {
         return None;
@@ -250,7 +286,7 @@ fn changes(sent: &Sent, now: &Sent) -> Option<Vec<Item>> {
     let changed = sent
         .items
         .iter()
-        .zip(&now.items)
+        .zip(now.items.iter())
         .filter(|(a, b)| a != b)
         .map(|(_, b)| b.clone());
     Some(
@@ -264,7 +300,7 @@ fn changes(sent: &Sent, now: &Sent) -> Option<Vec<Item>> {
 fn running(items: &[Item]) -> Option<usize> {
     for (at, item) in items.iter().enumerate().rev() {
         match &item.body {
-            Body::Prompt { .. } => return None,
+            Body::Prompt { .. } | Body::Teammate { .. } => return None,
             Body::Tool(call) if call.what == What::Run && call.state == ToolState::Running => {
                 return Some(at)
             }

@@ -1,0 +1,67 @@
+import { folderName } from "../path";
+import { opensTurn } from "./teammates";
+import type { ConversationItem, ToolItem } from "./types";
+
+// The files a turn changed, added up from its edits.
+export interface ChangedFile {
+  path: string;
+  name: string;
+  added?: number;
+  removed?: number;
+  /** The turn made it. */
+  created?: true;
+}
+
+// What a finished turn came to, under its last entry.
+export interface TurnEnd {
+  /** Seconds; left out when the turn's work line says it. */
+  worked?: number;
+  files?: ChangedFile[];
+}
+
+export function workedOf(turn: ConversationItem[]): number | undefined {
+  const start = turn[0]?.at;
+  const end = turn[turn.length - 1]?.at;
+  const span = start !== undefined && end !== undefined ? (end - start) / 1000 : undefined;
+  return span !== undefined && span >= 1 ? span : undefined;
+}
+
+export function turnEnd(turn: ConversationItem[], folded: boolean): TurnEnd | null {
+  const prompt = turn[0];
+  if (!opensTurn(prompt) || turn.length < 2) return null;
+  const worked = folded ? undefined : workedOf(turn);
+  const files = changedFiles(turn);
+  if (worked === undefined && !files) return null;
+  return { worked, files };
+}
+
+const sum = (a?: number, b?: number) => (a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0));
+
+// Only for more than one edit: a single one's line already says it all.
+export function changedFiles(items: ConversationItem[]): ChangedFile[] | undefined {
+  const edits = items.filter(
+    (item): item is ToolItem => item.kind === "tool" && item.what === "edit" && item.state === "done" && !!item.path,
+  );
+  if (edits.length < 2) return undefined;
+  const files: ChangedFile[] = [];
+  for (const edit of edits) {
+    const path = edit.path!;
+    const known = files.find((file) => file.path === path);
+    if (known) {
+      known.added = sum(known.added, edit.added);
+      known.removed = sum(known.removed, edit.removed);
+    } else {
+      files.push({
+        path,
+        name: edit.subject || folderName(path) || path,
+        added: edit.added,
+        removed: edit.removed,
+        ...(edit.verb === "Created" ? { created: true as const } : {}),
+      });
+    }
+  }
+  return files;
+}
+
+export const filesTotal = (files: { added?: number; removed?: number }[], side: "added" | "removed") =>
+  files.reduce((n, file) => n + (file[side] ?? 0), 0);

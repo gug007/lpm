@@ -14,8 +14,9 @@ final class AgentDialogStore {
     private(set) var picking: [String: String] = [:]
     /// Why the last pick didn't land, by terminal id.
     private(set) var errors: [String: String] = [:]
-    /// Picks sent, by request id: the terminal and the dialog they answered.
-    @ObservationIgnored private var sent: [String: (terminal: String, dialog: String)] = [:]
+    /// Picks sent, by request id: the terminal, the dialog they answered, and
+    /// whether they only ticked a box.
+    @ObservationIgnored private var sent: [String: (terminal: String, dialog: String, toggle: Bool)] = [:]
     /// The dialog a pick that reached the Mac answered, until the agent moves on.
     @ObservationIgnored private var answered: [String: String] = [:]
     @ObservationIgnored private let timers = GenerationTimeout<String>()
@@ -23,6 +24,8 @@ final class AgentDialogStore {
     /// How long a pick that reached the Mac may leave its dialog on screen before
     /// the card says it didn't get through (the desktop's NO_EFFECT_MS).
     private static let noEffect: TimeInterval = 2.5
+    /// A ticked box shows on the Mac's screen almost at once.
+    private static let toggleRedraw: TimeInterval = 0.4
 
     var available: Bool { client?.hostFeatures.contains(LpmClient.agentDialogFeature) == true }
 
@@ -61,7 +64,7 @@ final class AgentDialogStore {
         guard let dialog = read.dialog, picking[read.terminalId] == nil, let client else { return }
         Haptics.tap()
         let reqId = UUID().uuidString
-        sent[reqId] = (read.terminalId, dialog.id)
+        sent[reqId] = (read.terminalId, dialog.id, option.toggles)
         picking[read.terminalId] = option.key
         errors[read.terminalId] = nil
         client.pickAgentDialog(read, option: option.key, reqId: reqId)
@@ -84,6 +87,11 @@ final class AgentDialogStore {
             return true
         }
         answered[pick.terminal] = pick.dialog
+        if pick.toggle {
+            timers.arm("\(reqId)/redraw", seconds: Self.toggleRedraw) { [weak self] in
+                self?.refresh(pick.terminal)
+            }
+        }
         timers.arm("\(reqId)/refresh", seconds: Self.noEffect) { [weak self] in
             self?.refresh(pick.terminal)
         }

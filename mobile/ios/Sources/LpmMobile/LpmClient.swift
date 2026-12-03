@@ -292,6 +292,8 @@ final class LpmClient: NSObject {
     private var session: URLSession!
     private var task: URLSessionWebSocketTask?
     private var subscribed = Set<String>() // termIds we auto-re-sub on reconnect
+    // Terminals the phone shows as a chat, which reads without holding control.
+    private var chatViews = Set<String>()
     private var watchedProjects = Set<String>() // projects we auto-re-watch on reconnect
     // How far into each terminal's output stream this phone has applied, so a
     // re-subscribe (reconnect, unlock, dropped frames) asks for the missed slice
@@ -1531,7 +1533,7 @@ final class LpmClient: NSObject {
         subscribed.insert(id)
         streamOffset[id] = nil
         awaitingSeed.insert(id)
-        sendLive(Wire.sub(id: id))
+        sendLive(Wire.sub(id: id, chat: chatViews.contains(id)))
     }
 
     /// Catch a terminal already on screen back up (the app was backgrounded, or
@@ -1542,11 +1544,22 @@ final class LpmClient: NSObject {
     func resync(_ id: String) {
         guard subscribed.contains(id), !awaitingSeed.contains(id) else { return }
         awaitingSeed.insert(id)
-        sendLive(Wire.sub(id: id, from: streamOffset[id]))
+        sendLive(Wire.sub(id: id, from: streamOffset[id], chat: chatViews.contains(id)))
     }
+
+    /// Switch a terminal between its chat and its terminal view. Only the terminal
+    /// view holds control, as opening it does: a chat draws no screen to size.
+    func showChat(_ id: String, _ chat: Bool) {
+        guard chatViews.contains(id) != chat else { return }
+        if chat { chatViews.insert(id) } else { chatViews.remove(id) }
+        guard subscribed.contains(id) else { return }
+        sendLive(chat ? Wire.release(id: id) : Wire.claim(id: id))
+    }
+    func showsChat(_ id: String) -> Bool { chatViews.contains(id) }
 
     func unsubscribe(_ id: String) {
         subscribed.remove(id)
+        chatViews.remove(id)
         streamOffset[id] = nil
         awaitingSeed.remove(id)
         sendLive(Wire.unsub(id: id))

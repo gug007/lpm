@@ -2,20 +2,24 @@ package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationMedia
+import cx.lpm.mobile.core.model.ConversationReplyMeta
 
 /**
  * What the agent said, its words selectable a range at a time and the files it names
  * opening. What lpm made for it shows large under the words, other pictures it names
  * small after that ([media], loaded through [actions]). A turn's [reply] keeps its actions under
- * it, and with [reading] marks the sentence and word it's read aloud at.
+ * it, with [meta], what the turn ran on and took, beside them where the row has room and
+ * else under them, and with [reading] marks the sentence and word it's read aloud at.
  */
 @Composable
 internal fun ConversationAnswer(
@@ -30,7 +34,8 @@ internal fun ConversationAnswer(
     onFork: (() -> Unit)? = null,
     onForkCopy: (() -> Unit)? = null,
     onRunCommand: ((String) -> Unit)? = null,
-    reading: MessageReading? = null
+    reading: MessageReading? = null,
+    meta: ConversationReplyMeta? = null
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         MarkdownText(
@@ -47,14 +52,20 @@ internal fun ConversationAnswer(
             ConversationMediaShots(media.named, actions, Modifier.padding(top = 8.dp))
         }
         if (reply) {
-            ConversationAnswerActions(
-                text,
-                onCompose,
-                reading = reading?.reading == true,
-                onRead = reading?.toggle,
-                onFork = onFork,
-                onForkCopy = onForkCopy
-            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
+                ConversationAnswerActions(
+                    text,
+                    onCompose,
+                    reading = reading?.reading == true,
+                    onRead = reading?.toggle,
+                    onFork = onFork,
+                    onForkCopy = onForkCopy
+                )
+                meta?.let { ConversationReplyMetaLine(it, actions.provider, actions.agentOptions) }
+            }
         }
     }
 }

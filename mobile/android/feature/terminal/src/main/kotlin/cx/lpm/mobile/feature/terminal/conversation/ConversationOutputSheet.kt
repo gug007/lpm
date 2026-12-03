@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,19 +50,26 @@ import cx.lpm.mobile.core.ui.diff.DiffBlockKind
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.feature.terminal.R
 import cx.lpm.mobile.feature.terminal.composer.SheetHeader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * A step's whole output, full screen: every line kept whole and scrolled sideways,
- * with find and copy. The conversation keeps its place behind it. [diff] is the
- * output parsed, when it's a diff.
+ * with find and copy. The conversation keeps its place behind it. A diff is parsed as it
+ * opens, coloured as a file with extension [ext], and shows as lines until then.
  */
 @Composable
 internal fun ConversationOutputSheet(
     part: ConversationPart,
-    diff: ParsedDiff?,
+    ext: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val diff = if (part.style == ConversationPart.Style.Diff) {
+        rememberParsedDiff(part.text, ext)?.takeIf { it.blocks.isNotEmpty() }
+    } else {
+        null
+    }
     val sheet = rememberModalSheetState()
     val copy = rememberCopy()
     var copied by remember { mutableStateOf(false) }
@@ -106,6 +114,15 @@ internal fun ConversationOutputSheet(
             )
         }
     }
+}
+
+/** [text] parsed and coloured off the main thread, as Git review does; null until then. */
+@Composable
+private fun rememberParsedDiff(text: String, ext: String): ParsedDiff? {
+    val parsed by produceState<ParsedDiff?>(null, text, ext) {
+        value = withContext(Dispatchers.Default) { ParsedDiff.parse(text, ext) }
+    }
+    return parsed
 }
 
 @Composable

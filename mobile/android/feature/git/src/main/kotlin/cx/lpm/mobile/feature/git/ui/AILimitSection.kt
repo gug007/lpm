@@ -20,7 +20,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -38,6 +37,7 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.ContextMenuSectionHeader
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.PlainIconButton
+import cx.lpm.mobile.core.designsystem.theme.ActionTint
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AILimitReply
 import cx.lpm.mobile.core.model.AIRetry
@@ -46,12 +46,6 @@ import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.git.R
 
 private const val CLOCK_TICK_MS = 60_000L
-
-/** The desktop's `--accent-red` and `--accent-amber`, light and dark (iOS `ActionTint`). */
-private val RedLight = Color(0xFFEF4444)
-private val RedDark = Color(0xFFF87171)
-private val AmberLight = Color(0xFFF59E0B)
-private val AmberDark = Color(0xFFFBBF24)
 
 /**
  * In a sheet whose AI run stopped at its Claude account's limit (iOS `AILimitSection`),
@@ -76,10 +70,8 @@ internal fun AILimitSection(
     val now = tickingNow(periodMs = CLOCK_TICK_MS).toDouble()
     val stop = reply.stop
     val colors = LpmTheme.colors
-    val tone = when {
-        stop.kind == "model" -> if (colors.isDark) AmberDark else AmberLight
-        else -> if (colors.isDark) RedDark else RedLight
-    }
+    val tone = checkNotNull(ActionTint.of(if (stop.kind == "model") "amber" else "red"))
+        .accent(colors.isDark)
     // The accounts Other offers: only while switching is on, never for a hold.
     val accounts = context.accounts?.takeIf {
         it.hasAdded && it.switching.active && (stop.offer != null || stop.kind == "model")

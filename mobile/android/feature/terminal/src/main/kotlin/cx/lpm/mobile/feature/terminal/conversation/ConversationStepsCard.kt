@@ -47,6 +47,8 @@ internal fun ConversationStepsCard(
                     }
 
                     is ConversationStep.Lookups -> ConversationLookups(step, live, actions)
+
+                    is ConversationStep.Edits -> ConversationEdits(step.items, live, actions)
                 }
             }
         }

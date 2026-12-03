@@ -17,6 +17,7 @@ fn option(
         description: description.into(),
         selected,
         typed,
+        checked: None,
     }
 }
 
@@ -53,6 +54,8 @@ fn reads_claude_codes_bash_prompt_with_a_wrapped_label() {
                 ),
                 option("4", "No", "", false, false),
             ],
+            previews: false,
+            submit: None,
         })
     );
 }
@@ -161,8 +164,69 @@ fn reads_codexs_command_approval() {
                 ),
                 option("3", "No, and tell Codex what to do differently", "", false, false),
             ],
+            previews: false,
+            submit: None,
         })
     );
+}
+
+#[test]
+fn reads_options_with_a_preview_beside_them() {
+    let dialog = parse(CLAUDE_ASK_PREVIEW, COLS).unwrap();
+    assert_eq!(
+        dialog.question,
+        "Your screenshots did not reach me, so I cannot see how it should look. At the default 260px sidebar there is only room for More or for two full-size count badges. Which version do you mean?"
+    );
+    assert!(dialog.details.is_empty());
+    assert!(dialog.previews);
+    assert_eq!(
+        dialog.options,
+        vec![
+            option("1", "More only", "", true, false),
+            option("2", "Two full badges", "", false, false),
+            option("3", "Compact badges", "", false, false),
+        ]
+    );
+}
+
+#[test]
+fn reads_a_pick_many_questions_boxes_and_submit_row() {
+    let dialog = parse(CLAUDE_ASK_MANY, COLS).unwrap();
+    assert_eq!(dialog.question, "Which colors do you like?");
+    assert!(!dialog.previews);
+    assert_eq!(labels(&dialog), ["Red", "Green", "Blue", "Type something", "Chat about this"]);
+    let checked: Vec<_> = dialog.options.iter().map(|o| o.checked).collect();
+    assert_eq!(checked, [Some(false), Some(true), Some(false), Some(false), None]);
+    assert!(dialog.options[3].typed);
+    assert_eq!(dialog.options[3].description, "");
+    let submit = dialog.submit.unwrap();
+    assert_eq!((submit.key.as_str(), submit.label.as_str(), submit.selected), (SUBMIT_KEY, "Submit", false));
+}
+
+#[test]
+fn reads_a_pick_many_question_with_the_cursor_on_next() {
+    let dialog = parse(CLAUDE_ASK_MANY_NEXT, COLS).unwrap();
+    assert!(dialog.options.iter().all(|o| !o.selected));
+    let submit = dialog.submit.unwrap();
+    assert_eq!((submit.label.as_str(), submit.selected), ("Next", true));
+}
+
+#[test]
+fn types_the_number_enter_beside_a_preview_and_tab_for_submit() {
+    let plain = parse(CLAUDE_ASK, COLS).unwrap();
+    assert_eq!(answer_keys(&plain, &plain.options[1]), "2");
+    let preview = parse(CLAUDE_ASK_PREVIEW, COLS).unwrap();
+    assert_eq!(answer_keys(&preview, &preview.options[1]), "2\r");
+    let many = parse(CLAUDE_ASK_MANY, COLS).unwrap();
+    assert_eq!(answer_keys(&many, &many.options[0]), "1");
+    assert_eq!(answer_keys(&many, many.submit.as_ref().unwrap()), "\t");
+}
+
+#[test]
+fn a_ticked_box_changes_the_fingerprint() {
+    let ticked = parse(CLAUDE_ASK_MANY, COLS).unwrap();
+    let clear: Vec<String> = CLAUDE_ASK_MANY.iter().map(|row| row.replace("[✔]", "[ ]")).collect();
+    assert_ne!(fingerprint(&ticked), fingerprint(&parse(&clear, COLS).unwrap()));
 }
 
 #[test]

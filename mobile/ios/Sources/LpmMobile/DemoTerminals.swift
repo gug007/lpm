@@ -752,7 +752,7 @@ extension DemoServer {
         [
             (0.9, "\(dim)> Implement the checkout redesign: split the form into shipping and payment steps, and move the payment logic into lib/payments.ts\(reset)\r\n\r\n"),
             (2.6, "\(textDot) I'll look at the current checkout implementation first.\r\n\r\n"),
-            (5.0, "\(toolDot) \(bold)Explore\(reset)(Find where checkout charges the card)\r\n  \(dim)⎿  Done (9 tool uses · 41s)\(reset)\r\n\r\n"),
+            (5.0, "\(toolDot) \(bold)Explore\(reset)(Find where checkout charges the card)\r\n  \(dim)⎿  Done (9 tool uses · 41s)\(reset)\r\n\r\n\(toolDot) \(bold)Explore\(reset)(Find the tests that cover checkout)\r\n  \(dim)⎿  Done (6 tool uses · 28s)\(reset)\r\n\r\n"),
             (7.0, "\(toolDot) \(bold)Read\(reset)(app/checkout/page.tsx)\r\n  \(dim)⎿  Read 148 lines\(reset)\r\n\r\n"),
             (9.0, "\(toolDot) \(bold)Read\(reset)(components/CheckoutForm.tsx)\r\n  \(dim)⎿  Read 214 lines\(reset)\r\n\r\n"),
             (11.5, "\(textDot) The form validates and charges the card inline. I'll extract that into a new lib/payments.ts module, then split the form into a shipping step and a payment step.\r\n\r\n"),

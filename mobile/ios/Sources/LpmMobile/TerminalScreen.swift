@@ -62,7 +62,8 @@ struct TerminalScreen: View {
         // desktop (or another phone) owns it, show a "take control" placeholder
         // instead of a second, mis-sized copy — but keep the web view MOUNTED
         // underneath so this phone stays subscribed (a presenter / candidate
-        // owner) and takes over instantly on claim.
+        // owner) and takes over instantly on claim. A chat draws no screen, so it
+        // neither takes control nor needs it.
         let term = current
         let controlled = model.isControlled(term.id)
         let ended = model.endedTerminals[term.id]
@@ -104,7 +105,8 @@ struct TerminalScreen: View {
                     }, find: find, onAddToPrompt: controlled && ended == nil ? { text in
                         model.composerStore(for: term.id, project: term.project, label: term.label).appendQuoted(text)
                         Haptics.tap()
-                    } : nil, savedScreen: model.macAway ? saved?.screen?.text : nil, onSavedShown: { savedShown = true })
+                    } : nil, savedScreen: model.macAway ? saved?.screen?.text : nil, onSavedShown: { savedShown = true },
+                    chat: conversation != nil)
                         .environment(model)
                         .id(term.id)
                 }
@@ -115,7 +117,7 @@ struct TerminalScreen: View {
                 if controlled && !hasContent && ended == nil && !(kept != nil && savedShown) && keptAnswer == nil {
                     TerminalLoadingView(background: theme.backgroundColor)
                 }
-                if !controlled && ended == nil && kept == nil {
+                if !controlled && ended == nil && kept == nil && conversation == nil {
                     ControlHandoffView(ownerLabel: model.controlOwnerLabel(term.id),
                                        background: theme.backgroundColor) {
                         model.claimControl(term.id)
@@ -185,24 +187,22 @@ struct TerminalScreen: View {
             .animation(.easeOut(duration: 0.2), value: ended)
             .animation(.easeOut(duration: 0.2), value: reopened)
             .animation(.easeOut(duration: 0.2), value: accountMove)
-            if ended == nil, accountMove == nil, let stop = model.limitStop(for: term) {
+            // A conversation's error card offers the move itself.
+            if ended == nil, accountMove == nil, let stop = model.limitStop(for: term),
+               !(stop.kind == "limit" && conversation.map(model.limitCardOffersMove) == true) {
                 TerminalLimitStopBar(term: term, stop: stop, scheme: chrome) { t in
                     model.claimControl(t.id)
                     switched = t
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            if controlled && ended == nil {
+            // A chat reads and sends without holding control, so it keeps its composer.
+            if (controlled || conversation != nil) && ended == nil {
                 TerminalComposer(store: model.composerStore(for: term.id, project: term.project, label: term.label),
                                  terminalBackground: ground, scheme: chrome,
                                  fullHeight: composerRoom, viewMode: views)
                     .environment(model)
                     .id(term.id)
-            } else if conversation != nil, ended == nil, kept == nil {
-                ControlHandoffBar(ownerLabel: model.controlOwnerLabel(term.id),
-                                  background: ground, scheme: chrome) {
-                    model.claimControl(term.id)
-                }
             } else if let endedHere {
                 TerminalEndedBar(label: term.label, ending: endedHere, background: ground, scheme: chrome,
                                  onRestart: model.canRestartTerminals ? { model.restartTerminal(term) } : nil,
@@ -321,7 +321,7 @@ struct TerminalScreen: View {
         // Run again or moved to another account on request, rather than reopened
         // by lpm starting up.
         let replacedHere = model.endedTerminals[old.id]?.restarting == true || next.switchedFrom == old.id
-        if model.isControlled(old.id) { model.claimControl(next.id) }
+        if model.isControlled(old.id) && !model.showsChat(old.id) { model.claimControl(next.id) }
         model.carryComposerDraft(from: old.id, to: next)
         hasContent = false
         live = false

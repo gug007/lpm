@@ -16,7 +16,7 @@ enum ConversationAsk {
     /// The live turn's newest call still running: the step the question is about.
     static func waitingStep(_ items: [ConversationItem]) -> ConversationItem? {
         for item in items.reversed() {
-            if item.isPrompt { return nil }
+            if item.opensTurn { return nil }
             if item.tool?.state == .running { return item }
         }
         return nil

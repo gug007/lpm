@@ -9,7 +9,8 @@ import SwiftUI
 /// edit adds and removes, and `step` draws its command or diff in place of the
 /// dialog's details, which otherwise show whole when `clampDetails` is off. Its
 /// `header` says who asks and for how long, over a plain card whose answers read as
-/// the conversation words them (ConversationAsk.optionText).
+/// the conversation words them (ConversationAsk.optionText). In a pick-many
+/// question each answer shows its box, and `submit` moves on.
 struct AgentAskCard: View {
     @Environment(AppModel.self) private var model
     let read: AgentDialogRead
@@ -64,6 +65,9 @@ struct AgentAskCard: View {
             }
             ForEach(dialog.options) { option in
                 optionButton(option)
+            }
+            if let submit = dialog.submit {
+                optionButton(submit)
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.circle")
@@ -124,6 +128,10 @@ struct AgentAskCard: View {
                 Spacer(minLength: 4)
                 if picking == option.key {
                     ProgressView().controlSize(.small)
+                } else if let checked = option.checked, !option.typed {
+                    Image(systemName: checked ? "checkmark.square.fill" : "square")
+                        .font(.body)
+                        .foregroundStyle(checked ? Color.orange : Color.secondary)
                 } else if option.typed {
                     Image(systemName: inConversation ? "apple.terminal" : "keyboard")
                         .font(.footnote)
@@ -146,15 +154,21 @@ struct AgentAskCard: View {
         .buttonStyle(.plain)
         .disabled(busy)
         .opacity(busy && picking != option.key ? 0.5 : 1)
-        .accessibilityLabel("Option \(option.key): \(words.label)")
-        .accessibilityValue(words.recommended ? "Recommended" : "")
-        .accessibilityHint(option.typed ? "Opens the tab to type an answer" : "Sends this answer to the agent")
+        .accessibilityLabel(option.key == Self.submitKey ? words.label : "Option \(option.key): \(words.label)")
+        .accessibilityValue(option.toggles ? (option.checked == true ? "Ticked" : "Not ticked")
+                            : words.recommended ? "Recommended" : "")
+        .accessibilityHint(option.typed ? "Opens the tab to type an answer"
+                           : option.toggles ? "Ticks or clears this answer" : "Sends this answer to the agent")
     }
+
+    /// The key a pick-many question's `submit` types: Tab, shown as ⇥.
+    private static let submitKey = "\t"
 
     /// The number that picks an option: in the sidebar's amber, or in a conversation
     /// plain, as the desktop card draws it.
     @ViewBuilder
     private func keyCap(_ key: String) -> some View {
+        let key = key == Self.submitKey ? "⇥" : key
         if inConversation {
             Text(key)
                 .font(.caption.weight(.semibold))

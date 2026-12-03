@@ -50,7 +50,7 @@ import { takeAgentModeKey } from "../agentModeKey";
 import { useAgentAskFocus } from "../hooks/useAgentAskFocus";
 import { EMPTY_PICK, switchableCLI } from "../agentModelSwitch";
 import type { AgentSessionRef } from "../agentSession";
-import { isSwitchingModel, useAgentModelSwitch } from "../hooks/useAgentModelSwitch";
+import { heldBySwitch, useAgentModelSwitch } from "../hooks/useAgentModelSwitch";
 import { useAgentModelName, useAgentModelPicks } from "../store/agentModelPicks";
 import {
   createInputTab,
@@ -66,7 +66,7 @@ import {
   type ComposerInputTab,
 } from "../store/composerDrafts";
 import { stepRecall } from "./composerRecall";
-import { recordMessage, saveDraft } from "../store/messageHistory";
+import { recordMessage } from "../store/messageHistory";
 import { buildTerminalPayload } from "../composerPayload";
 import { captureGitMention } from "../mentionGitCapture";
 import { blockBreak, insertBlockAtCaret } from "./composerQuote";
@@ -189,7 +189,7 @@ import { MENTION_TRIGGER, rankMentions, type MentionItem } from "../mentions";
 import { memoryInvocation, type TerminalMemoryRef } from "../terminalMemory";
 import { useComposerSendLater, type ComposerPrompt, type SendLaterPicker } from "../hooks/useComposerSendLater";
 import { limitAgentFor, type LimitAgent } from "../sendLater/limitReset";
-import { announceSavedDraft } from "../sendLater/actions";
+import { DRAFT_FAILED, fileDraft } from "../sendLater/actions";
 import { addTodo, openTodosView } from "../store/todos";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { SendLaterPopover } from "./SendLaterPopover";
@@ -1335,10 +1335,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // A model switch has the agent's picker open and drives it with raw keys; a
     // prompt pasted into that lands as picker input and its CR confirms whatever
     // row is highlighted. The draft is kept, so ↵ again once the switch settles.
-    if (isSwitchingModel(terminalId)) {
-      toast.error("Switching model — try again in a moment.");
-      return false;
-    }
+    if (heldBySwitch(terminalId)) return false;
     // The editor stays editable across the upload await, so pin which prompt is
     // being sent now; a concurrent tab switch must not redirect the retire below.
     const sentId = activeId.current;
@@ -1416,10 +1413,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // then focus moves to the terminal to watch the result.
   const sendFromHistory = async (text: string, images: Record<string, string>) => {
     if (!text.trim()) return;
-    if (isSwitchingModel(terminalId)) {
-      toast.error("Switching model — try again in a moment.");
-      return;
-    }
+    if (heldBySwitch(terminalId)) return;
     const payload = await buildPayloadForHere(text, images);
     if (!onSubmit(payload)) return;
     noteSlashSent(text);
@@ -1460,10 +1454,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
 
   // A draft in message history, reopened later from the history popover.
   const saveCurrentDraft = () =>
-    parkPrompt(async (value, images) => {
-      const id = await saveDraft({ text: value, projectName, terminalId: historyKey, terminalLabel: targetLabel, images });
-      return () => announceSavedDraft({ id, projectName, historyKey, text: value, images });
-    }, () => "Couldn't save draft");
+    parkPrompt(
+      (text, images) => fileDraft({ projectName, historyKey, terminalLabel: targetLabel, text, images }),
+      () => DRAFT_FAILED,
+    );
 
   // A to-do for this project, to hand an agent later.
   const saveAsTodo = () =>

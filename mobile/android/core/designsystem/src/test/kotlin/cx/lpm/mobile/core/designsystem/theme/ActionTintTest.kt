@@ -1,7 +1,6 @@
-package cx.lpm.mobile.feature.actions.button
+package cx.lpm.mobile.core.designsystem.theme
 
 import androidx.compose.ui.graphics.Color
-import cx.lpm.mobile.feature.actions.action
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -24,20 +23,5 @@ class ActionTintTest {
         assertEquals(Color(0xFF112233), ActionTint.of("#112233")!!.text(isDark = true))
         assertNull(ActionTint.of(""))
         assertNull(ActionTint.of("#12345"))
-    }
-
-    @Test
-    fun `a split group runs its primary child, the remembered one, or the first`() {
-        val group = action(
-            """{"name":"deploy","primary":"last-used","children":[""" +
-                """{"name":"deploy:menu","children":[{"name":"deploy:menu:x"}]},""" +
-                """{"name":"deploy:staging"},{"name":"deploy:prod"}]}"""
-        )
-        assertEquals("deploy:prod", group.primaryChild("prod")?.name)
-        assertEquals("deploy:staging", group.primaryChild(null)?.name)
-        assertNull(action("""{"name":"g","children":[{"name":"g:a"}]}""").primaryChild(null))
-        assertEquals("prod", group.children[2].childKey)
-        val ship = action("""{"name":"s","label":"Ship","emoji":"🚀"}""")
-        assertEquals("🚀 Ship", ship.displayLabel)
     }
 }

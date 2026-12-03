@@ -22,10 +22,10 @@
 // reports speak for the tab no more than a nested agent's do.
 //
 // Every uncertainty fails OPEN (report accepted): a path through a terminal
-// multiplexer (tmux's panes hang off its server, not off the tab's shell), a
-// pid the table doesn't know (a process younger than the snapshot), a machine
-// without `ps`. Dropping a real agent's status would leave a tab dark for the
-// rest of a turn.
+// multiplexer (tmux's panes hang off its server, not off the tab's shell) while
+// no agent runs in the pane itself, a pid the table doesn't know (a process
+// younger than the snapshot), a machine without `ps`. Dropping a real agent's
+// status would leave a tab dark for the rest of a turn.
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -216,11 +216,20 @@ fn nested_in_table(table: &Table, reporter: i32, pane_shell: i32) -> bool {
             None => multiplexed |= is_multiplexer(&proc.comm),
         }
         if proc.ppid <= 1 {
-            return !multiplexed;
+            return !multiplexed || pane_runs_agent(table, pane_shell);
         }
         pid = proc.ppid;
     }
     false
+}
+
+/// Whether an agent runs in the pane itself: as its root, or under its shell.
+/// An agent reached only through a multiplexer is then not the tab's — it's one
+/// the tab's agent started in a tmux session of its own, as a test harness does.
+fn pane_runs_agent(table: &Table, pane_shell: i32) -> bool {
+    table.iter().any(|(&pid, p)| {
+        agent_name(&p.comm).is_some() && up_to_shell(table, pid, pane_shell).is_some()
+    })
 }
 
 /// True when the process that reported is an agent another agent in the same
@@ -430,6 +439,32 @@ mod tests {
     fn agent_outside_the_pane_tree_is_accepted() {
         let t = table(&[(10, 1, "-zsh"), (99, 1, "tmux"), (20, 99, "claude")]);
         assert!(!nested_in_table(&t, 20, 10));
+        let attached = table(&[
+            (10, 1, "-zsh"),
+            (11, 10, "tmux"),
+            (99, 1, "tmux"),
+            (20, 99, "zsh"),
+            (30, 20, "claude"),
+        ]);
+        assert!(!nested_in_table(&attached, 30, 10));
+    }
+
+    /// The tab's agent runs a throwaway `claude` in a detached tmux session to
+    /// test something. It carries the tab's pane id, and its SessionStart would
+    /// repoint the tab (Resume, the chat view) at a conversation it then deletes.
+    #[test]
+    fn an_agent_the_pane_agent_started_in_tmux_is_nested() {
+        let t = table(&[
+            (10, 1, "-zsh"),
+            (20, 10, "claude"),
+            (99, 1, "tmux"),
+            (30, 99, "zsh"),
+            (40, 30, "claude"),
+        ]);
+        assert!(nested_in_table(&t, 40, 10));
+        assert!(!nested_in_table(&t, 20, 10), "the pane's own agent");
+        let exec = table(&[(10, 1, "codex"), (99, 1, "tmux"), (40, 99, "claude")]);
+        assert!(nested_in_table(&exec, 40, 10), "a pane that is the agent");
     }
 
     #[test]

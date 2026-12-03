@@ -14,9 +14,7 @@ struct ConversationEditPreview: View {
 
     private var part: ConversationPart? {
         guard case .parts(let parts) = model.conversations.detail(source, item) else { return nil }
-        // Unlabelled: the line above says what it is.
-        let part = parts.first { $0.style == .diff } ?? parts.first { $0.label == "Contents" }
-        return part.map { ConversationPart(["style": $0.style.rawValue, "text": $0.text]) }
+        return parts.changeIndex.map { parts[$0].unlabeled }
     }
 
     var body: some View {
@@ -37,7 +35,7 @@ extension ConversationEditPreview {
     /// a wrong change can be caught as it lands (the desktop's conversation/preview.ts).
     static func previewed(_ items: [ConversationItem]) -> String? {
         for item in items.reversed() {
-            if item.prompt != nil { return nil }
+            if item.opensTurn { return nil }
             if let tool = item.tool, tool.what == "edit", !tool.path.isEmpty, tool.state != .failed {
                 return item.id
             }

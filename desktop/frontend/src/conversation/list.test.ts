@@ -32,6 +32,18 @@ describe("applyFrame", () => {
   });
 });
 
+describe("applyFrame's context meter", () => {
+  it("takes the meter from any frame, one with no entries too, and keeps it through one without", () => {
+    const usage = { used: 60_000, window: 200_000, left: 70 };
+    const list = applyFrame(EMPTY_LIST, { ok: true, reset: true, items: [text("a")], usage });
+    expect(list.usage).toEqual(usage);
+    const later = applyFrame(list, { ok: true, reset: false, items: [], usage: { ...usage, left: 64 } });
+    expect(later).toMatchObject({ items: [text("a")], usage: { left: 64 } });
+    expect(applyFrame(later, { ok: true, reset: false, items: [text("b")] }).usage).toEqual({ ...usage, left: 64 });
+    expect(applyFrame(later, { ok: true, reset: false, items: [] })).toBe(later);
+  });
+});
+
 describe("prependPage", () => {
   it("puts earlier entries in front while the list still starts there", () => {
     const list = { items: [text("b")], more: true, loaded: true };

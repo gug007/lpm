@@ -19,17 +19,29 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.ui.diff.extension
 import cx.lpm.mobile.feature.terminal.R
 
-/** What an opened call shows: what it was given, what came back, and its file. */
+/**
+ * What an opened call shows: what it was given, what came back, and its file. An edit's
+ * change goes under a header that names its [file], which then needs no part or button
+ * of its own.
+ */
 @Composable
 internal fun ConversationToolDetail(
     detail: ConversationDetail?,
     path: String,
     onOpenPath: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    file: ConversationDiffFile? = null
 ) {
+    val change = (detail as? ConversationDetail.Parts)?.parts?.takeIf {
+        file != null
+    }?.let { parts ->
+        parts.indexOfFirst { it.style == ConversationPart.Style.Diff }.takeIf { it >= 0 }
+            ?: parts.indexOfFirst { it.label == "Contents" }.takeIf { it >= 0 }
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (detail) {
             ConversationDetail.Loading, null ->
@@ -43,7 +55,18 @@ internal fun ConversationToolDetail(
 
             is ConversationDetail.Parts -> {
                 val ext = remember(path) { extension(path) }
-                detail.parts.forEach { ConversationPartView(it, ext) }
+                detail.parts.forEachIndexed { index, part ->
+                    if (index == change) {
+                        ConversationPartView(
+                            part.copy(label = ""),
+                            ext,
+                            file = file,
+                            onOpenPath = onOpenPath
+                        )
+                    } else if (change == null || part.label != "File") {
+                        ConversationPartView(part, ext)
+                    }
+                }
                 if (detail.parts.isEmpty() && path.isEmpty()) {
                     Text(
                         text = stringResource(R.string.conversation_nothing_more),
@@ -53,7 +76,7 @@ internal fun ConversationToolDetail(
                 }
             }
         }
-        if (path.isNotEmpty()) {
+        if (path.isNotEmpty() && change == null) {
             CapsuleButton(
                 text = stringResource(R.string.conversation_open_file),
                 onClick = { onOpenPath(path) },

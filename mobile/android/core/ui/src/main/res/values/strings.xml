@@ -15,6 +15,8 @@
     <string name="ui_agent_ask_option">Option %1$s: %2$s</string>
     <string name="ui_agent_ask_sent">Sent</string>
     <string name="ui_agent_ask_recommended">Recommended</string>
+    <string name="ui_agent_ask_ticked">Ticked</string>
+    <string name="ui_agent_ask_not_ticked">Not ticked</string>
     <string name="ui_agent_ask_type_in_terminal">Type it in the terminal</string>
     <string name="ui_dictate">Dictate</string>
     <string name="ui_dictation_stop">Stop and insert</string>

@@ -34,6 +34,9 @@ struct ConversationStepsCard: View {
         case .lookups(let items):
             ConversationLookups(source: actions.source, items: items, live: live, onOpenPath: actions.onOpenPath)
                 .equatable()
+        case .edits(let items):
+            ConversationEdits(source: actions.source, items: items, live: live, onOpenPath: actions.onOpenPath)
+                .equatable()
         }
     }
 }

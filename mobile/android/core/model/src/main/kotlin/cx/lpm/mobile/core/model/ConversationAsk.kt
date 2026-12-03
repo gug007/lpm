@@ -18,7 +18,7 @@ object ConversationAsk {
     /** The live turn's newest call still running: the step the question is about. */
     fun waitingStep(items: List<ConversationItem>): ConversationItem? {
         for (item in items.asReversed()) {
-            if (item.isPrompt) return null
+            if (item.opensTurn) return null
             if (item.tool?.state == ConversationTool.State.Running) return item
         }
         return null

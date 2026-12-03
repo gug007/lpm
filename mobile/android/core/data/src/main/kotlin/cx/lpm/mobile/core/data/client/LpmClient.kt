@@ -328,6 +328,10 @@ class LpmClient internal constructor(
 
     fun unsubscribe(id: String) = streams.unsubscribe(id)
 
+    fun showChat(id: String, chat: Boolean) = streams.showChat(id, chat)
+
+    fun showsChat(id: String): Boolean = streams.showsChat(id)
+
     fun watchGit(project: String) {
         watchedProjects += project
         sendLive(Wire.gitWatch(project))

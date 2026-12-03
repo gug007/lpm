@@ -2,6 +2,7 @@
 //! copies earlier lines into its own transcript with their ids, so each line
 //! counts once, in the transcript written first.
 use crate::agent_activity::{Beat, BeatKind};
+use crate::agent_conversation_teammate as teammate;
 use crate::agent_usage::{collect_jsonl_files, parse_files_parallel, ProjectMatcher};
 use crate::agent_usage_claude::{claude_project_dirs, written_at};
 use chrono::DateTime;
@@ -16,7 +17,13 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 
 /// Lines that open a turn without the user typing them.
-const NOT_TYPED: &[&str] = &["<task-notification", "<local-command", "Caveat:"];
+const NOT_TYPED: &[&str] = &[
+    "<task-notification",
+    "<local-command",
+    "Caveat:",
+    teammate::OPEN,
+    teammate::OPENING,
+];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

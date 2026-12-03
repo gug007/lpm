@@ -19,10 +19,14 @@ sealed interface ConversationRow {
 
     /**
      * A finished turn's closing words, which keep their actions under them: one entry
-     * when written in pieces, [lead] the pieces before [item].
+     * when written in pieces, [lead] the pieces before [item], and [meta] what the turn
+     * ran on and took.
      */
-    data class Reply(val item: ConversationItem, val lead: List<ConversationItem>) :
-        ConversationRow {
+    data class Reply(
+        val item: ConversationItem,
+        val lead: List<ConversationItem>,
+        val meta: ConversationReplyMeta? = null
+    ) : ConversationRow {
         override val id: String get() = item.id
 
         /** The pieces' words, as one answer. */
@@ -43,6 +47,11 @@ sealed interface ConversationRow {
         val run: ConversationAgentRun
     ) : ConversationRow {
         override val id: String get() = item.id
+    }
+
+    /** Subagents sent off together, one after another with nothing between. */
+    data class Agents(val agents: List<Agent>) : ConversationRow {
+        override val id: String get() = "agents:" + agents.first().item.id
     }
 
     /** The to-do list an update left; [id] the update's. */
@@ -75,6 +84,7 @@ sealed interface ConversationRow {
         is Entry -> item.id == entry
         is Reply -> item.id == entry || lead.any { it.id == entry }
         is Agent -> item.id == entry
+        is Agents -> agents.any { it.item.id == entry }
         is Plan -> id == entry
         is Steps -> steps.any { step -> step.items.any { it.id == entry } }
         is Work -> work.rows.any { it.holds(entry) }
@@ -84,7 +94,10 @@ sealed interface ConversationRow {
     companion object
 }
 
-/** One line of a run of steps: a call, or neighbouring reads and searches as one. */
+/**
+ * One line of a run of steps: a call, neighbouring reads and searches as one, or in a
+ * finished turn's work, neighbouring edits as one.
+ */
 sealed interface ConversationStep {
     val id: String
 
@@ -110,20 +123,27 @@ sealed interface ConversationStep {
         val running: ConversationTool?
             get() = calls.lastOrNull()?.takeIf { it.state == ConversationTool.State.Running }
     }
+
+    data class Edits(override val items: List<ConversationItem>) : ConversationStep {
+        override val id: String get() = "edits:" + items.first().id
+    }
 }
 
-/** A finished turn's work, between its prompt and its answer. */
+/**
+ * A finished turn's work, between its prompt and its answer, and what it came to by kind
+ * of step ([parts]).
+ */
 data class ConversationTurnWork(
     /** The turn's prompt. */
     val turn: String,
     /** Seconds. */
     val worked: Double?,
-    val steps: Int,
-    /** Files edited. */
-    val edited: Int,
-    /** Commands run. */
-    val ran: Int,
-    val rows: List<ConversationRow>,
+    /**
+     * What the work did, a part a kind, leaving out what's none:
+     * "1 agent", "read 3", "searched 1", "edited 5", "ran 2", "2 more".
+     */
+    val parts: List<ConversationWorkPart> = emptyList(),
+    val rows: List<ConversationRow> = emptyList(),
     /** Calls still failed when the turn ended, shown without opening it. */
     val failed: List<ConversationStep.Call> = emptyList(),
     /** Failed calls a later run of the same step put right. */
@@ -134,17 +154,6 @@ data class ConversationTurnWork(
 
     /** "1 failed, then passed": failures a later run of the same step put right. */
     val fixedLabel: String? get() = if (fixed == 0) null else "${count(fixed)} failed, then passed"
-
-    /** "14 steps, edited 3 files, ran 4 commands". */
-    val label: String
-        get() = listOfNotNull(
-            count(steps, "step", "steps"),
-            if (edited > 0) "edited " + count(edited, "file", "files") else null,
-            if (ran > 0) "ran " + count(ran, "command", "commands") else null
-        ).joinToString(", ")
-
-    private fun count(n: Int, one: String, many: String) =
-        count(n) + " " + if (n == 1) one else many
 
     private fun count(n: Int) = NumberFormat.getIntegerInstance().format(n)
 }

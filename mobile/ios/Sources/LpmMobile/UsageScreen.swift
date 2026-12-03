@@ -112,7 +112,7 @@ struct UsageScreen: View {
             }
         }
 
-        if let codex = codexEntry(snapshot) {
+        if let codex = latestEntry(snapshot.entries.values, provider: "codex") {
             UsageProviderCardView(data: codex, now: now, macNow: macNow, title: "Codex",
                                   reminder: { window, win in
                                       model.usage.reminder(limit: "codex", window: window, win: win, name: "Codex", now: now)

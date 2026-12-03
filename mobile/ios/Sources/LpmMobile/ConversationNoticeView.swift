@@ -5,6 +5,7 @@ import SwiftUI
 /// sees what's above, which a band says. Under the last entry, with the agent idle,
 /// each offers the next step.
 struct ConversationNoticeView: View {
+    @Environment(AppModel.self) private var model
     /// What the agent is told to pick up where it left off.
     static let carryOn = "continue"
 
@@ -15,11 +16,13 @@ struct ConversationNoticeView: View {
     /// It's the last entry and the agent is idle.
     let next: Bool
     let actions: ConversationRowActions
+    /// The context meter, on the newest compacted notice.
+    var meter: ConversationMeter?
     @State private var notSent = false
 
     var body: some View {
         switch kind {
-        case .compacted?: ConversationCompacted()
+        case .compacted?: ConversationCompacted(meter: meter)
         case .error?: failed
         case .interrupted?: stopped
         case nil:
@@ -41,7 +44,10 @@ struct ConversationNoticeView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
-            if next {
+            if let move = limitMove {
+                ConversationLimitActions(move: move, onTryAgain: carryOn, onShowTerminal: actions.onShowTerminal)
+                    .padding(.top, 4)
+            } else if next {
                 HStack(spacing: 12) {
                     Button("Try Again", action: carryOn)
                         .buttonStyle(.bordered)
@@ -62,11 +68,21 @@ struct ConversationNoticeView: View {
             Rectangle().fill(Color.red).frame(width: 2).accessibilityHidden(true)
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .task(id: next) { if limited { model.readLimitAccounts() } }
         .alert("Couldn't send it", isPresented: $notSent) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Try from the terminal.")
         }
+    }
+
+    /// Under the last entry, a failed request that reads as a usage limit.
+    private var limited: Bool { next && ConversationLimit.reads(text) }
+
+    /// Where the tab can carry on after that limit, which the card offers instead of
+    /// trying again.
+    private var limitMove: ConversationLimitMove? {
+        limited ? model.limitMove(actions.source) : nil
     }
 
     private var stopped: some View {

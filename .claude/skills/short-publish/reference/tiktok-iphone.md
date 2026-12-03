@@ -1,0 +1,19 @@
+# TikTok from the iPhone (iPhone Mirroring)
+
+The route TikTok took from 2026-09-25 to 2026-12-03. Since 2026-12-03 TikTok goes through TikTok Studio in Chrome (SKILL.md); use this only when the user asks for the iPhone. The account, caption, cover and settings rules in SKILL.md hold here too.
+
+It needs computer use: `request_access` for "iPhone Mirroring" and "Finder". The first launch shows Apple's "iPhone on Your Mac" setup, which turns on mirroring and notification forwarding and needs the phone unlocked: the user does that part. The mirrored phone sits at the right edge of the screen; the phone must stay locked and nearby. Computer use "in use by another Claude session": end that session without asking (user rule 2026-09-30): `~/.claude/computer-use.lock` names its `pid`; `kill <pid>`, check the lock is gone, then `request_access` again.
+
+Alongside YouTube: computer use moves the real pointer in the frontmost app and hides Chrome at every screenshot, so typing into Studio can be dropped; send a `browser_batch` beside a `computer_batch` in the same message, and when Studio typing is dropped fill its fields in JS (SKILL.md's YouTube section).
+
+1. Video into Photos: `open -R "<scratchpad video>"` (a Finder window with the file selected appears after a second or two; AppleScript to Finder is not authorized). On the phone, `cmd+1` (Home) → Photos. Drag the Finder row onto a visible part of the mirrored Photos screen with `left_mouse_down`, several `mouse_move` steps, a 1–2 s hover, `left_mouse_up`. The video lands at the end of the Library (its length as the badge).
+2. TikTok: `cmd+1` → the Search pill above the dock → type `TikTok` → the Top Hit icon. Check the profile handle: the Profile tab shows it under the name.
+3. `+` (tab bar centre) → "iPhone camera is not available from Mac" → OK → the gallery thumbnail at the bottom left. TikTok has limited Photos access: on "Would Like to Access Your Photos" choose **Select More Photos…**, tick only the new video (newest, top left), ✓. Nothing else of the user's library is shared.
+4. In TikTok's gallery ("Select multiple" is on) tap the video's circle (it shows 1) → Next → the editor → Next (no "Add sound"). Check the editor preview shows this lesson's headline: Photos can hold older lesson clips that look the same.
+5. Post screen: tap "Add description…", `type` the caption, then `key return` twice with ~1.5 s between them, then each hashtag as its own `type` with a trailing space and a ~1 s wait. Typing the whole block in one go put the line breaks after the first hashtag. `cmd+a` then `delete` clears the field; a retype must start from a fully empty field, because hashtags that were typed and then partly deleted still count toward the 5. Zoom to check.
+6. Edit cover: a frame strip under the preview, "+ Upload", text styles None/Standard. Drag the selector from the far left 5 px right (mouse down, small moves, up) until the preview shows the headline sticker → Save.
+7. "Everyone can view this post" is the default. More options: leave AI-generated content off (turn it off if the app pre-set it on). Content disclosure and ads (loads for a few seconds) → Disclose commercial content → tick Your brand → Save → "Content disclosure setting is on… labeled Promotional content" → Continue. Close the sheet (×).
+8. Post. The app shows "Video posted! Everyone can view. Share:" and the post with "Promotional content" (no AI-generated label).
+9. Delete the import from Photos: `cmd+1` → Photos → the Library grid. Confirm the candidate first (its thumbnail matches the video just posted and its duration badge matches the one `prepare.js` printed), tap it open, then the trash icon, then confirm "Delete Video". Report whether it was deleted.
+
+Take the link from Chrome afterwards (`tiktokstudio/content`), never the app's "Copy link" (it goes through the shared clipboard).

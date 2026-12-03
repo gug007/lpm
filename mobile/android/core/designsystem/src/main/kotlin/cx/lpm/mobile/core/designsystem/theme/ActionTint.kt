@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.actions.button
+package cx.lpm.mobile.core.designsystem.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color

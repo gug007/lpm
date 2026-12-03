@@ -33,8 +33,6 @@ export function SidebarUpdateCheckRow({ divider, onUpdate }: SidebarUpdateCheckR
     return () => window.clearTimeout(timer);
   }, [phase]);
 
-  if (version === "dev") return null;
-
   const check = async () => {
     setPhase("checking");
     setError("");
@@ -54,7 +52,13 @@ export function SidebarUpdateCheckRow({ divider, onUpdate }: SidebarUpdateCheckR
   let onClick: (() => void) | undefined = () => void check();
   let title: string | undefined;
 
-  if (installing) {
+  // A development build reads as 0.0.0, so a check would find every release
+  // newer and have the sidebar offer to install one over it.
+  if (version === "dev") {
+    trailing = <span className="text-[var(--text-muted)]">dev</span>;
+    title = "Updates aren't available in development builds";
+    onClick = undefined;
+  } else if (installing) {
     icon = <LoaderCircle {...ICON} className="shrink-0 animate-spin" />;
     label = "Updating…";
     onClick = undefined;

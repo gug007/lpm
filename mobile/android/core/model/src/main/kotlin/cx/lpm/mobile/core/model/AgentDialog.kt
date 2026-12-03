@@ -8,8 +8,29 @@ data class AgentDialogOption(
     val label: String,
     val description: String,
     /** Picking it opens a text box in the terminal instead of answering. */
-    val typed: Boolean
-)
+    val typed: Boolean,
+    /** In a pick-many question, whether its box is ticked; null elsewhere. */
+    val checked: Boolean? = null
+) {
+    /** Picking it ticks or clears its box rather than answering. */
+    val toggles: Boolean get() = checked != null && !typed
+
+    companion object {
+        /** The key a pick-many question's `submit` types: Tab, shown as ⇥. */
+        const val SUBMIT_KEY = "\t"
+
+        fun parse(o: JsonObject): AgentDialogOption? {
+            val key = o.string("key")?.takeIf { it.isNotEmpty() } ?: return null
+            return AgentDialogOption(
+                key = key,
+                label = o.string("label").orEmpty(),
+                description = o.string("description").orEmpty(),
+                typed = o.bool("typed") ?: false,
+                checked = o.bool("checked")
+            )
+        }
+    }
+}
 
 /**
  * The choice an agent's CLI draws at the bottom of its terminal — a permission
@@ -21,27 +42,22 @@ data class AgentDialog(
     val id: String,
     val question: String,
     val details: List<String>,
-    val options: List<AgentDialogOption>
+    val options: List<AgentDialogOption>,
+    /** A pick-many question's way on: "Submit", or "Next" when another question follows. */
+    val submit: AgentDialogOption? = null
 ) {
     companion object {
         /** Null without an id, or with fewer than two options to pick from. */
         fun parse(o: JsonObject?): AgentDialog? {
             val id = o?.string("id")?.takeIf { it.isNotEmpty() } ?: return null
-            val options = o.objects("options").orEmpty().mapNotNull { opt ->
-                val key = opt.string("key")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                AgentDialogOption(
-                    key = key,
-                    label = opt.string("label").orEmpty(),
-                    description = opt.string("description").orEmpty(),
-                    typed = opt.bool("typed") ?: false
-                )
-            }
+            val options = o.objects("options").orEmpty().mapNotNull(AgentDialogOption::parse)
             if (options.size < 2) return null
             return AgentDialog(
                 id = id,
                 question = o.string("question").orEmpty(),
                 details = o.strings("details").orEmpty(),
-                options = options
+                options = options,
+                submit = o.obj("submit")?.let(AgentDialogOption::parse)
             )
         }
     }

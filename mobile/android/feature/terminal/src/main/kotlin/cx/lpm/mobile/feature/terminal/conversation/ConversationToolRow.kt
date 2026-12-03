@@ -71,7 +71,6 @@ internal fun ConversationToolRow(
     val tone = MarkTone.of(tool.state, running = live && tool.isRunning)
     val stopped = tone == MarkTone.Stopped
     val spoken = spoken(tool, stopped)
-    val large = isLargeText()
     // A command the agent is still running, timed and followed under its line.
     val command = live && tool.isRunning && tool.what == "run"
     val since = item.at
@@ -104,12 +103,7 @@ internal fun ConversationToolRow(
                 modifier = Modifier.weight(1f, fill = command),
                 style = LpmTheme.typography.subheadline,
                 color = LpmTheme.colors.label,
-                // At the largest text sizes a line is a few letters, so it takes three.
-                maxLines = when {
-                    expanded -> Int.MAX_VALUE
-                    large -> LARGE_TEXT_LINES
-                    else -> 1
-                },
+                maxLines = if (expanded) Int.MAX_VALUE else stepLineLimit(),
                 overflow = TextOverflow.Ellipsis
             )
             if (added != null && removed != null) DiffStat(added, removed)
@@ -123,7 +117,12 @@ internal fun ConversationToolRow(
             )
         }
         if (expanded) {
-            ConversationToolDetail(actions.detail(item), tool.path, actions.onOpenPath)
+            ConversationToolDetail(
+                actions.detail(item),
+                tool.path,
+                actions.onOpenPath,
+                file = ConversationDiffFile.of(tool, actions.projectPath)
+            )
         } else if (previews) {
             ConversationEditPreview(item, tool.path, actions, Modifier.padding(start = 14.dp))
         }
@@ -159,7 +158,7 @@ internal fun ConversationLookups(
                 modifier = Modifier.weight(1f, fill = false),
                 style = LpmTheme.typography.subheadline,
                 color = LpmTheme.colors.secondaryLabel,
-                maxLines = if (isLargeText()) LARGE_TEXT_LINES else 1,
+                maxLines = stepLineLimit(),
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -204,8 +203,9 @@ internal fun StepBox(
 }
 
 /**
- * A step's line: its mark, its words, and a chevron that turns as it opens. A [tone] says
- * how it went, and is read out ahead of [spoken].
+ * A step's line: its mark, its words, what [trailing] adds at its end, and a chevron that
+ * turns as it opens. A [tone] says how it went, and is read out ahead of [spoken]. It
+ * opens only when [enabled].
  */
 @Composable
 internal fun StepLine(
@@ -214,7 +214,9 @@ internal fun StepLine(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     tone: MarkTone? = null,
+    enabled: Boolean = true,
     mark: @Composable () -> Unit = { tone?.let { ConversationMark(it) } },
+    trailing: @Composable RowScope.() -> Unit = {},
     words: @Composable RowScope.() -> Unit
 ) {
     val said = tone?.let { "${stringResource(it.word)}, $spoken" } ?: spoken
@@ -226,6 +228,7 @@ internal fun StepLine(
             .combinedClickable(
                 interactionSource = null,
                 indication = null,
+                enabled = enabled,
                 role = Role.Button,
                 onLongClick = onLongClick,
                 onClick = onClick
@@ -245,9 +248,14 @@ internal fun StepLine(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) { words() }
+        trailing()
         DisclosureChevron(Modifier.rotate(if (expanded) 90f else 0f))
     }
 }
+
+/** A step line's words: at the largest text sizes a line is a few letters, so it takes three. */
+@Composable
+internal fun stepLineLimit(): Int = if (isLargeText()) LARGE_TEXT_LINES else 1
 
 @Composable
 private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString {

@@ -54,3 +54,4 @@ Manual order. Each published lesson is appended here and to the playlist in the 
 - How to Use 2 Claude Code Accounts with Chrome in lpm — https://youtu.be/ArWuXIQ_ddU
 - To-dos in lpm: Save Work for Later, Then Hand It to Claude Code or Codex — https://youtu.be/-NWRB1Qi5Ro
 - Project About in lpm: Keep Each Copy's Ticket and Links in the Sidebar — https://youtu.be/Iwvyw-PbeRI
+- Chat Mode in lpm: Read Claude Code and Codex as a Conversation — https://youtu.be/oTP6osD_7K4

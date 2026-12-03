@@ -72,7 +72,7 @@ final class ConversationRowsTests: XCTestCase {
         let lone = rows([prompt("p"), tool("r1", "read"), think("k1"), tool("e1", "edit")], live: true)
         XCTAssertEqual(steps(lone[1]), ["r1", "k1", "e1"])
         let done = rows(items + [text("t", 0)])
-        XCTAssertEqual(work(done[1])?.steps, 3)
+        XCTAssertEqual(work(done[1])?.parts.map(\.text), ["read 2"])
         XCTAssertFalse(ids([prompt("p"), think("k0"), text("a"), think("k1"), text("b")]).contains("work:p"))
     }
 
@@ -103,9 +103,7 @@ final class ConversationRowsTests: XCTestCase {
         let folded = work(drawn[1])
         XCTAssertEqual(folded?.turn, "p")
         XCTAssertEqual(folded?.worked, 240)
-        XCTAssertEqual(folded?.steps, 2)
-        XCTAssertEqual(folded?.edited, 1)
-        XCTAssertEqual(folded?.ran, 1)
+        XCTAssertEqual(folded?.parts.map(\.text), ["edited 1", "ran 1"])
         XCTAssertEqual(folded?.rows.map(\.id), ["t0", "steps:e1"])
     }
 
@@ -130,6 +128,26 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertEqual(drawn[2], .reply(items[5], lead: [items[4]]))
         XCTAssertTrue(drawn[2].holds("t1"))
         XCTAssertEqual(ids(items, live: true), ["p", "t0", "steps:e1", "t1", "t2"])
+    }
+
+    func testStartsATurnWhereTeammatesMessagesWakeTheAgentWhichKeepsItsStats() {
+        let woke = entry(["id": "w", "kind": "teammate", "turn": ["model": "claude-opus-5-5"],
+                          "messages": [["from": "ios-port", "color": "blue", "state": "finished", "text": "Tests pass."]]], 4)
+        let items = [prompt("p1", 0), tool("e1", "edit"), tool("x0", "run"), text("t1", 3), woke,
+                     tool("x1", "run"), tool("x2", "run"), text("t2", 5)]
+        XCTAssertEqual(ids(items, live: true), ["p1", "work:p1", "t1", "w", "steps:x1", "t2"])
+        let done = rows(items)
+        XCTAssertTrue(done.map(\.id).contains("work:w"))
+        guard case .reply(_, _, let meta) = done.first(where: { $0.id == "t2" }) else { return XCTFail("no reply") }
+        XCTAssertEqual(meta?.turn?.model, "claude-opus-5-5")
+        XCTAssertNil(livePlan(items + [tool("d", "other", ["todos": []])]))
+        XCTAssertEqual(woke.preview, "ios-port: Tests pass.")
+        XCTAssertNil(ConversationItem(["id": "e", "kind": "teammate", "messages": []]))
+        guard case .teammate(let messages) = entry(["id": "u", "kind": "teammate",
+                                                     "messages": [["from": "", "state": "later", "color": "teal"]]], nil).kind
+        else { return XCTFail("not a teammate's") }
+        XCTAssertEqual(messages[0].name, "Teammate")
+        XCTAssertEqual(messages[0].state, .message)
     }
 
     func testMarksAFinishedTurnsLastWordsAsItsReplyAndTheLiveTurnsNone() {
@@ -169,7 +187,7 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertNil(livePlan(items + [prompt("p2")]))
         let done = rows(items + [text("t")])
         XCTAssertEqual(work(done[1])?.rows.map(\.id), ["steps:e1", "d2", "steps:e2"])
-        XCTAssertEqual(work(done[1])?.steps, 2)
+        XCTAssertEqual(work(done[1])?.parts, [])
     }
 
     func testShowsNoPlanOnceTheToDoListIsEmptied() {
@@ -219,9 +237,7 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertNil(ConversationChanges([edit("a", "a.ts", 1, nil), failed][...]))
     }
 
-    func testCountsStepsFilesAndCommandsLeavingOutWhatsNone() {
-        XCTAssertEqual(workLabel(steps: 14, edited: 3, ran: 4), "14 steps, edited 3 files, ran 4 commands")
-        XCTAssertEqual(workLabel(steps: 1, edited: 1, ran: 0), "1 step, edited 1 file")
+    func testSaysHowLongAfterAGapCameTheNextPrompt() {
         XCTAssertEqual(gapLabel(hours: 1), "An hour later")
         XCTAssertEqual(gapLabel(hours: 3), "3 hours later")
     }

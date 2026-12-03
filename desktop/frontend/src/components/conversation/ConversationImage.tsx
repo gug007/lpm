@@ -8,8 +8,8 @@ import { useConversationScope } from "./conversationScope";
 // Data URLs are large, so only a few are kept.
 const seen = new Kept<string>(12);
 
-// A picture pasted with a prompt, read from the transcript; a click shows it
-// whole.
+// A picture pasted with a prompt, read from the transcript, in its own shape;
+// a click shows it full size.
 export function ConversationImage({ item, index }: { item: string; index: number }) {
   const { projectName, session } = useConversationScope();
   const key = `${session.sessionId}\u0000${item}\u0000${index}`;
@@ -44,8 +44,12 @@ export function ConversationImage({ item, index }: { item: string; index: number
   }
   return (
     <>
-      <button type="button" aria-label={`Image ${index + 1}`} onClick={() => setWhole(true)} className="shrink-0">
-        <img src={url} alt="" className="h-[84px] w-[120px] rounded-[10px] object-cover" />
+      <button type="button" aria-label={`Image ${index + 1}`} onClick={() => setWhole(true)} className="shrink-0 self-end">
+        <img
+          src={url}
+          alt=""
+          className="block h-auto max-h-[160px] min-h-[48px] w-auto min-w-[48px] max-w-[240px] rounded-[10px] object-cover"
+        />
       </button>
       {whole && (
         <Modal

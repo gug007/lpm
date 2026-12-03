@@ -16,6 +16,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
+import cx.lpm.mobile.core.designsystem.theme.ActionTint
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 
 /** The desktop's amber, which a waiting action wears. */

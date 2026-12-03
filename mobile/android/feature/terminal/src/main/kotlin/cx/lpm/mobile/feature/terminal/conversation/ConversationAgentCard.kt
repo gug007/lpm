@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -42,11 +41,8 @@ import cx.lpm.mobile.core.designsystem.component.markdownPlainText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTool
-import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.terminal.R
-import java.text.NumberFormat
-import kotlin.math.roundToLong
 
 private const val REPORT_LINES = 3
 
@@ -168,32 +164,17 @@ private fun link(expanded: Boolean, report: Boolean): Int = when {
  */
 @Composable
 private fun meta(row: ConversationRow.Agent, tone: MarkTone): AnnotatedString {
-    val run = row.run
     val tool = row.tool
-    val since = row.item.at.takeIf { tone == MarkTone.Running }
-    val now = tickingNow(enabled = since != null)
-    val kind = run.kind.replaceFirstChar { it.uppercase() }
-    val took = run.took
-    val steps = run.steps
+    val now = tickingNow(enabled = tone == MarkTone.Running && row.item.at != null)
+    val kind = row.run.kind.replaceFirstChar { it.uppercase() }
     val parts = listOfNotNull(
         if (kind.isEmpty()) {
             stringResource(R.string.conversation_agent)
         } else {
             stringResource(R.string.conversation_agent_kind, kind)
         },
-        when {
-            since != null -> formatDuration(maxOf(0L, (now - since) / 1000))
-            tone == MarkTone.Running || tone == MarkTone.Stopped -> stringResource(tone.word)
-            took != null -> formatDuration(took.roundToLong())
-            else -> null
-        },
-        steps?.let {
-            pluralStringResource(
-                R.plurals.conversation_agent_steps,
-                it,
-                NumberFormat.getIntegerInstance().format(it)
-            )
-        }
+        agentTime(row, tone, now),
+        row.run.steps?.let { agentSteps(it) }
     )
     val red = LpmTheme.colors.red
     return buildAnnotatedString {

@@ -9,6 +9,8 @@ struct ConversationItem: Identifiable, Equatable {
         case text(String)
         case tool(ConversationTool)
         case notice(String, ConversationNoticeKind?)
+        /// What teammates sent, delivered together.
+        case teammate([ConversationTeammateMessage])
     }
 
     let id: String
@@ -17,6 +19,9 @@ struct ConversationItem: Identifiable, Equatable {
     let at: Date?
     /// On an answer: the pictures and videos it names that are files on the Mac.
     let media: [ConversationMedia]
+    /// On a prompt, or what teammates sent: the model and level that answered it, and
+    /// the tokens its replies used.
+    let turn: ConversationTurnStats?
 
     var tool: ConversationTool? {
         if case .tool(let tool) = kind { return tool }
@@ -26,6 +31,14 @@ struct ConversationItem: Identifiable, Equatable {
     var isPrompt: Bool {
         if case .prompt = kind { return true }
         return false
+    }
+
+    /// A turn starts at it: what the person asked, or what teammates sent.
+    var opensTurn: Bool {
+        switch kind {
+        case .prompt, .teammate: return true
+        default: return false
+        }
     }
 
     var prompt: String? {
@@ -38,12 +51,17 @@ struct ConversationItem: Identifiable, Equatable {
         self.id = id
         at = (o["at"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
         media = (o["media"] as? [[String: Any]] ?? []).compactMap(ConversationMedia.init)
+        turn = (o["turn"] as? [String: Any]).map(ConversationTurnStats.init)
         let text = o["text"] as? String ?? ""
         switch o["kind"] as? String {
         case "prompt": kind = .prompt(text: text, images: o["images"] as? Int ?? 0)
         case "text": kind = .text(text)
         case "tool": kind = .tool(ConversationTool(o))
         case "notice": kind = .notice(text, ConversationNoticeKind(o["notice"] as? String, text: text))
+        case "teammate":
+            let messages = (o["messages"] as? [[String: Any]] ?? []).map(ConversationTeammateMessage.init)
+            guard !messages.isEmpty else { return nil }
+            kind = .teammate(messages)
         default: return nil
         }
     }
@@ -176,6 +194,19 @@ struct ConversationAgentRun: Equatable {
         report = o["report"] as? String ?? ""
         now = o["now"] as? String ?? ""
     }
+
+    /// "Explore" for the kind "explore"; nil for none.
+    var kindName: String? { kind.isEmpty ? nil : kind.prefix(1).uppercased() + kind.dropFirst() }
+}
+
+extension ConversationTool {
+    /// How long a subagent took, or while it works, how long it has been at it by
+    /// `date` since `start`: "Running" with no start, "Stopped" when left running.
+    func agentTime(since start: Date?, running: Bool, at date: Date = .now) -> String? {
+        if running { return start.map { formatDuration(max(0, Int(date.timeIntervalSince($0)))) } ?? "Running" }
+        if state == .running { return "Stopped" }
+        return agent?.took.map { formatDuration(Int($0.rounded())) }
+    }
 }
 
 /// What a tool call was given or what came back, under its opened line.
@@ -186,11 +217,24 @@ struct ConversationPart: Equatable {
     let style: Style
     let text: String
 
-    init(_ o: [String: Any]) {
-        label = o["label"] as? String ?? ""
-        style = Style(rawValue: o["style"] as? String ?? "") ?? .code
-        text = o["text"] as? String ?? ""
+    init(label: String = "", style: Style, text: String) {
+        self.label = label
+        self.style = style
+        self.text = text
     }
+
+    init(_ o: [String: Any]) {
+        self.init(label: o["label"] as? String ?? "", style: Style(rawValue: o["style"] as? String ?? "") ?? .code,
+                  text: o["text"] as? String ?? "")
+    }
+
+    /// The part without its label, where the line above says what it is.
+    var unlabeled: ConversationPart { ConversationPart(style: style, text: text) }
+}
+
+extension [ConversationPart] {
+    /// The part an edit's file heads: its diff, or what a new file holds.
+    var changeIndex: Int? { firstIndex { $0.style == .diff } ?? firstIndex { $0.label == "Contents" } }
 }
 
 /// What the Mac pushes of a watched conversation.
@@ -200,6 +244,8 @@ struct ConversationUpdate {
     let reset: Bool
     let items: [ConversationItem]
     let more: Bool
+    /// How full the agent's context window is, when the frame says.
+    let usage: ConversationUsage?
     let error: String?
 
     init(_ o: [String: Any]) {
@@ -207,6 +253,7 @@ struct ConversationUpdate {
         reset = o["reset"] as? Bool ?? false
         items = (o["items"] as? [[String: Any]] ?? []).compactMap(ConversationItem.init)
         more = o["more"] as? Bool ?? false
+        usage = (o["usage"] as? [String: Any]).flatMap(ConversationUsage.init)
         error = o["ok"] as? Bool == true
             ? nil : (o["error"] as? String ?? "Couldn't read the conversation.")
     }

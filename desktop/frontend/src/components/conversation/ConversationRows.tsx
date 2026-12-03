@@ -52,6 +52,7 @@ const GUESS: Record<ConversationRow["kind"], number> = {
   item: 96,
   steps: 44,
   agent: 72,
+  agents: 120,
   plan: 120,
   work: 46,
   day: 34,

@@ -1,7 +1,9 @@
 // An agent CLI's choice dialog — a permission prompt, an approval, a question
 // form — read off the bottom of its terminal screen, so the sidebar can show it
 // and answer it. Claude Code and Codex both draw a numbered list with a marker
-// on the selected row, and both take the option's number as the answer.
+// on the selected row, and both take the option's number as the answer — but
+// beside a preview the number only moves to the option, and in a pick-many
+// question it ticks the option's box (answerKeys).
 
 export interface AgentDialogOption {
   /** The key that picks it: its number. */
@@ -11,6 +13,8 @@ export interface AgentDialogOption {
   selected: boolean;
   /** Picking it opens a text box in the terminal instead of answering. */
   typed: boolean;
+  /** In a pick-many question, whether its box is ticked: its key toggles it. */
+  checked?: boolean;
 }
 
 export interface AgentDialog {
@@ -18,7 +22,15 @@ export interface AgentDialog {
   /** What the dialog is about — the command, the file, the reason — top first. */
   details: string[];
   options: AgentDialogOption[];
+  /** Claude Code draws a preview beside the options: a number only moves to
+   *  its option, and Enter answers. */
+  previews?: boolean;
+  /** A pick-many question's way on, its "Submit" or "Next" row, taken with Tab. */
+  submit?: AgentDialogOption;
 }
+
+/** The key a pick-many question's `submit` types. */
+export const SUBMIT_KEY = "\t";
 
 const OPTION = /^(\s*)([❯›>▶]\s*)?(\d{1,2})\.\s+(\S.*?)\s*$/;
 const SOLID_RULE = /^\s*[─━═]{20,}\s*$/;
@@ -26,6 +38,13 @@ const ANY_RULE = /^\s*[─━═╌┄┈┅╍-]{8,}\s*$/;
 const TRANSCRIPT_LINE = /^\s*[•⏺✔✓✗✻✶]\s/;
 const TYPED = /^(?:type something\.?|chat about this)$/i;
 const KEY_HINT = /\s\((?:[a-z]|esc|shift\+tab|tab)\)$/i;
+// A pick-many question's box before each label: "[ ] Red", "[✔] Green".
+const CHECKBOX = /^\[(.)\]\s+/;
+const SUBMIT_ROW = /^\s*([❯›>▶]\s*)?(Submit|Next)\s*$/;
+// A preview's box, drawn beside the options from option 1's row down.
+const PREVIEW_TOP = /\s┌─+┐\s*$/;
+const PREVIEW_BOTTOM = /\s└─+┘\s*$/;
+const PREVIEW_EDGE = /\s+[┌│└].*$/;
 // Claude draws a question longer than one row beside a │ gutter, with a lone │
 // between its paragraphs.
 const GUTTER = /^\s*│ ?/;
@@ -66,15 +85,26 @@ function firstOptionRow(lines: string[], last: number): number {
       if (Number(m[3]) !== expected) return -1;
       if (expected === 1) return i;
       expected--;
-    } else if (!isBlank(lines[i]) && !ANY_RULE.test(lines[i]) && !/^\s{2,}\S/.test(lines[i])) {
+    } else if (
+      !isBlank(lines[i]) &&
+      !ANY_RULE.test(lines[i]) &&
+      !/^\s{2,}\S/.test(lines[i]) &&
+      !SUBMIT_ROW.test(lines[i])
+    ) {
       return -1;
     }
   }
   return -1;
 }
 
-function readOptions(lines: string[], first: number, last: number, cols: number): AgentDialogOption[] {
+function readOptions(
+  lines: string[],
+  first: number,
+  last: number,
+  cols: number,
+): Pick<AgentDialog, "options" | "submit"> {
   const options: AgentDialogOption[] = [];
+  let submit: AgentDialogOption | undefined;
   let above = 0;
   for (let i = first; i <= last; i++) {
     const line = lines[i];
@@ -90,6 +120,12 @@ function readOptions(lines: string[], first: number, last: number, cols: number)
       above = 0;
       continue;
     }
+    const row = SUBMIT_ROW.exec(line);
+    if (row && CHECKBOX.test(option.label)) {
+      submit = { key: SUBMIT_KEY, label: row[2], description: "", selected: !!row[1], typed: false };
+      above = 0;
+      continue;
+    }
     const text = line.trim();
     if (above >= cols - WRAP_MARGIN && !option.description) {
       // A row cut at the very edge broke a word; one cut short broke at a space.
@@ -99,9 +135,29 @@ function readOptions(lines: string[], first: number, last: number, cols: number)
     }
     above = width;
   }
-  return options.map((option) => {
-    const label = option.label.replace(KEY_HINT, "");
-    return { ...option, label, typed: TYPED.test(label) };
+  return {
+    options: options.map((option) => {
+      const label = option.label.replace(KEY_HINT, "");
+      const box = CHECKBOX.exec(label);
+      if (!box) return { ...option, label, typed: TYPED.test(label) };
+      const text = label.slice(box[0].length);
+      return { ...option, label: text, typed: TYPED.test(text), checked: box[1] !== " " };
+    }),
+    ...(submit && { submit }),
+  };
+}
+
+/** The rows with the preview box beside the options cut away, and the notes
+ *  hint under it; null when no box starts on an option's row. */
+function withoutPreview(lines: string[]): string[] | null {
+  const bottom = lines.findLastIndex((line) => PREVIEW_BOTTOM.test(line));
+  let top = bottom - 1;
+  while (top >= 0 && !PREVIEW_TOP.test(lines[top])) top--;
+  if (top < 0 || !OPTION.test(lines[top].replace(PREVIEW_EDGE, ""))) return null;
+  const edge = lines[bottom].indexOf("└");
+  return lines.map((line, i) => {
+    if (i >= top && i <= bottom) return line.replace(PREVIEW_EDGE, "");
+    return i > bottom && line.search(/\S/) >= edge ? "" : line;
   });
 }
 
@@ -166,25 +222,54 @@ function splitBody(body: string[], cols: number): Pick<AgentDialog, "question" |
   return { question, details };
 }
 
-/** The dialog at the bottom of `lines` (the screen's rows, top first), or null
- *  when the screen ends in anything else. `cols` is the screen's width. */
-export function parseAgentDialog(lines: string[], cols: number): AgentDialog | null {
+function readDialog(lines: string[], cols: number): AgentDialog | null {
   const last = lastOptionRow(lines);
   if (last < 0) return null;
   const first = firstOptionRow(lines, last);
   if (first < 0) return null;
-  const options = readOptions(lines, first, last, cols).filter((option) => option.key.length === 1);
-  if (options.length < 2 || !options.some((option) => option.selected)) return null;
-  return { ...splitBody(readBody(lines, first), cols), options };
+  const { options: read, submit } = readOptions(lines, first, last, cols);
+  const options = read.filter((option) => option.key.length === 1);
+  if (options.length < 2 || !(options.some((option) => option.selected) || submit?.selected)) return null;
+  return { ...splitBody(readBody(lines, first), cols), options, ...(submit && { submit }) };
 }
 
-/** Whether two reads show the same dialog: same question and choices. */
+/** The dialog at the bottom of `lines` (the screen's rows, top first), or null
+ *  when the screen ends in anything else. `cols` is the screen's width. */
+export function parseAgentDialog(lines: string[], cols: number): AgentDialog | null {
+  const cut = withoutPreview(lines);
+  const dialog = cut && readDialog(cut, cols);
+  return dialog ? { ...dialog, previews: true } : readDialog(lines, cols);
+}
+
+/** Whether picking `option` ticks or clears its box instead of answering. */
+export function toggles(option: AgentDialogOption): boolean {
+  return option.checked !== undefined && !option.typed;
+}
+
+/** The key shown on `option`: its number, or ⇥ for a pick-many question's way on. */
+export function keyLabel(option: AgentDialogOption): string {
+  return option.key === SUBMIT_KEY ? "⇥" : option.key;
+}
+
+/** What to type to pick `option` of `dialog`. */
+export function answerKeys(dialog: AgentDialog, option: AgentDialogOption): string {
+  return dialog.previews && !option.typed ? `${option.key}\r` : option.key;
+}
+
+/** Whether two reads show the same dialog: same question and choices, with
+ *  the same boxes ticked. */
 export function sameDialog(a: AgentDialog | null, b: AgentDialog | null): boolean {
   if (!a || !b) return a === b;
   return (
     a.question === b.question &&
     a.details.join("\n") === b.details.join("\n") &&
+    a.submit?.label === b.submit?.label &&
     a.options.length === b.options.length &&
-    a.options.every((option, i) => option.key === b.options[i].key && option.label === b.options[i].label)
+    a.options.every(
+      (option, i) =>
+        option.key === b.options[i].key &&
+        option.label === b.options[i].label &&
+        option.checked === b.options[i].checked,
+    )
   );
 }

@@ -1117,7 +1117,9 @@ follows the same rules as a host window, reported by the client:
   - `unpresent` — no window there shows it any more; ownership passes to the
     next presenter.
 
-  `claim` and `present` are ignored for a terminal the host doesn't have. A tab
+  `claim` and `present` are ignored for a terminal the host doesn't have. A window
+  showing a tab's chat doesn't show the terminal: it draws none, so it sends
+  neither, and `unpresent` when it switches to the chat. A tab
   that opened only because the other Mac opened its terminal presents for its
   first moments instead of claiming, so control stays with the Mac that opened
   it. A focused client window re-sends `claim` on every focus, so a host that

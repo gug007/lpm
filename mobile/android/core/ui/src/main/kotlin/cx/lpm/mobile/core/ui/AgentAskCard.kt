@@ -169,7 +169,7 @@ fun AgentAskCard(
                 )
             }
         }
-        dialog.options.forEach { option ->
+        (dialog.options + listOfNotNull(dialog.submit)).forEach { option ->
             key(option.key) {
                 OptionButton(
                     option = option,
@@ -201,7 +201,7 @@ fun AgentAskCard(
  * means, and a spinner while it goes to the Mac — or a keyboard when it is answered
  * in the tab. Every option dims while another is on its way or has gone through. In a
  * conversation its number is plain, the agent's pick says so, and one typed in the tab
- * shows the terminal.
+ * shows the terminal. In a pick-many question it shows its box, and Submit its Tab.
  */
 @Composable
 private fun OptionButton(
@@ -226,8 +226,19 @@ private fun OptionButton(
     } else {
         option.description
     }
-    val description = stringResource(R.string.ui_agent_ask_option, option.key, words.label)
+    val submits = option.key == AgentDialogOption.SUBMIT_KEY
+    val description = if (submits) {
+        words.label
+    } else {
+        stringResource(R.string.ui_agent_ask_option, option.key, words.label)
+    }
     val recommended = stringResource(R.string.ui_agent_ask_recommended)
+    val state = when {
+        option.toggles && option.checked == true -> stringResource(R.string.ui_agent_ask_ticked)
+        option.toggles -> stringResource(R.string.ui_agent_ask_not_ticked)
+        words.recommended -> recommended
+        else -> null
+    }
     val rowShape = RoundedCornerShape(10.dp)
     Row(
         modifier = Modifier
@@ -243,7 +254,7 @@ private fun OptionButton(
             )
             .clearAndSetSemantics {
                 contentDescription = description
-                if (words.recommended) stateDescription = recommended
+                if (state != null) stateDescription = state
             }
             .alpha(if (busy && !sending) 0.5f else 1f)
             .fillMaxWidth()
@@ -278,7 +289,7 @@ private fun OptionButton(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = option.key,
+                text = if (submits) "⇥" else option.key,
                 style = typography.caption1.copy(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"
@@ -327,6 +338,20 @@ private fun OptionButton(
         }
         if (sending) {
             ActivityIndicator(size = ActivityIndicatorSize.Small)
+        } else if (option.toggles) {
+            val checked = option.checked == true
+            Icon(
+                painter = painterResource(
+                    if (checked) {
+                        DesignR.drawable.ic_check_box_fill
+                    } else {
+                        DesignR.drawable.ic_check_box_outline_blank
+                    }
+                ),
+                contentDescription = null,
+                tint = if (checked) colors.orange else colors.secondaryLabel,
+                modifier = Modifier.size(18.dp)
+            )
         } else if (option.typed) {
             val icon = if (inConversation) {
                 DesignR.drawable.ic_terminal

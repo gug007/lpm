@@ -12,6 +12,7 @@ import { loadFileIndex } from "../terminal/fileIndex";
 import { filesExist, openPrinted } from "../terminal/pathLinkProvider";
 import { ConversationView } from "./ConversationView";
 import type { ConversationActions } from "./conversationScope";
+import { TabPromptComposer, type PromptComposerTab } from "./TabPromptComposer";
 
 interface TabConversationProps {
   paneId: string;
@@ -35,14 +36,16 @@ interface TabConversationProps {
   canForkCopy: boolean;
   onFork: (paneId: string, terminalId: string) => void;
   onForkCopy: (paneId: string, terminalId: string, label: string) => void;
+  /** Moves a Claude tab to another account; absent where that isn't possible. */
+  onSwitchAccount?: (terminalId: string, account: string, label: string) => void;
 }
 
 const showTerminal = () => setAgentTabView("terminal");
 
 // A tab's Conversation view, wired to the pane it's in: files open in the
 // viewer, paths the agent wrote open as they would from the terminal, quotes
-// and prompts to send again go to this tab's composer, and a fork continues
-// this tab's session.
+// go to this tab's composer, a prompt to send again opens in that composer in
+// its place, and a fork continues this tab's session.
 export function TabConversation({
   paneId,
   terminalId,
@@ -61,14 +64,25 @@ export function TabConversation({
   canForkCopy,
   onFork,
   onForkCopy,
+  onSwitchAccount,
 }: TabConversationProps) {
   // Read when used, so a pane drawn again with new callbacks or a retitled tab
   // doesn't draw every answer again.
-  const latest = useRef({ paneId, label, onReviewChanges, onFork, onForkCopy });
-  latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy };
+  const latest = useRef({ paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, session, status });
+  latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, session, status };
+  const movable = !!onSwitchAccount && session.provider === "claude";
   const actions = useMemo<ConversationActions>(() => {
     const toComposer = (text: string) => {
       if (!insertComposerText(terminalId, historyKey, text, true)) useComposerStore.getState().setOpen(true);
+    };
+    const tab: PromptComposerTab = {
+      terminalId,
+      historyKey,
+      projectName,
+      cwd,
+      label: () => latest.current.label,
+      session: () => latest.current.session,
+      working: () => latest.current.status?.state === "working",
     };
     return {
       openFile: (path) => openFileViewer({ absPath: joinAbs(cwd, path), line: 0, col: 0, projectRoot: cwd }),
@@ -86,12 +100,16 @@ export function TabConversation({
       showTerminal,
       quote: (text) => toComposer(formatQuote(text)),
       edit: toComposer,
+      composer: (edit) => <TabPromptComposer edit={edit} tab={tab} />,
       fork: canFork ? () => latest.current.onFork(latest.current.paneId, terminalId) : undefined,
       forkCopy: canForkCopy
         ? () => latest.current.onForkCopy(latest.current.paneId, terminalId, latest.current.label)
         : undefined,
+      accounts: movable
+        ? { terminalId, move: (account, name) => latest.current.onSwitchAccount?.(terminalId, account, name) }
+        : undefined,
     };
-  }, [terminalId, historyKey, projectName, cwd, sshRoot, canFork, canForkCopy]);
+  }, [terminalId, historyKey, projectName, cwd, sshRoot, canFork, canForkCopy, movable]);
 
   const { provider, sessionId } = session;
   const shown = useMemo(() => ({ provider, sessionId, forkedFrom }), [provider, sessionId, forkedFrom]);

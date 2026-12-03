@@ -10,17 +10,22 @@ sealed interface WireTerminals {
     /**
      * Subscribe to a terminal's output. `from` is the byte-stream offset this phone
      * already applied: the Mac then replies with just the slice missed since
-     * (keeping the screen as-is) instead of a full screen replay.
+     * (keeping the screen as-is) instead of a full screen replay. `chat`: the screen
+     * shows the terminal as a chat, which leaves control where it is.
      */
-    fun sub(id: String, from: Long? = null): String = frame("sub") {
+    fun sub(id: String, from: Long? = null, chat: Boolean = false): String = frame("sub") {
         put("id", id)
         if (from != null) put("from", from)
+        if (chat) put("chat", true)
     }
 
     fun unsub(id: String): String = frame("unsub") { put("id", id) }
 
     /** Take control of a terminal shown live elsewhere (the "Take control" button). */
     fun claim(id: String): String = frame("claim") { put("id", id) }
+
+    /** The screen switched to its chat: stop presenting the terminal, keep its stream. */
+    fun release(id: String): String = frame("release") { put("id", id) }
 
     fun input(id: String, data: String): String = frame("in") {
         put("id", id)

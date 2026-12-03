@@ -17,7 +17,7 @@ export function useGalleryNavEntry(): SidebarNavEntry {
     onSelect: () => openGalleryView(),
     description: "The images and videos your agents made, in every project.",
     trailing: badge,
-    menuBadge: badge,
+    menuSignal: fresh > 0 ? "new" : undefined,
     menuHints: badge ? [`${fresh} new in the Gallery`] : [],
   };
 }

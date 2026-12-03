@@ -135,12 +135,17 @@ describe("SidebarUpdateCheckRow", () => {
     expect(checkRow()!.disabled).toBe(true);
   });
 
-  it("isn't offered in a development build", () => {
+  it("shows in a development build, but can't be pressed and checks nothing", () => {
     mocks.getVersion.mockResolvedValue("dev");
     useReleaseVersions.setState({ app: "dev" });
     renderRow();
 
-    expect(container.querySelector("button")).toBeNull();
+    const row = checkRow()!;
+    expect(row.textContent).toBe("Check for updatesdev");
+    expect(row.disabled).toBe(true);
+    expect(row.title).toBe("Updates aren't available in development builds");
+    act(() => row.click());
+    expect(mocks.checkForUpdate).not.toHaveBeenCalled();
   });
 });
 

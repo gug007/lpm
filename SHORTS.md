@@ -84,3 +84,5 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - One sentence, and Claude starts working
 - Claude can't draw? ChatGPT can
 - What did Claude just change?
+- Claude Code, but it reads like a chat
+- Claude Code in the terminal, or as a chat

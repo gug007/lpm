@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,9 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,7 +29,6 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.markdownPlainText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.terminal.R
-import kotlinx.coroutines.delay
 
 /**
  * What a turn's reply offers under it, as the desktop's row does: Copy, which answers
@@ -50,29 +46,19 @@ internal fun ConversationAnswerActions(
     onForkCopy: (() -> Unit)? = null
 ) {
     val copy = rememberCopy()
+    val flash = rememberCopyFlash()
     val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
     val colors = LpmTheme.colors
-    var copied by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (!copied) return@LaunchedEffect
-        delay(COPIED_MS)
-        copied = false
-    }
     // The first icon lines up with the words above it.
     Row(modifier.offset(x = (-8).dp)) {
         ActionIcon(
-            icon = if (copied) DesignR.drawable.ic_check else DesignR.drawable.ic_content_copy,
+            icon = flash.icon,
             label = stringResource(
-                if (copied) R.string.conversation_copied else R.string.conversation_copy
+                if (flash.copied) R.string.conversation_copied else R.string.conversation_copy
             ),
-            tint = if (copied) colors.green else colors.secondaryLabel
-        ) {
-            copy(markdownPlainText(text))
-            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-            copied = true
-        }
+            tint = if (flash.copied) colors.green else colors.secondaryLabel
+        ) { flash.copy(markdownPlainText(text)) }
         onRead?.let {
             ActionIcon(
                 icon = if (reading) {
@@ -155,5 +141,3 @@ private fun ActionIcon(
 /** Each line quoted, ready for the reply under it. */
 internal fun quoted(text: String): String =
     text.split("\n").joinToString("\n") { if (it.isEmpty()) ">" else "> $it" } + "\n\n"
-
-private const val COPIED_MS = 1_500L

@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { lookupsLabel } from "../../conversation/rows";
+import { lookupsLabel, sameItems } from "../../conversation/rows";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationMark, type MarkTone } from "./ConversationMark";
 import { ConversationFoldRow } from "./ConversationFoldRow";
@@ -38,4 +38,4 @@ export const ConversationLookups = memo(function ConversationLookups({ id, calls
       )}
     </div>
   );
-}, (a, b) => a.calls.length === b.calls.length && a.calls.every((call, i) => call === b.calls[i]));
+}, (a, b) => sameItems(a.calls, b.calls));

@@ -6,6 +6,18 @@ extension AppModel {
         conversations.available ? transcriptSource(terminal: id, project: name) : nil
     }
 
+    /// The agent a conversation's terminal runs, "claude" or "codex".
+    func conversationProvider(_ source: AnswerSource) -> String {
+        terminals[source.project]?.first { $0.id == source.terminal }?.cli == "codex" ? "codex" : "claude"
+    }
+
+    /// How full a conversation's context window is, once a frame has said.
+    func conversationMeter(_ source: AnswerSource) -> ConversationMeter? {
+        conversations.list(source.terminal).usage.map {
+            ConversationMeter(usage: $0, provider: conversationProvider(source))
+        }
+    }
+
     /// The agent a terminal's row is about, when it has one.
     func agentRow(terminal id: String, project name: String) -> ProjectAgentRow? {
         guard let project = projects.first(where: { $0.name == name }) else { return nil }

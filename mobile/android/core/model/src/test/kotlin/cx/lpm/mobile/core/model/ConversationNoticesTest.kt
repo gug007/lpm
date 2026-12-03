@@ -32,4 +32,16 @@ class ConversationNoticesTest {
         )
         assertEquals(mapOf("n" to 64), ConversationNotices.stoppedAfter(items))
     }
+
+    @Test
+    fun `only the newest compaction is the one the meter goes on`() {
+        fun compacted(id: String) =
+            ConversationItem(id, Kind.Notice("Compacted", ConversationNoticeKind.Compacted))
+        val prompt = ConversationItem("p", Kind.Prompt("p", 0))
+        assertEquals(
+            "c2",
+            ConversationNotices.lastCompacted(listOf(compacted("c1"), prompt, compacted("c2")))
+        )
+        assertNull(ConversationNotices.lastCompacted(listOf(prompt)))
+    }
 }

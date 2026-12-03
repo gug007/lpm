@@ -1,0 +1,86 @@
+import { claudeModelName, claudeModelValue } from "../claudeReadback";
+import { effortLabel, modelLabel } from "../agentModelSwitch";
+import { estimateModelCost } from "../components/stats/statsCost";
+import { capitalized } from "../generate";
+import { formatCost } from "../jobsFormat";
+import { clockLabel } from "../sendLater/time";
+import type { TokenUsage } from "../types";
+import { opensTurn } from "./teammates";
+import type { ConversationItem, TextItem, TurnStats } from "./types";
+
+/** What a finished turn's reply ran on and took, said beside its actions. */
+export interface ReplyMeta {
+  turn?: TurnStats;
+  /** When the reply was written. */
+  at?: number;
+}
+
+export function replyMetaOf(turn: ConversationItem[], reply: TextItem[] | undefined): ReplyMeta | undefined {
+  const last = reply?.at(-1);
+  const prompt = opensTurn(turn[0]) ? turn[0] : undefined;
+  if (!last || (!prompt?.turn && last.at === undefined)) return undefined;
+  return { turn: prompt?.turn, at: last.at };
+}
+
+export const sameMeta = (a?: ReplyMeta, b?: ReplyMeta) =>
+  a === b || (a?.at === b?.at && JSON.stringify(a?.turn) === JSON.stringify(b?.turn));
+
+// "18.4k", "1.2M".
+export function tokenCount(n: number): string {
+  if (n < 1000) return `${n}`;
+  if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`;
+  return `${(n / 1_000_000).toFixed(1)}M`;
+}
+
+export type MetaProvider = "claude" | "codex";
+
+function modelOf(provider: MetaProvider, model: string): string {
+  if (provider === "claude") return claudeModelName(model) || model;
+  return modelLabel("codex", model);
+}
+
+function effortOf(provider: MetaProvider, model: string, effort: string): string {
+  const value = provider === "claude" ? claudeModelValue(model) : model;
+  return capitalized(effortLabel(provider, value, effort));
+}
+
+/** What a turn's tokens would cost at API prices, as the usage view prices them. */
+export function turnCost(provider: MetaProvider, turn: TurnStats): number | undefined {
+  if (!turn.tokens || !turn.model) return undefined;
+  return estimateModelCost(turn.tokens, turn.model, provider, turn.fast);
+}
+
+export interface MetaPart {
+  text: string;
+  /** What the part means, for its tooltip. */
+  title?: string;
+}
+
+// "Fable 5.2", "High", "18.4k tokens", "$0.42", "8:05 PM".
+export function metaParts(provider: MetaProvider, meta: ReplyMeta): MetaPart[] {
+  const parts: MetaPart[] = [];
+  const turn = meta.turn ?? {};
+  if (turn.model) parts.push({ text: modelOf(provider, turn.model), title: turn.model });
+  if (turn.effort) parts.push({ text: effortOf(provider, turn.model ?? "", turn.effort), title: "Reasoning level" });
+  if (turn.tokens && turn.tokens.outputTokens > 0) {
+    parts.push({ text: `${tokenCount(turn.tokens.outputTokens)} tokens`, title: tokensTitle(turn.tokens) });
+  }
+  const cost = turnCost(provider, turn);
+  if (cost !== undefined && cost > 0) {
+    parts.push({ text: formatCost(cost), title: "What this turn would cost at API prices" });
+  }
+  if (meta.at !== undefined) parts.push({ text: clockLabel(meta.at) });
+  return parts;
+}
+
+function tokensTitle(tokens: TokenUsage): string {
+  const read = tokens.cacheReadInputTokens;
+  const fresh = Math.max(0, tokens.inputTokens - read);
+  return [
+    `${tokenCount(tokens.outputTokens)} written`,
+    `${tokenCount(fresh)} read new`,
+    read > 0 && `${tokenCount(read)} read from cache`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}

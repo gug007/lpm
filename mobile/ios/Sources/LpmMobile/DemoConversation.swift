@@ -85,36 +85,46 @@ extension DemoServer {
         finishRunning(id)
         if let thought = Self.thoughts[index] { demoConversationAdd(id, thought, name: "\(step.name)-thought") }
         demoConversationAdd(id, Self.runningSteps[index] ?? step.item, name: step.name)
+        if let agent = Self.sentAlong[index] { demoConversationAdd(id, agent.running, name: agent.name) }
     }
 
-    /// The command the sample run was running ends as its step says it did, under
-    /// the same id, as the Mac sends an entry that changed.
+    /// What the sample run was running ends as its step says it did, under the
+    /// same id, as the Mac sends an entry that changed.
     private func finishRunning(_ id: String) {
-        guard var items = world.conversations[id],
-              let at = items.lastIndex(where: { $0["state"] as? String == "running" }),
-              let name = (items[at]["id"] as? String)?.split(separator: "/").last,
-              var item = Self.scriptSteps.values.first(where: { $0.name == name })?.item else { return }
-        item["id"] = items[at]["id"]
-        item["at"] = items[at]["at"]
-        items[at] = item
+        guard var items = world.conversations[id] else { return }
+        var finished: [[String: Any]] = []
+        for at in items.indices where items[at]["state"] as? String == "running" {
+            guard let name = (items[at]["id"] as? String)?.split(separator: "/").last,
+                  var item = Self.scriptSteps.values.first(where: { $0.name == name })?.item
+                      ?? Self.sentAlong.values.first(where: { $0.name == name })?.item else { continue }
+            item["id"] = items[at]["id"]
+            item["at"] = items[at]["at"]
+            items[at] = item
+            finished.append(item)
+        }
+        guard !finished.isEmpty else { return }
         world.conversations[id] = items
         guard world.conversationWatches.contains(id) else { return }
-        push(conversationFrame(id, reset: false, items: [item]))
+        push(conversationFrame(id, reset: false, items: finished))
     }
 
     private func demoConversationAdd(_ id: String, _ fields: [String: Any], name: String? = nil) {
         var item = fields
         item["id"] = "\(id)/\(name ?? String((world.conversations[id] ?? []).count))"
         item["at"] = Int(Date().timeIntervalSince1970 * 1000)
+        if item["kind"] as? String == "prompt", let turn = demoTurn(id) { item["turn"] = turn }
         world.conversations[id, default: []].append(item)
+        // The turn's prompt again, with the tokens this step added.
+        let prompt = demoCountStep(id)
         guard world.conversationWatches.contains(id) else { return }
-        push(conversationFrame(id, reset: false, items: [item]))
+        push(conversationFrame(id, reset: false, items: (prompt.map { [$0] } ?? []) + [item]))
     }
 
     private func conversationFrame(_ id: String, reset: Bool, items: [[String: Any]]) -> [String: Any] {
         var frame: [String: Any] = ["t": "conversation", "id": id, "project": demoTerminal(id)?.project ?? "", "ok": true,
                                     "reset": reset, "items": items]
         if reset { frame["more"] = false }
+        if let usage = demoUsage(id) { frame["usage"] = usage }
         return frame
     }
 
@@ -171,6 +181,19 @@ extension DemoServer {
     private static let summaryCardShot: [String: Any] = ["path": summaryCardPath, "kind": "image",
                                                          "width": 1260, "height": 900]
 
+    private static let testsReport = "Checkout is covered by `components/CheckoutForm.test.tsx` (8 tests) and `app/checkout/page.test.tsx` (3 tests). Neither mocks `/api/charge`, so the charge path has no test of its own."
+
+    /// Subagents sent off with a step's, as they come in and as they end.
+    private static let sentAlong: [Int: (name: String, running: [String: Any], item: [String: Any])] = [
+        2: ("explore-tests",
+            ["kind": "tool", "what": "other", "verb": "Running agent", "past": "Ran agent",
+             "subject": "Find the tests that cover checkout", "code": false, "state": "running",
+             "agent": ["kind": "Explore", "steps": 2, "now": "Searching checkout.test"]],
+            ["kind": "tool", "what": "other", "verb": "Ran agent", "subject": "Find the tests that cover checkout",
+             "code": false, "state": "done",
+             "agent": ["kind": "Explore", "took": 28, "steps": 6, "report": testsReport]]),
+    ]
+
     /// Steps that come in still running, with what they've printed or done so far.
     private static let runningSteps: [Int: [String: Any]] = [
         2: ["kind": "tool", "what": "other", "verb": "Running agent", "past": "Ran agent",
@@ -196,12 +219,14 @@ extension DemoServer {
     private static let stepParts: [String: [[String: Any]]] = [
         "explore": [part("Task", "markdown", "Find where the checkout form charges the card and validates it, and whether anything else calls the charge endpoint."),
                     part("Output", "markdown", exploreReport)],
+        "explore-tests": [part("Task", "markdown", "Find the tests that cover the checkout form and page, and whether the charge request is mocked."),
+                          part("Output", "markdown", testsReport)],
         "read-page": [part("File", "code", "app/checkout/page.tsx")],
         "read-form": [part("File", "code", "components/CheckoutForm.tsx")],
         "payments": [part("File", "code", "lib/payments.ts"),
                      part("Contents", "code", "import { stripe } from \"./stripe\";\n\nexport async function createPaymentIntent(cart: Cart) {\n  return stripe.paymentIntents.create({\n    amount: cart.total,\n    currency: \"usd\",\n  });\n}")],
         "form": [part("File", "code", "components/CheckoutForm.tsx"),
-                 part("", "diff", "@@ -38,4 +38,6 @@\n   const [step, setStep] = useState(\"shipping\");\n-  const charge = await fetch(\"/api/charge\", { method: \"POST\" });\n+  const intent = await createPaymentIntent(cart);\n+  if (!intent.client_secret) return setError(intent);\n   setStep(\"done\");")],
+                 part("", "diff", "@@ -36,7 +36,8 @@ export function CheckoutForm({ cart }: Props) {\n   async function handleSubmit(event: FormEvent) {\n     event.preventDefault();\n     setError(null);\n-    const charge = await fetch(\"/api/charge\", { method: \"POST\" });\n+    const charge = await createPaymentIntent(cart);\n+    if (!charge.client_secret) return setError(charge);\n     setStep(\"done\");\n   }\n   return <form onSubmit={handleSubmit}>{fields}</form>;")],
         "page": [part("File", "code", "app/checkout/page.tsx"),
                  part("", "diff", "@@ -12,2 +12,3 @@\n-  return <CheckoutForm />;\n+  const [step, setStep] = useState<Step>(\"shipping\");\n+  return <CheckoutForm step={step} onStep={setStep} />;")],
         "test": [part("Command", "code", "npm test"),

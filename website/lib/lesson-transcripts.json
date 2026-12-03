@@ -5338,5 +5338,163 @@
    94.6,
    "its thread and its pull request one click away, right in the sidebar."
   ]
+ ],
+ "chat-mode": [
+  [
+   0.5,
+   "In lpm, a Claude Code tab can show its work as a chat,"
+  ],
+  [
+   4.7,
+   "instead of a terminal."
+  ],
+  [
+   6.4,
+   "We'll start a prompt in the terminal,"
+  ],
+  [
+   8.7,
+   "switch to the chat, send the next one"
+  ],
+  [
+   11.1,
+   "and answer Claude from there, and then look at your phone."
+  ],
+  [
+   14.6,
+   "In a project, click Claude at the top."
+  ],
+  [
+   18.1,
+   "Claude Code starts in a new tab, in its terminal."
+  ],
+  [
+   21.5,
+   "Click the message box, type the first prompt, and press Return."
+  ],
+  [
+   26.8,
+   "Claude gets to work, and the terminal fills with every read,"
+  ],
+  [
+   31.1,
+   "edit and command, as plain text."
+  ],
+  [
+   34.1,
+   "Now, at the right of the tab bar,"
+  ],
+  [
+   36.5,
+   "click Chat. It's the same session, still working, now read as a conversation."
+  ],
+  [
+   41.9,
+   "Your prompt sits on the right."
+  ],
+  [
+   44,
+   "Each thing Claude does is one short line:"
+  ],
+  [
+   46.7,
+   "reads and searches fold into one,"
+  ],
+  [
+   48.6,
+   "and an edit shows how many lines it added and removed."
+  ],
+  [
+   52,
+   "Click a line to open it, and the edit shows the change itself, line by line."
+  ],
+  [
+   57.4,
+   "At the bottom, a line says Claude is still working, and for how long."
+  ],
+  [
+   65.3,
+   "When the turn ends, the steps fold into one line with how long Claude worked,"
+  ],
+  [
+   70.3,
+   "and a card lists every file it changed."
+  ],
+  [
+   73,
+   "Now send the second prompt right from the chat."
+  ],
+  [
+   76.3,
+   "Click the message box, type it, and press Return."
+  ],
+  [
+   79.2,
+   "It goes to the same session,"
+  ],
+  [
+   81.1,
+   "as if you typed it in the terminal."
+  ],
+  [
+   83.5,
+   "Claude searches, reads the file,"
+  ],
+  [
+   85.4,
+   "and then stops to ask how to go on."
+  ],
+  [
+   88.4,
+   "Its question shows right in the chat,"
+  ],
+  [
+   91,
+   "with each answer as a button."
+  ],
+  [
+   92.9,
+   "Click one, and lpm types its number into the terminal for you,"
+  ],
+  [
+   96.9,
+   "so Claude goes on with the fix, and runs the tests."
+  ],
+  [
+   100.5,
+   "On your phone, lpm Link has the same switch,"
+  ],
+  [
+   104.5,
+   "right above the message box."
+  ],
+  [
+   106.5,
+   "Its chat shows a short line for each step,"
+  ],
+  [
+   109.1,
+   "and the plan as Claude works through it."
+  ],
+  [
+   112.4,
+   "And when Claude asks something there,"
+  ],
+  [
+   115.4,
+   "its answers are buttons too, so you can reply with a tap."
+  ],
+  [
+   119.1,
+   "Back on the Mac, press Command Shift Y to see the terminal again."
+  ],
+  [
+   124.2,
+   "The prompt you sent from the chat, and the answer you clicked, are right there:"
+  ],
+  [
+   128.6,
+   "the session never stopped."
+  ]
  ]
 }

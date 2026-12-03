@@ -60,7 +60,7 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
     // ownership handoff can re-drive the PTY to the phone's size.
     private var lastCols = 0
     private var lastRows = 0
-    private var wasControlled = false
+    private var wasDriving = false
 
     // What the page last got, so unchanged values skip a cross-process call.
     private var lastAppliedInsets: Insets? = null
@@ -216,13 +216,13 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
     }
 
     /**
-     * On gaining ownership, resend the last fitted size so the PTY resizes to
-     * this phone (resizes are dropped while not the owner, and a claim fires no
-     * fresh size from the page).
+     * Once this view sizes the PTY again (this phone gained ownership, or the terminal is
+     * drawn here again back from the chat), resend the last fitted size so the PTY resizes
+     * to it: resizes are dropped meanwhile, and neither fires a fresh size from the page.
      */
-    internal fun controlChanged(controlled: Boolean) {
-        val gained = controlled && !wasControlled
-        wasControlled = controlled
+    internal fun drivesSizeChanged(drives: Boolean) {
+        val gained = drives && !wasDriving
+        wasDriving = drives
         if (gained && lastCols > 0 && lastRows > 0) callbacks.onResize(lastCols, lastRows)
     }
 

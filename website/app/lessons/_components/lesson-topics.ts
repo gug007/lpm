@@ -112,6 +112,7 @@ const LESSONS: Record<YouTubeLessonId, { topic: TopicId; title: string }> = {
   },
   "talk-start-agent": { topic: "agents", title: "Start an agent with one sentence" },
   todos: { topic: "agents", title: "Save work for later, then run it" },
+  "chat-mode": { topic: "agents", title: "Read an agent's work as a chat" },
 };
 
 export type LessonCardData = { lesson: YouTubeLessonId; title: string };

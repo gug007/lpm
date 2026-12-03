@@ -36,7 +36,9 @@ fun rememberTerminalWebController(): TerminalWebController = remember { Terminal
  * output goes in through [controller]; the page posts keystrokes ([onInput]) and
  * its fitted geometry ([onResize]) back out.
  *
- * @param controlled whether this phone owns the terminal; gaining ownership
+ * @param controlled whether this phone owns the terminal.
+ * @param chat the screen shows the terminal as a chat over this view. Owning it with no
+ *   chat over it, the view sizes the PTY: gaining ownership or coming back from the chat
  *   re-sends the fitted size so the PTY follows the phone.
  * @param hiddenInsets heights at the top and bottom of the view that sit out of
  *   sight, so xterm fits its rows to the part between them (only top and bottom
@@ -64,6 +66,7 @@ fun TerminalWebView(
     onResize: (cols: Int, rows: Int) -> Unit,
     modifier: Modifier = Modifier,
     controlled: Boolean = true,
+    chat: Boolean = false,
     hiddenInsets: PaddingValues = PaddingValues(),
     textExtent: TextExtent? = null,
     fontSize: Int = TerminalPrefs.DEFAULT_FONT_SIZE,
@@ -121,7 +124,7 @@ fun TerminalWebView(
                 controller.applyFontSize(fontSize)
                 controller.applyTheme(theme)
                 controller.applyHiddenInsets(top, bottom)
-                controller.controlChanged(controlled)
+                controller.drivesSizeChanged(controlled && !chat)
                 controller.showSaved(savedScreen)
             }
         )

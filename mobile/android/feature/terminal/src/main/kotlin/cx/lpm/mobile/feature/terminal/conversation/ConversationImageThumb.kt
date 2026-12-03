@@ -23,6 +23,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.designsystem.R as DesignR
@@ -36,12 +37,12 @@ import cx.lpm.mobile.feature.terminal.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val THUMB_PIXELS = 480
+private const val THUMB_PIXELS = 720
 private const val FULL_PIXELS = 4096
 
 /**
- * An image attached to a prompt, small in its bubble, fetched from the Mac as it
- * shows; tapped, it opens full size.
+ * An image attached to a prompt, small in its bubble and in its own shape, fetched
+ * from the Mac as it shows; tapped, it opens full size.
  */
 @Composable
 internal fun ConversationImageThumb(
@@ -66,9 +67,10 @@ internal fun ConversationImageThumb(
     var opened by remember { mutableStateOf(false) }
     val label = stringResource(R.string.conversation_image, index + 1)
     val shown = thumb?.getOrNull()
+    val frame = thumbFrame(shown?.bitmap?.width ?: 0, shown?.bitmap?.height ?: 0)
     Box(
         modifier
-            .size(width = 120.dp, height = 84.dp)
+            .size(frame)
             .clip(RoundedCornerShape(10.dp))
             .background(LpmTheme.colors.label.copy(alpha = 0.08f))
             .clickableNoIndication({ if (shown != null) opened = true })
@@ -91,6 +93,17 @@ internal fun ConversationImageThumb(
     if (opened && bytes != null) {
         ConversationImageViewer(bytes = bytes, onDismiss = { opened = false })
     }
+}
+
+/**
+ * An image of [width]×[height] in its own shape, at most 240×160 dp and at least 48
+ * on a side; 120×84 until it's here. A thumbnail is only sampled down when its
+ * longer side is past 1440 pixels, so it comes out the size the whole image would.
+ */
+private fun thumbFrame(width: Int, height: Int): DpSize {
+    if (width <= 0 || height <= 0) return DpSize(120.dp, 84.dp)
+    val scale = minOf(1f, 240f / width, 160f / height)
+    return DpSize(maxOf(48f, width * scale).dp, maxOf(48f, height * scale).dp)
 }
 
 @Composable

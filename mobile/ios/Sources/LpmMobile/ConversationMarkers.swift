@@ -67,23 +67,34 @@ private struct ConversationRule: View {
     }
 }
 
-/// The agent's context was compacted: it goes on from a summary of what's above.
+/// The agent's context was compacted: it goes on from a summary of what's above. The
+/// newest one ends in how much of the window is left now, which opens the meter's card.
 struct ConversationCompacted: View {
     @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 12.5
+    var meter: ConversationMeter?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "arrow.down.and.line.horizontal.and.arrow.up")
-                .foregroundStyle(.blue)
-                .accessibilityHidden(true)
-            Text("Context compacted.").fontWeight(.bold).foregroundStyle(.primary)
-                + Text(" The agent now works from a summary of everything above.").foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "arrow.down.and.line.horizontal.and.arrow.up")
+                    .foregroundStyle(.blue)
+                    .accessibilityHidden(true)
+                Text("Context compacted.").fontWeight(.bold).foregroundStyle(.primary)
+                    + Text(" The agent now works from a summary of everything above.").foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            if let meter {
+                ConversationMeterButton(meter: meter) { Text("\(meter.usage.left)% left now") }
+                    .fontWeight(.semibold)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.blue)
+                    .fixedSize()
+            }
         }
         .font(.system(size: size))
         .padding(.vertical, 9)
         .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 }

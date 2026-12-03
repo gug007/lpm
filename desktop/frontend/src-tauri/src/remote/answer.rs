@@ -132,8 +132,8 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
         }
         PICK => {
             prompt_still_open(&entries, r)?;
-            super::dialog::still_shown(hub, app, &r.terminal, &r.dialog, &r.option)?;
-            crate::pty::remote_write(app, &r.terminal, &r.option).map_err(|_| gone())
+            let keys = super::dialog::still_shown(hub, app, &r.terminal, &r.dialog, &r.option)?;
+            crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())
         }
         REPLY => {
             let text = reply_text(&r.text)?;

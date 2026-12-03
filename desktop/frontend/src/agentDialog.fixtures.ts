@@ -221,3 +221,83 @@ export const CODEX_NOTES = [
   "",
   "  tab or esc to clear notes | enter to submit answer"
 ];
+
+// Captured from Claude Code 2.1.335 in a 100-column tmux pane (2026-12-03): options
+// with previews, the box beside them and the notes hint under it.
+export const CLAUDE_ASK_PREVIEW = [
+  "❯ Call your AskUserQuestion tool exactly once, nothing else. One single-choice question, header",
+  "  \"Sidebar\", question text verbatim: \"Your screenshots did not reach me, so I cannot see how it",
+  "  should look. At the default 260px sidebar there is only room for More or for two full-size count",
+  "  badges. Which version do you mean?\" Give 3 options, each with a short description AND a preview",
+  "  field holding a 3-line ASCII mockup of a sidebar footer row.",
+  "────────────────────────────────────────────────────────────────────────────────────────────────────",
+  " ☐ Sidebar",
+  "",
+  "│ Your screenshots did not reach me, so I cannot see how it should look. At the default 260px",
+  "│ sidebar there is only room for More or for two full-size count badges. Which version do you mean?",
+  "",
+  "❯ 1. More only                    ┌──────────────────────────────────────────┐",
+  "  2. Two full badges              │ +----------------------------+           │",
+  "  3. Compact badges               │ |  Inbox                     |           │",
+  "                                  │ |  [ More ]                  |           │",
+  "                                  │ +----------------------------+           │",
+  "                                  └──────────────────────────────────────────┘",
+  "",
+  "                                  Notes: press n to add notes",
+  "",
+  "────────────────────────────────────────────────────────────────────────────────────────────────────",
+  "  Chat about this",
+  "",
+  "Enter to select · ↑/↓ to navigate · n to add notes · Esc to cancel"
+];
+
+// Captured from Claude Code 2.1.335 in a 100-column tmux pane (2026-12-03): a pick-many
+// question with option 2 ticked.
+export const CLAUDE_ASK_MANY = [
+  "❯ Call your AskUserQuestion tool exactly once, nothing else: one multiSelect question, header",
+  "  \"Colors\", question \"Which colors do you like?\", options Red, Green, Blue each with a one-line",
+  "  description, no previews.",
+  "────────────────────────────────────────────────────────────────────────────────────────────────────",
+  "←  ☒ Colors  ✔ Submit  →",
+  "",
+  "Which colors do you like?",
+  "",
+  "❯ 1. [ ] Red",
+  "         A bold, warm color associated with energy and passion.",
+  "  2. [✔] Green",
+  "         A calm, natural color associated with growth and balance.",
+  "  3. [ ] Blue",
+  "         A cool, steady color associated with trust and calm focus.",
+  "  4. [ ] Type something",
+  "     Submit",
+  "────────────────────────────────────────────────────────────────────────────────────────────────────",
+  "  5. Chat about this",
+  "",
+  "Enter to select · ↑/↓ to navigate · Esc to cancel"
+];
+
+// Captured from Claude Code 2.1.335 in a 100-column tmux pane (2026-12-03): the first of
+// two questions, pick-many, with option 2 ticked and the cursor on Next.
+export const CLAUDE_ASK_MANY_NEXT = [
+  "❯ Call your AskUserQuestion tool exactly once, nothing else, with TWO questions. Q1 multiSelect,",
+  "  header \"Colors\", \"Which colors do you like?\", options Red, Green, Blue with descriptions. Q2",
+  "  single-choice, header \"Size\", \"Which size?\", options Small and Large with descriptions. No",
+  "  previews.",
+  "────────────────────────────────────────────────────────────────────────────────────────────────────",
+  "←  ☒ Colors  ☐ Size  ✔ Submit  →",
+  "",
+  "Which colors do you like?",
+  "",
+  "  1. [ ] Red",
+  "         A bold, warm color.",
+  "  2. [✔] Green",
+  "         A natural, calming color.",
+  "  3. [ ] Blue",
+  "         A cool, versatile color.",
+  "  4. [ ] Type something",
+  "❯    Next",
+  "────────────────────────────────────────────────────────────────────────────────────────────────────",
+  "  5. Chat about this",
+  "",
+  "Enter to select · Tab/Arrow keys to navigate · ctrl+g to edit in Vim · Esc to cancel"
+];

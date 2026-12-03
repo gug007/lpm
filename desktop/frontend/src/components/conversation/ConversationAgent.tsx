@@ -1,13 +1,12 @@
 import { Bot } from "lucide-react";
 import { count } from "../../count";
 import { capitalized } from "../../generate";
-import { useNow } from "../../hooks/useNow";
-import { formatDuration } from "../../jobsFormat";
 import { plainText } from "../../conversation/plainText";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationMark, markTone } from "./ConversationMark";
 import { ConversationStepDetail } from "./ConversationStepDetail";
-import { LINK_BUTTON, MONO, SURFACE, useConversationState } from "./conversationScope";
+import { FAILED_RING, LINK_BUTTON, MONO, SURFACE, useConversationState } from "./conversationScope";
+import { useAgentTime } from "./useAgentTime";
 import { useKept } from "./useKept";
 
 const kindLabel = (kind?: string) => (kind ? `${capitalized(kind)} agent` : "Agent");
@@ -22,23 +21,11 @@ export function ConversationAgent({ item }: { item: ToolItem }) {
   const run = item.agent ?? {};
   const tone = markTone(item.state, live);
   const failed = item.state === "failed";
-  const now = useNow(tone === "running" && item.at !== undefined, 1000);
-  const time =
-    tone === "running"
-      ? item.at !== undefined
-        ? formatDuration(Math.max(0, Math.floor((now - item.at) / 1000)))
-        : "Running"
-      : tone === "stopped"
-        ? "Stopped"
-        : run.took !== undefined && formatDuration(run.took);
+  const time = useAgentTime(item, tone);
   const meta = [kindLabel(run.kind), time, run.steps !== undefined && count(run.steps, "step", "steps")].filter(Boolean);
   const report = run.report ? plainText(run.report) : "";
   return (
-    <div
-      className={`flex min-w-0 flex-col gap-1 rounded-xl px-3 py-2.5 ${SURFACE} ${
-        failed ? "shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-red)_35%,transparent)]" : ""
-      }`}
-    >
+    <div className={`flex min-w-0 flex-col gap-1 rounded-xl px-3 py-2.5 ${SURFACE} ${failed ? FAILED_RING : ""}`}>
       <div className="flex min-w-0 items-center gap-2 text-[13px]">
         <Bot size={14} aria-hidden="true" className="shrink-0 text-[var(--text-secondary)]" />
         <span className="min-w-0 flex-1 truncate font-semibold text-[var(--text-primary)]">{item.subject || item.verb}</span>

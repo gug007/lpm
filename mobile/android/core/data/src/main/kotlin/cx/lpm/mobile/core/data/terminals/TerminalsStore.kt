@@ -161,10 +161,12 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
     /**
      * A screen showing `id` appeared. Every screen subscribes, so a second copy of an
      * open terminal gets its own fresh seed; an old ending is asked about again —
-     * a terminal lpm lost while restarting can be back.
+     * a terminal lpm lost while restarting can be back. A screen that opens on its
+     * chat leaves control where it is.
      */
-    fun openTerminalScreen(id: String, key: Any, hooks: TerminalHooks) {
+    fun openTerminalScreen(id: String, key: Any, hooks: TerminalHooks, chat: Boolean = false) {
         screens.open(id, key, hooks)
+        client?.showChat(id, chat)
         if (id in state.value.endedTerminals) {
             mutable.update { it.copy(endedTerminals = it.endedTerminals - id) }
         }
@@ -196,10 +198,20 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         client?.sendInput(id, data)
     }
 
-    /** Only the owner drives the shared PTY size; a non-owner doesn't even send. */
+    /**
+     * Only the owner drives the shared PTY size; a non-owner doesn't even send. A chat
+     * draws no screen, so it has no size to give.
+     */
     fun resize(id: String, cols: Int, rows: Int) {
-        if (isControlled(id)) client?.resize(id, cols, rows)
+        if (isControlled(id) && client?.showsChat(id) != true) client?.resize(id, cols, rows)
     }
+
+    /** The screen switched between the terminal's chat and its terminal view. */
+    fun showChat(id: String, chat: Boolean) {
+        client?.showChat(id, chat)
+    }
+
+    fun showsChat(id: String): Boolean = client?.showsChat(id) == true
 
     /**
      * Whether this phone renders the terminal live: it owns it, or ownership is

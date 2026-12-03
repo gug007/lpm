@@ -1698,9 +1698,11 @@ final class AppModel {
     }
 
     // Terminal wiring used by TerminalScreen. Every screen subscribes on open, so
-    // a second copy of an open terminal gets its own fresh seed.
-    func openTerminalScreen(_ id: String, key: AnyObject, hooks: TerminalHooks) {
+    // a second copy of an open terminal gets its own fresh seed. A screen that
+    // opens on its chat leaves control where it is.
+    func openTerminalScreen(_ id: String, key: AnyObject, hooks: TerminalHooks, chat: Bool) {
         terminalScreens.open(id, key: key, hooks: hooks)
+        client?.showChat(id, chat)
         // Ask again rather than trust an old ending: a terminal lpm had lost while
         // restarting can be back. The Mac answers with a seed or another `exit`.
         // Deferred: this runs inside a SwiftUI update.
@@ -1728,10 +1730,13 @@ final class AppModel {
     func resize(_ id: String, cols: Int, rows: Int) {
         // Only the owner drives the single shared PTY size; a non-owning phone
         // must not fight the desktop over it (Rust drops it anyway, but don't
-        // even send).
-        guard isControlled(id) else { return }
+        // even send). A chat draws no screen, so it has no size to give.
+        guard isControlled(id), client?.showsChat(id) != true else { return }
         client?.resize(id, cols: cols, rows: rows)
     }
+    /// The screen switched between the terminal's chat and its terminal view.
+    func showChat(_ id: String, _ chat: Bool) { client?.showChat(id, chat) }
+    func showsChat(_ id: String) -> Bool { client?.showsChat(id) == true }
 
     /// Whether this phone renders the terminal live (vs. the "take control"
     /// placeholder): true when it owns the terminal, or while ownership is unknown

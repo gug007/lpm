@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedFiles, conversationRows, dayLabel, gapLabel, livePlan, lookupsLabel, rowHolds, sameRow, workLabel } from "./rows";
+import { changedFiles, conversationRows, dayLabel, gapLabel, livePlan, lookupsLabel, rowHolds, sameRow, workParts } from "./rows";
 import type { ConversationItem, ToolItem } from "./types";
 
 const now = new Date(2026, 11, 2, 12, 0, 0).getTime();
@@ -57,6 +57,32 @@ describe("conversationRows", () => {
     expect(rows[2].kind).toBe("agent");
   });
 
+  it("draws subagents sent off together as one card, and one alone as its own", () => {
+    const agent = (id: string) => tool(id, "other", { agent: { kind: "Explore" } });
+    const rows = conversationRows([prompt("p"), agent("a1"), agent("a2"), agent("a3"), tool("r1", "read"), agent("a4")], true, { now });
+    expect(rows.map((row) => row.id)).toEqual(["p", "agents:a1", "steps:r1", "a4"]);
+    expect(rows[1].kind === "agents" && rows[1].items.map((item) => item.id)).toEqual(["a1", "a2", "a3"]);
+    expect(rowHolds(rows[1], "a2")).toBe(true);
+  });
+
+  it("draws a finished turn's neighbouring edits as one line, and the live turn's each on its own", () => {
+    const edit = (id: string, extra: Partial<ToolItem> = {}) => tool(id, "edit", { path: `${id}.ts`, ...extra });
+    const items = [prompt("p"), edit("e1"), edit("e2"), edit("e3", { state: "failed" }), edit("e4"), tool("x1", "run"), text("t")];
+    const rows = conversationRows(items, false, { now });
+    const work = rows[1].kind === "work" ? rows[1].work : null;
+    const steps = work?.rows[0];
+    expect(steps?.kind === "steps" && steps.steps.map((entry) => entry.id)).toEqual(["edits:e1", "e3", "e4", "x1"]);
+    const live = conversationRows(items.slice(0, -1), true, { now });
+    expect(live[1].kind === "steps" && live[1].steps.map((entry) => entry.id)).toEqual(["e1", "e2", "e3", "e4", "x1"]);
+  });
+
+  it("says under a finished turn's reply what the turn ran on", () => {
+    const turn = { model: "claude-fable-5-2", effort: "high" };
+    const items: ConversationItem[] = [{ id: "p", kind: "prompt", text: "p", turn }, tool("e1", "edit"), tool("x1", "run"), text("t", 5)];
+    expect(conversationRows(items, false, { now }).find((row) => row.id === "t")).toMatchObject({ reply: true, meta: { turn, at: at(5) } });
+    expect(conversationRows(items, true, { now }).find((row) => row.id === "t")).not.toHaveProperty("meta");
+  });
+
   it("breaks a run where the reader's new entries start", () => {
     const items = [prompt("p"), tool("e1", "edit"), tool("e2", "edit"), tool("e3", "edit")];
     expect(conversationRows(items, true, { now, splitAt: "e2" }).map((row) => row.id)).toEqual(["p", "steps:e1", "steps:e2"]);
@@ -75,7 +101,8 @@ describe("conversationRows", () => {
     expect(rows.map((row) => row.id)).toEqual(["p", "work:p", "t"]);
     const work = rows[1].kind === "work" ? rows[1].work : null;
     expect(work && { ...work, rows: work.rows.map((row) => row.id) }).toEqual({
-      worked: 240, steps: 2, edited: 1, ran: 1, failed: [], fixed: 0, rows: ["t0", "steps:e1"],
+      worked: 240, steps: 2, agents: 0, read: 0, searched: 0, edited: 1, ran: 1, other: 0, failed: [], fixed: 0,
+      rows: ["t0", "steps:e1"],
     });
   });
 
@@ -143,6 +170,32 @@ describe("conversationRows", () => {
     expect(rows.at(-1)).toEqual({ kind: "turnEnd", id: "turnEnd:p2", end: { worked: 60, files: undefined } });
   });
 
+  it("starts a turn where teammates' messages wake the agent, which keeps its stats", () => {
+    const woke: ConversationItem = {
+      id: "w",
+      kind: "teammate",
+      at: at(4),
+      messages: [{ from: "ios-port", color: "blue", state: "finished", text: "Tests pass." }],
+      turn: { model: "claude-opus-5-5" },
+    };
+    const items = [
+      prompt("p1", 0),
+      tool("e1", "edit"),
+      tool("x0", "run"),
+      text("t1", 3),
+      woke,
+      tool("x1", "run"),
+      tool("x2", "run"),
+      text("t2", 5),
+    ];
+    expect(kinds(items, true)).toEqual(["p1", "work:p1", "t1", "w", "steps:x1", "t2"]);
+    const rows = conversationRows(items, false, { now });
+    expect(rows.map((row) => row.id)).toContain("work:w");
+    const reply = rows.find((row) => row.id === "t2");
+    expect(reply?.kind === "item" && reply.meta?.turn).toEqual({ model: "claude-opus-5-5" });
+    expect(livePlan([...items, tool("d", "other", { todos: [] })])).toBeNull();
+  });
+
   it("marks a finished turn's last words as its reply, and the live turn's none", () => {
     const items = [prompt("p1"), text("t0"), tool("e1", "edit"), text("t1"), prompt("p2"), text("t2")];
     const replies = (live: boolean) =>
@@ -178,10 +231,14 @@ describe("changedFiles", () => {
   });
 });
 
-describe("workLabel", () => {
-  it("counts steps, files and commands, leaving out what's none", () => {
-    expect(workLabel({ steps: 14, edited: 3, ran: 4 })).toBe("14 steps, edited 3 files, ran 4 commands");
-    expect(workLabel({ steps: 1, edited: 1, ran: 0 })).toBe("1 step, edited 1 file");
+describe("workParts", () => {
+  const work = { steps: 0, agents: 0, read: 0, searched: 0, edited: 0, ran: 0, other: 0, failed: [], fixed: 0 };
+  const words = (counts: Partial<typeof work>) => workParts({ ...work, ...counts }).map((part) => part.text);
+  it("says what the work did a kind at a time, leaving out what's none", () => {
+    expect(words({ agents: 1, read: 3, searched: 1, edited: 5, ran: 2 })).toEqual([
+      "1 agent", "read 3", "searched 1", "edited 5", "ran 2",
+    ]);
+    expect(words({ agents: 2, other: 4 })).toEqual(["2 agents", "4 more"]);
     expect(gapLabel(1)).toBe("An hour later");
     expect(gapLabel(3)).toBe("3 hours later");
   });

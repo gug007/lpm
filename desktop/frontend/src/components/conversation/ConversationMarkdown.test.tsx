@@ -28,8 +28,10 @@ const scope: ConversationScope = {
   showTerminal: vi.fn(),
   quote: vi.fn(),
   edit: vi.fn(),
+  composer: () => null,
   projectName: "app",
   session: { provider: "claude", sessionId: "s" },
+  drafts: new Map(),
 };
 
 beforeEach(() => {

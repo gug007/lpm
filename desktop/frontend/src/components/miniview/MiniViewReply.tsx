@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { answerAgentDialog } from "../../agentDialogScreen";
-import type { AgentDialog } from "../../agentDialog";
+import { toggles, type AgentDialog } from "../../agentDialog";
 import { deliverInput } from "../terminal/deliverInput";
 import { isImeComposing } from "../../imeComposing";
 import { toast } from "../../notifications/toast";
@@ -40,7 +40,7 @@ export function MiniViewReply({
             }}
             className="min-w-0 max-w-full truncate rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
-            {option.key}. {option.label}
+            {option.key}. {toggles(option) && option.checked ? "✓ " : ""}{option.label}
           </button>
         ))}
       </div>

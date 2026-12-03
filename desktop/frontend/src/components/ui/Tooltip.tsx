@@ -193,6 +193,23 @@ export function Tooltip({ content, children, side = "top", align = "center", wid
     return () => observer.disconnect();
   }, [visible, updatePosition]);
 
+  // A scroll that carries the trigger off takes a hovered card down, since the
+  // trigger has left the pointer; one shown for keyboard focus follows it.
+  useEffect(() => {
+    const trigger = triggerRef.current;
+    if (!visible || !trigger) return;
+    const at = trigger.getBoundingClientRect();
+    const onScroll = () => {
+      const now = trigger.getBoundingClientRect();
+      if (now.top === at.top && now.left === at.left) return;
+      const focused = document.activeElement;
+      if (focused && trigger.contains(focused) && focused.matches(":focus-visible")) updatePosition();
+      else hide();
+    };
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => window.removeEventListener("scroll", onScroll, { capture: true });
+  }, [visible, hide, updatePosition]);
+
   return (
     <>
       <span

@@ -21,7 +21,7 @@ enum ConversationNotices {
         var asked: Date?
         for item in items {
             switch item.kind {
-            case .prompt: asked = item.at
+            case .prompt, .teammate: asked = item.at
             case .notice(_, .interrupted?):
                 if let asked, let at = item.at {
                     after[item.id] = max(0, Int(at.timeIntervalSince(asked).rounded()))

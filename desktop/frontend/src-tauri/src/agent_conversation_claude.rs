@@ -8,9 +8,11 @@
 use crate::agent_conversation::{
     capped, flag, str_of, Body, Item, NoticeKind, ToolState, PROMPT_CHARS, TEXT_CHARS,
 };
+use crate::agent_conversation_teammate as teammate;
 use crate::agent_conversation_thought as thought;
 use crate::agent_conversation_todos::TodoList;
 use crate::agent_conversation_tools as tools;
+use crate::agent_conversation_turn::{Context, TurnTally};
 use crate::agent_last_answer::{is_injected, SYNTHETIC_MODEL};
 use crate::agent_usage::timestamp_millis;
 use crate::claude_turn::INTERRUPTED;
@@ -37,6 +39,7 @@ pub(crate) struct ClaudeParser {
     /// When a thought left out as too short began: one straight after it goes on
     /// from there.
     quiet: Option<i64>,
+    turn: TurnTally,
 }
 
 #[derive(Deserialize)]
@@ -57,6 +60,10 @@ impl ClaudeParser {
 
     pub(crate) fn lost(&self) -> bool {
         self.lost
+    }
+
+    pub(crate) fn context(&self) -> Option<Context> {
+        self.turn.context()
     }
 
     pub(crate) fn feed(&mut self, line: &str) {
@@ -114,21 +121,31 @@ impl ClaudeParser {
             }
             return;
         }
-        if flag(record, "isMeta") || flag(record, "isCompactSummary") || !from_person(record) {
+        if flag(record, "isMeta") || flag(record, "isCompactSummary") {
             return;
         }
-        let Some(said) = content.and_then(prompt) else {
-            return;
+        let body = match content.and_then(teammate::delivered) {
+            Some(messages) => Body::Teammate {
+                messages,
+                turn: None,
+            },
+            None if !from_person(record) => return,
+            None => {
+                let Some(said) = content.and_then(prompt) else {
+                    return;
+                };
+                if said.text.starts_with(INTERRUPTED) {
+                    self.stop_running();
+                    self.notice(record, NoticeKind::Interrupted, "Interrupted");
+                    return;
+                }
+                said.into_prompt()
+            }
         };
-        if said.text.starts_with(INTERRUPTED) {
-            self.stop_running();
-            self.notice(record, NoticeKind::Interrupted, "Interrupted");
-            return;
-        }
         self.drop_abandoned(record);
         self.stop_running();
         self.prompts.push(self.read);
-        self.push_prompt(record, said);
+        self.open_turn(record, body);
     }
 
     /// A prompt typed while the agent worked, delivered into its turn. It's an
@@ -145,7 +162,7 @@ impl ClaudeParser {
             return;
         }
         if let Some(said) = attachment.get("prompt").and_then(prompt) {
-            self.push_prompt(record, said);
+            self.open_turn(record, said.into_prompt());
         }
     }
 
@@ -168,6 +185,8 @@ impl ClaudeParser {
             }
             return;
         }
+        self.turn.claude_reply(record, message);
+        self.turn.write(&mut self.items);
         let uuid = str_of(record, "uuid");
         let id = |n: usize| {
             if n == 0 {
@@ -238,7 +257,7 @@ impl ClaudeParser {
     fn stop_running(&mut self) {
         for item in self.items.iter_mut().rev() {
             match &mut item.body {
-                Body::Prompt { .. } => return,
+                Body::Prompt { .. } | Body::Teammate { .. } => return,
                 Body::Tool(call) if call.state == ToolState::Running => {
                     tools::stopped(call);
                 }
@@ -259,18 +278,17 @@ impl ClaudeParser {
             return;
         }
         self.items.truncate(mark.items);
+        self.turn.cut(mark.items);
         self.calls.retain(|_, at| *at < mark.items);
         self.prompts.retain(|prompt| *prompt <= mark.record);
         self.records.retain(|_, at| at.record <= mark.record);
     }
 
-    fn push_prompt(&mut self, record: &Value, said: Said) {
+    /// What a turn opens with: what comes after it is its turn's.
+    fn open_turn(&mut self, record: &Value, body: Body) {
         let id = str_of(record, "uuid").to_string();
-        let body = Body::Prompt {
-            text: capped(&said.text, PROMPT_CHARS),
-            images: said.images,
-        };
         self.push(record, id, body);
+        self.turn.started(self.items.len() - 1);
     }
 
     fn notice(&mut self, record: &Value, notice: NoticeKind, text: &str) {
@@ -299,6 +317,16 @@ fn matters(line: &str) -> bool {
 struct Said {
     text: String,
     images: usize,
+}
+
+impl Said {
+    fn into_prompt(self) -> Body {
+        Body::Prompt {
+            text: capped(&self.text, PROMPT_CHARS),
+            images: self.images,
+            turn: None,
+        }
+    }
 }
 
 /// Agents and background tasks speak in user records too. An older CLI says
@@ -372,7 +400,7 @@ fn typed(text: &str) -> Option<String> {
     // Past what `is_injected` already knows.
     const ALSO_WRITTEN_BY_THE_CLI: [&str; 6] = [
         "<task-notification",
-        "<teammate-message",
+        teammate::OPEN,
         "<agent-message",
         "<bash-stdout",
         "<bash-stderr",

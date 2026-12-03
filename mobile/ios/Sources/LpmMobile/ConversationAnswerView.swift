@@ -22,6 +22,9 @@ struct ConversationAnswer: View, Equatable {
     var media: (made: [ConversationMedia], named: [ConversationMedia]) = ([], [])
     /// Nil where it isn't read aloud.
     var reading: ConversationReading?
+    /// A turn's reply: what the turn ran on and took, beside its actions.
+    var meta: ConversationReplyMeta?
+    var provider = "claude"
     let onOpenPath: (String) -> Void
     let onCompose: (String) -> Void
     let onFork: (() -> Void)?
@@ -30,6 +33,7 @@ struct ConversationAnswer: View, Equatable {
 
     static func == (a: Self, b: Self) -> Bool {
         a.text == b.text && a.links == b.links && a.reply == b.reply && a.reading == b.reading
+            && a.meta == b.meta && a.provider == b.provider
             && a.project == b.project && a.media.made == b.media.made && a.media.named == b.media.named
             && (a.onFork == nil) == (b.onFork == nil) && (a.onForkCopy == nil) == (b.onForkCopy == nil)
             && (a.onRunCommand == nil) == (b.onRunCommand == nil)
@@ -37,6 +41,7 @@ struct ConversationAnswer: View, Equatable {
 
     var body: some View {
         let read = isRead
+        let said = meta?.parts(provider: provider, options: model.agentLaunch.options).joined(separator: " · ")
         VStack(alignment: .leading, spacing: 6) {
             SelectableMarkdownText(text, link: links.url, run: onRunCommand, mark: read ? model.speech.mark : nil)
                 .environment(\.openURL, OpenURLAction { url in
@@ -53,11 +58,29 @@ struct ConversationAnswer: View, Equatable {
                     .padding(.top, 8)
             }
             if reply {
-                ConversationAnswerActions(text: text, reading: read, onRead: reading.map { reading in
-                    { model.speech.toggle(id: reading.id, title: reading.title, subtitle: reading.subtitle, markdown: text) }
-                }, onCompose: onCompose, onFork: onFork, onForkCopy: onForkCopy)
+                if let said {
+                    // Beside the actions where the row has room for both, else under them.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 4) {
+                            actions(read)
+                            ConversationReplyMetaLine(text: said).fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            actions(read)
+                            ConversationReplyMetaLine(text: said)
+                        }
+                    }
+                } else {
+                    actions(read)
+                }
             }
         }
+    }
+
+    private func actions(_ read: Bool) -> some View {
+        ConversationAnswerActions(text: text, reading: read, onRead: reading.map { reading in
+            { model.speech.toggle(id: reading.id, title: reading.title, subtitle: reading.subtitle, markdown: text) }
+        }, onCompose: onCompose, onFork: onFork, onForkCopy: onForkCopy)
     }
 
     private var isRead: Bool { reading.map { model.speech.isReading($0.id) } ?? false }

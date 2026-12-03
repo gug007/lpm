@@ -42,6 +42,8 @@ data class ConversationUiState(
     val plan: List<ConversationTodo>? = null,
     /** How long each stopped turn ran, in seconds, by its notice. */
     val stopped: Map<String, Int> = emptyMap(),
+    /** The newest compacted notice, which ends in how much of the context window is left now. */
+    val compacted: String? = null,
     /** The edit whose diff shows under its line: the newest in the turn the agent is on. */
     val preview: String? = null,
     /** The tab's agent, when it's up to something. */
@@ -75,7 +77,7 @@ data class ConversationUiState(
                 sending.any { !it.queued } ||
                     (
                         loaded && sending.isEmpty() && (working || ahead) &&
-                            (items.lastOrNull()?.isPrompt ?: true)
+                            (items.lastOrNull()?.opensTurn ?: true)
                         )
                 )
 

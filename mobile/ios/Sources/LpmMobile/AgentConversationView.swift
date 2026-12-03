@@ -65,7 +65,10 @@ struct AgentConversationView: View {
                                              onSend: onSend,
                                              onShowTerminal: onShowTerminal,
                                              onRewind: onRewind != nil && !shown.live
-                                                 ? { rewinding = ConversationRewind.plan(list.items, id: $0.id) } : nil)
+                                                 ? { rewinding = ConversationRewind.plan(list.items, id: $0.id) } : nil,
+                                             provider: model.conversationProvider(source),
+                                             meter: shown.compaction == nil ? nil : model.conversationMeter(source),
+                                             compaction: shown.compaction)
         let last = shown.live ? nil : list.items.last?.id
         let preview = shown.working ? ConversationEditPreview.previewed(list.items) : nil
         // The question on screen for a waiting agent: the list ends on it.
@@ -80,7 +83,7 @@ struct AgentConversationView: View {
         let awaiting = agent?.pause == nil
             && (list.sending.contains { !$0.queued }
                 || (list.loaded && list.sending.isEmpty && (agent?.state == .working || ahead)
-                    && (list.items.last?.isPrompt ?? true)))
+                    && (list.items.last?.opensTurn ?? true)))
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
                             returnToEnd: !list.sending.isEmpty, entries: shown.entries, note: note,
                             start: newRow, onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
@@ -129,7 +132,11 @@ struct AgentConversationView: View {
             guard !Task.isCancelled else { return }
             settled = live
         }
-        .onAppear { model.conversations.seen.begin(source.terminal) }
+        .onAppear {
+            model.conversations.seen.begin(source.terminal)
+            // Codex's models and every agent's levels go by the names the Mac gives them.
+            if model.canLaunchAgents, model.agentLaunch.options == nil { model.agentLaunch.loadOptions() }
+        }
         .onDisappear { model.conversations.seen.end(source.terminal) }
         // Once it's been on screen a moment: passing by on the way to where the screen
         // opens isn't reading it.

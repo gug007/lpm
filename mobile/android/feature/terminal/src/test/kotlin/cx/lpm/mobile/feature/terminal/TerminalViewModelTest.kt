@@ -220,6 +220,38 @@ class TerminalViewModelTest {
     }
 
     @Test
+    fun `a chat sends without taking control, and the terminal view takes it`() = runTest {
+        val t = session()
+        val socket = t.connectReady(features = listOf(CONVERSATION))
+        socket.receive("""{"t":"projects","projects":[{"name":"storefront"}]}""")
+        socket.receive(
+            """{"t":"terminals","project":"storefront","terminals":[{"id":"t1","label":"A","project":"storefront","cli":"claude"}]}"""
+        )
+        testScheduler.runCurrent()
+        val vm = viewModel(t)
+        vm.setViewMode(TerminalViewMode.Conversation)
+        testScheduler.runCurrent()
+        vm.openScreen(Any(), TerminalHooks({ _, _, _, _ -> }, {}, {}, { _, done -> done("") }))
+        testScheduler.runCurrent()
+        assertEquals("true", socket.sentOf("sub").single()["chat"]?.toString())
+        vm.resize(90, 30)
+        socket.receive(
+            """{"t":"control","id":"t1","owner":{"kind":"window","id":"w1","label":"Window"}}"""
+        )
+        testScheduler.runCurrent()
+        assertTrue(socket.sentOf("resize").isEmpty())
+        assertFalse(vm.uiState.value.controlled)
+        assertTrue(vm.uiState.value.showsComposer)
+
+        vm.setViewMode(TerminalViewMode.Terminal)
+        testScheduler.runCurrent()
+        assertEquals(1, socket.sentOf("claim").size)
+        vm.setViewMode(TerminalViewMode.Conversation)
+        testScheduler.runCurrent()
+        assertEquals(1, socket.sentOf("release").size)
+    }
+
+    @Test
     fun `an exited terminal says how it ended and takes no more input`() = runTest {
         val (t, socket) = ready()
         val vm = viewModel(t)

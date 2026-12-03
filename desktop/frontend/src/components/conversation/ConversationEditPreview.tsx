@@ -1,3 +1,4 @@
+import { changeAt } from "../../conversation/preview";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationPart } from "./ConversationPart";
 import { LINK_BUTTON, useConversationScope } from "./conversationScope";
@@ -12,7 +13,7 @@ export function ConversationEditPreview({ item }: { item: ToolItem }) {
   const { openDiff } = useConversationScope();
   const { parts } = useStepParts(item);
   const [whole, setWhole] = useKept(`preview:${item.id}`);
-  const part = parts?.find((p) => p.style === "diff") ?? parts?.find((p) => p.label === "Contents");
+  const part = parts ? parts[changeAt(parts)] : undefined;
   if (!part) return null;
   const lines = part.text.replace(/\n+$/, "").split("\n");
   const folds = !whole && lines.length > PREVIEW_LINES;

@@ -28,7 +28,7 @@ struct ConversationWorkingMark: View {
 
     var body: some View {
         if let mark = AgentMark(provider) {
-            let still = mark.frame(width: 15, height: 15).accessibilityHidden(true)
+            let still = mark.frame(width: 13, height: 13).accessibilityHidden(true)
             if breathing, !reduceMotion {
                 still.phaseAnimator([false, true]) { view, full in
                     view.scaleEffect(full ? 1 : 0.84).opacity(full ? 1 : 0.5)

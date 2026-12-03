@@ -1,0 +1,125 @@
+package cx.lpm.mobile.feature.terminal.conversation
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.CapsuleButton
+import cx.lpm.mobile.core.designsystem.component.ContextMenu
+import cx.lpm.mobile.core.designsystem.component.LinkButton
+import cx.lpm.mobile.core.designsystem.component.TouchTarget
+import cx.lpm.mobile.core.designsystem.component.clickableTarget
+import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationLimitMove
+import cx.lpm.mobile.feature.terminal.R
+
+/**
+ * A failed request's next steps when it stopped at a usage limit and the tab can move,
+ * as the desktop's error card offers them (iOS `ConversationLimitActions`): Continue on
+ * the account with the most room ([onTryAgain] when none has any), the Mac's other
+ * accounts, and Show Terminal.
+ */
+@Composable
+internal fun ConversationLimitActions(
+    move: ConversationLimitMove,
+    actions: ConversationActions,
+    onTryAgain: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = LocalHapticFeedback.current
+    val secondary = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
+    FlowRow(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        val offer = move.offer
+        if (offer != null) {
+            CapsuleButton(
+                text = stringResource(R.string.conversation_continue_on, offer.label),
+                onClick = {
+                    if (actions.onMoveAccount(offer)) {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    }
+                }
+            )
+        } else {
+            CapsuleButton(
+                text = stringResource(R.string.conversation_try_again),
+                onClick = onTryAgain
+            )
+        }
+        actions.accountChoices?.let { choices ->
+            OtherAccount { choices(move.term) }
+        }
+        LinkButton(
+            text = stringResource(R.string.conversation_show_terminal),
+            onClick = actions.onShowTerminal,
+            color = LpmTheme.colors.secondaryLabel,
+            textStyle = secondary
+        )
+    }
+}
+
+@Composable
+private fun OtherAccount(choices: @Composable ColumnScope.() -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val target = remember { TouchTarget() }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val color = LpmTheme.colors.secondaryLabel
+    Box {
+        Row(
+            Modifier
+                .clickableTarget(
+                    target,
+                    interaction,
+                    enabled = true,
+                    role = Role.Button,
+                    onClick = { open = true }
+                )
+                .alpha(if (pressed) 0.3f else 1f),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.conversation_other_account),
+                style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
+                color = color
+            )
+            Box(Modifier.size(width = 9.dp, height = 6.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(DesignR.drawable.ic_keyboard_arrow_down),
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.requiredSize(17.dp)
+                )
+            }
+        }
+        ContextMenu(expanded = open, onDismissRequest = { open = false }, content = choices)
+    }
+}

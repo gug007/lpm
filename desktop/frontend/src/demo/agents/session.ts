@@ -1,5 +1,6 @@
 import type { AgentKind, AgentStep, ReplyIntent, SeedSession } from "../seed/types";
 import { forgetSession, recordPrompt, recordStep } from "./transcript";
+import { answerAsk, putAsk, type AgentAsk, type Asking } from "./ask";
 import { CLEAR, clip } from "../ansi";
 import type { AgentHost, AgentLaunch, AgentSession } from "./api";
 import { launchModel } from "./brand";
@@ -24,6 +25,7 @@ import {
 import { imagePaste, pasteLabel, slashCommand } from "./prompts";
 import { createRewind } from "./rewind";
 import { palette } from "./theme";
+import { demoTurn } from "./turnTokens";
 
 // What a launch command says beyond AgentLaunch, as parseLaunch reads it:
 // the model it pins, shown in the banner and status line, and the session ids.
@@ -60,6 +62,9 @@ interface Turn {
   closingFrom: number;
   lines: TurnLines;
   frame: number;
+  // A question the turn puts once its steps are out, and then the one on screen.
+  ask?: AgentAsk;
+  asking?: Asking;
 }
 
 // Rough enough to read like the live counter Claude Code shows mid-turn: all it
@@ -126,10 +131,12 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     const lines: string[] = [];
     if (turn) {
       const working = { seed: turn.id, elapsedMs: Date.now() - turn.startedAt, frame: turn.frame, tokens: tokensFor(turn) };
-      lines.push(...turn.lines.live(), ...look.working(working, c).map((line) => clip(line, c.cols - 1)));
+      lines.push(...turn.lines.live());
+      if (!turn.asking) lines.push(...look.working(working, c).map((line) => clip(line, c.cols - 1)));
     }
     for (const text of queue) lines.push(...look.queued(text, c));
-    lines.push("", ...(rewind.lines(c) ?? look.composer({ text: editor.text, cursor: editor.cursor, fresh, exiting, work }, c)));
+    const asked = turn?.asking && look.ask?.dialog(turn.asking, c);
+    lines.push("", ...(asked || rewind.lines(c) || look.composer({ text: editor.text, cursor: editor.cursor, fresh, exiting, work }, c)));
     return lines;
   }
 
@@ -150,6 +157,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     let steps: AgentStep[];
     let keepBusy = false;
     let intent: ReplyIntent | undefined;
+    let ask: AgentAsk | undefined;
     if (launch.task && said === launch.task.prompt.trim().toLowerCase()) {
       steps = launch.task.steps;
       keepBusy = !!launch.task.keepBusy;
@@ -159,12 +167,14 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
       const reply = buildReply(text, launch.kind, knows, pendingIntent);
       steps = reply.steps;
       intent = reply.intent;
+      if (reply.ask && look.ask) ask = reply.ask;
+      else if (reply.ask) steps = [...steps, { kind: "text", text: reply.ask.said }];
     }
     pendingSteps = undefined;
     pendingIntent = undefined;
     fresh = false;
     const startedAt = Date.now();
-    recordPrompt(sessionId, text, startedAt);
+    recordPrompt(sessionId, text, startedAt, demoTurn(launch.kind, model, effort));
     turn = {
       id: ++turns,
       steps: [...steps],
@@ -175,15 +185,42 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
       closingFrom: keepBusy ? Infinity : closingStart(steps),
       lines: look.turn(ctx),
       frame: 0,
+      ask,
     };
     commit.push(...look.query(shown, ctx()));
-    host.status({ value: "Running", turnStart: startedAt });
-    const animated = turn;
+    animate(turn);
+  }
+
+  function animate(t: Turn) {
+    host.status({ value: "Running", turnStart: t.startedAt });
     frameTimer = setInterval(() => {
-      animated.frame++;
+      t.frame++;
       paint();
     }, FRAME_MS);
     advance();
+  }
+
+  // The turn holds still on its question, waiting on you, until it's answered.
+  function holdOnAsk(t: Turn, ask: AgentAsk) {
+    clearInterval(frameTimer);
+    t.ask = undefined;
+    t.asking = putAsk(sessionId, ask);
+    host.status({ value: "Waiting", turnStart: t.startedAt });
+    paint();
+  }
+
+  // An answer carries the turn on with its steps; none ends it.
+  function answer(t: Turn, asking: Asking, key: Key) {
+    const answered = answerAsk(sessionId, asking, key);
+    if (!answered) return;
+    const { picked, label } = answered;
+    t.asking = undefined;
+    commit.push(...look.ask!.answered(asking.ask.question, label, ctx()));
+    t.intent = picked?.intent;
+    if (!picked) return finish();
+    t.steps.push(...picked.steps);
+    t.closingFrom = closingStart(t.steps);
+    animate(t);
   }
 
   function revealNext(t: Turn) {
@@ -208,6 +245,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
       }, stepDelay(t.steps[t.revealed]));
       return;
     }
+    if (t.ask) return holdOnAsk(t, t.ask);
     if (!t.keepBusy || queue.length) {
       stepTimer = setTimeout(() => finish(), FINISH_MS);
       return;
@@ -275,7 +313,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     fresh = false;
     commit.push(...look.query(seed.task.prompt, ctx()));
     const askedAt = now - seed.ageMs;
-    recordPrompt(sessionId, seed.task.prompt, askedAt);
+    recordPrompt(sessionId, seed.task.prompt, askedAt, demoTurn(launch.kind, model, effort));
     seed.task.steps.forEach((step, i) => {
       if (step.kind === "tool") work++;
       recordStep(sessionId, step, askedAt + Math.round((ms * (i + 1)) / seed.task.steps.length));
@@ -354,6 +392,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
   }
 
   function handle(key: Key) {
+    if (turn?.asking) return answer(turn, turn.asking, key);
     if (rewind.key(key)) return;
     switch (key.name) {
       case "text":

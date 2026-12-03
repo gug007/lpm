@@ -74,6 +74,25 @@ class ConversationStoreTest {
     }
 
     @Test
+    fun `keeps the last context reading a frame gave`() = runTest {
+        val f = ready()
+        f.store.watch(TERM, "api")
+        val usage = { left: Int -> ""","usage":{"used":61234,"window":200000,"left":$left}""" }
+        fun frame(reset: Boolean, items: String, extra: String = "") =
+            """{"t":"conversation","id":"$TERM","project":"api","ok":true,""" +
+                """"reset":$reset,"items":[$items]$extra}"""
+        f.receive(frame(true, prompt("a"), usage(70)))
+        assertEquals(70, f.list.usage?.left)
+        f.receive(frame(false, ""))
+        assertEquals(70, f.list.usage?.left)
+        f.receive(frame(false, "", usage(55)))
+        assertEquals(55, f.list.usage?.left)
+        f.receive(frame(true, prompt("a")))
+        assertEquals(55, f.list.usage?.left)
+        assertEquals(listOf("a"), f.ids)
+    }
+
+    @Test
     fun `a new list keeps what was scrolled back to and drops another conversation`() = runTest {
         val f = ready()
         f.store.watch(TERM, "api")

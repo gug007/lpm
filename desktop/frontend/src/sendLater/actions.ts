@@ -1,13 +1,14 @@
 import { toast } from "../notifications/toast";
 import { useAppStore } from "../store/app";
 import { deliverPromptDraft } from "../store/composerDrafts";
-import { deleteMessage } from "../store/messageHistory";
+import { deleteMessage, saveDraft } from "../store/messageHistory";
 import {
   rememberEditedTime,
   removePrompt,
   schedulePrompt,
   sendPromptNow,
   useSendLater,
+  type NewScheduledPrompt,
   type ScheduledPrompt,
 } from "../store/sendLater";
 import { useTerminalTargets } from "../store/terminalTargets";
@@ -34,6 +35,12 @@ interface HomedPrompt extends PromptHome {
   text: string;
   images: Record<string, string>;
 }
+
+// A prompt in a terminal's input, as it goes on the schedule.
+export type InputPrompt = Pick<
+  NewScheduledPrompt,
+  "projectName" | "historyKey" | "terminalLabel" | "agent" | "text" | "images"
+>;
 
 // A prompt just filed with the drafts. `id` is empty when the draft can't be
 // named (the demo keeps none).
@@ -116,6 +123,41 @@ export function announceSavedDraft(draft: SavedDraft): void {
     cancel: { label: "Open Drafts", onClick: () => openDrafts(draft) },
     action: { label: "Undo", onClick: () => undoSavedDraft(draft) },
   });
+}
+
+export const DRAFT_FAILED = "Couldn't save draft";
+
+// File a prompt with the drafts. The call handed back says so, with Undo.
+export async function fileDraft(prompt: Omit<InputPrompt, "agent">): Promise<() => void> {
+  const { projectName, historyKey, terminalLabel, text, images } = prompt;
+  const id = await saveDraft({ text, projectName, terminalId: historyKey, terminalLabel, images });
+  return () => announceSavedDraft({ id, projectName, historyKey, text, images });
+}
+
+// Put a prompt on the schedule, with Undo on the toast that says so (none when
+// `done` is null). `placed` runs once it's there. False, having said why, when
+// it couldn't go on.
+export async function scheduleWithUndo(
+  prompt: NewScheduledPrompt,
+  done: string | null,
+  failed: string,
+  placed?: () => void,
+): Promise<boolean> {
+  try {
+    const item = await schedulePrompt(prompt);
+    placed?.();
+    if (done) toast.success(done, { action: { label: "Undo", onClick: () => void unschedule(item) } });
+    return true;
+  } catch (err) {
+    toast.error(`${failed}: ${String(err)}`);
+    return false;
+  }
+}
+
+// Queue a prompt to go out once the agent (or a shell's command) finishes: due
+// at once, held by the sender while the terminal is busy.
+export function queueWhenDone(prompt: InputPrompt, done: string | null, placed?: () => void): Promise<boolean> {
+  return scheduleWithUndo({ ...prompt, dueAt: Date.now(), kind: "done", repeatMs: 0 }, done, "Couldn't queue it", placed);
 }
 
 // With nowhere to put it back, the prompt goes to the drafts instead.

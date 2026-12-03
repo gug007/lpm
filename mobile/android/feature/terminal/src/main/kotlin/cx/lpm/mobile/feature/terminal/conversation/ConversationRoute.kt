@@ -72,6 +72,13 @@ internal fun ConversationRoute(
         delay(ConversationPace.WAIT_MS)
         viewModel.settle(live)
     }
+    val meterModel = rememberConversationMeter(target)
+    val meterState by meterModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(meterModel) { meterModel.loadOptions() }
+    val (provider, agentOptions) = meterState.provider to meterState.options
+    val limitModel = conversationLimitViewModel(target)
+    val limitState by limitModel.state.collectAsStateWithLifecycle()
+    val limitMove by rememberUpdatedState(limitState.move)
     val waiting = state.agent?.takeIf { it.state == AgentState.NeedsYou }
     if (waiting != null) {
         LaunchedEffect(waiting.id, waiting.since) { viewModel.followDialog(waiting.id) }
@@ -112,7 +119,11 @@ internal fun ConversationRoute(
         onFork,
         onForkCopy,
         onRunCommand,
-        reading
+        reading,
+        provider,
+        agentOptions,
+        limitModel,
+        slots
     ) {
         ConversationActions(
             onLoadEarlier = viewModel::loadEarlier,
@@ -141,7 +152,16 @@ internal fun ConversationRoute(
             onLoadImage = viewModel::loadImage,
             picture = { path -> pictures.value[path] },
             onLoadPicture = viewModel.media::load,
-            reading = reading
+            reading = reading,
+            provider = provider,
+            agentOptions = agentOptions,
+            onContextCard = meterModel::loadLimits,
+            limitMove = { limitMove },
+            onMoveAccount = limitModel::move,
+            onLimitCard = limitModel::readAccounts,
+            accountChoices = slots.tabAccountChoices?.let { choices ->
+                { term -> choices(this, target.session, term) }
+            }
         )
     }
     Column(modifier) {
@@ -151,6 +171,7 @@ internal fun ConversationRoute(
                 state = state,
                 background = background,
                 actions = actions,
+                meter = meterState,
                 onReadUpTo = viewModel::markSeen
             )
             rewind.Shown(Modifier.align(Alignment.BottomCenter))

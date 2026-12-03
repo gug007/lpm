@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { rowNameClass, type ProjectStatus } from "../agentStatus";
 import type { SidebarAgentRow } from "../sidebarAgents";
-import type { NavItemId } from "../sidebarNav";
+import type { MenuSignal, NavItemId } from "../sidebarNav";
 import { MoreVerticalIcon } from "./icons";
 import { DONE_STYLE } from "./sidebarRowClass";
 import { SidebarAgentChevron } from "./SidebarAgentChevron";
@@ -34,9 +34,9 @@ export interface SidebarNavEntry {
   trailing?: ReactNode;
   // The row's own popup is open over it, so its tooltip stays away.
   popupOpen?: boolean;
-  // What the More menu shows for this row while it is folded inside it: a badge
-  // on the button, and words for its tooltip.
-  menuBadge?: ReactNode;
+  // What the More menu shows for this row while it is folded inside it: a
+  // signal for the dot on the button, and words for its tooltip.
+  menuSignal?: MenuSignal;
   menuHints?: string[];
   description?: string;
   // Shown instead of the description while the row sits in the sidebar: a card

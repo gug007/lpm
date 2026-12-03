@@ -190,6 +190,10 @@ const LESSON_CAPTION: Record<
     heading: "Note what each copy is for, with its links",
     blurb: "A short video: write an About when you duplicate a project, open its links from the sidebar, and read it all on hover.",
   },
+  "chat-mode": {
+    heading: "Read Claude Code's work as a chat",
+    blurb: "A short video: start a prompt in the terminal, switch the tab to Chat, answer Claude's question with a click, and see the same chat on your phone.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

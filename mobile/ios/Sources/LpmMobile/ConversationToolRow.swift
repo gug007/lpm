@@ -4,7 +4,6 @@ import SwiftUI
 /// given and what came back. Equatable, so a call that changed leaves the card's
 /// other lines as they are.
 struct ConversationToolRow: View, Equatable {
-    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     let source: AnswerSource
     let item: ConversationItem
@@ -60,10 +59,8 @@ struct ConversationToolRow: View, Equatable {
                     .layoutPriority(1)
             }
         } detail: {
-            ConversationToolDetail(detail: model.conversations.detail(source, item),
-                                   path: tool.path, onOpenPath: onOpenPath)
-                // Once more when the call ends: it has more to show then.
-                .task(id: tool.state) { await model.conversations.loadDetail(source, item) }
+            ConversationToolDetail(source: source, item: item, tool: tool,
+                                   file: ConversationDiffFile(source.project, tool), onOpenPath: onOpenPath)
         } folded: {
             if previews {
                 ConversationEditPreview(source: source, item: item, path: tool.path, onReview: onReview)
@@ -135,75 +132,30 @@ struct ConversationLookups: View, Equatable {
     }
 }
 
-/// A line of a steps card that opens to more below it, tinted red when it failed,
-/// or a call inside an opened line.
-private struct ConversationStepLine<Line: View, Detail: View, Folded: View>: View {
-    let state: ConversationTool.State
-    let running: Bool
-    let spoken: String
-    var nested = false
-    /// Opens itself when this turns true: a step that failed shows why.
-    var opens = false
-    @ViewBuilder let line: (_ expanded: Bool) -> Line
-    @ViewBuilder let detail: () -> Detail
-    /// What shows under the line while it's shut.
-    @ViewBuilder var folded: () -> Folded
-    @State private var expanded = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button { expanded.toggle() } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    ConversationMark(state: state, running: running)
-                    line(expanded)
-                    Spacer(minLength: 4)
-                    ConversationChevron(expanded: expanded)
-                }
-                .frame(minHeight: 24)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(ConversationMark.tone(state: state, running: running).word), \(spoken)")
-            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-            if expanded { detail() } else { folded() }
-        }
-        .padding(.horizontal, nested ? 0 : 10)
-        .padding(.vertical, nested ? 2 : 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(nested || state != .failed ? Color.clear : Color.red.opacity(0.06))
-        .onChange(of: opens, initial: true) { _, now in
-            if now { expanded = true }
-        }
-    }
-}
-
-extension ConversationStepLine where Folded == EmptyView {
-    init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false, opens: Bool = false,
-         @ViewBuilder line: @escaping (_ expanded: Bool) -> Line, @ViewBuilder detail: @escaping () -> Detail) {
-        self.init(state: state, running: running, spoken: spoken, nested: nested, opens: opens, line: line,
-                  detail: detail, folded: { EmptyView() })
-    }
-}
-
-struct ConversationChevron: View {
-    let expanded: Bool
-
-    var body: some View {
-        Image(systemName: "chevron.right")
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.tertiary)
-            .rotationEffect(.degrees(expanded ? 90 : 0))
-            .accessibilityHidden(true)
-    }
-}
-
-/// What an opened call shows: what it was given, what came back, and its file.
+/// What an opened call shows: what it was given, what came back, and its file. An
+/// edit's change goes under a header that names its file, which then needs no part
+/// or button of its own. It loads when it opens, and once more when the call ends: it
+/// has more to show then.
 struct ConversationToolDetail: View {
-    let detail: ConversationDetail?
-    let path: String
+    @Environment(AppModel.self) private var model
+    let source: AnswerSource
+    let item: ConversationItem
+    let tool: ConversationTool
+    /// An edit's file, to head its change with; nil for any other call.
+    var file: ConversationDiffFile?
     let onOpenPath: (String) -> Void
 
+    private var path: String { tool.path }
+
+    /// The part an edit's file heads.
+    private func change(_ detail: ConversationDetail?) -> Int? {
+        guard file != nil, case .parts(let parts) = detail else { return nil }
+        return parts.changeIndex
+    }
+
     var body: some View {
+        let detail = model.conversations.detail(source, item)
+        let change = change(detail)
         VStack(alignment: .leading, spacing: 8) {
             switch detail {
             case .loading, nil:
@@ -211,14 +163,19 @@ struct ConversationToolDetail: View {
             case .failed(let error):
                 Text(error).font(.footnote).foregroundStyle(.red)
             case .parts(let parts):
-                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                    ConversationPartView(part: part, ext: (path as NSString).pathExtension)
+                ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+                    if index == change {
+                        ConversationPartView(part: part.unlabeled, ext: (path as NSString).pathExtension, file: file,
+                                             onOpenPath: onOpenPath)
+                    } else if change == nil || part.label != "File" {
+                        ConversationPartView(part: part, ext: (path as NSString).pathExtension)
+                    }
                 }
                 if parts.isEmpty, path.isEmpty {
                     Text("Nothing more to show.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            if !path.isEmpty {
+            if !path.isEmpty, change == nil {
                 Button { onOpenPath(path) } label: {
                     Label("Open File", systemImage: "doc.text")
                 }
@@ -230,5 +187,6 @@ struct ConversationToolDetail: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: tool.state) { await model.conversations.loadDetail(source, item) }
     }
 }

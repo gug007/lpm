@@ -1073,6 +1073,7 @@ function PaneViewImpl(props: PaneViewProps) {
                       canForkCopy={composerForkable && canForkIntoCopy}
                       onFork={onForkTerminal}
                       onForkCopy={onForkTerminalIntoCopy}
+                      onSwitchAccount={isClaudeTab(t) ? switchAccount : undefined}
                     />
                   )}
                   {t.historyKey && <ClaudeSwitchOverlay tabKey={t.historyKey} />}
@@ -1101,6 +1102,7 @@ function PaneViewImpl(props: PaneViewProps) {
           projectName={projectName}
           terminalId={composerTab.id}
           onContinue={switchAccount ? (account, label) => switchAccount(composerTab.id, account, label) : undefined}
+          inConversation={showsConversation}
           onContinueIn={
             onContinueInAgent && handoffSourceOf(composerTab)
               ? (agent) => onContinueInAgent(composerTab.id, agent)

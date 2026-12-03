@@ -491,6 +491,7 @@ fn a_prompt_claude_writes_itself_is_a_wake_up() {
     for text in [
         r"<task-notification>\n<task-id>b1</task-id>",
         r#"<agent-message from=\"alpha\">done"#,
+        r#"Another Claude session sent a message:\n<teammate-message teammate_id=\"ios\">"#,
     ] {
         let msg = run_codex_hook(&claude_installed("UserPromptSubmit"), &prompt(text)).unwrap();
         assert!(msg.contains(" --prompt --wake"), "{text}: {msg}");

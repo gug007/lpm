@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parseAgentDialog, sameDialog } from "./agentDialog";
+import { answerKeys, parseAgentDialog, sameDialog, SUBMIT_KEY } from "./agentDialog";
 import {
   CLAUDE_ASK,
   CLAUDE_ASK_LONG,
+  CLAUDE_ASK_MANY,
+  CLAUDE_ASK_MANY_NEXT,
   CLAUDE_ASK_PARAGRAPHS,
+  CLAUDE_ASK_PREVIEW,
   CLAUDE_BASH,
   CLAUDE_WRITE,
   CODEX_COMMAND,
@@ -172,6 +175,42 @@ describe("parseAgentDialog", () => {
     expect(dialog.options).toHaveLength(3);
   });
 
+  it("reads options with a preview beside them, the box and notes hint left out", () => {
+    const dialog = parseAgentDialog(CLAUDE_ASK_PREVIEW, COLS)!;
+    expect(dialog.question).toBe(
+      "Your screenshots did not reach me, so I cannot see how it should look. At the default 260px sidebar there is only room for More or for two full-size count badges. Which version do you mean?",
+    );
+    expect(dialog.details).toEqual([]);
+    expect(dialog.previews).toBe(true);
+    expect(dialog.options).toEqual([
+      { key: "1", label: "More only", description: "", selected: true, typed: false },
+      { key: "2", label: "Two full badges", description: "", selected: false, typed: false },
+      { key: "3", label: "Compact badges", description: "", selected: false, typed: false },
+    ]);
+  });
+
+  it("reads a pick-many question's ticked boxes and its Submit row", () => {
+    const dialog = parseAgentDialog(CLAUDE_ASK_MANY, COLS)!;
+    expect(dialog.question).toBe("Which colors do you like?");
+    expect(dialog.previews).toBeUndefined();
+    expect(dialog.options.map(({ label, checked, typed }) => ({ label, checked, typed }))).toEqual([
+      { label: "Red", checked: false, typed: false },
+      { label: "Green", checked: true, typed: false },
+      { label: "Blue", checked: false, typed: false },
+      { label: "Type something", checked: false, typed: true },
+      { label: "Chat about this", checked: undefined, typed: true },
+    ]);
+    expect(dialog.options[3].description).toBe("");
+    expect(dialog.submit).toEqual({ key: SUBMIT_KEY, label: "Submit", description: "", selected: false, typed: false });
+  });
+
+  it("reads a pick-many question with the cursor on its Next row", () => {
+    const dialog = parseAgentDialog(CLAUDE_ASK_MANY_NEXT, COLS)!;
+    expect(dialog.options.some((option) => option.selected)).toBe(false);
+    expect(dialog.options.filter((option) => option.checked).map((option) => option.label)).toEqual(["Green"]);
+    expect(dialog.submit).toMatchObject({ label: "Next", selected: true });
+  });
+
   it("ignores options that skip a number or sit far above the bottom", () => {
     expect(parseAgentDialog(["Pick one?", "❯ 1. Yes", "  3. No"], COLS)).toBeNull();
     expect(parseAgentDialog(["Pick one?", "❯ 1. Yes", "  2. No", "a", "b", "c", "d"], COLS)).toBeNull();
@@ -190,5 +229,23 @@ describe("sameDialog", () => {
     expect(sameDialog(a, parseAgentDialog(CLAUDE_WRITE, COLS))).toBe(false);
     expect(sameDialog(a, null)).toBe(false);
     expect(sameDialog(null, null)).toBe(true);
+  });
+
+  it("tells a ticked box from a clear one", () => {
+    const ticked = parseAgentDialog(CLAUDE_ASK_MANY, COLS);
+    const clear = parseAgentDialog(CLAUDE_ASK_MANY.map((row) => row.replace("[✔]", "[ ]")), COLS);
+    expect(sameDialog(ticked, clear)).toBe(false);
+  });
+});
+
+describe("answerKeys", () => {
+  it("types the number, adds Enter beside a preview, and Tab for Submit", () => {
+    const plain = parseAgentDialog(CLAUDE_ASK, COLS)!;
+    expect(answerKeys(plain, plain.options[1])).toBe("2");
+    const preview = parseAgentDialog(CLAUDE_ASK_PREVIEW, COLS)!;
+    expect(answerKeys(preview, preview.options[1])).toBe("2\r");
+    const many = parseAgentDialog(CLAUDE_ASK_MANY, COLS)!;
+    expect(answerKeys(many, many.options[0])).toBe("1");
+    expect(answerKeys(many, many.submit!)).toBe("\t");
   });
 });

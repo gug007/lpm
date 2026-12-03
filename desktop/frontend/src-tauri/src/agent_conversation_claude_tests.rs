@@ -48,11 +48,18 @@ fn shown(items: &[Item]) -> Vec<String> {
     items
         .iter()
         .map(|item| match &item.body {
-            Body::Prompt { text, images: 0 } => format!("> {text}"),
-            Body::Prompt { text, images } => format!("> {text} [{images}]"),
+            Body::Prompt {
+                text, images: 0, ..
+            } => format!("> {text}"),
+            Body::Prompt { text, images, .. } => format!("> {text} [{images}]"),
             Body::Text { text, .. } => text.clone(),
             Body::Tool(call) => format!("* {} {}", call.verb, call.subject),
             Body::Notice { text, .. } => format!("- {text}"),
+            Body::Teammate { messages, .. } => messages
+                .iter()
+                .map(|m| format!("@{}: {}", m.from, m.text))
+                .collect::<Vec<_>>()
+                .join(" | "),
         })
         .collect()
 }
@@ -189,7 +196,6 @@ fn a_call_the_turn_ended_without_is_stopped() {
 fn only_what_a_person_said_is_a_prompt() {
     let items = parse(&[
         untold("<task-notification>done</task-notification>"),
-        untold("<teammate-message>hi</teammate-message>"),
         untold("<system-reminder>be brief</system-reminder>"),
         untold("<local-command-stdout>Set model</local-command-stdout>"),
         untold("Caveat: the messages below"),
@@ -200,6 +206,25 @@ fn only_what_a_person_said_is_a_prompt() {
         json!({"type": "user", "uuid": "s", "isSidechain": true, "message": {"content": "subagent"}}),
     ]);
     assert_eq!(shown(&items), ["> a real one"]);
+}
+
+#[test]
+fn what_teammates_send_opens_a_turn_of_its_own() {
+    let delivery = "Another Claude session sent a message:\n<teammate-message teammate_id=\"ios-port\" color=\"blue\">\n{\"type\":\"idle_notification\",\"from\":\"ios-port\",\"idleReason\":\"available\",\"result\":\"Tests pass.\"}\n</teammate-message>\n\nThis came from another Claude session.";
+    let items = parse(&[
+        said("u1", None, "Port it"),
+        answer("a1", "u1", call("t", "Bash", json!({"command": "sleep 9"}))),
+        json!({"type": "user", "uuid": "w", "parentUuid": "a1", "message": {"role": "user", "content": delivery}}),
+        answer("a2", "w", text("iOS is done.")),
+    ]);
+    assert_eq!(
+        shown(&items),
+        ["> Port it", "* Ran sleep 9", "@ios-port: Tests pass.", "iOS is done."]
+    );
+    let Body::Teammate { turn, .. } = &items[2].body else {
+        panic!("not a teammate's: {:?}", items[2]);
+    };
+    assert_eq!(turn.as_ref().map(|t| t.model.as_str()), Some("claude"));
 }
 
 #[test]

@@ -1,9 +1,12 @@
 import type { AgentKind, AgentStep, ReplyContext, ReplyIntent } from "../seed/types";
+import type { AgentAsk } from "./ask";
 
 export interface Reply {
   steps: AgentStep[];
   // A proposal the reply ends on; answering yes carries it out.
   intent?: ReplyIntent;
+  // A question the reply ends on, put as a choice of answers.
+  ask?: AgentAsk;
 }
 
 // Claude and Gemini answer in full sentences, Codex and OpenCode tersely.
@@ -182,13 +185,33 @@ export function buildReply(
         { kind: "thinking" },
         { kind: "tool", label: "Grep", arg: "TODO|FIXME", result: "3 matches" },
         { kind: "tool", label: "Read", arg: ctx.focusFile, result: ctx.focusLines },
-        {
-          kind: "text",
-          text: warm(agent)
-            ? `Found 3 TODOs in ${ctx.focusArea}. Want me to patch them or walk you through what each one is blocking?`
-            : `3 TODOs in ${ctx.focusArea}. I can draft a patch or leave them as-is — which?`,
-        },
       ],
+      ask: {
+        header: "TODOs",
+        question: `Found 3 TODOs in ${ctx.focusArea}. How should I handle them?`,
+        said: warm(agent)
+          ? `Found 3 TODOs in ${ctx.focusArea}. Want me to patch them or walk you through what each one is blocking?`
+          : `3 TODOs in ${ctx.focusArea}. I can draft a patch or leave them as-is — which?`,
+        options: [
+          {
+            label: "Patch them (Recommended)",
+            description: "Fix all three, then run the tests",
+            steps: executeReply("fix", agent, ctx),
+          },
+          {
+            label: "Walk me through them",
+            description: "Say what each one blocks before changing anything",
+            intent: "fix",
+            steps: [
+              { kind: "thinking" },
+              {
+                kind: "text",
+                text: `Each TODO in \`${ctx.focusFile}\` stubs out a path ${ctx.focusArea} still needs: one skips an error, one hard-codes a value, and one has no test. Want me to patch them?`,
+              },
+            ],
+          },
+        ],
+      },
     };
   }
 

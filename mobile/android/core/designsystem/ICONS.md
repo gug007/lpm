@@ -248,7 +248,14 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `checklist` / `checkmark` (plan) | `checklist` / `check` | 18 dp / 16 dp | a conversation's to-do list card: its header, a done to-do | |
 | `cpu` (subagent) | `memory` | 18 dp | a subagent's card in a conversation | |
 | `arrow.down.and.line.horizontal.and.arrow.up` | `compress` | 16 dp | "Context compacted." in a conversation | |
+| `cpu` / `doc.text` / `magnifyingglass` / `pencil` / `terminal` / `ellipsis` (work line) | `memory` / `description` / `search` / `edit` / `terminal` / `more_horiz` | 1 em, inline | a finished turn's work line before "1 agent", "read 3", "searched 1", "edited 5", "ran 2", "2 more" | |
+| `cpu` (agents card) | `memory` | 16 dp | the header of subagents sent off together, "3 agents · 2 running" | |
+| `person.2` (teammates) | `group` | 18 dp card, 16 dp header | a teammate's message card, in its color; the header of several, "3 teammate messages" | |
+| `checkmark` / `xmark` (teammate tag) | `check` / `close` | 12 dp | a teammate's "Finished" and "Stopped" tags | |
+| `doc.on.doc` / `checkmark` (teammate card) | `content_copy` / `check` | 16 dp | a teammate's card header: Copy, then "Copied"; an opened teammate line's Copy at 14 dp | "Copy" / "Copied" |
+| `doc.text` / `doc.on.doc` / `checkmark` (diff header) | `description` / `content_copy` / `check` | 14 dp | an edit's diff header: "Open", Copy Path, then "Copied" | "Copy Path" / "Copied" |
 | `clock` / `doc.text` (turn end) | `schedule` / `description` | 16 dp | a finished turn's "Worked …" and its changed files | |
+| `chevron.down` (caption2) | `keyboard_arrow_down` | 17 dp in a 9 × 6 dp frame | after "Other Account" on a usage limit's error card in a conversation | |
 | `arrow.up.left.and.arrow.down.right` | `open_in_full` | 16 dp | a step's "Show All N Lines" | |
 | `doc.on.doc` / `doc.plaintext` / `text.quote` / `square.and.arrow.up` / `arrow.triangle.branch` / `plus.square.on.square` (answer) | `content_copy` / `article` / `format_quote` / `ios_share` / `fork_right` / `library_add` | 22 dp | an answer's long-press Copy, Copy as Markdown, Quote in Reply, Share, Fork Session, Fork into Copy | |
 | `doc.on.doc` / `pencil` (prompt) | `content_copy` / `edit` | 22 dp | a prompt's long-press Copy, Edit and Resend | |

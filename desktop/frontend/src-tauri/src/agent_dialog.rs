@@ -19,6 +19,9 @@ pub struct AgentDialogOption {
     pub selected: bool,
     /// Picking it opens a text box in the terminal instead of answering.
     pub typed: bool,
+    /// In a pick-many question, whether its box is ticked: its key toggles it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checked: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -27,7 +30,17 @@ pub struct AgentDialog {
     /// What the dialog is about — the command, the file, the reason — top first.
     pub details: Vec<String>,
     pub options: Vec<AgentDialogOption>,
+    /// Claude Code draws a preview beside the options: a number only moves to
+    /// its option, and Enter answers.
+    #[serde(skip)]
+    pub previews: bool,
+    /// A pick-many question's way on, its "Submit" or "Next" row, taken with Tab.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub submit: Option<AgentDialogOption>,
 }
+
+/// The key a pick-many question's `submit` types.
+pub const SUBMIT_KEY: &str = "\t";
 
 fn re(pattern: &str) -> Regex {
     Regex::new(pattern).expect("agent dialog pattern")
@@ -41,6 +54,14 @@ static TRANSCRIPT_LINE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[•⏺✔�
 static TYPED: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^(?:type something\.?|chat about this)$"));
 static KEY_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\s\((?:[a-z]|esc|shift\+tab|tab)\)$"));
+// A pick-many question's box before each label: "[ ] Red", "[✔] Green".
+static CHECKBOX: LazyLock<Regex> = LazyLock::new(|| re(r"^\[(.)\]\s+"));
+static SUBMIT_ROW: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^\s*([❯›>▶]\s*)?(Submit|Next)\s*$"));
+// A preview's box, drawn beside the options from option 1's row down.
+static PREVIEW_TOP: LazyLock<Regex> = LazyLock::new(|| re(r"\s┌─+┐\s*$"));
+static PREVIEW_BOTTOM: LazyLock<Regex> = LazyLock::new(|| re(r"\s└─+┘\s*$"));
+static PREVIEW_EDGE: LazyLock<Regex> = LazyLock::new(|| re(r"\s+[┌│└].*$"));
 // Claude draws a question longer than one row beside a │ gutter, with a lone │
 // between its paragraphs.
 static GUTTER: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*│ ?"));
@@ -107,7 +128,11 @@ fn first_option_row<S: AsRef<str>>(lines: &[S], last: usize) -> Option<usize> {
                 return Some(i);
             }
             expected = expected.checked_sub(1)?;
-        } else if !is_blank(line) && !ANY_RULE.is_match(line) && !INDENTED.is_match(line) {
+        } else if !is_blank(line)
+            && !ANY_RULE.is_match(line)
+            && !INDENTED.is_match(line)
+            && !SUBMIT_ROW.is_match(line)
+        {
             return None;
         }
     }
@@ -119,8 +144,9 @@ fn read_options<S: AsRef<str>>(
     first: usize,
     last: usize,
     cols: usize,
-) -> Vec<AgentDialogOption> {
+) -> (Vec<AgentDialogOption>, Option<AgentDialogOption>) {
     let mut options: Vec<AgentDialogOption> = Vec::new();
+    let mut submit = None;
     let mut above = 0;
     for line in &lines[first..=last] {
         let line = line.as_ref();
@@ -131,6 +157,7 @@ fn read_options<S: AsRef<str>>(
                 description: String::new(),
                 selected: m.get(2).is_some(),
                 typed: false,
+                checked: None,
             });
             above = width(line);
             continue;
@@ -142,6 +169,20 @@ fn read_options<S: AsRef<str>>(
         if is_blank(line) || ANY_RULE.is_match(line) {
             above = 0;
             continue;
+        }
+        if let Some(row) = SUBMIT_ROW.captures(line) {
+            if CHECKBOX.is_match(&option.label) {
+                submit = Some(AgentDialogOption {
+                    key: SUBMIT_KEY.into(),
+                    label: row[2].to_string(),
+                    description: String::new(),
+                    selected: row.get(1).is_some(),
+                    typed: false,
+                    checked: None,
+                });
+                above = 0;
+                continue;
+            }
         }
         let text = line.trim();
         if above + WRAP_MARGIN >= cols && option.description.is_empty() {
@@ -158,10 +199,39 @@ fn read_options<S: AsRef<str>>(
         above = width(line);
     }
     for option in &mut options {
-        option.label = KEY_HINT.replace(&option.label, "").into_owned();
+        let label = KEY_HINT.replace(&option.label, "").into_owned();
+        let boxed = CHECKBOX.captures(&label).map(|m| (&m[1] != " ", m[0].len()));
+        option.checked = boxed.map(|(checked, _)| checked);
+        option.label = boxed.map_or(label.clone(), |(_, len)| label[len..].to_string());
         option.typed = TYPED.is_match(&option.label);
     }
-    options
+    (options, submit)
+}
+
+/// The rows with the preview box beside the options cut away, and the notes
+/// hint under it; None when no box starts on an option's row.
+fn without_preview<S: AsRef<str>>(lines: &[S]) -> Option<Vec<String>> {
+    let bottom = lines
+        .iter()
+        .rposition(|line| PREVIEW_BOTTOM.is_match(line.as_ref()))?;
+    let top = lines[..bottom]
+        .iter()
+        .rposition(|line| PREVIEW_TOP.is_match(line.as_ref()))?;
+    if !OPTION.is_match(&PREVIEW_EDGE.replace(lines[top].as_ref(), "")) {
+        return None;
+    }
+    let edge = lines[bottom].as_ref().chars().position(|c| c == '└')?;
+    let rows = lines.iter().enumerate().map(|(i, line)| {
+        let line = line.as_ref();
+        if (top..=bottom).contains(&i) {
+            PREVIEW_EDGE.replace(line, "").into_owned()
+        } else if i > bottom && line.chars().position(|c| !c.is_whitespace()) >= Some(edge) {
+            String::new()
+        } else {
+            line.to_string()
+        }
+    });
+    Some(rows.collect())
 }
 
 /// The rows above the options that say what is being asked, top first, up to
@@ -248,16 +318,17 @@ fn split_body(body: &[String], cols: usize) -> (String, Vec<String>) {
     (question, details)
 }
 
-/// The dialog at the bottom of `lines` (the screen's rows, top first), or None
-/// when the screen ends in anything else. `cols` is the screen's width.
-pub fn parse<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
+fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
     let last = last_option_row(lines)?;
     let first = first_option_row(lines, last)?;
-    let options: Vec<AgentDialogOption> = read_options(lines, first, last, cols)
+    let (options, submit) = read_options(lines, first, last, cols);
+    let options: Vec<AgentDialogOption> = options
         .into_iter()
         .filter(|option| option.key.chars().count() == 1)
         .collect();
-    if options.len() < 2 || !options.iter().any(|option| option.selected) {
+    let selected = options.iter().any(|option| option.selected)
+        || submit.as_ref().is_some_and(|submit| submit.selected);
+    if options.len() < 2 || !selected {
         return None;
     }
     let (question, details) = split_body(&read_body(lines, first), cols);
@@ -265,11 +336,35 @@ pub fn parse<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
         question,
         details,
         options,
+        previews: false,
+        submit,
     })
 }
 
+/// The dialog at the bottom of `lines` (the screen's rows, top first), or None
+/// when the screen ends in anything else. `cols` is the screen's width.
+pub fn parse<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
+    let beside = without_preview(lines).and_then(|cut| read_dialog(&cut, cols));
+    match beside {
+        Some(dialog) => Some(AgentDialog {
+            previews: true,
+            ..dialog
+        }),
+        None => read_dialog(lines, cols),
+    }
+}
+
+/// What to type to pick `option` of `dialog`.
+pub fn answer_keys(dialog: &AgentDialog, option: &AgentDialogOption) -> String {
+    if dialog.previews && !option.typed {
+        format!("{}\r", option.key)
+    } else {
+        option.key.clone()
+    }
+}
+
 /// Names a dialog by its question and choices, as `sameDialog` compares them:
-/// the cursor moving between options leaves it unchanged.
+/// the cursor moving between options leaves it unchanged, a box ticked doesn't.
 pub fn fingerprint(dialog: &AgentDialog) -> String {
     let mut text = format!("{}\0{}", dialog.question, dialog.details.join("\n"));
     for option in &dialog.options {
@@ -277,6 +372,13 @@ pub fn fingerprint(dialog: &AgentDialog) -> String {
         text.push_str(&option.key);
         text.push('\u{1}');
         text.push_str(&option.label);
+        if let Some(checked) = option.checked {
+            text.push(if checked { '\u{2}' } else { '\u{3}' });
+        }
+    }
+    if let Some(submit) = &dialog.submit {
+        text.push('\0');
+        text.push_str(&submit.label);
     }
     hex::encode(&Sha256::digest(text.as_bytes())[..8])
 }

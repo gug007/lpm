@@ -15,6 +15,7 @@ fn prompt(id: &str, text: &str) -> Item {
         Body::Prompt {
             text: text.into(),
             images: 0,
+            turn: None,
         },
     )
 }

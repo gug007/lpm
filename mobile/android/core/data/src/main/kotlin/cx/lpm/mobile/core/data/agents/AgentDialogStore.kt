@@ -56,7 +56,8 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     /** Picks sent, by request id. */
     private val sent = mutableMapOf<String, Pick>()
 
-    private data class Pick(val terminal: String, val dialog: String)
+    /** A pick: its terminal, the dialog it answered, and whether it only ticked a box. */
+    private data class Pick(val terminal: String, val dialog: String, val toggle: Boolean)
 
     private val client: LpmClient? get() = session.client
 
@@ -110,7 +111,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         if (terminal in state.value.picking) return
         val client = client ?: return
         val reqId = UUID.randomUUID().toString()
-        sent[reqId] = Pick(terminal, dialog.id)
+        sent[reqId] = Pick(terminal, dialog.id, option.toggles)
         mutable.update {
             it.copy(picking = it.picking + (terminal to option.key), errors = it.errors - terminal)
         }
@@ -148,6 +149,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
                 answered = it.answered + (terminal to pick.dialog)
             )
         }
+        if (pick.toggle) timers.arm("$reqId/redraw", TOGGLE_REDRAW_MS) { refresh(terminal) }
         timers.arm("$reqId/refresh", NO_EFFECT_MS) { refresh(terminal) }
         timers.arm("$reqId/check", NO_EFFECT_MS + RECHECK_MS) {
             val s = state.value
@@ -176,6 +178,9 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         // card says it didn't get through (the desktop's NO_EFFECT_MS).
         const val NO_EFFECT_MS = 2_500L
         const val RECHECK_MS = 1_500L
+
+        // A ticked box shows on the Mac's screen almost at once.
+        const val TOGGLE_REDRAW_MS = 400L
         const val NO_EFFECT_ERROR = "The answer didn't reach the agent. Open the tab to check."
     }
 }

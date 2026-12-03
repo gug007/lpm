@@ -66,6 +66,8 @@
     <string name="conversation_new_file">New</string>
     <string name="conversation_request_failed">The request failed and the turn stopped</string>
     <string name="conversation_try_again">Try Again</string>
+    <string name="conversation_continue_on">Continue on %1$s</string>
+    <string name="conversation_other_account">Other Account</string>
     <string name="conversation_continue">Continue</string>
     <string name="conversation_stopped">You stopped %1$s</string>
     <string name="conversation_stopped_after">You stopped %1$s after %2$s</string>
@@ -155,6 +157,35 @@
         <item quantity="one">%d image</item>
         <item quantity="other">%d images</item>
     </plurals>
+    <plurals name="conversation_agents">
+        <item quantity="one">%1$d agent</item>
+        <item quantity="other">%1$d agents</item>
+    </plurals>
+    <string name="conversation_agents_done">all done</string>
+    <plurals name="conversation_teammate_messages">
+        <item quantity="one">%1$d teammate message</item>
+        <item quantity="other">%1$d teammate messages</item>
+    </plurals>
+    <string name="conversation_teammate_went_idle">went idle</string>
+    <string name="conversation_teammate_finished">Finished</string>
+    <string name="conversation_teammate_stopped">Stopped</string>
+    <string name="conversation_teammate_idle">Idle</string>
+    <string name="conversation_show_all">Show All</string>
+    <string name="conversation_diff_open">Open</string>
+    <plurals name="conversation_unchanged_lines">
+        <item quantity="one">⋯ %1$s unchanged line</item>
+        <item quantity="other">⋯ %1$s unchanged lines</item>
+    </plurals>
+    <string name="conversation_context">Context</string>
+    <string name="conversation_context_left">%1$d%% left</string>
+    <string name="conversation_context_used">%1$s used</string>
+    <string name="conversation_context_session">This session</string>
+    <string name="conversation_context_week">%1$s plan, this week</string>
+    <string name="conversation_context_week_used">%1$d%% used</string>
+    <string name="conversation_context_note">%1$s compacts the conversation on its own when context runs low.</string>
+    <string name="conversation_context_percent">%1$d%%</string>
+    <string name="conversation_context_spoken">Context %1$d%% left</string>
+    <string name="conversation_context_left_now">%1$d%% left now</string>
 
     <!-- Terminal settings -->
     <string name="terminal_settings_title">Terminal</string>

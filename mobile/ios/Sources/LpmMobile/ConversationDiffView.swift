@@ -5,13 +5,11 @@ import SwiftUI
 /// changed words marked inside changed lines.
 struct ConversationDiffView: View {
     let parsed: ParsedDiff
-    /// Lines shown before the fold; nil shows them all.
-    var limit: Int?
     var find = ConversationFind()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(shown) { block in
+            ForEach(parsed.blocks) { block in
                 if block.kind == .hunk {
                     HunkSeparator(label: block.hunkLabel, context: block.hunkContext, indent: block.indentHint)
                         .background(Color(.secondarySystemFill))
@@ -22,26 +20,9 @@ struct ConversationDiffView: View {
                 }
             }
         }
-        .frame(maxHeight: limit.map { CGFloat($0) * DiffTypography.codeFont.lineHeight + 28 }, alignment: .top)
-        .clipped()
         .background(Color(.systemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color.primary.opacity(0.08)))
-    }
-
-    /// Whole blocks up to the fold, so a long diff isn't laid out only to be cut off.
-    private var shown: [DiffBlock] {
-        guard let limit else { return parsed.blocks }
-        var result: [DiffBlock] = []
-        var lines = 0
-        for block in parsed.blocks {
-            if block.kind == .code {
-                if lines >= limit { break }
-                lines += block.lineCount
-            }
-            result.append(block)
-        }
-        return result
     }
 
     private func marked(_ block: DiffBlock) -> DiffBlock {

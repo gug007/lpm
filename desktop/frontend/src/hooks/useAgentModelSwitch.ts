@@ -82,6 +82,14 @@ export function isSwitchingModel(terminalId: string): boolean {
   return driving.has(terminalId);
 }
 
+/** True, having said so, while a switch has the agent's picker open: a prompt
+ *  is kept back for another try. */
+export function heldBySwitch(terminalId: string): boolean {
+  if (!isSwitchingModel(terminalId)) return false;
+  toast.error("Switching model — try again in a moment.");
+  return true;
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

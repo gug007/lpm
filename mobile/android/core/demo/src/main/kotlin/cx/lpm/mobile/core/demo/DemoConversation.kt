@@ -97,31 +97,41 @@ internal fun DemoServer.demoConversationStep(id: String, index: Int) {
     finishRunning(id)
     thoughts[index]?.let { demoConversationAdd(id, it, "$name-thought") }
     demoConversationAdd(id, runningSteps[index] ?: item, name)
+    sentAlong[index]?.let { agent -> demoConversationAdd(id, agent.running, agent.name) }
 }
 
 /**
- * The command the sample run was running ends as its step says it did, under the same
- * id, as the Mac sends an entry that changed.
+ * What the sample run was running ends as its step says it did, under the same id, as
+ * the Mac sends an entry that changed.
  */
 private fun DemoServer.finishRunning(id: String) {
     val items = world.conversations[id] ?: return
-    val at = items.indexOfLast { it["state"] == "running" }
-    if (at < 0) return
-    val name = items[at].string("id")?.substringAfterLast("/") ?: return
-    val done = scriptSteps.values.firstOrNull { it.first == name }?.second ?: return
-    val item = done + ("id" to items[at]["id"]) + ("at" to items[at]["at"])
-    items[at] = item
+    val finished = mutableListOf<Dict>()
+    for (at in items.indices) {
+        if (items[at]["state"] != "running") continue
+        val name = items[at].string("id")?.substringAfterLast("/") ?: continue
+        val done = scriptSteps.values.firstOrNull { it.first == name }?.second
+            ?: sentAlong.values.firstOrNull { it.name == name }?.item
+            ?: continue
+        val item = done + ("id" to items[at]["id"]) + ("at" to items[at]["at"])
+        items[at] = item
+        finished += item
+    }
+    if (finished.isEmpty()) return
     if (id in world.conversationWatches) {
-        push(conversationFrame(id, reset = false, items = listOf(item)))
+        push(conversationFrame(id, reset = false, items = finished))
     }
 }
 
 private fun DemoServer.demoConversationAdd(id: String, fields: Dict, name: String? = null) {
     val items = world.conversations.getOrPut(id) { mutableListOf() }
-    val item = fields + ("id" to "$id/${name ?: items.size}") + ("at" to nowMillis())
+    var item = fields + ("id" to "$id/${name ?: items.size}") + ("at" to nowMillis())
+    if (item["kind"] == "prompt") demoTurn(id)?.let { item = item + ("turn" to it) }
     items += item
+    // The turn's prompt again, with the tokens this step added.
+    val prompt = demoCountStep(id)
     if (id in world.conversationWatches) {
-        push(conversationFrame(id, reset = false, items = listOf(item)))
+        push(conversationFrame(id, reset = false, items = listOfNotNull(prompt) + item))
     }
 }
 
@@ -135,6 +145,7 @@ private fun DemoServer.conversationFrame(id: String, reset: Boolean, items: List
         "items" to items
     )
     if (reset) frame["more"] = false
+    demoUsage(id)?.let { frame["usage"] = it }
     return frame
 }
 
@@ -323,6 +334,15 @@ private val stepParts: Map<String, List<Dict>> = mapOf(
         ),
         part("Output", "markdown", EXPLORE_REPORT)
     ),
+    "explore-tests" to listOf(
+        part(
+            "Task",
+            "markdown",
+            "Find the tests that cover the checkout form and page, and whether the charge " +
+                "request is mocked."
+        ),
+        part("Output", "markdown", TESTS_REPORT)
+    ),
     "read-page" to listOf(part("File", "code", PAGE)),
     "read-form" to listOf(part("File", "code", FORM)),
     "payments" to listOf(
@@ -343,12 +363,16 @@ private val stepParts: Map<String, List<Dict>> = mapOf(
         part(
             "",
             "diff",
-            "@@ -38,4 +38,6 @@\n" +
-                "   const [step, setStep] = useState(\"shipping\");\n" +
-                "-  const charge = await fetch(\"/api/charge\", { method: \"POST\" });\n" +
-                "+  const intent = await createPaymentIntent(cart);\n" +
-                "+  if (!intent.client_secret) return setError(intent);\n" +
-                "   setStep(\"done\");"
+            "@@ -36,7 +36,8 @@ export function CheckoutForm({ cart }: Props) {\n" +
+                "   async function handleSubmit(event: FormEvent) {\n" +
+                "     event.preventDefault();\n" +
+                "     setError(null);\n" +
+                "-    const charge = await fetch(\"/api/charge\", { method: \"POST\" });\n" +
+                "+    const charge = await createPaymentIntent(cart);\n" +
+                "+    if (!charge.client_secret) return setError(charge);\n" +
+                "     setStep(\"done\");\n" +
+                "   }\n" +
+                "   return <form onSubmit={handleSubmit}>{fields}</form>;"
         )
     ),
     "page" to listOf(

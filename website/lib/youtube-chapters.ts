@@ -422,4 +422,15 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [74, "Name each link"],
     ],
   },
+  "chat-mode": {
+    seconds: 134,
+    chapters: [
+      [0, "What chat mode is"],
+      [14, "Start in the terminal"],
+      [34, "Switch to chat"],
+      [73, "Send the next prompt"],
+      [88, "Answer from the chat"],
+      [100, "On your phone"],
+    ],
+  },
 };

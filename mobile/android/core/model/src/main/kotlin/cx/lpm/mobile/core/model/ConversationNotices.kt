@@ -28,7 +28,7 @@ object ConversationNotices {
         var asked: Long? = null
         for (item in items) {
             val kind = item.kind
-            if (kind is ConversationItem.Kind.Prompt) {
+            if (item.opensTurn) {
                 asked = item.at
             } else if (kind is ConversationItem.Kind.Notice &&
                 kind.notice == ConversationNoticeKind.Interrupted
@@ -40,4 +40,9 @@ object ConversationNotices {
         }
         return after
     }
+
+    /** The newest compacted notice, which ends in how much of the context window is left now. */
+    fun lastCompacted(items: List<ConversationItem>): String? = items.lastOrNull {
+        (it.kind as? ConversationItem.Kind.Notice)?.notice == ConversationNoticeKind.Compacted
+    }?.id
 }

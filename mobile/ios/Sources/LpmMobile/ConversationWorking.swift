@@ -25,9 +25,7 @@ struct ConversationWorkingLine: View {
     var body: some View {
         HStack(spacing: 6) {
             ConversationWorkingMark(provider: agent.provider)
-            Text(activity?.verb ?? AgentState.working.label)
-                .fontWeight(.semibold)
-                .modifier(ConversationSheen())
+            ConversationWave(verb: activity?.verb ?? AgentState.working.label)
                 .lineLimit(1)
                 .layoutPriority(1)
             if let activity, !activity.subject.isEmpty {
@@ -51,42 +49,48 @@ struct ConversationWorkingLine: View {
     }
 }
 
-/// The desktop's sheen on the Working line: one slow pass of light over the verb,
-/// then a rest, in the text's own grays.
-private struct ConversationSheen: ViewModifier {
+/// The desktop's wave on the Working line: each letter of the verb brightens in
+/// turn, in the text's own grays, one wave per breath of the mark beside it.
+private struct ConversationWave: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date.now
+    let verb: String
 
-    func body(content: Content) -> some View {
+    var body: some View {
+        let label = Text(verbatim: verb).fontWeight(.semibold)
         if reduceMotion {
-            content.foregroundStyle(.secondary)
+            label.foregroundStyle(.secondary)
         } else {
-            content
+            label
                 .foregroundStyle(.secondary)
                 .overlay(alignment: .leading) {
-                    GeometryReader { geo in
-                        LinearGradient(stops: [
-                            .init(color: .primary.opacity(0), location: 0.42),
-                            .init(color: .primary, location: 0.5),
-                            .init(color: .primary.opacity(0), location: 0.58),
-                        ], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: geo.size.width * 2.5)
-                            .phaseAnimator(SheenPhase.allCases) { band, phase in
-                                band.offset(x: phase == .before ? -geo.size.width * 1.5 : 0)
-                            } animation: { phase in
-                                switch phase {
-                                case .before: nil
-                                case .across: .easeInOut(duration: 1.7)
-                                case .resting: .linear(duration: 0.9)
-                                }
-                            }
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                        lit(at: context.date.timeIntervalSince(start))
                     }
-                    .mask { content }
+                    .accessibilityHidden(true)
                     .allowsHitTesting(false)
                 }
         }
     }
-}
 
-private enum SheenPhase: CaseIterable {
-    case before, across, resting
+    /// The verb again in the primary color, each letter as strong as the wave is on it.
+    private func lit(at time: TimeInterval) -> Text {
+        verb.enumerated().reduce(Text(verbatim: "")) { line, letter in
+            line + Text(verbatim: String(letter.element))
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.primary.opacity(Self.level(at: time, letter: letter.offset)))
+        }
+    }
+
+    /// The first letter peaks as the mark reaches full size (0.9 s into its 1.8 s
+    /// breath); each next letter 0.06 s later, rising over 14% of the cycle and
+    /// falling by 40%, as the desktop's `conversation-wave` keyframes do.
+    static func level(at time: TimeInterval, letter: Int) -> Double {
+        let cycle = 1.8
+        let since = time - 0.65 - Double(letter) * 0.06
+        let phase = (since.truncatingRemainder(dividingBy: cycle) + cycle).truncatingRemainder(dividingBy: cycle) / cycle
+        if phase < 0.14 { return UnitCurve.easeInOut.value(at: phase / 0.14) }
+        if phase < 0.4 { return 1 - UnitCurve.easeInOut.value(at: (phase - 0.14) / 0.26) }
+        return 0
+    }
 }

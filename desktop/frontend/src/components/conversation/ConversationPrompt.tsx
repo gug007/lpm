@@ -4,16 +4,19 @@ import { clockLabel } from "../../sendLater/time";
 import type { PromptItem } from "../../conversation/types";
 import { ConversationEntryActions } from "./ConversationEntryActions";
 import { ConversationImage } from "./ConversationImage";
+import { ConversationPromptEdit } from "./ConversationPromptEdit";
 import { copyAction } from "./copyAction";
-import { BUBBLE, LINK_BUTTON, useConversationScope, useConversationState } from "./conversationScope";
+import { BUBBLE, LINK_BUTTON, useConversationState } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
 import { useKept } from "./useKept";
 
 const FOLD_LINES = 12;
 
-// What the person asked, on the right, with when they asked it.
+// What the person asked, on the right, with when they asked it. Edit opens it
+// in the composer, in its place.
 export function ConversationPrompt({ item }: { item: PromptItem }) {
-  const { edit } = useConversationScope();
+  const [editing, setEditing] = useKept(`edit:${item.id}`);
+  const edit = () => setEditing(true);
   const rewind = useConversationState((state) => state.rewind);
   const rewindHere = rewind && (() => rewind(item));
   const [whole, setWhole] = useKept(`prompt:${item.id}`);
@@ -29,7 +32,8 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
           ))}
         </div>
       )}
-      {item.text && (
+      {item.text && editing && <ConversationPromptEdit item={item} onClose={() => setEditing(false)} />}
+      {item.text && !editing && (
         <div
           onContextMenu={onContextMenu}
           className={`group/entry relative max-w-full select-text whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2 text-sm leading-[1.45] text-[var(--text-primary)] ${BUBBLE}`}
@@ -38,7 +42,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
             className="right-full top-1/2 -translate-y-1/2 pr-1.5"
             actions={[
               copyAction(() => item.text),
-              { label: "Edit and resend", icon: Pencil, onClick: () => edit(item.text) },
+              { label: "Edit and resend", icon: Pencil, onClick: edit },
               ...(rewindHere ? [{ label: "Rewind to here", icon: History, onClick: rewindHere }] : []),
             ]}
           />
@@ -54,10 +58,10 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
           )}
         </div>
       )}
-      {item.at !== undefined && <span className="text-[11px] text-[var(--text-muted)]">{clockLabel(item.at)}</span>}
+      {item.at !== undefined && !editing && <span className="text-[11px] text-[var(--text-muted)]">{clockLabel(item.at)}</span>}
       {menu([
         { label: "Copy", onClick: () => void copyToClipboard(item.text) },
-        { label: "Edit and resend", onClick: () => edit(item.text) },
+        { label: "Edit and resend", onClick: edit },
         ...(rewindHere ? [{ label: "Rewind to here", onClick: rewindHere }] : []),
       ])}
     </div>

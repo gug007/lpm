@@ -69,6 +69,28 @@ describe("SidebarAgentAsk", () => {
     ]);
   });
 
+  it("ticks a pick-many question's boxes and offers its Submit", async () => {
+    const many: AgentDialog = {
+      question: "Which colors do you like?",
+      details: [],
+      options: [
+        { key: "1", label: "Red", description: "", selected: true, typed: false, checked: false },
+        { key: "2", label: "Green", description: "", selected: false, typed: false, checked: true },
+      ],
+      submit: { key: "\t", label: "Submit", description: "", selected: false, typed: false },
+    };
+    screen.dialog = many;
+    render();
+    const buttons = [...container.querySelectorAll("button")];
+    expect(buttons.map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([
+      ["1Red", "false"],
+      ["2Green", "true"],
+      ["⇥Submit", null],
+    ]);
+    await act(async () => buttonByText("Submit")!.click());
+    expect(screen.answer).toHaveBeenCalledWith("%7", many, many.submit);
+  });
+
   it("shows nothing when the screen holds no dialog", () => {
     screen.dialog = null;
     render();

@@ -4,6 +4,8 @@ import SwiftUI
 /// of width.
 struct FlowLayout: Layout {
     var spacing: CGFloat
+    /// Each row's items sit on its middle rather than its top.
+    var centered = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.replacingUnspecifiedDimensions().width
@@ -21,16 +23,24 @@ struct FlowLayout: Layout {
         var frames: [CGRect] = []
         var origin = CGPoint.zero
         var rowHeight: CGFloat = 0
+        var rowStart = 0
+        func endRow() {
+            guard centered else { return }
+            for i in rowStart..<frames.count { frames[i].origin.y += (rowHeight - frames[i].height) / 2 }
+        }
         for view in subviews {
             let size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
             if origin.x > 0 && origin.x + size.width > width {
+                endRow()
                 origin = CGPoint(x: 0, y: origin.y + rowHeight + spacing)
                 rowHeight = 0
+                rowStart = frames.count
             }
             frames.append(CGRect(origin: origin, size: size))
             origin.x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+        endRow()
         return frames
     }
 }

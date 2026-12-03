@@ -22,8 +22,9 @@ fn session(id: &str) -> Option<AgentSession> {
 fn sent(id: &str, items: &[Item]) -> Sent {
     Sent {
         session: session(id),
-        items: items.to_vec(),
+        items: std::sync::Arc::new(items.to_vec()),
         error: None,
+        usage: None,
     }
 }
 
@@ -190,4 +191,45 @@ fn a_fork_that_saved_nothing_shows_what_it_branched_from() {
     feed.until = Some(1_796_280_300_000);
     let (_, now) = feed.frame().unwrap();
     assert_eq!(ids(&now.items), ["a", "b"]);
+}
+
+#[test]
+fn the_context_meter_goes_out_with_the_list_and_on_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("s.jsonl");
+    let records = [
+        json!({"type": "user", "uuid": "a", "message": {"content": "Fix it"}}),
+        json!({"type": "assistant", "uuid": "b", "message": {
+            "id": "m", "model": "claude-fable-5-2", "content": [{"type": "text", "text": "Done."}],
+            "usage": {"input_tokens": 10, "cache_read_input_tokens": 59_990, "output_tokens": 0},
+        }}),
+    ];
+    let lines: String = records.iter().map(|r| format!("{r}\n")).collect();
+    std::fs::write(&path, lines).unwrap();
+    let id = "feed-meter-session";
+    let mut feed = Feed::new("t".into(), "app".into(), 9);
+    feed.session = session(id);
+    let transcript = crate::agent_conversation::Transcript {
+        provider: crate::agent_session_titles::AgentProvider::Claude,
+        path,
+    };
+    feed.reader = Some(Reader::open(transcript, 9).unwrap());
+    let (frame, now) = feed.frame().unwrap();
+    assert_eq!(
+        frame["usage"],
+        json!({"used": 60_000, "window": 200_000, "left": 70})
+    );
+    feed.sent(now);
+    assert!(feed.frame().is_none());
+
+    crate::claude_live_model::record_statusline(&json!({
+        "session_id": id, "context_window": {"remaining_percentage": 64.0}, "cost": {"total_cost_usd": 0.5},
+    }));
+    let (frame, now) = feed.frame().unwrap();
+    assert_eq!(frame["items"], json!([]));
+    assert_eq!(frame["usage"]["left"], json!(64));
+    assert_eq!(frame["usage"]["cost"], json!(0.5));
+    assert_eq!(ids(&now.items), ["a", "b"]);
+    feed.sent(now);
+    assert!(feed.frame().is_none());
 }

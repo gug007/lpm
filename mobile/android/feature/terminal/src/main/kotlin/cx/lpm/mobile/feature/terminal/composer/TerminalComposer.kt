@@ -90,7 +90,8 @@ internal fun TerminalComposer(
     modifier: Modifier = Modifier,
     full: Boolean = false,
     onToggleFull: () -> Unit = {},
-    view: TerminalViewChoice? = null
+    view: TerminalViewChoice? = null,
+    context: (@Composable (Modifier) -> Unit)? = null
 ) {
     val composer = state.composer
     val compact = with(LocalDensity.current) {
@@ -162,6 +163,7 @@ internal fun TerminalComposer(
             full,
             onToggleFull,
             view,
+            context,
             if (full) Modifier.weight(1f) else Modifier
         )
     }
@@ -180,6 +182,7 @@ private fun KeysAndInput(
     full: Boolean,
     onToggleFull: () -> Unit,
     view: TerminalViewChoice?,
+    context: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val heightDp = with(LocalDensity.current) {
@@ -191,7 +194,8 @@ private fun KeysAndInput(
             onHideKeyboard = callbacks.onHideKeyboard,
             modifier = slot,
             view = view,
-            onReply = callbacks.onReply
+            onReply = callbacks.onReply,
+            context = context
         )
     }
     val pill = @Composable { slot: Modifier ->

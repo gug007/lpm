@@ -38,6 +38,8 @@ import cx.lpm.mobile.core.ui.dictation.DictationMicGap
 import cx.lpm.mobile.core.ui.dictation.DictationStopButton
 import cx.lpm.mobile.core.ui.dictation.DictationStrip
 import cx.lpm.mobile.core.ui.dictation.rememberDictationStart
+import cx.lpm.mobile.feature.terminal.conversation.ComposerContextRing
+import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
 import cx.lpm.mobile.feature.terminal.history.HistoryFilter
 import cx.lpm.mobile.feature.terminal.history.HistorySheet
 
@@ -161,6 +163,14 @@ internal fun ComposerHost(
             full = full,
             onToggleFull = { full = !full },
             view = mode.view,
+            context = mode.view?.let {
+                { slot ->
+                    ComposerContextRing(
+                        ConversationTarget(target.termId, target.project, target.session),
+                        slot
+                    )
+                }
+            },
             state = state,
             input = viewModel.input,
             look = mode.look,

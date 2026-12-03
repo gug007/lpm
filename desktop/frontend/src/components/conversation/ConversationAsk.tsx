@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { answerAgentDialog, useAgentDialog } from "../../agentDialogScreen";
-import type { AgentDialogOption } from "../../agentDialog";
+import { toggles, type AgentDialogOption } from "../../agentDialog";
 import type { ToolItem } from "../../conversation/types";
 import { toast } from "../../notifications/toast";
 import { focusComposer } from "../../store/composerDrafts";
@@ -17,7 +17,8 @@ const ASK_CARD =
 const SAYS_NO = /^no\b/i;
 
 // The question the agent asks on its screen, answered here in a click, as a
-// keypress in the terminal would. Without one to read, a pointer to the terminal.
+// keypress in the terminal would; in a pick-many question a click ticks a box,
+// and Submit moves on. Without one to read, a pointer to the terminal.
 // `step` is the call it waits on, shown whole so approving it is approving what
 // it does; saying no moves to the message box, for what to do instead.
 export function ConversationAsk({
@@ -53,6 +54,7 @@ export function ConversationAsk({
     answerAgentDialog(terminalId, dialog, option)
       .then((result) => {
         if (result === "changed") return setChanged(true);
+        if (toggles(option)) return;
         setSent(true);
         if (option.typed) onShowTerminal();
         else if (SAYS_NO.test(option.label)) focusComposer(terminalId);
@@ -70,6 +72,11 @@ export function ConversationAsk({
           <ConversationAskOption key={option.key} option={option} listed={listed} onPick={pick} />
         ))}
       </div>
+      {dialog.submit && (
+        <div className="flex">
+          <ConversationAskOption option={dialog.submit} listed={false} onPick={pick} />
+        </div>
+      )}
       {changed && (
         <p className="text-xs text-[var(--accent-red-text)]">The question changed on screen. Look again.</p>
       )}

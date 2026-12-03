@@ -2,11 +2,13 @@ import { useRef } from "react";
 import { Ellipsis, Reply } from "lucide-react";
 import { answerText } from "../../conversation/answerText";
 import { replyMedia } from "../../conversation/replyMedia";
+import type { ReplyMeta } from "../../conversation/replyMeta";
 import type { ReplyMedia } from "../../conversation/types";
 import { copyToClipboard } from "../../copyToClipboard";
 import type { ConversationMenuItem } from "./ConversationMenu";
 import { ConversationMarkdown } from "./ConversationMarkdown";
 import { ConversationEntryActions } from "./ConversationEntryActions";
+import { ConversationReplyMeta } from "./ConversationReplyMeta";
 import { copyAction } from "./copyAction";
 import { MediaMade } from "./media/MediaMade";
 import { MediaShots } from "./media/MediaShots";
@@ -25,11 +27,13 @@ export function ConversationAnswer({
   text,
   lead,
   reply,
+  meta,
   media = NO_MEDIA,
 }: {
   text: string;
   lead?: string[];
   reply?: boolean;
+  meta?: ReplyMeta;
   media?: ReplyMedia[];
 }) {
   const { quote, fork, forkCopy, scroller, resolve } = useConversationScope();
@@ -61,16 +65,19 @@ export function ConversationAnswer({
       {made.length > 0 && <MediaMade media={made} src={src} onOpen={open} />}
       {named.length > 0 && <MediaShots media={named} src={src} onOpen={(i) => open(made.length + i)} />}
       {viewer}
-      <ConversationEntryActions
-        inline={reply}
-        className={reply ? "-ml-1.5 mt-1.5" : "-top-3.5 right-0"}
-        actions={[
-          copyAction(shownText),
-          ...(readAloud ? [readAloud] : []),
-          { ...quoteIt, icon: Reply },
-          { label: "More", icon: Ellipsis, onClick: onMore, expanded: fromMore },
-        ]}
-      />
+      <div className={reply ? "-ml-1.5 mt-1.5 flex min-w-0 items-center gap-2" : undefined}>
+        <ConversationEntryActions
+          inline={reply}
+          className={reply ? "shrink-0" : "-top-3.5 right-0"}
+          actions={[
+            copyAction(shownText),
+            ...(readAloud ? [readAloud] : []),
+            { ...quoteIt, icon: Reply },
+            { label: "More", icon: Ellipsis, onClick: onMore, expanded: fromMore },
+          ]}
+        />
+        {reply && meta && <ConversationReplyMeta meta={meta} />}
+      </div>
       {menu(
         fromMore
           ? [copyMarkdown, ...forks]

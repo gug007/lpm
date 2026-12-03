@@ -86,8 +86,11 @@ data class TerminalUiState(
     val showsConversation: Boolean
         get() = offersConversation && viewMode == TerminalViewMode.Conversation
 
-    /** The composer shows for a terminal this phone drives and whose process lives. */
-    val showsComposer: Boolean get() = controlled && ended == null
+    /**
+     * The composer shows for a terminal whose process lives, and that this phone drives
+     * or shows as a chat, which reads and sends without holding control.
+     */
+    val showsComposer: Boolean get() = (controlled || showsConversation) && ended == null
 
     /** The limit bar above the composer, for a tab still running and not on its way elsewhere. */
     val shownLimitStop: LimitStop? get() = limitStop?.takeIf {

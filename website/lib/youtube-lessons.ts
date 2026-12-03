@@ -275,6 +275,13 @@ const LESSONS = {
       "Give every project and copy in lpm an About: a short note on what it's for, with its Jira ticket, Slack thread and GitHub pull request one click away as site icons in the sidebar, and the whole note a hover away.",
     uploadDate: "2026-12-02T09:00:00+00:00",
   },
+  "chat-mode": {
+    id: "oTP6osD_7K4",
+    name: "Chat Mode in lpm: Read Claude Code and Codex as a Conversation",
+    description:
+      "lpm can show a Claude Code tab as a chat instead of a terminal: start a prompt in the terminal, switch to the chat mid-run, send the next prompt and answer Claude's question with a click, then read the same kind of chat on your phone in lpm Link.",
+    uploadDate: "2026-12-03T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

@@ -200,7 +200,9 @@ private val claudeScriptSteps: List<Pair<Double, String>> = listOf(
         "steps, and move the payment logic into lib/payments.ts$RESET\r\n\r\n",
     2.6 to "$TEXT_DOT I'll look at the current checkout implementation first.\r\n\r\n",
     5.0 to "$TOOL_DOT ${BOLD}Explore$RESET(Find where checkout charges the card)\r\n" +
-        "  $DIM⎿  Done (9 tool uses · 41s)$RESET\r\n\r\n",
+        "  $DIM⎿  Done (9 tool uses · 41s)$RESET\r\n\r\n" +
+        "$TOOL_DOT ${BOLD}Explore$RESET(Find the tests that cover checkout)\r\n" +
+        "  $DIM⎿  Done (6 tool uses · 28s)$RESET\r\n\r\n",
     7.0 to "$TOOL_DOT ${BOLD}Read$RESET(app/checkout/page.tsx)\r\n" +
         "  $DIM⎿  Read 148 lines$RESET\r\n\r\n",
     9.0 to "$TOOL_DOT ${BOLD}Read$RESET(components/CheckoutForm.tsx)\r\n" +

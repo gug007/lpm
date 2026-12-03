@@ -67,9 +67,9 @@ describe("an agent session", () => {
   });
 
   it("waits on the question a reply ends with, and a yes carries it out", () => {
-    const a = agent({ prompt: "fix the failing build" });
+    const a = agent({ kind: "codex", prompt: "fix the failing build" });
     vi.advanceTimersByTime(5000);
-    expect(a.output()).toContain("Want me to patch them");
+    expect(a.output()).toContain("I can draft a patch");
     expect(a.last()).toMatchObject({ value: "Waiting", turnStart: NOW });
     a.session.input("\x1b[200~yes\x1b[201~");
     a.session.input("\r");
@@ -80,11 +80,38 @@ describe("an agent session", () => {
   });
 
   it("answers anything but a yes afresh", () => {
-    const a = agent({ prompt: "fix the failing build" });
+    const a = agent({ kind: "codex", prompt: "fix the failing build" });
     vi.advanceTimersByTime(5000);
     a.session.input("what does this project do?\r");
     vi.advanceTimersByTime(5000);
     expect(a.output()).toContain("Fresh project — nothing indexed yet");
+    expect(a.output()).not.toContain("All three TODOs");
+    expect(a.last()?.value).toBe("Done");
+  });
+
+  it("puts Claude's question as a choice, and an answer's number carries the turn on", () => {
+    const a = agent({ prompt: "fix the failing build" });
+    vi.advanceTimersByTime(5000);
+    expect(a.output()).toContain("Found 3 TODOs in this project. How should I handle them?");
+    expect(a.output()).toContain("❯ 1. Patch them (Recommended)");
+    expect(a.output()).toContain("  4. Chat about this");
+    expect(a.last()).toMatchObject({ value: "Waiting", turnStart: NOW });
+    a.session.input("x");
+    expect(a.last()?.value).toBe("Waiting");
+    a.session.input("1");
+    expect(a.output()).toContain("· Found 3 TODOs in this project. How should I handle them? → Patch them");
+    expect(a.last()).toMatchObject({ value: "Running", turnStart: NOW });
+    vi.advanceTimersByTime(5000);
+    expect(a.output()).toContain("All three TODOs in this project are resolved");
+    expect(a.last()?.value).toBe("Done");
+  });
+
+  it("ends the turn on a question put away with Esc", () => {
+    const a = agent({ prompt: "fix the failing build" });
+    vi.advanceTimersByTime(5000);
+    a.session.input("\x1b");
+    vi.advanceTimersByTime(100);
+    expect(a.output()).toContain("User declined to answer questions");
     expect(a.output()).not.toContain("All three TODOs");
     expect(a.last()?.value).toBe("Done");
   });
@@ -206,7 +233,7 @@ describe("an agent session", () => {
     a.session.input("\r");
     expect(a.output()).toContain("❯ [Pasted text #1 +3 lines]");
     vi.advanceTimersByTime(5000);
-    expect(a.output()).toContain("Want me to patch them");
+    expect(a.output()).toContain("How should I handle them?");
     expect(a.last()?.value).toBe("Waiting");
   });
 

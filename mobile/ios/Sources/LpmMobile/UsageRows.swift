@@ -146,7 +146,7 @@ func usageRows(_ snapshot: LimitsSnapshot?, today: AgentStats?, accounts: [Claud
 private func identitiesFor(_ provider: String, entries: [ProviderLimits],
                            accounts: [ClaudeAccountInfo]) -> [UsageIdentity] {
     if provider == "claude" { return claudeIdentities(entries, accounts: accounts) }
-    let latest = entries.filter { $0.provider == provider }.max { $0.updatedAt < $1.updatedAt }
+    let latest = latestEntry(entries, provider: provider)
     return [UsageIdentity(id: provider, name: providerMeta(provider).short, data: latest)]
 }
 

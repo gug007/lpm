@@ -11,6 +11,8 @@ struct ConversationList: Equatable {
     var loadingEarlier = false
     /// Prompts sent from here the transcript doesn't have yet, oldest first.
     var sending: [PendingPrompt] = []
+    /// How full the agent's context window is, as the last frame that said put it.
+    var usage: ConversationUsage?
 
     /// A whole list. What was scrolled back to stays when the list goes on from
     /// it; anything else is another conversation.
@@ -126,6 +128,7 @@ final class ConversationStore {
         if update.error == nil {
             list.loaded = true
             if update.reset { list.reset(update) } else { list.apply(update.items) }
+            if let usage = update.usage { list.usage = usage }
             seen.arrived(update.id, newest: list.items.last?.id)
         }
         guard lists[update.id] != list else { return }
@@ -205,10 +208,11 @@ final class ConversationStore {
         "\(source.terminal)/\(item)/\(index)"
     }
 
-    /// A prompt's thumbnail is 120×84 points: enough pixels to fill that at 3×.
+    /// Enough pixels to fill a prompt's thumbnail at 3×.
     private static func thumbSize(_ size: CGSize) -> CGSize {
         guard size.width > 0, size.height > 0 else { return size }
-        let scale = min(1, max(360 / size.width, 252 / size.height))
+        let shown = ConversationImageThumb.frame(size)
+        let scale = min(1, max(shown.width * 3 / size.width, shown.height * 3 / size.height))
         return CGSize(width: size.width * scale, height: size.height * scale)
     }
 

@@ -1,13 +1,17 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.model.AgentDialogOption
+import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.ConversationLimitMove
+import cx.lpm.mobile.core.model.TerminalInfo
 
 /** What a conversation's rows do beyond showing themselves. */
 @Stable
@@ -48,5 +52,19 @@ internal class ConversationActions(
     val picture: (path: String) -> ConversationMediaPicture? = { null },
     val onLoadPicture: (path: String) -> Unit = {},
     /** Reads a reply aloud, by its row's id; null where the app doesn't. */
-    val reading: (@Composable (row: String, markdown: String) -> MessageReading)? = null
+    val reading: (@Composable (row: String, markdown: String) -> MessageReading)? = null,
+    /** The tab's agent, "claude" or "codex", as its replies name their model. */
+    val provider: String = "claude",
+    /** The Mac's agents, for Codex's models and every agent's levels by name. */
+    val agentOptions: List<AgentOption>? = null,
+    /** The context card came up: it reads the plan's limits when nothing has yet. */
+    val onContextCard: () -> Unit = {},
+    /** Where a usage limit's error card can carry the conversation; null when the tab can't move. */
+    val limitMove: () -> ConversationLimitMove? = { null },
+    /** Continues the conversation on another account; false when nothing was sent. */
+    val onMoveAccount: (ConversationLimitMove.Offer) -> Boolean = { false },
+    /** An error card read as a usage limit: it reads the accounts it offers when nothing has yet. */
+    val onLimitCard: () -> Unit = {},
+    /** The Mac's accounts to continue the tab's conversation on, for the error card's Other Account. */
+    val accountChoices: (@Composable ColumnScope.(TerminalInfo) -> Unit)? = null
 )

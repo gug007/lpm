@@ -8,7 +8,7 @@ private const val PREVIEW_LENGTH = 40
 
 /**
  * The entry in a few words, for the button back to the end: a prompt's or an answer's
- * first line, a call's verb and subject, a notice.
+ * first line, a call's verb and subject, a notice, who of the team sent what.
  */
 internal fun ConversationItem.preview(): String {
     val words = when (val kind = kind) {
@@ -21,6 +21,8 @@ internal fun ConversationItem.preview(): String {
         is Kind.Tool -> listOf(kind.tool.verb, kind.tool.subject)
             .filter { it.isNotEmpty() }
             .joinToString(" ")
+
+        is Kind.Teammate -> kind.messages.joinToString(" · ") { "${it.name}: ${it.gist}" }
     }
     val line = words.trim()
     if (line.length <= PREVIEW_LENGTH) return line

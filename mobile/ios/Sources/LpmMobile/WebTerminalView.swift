@@ -60,6 +60,8 @@ struct WebTerminalView: UIViewRepresentable {
     var savedScreen: String? = nil
     /// The kept screen is up.
     var onSavedShown: (() -> Void)? = nil
+    /// The screen shows the terminal as a chat over this view.
+    var chat = false
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model, termId: term.id) }
 
@@ -124,7 +126,7 @@ struct WebTerminalView: UIViewRepresentable {
             output: { [coordinator] data in coordinator.feed(data) },
             submit: { [coordinator] text in coordinator.submit(text) },
             capture: { [coordinator] lines, done in coordinator.capture(lines, done) }
-        ))
+        ), chat: chat)
         return web
     }
 
@@ -134,13 +136,13 @@ struct WebTerminalView: UIViewRepresentable {
         context.coordinator.applyFontSize(fontSize)
         context.coordinator.applyTheme(theme)
         context.coordinator.applyHiddenInsets(hiddenInsets)
-        // Drawn for another screen's width, it isn't worth keeping.
-        context.coordinator.keeper.keeps = model.isControlled(term.id) && model.keepsScreen(of: term)
+        // Drawn for another screen's width, it isn't worth keeping. A chat sets no width.
+        context.coordinator.keeper.keeps = model.isControlled(term.id) && !chat && model.keepsScreen(of: term)
         context.coordinator.keeper.show(savedScreen)
-        // Re-assert the PTY size when this phone becomes the owner: taking control
+        // Re-assert the PTY size when this view starts driving it: taking control
         // triggers no new xterm sizeChanged on its own, so without this the PTY
         // would stay at the previous owner's geometry.
-        context.coordinator.controlChanged(controlled: model.isControlled(term.id))
+        context.coordinator.viewChanged(chat: chat, controlled: model.isControlled(term.id))
     }
 
     static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
@@ -175,11 +177,11 @@ struct WebTerminalView: UIViewRepresentable {
         // A seed that arrives before the page is ready; only the latest matters
         // since it's a full snapshot of the screen.
         private var pendingSeed: (data: String, cols: Int)?
-        // Last size xterm fitted to, and whether this phone currently owns the
-        // terminal — so ownership handoff can re-drive the PTY to the phone's size.
+        // Last size xterm fitted to, and whether this view drives the PTY's size —
+        // so ownership handoff or leaving the chat can re-drive it to the phone's.
         private var lastCols = 0
         private var lastRows = 0
-        private var wasControlled = false
+        private var drove = false
         // The insets last pushed to the page, so unchanged insets (the common
         // updateUIView case) skip a redundant cross-process evaluateJavaScript.
         private var lastAppliedInsets: (top: Int, bottom: Int)?
@@ -237,12 +239,15 @@ struct WebTerminalView: UIViewRepresentable {
             web?.evaluateJavaScript("window.lpmRevive()")
         }
 
-        /// On gaining ownership, resend the last fitted size so the PTY resizes to
-        /// this phone (model.resize drops sizes while not the owner, and a claim
-        /// fires no fresh sizeChanged).
-        func controlChanged(controlled: Bool) {
-            defer { wasControlled = controlled }
-            guard controlled, !wasControlled, lastCols > 0, lastRows > 0 else { return }
+        /// This view drives the PTY's size while the phone owns the terminal and draws
+        /// it here rather than as a chat (model.resize drops sizes otherwise). On
+        /// starting to, on gaining ownership or back from the chat, resend the size it
+        /// last fitted, once.
+        func viewChanged(chat: Bool, controlled: Bool) {
+            model?.showChat(termId, chat)
+            let drives = controlled && !chat
+            defer { drove = drives }
+            guard drives, !drove, lastCols > 0, lastRows > 0 else { return }
             model?.resize(termId, cols: lastCols, rows: lastRows)
         }
 

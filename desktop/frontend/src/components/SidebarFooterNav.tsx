@@ -204,7 +204,7 @@ export function SidebarFooterNav({
       onSelect: () => openTodosView(),
       description: "Work you wrote down for later, in every project. Run one with an agent when you're ready.",
       trailing: todosTrailing,
-      menuBadge: todosToReview > 0 ? reviewDot : undefined,
+      menuSignal: todosToReview > 0 ? "new" : undefined,
       menuHints: todosToReview > 0 ? [`${todosToReview} to-do${todosToReview === 1 ? "" : "s"} to review`] : [],
     },
     terminals: {
@@ -240,14 +240,7 @@ export function SidebarFooterNav({
       active: showScheduled,
       onSelect: onScheduled,
       trailing: automationsTrailing,
-      menuBadge:
-        waiting > 0 ? (
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-amber)]" />
-        ) : running > 0 ? (
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent-cyan)]" />
-        ) : (
-          <CountBadge count={unread} label="unread automations" />
-        ),
+      menuSignal: waiting > 0 ? "needs-you" : unread > 0 ? "new" : running > 0 ? "running" : undefined,
       menuHints: [
         waiting > 0 ? `${waiting} automation${waiting === 1 ? "" : "s"} waiting for your answer` : "",
         running > 0 ? "an automation is running" : "",

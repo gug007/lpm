@@ -74,7 +74,7 @@ internal fun conversationSurface(background: Color): Color =
  * said, and a line for each thing it did. It covers the terminal, which stays live
  * underneath, so the composer below goes on sending to the same tab. Dark, it keeps
  * the terminal's [background]. [onReadUpTo] hears the newest entry the reader has had
- * on screen.
+ * on screen. [meter] goes on the newest compacted notice.
  */
 @Composable
 internal fun ConversationScreen(
@@ -82,6 +82,7 @@ internal fun ConversationScreen(
     background: Color,
     actions: ConversationActions,
     modifier: Modifier = Modifier,
+    meter: ConversationMeterState = ConversationMeterState(),
     onReadUpTo: (String) -> Unit = {}
 ) {
     val colors = LpmTheme.colors
@@ -104,7 +105,7 @@ internal fun ConversationScreen(
                 Placeholder(state, Modifier.align(Alignment.Center))
             }
         }
-        Rows(state, actions, onReadUpTo)
+        Rows(state, actions, meter, onReadUpTo)
     }
 }
 
@@ -116,6 +117,7 @@ internal fun ConversationScreen(
 private fun Rows(
     state: ConversationUiState,
     actions: ConversationActions,
+    meter: ConversationMeterState,
     onReadUpTo: (String) -> Unit
 ) {
     val list = rememberLazyListState()
@@ -274,6 +276,7 @@ private fun Rows(
                         actions = actions,
                         next = !state.paced && row.id == state.items.lastOrNull()?.id,
                         stoppedAfter = state.stopped[row.id],
+                        meter = meter.takeIf { row.id == state.compacted },
                         preview = state.preview?.takeIf { row.holds(it) }
                     )
                 }

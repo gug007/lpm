@@ -1,17 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "../notifications/toast";
-import { registerComposerHost, unschedule } from "../sendLater/actions";
+import { queueWhenDone, registerComposerHost, scheduleWithUndo, type InputPrompt } from "../sendLater/actions";
 import { choiceAt, DEFAULT_CHOICE, loadLastChoice, saveLastChoice, type LastChoice } from "../sendLater/lastChoice";
-import { whenDoneSubject } from "../sendLater/status";
+import { whenDoneCopy } from "../sendLater/status";
 import { shortWhenLabel } from "../sendLater/time";
 import { withRepeat } from "../sendLater/repeat";
-import {
-  reschedulePrompt,
-  schedulePrompt,
-  takeEditedTime,
-  type ScheduledPrompt,
-  type ScheduledPromptKind,
-} from "../store/sendLater";
+import { reschedulePrompt, takeEditedTime, type ScheduledPrompt, type ScheduledPromptKind } from "../store/sendLater";
 
 export interface ComposerPrompt {
   id: string;
@@ -101,30 +95,16 @@ export function useComposerSendLater({
   const close = useCallback(() => setPicker(null), []);
   const closeDrafts = useCallback(() => setDraftsOpen(false), []);
 
-  // Take the prompt in the input onto the schedule, with Undo on the toast that
-  // says so (none when `done` is null). True once it's there.
-  const scheduleInput = useCallback(
-    async (at: number, kind: ScheduledPromptKind, done: string | null, failed: string, repeatMs = 0): Promise<boolean> => {
+  // Hand the prompt in the input to `put`, which clears it from the input once
+  // it's on the schedule. True once it's there.
+  const takeInput = useCallback(
+    async (put: (prompt: InputPrompt, placed: () => void) => Promise<boolean>): Promise<boolean> => {
       const prompt = readPrompt();
       if (!prompt || !claim(prompt.id)) return false;
       try {
-        const item = await schedulePrompt({
-          projectName,
-          historyKey,
-          terminalLabel: targetLabel,
-          agent,
-          text: prompt.text,
-          images: prompt.images,
-          dueAt: at,
-          kind,
-          repeatMs,
-        });
-        retire(prompt.id);
-        if (done) toast.success(done, { action: { label: "Undo", onClick: () => void unschedule(item) } });
-        return true;
-      } catch (err) {
-        toast.error(`${failed}: ${String(err)}`);
-        return false;
+        const { text, images } = prompt;
+        const input = { projectName, historyKey, terminalLabel: targetLabel, agent, text, images };
+        return await put(input, () => retire(prompt.id));
       } finally {
         release(prompt.id);
       }
@@ -148,24 +128,23 @@ export function useComposerSendLater({
         return;
       }
       const done = withRepeat(`Scheduled for ${shortWhenLabel(at, Date.now())}`, repeatMs);
-      if (await scheduleInput(at, kind, done, "Couldn't schedule it", repeatMs)) {
-        setPicker(null);
-      }
+      const scheduled = await takeInput((prompt, placed) =>
+        scheduleWithUndo({ ...prompt, dueAt: at, kind, repeatMs }, done, "Couldn't schedule it", placed),
+      );
+      if (scheduled) setPicker(null);
     },
-    [picker, scheduleInput],
+    [picker, takeInput],
   );
 
-  // Queue the prompt to go out once the agent (or a shell's command) finishes:
-  // due at once, held by the sender while the terminal is busy.
-  const subject = whenDoneSubject(agent, targetLabel);
+  const copy = whenDoneCopy(agent, targetLabel);
   const sendWhenDone = useCallback(
-    () => scheduleInput(Date.now(), "done", `Sends when ${subject} finishes`, "Couldn't queue it"),
-    [scheduleInput, subject],
+    () => takeInput((prompt, placed) => queueWhenDone(prompt, copy.queued, placed)),
+    [takeInput, copy.queued],
   );
 
   // A prompt sent while the agent works: held in the tray above the input,
   // which says so, until the agent finishes.
-  const queue = useCallback(() => scheduleInput(Date.now(), "done", null, "Couldn't queue it"), [scheduleInput]);
+  const queue = useCallback(() => takeInput((prompt, placed) => queueWhenDone(prompt, null, placed)), [takeInput]);
 
   return {
     picker,
@@ -175,7 +154,7 @@ export function useComposerSendLater({
     pick,
     sendWhenDone,
     queue,
-    whenDoneHint: `Waits for ${subject} to finish, then sends`,
+    whenDoneHint: copy.hint,
     draftsOpen: draftsOpen && shown,
     closeDrafts,
   };

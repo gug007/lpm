@@ -1,4 +1,5 @@
 import { promptPreview } from "../sendLater/preview";
+import { teammateGist, teammateName } from "./teammates";
 import type { ConversationItem } from "./types";
 
 // Markdown as the words it reads as, on one line.
@@ -20,6 +21,11 @@ const LABEL_CHARS = 40;
 // An entry in a few words: a prompt or answer's start, a step's line.
 export function entryLabel(item: ConversationItem): string {
   if (item.kind === "prompt") return promptPreview(item.text, LABEL_CHARS);
-  const text = item.kind === "tool" ? [item.verb, item.subject].filter(Boolean).join(" ") : plainText(item.text);
+  const text =
+    item.kind === "tool"
+      ? [item.verb, item.subject].filter(Boolean).join(" ")
+      : item.kind === "teammate"
+        ? item.messages.map((message) => `${teammateName(message)}: ${plainText(teammateGist(message))}`).join(" · ")
+        : plainText(item.text);
   return text.length > LABEL_CHARS ? `${text.slice(0, LABEL_CHARS).trimEnd()}…` : text;
 }

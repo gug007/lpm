@@ -81,7 +81,7 @@ struct ConversationPrompt: View {
     private var attached: some View {
         if let image, model.conversations.showsImages {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(alignment: .bottom, spacing: 6) {
                     ForEach(0..<images, id: \.self) { index in
                         ConversationImageThumb(source: image.source, item: image.item, index: index)
                     }

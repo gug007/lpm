@@ -87,6 +87,36 @@ describe("Tooltip over a button that opens a popover", () => {
   });
 });
 
+describe("Tooltip over a list that scrolls", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  let triggerTop: number;
+  beforeEach(() => {
+    triggerTop = 400;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("tooltip-in") ? new DOMRect(0, 0, 80, 28) : new DOMRect(100, triggerTop, 28, 28);
+    });
+  });
+
+  const scroll = () =>
+    act(() => {
+      host.dispatchEvent(new Event("scroll"));
+    });
+
+  it("goes when the scroll carries its trigger out from under the pointer", () => {
+    hover();
+    triggerTop = 340;
+    scroll();
+    expect(tooltip()).toBeNull();
+  });
+
+  it("stays for a scroll that leaves its trigger where it was", () => {
+    hover();
+    scroll();
+    expect(tooltip()?.textContent).toBe("Memory");
+  });
+});
+
 describe("Tooltip with buttons of its own", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());

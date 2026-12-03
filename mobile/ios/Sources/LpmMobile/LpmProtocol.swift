@@ -201,15 +201,19 @@ enum Wire {
     }
     /// Subscribe to a terminal's output. `from` is the byte-stream offset this
     /// phone already applied: the Mac then replies with just the slice missed
-    /// since (keeping the screen as-is) instead of a full screen replay.
-    static func sub(id: String, from: Int? = nil) -> String {
+    /// since (keeping the screen as-is) instead of a full screen replay. `chat`:
+    /// the screen shows the terminal as a chat, which leaves control where it is.
+    static func sub(id: String, from: Int? = nil, chat: Bool = false) -> String {
         var body: [String: Any] = ["t": "sub", "id": id]
         if let from { body["from"] = from }
+        if chat { body["chat"] = true }
         return json(body)
     }
     static func unsub(id: String) -> String { json(["t": "unsub", "id": id]) }
     /// Take control of a terminal shown live elsewhere (the "Take control" button).
     static func claim(id: String) -> String { json(["t": "claim", "id": id]) }
+    /// The screen switched to its chat: stop presenting the terminal, keep its stream.
+    static func release(id: String) -> String { json(["t": "release", "id": id]) }
     static func presence(active: Bool) -> String { json(["t": "presence", "active": active]) }
     static func input(id: String, data: String) -> String { json(["t": "in", "id": id, "d": data]) }
     static func resize(id: String, cols: Int, rows: Int) -> String {
@@ -2934,7 +2938,7 @@ private func statInt(_ o: [String: Any], _ key: String) -> Int {
 /// (cacheCreation + cacheRead); `cacheCreation1hInputTokens ⊆ cacheCreationInputTokens`;
 /// `reasoningTokens ⊆ outputTokens`; `totalTokens = inputTokens + outputTokens`. These
 /// invariants drive the cache/reasoning shares.
-struct UsageTokens {
+struct UsageTokens: Equatable {
     let inputTokens: Int
     let cachedInputTokens: Int
     let cacheCreationInputTokens: Int

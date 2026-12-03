@@ -27,9 +27,9 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ToggleRow
+import cx.lpm.mobile.core.designsystem.theme.ActionTint
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.actions.R as ActionsR
-import cx.lpm.mobile.feature.actions.button.ActionTint
 
 /**
  * The desktop's action color picker (iOS `ActionColorPicker`): no color, then the

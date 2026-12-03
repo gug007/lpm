@@ -1,0 +1,77 @@
+import { sameMeta } from "./replyMeta";
+import type { ConversationRow, StepEntry } from "./rows";
+import type { TextItem, ToolItem } from "./types";
+
+// Whether a row draws the same as before: entries the feed didn't change keep
+// their identity, so a view needn't draw them again.
+export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
+  if (a.kind !== b.kind || a.id !== b.id) return false;
+  switch (a.kind) {
+    case "item":
+      return (
+        a.item === (b as typeof a).item &&
+        a.reply === (b as typeof a).reply &&
+        sameItems(a.lead, (b as typeof a).lead) &&
+        sameMeta(a.meta, (b as typeof a).meta)
+      );
+    case "agent":
+      return a.item === (b as typeof a).item;
+    case "agents":
+      return sameItems(a.items, (b as typeof a).items);
+    case "plan":
+      return a.todos === (b as typeof a).todos;
+    case "steps":
+      return sameSteps(a.steps, (b as typeof a).steps);
+    case "work": {
+      // Its totals all come from the calls its rows hold.
+      const other = (b as typeof a).work;
+      return (
+        a.work.worked === other.worked &&
+        a.work.rows.length === other.rows.length &&
+        a.work.rows.every((row, i) => sameRow(row, other.rows[i]))
+      );
+    }
+    case "day":
+      return a.day === (b as typeof a).day;
+    case "gap":
+      return a.hours === (b as typeof a).hours;
+    case "turnEnd":
+      return JSON.stringify(a.end) === JSON.stringify((b as typeof a).end);
+  }
+}
+
+export const sameItems = (a: (TextItem | ToolItem)[] = [], b: (TextItem | ToolItem)[] = []) =>
+  a.length === b.length && a.every((item, i) => item === b[i]);
+
+function sameSteps(a: StepEntry[], b: StepEntry[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((entry, i) => {
+      const other = b[i];
+      if (entry.kind === "tool") return other.kind === "tool" && entry.item === other.item;
+      return other.kind === entry.kind && sameItems(entry.calls, other.calls);
+    })
+  );
+}
+
+// Whether entry `id` is in `row`, folded away or not.
+export function rowHolds(row: ConversationRow, id: string): boolean {
+  switch (row.kind) {
+    case "item":
+      return row.item.id === id || !!row.lead?.some((piece) => piece.id === id);
+    case "agent":
+      return row.item.id === id;
+    case "agents":
+      return row.items.some((item) => item.id === id);
+    case "plan":
+      return row.id === id;
+    case "steps":
+      return row.steps.some((entry) =>
+        entry.kind === "tool" ? entry.item.id === id : entry.calls.some((call) => call.id === id),
+      );
+    case "work":
+      return row.work.rows.some((inner) => rowHolds(inner, id));
+    default:
+      return false;
+  }
+}

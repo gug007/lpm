@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 pub(crate) const RECENT_SESSIONS: usize = 50;
 
-#[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TokenUsage {
     pub input_tokens: u64,

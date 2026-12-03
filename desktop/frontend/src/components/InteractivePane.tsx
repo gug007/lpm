@@ -1683,9 +1683,10 @@ export function InteractivePane({
   // presents as a candidate owner. Claim also registers the presenter, so it
   // subsumes present. Later window-focus events re-claim via `onWinFocus`.
   // Unpresenting on hide/unmount transfers ownership to a remaining presenter
-  // instead of stranding it on a window that no longer shows the terminal.
+  // instead of stranding it on a window that no longer shows the terminal. A pane
+  // covered by its chat draws nothing, so it leaves control to whoever shows it.
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || covered) return;
     const session = sessionRef.current;
     if (session) session.presenting = true;
     const call =
@@ -1700,7 +1701,7 @@ export function InteractivePane({
       if (session) session.presenting = false;
       TerminalUnpresentControl(terminalId, REALM.kind, REALM.id).catch(() => {});
     };
-  }, [terminalId, visible]);
+  }, [terminalId, visible, covered]);
 
   // When this terminal's owner changes (we took control, another surface did, or
   // the previous owner left), re-fit + re-drive geometry so a newly-owning window

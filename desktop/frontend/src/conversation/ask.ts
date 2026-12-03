@@ -1,4 +1,5 @@
 import type { AgentDialogOption } from "../agentDialog";
+import { opensTurn } from "./teammates";
 import type { ConversationItem, ConversationPart, ToolItem } from "./types";
 
 // What the agent wants to do, by the verb its waiting step carries.
@@ -17,7 +18,7 @@ const WANTS: Record<string, string> = {
 export function waitingStep(items: ConversationItem[]): ToolItem | undefined {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
-    if (item.kind === "prompt") return undefined;
+    if (opensTurn(item)) return undefined;
     if (item.kind === "tool" && item.state === "running") return item;
   }
   return undefined;
@@ -33,7 +34,7 @@ export function askTitle(agent: string, step: ToolItem | undefined): string | nu
   return step.subject ? `${agent} wants to ${wants} ${step.subject}` : null;
 }
 
-const RECOMMENDED = /\s*\(recommended\)\s*$/i;
+export const RECOMMENDED = /\s*\(recommended\)\s*$/i;
 const TYPE_SOMETHING = /^type something\.?$/i;
 
 /** An answer as the card words it: the "(Recommended)" an agent tags its pick

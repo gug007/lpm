@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.model
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -80,5 +82,30 @@ class ConversationAskTest {
             ConversationAsk.optionText(option("Chat about this", typed = true)).label
         )
         assertEquals("Type something.", ConversationAsk.optionText(option("Type something.")).label)
+    }
+
+    @Test
+    fun `a pick-many question carries its boxes and submit`() {
+        val dialog = AgentDialog.parse(
+            Json.parseToJsonElement(
+                """{"id": "0123456789abcdef", "question": "Which colors do you like?",
+                "options": [{"key": "1", "label": "Red", "checked": false},
+                            {"key": "2", "label": "Green", "checked": true},
+                            {"key": "3", "label": "Type something", "typed": true, "checked": false},
+                            {"key": "4", "label": "Chat about this", "typed": true}],
+                "submit": {"key": "\t", "label": "Submit"}}"""
+            ).jsonObject
+        )!!
+        assertEquals(listOf(false, true, false, null), dialog.options.map { it.checked })
+        assertEquals(listOf(true, true, false, false), dialog.options.map { it.toggles })
+        assertEquals("Submit", dialog.submit?.label)
+        assertEquals(AgentDialogOption.SUBMIT_KEY, dialog.submit?.key)
+        val older = AgentDialog.parse(
+            Json.parseToJsonElement(
+                """{"id": "0123456789abcdef", "options": [{"key": "1"}, {"key": "2"}]}"""
+            ).jsonObject
+        )!!
+        assertNull(older.submit)
+        assertFalse(older.options.any { it.toggles })
     }
 }

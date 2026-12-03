@@ -139,6 +139,8 @@ class TerminalViewModel @AssistedInject constructor(
                 conversationRead = views.read
             )
         }
+            // Told before the screen draws it, so a size sent back from the chat goes out.
+            .onEach { terminals.showChat(currentId, it.showsConversation) }
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5_000),
@@ -262,7 +264,7 @@ class TerminalViewModel @AssistedInject constructor(
         val old = currentId
         val replacedHere =
             store.state.value.endedTerminals[old]?.restarting == true || next.switchedFrom == old
-        if (store.isControlled(old)) store.claimControl(next.id)
+        if (store.isControlled(old) && !store.showsChat(old)) store.claimControl(next.id)
         session?.store<ComposerSessions>()?.carryDraft(from = old, to = next)
         live.value = false
         successor.value = next
@@ -342,7 +344,7 @@ class TerminalViewModel @AssistedInject constructor(
         val id = currentId
         screenIds[screen] = id
         streamingFrom = session?.state?.value?.activeMacId
-        terminals?.openTerminalScreen(id, screen, hooks)
+        terminals?.openTerminalScreen(id, screen, hooks, uiState.value.showsConversation)
     }
 
     fun closeScreen(screen: Any) {

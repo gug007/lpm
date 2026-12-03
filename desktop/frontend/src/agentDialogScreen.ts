@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { interactivePaneOutputAt, interactiveSessions } from "./components/InteractivePane";
-import { sameDialog, type AgentDialog, type AgentDialogOption } from "./agentDialog";
+import { answerKeys, sameDialog, type AgentDialog, type AgentDialogOption } from "./agentDialog";
 import { screenDialog } from "./components/terminal/screenDialog";
 import { sendTerminalInput } from "./terminal-io";
 
@@ -13,15 +13,15 @@ export function readAgentDialog(terminalId: string): AgentDialog | null {
   return term ? screenDialog(term) : null;
 }
 
-/** Picks `option` by typing its number, the way a keypress in the terminal
- *  would — unless the screen no longer shows the dialog it was picked from. */
+/** Picks `option` with the keys the terminal takes for it — unless the screen no
+ *  longer shows the dialog it was picked from. */
 export async function answerAgentDialog(
   terminalId: string,
   shown: AgentDialog,
   option: AgentDialogOption,
 ): Promise<"sent" | "changed"> {
   if (!sameDialog(readAgentDialog(terminalId), shown)) return "changed";
-  await sendTerminalInput(terminalId, option.key);
+  await sendTerminalInput(terminalId, answerKeys(shown, option));
   return "sent";
 }
 

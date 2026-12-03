@@ -163,7 +163,7 @@ fn running(items: &[Item]) -> Vec<usize> {
     let mut found = Vec::new();
     for (at, item) in items.iter().enumerate().rev() {
         match &item.body {
-            Body::Prompt { .. } => break,
+            Body::Prompt { .. } | Body::Teammate { .. } => break,
             Body::Tool(call) if call.agent.is_some() && call.state == ToolState::Running => {
                 found.push(at)
             }

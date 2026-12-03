@@ -107,6 +107,7 @@ fn live(model: &str, model_at: i64, effort: &str, effort_at: i64) -> LiveReading
         model_at,
         effort: effort.into(),
         effort_at,
+        ..Default::default()
     }
 }
 

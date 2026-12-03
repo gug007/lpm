@@ -6,12 +6,15 @@ enum ConversationRow: Identifiable, Equatable {
     /// A prompt, an answer or a notice.
     case item(ConversationItem)
     /// A finished turn's closing words, which keep their actions under them: one
-    /// entry when written in pieces, `lead` the pieces before `item`.
-    case reply(ConversationItem, lead: [ConversationItem])
+    /// entry when written in pieces, `lead` the pieces before `item`, and `meta`
+    /// what the turn ran on and took.
+    case reply(ConversationItem, lead: [ConversationItem], meta: ConversationReplyMeta? = nil)
     /// Neighbouring calls on one card.
     case steps([ConversationStep])
     /// A subagent's call, on a card of its own.
     case agent(ConversationItem)
+    /// Subagents sent off together, one after another with nothing between.
+    case agents([ConversationItem])
     /// The to-do list a to-do update left, by the update's id.
     case plan(id: String, todos: [ConversationTodo])
     /// A finished turn's work, behind one line.
@@ -24,7 +27,8 @@ enum ConversationRow: Identifiable, Equatable {
 
     var id: String {
         switch self {
-        case .item(let item), .reply(let item, _), .agent(let item): return item.id
+        case .item(let item), .reply(let item, _, _), .agent(let item): return item.id
+        case .agents(let items): return "agents:" + (items.first?.id ?? "")
         case .plan(let id, _): return id
         case .steps(let steps): return "steps:" + (steps.first?.firstCall?.id ?? "")
         case .work(let work): return "work:" + work.turn
@@ -38,7 +42,8 @@ enum ConversationRow: Identifiable, Equatable {
     func holds(_ id: String) -> Bool {
         switch self {
         case .item(let item), .agent(let item): return item.id == id
-        case .reply(let item, let lead): return item.id == id || lead.contains { $0.id == id }
+        case .reply(let item, let lead, _): return item.id == id || lead.contains { $0.id == id }
+        case .agents(let items): return items.contains { $0.id == id }
         case .plan(let plan, _): return plan == id
         case .steps(let steps): return steps.contains { $0.calls.contains { $0.id == id } }
         case .work(let work): return work.rows.contains { $0.holds(id) }
@@ -47,38 +52,40 @@ enum ConversationRow: Identifiable, Equatable {
     }
 }
 
-/// One line of a run of steps: a call, or neighbouring reads and searches as one.
+/// One line of a run of steps: a call, neighbouring reads and searches as one, or
+/// in a finished turn's work, neighbouring edits as one.
 enum ConversationStep: Identifiable, Equatable {
     case tool(ConversationItem)
     case lookups([ConversationItem])
+    case edits([ConversationItem])
 
     var id: String {
         switch self {
         case .tool(let item): return item.id
         case .lookups(let items): return "lookups:" + (items.first?.id ?? "")
+        case .edits(let items): return "edits:" + (items.first?.id ?? "")
         }
     }
 
     var calls: [ConversationItem] {
         switch self {
         case .tool(let item): return [item]
-        case .lookups(let items): return items
+        case .lookups(let items), .edits(let items): return items
         }
     }
 
     var firstCall: ConversationItem? { calls.first }
 }
 
-/// A finished turn's work, between its prompt and its answer.
+/// A finished turn's work, between its prompt and its answer, and what it came to
+/// by kind of step (`parts`).
 struct ConversationWork: Equatable {
     /// The turn's prompt.
     let turn: String
     let worked: TimeInterval?
-    let steps: Int
-    /// Files edited.
-    let edited: Int
-    /// Commands run.
-    let ran: Int
+    /// What the work did, a part a kind in the order a turn usually goes, leaving out
+    /// what's none: "1 agent", "read 3", "searched 1", "edited 5", "ran 2", "2 more".
+    let parts: [ConversationWorkPart]
     let rows: [ConversationRow]
     /// Calls still failed when the turn ended, shown without opening it.
     var failed: [ConversationItem] = []
@@ -89,17 +96,6 @@ struct ConversationWork: Equatable {
     var failedLabel: String? { failed.isEmpty ? nil : "\(failed.count) failed" }
     /// "1 failed, then passed": failures a later run of the same step put right.
     var fixedLabel: String? { fixed == 0 ? nil : "\(fixed) failed, then passed" }
-}
-
-/// "14 steps, edited 3 files, ran 4 commands".
-func workLabel(steps: Int, edited: Int, ran: Int) -> String {
-    [
-        conversationCount(steps, "step", "steps"),
-        edited > 0 ? "edited \(conversationCount(edited, "file", "files"))" : nil,
-        ran > 0 ? "ran \(conversationCount(ran, "command", "commands"))" : nil,
-    ]
-    .compactMap { $0 }
-    .joined(separator: ", ")
 }
 
 /// "An hour later", "3 hours later".
@@ -135,6 +131,7 @@ extension ConversationItem {
         case .prompt(let text, _), .notice(let text, _): words = Self.firstLine(text)
         case .text(let text): words = MarkdownText.plainText(Self.firstLine(text))
         case .tool(let tool): words = tool.subject.isEmpty ? tool.verb : "\(tool.verb) \(tool.subject)"
+        case .teammate(let messages): words = messages.map { "\($0.name): \($0.gist)" }.joined(separator: " · ")
         }
         let line = words.trimmingCharacters(in: .whitespaces)
         guard line.count > Self.previewLength else { return line }

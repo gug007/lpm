@@ -195,7 +195,7 @@ pub(crate) fn caller(app: &AppHandle, peer: Option<u32>, pane: &str) -> Caller {
     }
 }
 
-fn capitalized(s: &str) -> String {
+pub(crate) fn capitalized(s: &str) -> String {
     let mut chars = s.chars();
     chars
         .next()

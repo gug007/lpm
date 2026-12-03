@@ -34,13 +34,15 @@ struct ConversationStepTail: View {
 /// How long a command has been running, from when the agent started it.
 struct ConversationStepClock: View {
     let since: Date
+    var font: Font = .footnote
+    var style: HierarchicalShapeStyle = .secondary
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             Text(formatDuration(max(0, Int(context.date.timeIntervalSince(since)))))
-                .font(.footnote)
+                .font(font)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(style)
         }
     }
 }

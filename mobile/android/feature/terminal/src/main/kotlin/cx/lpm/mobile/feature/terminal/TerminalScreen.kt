@@ -151,6 +151,7 @@ internal fun TerminalScreen(
                         onResize = stream.onResize,
                         modifier = Modifier.fillMaxSize(),
                         controlled = state.controlled,
+                        chat = state.showsConversation,
                         hiddenInsets = hidden,
                         textExtent = textExtent,
                         fontSize = state.look.fontSize,
@@ -174,7 +175,9 @@ internal fun TerminalScreen(
                         !(state.kept != null && savedShown) && state.keptAnswer == null,
                     background = ground
                 )
-                if (!state.controlled && state.ended == null && state.kept == null) {
+                if (!state.controlled && state.ended == null && state.kept == null &&
+                    !state.showsConversation
+                ) {
                     ControlHandoffView(
                         ownerLabel = state.ownerLabel,
                         background = ground,
@@ -201,12 +204,6 @@ internal fun TerminalScreen(
                 limitBar()
                 if (state.showsComposer) {
                     composer()
-                } else if (state.showsConversation && state.ended == null && state.kept == null) {
-                    ControlHandoffBar(
-                        ownerLabel = state.ownerLabel,
-                        background = around,
-                        onTakeControl = onTakeControl
-                    )
                 } else if (endedHere != null) {
                     TerminalEndedBar(
                         label = terminal.label,

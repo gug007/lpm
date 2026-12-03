@@ -13,6 +13,8 @@ struct ConversationShown {
     var newest: String?
     /// How long each stopped turn ran, by its notice.
     var stopped: [String: Int] = [:]
+    /// The newest compacted notice, which ends in how much context is left now.
+    var compaction: String?
     /// The agent's status as of the entries (`ConversationPace`): a call without its
     /// result is going on now.
     var live = false
@@ -52,6 +54,10 @@ final class ConversationShownCache {
         shown.entries = items.map(\.id)
         shown.newest = items.last?.preview
         shown.stopped = ConversationNotices.stoppedAfter(items)
+        shown.compaction = items.last {
+            if case .notice(_, .compacted?) = $0.kind { return true }
+            return false
+        }?.id
         self.items = items
         self.working = working
         self.firstNew = firstNew

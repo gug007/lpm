@@ -472,7 +472,8 @@ struct TerminalComposer: View {
         return layout {
             if terminalTools {
                 SpecialKeyBar(key: key, answers: model.answerSource(terminal: termId, project: project),
-                              view: viewMode, reply: replies)
+                              view: viewMode, reply: replies,
+                              context: viewMode == nil ? nil : model.conversationSource(terminal: termId, project: project))
                     .padding(.bottom, sideBySide ? 8 : 0)
             }
             if !sideBySide {

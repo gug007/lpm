@@ -88,7 +88,8 @@ internal object TerminalKeys {
  *
  * An agent tab that can show its conversation starts the row with the other [view].
  * While the conversation shows, the row keeps the keys that stop the agent and
- * offers replies that go out as Send sends them, unless [onReply] is null.
+ * offers replies that go out as Send sends them, unless [onReply] is null, and ends
+ * with the conversation's [context] meter.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -97,7 +98,8 @@ internal fun SpecialKeyBar(
     onHideKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
     view: TerminalViewChoice? = null,
-    onReply: ((String) -> Unit)? = null
+    onReply: ((String) -> Unit)? = null,
+    context: (@Composable (Modifier) -> Unit)? = null
 ) {
     val chat = view?.mode == TerminalViewMode.Conversation
     Row(
@@ -131,6 +133,9 @@ internal fun SpecialKeyBar(
             } else {
                 TerminalOnlyKeys(onKey)
             }
+        }
+        if (chat && context != null) {
+            context(Modifier.padding(end = if (WindowInsets.isImeVisible) 4.dp else 12.dp))
         }
         if (WindowInsets.isImeVisible) {
             ComposerDivider(vertical = true, alpha = 1f)

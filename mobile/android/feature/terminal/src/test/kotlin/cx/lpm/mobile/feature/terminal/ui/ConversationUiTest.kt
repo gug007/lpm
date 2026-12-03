@@ -23,7 +23,6 @@ import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.ConversationTool.State
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.rows
-import cx.lpm.mobile.feature.terminal.ControlHandoffBar
 import cx.lpm.mobile.feature.terminal.conversation.ConversationActions
 import cx.lpm.mobile.feature.terminal.conversation.ConversationScreen
 import cx.lpm.mobile.feature.terminal.conversation.ConversationUiState
@@ -101,8 +100,7 @@ class ConversationUiTest {
                 tool("e2", "edit", "Edited", "b.ts", "/p/b.ts", 3 to 0, at = now + 134_000)
             )
         )
-        compose.onNodeWithContentDescription("Worked 2m 14s, 2 steps, edited 2 files")
-            .assertExists()
+        compose.onNodeWithContentDescription("Worked 2m 14s, edited 2").assertExists()
         compose.onNodeWithContentDescription("2 files changed, 5 added, 1 removed").assertExists()
         compose.onNodeWithContentDescription("b.ts, 3 added, 0 removed").performClick()
         compose.onNodeWithContentDescription("Open b.ts").performClick()
@@ -287,13 +285,5 @@ class ConversationUiTest {
         state = ConversationUiState(error = "No such project")
         compose.onNodeWithText("Couldn't Load the Conversation").assertExists()
         compose.onNodeWithText("No such project").assertExists()
-    }
-
-    @Test
-    fun `a conversation driven elsewhere offers control instead of the composer`() {
-        show { ControlHandoffBar("Studio Mac", Color.Black, onTakeControl = { events += "take" }) }
-        compose.onNodeWithText("Active on Studio Mac").assertExists()
-        compose.onNodeWithText("Take control").performClick()
-        assertEquals(listOf("take"), events)
     }
 }

@@ -1,7 +1,8 @@
 //! The dialog an agent waits on, for a phone's project list: read off the
 //! terminal's screen the way the desktop sidebar reads it (SidebarAgentAsk.tsx),
-//! and answered by typing the option's number — only while the same report is
-//! still waiting and the screen still shows the dialog the phone was shown.
+//! and answered with the keys the terminal takes for the option — only while the
+//! same report is still waiting and the screen still shows the dialog the phone
+//! was shown.
 use super::RemoteHub;
 use crate::action_exec::clip;
 use crate::agent_dialog::{self, AgentDialog};
@@ -59,15 +60,15 @@ pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
     out
 }
 
-/// Whether `terminal` still shows the dialog a phone was shown (`shown`, its
-/// id), with `option` among its choices.
+/// The keys that pick `option` while `terminal` still shows the dialog a phone
+/// was shown (`shown`, its id) with `option` among its choices.
 pub(super) fn still_shown(
     hub: &RemoteHub,
     app: &AppHandle,
     terminal: &str,
     shown: &str,
     option: &str,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let dialog = on_screen(hub, app, terminal)
         .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
     check(&dialog, shown, option)
@@ -128,14 +129,17 @@ fn check_allow(dialog: &AgentDialog, shown: &str, option: &str) -> Result<(), St
     Ok(())
 }
 
-fn check(dialog: &AgentDialog, shown: &str, option: &str) -> Result<(), String> {
+fn check(dialog: &AgentDialog, shown: &str, option: &str) -> Result<String, String> {
     if agent_dialog::fingerprint(dialog) != shown {
         return Err("The question changed. Check it again before answering.".into());
     }
-    if !dialog.options.iter().any(|o| o.key == option) {
-        return Err("That choice isn't one the question offers.".into());
-    }
-    Ok(())
+    dialog
+        .options
+        .iter()
+        .chain(&dialog.submit)
+        .find(|o| o.key == option)
+        .map(|o| agent_dialog::answer_keys(dialog, o))
+        .ok_or_else(|| "That choice isn't one the question offers.".into())
 }
 
 #[cfg(test)]
@@ -149,7 +153,7 @@ mod tests {
     #[test]
     fn a_pick_needs_the_dialog_the_phone_was_shown() {
         let shown = agent_dialog::fingerprint(&dialog());
-        assert!(check(&dialog(), &shown, "2").is_ok());
+        assert_eq!(check(&dialog(), &shown, "2"), Ok("2".into()));
         assert!(check(&dialog(), "0123456789abcdef", "2").is_err());
     }
 
@@ -175,5 +179,38 @@ mod tests {
         let shown = agent_dialog::fingerprint(&dialog());
         assert!(check(&dialog(), &shown, "3").is_err());
         assert!(check(&dialog(), &shown, "\r").is_err());
+        assert!(check(&dialog(), &shown, agent_dialog::SUBMIT_KEY).is_err());
+    }
+
+    #[test]
+    fn a_pick_types_what_the_dialog_takes() {
+        let preview = agent_dialog::parse(
+            &[
+                "Which one?",
+                "❯ 1. Stacked   ┌──────┐",
+                "  2. Grid      │ a  b │",
+                "               └──────┘",
+                "               Notes: press n to add notes",
+            ],
+            60,
+        )
+        .unwrap();
+        let shown = agent_dialog::fingerprint(&preview);
+        assert_eq!(check(&preview, &shown, "2"), Ok("2\r".into()));
+
+        let many = agent_dialog::parse(
+            &[
+                "Which ones?",
+                "❯ 1. [ ] Red",
+                "  2. [✔] Green",
+                "     Submit",
+                "  3. Chat about this",
+            ],
+            60,
+        )
+        .unwrap();
+        let shown = agent_dialog::fingerprint(&many);
+        assert_eq!(check(&many, &shown, "1"), Ok("1".into()));
+        assert_eq!(check(&many, &shown, agent_dialog::SUBMIT_KEY), Ok("\t".into()));
     }
 }

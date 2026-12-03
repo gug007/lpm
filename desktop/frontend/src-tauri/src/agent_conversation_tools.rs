@@ -70,6 +70,7 @@ pub(crate) fn started(name: &str, input: &Value) -> Option<ToolCall> {
         "SendMessage" => {
             ToolCall::new(What::Other, "Messaging", one_line(field("to"))).then("Messaged")
         }
+        "ListAgents" => ToolCall::new(What::Other, "Checking on agents", "").then("Checked on agents"),
         "TaskStop" | "KillShell" | "KillBash" => {
             let call = ToolCall::new(What::Other, "Stopping a background task", "");
             call.then("Stopped a background task")

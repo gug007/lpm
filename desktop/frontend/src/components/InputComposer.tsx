@@ -85,6 +85,7 @@ import { useComposerUndo } from "../hooks/useComposerUndo";
 import { useComposerTokenMenu, type ComposerTokenMenu } from "../hooks/useComposerTokenMenu";
 import { MentionMenu } from "./MentionMenu";
 import { isImeComposing } from "../imeComposing";
+import { TERMINAL_FONT_FAMILY } from "./terminal-utils";
 
 export { EMPTY_COMPOSER };
 export type { ComposerImage, ComposerValue };
@@ -111,7 +112,9 @@ interface InputComposerProps {
   onSubmit?: () => void;
   // "terminal" frames the box like the terminal's own composer: flush with
   // what's above it and focusing quietly. Dialogs keep the accent focus.
-  tone?: "dialog" | "terminal";
+  // "terminal-input" is that composer whole: its monospace field, the tools on
+  // the left, and `aside`, the mic and `footer` at the right.
+  tone?: "dialog" | "terminal" | "terminal-input";
   // Text size of the field and its placeholder, in px.
   fontSize?: number;
   // When set, a message-history button recalls past prompts for this project.
@@ -126,6 +129,7 @@ interface InputComposerProps {
   // Host controls placed on the composer's own footer row, after the built-in
   // buttons, so the box keeps a single row instead of stacking a second one.
   footer?: ReactNode;
+  aside?: ReactNode;
   // Locks the field: nothing can be typed and no AI action can run.
   disabled?: boolean;
   // A menu "@" opens at the caret, such as the To-dos field's projects.
@@ -166,6 +170,7 @@ export function InputComposer({
   memory,
   header,
   footer,
+  aside,
   disabled,
   tokenMenu,
 }: InputComposerProps) {
@@ -763,6 +768,43 @@ export function InputComposer({
     });
   };
 
+  const terminalInput = tone === "terminal-input";
+  // The placeholder sits over the field's first line, so both share its metrics.
+  const textStyle = terminalInput ? { fontSize, lineHeight: 1.5, fontFamily: TERMINAL_FONT_FAMILY } : { fontSize };
+  const mic = DICTATION_AVAILABLE && <ComposerMicButton into={editorRef} disabled={disabled} />;
+  const tools = (
+    <>
+      {showActions && (
+        <ComposerActionsButton
+          align="left"
+          enabledActions={enabledActions}
+          busy={busy}
+          onStop={gen.generating ? gen.cancel : undefined}
+          canRun={canRun && !disabled}
+          cliLabel={ai.cliLabel}
+          onRun={runAction}
+          onManage={() => setActionsModalOpen(true)}
+        />
+      )}
+      {history && !disabled && (
+        <TerminalHistoryButton
+          terminalId={history.terminalId}
+          projectName={history.projectName}
+          terminalLabel={history.terminalLabel}
+          onPick={loadFromHistory}
+        />
+      )}
+      {memory && memoryState.enabled && !disabled && (
+        <InputComposerMemory
+          {...memory}
+          state={memoryState}
+          editorRef={editorRef}
+          onInserted={syncState}
+        />
+      )}
+    </>
+  );
+
   return (
     <>
       <div
@@ -780,7 +822,7 @@ export function InputComposer({
           if (!next || !e.currentTarget.contains(next)) setDragOver(false);
         }}
         className={`relative rounded-xl border border-[var(--composer-border)] bg-[var(--composer-surface)] transition-colors ${
-          tone === "terminal"
+          tone !== "dialog"
             ? "focus-within:border-[var(--composer-border-focus)]"
             : "mt-2 focus-within:border-[var(--accent-cyan)]"
         }`}
@@ -819,52 +861,44 @@ export function InputComposer({
             onCopy={(e) => handleCopyCut(e, false)}
             onCut={(e) => handleCopyCut(e, true)}
             onClick={handleClick}
-            style={{ fontSize }}
-            className="block max-h-[200px] min-h-[60px] w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent px-3 py-2.5 leading-snug text-[var(--text-primary)] outline-none [overflow-wrap:anywhere]"
+            style={textStyle}
+            className={`block max-h-[200px] w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent outline-none [overflow-wrap:anywhere] ${
+              terminalInput
+                ? "min-h-[24px] px-3.5 py-1.5 text-[var(--composer-fg)]"
+                : "min-h-[60px] px-3 py-2.5 leading-snug text-[var(--text-primary)]"
+            }`}
           />
 
           {blank && placeholder && (
             <div
-              style={{ fontSize }}
-              className="pointer-events-none absolute left-3 top-2.5 whitespace-pre-line leading-snug text-[var(--text-muted)]"
+              style={textStyle}
+              className={`pointer-events-none absolute whitespace-pre-line ${
+                terminalInput
+                  ? "left-3.5 top-1.5 text-[var(--composer-fg-muted)]"
+                  : "left-3 top-2.5 leading-snug text-[var(--text-muted)]"
+              }`}
             >
               {placeholder}
             </div>
           )}
         </div>
 
-        <div className="flex items-center justify-start gap-1 px-2 pb-2">
-          {DICTATION_AVAILABLE && <ComposerMicButton into={editorRef} disabled={disabled} />}
-          {showActions && (
-            <ComposerActionsButton
-              align="left"
-              enabledActions={enabledActions}
-              busy={busy}
-              onStop={gen.generating ? gen.cancel : undefined}
-              canRun={canRun && !disabled}
-              cliLabel={ai.cliLabel}
-              onRun={runAction}
-              onManage={() => setActionsModalOpen(true)}
-            />
-          )}
-          {history && !disabled && (
-            <TerminalHistoryButton
-              terminalId={history.terminalId}
-              projectName={history.projectName}
-              terminalLabel={history.terminalLabel}
-              onPick={loadFromHistory}
-            />
-          )}
-          {memory && memoryState.enabled && !disabled && (
-            <InputComposerMemory
-              {...memory}
-              state={memoryState}
-              editorRef={editorRef}
-              onInserted={syncState}
-            />
-          )}
-          {footer}
-        </div>
+        {terminalInput ? (
+          <div className="flex items-center justify-between gap-2 px-2 pb-1">
+            <div className="flex items-center gap-1">{tools}</div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {aside}
+              {mic}
+              {footer}
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-start gap-1 px-2 pb-2">
+            {mic}
+            {tools}
+            {footer}
+          </div>
+        )}
       </div>
       {tokens.open && (
         <MentionMenu

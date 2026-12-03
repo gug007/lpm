@@ -239,15 +239,15 @@ class TerminalWebControllerTest {
     }
 
     @Test
-    fun gainingControlResendsTheFittedSize() {
-        controller.controlChanged(controlled = true)
+    fun drivingTheSizeAgainResendsTheFittedSize() {
+        controller.drivesSizeChanged(drives = true)
         assertTrue(events.isEmpty())
         send("resize", """{"cols":54,"rows":38}""")
         events.clear()
-        controller.controlChanged(controlled = true)
-        controller.controlChanged(controlled = false)
+        controller.drivesSizeChanged(drives = true)
+        controller.drivesSizeChanged(drives = false)
         assertTrue(events.isEmpty())
-        controller.controlChanged(controlled = true)
+        controller.drivesSizeChanged(drives = true)
         assertEquals(listOf("resize:54x38"), events)
     }
 

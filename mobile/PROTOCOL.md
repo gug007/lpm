@@ -433,9 +433,10 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "markStatusSeen", "project": "<name>", "keys": ["<status key>"…] }` | — marks agents seen without opening them: each key's `Done` or `Error` moves from `statusEntries` to `seenEntries`. No reply; `status-changed` follows a change. Only when `features` has `"agentArchive"` |
 | `{ "t": "finishPaused", "project": "<name>", "keys": ["<status key>"…] }` | — marks paused agents finished: each key whose `Running` entry carries `pausedAt` turns `Done` now, as if its shells had ended, and those shells hold back none of the session's later finishes. Other keys are left alone. No reply; `status-changed` follows, and the finish is announced as any finish. Only when `features` has `"finishPaused"` |
 | `{ "t": "markStatusUnread", "project": "<name>", "keys": ["<status key>"…] }` | — takes seen agents back to new: each key's entry moves from `seenEntries` back to `statusEntries`, unchanged. No push notification is sent for them again. No reply; `status-changed` follows a change. Only when `features` has `"agentArchive"` |
-| `{ "t": "sub", "id": "<termId>", "from": <streamOffset>? }` | `{ "t": "seed", "id": "<termId>", "cols": N, "rows": N, "data": "<recent scrollback>", "off": <streamOffset>, "reset": bool, "owner": ControlOwner\|null, "draft": { "text": "…", "rev": N }? }`, then a live stream of `o` frames. A terminal the Mac no longer has gets `exit` with `gone: true` instead of a seed. Subscribing also *claims* the terminal (see control ownership below); `owner` tells the phone whether it may render live or must show a "take control" placeholder. `cols`/`rows` are the PTY's current size, which can still be the previous owner's — an owning phone whose fitted size differs sends `resize` right after the seed. The optional `draft` carries the terminal composer's mirrored active-input text (see composer draft sync below); it is **present only** when a non-empty draft is stored, so on (re)open/reconnect the phone restores it — but only into an empty input, never clobbering a prompt in progress. **Resuming:** a phone that still has the terminal on screen (reconnect, unlock, a gap in `o` frames) sends `from` = the offset it last applied; when the Mac still holds that point the reply is `reset: false` and `data` is **only the missed slice**, appended to the live emulator. Otherwise (`from` omitted, or scrolled out of the ring) it is `reset: true`: reset the emulator and replay `data` as the whole screen. Prefer resuming — a replay only approximates the screen a running full-screen program believes it is drawing on, so its next incremental update lands on stale cells |
+| `{ "t": "sub", "id": "<termId>", "from": <streamOffset>?, "chat": true? }` | `{ "t": "seed", "id": "<termId>", "cols": N, "rows": N, "data": "<recent scrollback>", "off": <streamOffset>, "reset": bool, "owner": ControlOwner\|null, "draft": { "text": "…", "rev": N }? }`, then a live stream of `o` frames. A terminal the Mac no longer has gets `exit` with `gone: true` instead of a seed. Subscribing also *claims* the terminal (see control ownership below); `owner` tells the phone whether it may render live or must show a "take control" placeholder. With `chat: true` (the screen shows the terminal as a chat) it claims nothing and stops presenting the terminal if this phone was, so control stays with, or passes to, a surface that draws it; an older Mac ignores the field and claims. `cols`/`rows` are the PTY's current size, which can still be the previous owner's — an owning phone whose fitted size differs sends `resize` right after the seed. The optional `draft` carries the terminal composer's mirrored active-input text (see composer draft sync below); it is **present only** when a non-empty draft is stored, so on (re)open/reconnect the phone restores it — but only into an empty input, never clobbering a prompt in progress. **Resuming:** a phone that still has the terminal on screen (reconnect, unlock, a gap in `o` frames) sends `from` = the offset it last applied; when the Mac still holds that point the reply is `reset: false` and `data` is **only the missed slice**, appended to the live emulator. Otherwise (`from` omitted, or scrolled out of the ring) it is `reset: true`: reset the emulator and replay `data` as the whole screen. Prefer resuming — a replay only approximates the screen a running full-screen program believes it is drawing on, so its next incremental update lands on stale cells |
 | `{ "t": "unsub", "id": "<termId>" }` | — (also stops presenting the terminal) |
-| `{ "t": "claim", "id": "<termId>" }` | — (the "Take control" action) takes ownership of the terminal; the previous owner is pushed a `control` frame and flips to its own placeholder |
+| `{ "t": "claim", "id": "<termId>" }` | — (the "Take control" action, and switching a screen from its chat to its terminal view) takes ownership of the terminal; the previous owner is pushed a `control` frame and flips to its own placeholder |
+| `{ "t": "release", "id": "<termId>" }` | — (switching a screen from its terminal view to its chat) stops presenting the terminal while keeping its stream: control passes to the next presenter, as on `unsub`. An older Mac ignores it |
 | `{ "t": "in", "id": "<termId>", "d": "ls\r" }` | — (keystrokes; see hex framing) |
 | `{ "t": "resize", "id": "<termId>", "cols": N, "rows": N }` | — (see note) |
 | `{ "t": "runAction", "project": "<name>", "action": "<actionName>", "inputValues": { "<key>": "<val>"… }, "confirmed": bool, "prompt"?: "<text>" }` | `{ "t": "runAction", "ok": true }` — relay for **terminal/command** actions: forwarded to the desktop's owner window, which runs the action in its normal terminal flow (needs the main window open). The phone now owns the inputs + confirm gauntlet, so it sends the collected `inputValues` and `confirmed: true` and the Mac runs the action **directly without re-prompting** (an omitted/`false` `confirmed` falls back to the Mac's own inputs/confirm dialogs). A non-empty `prompt` (only when `features` has `"actionPrompt"`) is submitted to the agent the action opens once it is ready, in place of the action's own `prompt` — see [Agent tabs and files](#agent-tabs-and-files). An item of a header split button or menu opens in its group's colour when it has none of its own. The new terminal appears on a subsequent `terminals` re-request |
@@ -453,7 +454,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "forkTerminalCopy", "project": "<name>", "id": "<termId>" }` | `{ "t": "forkTerminalCopy", "ok": true }` — relay; the desktop's **Fork into copy**: makes one copy of the project (working tree as it is, nothing pulled) and continues the conversation in a tab there. The copy arrives on the projects list. Ask before sending it, as the desktop does — the Mac doesn't. Only for a terminal listed with `canForkCopy`, and only when `features` has `"tabMenu"` |
 | `{ "t": "continueInAgent", "project": "<name>", "id": "<termId>", "agent": "claude"\|"codex"\|"gemini"\|"opencode" }` | `{ "t": "continueInAgent", "ok": true }` — relay; the desktop's tab menu › **Continue in**, and the Claude limit bar's **Continue in Codex**: the Mac saves the tab's conversation to session memory (the tab's own memory session gets a timeline entry; otherwise a new session is named after the conversation, with why it moved when the tab stopped at a limit), then opens `agent` in a new tab beside it, started with that session. The original tab keeps running. The new tab arrives on a later `terminals` push. Any agent but the tab's own; an `agent` the Mac doesn't start does nothing, and a failure shows on the Mac. Only for a terminal listed with `canContinueIn`, and only when `features` has `"continueInAgent"` |
 | `{ "t": "titleTerminal", "project": "<name>", "id": "<termId>" }` | `{ "t": "titleTerminal", "ok": true }` — relay; the desktop's **Use conversation title**: the tab drops its manual name and follows its agent conversation's title again. Only for a terminal listed with `canTitle`, and only when `features` has `"tabMenu"` |
-| `{ "t": "switchTerminalAccount", "project": "<name>", "id": "<termId>", "account": "<id>" }` | `{ "t": "switchTerminalAccount", "ok": true }` — relay; the desktop's tab menu › **Claude account**: continues the tab's Claude conversation on another of the Mac's accounts (`id` from `claudeAccounts`, `"default"` for the main login). The Mac interrupts a turn in progress as Esc does, moves the conversation's own files to that account, and resumes it in the same tab under a **new** id, sending "Continue where you left off." when it interrupted a turn or the tab had stopped at a limit (`limitStop`). While it does, the `terminals` push lists the new terminal with `switchingTo` and `switchedFrom` (see Terminal). Only for a terminal listed with `canSwitchAccount`, never to an account that isn't signed in, and only when `features` has `"tabAccount"` |
+| `{ "t": "switchTerminalAccount", "project": "<name>", "id": "<termId>", "account": "<id>" }` | `{ "t": "switchTerminalAccount", "ok": true }` — relay; the desktop's tab menu › **Claude account**: continues the tab's Claude conversation on another of the Mac's accounts (`id` from `claudeAccounts`, `"default"` for the main login). The Mac interrupts a turn in progress as Esc does, moves the conversation's own files to that account, and resumes it in the same tab under a **new** id, sending "Continue where you left off." when it interrupted a turn or the conversation's last turn stopped at its account's 5-hour or weekly limit (read from the transcript, so with switching off too, when the tab lists no `limitStop`). While it does, the `terminals` push lists the new terminal with `switchingTo` and `switchedFrom` (see Terminal). Only for a terminal listed with `canSwitchAccount`, never to an account that isn't signed in, and only when `features` has `"tabAccount"` |
 | `{ "t": "dismissLimitStop", "project": "<name>", "id": "<termId>" }` | `{ "t": "dismissLimitStop", "ok": true }` — puts away the tab's limit bar on the Mac and every phone, as its × does on the desktop; the next `terminals` push lists it without `limitStop`. Sent only for a terminal listed with `limitStop` |
 | `{ "t": "moveTerminal", "project": "<name>", "id": "<termId>", "to": "<project>" }` | `{ "t": "moveTerminal", "ok": true }` — relay; the desktop's tab menu › **Move to**: hands the running tab to another project on this Mac. Its shell, and any agent in it, keeps running in the folder it started in, and after a restart the tab opens there again; its agent's status moves with it. The next `terminals` pushes list it under `to` and no longer under `project`. `to` is a project the Mac lists, never one on a remote host, and a tab of such a project doesn't move. Only when `features` has `"moveTab"` |
 | `{ "t": "closeOtherTerminals", "project": "<name>", "id": "<termId>", "whenDone"?: bool }` | `{ "t": "closeOtherTerminals", "ok": true }` — relay; closes every other **unpinned** terminal of the project, in any of the desktop's panes, at once, and keeps `id`. Pinned tabs and the desktop's browser, files and other non-terminal tabs stay. Ask before sending it. With `whenDone: true` (only when `features` has `"closeWhenDone"`) those with an agent mid-task close once it is done instead. Only when `features` has `"tabMenu"` |
@@ -1148,7 +1149,7 @@ tab's starts at the fork: its rollout holds nothing from before it.
 | `{ "t": "conversationDetail", "id": "<termId>", "project": "<name>", "item": "<entry id>", "reqId": <any> }` | `{ "t": "conversationDetail", "id": "<termId>", "ok": true, "item": "<entry id>", "parts": [ConversationPart…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what one tool call was given and what came back, read when its line is opened. `parts` is empty when the line says it all. A call still running has its input alone, so ask again once its `state` changes. Worker thread |
 | `{ "t": "conversationImage", "id": "<termId>", "project": "<name>", "item": "<entry id>", "index": N, "reqId": <any> }` | `{ "t": "conversationImage", "id": "<termId>", "ok": true, "mime": "image/png"\|"image/jpeg"\|…, "data": "<base64>", "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — picture `index` (from 0, below the prompt's `images`) of a `"prompt"` entry, so the list's frames never carry them. It comes as it was pasted, not scaled down: one over 2 MB is refused with "Too large to show here.", so draw it at the size the row needs. Claude Code keeps it in its transcript and Codex in a file it saved, which can be gone ("The image is no longer on this Mac."). Refused once `item` is no longer in the conversation. Only when `features` has `"conversationImages"`. Worker thread |
 
-**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool }`,
+**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage }`,
 or `{ …, "ok": false, "error": "…" }` when it can't be read. With `reset: true` the
 list is the conversation's newest entries, and `more` says whether earlier ones
 exist: it comes first, and again when the list isn't the same one further on (`/clear`
@@ -1158,13 +1159,38 @@ so a reconnect keeps what was scrolled back to. With `reset: false`, `items` are
 entries that changed or are new: replace those whose `id` the phone has, append the
 rest in order.
 
+**ConversationUsage**: `{ "used": N, "window": N, "left": N, "cost"?: N }` — how full the
+agent's context window is after its newest reply: `used` tokens of a `window`, and the
+whole percent `left` (Codex's own way: the 12,000 tokens it always holds count for
+neither). `cost` is what the session has cost in US dollars, which only Claude Code's
+status line says, so only while the Mac reads it (the plan limits setting is on). The
+window is what the transcript or status line says, else Claude's 200,000, or 1,000,000
+for a `[1m]` model. Every `reset: true` frame and every frame whose entries changed
+carries it; it also comes alone, as `"reset": false, "items": []`, when it changed with
+no entry changing (a status line read after the transcript went quiet). Keep the last
+one a frame carried. Left out until the conversation has a reply that says it, and by a
+Mac that predates it. The composer shows it beside the model: a ring with "70%", amber
+under 20%, that opens a card: "Context", "N% left", a bar, "61k of 200k tokens used",
+"This session" and the cost when there is one, the plan's weekly use from `limits`
+("Claude plan, this week" · "N% used") when the phone has it, and "Claude compacts the
+conversation on its own when context runs low." (Codex by name for Codex). The newest
+compacted notice ends in "N% left now", which opens the same card.
+
 **ConversationItem**: `{ "id": "…", "at"?: N, "kind": … }`, oldest first, where `at` is
 when the transcript says the entry was written, in epoch ms — for a `"tool"` when it was
 called, which stays as it finishes — left out when it gives no time (and by a Mac that
 predates it). And one of:
 
-- `"kind": "prompt"`, `"text"`, `"images"?: N` — what the person asked, as they typed
-  it (a slash command as `/name args`); `images` counts what was pasted with it.
+- `"kind": "prompt"`, `"text"`, `"images"?: N`, `"turn"?: TurnStats` — what the person
+  asked, as they typed it (a slash command as `/name args`); `images` counts what was
+  pasted with it. `turn` is `{ "model"?: "claude-fable-5-2", "effort"?: "high",
+  "tokens"?: TokenUsage, "fast"?: true }`: the model and level that answered it, as the
+  transcript names them, and the tokens its replies used, added up as the turn goes (the
+  prompt is sent again as they grow; a subagent's own tokens aren't in it). `fast` is a
+  Claude turn on fast mode. **TokenUsage** is the `stats` one: `{ "inputTokens",
+  "cachedInputTokens", "cacheCreationInputTokens", "cacheCreation1hInputTokens",
+  "cacheReadInputTokens", "outputTokens", "reasoningTokens", "totalTokens" }`. Left out
+  until a reply says them, and by a Mac that predates it.
 - `"kind": "text"`, `"text"`, `"media"?: [{ "path", "kind": "image"\|"video", "made"?: true,
   "width"?: N, "height"?: N, "duration"?: N, "poster"? }…]` — what the agent said, as
   markdown, and the pictures and videos it names that are files on the Mac, in the order it
@@ -1226,7 +1252,28 @@ predates it). And one of:
   error). A Mac that predates `notice` leaves it out: read "Interrupted" and
   "Conversation compacted" by their words. A failed request draws as a card, a stop as
   "You stopped Claude after 1m 4s" (from its prompt's `at`); under the last entry, with
-  the agent idle, they offer Try Again or Continue, which send `continue`.
+  the agent idle, they offer Try Again or Continue, which send `continue`. A failed
+  request whose text reads as a usage limit ("You've hit your weekly limit · resets 5am"),
+  on a tab that can move (`tabAccount`, `canSwitchAccount`, an account beyond the main
+  login), puts "Continue on <account>" in place of Try Again (kept when no account has
+  room), then "Other Account" with the tab menu's accounts, and stands in for the limit
+  bar: the account is the `limitStop`'s `offer`, else the signed-in one other than
+  `claudeAccount` with the lowest worst live `limits` window under 100%, one with no
+  reading after those. A pick sends `switchTerminalAccount` alone; the Mac says
+  "Continue where you left off." itself.
+- `"kind": "teammate"`, `"messages": [TeammateMessage…]`, `"turn"?: TurnStats` — what other
+  Claude Code sessions on the agent's team sent it, delivered together (one or more,
+  oldest first). It wakes the agent, so a turn starts here as at a prompt, and `turn`
+  is that turn's, as on a prompt. **TeammateMessage** is `{ "from": "ios-port",
+  "color"?: "blue", "summary"?: "…", "state": "message"|"finished"|"failed"|"idle",
+  "text"?: "…" }`: `from` the sender's name on the team, `color` the one Claude gave it
+  (`blue`, `green`, `yellow`, `purple`, `orange`, `cyan`, `pink` or `red`; draw any
+  other as blue), `summary` the sender's own line on what it's about. `state` is
+  `message` for something it wrote, `finished` when its turn is over and it reports how
+  it went, `failed` when it stopped on an error, `idle` when its turn is over with
+  nothing to say; read one you don't know as `message`. `text` is markdown: what it
+  wrote, its report, or why it stopped. A Mac that predates it sends none, and a phone
+  that predates it skips the entry.
 
 The list draws as the desktop's Conversation view does (`src/conversation/rows.ts`):
 
@@ -1234,6 +1281,10 @@ The list draws as the desktop's Conversation view does (`src/conversation/rows.t
   run of two or more neighbouring `"read"` and `"search"` calls folds into one line —
   "Read 3 files", "Searched twice", "Read 2 files, searched once" — that opens to the
   calls; a run still going says "Reading…" or "Searching…" through its last call.
+- In a finished turn's folded work, two or more `"edit"` calls back to back that
+  didn't fail are one line, a green check, "Edited 3 files" (files counted by `path`)
+  and their lines +24 −2 added up, that opens to the edits. The turn the agent is on
+  shows each edit on its own.
 - A `"think"` draws quieter than a call: a muted line with a head mark where the dot
   goes, opening to its words, or not opening when it has none. Between reads and
   searches it joins their run without counting in its line, and it's never one of a
@@ -1243,18 +1294,53 @@ The list draws as the desktop's Conversation view does (`src/conversation/rows.t
   fail shows its diff under its line: the `"diff"` part of its `conversationDetail`
   (or the "Contents" of a new file), its first 6 lines with Show All, and Open Diff for
   the review at that file.
+- An opened `"edit"` with a `path` draws its `"diff"` part (or "Contents" of a new file)
+  as one card under a header, and leaves out its "File" part and Open File: the file's
+  name, its folder in grey, cut at the start when long, +N −M from the line, Open and a
+  Copy Path button. In a diff, unchanged lines away from a change fold into
+  "⋯ 6 unchanged lines" that opens in place: one stays on each side of a change, and a
+  run of fewer than 2 to fold stays as it is. A removed line and the line that took its
+  place (the nth removed and the nth added of one block) mark the words that changed:
+  what's left after their common start and end, in words, spaces and single marks,
+  tinted darker; nothing when they share neither end.
 - A call with `agent` is a card of its own: its subject, "Explore agent · 3m 5s ·
-  31 steps", and the first lines of its report.
+  31 steps", and the first lines of its report. Two or more of them back to back (no
+  other entry, day divider or "New" line between) are one card: a header, "3 agents ·
+  2 running" (", 1 failed", ", 1 stopped" after it; "· all done" when none),
+  then a line each with a hairline between: its mark, its subject, "· Explore", then
+  "· " and `now` in the monospaced font while it works, else "· 31 steps", a failed
+  one's note, and its time on the right. A line opens to its report.
 - A call with `todos` never draws as a line. A finished turn shows its last one as
   a checklist where it happened; the turn the agent is working on shows its newest
   under the list, above the working line, until the turn ends.
 - A finished turn (one with a prompt after it, or the last once the agent isn't
-  working) folds its work behind one line, "Worked 4m 12s · 14 steps, edited 3
-  files, ran 4 commands", that opens to it: everything from after its prompt to its
-  last `"text"`, or to its last call when it has none, when that holds a call and
-  more than one entry. The time worked is then left off the turn's end.
+  working) folds its work behind one line, "Worked 4m 12s", then a part a kind of
+  step, each after its icon with a gap between and no dots: "1 agent", "read 3",
+  "searched 1", "edited 5", "ran 2", and "N more" for other calls, a kind left out when
+  none. It opens to it: everything from after its prompt
+  to its last `"text"`, or to its last call when it has none, when that holds a call
+  and more than one entry. A subagent counts as an agent, not as what kind of call it
+  is; `"edit"` counts files by `path`. The time worked is then left off the turn's end.
+- A finished turn's reply ends in a muted line beside its actions, from its prompt's
+  `turn` and the reply's `at`: the model's name ("Fable 5.2"), the level ("High"), the
+  tokens written ("18k tokens"), what the turn would cost at API prices ("$0.42",
+  priced as `stats` prices tokens), and when the reply came ("8:05 PM"); each left out
+  when unknown.
 - A day divider where the date changes, and a gap ("2 hours later") above a prompt
   sent over an hour after the entry before it on the same day.
+- A `"teammate"` entry opens a turn as a prompt does, but it's no one's prompt: it
+  draws on the left with the agent's entries, with no Edit or Rewind. One message is a
+  card: the sender's name in its `color` after a people icon, a tag for how its turn
+  went ("Finished" with a check in green, "Stopped" with a cross in red, "Idle" in
+  grey, none for a message), the time and Copy on the right; then `summary` in bold;
+  then `text` as markdown, folded to its first 3 lines as plain words when longer than
+  280 characters or more than one line, with Show All under it. A failed one is
+  outlined in red, its `text` in red and never folded. An `idle` one with no `text` is
+  a quiet centered line instead: a dot in its color, "ios-port went idle · 8:05 PM".
+  Two or more are one card: "3 teammate messages" and the time, then a line each with
+  a hairline between, its dot, its name in its color, a check or cross for
+  `finished` or `failed`, and its `summary` (else its `text`) as plain words cut to
+  the line; a line opens to the whole `text` and Copy.
 
 **ConversationPart**: `{ "label"?: "Command", "style": "code"\|"diff"\|"markdown", "text": "…" }`.
 Text over about 6,000 characters is cut with `…`: an output keeps its end, everything
@@ -1874,14 +1960,19 @@ the question and its options under the agent's row and answer with one tap.
 | Request | Reply |
 |---|---|
 | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "reqId"?: <any> }` | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "key"?: "<status key>", "ts"?: N, "dialog": AgentDialog\|null, "reqId"?: <any> }` — `key` and `ts` name the `Waiting` report on that terminal (absent when nothing waits there); `dialog` is what its screen shows, or null when it shows no choice (a plain prompt, or a dialog not drawn yet). Inline |
-| `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "pick", "option": "<key>", "dialog": "<AgentDialog id>", "reqId"?: <any> }` | as `answerAgent` above — types `option` (the option's number) into the terminal, only while the same `Waiting` report (`key`, `ts`) stands and the screen still shows the dialog the phone was shown (`dialog` is its `id`); otherwise `error` says why: "This prompt was already answered.", "The question changed. Check it again before answering.", or "The question isn't on the screen any more. Open the tab to answer it." |
+| `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "pick", "option": "<key>", "dialog": "<AgentDialog id>", "reqId"?: <any> }` | as `answerAgent` above — types the keys that pick `option` (an option's number, or `submit`'s key) into the terminal, only while the same `Waiting` report (`key`, `ts`) stands and the screen still shows the dialog the phone was shown (`dialog` is its `id`); otherwise `error` says why: "This prompt was already answered.", "The question changed. Check it again before answering.", or "The question isn't on the screen any more. Open the tab to answer it." |
 
-`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool }…] }`.
-`id` changes when the question, details or options change, not when the
-highlighted option moves. `details` are up to three lines about what is asked
+`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool }…], "submit"?: Option }`.
+`id` changes when the question, details or options change, a box ticked
+included, not when the highlighted option moves. `details` are up to three lines about what is asked
 (the command, the file, the reason). An option that is `typed` ("Type
 something.", "Chat about this") opens a text box in the terminal instead of
-answering, so the phone picks it and then opens the tab.
+answering, so the phone picks it and then opens the tab. In a pick-many
+question each option carries `checked`, and picking one ticks or clears its box
+rather than answering; `submit` (label "Submit", or "Next" when another
+question follows) is picked like an option to move on. Older Macs send neither.
+Beside a preview, picking an option also answers it: the Mac types its number
+and Enter.
 
 The phone asks for a terminal's dialog when its report turns `Waiting` (and
 again, a few times, while none is drawn yet), drops it when the report moves on,
@@ -2575,7 +2666,11 @@ d = "<utf-8 text>"              // sent as-is
   screen just opened is where it's live); desktop windows present it and take over
   on focus, and anyone can `claim` ("Take control"). The **owner** renders live and
   drives the shared PTY size; any other surface shows a "take control" placeholder
-  and does **not** `resize`. The server enforces this: a `resize` from a non-owner
+  and does **not** `resize`. A **chat** draws no terminal, so it takes no part: a
+  phone showing one subscribes with `chat: true`, sends `release` on switching to
+  it and `claim` on switching back, never `resize`s while in it, and keeps its
+  composer whoever owns the terminal (`in` was never owner-only). A desktop window
+  showing a tab's chat likewise neither presents nor claims it. The server enforces this: a `resize` from a non-owner
   phone is dropped. Ownership transfers to a remaining presenter when the owner
   `unsub`s or disconnects, and every change is pushed as a `control` frame (and the
   `owner` field of `seed`). A `resize` sent while the link is down is dropped, not

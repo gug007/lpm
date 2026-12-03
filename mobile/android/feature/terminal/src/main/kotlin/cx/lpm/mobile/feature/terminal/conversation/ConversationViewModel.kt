@@ -121,6 +121,7 @@ class ConversationViewModel @AssistedInject constructor(
         val links by lazy { ConversationFileLinks(list.items) }
         val plan by lazy { ConversationRow.livePlan(list.items) }
         val stopped by lazy { ConversationNotices.stoppedAfter(list.items) }
+        val compacted by lazy { ConversationNotices.lastCompacted(list.items) }
         val preview by lazy { ConversationPreview.edit(list.items) }
 
         fun rows(live: Boolean): List<ConversationRow> = if (live) going else finished
@@ -179,6 +180,7 @@ class ConversationViewModel @AssistedInject constructor(
             newRow = newRow,
             plan = if (working) shown.plan else null,
             stopped = shown.stopped,
+            compacted = shown.compacted,
             preview = if (working) shown.preview else null,
             paced = pace.live,
             agent = agent,

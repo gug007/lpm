@@ -1,5 +1,6 @@
 import type { AgentStep } from "../seed/types";
 import { INVERSE, NO_INVERSE, RESET, fg, truncate } from "../ansi";
+import type { Asking } from "./ask";
 import { editRows } from "./editor";
 import type { Palette } from "./theme";
 
@@ -46,6 +47,13 @@ export interface TurnLines {
   end: (end: TurnEnd) => string[];
 }
 
+// A CLI's multiple-choice question: drawn where its prompt was until it's
+// answered, then the answer, or `null` for none, printed for good.
+export interface AskLook {
+  dialog: (asking: Asking, c: LookContext) => string[];
+  answered: (question: string, answer: string | null, c: LookContext) => string[];
+}
+
 // How one CLI draws itself.
 export interface Look {
   banner: (c: LookContext) => string[];
@@ -57,6 +65,8 @@ export interface Look {
   // The answer to a slash command, under its prompt.
   notice: (text: string, c: LookContext) => string[];
   farewell: (c: LookContext, work: number) => string[];
+  // Without one, the CLI asks in plain words.
+  ask?: AskLook;
 }
 
 // The prompt text in rows of `avail` cells after `first` (its first row) and

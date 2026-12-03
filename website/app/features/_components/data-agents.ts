@@ -101,6 +101,14 @@ export const AGENTS_AREA: FeatureArea = {
       linkLabel: "Watch the To-dos lesson",
     },
     {
+      title: "Chat view for agent tabs",
+      body: "Click Chat at the right of the tab bar to read a Claude Code or Codex tab as a conversation instead of a terminal. It's the same session, even mid-turn: each read, search, edit and command is one short line you can open to see its diff or output, a finished turn shows how long it worked and every file it changed, and when the agent asks a question its answers are buttons. Send the next prompt from the message box below. lpm Link has the same switch on your phone.",
+      keys: ["⌘⇧Y"],
+      since: "0.7.72",
+      href: lessonPath("chat-mode"),
+      linkLabel: "Watch the chat mode lesson",
+    },
+    {
       title: "Standalone terminals",
       body: "Quick shells that aren't tied to a project, with the same tabs, splits, composer, and agent status.",
     },

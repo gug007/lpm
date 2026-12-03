@@ -8,6 +8,7 @@
 //! what was appended.
 use crate::agent_conversation_claude::ClaudeParser;
 use crate::agent_conversation_codex::CodexParser;
+use crate::agent_conversation_turn::Context;
 use crate::agent_session_titles::AgentProvider;
 use serde::Serialize;
 use serde_json::Value;
@@ -43,6 +44,9 @@ pub(crate) enum Body {
         text: String,
         #[serde(skip_serializing_if = "is_zero")]
         images: usize,
+        /// What the turn this prompt starts ran on and took.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        turn: Option<crate::agent_conversation_turn::Turn>,
     },
     /// What the agent said, as the markdown it wrote, and the pictures and
     /// videos it names (agent_conversation_media.rs).
@@ -57,6 +61,13 @@ pub(crate) enum Body {
     Notice {
         text: String,
         notice: NoticeKind,
+    },
+    /// What other Claude sessions on the team sent, delivered together. It wakes
+    /// the agent, so a turn starts here as at a prompt.
+    Teammate {
+        messages: Vec<crate::agent_conversation_teammate::TeammateMessage>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        turn: Option<crate::agent_conversation_turn::Turn>,
     },
 }
 
@@ -263,6 +274,13 @@ impl Parser {
         }
     }
 
+    fn context(&self) -> Option<Context> {
+        match self {
+            Parser::Claude(parser) => parser.context(),
+            Parser::Codex(parser) => parser.context(),
+        }
+    }
+
     /// Only the whole file tells what some of the entries are.
     fn lost(&self) -> bool {
         match self {
@@ -334,6 +352,10 @@ impl Reader {
 
     pub(crate) fn transcript(&self) -> &Transcript {
         &self.transcript
+    }
+
+    pub(crate) fn context(&self) -> Option<Context> {
+        self.parser.context()
     }
 
     fn lost(&self) -> bool {

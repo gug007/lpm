@@ -91,7 +91,7 @@ class ConversationTurnsTest {
             (rows(lone, live = true)[1] as ConversationRow.Steps).steps.map { it.id }
         )
         val done = rows(items + text("t", 0))
-        assertEquals(3, (done[1] as ConversationRow.Work).work.steps)
+        assertEquals(listOf("read 2"), (done[1] as ConversationRow.Work).work.parts.map { it.text })
         val words =
             listOf(prompt("p"), tool("k0", "think"), text("a"), tool("k1", "think"), text("b"))
         assertEquals(false, ids(words).contains("work:p"))
@@ -146,7 +146,7 @@ class ConversationTurnsTest {
         val work = (rows[1] as ConversationRow.Work).work
         assertEquals("p", work.turn)
         assertEquals(240.0, work.worked)
-        assertEquals(Triple(2, 1, 1), Triple(work.steps, work.edited, work.ran))
+        assertEquals(listOf("edited 1", "ran 1"), work.parts.map { it.text })
         assertEquals(listOf("t0", "steps:e1"), work.rows.map { it.id })
     }
 
@@ -257,7 +257,7 @@ class ConversationTurnsTest {
         val work = (done[1] as ConversationRow.Work).work
         assertEquals(listOf("steps:e1", "d2", "steps:e2"), work.rows.map { it.id })
         assertEquals(todos(2), (work.rows[1] as ConversationRow.Plan).todos)
-        assertEquals(2, work.steps)
+        assertEquals(emptyList<String>(), work.parts.map { it.text })
     }
 
     @Test
@@ -276,7 +276,10 @@ class ConversationTurnsTest {
         assertNull(ConversationRow.livePlan(items))
         val work = (rows(items + text("t"))[1] as ConversationRow.Work).work
         assertEquals(listOf("steps:e1"), work.rows.map { it.id })
-        assertEquals(2, (work.rows[0] as ConversationRow.Steps).steps.size)
+        assertEquals(
+            listOf("edits:e1"),
+            (work.rows[0] as ConversationRow.Steps).steps.map { it.id }
+        )
     }
 
     @Test
@@ -318,11 +321,7 @@ class ConversationTurnsTest {
     }
 
     @Test
-    fun `counts steps, files and commands, leaving out what's none`() {
-        fun label(steps: Int, edited: Int, ran: Int) =
-            ConversationTurnWork("p", null, steps, edited, ran, emptyList()).label
-        assertEquals("14 steps, edited 3 files, ran 4 commands", label(14, 3, 4))
-        assertEquals("1 step, edited 1 file", label(1, 1, 0))
+    fun `says how long after a gap came the next prompt`() {
         assertEquals("An hour later", ConversationRow.Gap(1, "p").label)
         assertEquals("3 hours later", ConversationRow.Gap(3, "p").label)
     }
@@ -360,6 +359,61 @@ class ConversationTurnsTest {
         ).jsonObject
         assertEquals(ConversationAgentRun(), ConversationItem.parse(bare)?.tool?.agent)
         assertTrue(ConversationItem.parse(bare)?.tool?.todos == null)
+    }
+
+    @Test
+    fun `starts a turn where teammates' messages wake the agent, which keeps its stats`() {
+        val woke = checkNotNull(
+            ConversationItem.parse(
+                Json.parseToJsonElement(
+                    """{"id":"w","kind":"teammate","at":${at(4)},
+                        "turn":{"model":"claude-opus-5-5"},
+                        "messages":[{"from":"ios-port","color":"blue","state":"finished",
+                                     "text":"Tests pass."}]}"""
+                ).jsonObject
+            )
+        )
+        val items = listOf(
+            prompt("p1", 0),
+            tool("e1", "edit"),
+            tool("x0", "run"),
+            text("t1", 3),
+            woke,
+            tool("x1", "run"),
+            tool("x2", "run"),
+            text("t2", 5)
+        )
+        assertEquals(listOf("p1", "work:p1", "t1", "w", "steps:x1", "t2"), ids(items, live = true))
+        val done = rows(items)
+        assertTrue("work:w" in done.map { it.id })
+        val reply = done.first { it.id == "t2" } as ConversationRow.Reply
+        assertEquals("claude-opus-5-5", reply.meta?.turn?.model)
+        assertNull(ConversationRow.livePlan(items + tool("d", "other", todos = emptyList())))
+        val todos = listOf(ConversationTodo("Ship", ConversationTodo.State.Active))
+        val plan = tool("d", "other", todos = todos)
+        assertNull(ConversationRow.livePlan(listOf(prompt("p"), plan, woke)))
+        assertNull(ConversationPreview.edit(listOf(prompt("p"), tool("e", "edit", "a.ts"), woke)))
+        val stopped = ConversationItem("n", Kind.Notice("Interrupted"), at(5))
+        assertEquals(
+            mapOf("n" to 60),
+            ConversationNotices.stoppedAfter(listOf(prompt("p", 0), woke, stopped))
+        )
+        assertNull(
+            ConversationItem.parse(
+                Json.parseToJsonElement(
+                    """{"id":"e","kind":"teammate","messages":[]}"""
+                ).jsonObject
+            )
+        )
+        val odd = ConversationItem.parse(
+            Json.parseToJsonElement(
+                """{"id":"u","kind":"teammate",
+                    "messages":[{"from":"","state":"later","color":"teal"}]}"""
+            ).jsonObject
+        )?.kind as ConversationItem.Kind.Teammate
+        assertEquals("Teammate", odd.messages[0].name)
+        assertEquals(ConversationTeammateMessage.State.Message, odd.messages[0].state)
+        assertEquals("blue", odd.messages[0].tint)
     }
 
     @Test

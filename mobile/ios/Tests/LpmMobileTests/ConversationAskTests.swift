@@ -55,4 +55,22 @@ final class ConversationAskTests: XCTestCase {
         XCTAssertEqual(ConversationAsk.optionText(option("Chat about this", typed: true)).label, "Chat about this")
         XCTAssertEqual(ConversationAsk.optionText(option("Type something.")).label, "Type something.")
     }
+
+    func testAPickManyQuestionCarriesItsBoxesAndSubmit() {
+        let dialog = AgentDialog([
+            "id": "0123456789abcdef", "question": "Which colors do you like?",
+            "options": [["key": "1", "label": "Red", "checked": false],
+                        ["key": "2", "label": "Green", "checked": true],
+                        ["key": "3", "label": "Type something", "typed": true, "checked": false],
+                        ["key": "4", "label": "Chat about this", "typed": true]],
+            "submit": ["key": "\t", "label": "Submit"],
+        ])!
+        XCTAssertEqual(dialog.options.map(\.checked), [false, true, false, nil])
+        XCTAssertEqual(dialog.options.map(\.toggles), [true, true, false, false])
+        XCTAssertEqual(dialog.submit?.label, "Submit")
+        XCTAssertEqual(dialog.submit?.key, "\t")
+        let older = AgentDialog(["id": "0123456789abcdef", "options": [["key": "1"], ["key": "2"]]])!
+        XCTAssertNil(older.submit)
+        XCTAssertFalse(older.options.contains(where: \.toggles))
+    }
 }

@@ -10,7 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationItem.Kind
@@ -31,12 +30,15 @@ internal fun ConversationRowView(
     modifier: Modifier = Modifier,
     next: Boolean = false,
     stoppedAfter: Int? = null,
-    preview: String? = null
+    preview: String? = null,
+    meter: ConversationMeterState? = null
 ) {
     when (row) {
         is ConversationRow.Steps -> ConversationStepsCard(row, live, actions, modifier, preview)
 
         is ConversationRow.Agent -> ConversationAgentCard(row, live, actions, modifier)
+
+        is ConversationRow.Agents -> ConversationAgentsCard(row.agents, live, actions, modifier)
 
         is ConversationRow.Plan -> ConversationPlanCard(row.todos, modifier)
 
@@ -60,7 +62,8 @@ internal fun ConversationRowView(
             onFork = actions.onFork,
             onForkCopy = actions.onForkCopy,
             onRunCommand = actions.onRunCommand,
-            reading = actions.reading?.invoke(row.id, row.text)
+            reading = actions.reading?.invoke(row.id, row.text),
+            meta = row.meta
         )
 
         is ConversationRow.Entry -> when (val kind = row.item.kind) {
@@ -87,7 +90,14 @@ internal fun ConversationRowView(
                 onRunCommand = actions.onRunCommand
             )
 
-            is Kind.Notice -> ConversationNoticeView(kind, stoppedAfter, next, actions, modifier)
+            is Kind.Notice -> ConversationNoticeView(
+                kind,
+                stoppedAfter,
+                next,
+                actions,
+                modifier,
+                meter
+            )
 
             is Kind.Tool -> ConversationStepsCard(
                 ConversationRow.Steps(listOf(ConversationStep.Call(row.item, kind.tool))),
@@ -96,6 +106,8 @@ internal fun ConversationRowView(
                 modifier,
                 preview
             )
+
+            is Kind.Teammate -> ConversationTeammates(kind.messages, row.item.at, modifier)
         }
     }
 }

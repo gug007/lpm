@@ -1,6 +1,7 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { AgentSessionRef } from "../../agentSession";
+import type { ComposerValue } from "../../composerValue";
 import { providerMeta } from "../../agentStatus";
 import { workingActivity } from "../../conversation/activity";
 import { waitingStep } from "../../conversation/ask";
@@ -9,6 +10,7 @@ import { previewedEdit } from "../../conversation/preview";
 import { entryLabel } from "../../conversation/plainText";
 import { conversationRows, livePlan, rowHolds } from "../../conversation/rows";
 import { firstNew, seenEntry } from "../../conversation/seen";
+import { opensTurn } from "../../conversation/teammates";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
 import type { PromptItem } from "../../conversation/types";
 import { usePendingPrompts } from "../../conversation/usePendingPrompts";
@@ -16,6 +18,7 @@ import { usePromptAhead } from "../../conversation/usePromptAhead";
 import { useContentZoom } from "../../hooks/useContentZoom";
 import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
+import { setConversationUsage, type TerminalUsage } from "../../store/conversationUsage";
 import { blockingDialogOpen } from "../ui/blockingDialog";
 import { EmptyState } from "../ui/EmptyState";
 import { ConversationAsk } from "./ConversationAsk";
@@ -81,6 +84,12 @@ export function ConversationView({
   const live = status?.state === "working" || status?.state === "needs-you";
   const feed = useConversationFeed(projectName, session, { active, live });
   const { list, loadingEarlier, loadEarlier } = feed;
+  const meter = useMemo<TerminalUsage | undefined>(() => {
+    const metered = provider === "claude" || provider === "codex" ? provider : null;
+    return list.usage && metered ? { usage: list.usage, provider: metered, projectName } : undefined;
+  }, [list.usage, provider, projectName]);
+  useEffect(() => setConversationUsage(seenKey, meter ?? null), [seenKey, meter]);
+  useEffect(() => () => setConversationUsage(seenKey, null), [seenKey]);
   const [seenAtOpen] = useState(() => seenEntry(seenKey));
   const [newestAtOpen, setNewestAtOpen] = useState<string | undefined>();
   if (list.loaded && newestAtOpen === undefined) setNewestAtOpen(list.items[list.items.length - 1]?.id ?? "");
@@ -108,7 +117,7 @@ export function ConversationView({
   const awaiting =
     !status?.pause &&
     (pending.some((prompt) => !prompt.queued) ||
-      (pending.length === 0 && (status?.state === "working" || ahead) && (!last || last.kind === "prompt")));
+      (pending.length === 0 && (status?.state === "working" || ahead) && (!last || opensTurn(last))));
 
   const scroller = useRef<HTMLDivElement>(null);
   const zoom = useContentZoom(active && focused, ZOOM_KEY);
@@ -122,6 +131,7 @@ export function ConversationView({
   );
   const rowsPlace = useRef<ConversationRowsPlace | null>(null);
   const [kept] = useState(() => new Map<string, boolean>());
+  const [drafts] = useState(() => new Map<string, ComposerValue>());
   const shell = useRef<HTMLElement>(null);
   // The terminal underneath is hidden while this shows, so the focus it held
   // comes here, where keys scroll the conversation.
@@ -171,8 +181,8 @@ export function ConversationView({
     true,
   );
   const scope = useMemo<ConversationScope>(
-    () => ({ ...actions, projectName, session: { provider, sessionId }, scroller }),
-    [actions, projectName, provider, sessionId],
+    () => ({ ...actions, projectName, session: { provider, sessionId }, scroller, drafts }),
+    [actions, projectName, provider, sessionId, drafts],
   );
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
   const newest = last?.id;
@@ -180,9 +190,13 @@ export function ConversationView({
   const [rewinding, setRewinding] = useState<PromptItem | null>(null);
   const rewind = provider === "claude" && !feed.live ? setRewinding : undefined;
   const preview = useMemo(() => (working ? previewedEdit(list.items) : undefined), [working, list.items]);
+  const compaction = useMemo(
+    () => list.items.findLast((item) => item.kind === "notice" && item.notice === "compacted")?.id,
+    [list.items],
+  );
   const state = useMemo<ConversationState>(
-    () => ({ live: feed.live, revealed, newest, stopped, rewind, preview }),
-    [feed.live, revealed, newest, stopped, rewind, preview],
+    () => ({ live: feed.live, revealed, newest, stopped, rewind, preview, meter, compaction }),
+    [feed.live, revealed, newest, stopped, rewind, preview, meter, compaction],
   );
   const busy = status?.state === "working";
   const needsYou = status?.state === "needs-you" && !ahead;

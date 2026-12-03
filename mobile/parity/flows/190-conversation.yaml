@@ -52,9 +52,10 @@ tags: [demo, terminal, conversation]
 - extendedWaitUntil:
     visible: "(.*, )?Read 2 files.*"
     timeout: 15000
-# A subagent's call is a card of its own, and the agent's to-do list is pinned under
-# the list while it works through it.
-- assertVisible: "Find where checkout charges the card"
+# Subagents sent off together share a card, a line each, and the agent's to-do list
+# is pinned under the list while it works through it.
+- assertVisible: "2 agents.*"
+- assertVisible: "(.*, )?Find where checkout charges the card.*"
 - extendedWaitUntil:
     visible: ".*of 4 done"
     timeout: 20000
@@ -84,6 +85,10 @@ tags: [demo, terminal, conversation]
     visible: "[\\s\\S]*23 passed[\\s\\S]*"
     timeout: 5000
 - takeScreenshot: 3-step
+# A list laid out from the end opens a step upward, which can take its line off the top.
+- scrollUntilVisible:
+    element: "(.*, )?Ran npm test.*"
+    direction: UP
 - tapOn: "(.*, )?Ran npm test.*"
 - scrollUntilVisible:
     element: "Option 2: Not now"
@@ -111,9 +116,9 @@ tags: [demo, terminal, conversation]
     direction: UP
 - tapOn: "Worked.*"
 - scrollUntilVisible:
-    element: "Find where checkout charges the card"
+    element: "(.*, )?Find where checkout charges the card.*"
     direction: UP
-- assertVisible: "Explore agent.*"
+- assertVisible: "2 agents.*"
 - takeScreenshot: 5-work
 # The chat's key bar keeps only the keys that stop the agent.
 - assertVisible: "Control C"

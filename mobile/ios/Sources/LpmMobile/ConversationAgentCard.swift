@@ -4,7 +4,6 @@ import SwiftUI
 /// report, opening to the same detail a step's line opens to. While it works, how
 /// long it has been at it, its steps so far and the newest of them.
 struct ConversationAgentCard: View {
-    @Environment(AppModel.self) private var model
     let source: AnswerSource
     let item: ConversationItem
     let tool: ConversationTool
@@ -63,9 +62,7 @@ struct ConversationAgentCard: View {
             }
             .buttonStyle(.plain)
             if expanded {
-                ConversationToolDetail(detail: model.conversations.detail(source, item),
-                                       path: tool.path, onOpenPath: onOpenPath)
-                    .task(id: tool.state) { await model.conversations.loadDetail(source, item) }
+                ConversationToolDetail(source: source, item: item, tool: tool, onOpenPath: onOpenPath)
             }
         }
         .padding(.vertical, 10)
@@ -80,16 +77,8 @@ struct ConversationAgentCard: View {
 
     /// "Explore agent · 3m 5s · 31 steps", the time counted up to `date` while it works.
     private func meta(at date: Date) -> Text {
-        var parts = [run.kind.isEmpty ? "Agent" : run.kind.prefix(1).uppercased() + run.kind.dropFirst() + " agent"]
-        if running, let at = item.at {
-            parts.append(formatDuration(max(0, Int(date.timeIntervalSince(at)))))
-        } else if running {
-            parts.append("Running")
-        } else if tool.state == .running {
-            parts.append("Stopped")
-        } else if let took = run.took {
-            parts.append(formatDuration(Int(took.rounded())))
-        }
+        var parts = [run.kindName.map { "\($0) agent" } ?? "Agent"]
+        if let time = tool.agentTime(since: item.at, running: running, at: date) { parts.append(time) }
         if let steps = run.steps { parts.append(conversationCount(steps, "step", "steps")) }
         var text = Text(parts.joined(separator: " · "))
         if tool.state == .failed, !tool.note.isEmpty {

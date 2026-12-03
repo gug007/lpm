@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.data.conversation
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationUpdate
+import cx.lpm.mobile.core.model.ConversationUsage
 
 /** One terminal's conversation as the phone has it. */
 data class ConversationList(
@@ -14,14 +15,20 @@ data class ConversationList(
     val error: String? = null,
     val loadingEarlier: Boolean = false,
     /** Prompts sent from here the transcript doesn't have yet, oldest first. */
-    val sending: List<PendingPrompt> = emptyList()
+    val sending: List<PendingPrompt> = emptyList(),
+    /** How full the agent's context window is, as the last frame that said put it. */
+    val usage: ConversationUsage? = null
 ) {
     /** The list once the Mac's [update] is in it. */
     fun with(update: ConversationUpdate): ConversationList = when {
         update.error != null -> copy(error = update.error)
-        update.reset -> reset(update).copy(error = null, loaded = true)
-        else -> apply(update.items).copy(error = null, loaded = true)
+        update.reset -> reset(update).arrived(update)
+        else -> apply(update.items).arrived(update)
     }
+
+    /** A frame without a reading of the context keeps the last one. */
+    private fun arrived(update: ConversationUpdate): ConversationList =
+        copy(error = null, loaded = true, usage = update.usage ?: usage)
 
     /**
      * A whole list. What was scrolled back to stays when the list goes on from it;

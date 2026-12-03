@@ -96,7 +96,7 @@ pub(crate) fn written_at(file: &File) -> i64 {
         .map_or(i64::MAX, |created| created.as_millis() as i64)
 }
 
-fn claude_tokens(usage: &Value) -> TokenUsage {
+pub(crate) fn claude_tokens(usage: &Value) -> TokenUsage {
     let cache_creation = value_u64(usage, "cache_creation_input_tokens");
     let cache_creation_1h = usage
         .get("cache_creation")

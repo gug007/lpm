@@ -7,6 +7,7 @@ import { COMPOSER_TOOL_IDS, type ComposerToolId, type ComposerToolVariant } from
 import { COLLECTION_DRAFTS } from "../store/messageHistory";
 import { ComposerActionsButton, type ComposerActionsButtonProps } from "./ComposerActionsButton";
 import { ComposerAnswerButton } from "./ComposerAnswerButton";
+import { ComposerContextRing } from "./ComposerContextRing";
 import { ComposerForkButton } from "./ComposerForkButton";
 import { ComposerMemoryButton, type ComposerMemoryButtonProps } from "./ComposerMemoryButton";
 import { ComposerMicButton } from "./ComposerMicButton";
@@ -253,6 +254,7 @@ export function ComposerToolbar({
         </div>
       )}
       <div className="flex shrink-0 items-center gap-1.5">
+        {!dictating && <ComposerContextRing tab={history.terminalId} />}
         {layout.toolbar.includes("model") && slot("model")}
         {micBesideSend ? slot("mic") : recording && <ComposerMicButton into={editorRef} prominent />}
         {onStop && sendIdle && !recording ? (

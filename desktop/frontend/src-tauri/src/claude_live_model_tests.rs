@@ -46,8 +46,15 @@ fn an_input_without_a_plain_session_id_is_dropped() {
 #[test]
 fn records_each_half_with_its_own_stamp() {
     let mut m = map();
-    assert!(record_in(&mut m, "s1", Some("claude-opus-5"), None, 10));
-    assert!(record_in(&mut m, "s1", None, Some("high"), 20));
+    assert!(record_in(
+        &mut m,
+        "s1",
+        Some("claude-opus-5"),
+        None,
+        None,
+        10
+    ));
+    assert!(record_in(&mut m, "s1", None, Some("high"), None, 20));
     assert_eq!(
         m["s1"],
         LiveReading {
@@ -55,6 +62,7 @@ fn records_each_half_with_its_own_stamp() {
             model_at: 10,
             effort: "high".into(),
             effort_at: 20,
+            usage: LiveUsage::default(),
         }
     );
 }
@@ -67,6 +75,7 @@ fn a_repeated_reading_moves_the_stamps_but_is_no_news() {
         "s1",
         Some("claude-opus-5"),
         Some("high"),
+        None,
         10
     ));
     assert!(!record_in(
@@ -74,6 +83,7 @@ fn a_repeated_reading_moves_the_stamps_but_is_no_news() {
         "s1",
         Some("claude-opus-5"),
         Some("high"),
+        None,
         30
     ));
     assert_eq!(m["s1"].model_at, 30);
@@ -83,6 +93,7 @@ fn a_repeated_reading_moves_the_stamps_but_is_no_news() {
         "s1",
         Some("claude-opus-5"),
         Some("max"),
+        None,
         40
     ));
 }
@@ -101,9 +112,23 @@ fn keeps_model_ids_with_a_variant_or_a_provider_prefix() {
 #[test]
 fn drops_values_that_are_not_plain_tokens() {
     let mut m = map();
-    assert!(!record_in(&mut m, "s1", Some("opus; rm -rf ~"), None, 10));
-    assert!(!record_in(&mut m, "s1", None, Some("High Effort"), 10));
-    assert!(!record_in(&mut m, "s1", Some(""), Some(""), 10));
+    assert!(!record_in(
+        &mut m,
+        "s1",
+        Some("opus; rm -rf ~"),
+        None,
+        None,
+        10
+    ));
+    assert!(!record_in(
+        &mut m,
+        "s1",
+        None,
+        Some("High Effort"),
+        None,
+        10
+    ));
+    assert!(!record_in(&mut m, "s1", Some(""), Some(""), None, 10));
     assert!(m.is_empty());
 }
 
@@ -116,10 +141,46 @@ fn forgets_the_oldest_session_past_the_cap() {
             &format!("s{i}"),
             Some("claude-opus-5"),
             None,
+            None,
             i as i64 + 1,
         );
     }
     assert_eq!(m.len(), KEEP);
     assert!(!m.contains_key("s0"));
     assert!(m.contains_key(&format!("s{KEEP}")));
+}
+
+#[test]
+fn keeps_context_and_cost_of_a_session() {
+    let payload = json!({
+        "session_id": "abc-1",
+        "context_window": {"remaining_percentage": 70.4, "context_window_size": 200000},
+        "cost": {"total_cost_usd": 0.1}
+    });
+    let mut m = map();
+    assert!(!record_in(
+        &mut m,
+        "abc-1",
+        None,
+        None,
+        usage_of(&payload),
+        5
+    ));
+    assert_eq!(
+        m["abc-1"].usage,
+        LiveUsage {
+            left: Some(70.4),
+            window: Some(200_000),
+            cost: Some(0.1),
+            at: 5
+        }
+    );
+}
+
+#[test]
+fn a_status_line_without_usage_says_none() {
+    assert_eq!(
+        usage_of(&json!({"session_id": "abc-1", "model": {"id": "x"}})),
+        None
+    );
 }

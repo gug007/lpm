@@ -171,6 +171,7 @@ fn an_entry_goes_out_as_one_flat_object() {
         body: Body::Prompt {
             text: "hi".into(),
             images: 0,
+            turn: None,
         },
     };
     assert_eq!(

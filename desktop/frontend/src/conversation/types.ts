@@ -2,6 +2,7 @@
 // (agent_conversation.rs): the same entries lpm Link's Conversation view shows.
 
 import type { GalleryChapter } from "../gallery/galleryModel";
+import type { TokenUsage } from "../types";
 
 export type ToolWhat = "read" | "search" | "edit" | "run" | "other" | "think";
 export type ToolState = "running" | "done" | "failed";
@@ -12,10 +13,21 @@ interface Entry {
   at?: number;
 }
 
+// What a turn ran on and took, kept on its prompt (agent_conversation_turn.rs):
+// the model as the transcript names it ("claude-fable-5-2"), its level, and
+// the tokens its replies used, which the usage view prices.
+export interface TurnStats {
+  model?: string;
+  effort?: string;
+  tokens?: TokenUsage;
+  fast?: boolean;
+}
+
 export interface PromptItem extends Entry {
   kind: "prompt";
   text: string;
   images?: number;
+  turn?: TurnStats;
 }
 
 // A picture or video the reply names that is a file (agent_conversation_media.rs).
@@ -88,7 +100,42 @@ export interface ToolItem extends Entry {
   thinking?: string;
 }
 
-export type ConversationItem = PromptItem | TextItem | NoticeItem | ToolItem;
+export type TeammateState = "message" | "finished" | "failed" | "idle";
+
+// One message from another Claude session on the team (agent_conversation_teammate.rs).
+export interface TeammateMessage {
+  /** The sender's name on the team: "ios-port". */
+  from: string;
+  /** The color Claude gave the sender: "blue", "green", … */
+  color?: string;
+  /** The sender's own line on what it's about. */
+  summary?: string;
+  /** A message; a turn finished with a report, stopped on an error, or over with nothing to say. */
+  state: TeammateState;
+  /** Markdown: what it wrote, the report it finished with, or why it stopped. */
+  text?: string;
+}
+
+// What teammates sent, delivered together. It wakes the agent, so a turn
+// starts here as at a prompt, and keeps that turn's stats as a prompt does.
+export interface TeammateItem extends Entry {
+  kind: "teammate";
+  messages: TeammateMessage[];
+  turn?: TurnStats;
+}
+
+export type ConversationItem = PromptItem | TeammateItem | TextItem | NoticeItem | ToolItem;
+
+// How full the session's context window is after its newest reply
+// (agent_conversation_usage.rs), and what the session has cost where Claude's
+// status line says.
+export interface ConversationUsage {
+  used: number;
+  window: number;
+  /** Percent of the window left. */
+  left: number;
+  cost?: number;
+}
 
 export interface ConversationFrame {
   ok: boolean;
@@ -96,6 +143,7 @@ export interface ConversationFrame {
   reset?: boolean;
   items?: ConversationItem[];
   more?: boolean;
+  usage?: ConversationUsage;
 }
 
 export interface ConversationPage {

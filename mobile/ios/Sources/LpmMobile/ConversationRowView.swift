@@ -26,6 +26,11 @@ struct ConversationRowActions {
     var onShowTerminal: () -> Void = {}
     /// Asks to go back to before a prompt; nil unless Claude Code is between turns.
     var onRewind: ((ConversationItem) -> Void)?
+    /// The tab's agent, "claude" or "codex", as its replies name their model.
+    var provider = "claude"
+    /// How full the context window is now, which the newest compacted notice (`compaction`) tells.
+    var meter: ConversationMeter?
+    var compaction: String?
 }
 
 /// One row of an agent's conversation. Equatable, so the screen drawn again for
@@ -48,12 +53,19 @@ struct ConversationRowView: View, Equatable {
         a.row == b.row && a.live == b.live && a.open == b.open && a.next == b.next
             && a.stoppedAfter == b.stoppedAfter && a.preview == b.preview && a.actions.agent == b.actions.agent
             && a.actions.agentName == b.actions.agentName
+            && a.actions.provider == b.actions.provider && a.meter == b.meter
             && a.actions.source == b.actions.source
             && a.actions.links == b.actions.links
             && (a.actions.onFork == nil) == (b.actions.onFork == nil)
             && (a.actions.onRewind == nil) == (b.actions.onRewind == nil)
             && (a.actions.onForkCopy == nil) == (b.actions.onForkCopy == nil)
             && (a.actions.onRunCommand == nil) == (b.actions.onRunCommand == nil)
+    }
+
+    /// The context meter, for the row that holds the newest compacted notice.
+    private var meter: ConversationMeter? {
+        guard let compaction = actions.compaction, row.holds(compaction) else { return nil }
+        return actions.meter
     }
 
     var body: some View {
@@ -65,6 +77,8 @@ struct ConversationRowView: View, Equatable {
                 ConversationAgentCard(source: actions.source, item: item, tool: tool, run: run, live: live,
                                       onOpenPath: actions.onOpenPath)
             }
+        case .agents(let items):
+            ConversationAgentsCard(source: actions.source, items: items, live: live, onOpenPath: actions.onOpenPath)
         case .plan(_, let todos):
             ConversationPlanCard(todos: todos)
         case .work(let work):
@@ -87,20 +101,25 @@ struct ConversationRowView: View, Equatable {
             case .tool:
                 ConversationStepsCard(steps: [.tool(item)], live: live, actions: actions)
             case .notice(let text, let kind):
-                ConversationNoticeView(text: text, kind: kind, after: stoppedAfter, next: next, actions: actions)
+                ConversationNoticeView(text: text, kind: kind, after: stoppedAfter, next: next, actions: actions,
+                                       meter: meter)
+            case .teammate(let messages):
+                ConversationTeammates(messages: messages, at: item.at)
             }
-        case .reply(let item, let lead):
+        case .reply(let item, let lead, let meta):
             answer((lead + [item]).compactMap(\.answer).joined(separator: "\n\n"), reply: true,
-                   media: ConversationMedia.placed(lead + [item]))
+                   media: ConversationMedia.placed(lead + [item]), meta: meta)
         }
     }
 
     private func answer(_ text: String, reply: Bool,
-                        media: (made: [ConversationMedia], named: [ConversationMedia])) -> some View {
+                        media: (made: [ConversationMedia], named: [ConversationMedia]),
+                        meta: ConversationReplyMeta? = nil) -> some View {
         ConversationAnswer(text: text, links: actions.links, reply: reply, project: actions.source.project, media: media,
                            reading: reply ? ConversationReading(id: "\(actions.source.terminal):\(row.id)",
                                                                 title: actions.agentName,
                                                                 subtitle: actions.source.project) : nil,
+                           meta: meta, provider: actions.provider,
                            onOpenPath: actions.onOpenPath,
                            onCompose: actions.onCompose, onFork: actions.onFork,
                            onForkCopy: actions.onForkCopy, onRunCommand: actions.onRunCommand)

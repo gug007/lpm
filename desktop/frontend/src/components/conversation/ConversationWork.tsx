@@ -1,16 +1,17 @@
 import { useMemo, type ReactNode } from "react";
 import { formatDuration } from "../../jobsFormat";
 import { failedLabel } from "../../conversation/failures";
-import { workLabel, type StepEntry, type TurnWork } from "../../conversation/rows";
+import { workParts, type StepEntry, type TurnWork } from "../../conversation/rows";
 import { ConversationMark } from "./ConversationMark";
 import { ConversationFoldRow } from "./ConversationFoldRow";
 import { ConversationSteps } from "./ConversationSteps";
+import { ConversationWorkPart } from "./ConversationWorkPart";
 import { HAIRLINE, SURFACE, useFold } from "./conversationScope";
 
 // A finished turn's work behind one line, how long it took and what it came
-// to; it opens to the steps and words between the prompt and the answer. A
-// step still failed when the turn ended shows under the line while it's shut,
-// so a failure never folds into a clean-looking turn.
+// to, a part a kind of step; it opens to the steps and words between the
+// prompt and the answer. A step still failed when the turn ended shows under
+// the line while it's shut, so a failure never folds into a clean-looking turn.
 export function ConversationWork({ id, work, children }: { id: string; work: TurnWork; children: ReactNode }) {
   const [shown, toggle] = useFold(id);
   const failed = failedLabel(work);
@@ -26,14 +27,12 @@ export function ConversationWork({ id, work, children }: { id: string; work: Tur
           <span className="shrink-0 text-[var(--text-secondary)]">
             {work.worked !== undefined ? `Worked ${formatDuration(work.worked)}` : "Worked"}
           </span>
-          <span className="min-w-0 truncate text-[var(--text-muted)]">
-            · {workLabel(work)}
-            {failed.fixed && `, ${failed.fixed}`}
-            {failed.open && (
-              <>
-                , <span className="text-[var(--accent-red-text)]">{failed.open}</span>
-              </>
-            )}
+          <span className="flex min-w-0 items-center gap-2.5 overflow-hidden whitespace-nowrap text-[var(--text-muted)]">
+            {workParts(work).map((part) => (
+              <ConversationWorkPart key={part.kind} part={part} />
+            ))}
+            {failed.fixed && <span className="truncate">{failed.fixed}</span>}
+            {failed.open && <span className="truncate text-[var(--accent-red-text)]">{failed.open}</span>}
           </span>
         </ConversationFoldRow>
       </div>

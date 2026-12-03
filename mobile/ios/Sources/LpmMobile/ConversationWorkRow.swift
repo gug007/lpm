@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A finished turn's work behind one line, "Worked 4m 12s · 14 steps, edited 3
-/// files", opening to its rows below it.
+/// A finished turn's work behind one line, "Worked 4m 12s" and then what it came
+/// to a part a kind, each with its icon and spaced apart: "1 agent", "read 3",
+/// "edited 5", "ran 2". It opens to its rows below it.
 struct ConversationWorkRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let id: String
@@ -13,12 +14,19 @@ struct ConversationWorkRow: View {
     private var worked: String {
         work.worked.map { "Worked \(formatDuration(Int($0.rounded())))" } ?? "Worked"
     }
-    private var label: String { workLabel(steps: work.steps, edited: work.edited, ran: work.ran) }
+    /// Parts are set apart by an em space, and kept whole with no-break spaces, so the
+    /// line wraps between parts and never inside one.
     private var line: Text {
-        let muted = [label, work.fixedLabel].compactMap { $0 }.joined(separator: ", ")
-        let line = Text(worked).foregroundStyle(.secondary) + Text(" · \(muted)").foregroundStyle(.tertiary)
+        var line = Text(worked).foregroundStyle(.secondary)
+        for part in work.parts {
+            let text = part.text.replacingOccurrences(of: " ", with: "\u{00A0}")
+            line = line + Text("\u{2003}")
+                + Text(Image(systemName: part.kind.icon)).foregroundStyle(.tertiary)
+                + Text("\u{00A0}\(text)").foregroundStyle(.tertiary)
+        }
+        if let fixed = work.fixedLabel { line = line + Text("\u{2003}\(fixed)").foregroundStyle(.tertiary) }
         guard let failed = work.failedLabel else { return line }
-        return line + Text(", ").foregroundStyle(.tertiary) + Text(failed).foregroundStyle(.red)
+        return line + Text("\u{2003}") + Text(failed).foregroundStyle(.red)
     }
 
     var body: some View {
@@ -26,9 +34,10 @@ struct ConversationWorkRow: View {
             Button(action: toggle) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     ConversationMark(state: work.failed.isEmpty ? .done : .failed, running: false)
+                    // Two lines on a phone, where one would hide most of what the work did.
                     line
                         .font(.subheadline)
-                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                     Spacer(minLength: 4)
                     ConversationChevron(expanded: expanded)
                 }
@@ -39,7 +48,7 @@ struct ConversationWorkRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel([worked, label, work.fixedLabel, work.failedLabel].compactMap { $0 }
+            .accessibilityLabel(([worked] + work.parts.map(\.text) + [work.fixedLabel, work.failedLabel].compactMap { $0 })
                 .joined(separator: ", "))
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             if expanded {

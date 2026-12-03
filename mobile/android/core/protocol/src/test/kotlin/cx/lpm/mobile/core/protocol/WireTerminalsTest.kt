@@ -13,8 +13,13 @@ class WireTerminalsTest {
             Wire.sub("api-1", from = 5_000_000_000)
         )
         assertFrame("""{ "t": "sub", "id": "api-1", "from": 0 }""", Wire.sub("api-1", from = 0))
+        assertFrame(
+            """{ "t": "sub", "id": "api-1", "from": 7, "chat": true }""",
+            Wire.sub("api-1", from = 7, chat = true)
+        )
         assertFrame("""{ "t": "unsub", "id": "api-1" }""", Wire.unsub("api-1"))
         assertFrame("""{ "t": "claim", "id": "api-1" }""", Wire.claim("api-1"))
+        assertFrame("""{ "t": "release", "id": "api-1" }""", Wire.release("api-1"))
         assertFrame("""{ "t": "in", "id": "api-1", "d": "ls\r" }""", Wire.input("api-1", "ls\r"))
         assertFrame(
             """{ "t": "resize", "id": "api-1", "cols": 120, "rows": 40 }""",

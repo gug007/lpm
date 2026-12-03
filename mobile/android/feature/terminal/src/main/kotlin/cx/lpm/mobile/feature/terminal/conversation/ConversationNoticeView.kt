@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,7 @@ import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationItem.Kind
+import cx.lpm.mobile.core.model.ConversationLimit
 import cx.lpm.mobile.core.model.ConversationNoticeKind
 import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.feature.terminal.R
@@ -49,6 +51,7 @@ internal const val CARRY_ON = "continue"
  * turn stopped; a stop is a quiet line; after a compaction the agent no longer sees
  * what's above, which a band says. Under the last entry ([next]), with the agent idle,
  * each offers the next step. [after]: how long the stopped turn ran, in seconds.
+ * [meter]: the context meter, on the newest compacted notice.
  */
 @Composable
 internal fun ConversationNoticeView(
@@ -56,20 +59,29 @@ internal fun ConversationNoticeView(
     after: Int?,
     next: Boolean,
     actions: ConversationActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    meter: ConversationMeterState? = null
 ) {
     var notSent by remember { mutableStateOf(false) }
     val carryOn = { if (!actions.onSend(CARRY_ON)) notSent = true }
     when (notice.notice) {
-        ConversationNoticeKind.Compacted -> ConversationCompacted(modifier)
+        ConversationNoticeKind.Compacted -> ConversationCompacted(modifier, meter, actions)
 
-        ConversationNoticeKind.Error -> Failed(
-            notice.text,
-            next,
-            carryOn,
-            actions.onShowTerminal,
-            modifier
-        )
+        ConversationNoticeKind.Error -> {
+            val limited = next && ConversationLimit.reads(notice.text)
+            if (limited) LaunchedEffect(Unit) { actions.onLimitCard() }
+            val move = if (limited) actions.limitMove() else null
+            Failed(
+                notice.text,
+                next,
+                carryOn,
+                actions.onShowTerminal,
+                modifier,
+                limitActions = move?.let {
+                    { ConversationLimitActions(it, actions, carryOn, Modifier.padding(top = 4.dp)) }
+                }
+            )
+        }
 
         ConversationNoticeKind.Interrupted -> Stopped(actions.agent, after, next, carryOn, modifier)
 
@@ -99,7 +111,8 @@ private fun Failed(
     next: Boolean,
     onTryAgain: () -> Unit,
     onShowTerminal: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    limitActions: (@Composable () -> Unit)? = null
 ) {
     val colors = LpmTheme.colors
     Row(
@@ -137,7 +150,9 @@ private fun Failed(
                     color = colors.secondaryLabel
                 )
             }
-            if (next) {
+            if (limitActions != null) {
+                limitActions()
+            } else if (next) {
                 Row(
                     Modifier.padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

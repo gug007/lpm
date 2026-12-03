@@ -81,6 +81,30 @@ describe("ConversationAsk", () => {
     expect(container.textContent).toBe("Sent");
   });
 
+  it("ticks a pick-many question's boxes in place, and submits with Tab", async () => {
+    const many: AgentDialog = {
+      question: "Which colors do you like?",
+      details: [],
+      options: [
+        { key: "1", label: "Red", description: "", selected: true, typed: false, checked: false },
+        { key: "2", label: "Green", description: "", selected: false, typed: false, checked: true },
+      ],
+      submit: { key: "\t", label: "Submit", description: "", selected: false, typed: false },
+    };
+    show(many);
+    const [, red, green, submit] = buttons();
+    expect(red.getAttribute("aria-pressed")).toBe("false");
+    expect(green.getAttribute("aria-pressed")).toBe("true");
+    expect(submit.textContent).toBe("⇥Submit");
+    expect(submit.getAttribute("aria-keyshortcuts")).toBe("Tab");
+    await act(async () => red.click());
+    expect(screen.answer).toHaveBeenCalledWith("t", many, many.options[0]);
+    expect(container.textContent).not.toBe("Sent");
+    await act(async () => submit.click());
+    expect(screen.answer).toHaveBeenLastCalledWith("t", many, many.submit);
+    expect(container.textContent).toBe("Sent");
+  });
+
   it("points to the terminal when there is no question to read", () => {
     show(null, null);
     expect(container.textContent).toBe("Claude needs youAnswer in terminal");

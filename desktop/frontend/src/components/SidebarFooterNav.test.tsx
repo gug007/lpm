@@ -390,12 +390,13 @@ describe("SidebarFooterNav", () => {
     expect(buttonWithText("Terminals")).toBeDefined();
   });
 
-  it("hands a moved row's badge over to the sidebar so the More button stops counting it", async () => {
+  it("hands a moved row's badge over to the sidebar so the More button stops signalling it", async () => {
     mocks.listAllJobs.mockResolvedValue([{ unread: 1 }, { unread: 2 }, { unread: 0 }]);
     renderNav();
     await act(async () => {});
 
-    expect(moreButton()!.textContent).toContain("2");
+    expect(moreButton()!.querySelector('[data-signal="new"]')).not.toBeNull();
+    expect(moreButton()!.textContent).toBe("More");
     expect(moreButton()!.title).toContain("2 automations with new messages");
 
     openMore();
@@ -403,7 +404,7 @@ describe("SidebarFooterNav", () => {
     pick("Move to the sidebar");
 
     const more = moreButton()!;
-    expect(more.textContent).not.toContain("2");
+    expect(more.querySelector("[data-signal]")).toBeNull();
     expect(more.title).not.toContain("new messages");
     expect(buttonWithText("Automations")!.textContent).toContain("2");
   });

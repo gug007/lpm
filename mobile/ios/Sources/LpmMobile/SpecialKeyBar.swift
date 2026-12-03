@@ -8,12 +8,14 @@ import SwiftUI
 ///
 /// An agent tab that can show its conversation starts the row with the other view.
 /// While the conversation shows, the row keeps the keys that stop the agent and
-/// offers replies that go out as Send sends them, unless `reply` is nil.
+/// offers replies that go out as Send sends them, unless `reply` is nil, and ends
+/// with the context meter of the conversation `context`.
 struct SpecialKeyBar: View {
     let key: (String) -> Void
     let answers: AnswerSource?
     var view: Binding<TerminalViewMode>?
     var reply: ((String) -> Void)?
+    var context: AnswerSource?
     @StateObject private var keyboard = KeyboardObserver()
 
     static let replies = ["Yes", "No", "Continue"]
@@ -53,6 +55,10 @@ struct SpecialKeyBar: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
+            }
+            if chat, let context {
+                ComposerContextRing(source: context)
+                    .padding(.trailing, keyboard.isShown ? 4 : 12)
             }
             if keyboard.isShown {
                 Divider().frame(height: 18)

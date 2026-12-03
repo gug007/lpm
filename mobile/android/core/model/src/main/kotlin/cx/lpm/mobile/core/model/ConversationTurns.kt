@@ -59,9 +59,10 @@ private val ConversationItem.isPlan: Boolean get() = tool?.todos != null
 /**
  * The rows for [items], oldest first, as the desktop draws them (`rows.ts`):
  * - neighbouring steps share one card, reads and searches among them folding into one
- *   line, and a subagent gets a card of its own;
- * - a finished turn's work, from its prompt to its answer, folds behind one line, and
- *   the turn ends with the files it changed;
+ *   line, and a subagent gets a card of its own, or a line on one card with the others
+ *   sent off with it;
+ * - a finished turn's work, from its prompt to its answer, folds behind one line, its
+ *   neighbouring edits as one, and the turn ends with the files it changed;
  * - to-do updates draw as the list they leave: a finished turn's last one where it
  *   happened, while the live turn's newest is pinned under the list ([livePlan]);
  * - a finished turn's closing words are its reply, which stays out of the fold and
@@ -85,14 +86,16 @@ fun ConversationRow.Companion.rows(
     fun draw(
         part: List<ConversationItem>,
         plan: ConversationItem?,
-        reply: List<ConversationItem>? = null
-    ) = drawn(part, marks, plan, splitAt, reply)
-    val starts = items.indices.filter { it == 0 || items[it].isPrompt }
+        work: Boolean = false,
+        reply: List<ConversationItem>? = null,
+        meta: ConversationReplyMeta? = null
+    ) = drawn(part, marks, plan, splitAt, Drawn(work, reply, meta))
+    val starts = items.indices.filter { it == 0 || items[it].opensTurn }
     var lastAt: Long? = null
     starts.forEachIndexed { n, start ->
         val turn = items.subList(start, starts.getOrElse(n + 1) { items.size })
         val finished = n < starts.lastIndex || !live
-        val prompt = turn.first().takeIf { it.isPrompt }
+        val prompt = turn.first().takeIf { it.opensTurn }
         val promptAt = prompt?.at
         val before = lastAt
         if (prompt != null && promptAt != null && before != null) {
@@ -103,14 +106,16 @@ fun ConversationRow.Companion.rows(
         }
         val plan = if (finished) turn.lastOrNull { it.isPlan } else null
         val reply = if (finished) closingWords(turn) else null
+        val meta = reply?.let { ConversationReplyMeta.of(prompt, it) }
         val fold = if (prompt != null && finished) foldOf(turn) else null
         if (prompt != null && fold != null) {
             val work = turn.subList(1, fold)
             rows += draw(turn.subList(0, 1), plan)
-            rows += ConversationRow.Work(tally(prompt.id, workedOf(turn), work, draw(work, plan)))
-            rows += draw(turn.subList(fold, turn.size), plan, reply)
+            val inner = draw(work, plan, work = true)
+            rows += ConversationRow.Work(tally(prompt.id, workedOf(turn), work, inner))
+            rows += draw(turn.subList(fold, turn.size), plan, reply = reply, meta = meta)
         } else {
-            rows += draw(turn, plan, reply)
+            rows += draw(turn, plan, reply = reply, meta = meta)
         }
         if (finished) {
             turnEnd(turn, folded = fold != null)?.let { rows += ConversationRow.TurnEnd(it) }
@@ -126,35 +131,10 @@ fun ConversationRow.Companion.rows(
  */
 fun ConversationRow.Companion.livePlan(items: List<ConversationItem>): List<ConversationTodo>? {
     for (item in items.asReversed()) {
-        if (item.isPrompt) return null
+        if (item.opensTurn) return null
         item.tool?.todos?.let { return it.ifEmpty { null } }
     }
     return null
-}
-
-/** A finished turn's [work] added up: its steps, the files it edited, what it ran and failed. */
-private fun tally(
-    turn: String,
-    worked: Double?,
-    work: List<ConversationItem>,
-    rows: List<ConversationRow>
-): ConversationTurnWork {
-    val calls = work.filter { item -> item.tool?.let { it.todos == null && !it.isThought } == true }
-    val tools = calls.mapNotNull { it.tool }
-    val edited = tools.filter {
-        it.what == "edit" && it.state == ConversationTool.State.Done && it.path.isNotEmpty()
-    }
-    val (failed, fixed) = failures(calls)
-    return ConversationTurnWork(
-        turn = turn,
-        worked = worked,
-        steps = tools.size,
-        edited = edited.map { it.path }.toSet().size,
-        ran = tools.count { it.what == "run" },
-        rows = rows,
-        failed = failed,
-        fixed = fixed
-    )
 }
 
 private fun localDay(at: Long, zone: ZoneId): LocalDate =
@@ -173,24 +153,41 @@ private fun dayMarks(zone: ZoneId, today: LocalDate): (ConversationItem) -> Loca
     }
 }
 
+/**
+ * How a part of a turn draws: [work] is a finished turn's work, whose neighbouring edits
+ * draw as one line; [reply] its closing words, with [meta] what the turn ran on.
+ */
+private class Drawn(
+    val work: Boolean,
+    val reply: List<ConversationItem>?,
+    val meta: ConversationReplyMeta?
+)
+
 private fun drawn(
     part: List<ConversationItem>,
     dayOf: (ConversationItem) -> LocalDate?,
     plan: ConversationItem?,
     splitAt: String?,
-    reply: List<ConversationItem>?
+    how: Drawn
 ): List<ConversationRow> = buildList {
-    val last = reply?.lastOrNull()
-    val lead = reply?.dropLast(1).orEmpty()
+    val last = how.reply?.lastOrNull()
+    val lead = how.reply?.dropLast(1).orEmpty()
     val run = mutableListOf<ConversationStep>()
     val lookups = mutableListOf<ConversationItem>()
+    val edits = mutableListOf<ConversationItem>()
+    // The subagents sent off since an entry of any other kind.
+    var agents = emptyList<ConversationRow.Agent>()
+    fun calls(items: List<ConversationItem>) =
+        items.forEach { call -> call.tool?.let { run += ConversationStep.Call(call, it) } }
     fun settle() {
         if (lookups.count { it.tool?.isLookup == true } > 1) {
             run += ConversationStep.Lookups(lookups.toList())
         } else {
-            lookups.forEach { call -> call.tool?.let { run += ConversationStep.Call(call, it) } }
+            calls(lookups)
         }
+        if (edits.size > 1) run += ConversationStep.Edits(edits.toList()) else calls(edits)
         lookups.clear()
+        edits.clear()
     }
     fun flush() {
         settle()
@@ -199,10 +196,13 @@ private fun drawn(
     }
     for (item in part) {
         if (item.id == splitAt) flush()
-        dayOf(item)?.let { day ->
+        val day = dayOf(item)
+        if (day != null) {
             flush()
             add(ConversationRow.Day(day, item.id))
         }
+        val sentWith = if (day == null && item.id != splitAt) agents else emptyList()
+        agents = emptyList()
         val tool = item.tool
         val todos = tool?.todos
         val agent = tool?.agent
@@ -210,7 +210,7 @@ private fun drawn(
             tool == null -> {
                 flush()
                 if (item === last) {
-                    add(ConversationRow.Reply(item, lead))
+                    add(ConversationRow.Reply(item, lead, how.meta))
                 } else if (lead.none { it === item }) {
                     add(ConversationRow.Entry(item))
                 }
@@ -223,11 +223,21 @@ private fun drawn(
 
             agent != null -> {
                 flush()
-                add(ConversationRow.Agent(item, tool, agent))
+                agents = sentWith + ConversationRow.Agent(item, tool, agent)
+                if (sentWith.isNotEmpty()) removeAt(lastIndex)
+                add(agents.singleOrNull() ?: ConversationRow.Agents(agents))
             }
 
             // A thought between reads stays in their run rather than breaking it up.
-            tool.isLookup || (tool.isThought && lookups.isNotEmpty()) -> lookups += item
+            tool.isLookup || (tool.isThought && lookups.isNotEmpty()) -> {
+                if (edits.isNotEmpty()) settle()
+                lookups += item
+            }
+
+            how.work && tool.what == "edit" && tool.state == ConversationTool.State.Done -> {
+                if (lookups.isNotEmpty()) settle()
+                edits += item
+            }
 
             else -> {
                 settle()
@@ -236,26 +246,6 @@ private fun drawn(
         }
     }
     flush()
-}
-
-/**
- * A turn's failed calls: those still failed, and how many a later run of the same
- * step put right, so a fixed failure doesn't read as an open one.
- */
-private fun failures(calls: List<ConversationItem>): Pair<List<ConversationStep.Call>, Int> {
-    val failed = mutableListOf<ConversationStep.Call>()
-    var fixed = 0
-    calls.forEachIndexed { i, item ->
-        val call =
-            item.tool?.takeIf { it.state == ConversationTool.State.Failed } ?: return@forEachIndexed
-        val putRight = calls.drop(i + 1).any { later ->
-            val tool = later.tool ?: return@any false
-            tool.state == ConversationTool.State.Done && tool.what == call.what &&
-                tool.subject == call.subject && tool.path == call.path
-        }
-        if (putRight) fixed++ else failed += ConversationStep.Call(item, call)
-    }
-    return failed to fixed
 }
 
 /** A turn's closing words: the run of text that ends with its last. */
@@ -294,7 +284,7 @@ private fun workedOf(turn: List<ConversationItem>): Double? {
 }
 
 private fun turnEnd(turn: List<ConversationItem>, folded: Boolean): ConversationTurnEnd? {
-    val prompt = turn.firstOrNull()?.takeIf { it.isPrompt && turn.size > 1 } ?: return null
+    val prompt = turn.firstOrNull()?.takeIf { it.opensTurn && turn.size > 1 } ?: return null
     val worked = if (folded) null else workedOf(turn)
     val changes = ConversationChanges.of(turn)
     if (worked == null && changes == null) return null

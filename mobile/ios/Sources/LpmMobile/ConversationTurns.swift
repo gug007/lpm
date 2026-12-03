@@ -56,9 +56,11 @@ extension ConversationRow {
 
     /// The rows for `items`, oldest first:
     /// - neighbouring steps share one card, reads and searches among them folding
-    ///   into one line, and a subagent gets a card of its own;
+    ///   into one line, and a subagent gets a card of its own, or a line on one
+    ///   card with the others sent off with it;
     /// - a finished turn's work, from its prompt to its answer, folds behind one
-    ///   line, and the turn ends with the files it changed;
+    ///   line, its neighbouring edits as one, and the turn ends with the files it
+    ///   changed;
     /// - to-do updates draw as the list they leave: a finished turn's last one where
     ///   it happened, while the live turn's newest is pinned under the list (`livePlan`);
     /// - a finished turn's closing words are its reply, which stays out of the fold
@@ -71,12 +73,12 @@ extension ConversationRow {
                      splitAt: String? = nil, calendar: Calendar = .current) -> [ConversationRow] {
         var rows: [ConversationRow] = []
         var drawer = RowDrawer(calendar: calendar, today: calendar.startOfDay(for: now), splitAt: splitAt)
-        let starts = items.indices.filter { $0 == 0 || items[$0].isPrompt }
+        let starts = items.indices.filter { $0 == 0 || items[$0].opensTurn }
         var lastAt: Date?
         for (n, start) in starts.enumerated() {
             let turn = Array(items[start..<(n + 1 < starts.count ? starts[n + 1] : items.count)])
             let finished = n < starts.count - 1 || !live
-            let prompt = turn[0].isPrompt ? turn[0] : nil
+            let prompt = turn[0].opensTurn ? turn[0] : nil
             if let prompt, let at = prompt.at, let lastAt {
                 let away = at.timeIntervalSince(lastAt)
                 if away >= gapAfter, calendar.isDate(at, inSameDayAs: lastAt) {
@@ -85,16 +87,17 @@ extension ConversationRow {
             }
             let plan = finished ? turn.last(where: \.isPlan)?.id : nil
             let reply = finished ? closingWords(turn) : nil
+            let meta = reply.flatMap { ConversationReplyMeta(prompt: prompt, reply: $0) }
             let fold = prompt != nil && finished ? foldOf(turn) : nil
             if let prompt, let fold {
                 let work = turn[1..<fold]
                 rows += drawer.draw(turn[0..<1], plan: plan)
-                let inner = drawer.draw(work, plan: plan)
+                let inner = drawer.draw(work, plan: plan, work: true)
                 let worked = workedOf(turn[...])
                 rows.append(.work(ConversationWork(turn: prompt.id, worked: worked, tally: work, rows: inner)))
-                rows += drawer.draw(turn[fold...], plan: plan, reply: reply)
+                rows += drawer.draw(turn[fold...], plan: plan, reply: reply, meta: meta)
             } else {
-                rows += drawer.draw(turn[...], plan: plan, reply: reply)
+                rows += drawer.draw(turn[...], plan: plan, reply: reply, meta: meta)
             }
             if finished, let end = turnEnd(turn[...], folded: fold != nil) { rows.append(.turnEnd(end)) }
             lastAt = turn.last { $0.at != nil }?.at ?? lastAt
@@ -131,7 +134,7 @@ extension ConversationRow {
     }
 
     private static func turnEnd(_ turn: ArraySlice<ConversationItem>, folded: Bool) -> ConversationTurnEnd? {
-        guard let prompt = turn.first, prompt.isPrompt, turn.count > 1 else { return nil }
+        guard let prompt = turn.first, prompt.opensTurn, turn.count > 1 else { return nil }
         let worked = folded ? nil : workedOf(turn)
         let changes = ConversationChanges(turn)
         guard worked != nil || changes != nil else { return nil }
@@ -143,37 +146,10 @@ extension ConversationRow {
 /// works on it: none once it's emptied.
 func livePlan(_ items: [ConversationItem]) -> [ConversationTodo]? {
     for item in items.reversed() {
-        if item.isPrompt { return nil }
+        if item.opensTurn { return nil }
         if let todos = item.tool?.todos { return todos.isEmpty ? nil : todos }
     }
     return nil
-}
-
-extension ConversationWork {
-    init(turn: String, worked: TimeInterval?, tally work: ArraySlice<ConversationItem>, rows: [ConversationRow]) {
-        let calls = work.compactMap(\.tool).filter { $0.todos == nil && !$0.isThought }
-        let edited = Set(calls.filter { $0.what == "edit" && $0.state == .done && !$0.path.isEmpty }.map(\.path))
-        let (failed, fixed) = Self.failures(work.filter { $0.tool != nil && $0.tool?.todos == nil })
-        self.init(turn: turn, worked: worked, steps: calls.count, edited: edited.count,
-                  ran: calls.filter { $0.what == "run" }.count, rows: rows, failed: failed, fixed: fixed)
-    }
-
-    /// A turn's failed calls: those still failed, and how many a later run of the
-    /// same step put right, so a fixed failure doesn't read as an open one.
-    private static func failures(_ calls: [ConversationItem]) -> ([ConversationItem], Int) {
-        var failed: [ConversationItem] = []
-        var fixed = 0
-        for (i, item) in calls.enumerated() {
-            guard let call = item.tool, call.state == .failed else { continue }
-            let putRight = calls[(i + 1)...].contains { later in
-                guard let tool = later.tool else { return false }
-                return tool.state == .done && tool.what == call.what && tool.subject == call.subject
-                    && tool.path == call.path
-            }
-            if putRight { fixed += 1 } else { failed.append(item) }
-        }
-        return (failed, fixed)
-    }
 }
 
 private extension ConversationItem {
@@ -201,20 +177,26 @@ private struct RowDrawer {
         return starts ? day : nil
     }
 
-    mutating func draw(_ part: ArraySlice<ConversationItem>, plan: String?,
-                       reply: [ConversationItem]? = nil) -> [ConversationRow] {
+    /// `work` is a finished turn's work, whose neighbouring edits draw as one line.
+    mutating func draw(_ part: ArraySlice<ConversationItem>, plan: String?, work: Bool = false,
+                       reply: [ConversationItem]? = nil, meta: ConversationReplyMeta? = nil) -> [ConversationRow] {
         var rows: [ConversationRow] = []
         let last = reply?.last
         let lead = reply?.dropLast() ?? []
         var run: [ConversationStep] = []
         var lookups: [ConversationItem] = []
+        var edits: [ConversationItem] = []
+        // The subagents sent off since an entry of any other kind.
+        var agents: [ConversationItem] = []
         func settle() {
             if lookups.filter({ $0.tool?.isLookup == true }).count > 1 {
                 run.append(.lookups(lookups))
             } else {
                 run += lookups.map(ConversationStep.tool)
             }
+            if edits.count > 1 { run.append(.edits(edits)) } else { run += edits.map(ConversationStep.tool) }
             lookups = []
+            edits = []
         }
         func flush() {
             settle()
@@ -223,14 +205,17 @@ private struct RowDrawer {
         }
         for item in part {
             if item.id == splitAt { flush() }
-            if let day = dayStarting(at: item) {
+            let day = dayStarting(at: item)
+            if let day {
                 flush()
                 rows.append(.day(day, first: item.id))
             }
+            let sentWith = day == nil && item.id != splitAt ? agents : []
+            agents = []
             guard let tool = item.tool else {
                 flush()
                 if item.id == last?.id {
-                    rows.append(.reply(item, lead: Array(lead)))
+                    rows.append(.reply(item, lead: Array(lead), meta: meta))
                 } else if !lead.contains(where: { $0.id == item.id }) {
                     rows.append(.item(item))
                 }
@@ -242,10 +227,16 @@ private struct RowDrawer {
                 rows.append(.plan(id: item.id, todos: todos))
             } else if tool.agent != nil {
                 flush()
-                rows.append(.agent(item))
+                agents = sentWith + [item]
+                if !sentWith.isEmpty { rows.removeLast() }
+                rows.append(agents.count > 1 ? .agents(agents) : .agent(item))
             } else if tool.isLookup || (tool.isThought && !lookups.isEmpty) {
                 // A thought between reads stays in their run rather than breaking it up.
+                if !edits.isEmpty { settle() }
                 lookups.append(item)
+            } else if work, tool.what == "edit", tool.state == .done {
+                if !lookups.isEmpty { settle() }
+                edits.append(item)
             } else {
                 settle()
                 run.append(.tool(item))

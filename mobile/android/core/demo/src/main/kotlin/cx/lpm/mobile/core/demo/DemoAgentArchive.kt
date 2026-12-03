@@ -140,6 +140,29 @@ internal fun DemoWorld.seedSeenAgents(nowMs: Long) {
             reply = "The snapshot still differs on CI: fonts render differently there."
         ).apply { limitStop = weeklyLimitStop(nowMs / 1000) }
     )
+    val stopped = "demo-design-system-claude"
+    val stoppedAt = nowMs - 65 * minute
+    conversations[stopped] = mutableListOf(
+        mapOf(
+            "id" to "$stopped/0",
+            "kind" to "prompt",
+            "text" to "Fix the flaky Button snapshot test",
+            "at" to stoppedAt - 6 * minute - 5_000
+        ),
+        mapOf(
+            "id" to "$stopped/1",
+            "kind" to "text",
+            "text" to "The snapshot still differs on CI: fonts render differently there.",
+            "at" to stoppedAt - 20_000
+        ),
+        mapOf(
+            "id" to "$stopped/2",
+            "kind" to "notice",
+            "notice" to "error",
+            "text" to "You've hit your weekly limit",
+            "at" to stoppedAt
+        )
+    )
     project("mobile-app")?.seen = listOf(
         seen(
             "claude_code_demo-mobile-app-claude",

@@ -3107,12 +3107,19 @@ fn handle_msg(
             // Opening a terminal screen on the phone takes control of it (the
             // surface the user just opened should be where it's live). The
             // previous owner is pushed a `control` frame and flips to its
-            // placeholder. `owner` in the seed confirms this phone owns it.
-            let (owner, changed) = app
-                .state::<crate::control::ControlState>()
-                .claim(&id, mobile_owner(hub, device_id));
+            // placeholder. `owner` in the seed confirms this phone owns it. A
+            // phone showing the terminal as a chat draws no screen, so it leaves
+            // control where it is, and gives it up if it held it.
+            let ctrl = app.state::<crate::control::ControlState>();
+            let me = mobile_owner(hub, device_id);
+            let (owner, changed) = if v.get("chat").and_then(Value::as_bool) == Some(true) {
+                ctrl.unpresent(&id, &me)
+            } else {
+                let (owner, changed) = ctrl.claim(&id, me);
+                (Some(owner), changed)
+            };
             if changed {
-                crate::control::broadcast(app, &id, &Some(owner.clone()));
+                crate::control::broadcast(app, &id, &owner);
             }
             // A phone that already has this terminal on screen (it locked, went
             // offline, or missed frames) sends the offset it got to. Handing it
@@ -3128,15 +3135,18 @@ fn handle_msg(
                     (data, off, true)
                 }
             };
-            let mut seed = json!({ "t": "seed", "id": id, "cols": cols, "rows": rows, "data": data, "off": off, "reset": reset, "owner": crate::control::owner_json(&Some(owner)) });
+            let mut seed = json!({ "t": "seed", "id": id, "cols": cols, "rows": rows, "data": data, "off": off, "reset": reset, "owner": crate::control::owner_json(&owner) });
             if let Some(d) = hub.inner.drafts.lock().unwrap().get(&id) {
                 seed["draft"] = json!({ "text": d.text, "rev": d.rev });
             }
             send(ws, seed)?;
         }
-        "unsub" => {
+        // `release`: the phone switched the terminal to its chat, keeping the stream.
+        "unsub" | "release" => {
             if let Some(id) = str_field("id") {
-                subs.lock().unwrap().remove(&id);
+                if t == "unsub" {
+                    subs.lock().unwrap().remove(&id);
+                }
                 let (owner, changed) = app
                     .state::<crate::control::ControlState>()
                     .unpresent(&id, &mobile_owner(hub, device_id));

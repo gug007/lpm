@@ -1,5 +1,5 @@
-import { CornerDownLeft, SquareTerminal } from "lucide-react";
-import type { AgentDialogOption } from "../../agentDialog";
+import { CornerDownLeft, Square, SquareCheck, SquareTerminal } from "lucide-react";
+import { keyLabel, SUBMIT_KEY, toggles, type AgentDialogOption } from "../../agentDialog";
 import { optionText } from "../../conversation/ask";
 
 const KEY_CAP =
@@ -18,7 +18,8 @@ const ICON = "shrink-0 text-[var(--text-muted)]";
 
 // One of the agent's answers, with the number key that also picks it. An answer
 // that explains itself is a row with its meaning under it; a plain one, a button.
-// One typed in the terminal says so.
+// One typed in the terminal says so. In a pick-many question the ticked answers
+// carry the amber, and Submit shows the Tab that takes it.
 export function ConversationAskOption({
   option,
   listed,
@@ -29,17 +30,25 @@ export function ConversationAskOption({
   onPick: (option: AgentDialogOption) => void;
 }) {
   const { label, recommended } = optionText(option);
-  const tone = option.selected ? ON : OFF;
-  const key = <kbd className={`${KEY_CAP} ${option.selected ? CAP_ON : CAP_OFF}`}>{option.key}</kbd>;
+  const ticks = toggles(option);
+  const on = ticks ? option.checked : option.selected;
+  const tone = on ? ON : OFF;
+  const submits = option.key === SUBMIT_KEY;
+  const shortcut = submits ? "Tab" : option.key;
+  const key = <kbd className={`${KEY_CAP} ${on ? CAP_ON : CAP_OFF}`}>{keyLabel(option)}</kbd>;
   const badge = recommended && <span className={BADGE}>Recommended</span>;
-  const typed = option.typed && <SquareTerminal size={14} aria-hidden="true" className={ICON} />;
+  const Box = option.checked ? SquareCheck : Square;
+  const icon =
+    (option.typed && <SquareTerminal size={14} aria-hidden="true" className={ICON} />) ||
+    (ticks && <Box size={14} aria-hidden="true" className={ICON} />);
   if (listed) {
     const meaning = option.description || (option.typed ? "Type it in the terminal" : "");
     return (
       <button
         type="button"
         onClick={() => onPick(option)}
-        aria-keyshortcuts={option.key}
+        aria-keyshortcuts={shortcut}
+        aria-pressed={ticks ? option.checked : undefined}
         className={`flex min-h-11 w-full items-start gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-[var(--text-primary)] ${tone} ${HOVER}`}
       >
         {key}
@@ -52,8 +61,10 @@ export function ConversationAskOption({
             <span className="break-words text-[12.5px] leading-snug text-[var(--text-muted)]">{meaning}</span>
           )}
         </span>
-        {typed ||
-          (option.selected && <CornerDownLeft size={14} aria-hidden="true" className={`mt-[3px] ${ICON}`} />)}
+        {icon ||
+          (option.selected && !submits && (
+            <CornerDownLeft size={14} aria-hidden="true" className={`mt-[3px] ${ICON}`} />
+          ))}
       </button>
     );
   }
@@ -61,13 +72,14 @@ export function ConversationAskOption({
     <button
       type="button"
       onClick={() => onPick(option)}
-      aria-keyshortcuts={option.key}
+      aria-keyshortcuts={shortcut}
+      aria-pressed={ticks ? option.checked : undefined}
       className={`inline-flex min-h-9 max-w-full items-center gap-2 rounded-[9px] px-2.5 py-1 text-left text-[13px] font-medium text-[var(--text-primary)] ${tone} ${HOVER}`}
     >
       {key}
       <span className="min-w-0 break-words">{label}</span>
       {badge}
-      {typed}
+      {icon}
     </button>
   );
 }
