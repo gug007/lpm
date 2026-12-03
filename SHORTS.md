@@ -86,3 +86,5 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - What did Claude just change?
 - Claude Code, but it reads like a chat
 - Claude Code in the terminal, or as a chat
+- Claude does my to-do list now
+- Watch Claude while you work elsewhere
