@@ -20,7 +20,8 @@ pub(super) fn vscode_family(out: &mut Vec<Seen>) {
         return;
     };
     for (dir, app, label) in VSCODE_FAMILY {
-        let Ok(entries) = std::fs::read_dir(base.join(dir).join("User").join("workspaceStorage")) else {
+        let Ok(entries) = std::fs::read_dir(base.join(dir).join("User").join("workspaceStorage"))
+        else {
             continue;
         };
         for entry in entries.flatten() {
@@ -35,7 +36,8 @@ pub(super) fn vscode_family(out: &mut Vec<Seen>) {
                 path,
                 app,
                 label: label.to_string(),
-                used_at: modified_ms(&workspace.join("state.vscdb")).or_else(|| modified_ms(&workspace)),
+                used_at: modified_ms(&workspace.join("state.vscdb"))
+                    .or_else(|| modified_ms(&workspace)),
             });
         }
     }
@@ -76,7 +78,9 @@ pub(super) fn jetbrains(home: &Path, out: &mut Vec<Seen>) {
         let Some(label) = jetbrains_label(&entry.file_name().to_string_lossy()) else {
             continue;
         };
-        let Ok(xml) = std::fs::read_to_string(entry.path().join("options").join("recentProjects.xml")) else {
+        let Ok(xml) =
+            std::fs::read_to_string(entry.path().join("options").join("recentProjects.xml"))
+        else {
             continue;
         };
         for (path, used_at) in recent_projects(&xml, home) {
@@ -124,7 +128,12 @@ pub(crate) fn recent_projects(xml: &str, home: &Path) -> Vec<(PathBuf, Option<i6
         let block = &rest[..block_end];
         let used_at = ["activationTimestamp", "projectOpenTimestamp"]
             .iter()
-            .find_map(|name| option_value(block, name)?.parse::<i64>().ok().filter(|v| *v > 0));
+            .find_map(|name| {
+                option_value(block, name)?
+                    .parse::<i64>()
+                    .ok()
+                    .filter(|v| *v > 0)
+            });
         out.push((PathBuf::from(key), used_at));
         rest = &rest[block_end..];
     }

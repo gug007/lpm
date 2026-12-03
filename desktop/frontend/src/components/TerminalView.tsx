@@ -46,7 +46,6 @@ import {
 } from "./terminal/utilityTabToggle";
 import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { AGENT_TAB_VIEW_CHORD, conversationSessionOf, toggleAgentTabView } from "../conversation/agentTabView";
-import { useConversationFindRequests } from "../conversation/find";
 import { usePaneNavKeys } from "../hooks/usePaneNavKeys";
 import { useServicePorts } from "../hooks/useServicePorts";
 import { linkedPorts, movedFromPort } from "../servicePorts";
@@ -131,7 +130,7 @@ interface TerminalViewProps {
 }
 
 export interface TerminalViewHandle {
-  createTerminal(background?: boolean, shell?: string): void;
+  createTerminal(background?: boolean, shell?: string, typed?: string): void;
   // ⌘T. False when the "Pick agent and model on +" popup has no pane to open on
   // and the caller's own empty state should show it.
   openNewTab(asLauncher?: boolean): boolean;
@@ -1051,13 +1050,6 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       if (matched.key === "f") {
         const pane = getFocusedPane();
         if (!pane) return;
-        const conversation =
-          useSettingsStore.getState().agentTabView === "conversation" &&
-          conversationSessionOf(activeTab, projectName, sessionsReachable);
-        if (activeTab && conversation) {
-          useConversationFindRequests.getState().ask(activeTab.id);
-          return;
-        }
         setSearchPaneId(pane.id);
         setSearchFocusRequest((n) => n + 1);
         setFilterMode(getSettings().searchFilterMode ?? false);

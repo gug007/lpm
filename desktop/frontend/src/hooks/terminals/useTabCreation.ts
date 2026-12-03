@@ -73,6 +73,7 @@ interface UseTabCreationProps {
     prompt?: string | string[],
   ) => void;
   scheduleSeedInject: (id: string, prompt?: string | string[]) => void;
+  scheduleTypedInject: (id: string, text: string) => void;
 }
 
 export function useTabCreation({
@@ -84,6 +85,7 @@ export function useTabCreation({
   forward,
   scheduleCmdInject,
   scheduleSeedInject,
+  scheduleTypedInject,
 }: UseTabCreationProps) {
   // Central path for adding a terminal: either to an explicit pane, the
   // focused pane, or a fresh root pane if the tree is empty.
@@ -111,12 +113,13 @@ export function useTabCreation({
     [applyTree],
   );
 
-  const createTerminal = useCallback(async (background = false, shell = DEFAULT_SHELL) => {
-    if (IS_MIRROR_WINDOW) return forward("createTerminal", background, shell);
+  const createTerminal = useCallback(async (background = false, shell = DEFAULT_SHELL, typed?: string) => {
+    if (IS_MIRROR_WINDOW) return forward("createTerminal", background, shell, typed);
     await restoreSettled.current;
     try {
       const id = await StartTerminal(projectName, undefined, undefined, undefined, undefined, shell);
       addTerminal(makeTerminal(id, pickTerminalLabel(treeRef.current), { shell }), undefined, background);
+      if (typed?.trim()) scheduleTypedInject(id, typed);
     } catch (err) {
       // Swallowing this silently makes a failed spawn look like a dead button —
       // which is exactly how a host that couldn't find its shell presented.
@@ -126,7 +129,7 @@ export function useTabCreation({
       });
       terminalStartFailed(err);
     }
-  }, [projectName, addTerminal, forward]);
+  }, [projectName, addTerminal, forward, scheduleTypedInject]);
 
   // Adopt an already-spawned pty as a tab WITHOUT starting a new one or
   // injecting any command — used when a peer Mac spawned the terminal on this

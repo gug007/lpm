@@ -441,7 +441,10 @@ mod tests {
             .unwrap();
         assert_eq!(modules.files, 2);
         let children = list(dir.path(), "node_modules/").unwrap();
-        assert!(children.entries.iter().all(|e| e.path != "node_modules/pipe"));
+        assert!(children
+            .entries
+            .iter()
+            .all(|e| e.path != "node_modules/pipe"));
         let files = manifest(dir.path(), &["node_modules/".into()]).unwrap();
         assert!(files.iter().all(|f| f.path != "node_modules/pipe"));
     }

@@ -63,8 +63,14 @@ fn counts_copies_and_worktrees_of_a_repository_once() {
         std::fs::create_dir(root).unwrap();
         run(root, &["init", "-q"]);
     }
-    run(&app, &["remote", "add", "origin", "git@github.com:me/app.git"]);
-    run(&copy, &["remote", "add", "origin", "https://github.com/me/app"]);
+    run(
+        &app,
+        &["remote", "add", "origin", "git@github.com:me/app.git"],
+    );
+    run(
+        &copy,
+        &["remote", "add", "origin", "https://github.com/me/app"],
+    );
     let plain = dir.path().join("plain");
     std::fs::create_dir(&plain).unwrap();
     let roots = [&app, &copy, &local, &plain];

@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.protocol.FileWriteReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
 import cx.lpm.mobile.core.protocol.PrDiscussionReply
+import cx.lpm.mobile.core.protocol.QueuedList
 import cx.lpm.mobile.core.protocol.RepoIssueReply
 import cx.lpm.mobile.core.protocol.RepoIssuesReply
 import cx.lpm.mobile.core.protocol.RunAfterArmReply
@@ -308,6 +309,8 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
                 onAnswerAgent?.invoke(frame.reqId, frame.error)
             }
 
+        is Inbound.RewindAgent -> onRewindAgent?.invoke(frame.reqId, frame.error)
+
         is Inbound.AgentDialog -> onAgentDialog?.invoke(frame.read)
 
         is Inbound.LiveActivity -> onLiveActivity?.invoke(frame.ok)
@@ -485,6 +488,8 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is RunAfterArmReply -> onRunAfterArm?.invoke(frame)
 
         is TodoList -> onTodos?.invoke(frame)
+
+        is QueuedList -> onQueued?.invoke(frame)
 
         // The connection frames, which LpmClient handled before routing.
         else -> Unit

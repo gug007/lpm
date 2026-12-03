@@ -119,7 +119,9 @@ fn step_url(base: &str, unsent: &Unsent) -> Option<Url> {
 pub(super) fn flush(dir: &Path, base: &str, send: impl Fn(&Url) -> bool) {
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let path = dir.join(FILE);
-    let Some(mut steps) = super::read_json::<Steps>(&path) else { return };
+    let Some(mut steps) = super::read_json::<Steps>(&path) else {
+        return;
+    };
     if steps.unsent.is_empty() {
         return;
     }

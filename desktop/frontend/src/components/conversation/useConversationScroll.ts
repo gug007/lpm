@@ -42,6 +42,7 @@ export function useConversationScroll(
   const [atEnd, setAtEnd] = useState(true);
   const [leftAt, setLeftAt] = useState<string | null>(null);
   const following = useRef(true);
+  const lastTop = useRef(0);
   const placed = useRef(false);
   const heightBefore = useRef<number | null>(null);
   const lastId = items[items.length - 1]?.id;
@@ -86,6 +87,29 @@ export function useConversationScroll(
     if (placed.current && following.current) toEnd();
   }, [scroller, items, follow, firstId, lastPrompt, toEnd]);
 
+  // The end stays in view while the reader is at it, when the pane gets shorter
+  // (a taller composer, a smaller window) and when an entry grows after it's
+  // drawn (a diff that loads, a step opened). It's put back before the paint.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const sizes = new ResizeObserver(() => {
+      if (placed.current && following.current) toEnd();
+    });
+    const watch = () => {
+      sizes.disconnect();
+      sizes.observe(el);
+      for (const child of el.children) sizes.observe(child);
+    };
+    const swapped = new MutationObserver(watch);
+    swapped.observe(el, { childList: true });
+    watch();
+    return () => {
+      swapped.disconnect();
+      sizes.disconnect();
+    };
+  }, [scroller, toEnd]);
+
   // A new zoom keeps the reader where they were: at the end, or the same share
   // of the way down.
   const shownZoom = useRef(zoom);
@@ -107,8 +131,13 @@ export function useConversationScroll(
   const onScroll = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
-    const end = el.scrollHeight - el.scrollTop - el.clientHeight < END_SLACK;
-    following.current = end;
+    const top = el.scrollTop;
+    // Only the reader going up leaves the end: the pane getting shorter or an
+    // entry growing between putting it back and this event doesn't.
+    if (el.scrollHeight - top - el.clientHeight < END_SLACK) following.current = true;
+    else if (top < lastTop.current) following.current = false;
+    lastTop.current = top;
+    const end = following.current;
     setAtEnd(end);
     setLeftAt((was) => (end ? null : (was ?? lastId ?? null)));
   }, [scroller, lastId]);

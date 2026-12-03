@@ -40,8 +40,9 @@ tags: [demo, terminal, conversation]
 - extendedWaitUntil:
     visible: "Implement the checkout redesign.*"
     timeout: 10000
+# A step's line says how it went before what it did: "Done, Read 2 files".
 - extendedWaitUntil:
-    visible: "Read 2 files.*"
+    visible: "(.*, )?Read 2 files.*"
     timeout: 15000
 # A subagent's call is a card of its own, and the agent's to-do list is pinned under
 # the list while it works through it.
@@ -50,7 +51,7 @@ tags: [demo, terminal, conversation]
     visible: ".*of 4 done"
     timeout: 20000
 - extendedWaitUntil:
-    visible: "Edited README.md.*"
+    visible: "(.*, )?Edited README.md.*"
     timeout: 60000
 - extendedWaitUntil:
     visible: "Update the cart badge to match.*"
@@ -58,15 +59,21 @@ tags: [demo, terminal, conversation]
 - assertVisible: ".*4 of 4 done"
 - takeScreenshot: 2-conversation
 - scrollUntilVisible:
-    element: "Ran npm test.*"
+    element: "(.*, )?Ran npm test.*"
     direction: UP
     centerElement: true
-- tapOn: "Ran npm test.*"
+# Off the end, the jump pill floats over the bottom of the list: the step is lifted
+# clear of it before the tap.
+- swipe:
+    start: "50%, 55%"
+    end: "50%, 38%"
+    duration: 1200
+- tapOn: "(.*, )?Ran npm test.*"
 - extendedWaitUntil:
     visible: "[\\s\\S]*23 passed[\\s\\S]*"
     timeout: 5000
 - takeScreenshot: 3-step
-- tapOn: "Ran npm test.*"
+- tapOn: "(.*, )?Ran npm test.*"
 - scrollUntilVisible:
     element: "Option 2: Not now"
     direction: DOWN
@@ -88,7 +95,9 @@ tags: [demo, terminal, conversation]
 - scrollUntilVisible:
     element: "4 files changed.*"
     direction: UP
-- assertVisible: "Worked.*"
+- scrollUntilVisible:
+    element: "Worked.*"
+    direction: UP
 - tapOn: "Worked.*"
 - scrollUntilVisible:
     element: "Find where checkout charges the card"
@@ -101,5 +110,5 @@ tags: [demo, terminal, conversation]
     timeout: 5000
 - tapOn: "Terminal"
 - extendedWaitUntil:
-    notVisible: "Read 2 files.*"
+    notVisible: "(.*, )?Read 2 files.*"
     timeout: 5000

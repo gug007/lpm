@@ -22,8 +22,14 @@ fn skill(name: &str, scope: Scope) -> LpmCommand {
 
 fn lists() -> LpmCommands {
     LpmCommands {
-        global: ScopeList { commands: vec![skill("ship", Scope::Global)], ..Default::default() },
-        project: Some(ScopeList { commands: vec![skill("ship", Scope::Project), skill("fix", Scope::Project)], ..Default::default() }),
+        global: ScopeList {
+            commands: vec![skill("ship", Scope::Global)],
+            ..Default::default()
+        },
+        project: Some(ScopeList {
+            commands: vec![skill("ship", Scope::Project), skill("fix", Scope::Project)],
+            ..Default::default()
+        }),
         project_error: None,
         folds: Default::default(),
         agent_runs: Default::default(),
@@ -36,7 +42,13 @@ fn counts_runs_and_keeps_the_latest_time() {
     log.record("web", Scope::Project, "fix", 100);
     log.record("web", Scope::Project, "Fix", 300);
     log.record("web", Scope::Project, "fix", 200);
-    assert_eq!((log.projects["web"]["fix"].count, log.projects["web"]["fix"].last), (3, 300));
+    assert_eq!(
+        (
+            log.projects["web"]["fix"].count,
+            log.projects["web"]["fix"].last
+        ),
+        (3, 300)
+    );
 }
 
 #[test]
@@ -59,9 +71,18 @@ fn lists_carry_the_runs_of_their_own_skills() {
     let mut l = lists();
     log.annotate("web", 100, &mut l);
     let own = l.project.as_ref().unwrap();
-    assert_eq!((own.commands[0].runs, own.commands[0].last_run_at), (Some(1), Some(10)));
-    assert_eq!((own.commands[1].runs, own.commands[1].last_run_at), (None, None));
-    assert_eq!((l.global.commands[0].runs, l.global.commands[0].last_run_at), (Some(2), Some(30)));
+    assert_eq!(
+        (own.commands[0].runs, own.commands[0].last_run_at),
+        (Some(1), Some(10))
+    );
+    assert_eq!(
+        (own.commands[1].runs, own.commands[1].last_run_at),
+        (None, None)
+    );
+    assert_eq!(
+        (l.global.commands[0].runs, l.global.commands[0].last_run_at),
+        (Some(2), Some(30))
+    );
 
     let mut other = lists();
     log.annotate("api", 100, &mut other);
@@ -73,8 +94,18 @@ fn a_renamed_or_moved_skill_keeps_its_runs() {
     let mut log = RunLog::default();
     log.record("web", Scope::Project, "fix", 5);
     log.record("web", Scope::Global, "fix-ticket", 9);
-    log.rename("web", (Scope::Project, "fix"), (Scope::Global, "fix-ticket"));
-    assert_eq!((log.global["fix-ticket"].count, log.global["fix-ticket"].last), (2, 9));
+    log.rename(
+        "web",
+        (Scope::Project, "fix"),
+        (Scope::Global, "fix-ticket"),
+    );
+    assert_eq!(
+        (
+            log.global["fix-ticket"].count,
+            log.global["fix-ticket"].last
+        ),
+        (2, 9)
+    );
     assert_eq!(log.global["fix-ticket"].recent.len(), 2);
     assert!(!log.projects.contains_key("web"));
 }
@@ -125,8 +156,16 @@ fn a_new_run_drops_the_times_past_the_window() {
 
 #[test]
 fn a_log_from_before_the_window_still_reads() {
-    let log: RunLog = serde_json::from_str(r#"{"projects":{"web":{"fix":{"count":4,"last":9}}}}"#).unwrap();
-    assert_eq!(log.projects["web"]["fix"], Runs { count: 4, last: 9, recent: Vec::new() });
+    let log: RunLog =
+        serde_json::from_str(r#"{"projects":{"web":{"fix":{"count":4,"last":9}}}}"#).unwrap();
+    assert_eq!(
+        log.projects["web"]["fix"],
+        Runs {
+            count: 4,
+            last: 9,
+            recent: Vec::new()
+        }
+    );
     assert!(!serde_json::to_string(&log).unwrap().contains("recent"));
     assert!(!serde_json::to_string(&log).unwrap().contains("agent"));
 }
@@ -141,5 +180,11 @@ fn lists_carry_the_recent_runs_of_commands_that_are_not_skills() {
     let mut l = lists();
     log.annotate("web", 31 * DAY, &mut l);
     assert_eq!(l.agent_runs.len(), 1);
-    assert_eq!(l.agent_runs["compact"], AgentRuns { recent_runs: 2, last_run_at: 3 * DAY });
+    assert_eq!(
+        l.agent_runs["compact"],
+        AgentRuns {
+            recent_runs: 2,
+            last_run_at: 3 * DAY
+        }
+    );
 }

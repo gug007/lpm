@@ -197,7 +197,10 @@ fn a_pause_notice_names_its_shells_once_and_again_for_a_new_one() {
     stopped_beside(project, agent, &two);
     assert_eq!(
         take_unnoticed(project, agent),
-        Some(vec!["Run the test suite".to_string(), "Build the app".to_string()])
+        Some(vec![
+            "Run the test suite".to_string(),
+            "Build the app".to_string()
+        ])
     );
 }
 

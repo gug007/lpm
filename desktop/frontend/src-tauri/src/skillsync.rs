@@ -70,7 +70,11 @@ fn walk(dir: &Path, prefix: &str, room: &mut u64, folder: &mut Folder) -> Option
         }
         let path = entry.path();
         let meta = std::fs::symlink_metadata(&path).ok()?;
-        let rel = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
+        let rel = if prefix.is_empty() {
+            name
+        } else {
+            format!("{prefix}/{name}")
+        };
         if meta.is_dir() {
             walk(&path, &rel, room, folder)?;
         } else if meta.is_file() {
@@ -92,18 +96,27 @@ pub(crate) fn read_folder(dir: &Path) -> Option<Folder> {
     if is_symlink(dir) {
         return None;
     }
-    let mut folder = Folder { files: Vec::new(), mtime: 0 };
+    let mut folder = Folder {
+        files: Vec::new(),
+        mtime: 0,
+    };
     let mut room = MAX_SKILL_BYTES;
     walk(dir, "", &mut room, &mut folder)?;
     folder.files.sort_by(|a, b| a.path.cmp(&b.path));
-    folder.files.iter().any(|f| f.path == SKILL_FILE).then_some(folder)
+    folder
+        .files
+        .iter()
+        .any(|f| f.path == SKILL_FILE)
+        .then_some(folder)
 }
 
 /// Path and content only: a file's mode doesn't exist on Windows, so two computers
 /// comparing it would never agree.
 pub(crate) fn digest(files: &[SkillFile]) -> String {
-    let lines: String =
-        files.iter().map(|f| format!("{}\0{}\n", f.path, sha256_hex(&f.bytes))).collect();
+    let lines: String = files
+        .iter()
+        .map(|f| format!("{}\0{}\n", f.path, sha256_hex(&f.bytes)))
+        .collect();
     sha256_hex(lines.as_bytes())
 }
 
@@ -117,7 +130,9 @@ fn made_by_lpm(files: &[SkillFile]) -> bool {
 fn safe_rel(path: &str) -> bool {
     !path.is_empty()
         && !path.contains('\\')
-        && Path::new(path).components().all(|c| matches!(c, Component::Normal(_)))
+        && Path::new(path)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
 }
 
 fn decode(json: &[u8]) -> Result<Vec<SkillFile>, String> {
@@ -139,7 +154,11 @@ pub(crate) fn decode_files(json: &[u8]) -> Result<Vec<SkillFile>, String> {
                 return Err(format!("unsafe skill path: {}", f.path));
             }
             let bytes = base64_decode(&f.b64)?;
-            Ok(SkillFile { path: f.path, bytes, exec: f.exec })
+            Ok(SkillFile {
+                path: f.path,
+                bytes,
+                exec: f.exec,
+            })
         })
         .collect::<Result<Vec<_>, String>>()?;
     files.sort_by(|a, b| a.path.cmp(&b.path));
@@ -173,7 +192,11 @@ pub(crate) fn sorted_out(
         match folder {
             Some(folder) => {
                 let hash = digest(&folder.files);
-                let item = ItemDigest { hash, mtime: folder.mtime, ..Default::default() };
+                let item = ItemDigest {
+                    hash,
+                    mtime: folder.mtime,
+                    ..Default::default()
+                };
                 skills.insert(file.name.clone(), item);
             }
             None => held.push(file.name.clone()),
@@ -197,7 +220,11 @@ pub(crate) fn item_of(kind: &str, name: &str, folder: &Folder) -> Result<WireIte
     let files = folder
         .files
         .iter()
-        .map(|f| WireFile { path: f.path.clone(), b64: base64_encode(&f.bytes), exec: f.exec })
+        .map(|f| WireFile {
+            path: f.path.clone(),
+            b64: base64_encode(&f.bytes),
+            exec: f.exec,
+        })
         .collect();
     Ok(WireItem {
         kind: kind.into(),
@@ -224,8 +251,7 @@ fn stage(staged: &Path, target: &Path, files: &[SkillFile]) -> Result<(), String
         }
         std::fs::write(&path, &file.bytes).map_err(|e| e.to_string())?;
         // A Windows sender has no such bit, so it can't take one away.
-        let was_exec =
-            std::fs::metadata(target.join(&file.path)).is_ok_and(|m| is_exec(&m));
+        let was_exec = std::fs::metadata(target.join(&file.path)).is_ok_and(|m| is_exec(&m));
         if file.exec || was_exec {
             fsperm::set_mode(&path, 0o755).map_err(|e| e.to_string())?;
         }
@@ -274,7 +300,10 @@ pub(crate) fn apply_after(
 
 /// Puts `files` in place of the folder at `target`, never through a link.
 pub(crate) fn land(target: &Path, files: &[SkillFile]) -> Result<(), String> {
-    let name = target.file_name().and_then(|n| n.to_str()).ok_or("no skill folder")?;
+    let name = target
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or("no skill folder")?;
     if is_symlink(target) {
         return Err(format!("/{name} is a link on this computer"));
     }

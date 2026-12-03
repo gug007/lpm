@@ -5,19 +5,44 @@ import UIKit
 /// shapes matching the real rows, with a subtle shimmer sweep.
 extension View {
     func shimmer() -> some View { modifier(Shimmer()) }
+
+    /// Fades in what's waiting on a read only once the read takes a moment, so a
+    /// fast one never flashes it. It holds its place meanwhile.
+    func waitIn() -> some View { modifier(WaitIn()) }
 }
 
-private struct Shimmer: ViewModifier {
-    @State private var phase: CGFloat = -0.6
+private struct WaitIn: ViewModifier {
+    @State private var shown = false
 
     func body(content: Content) -> some View {
         content
-            .modifier(ShimmerMask(phase: phase))
-            .onAppear {
-                withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) {
-                    phase = 1.6
-                }
+            .opacity(shown ? 1 : 0)
+            .task {
+                try? await Task.sleep(for: .milliseconds(200))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.16)) { shown = true }
             }
+    }
+}
+
+/// Still under Reduce Motion.
+private struct Shimmer: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var phase: CGFloat = -0.6
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content
+        } else {
+            content
+                .modifier(ShimmerMask(phase: phase))
+                .onAppear {
+                    withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) {
+                        phase = 1.6
+                    }
+                }
+        }
     }
 }
 
@@ -47,9 +72,11 @@ private struct ShimmerMask: ViewModifier, Animatable {
 struct SkeletonBar: View {
     var width: CGFloat?
     var height: CGFloat = 14
+    /// Round at the ends when left out.
+    var radius: CGFloat?
 
     var body: some View {
-        RoundedRectangle(cornerRadius: height / 2, style: .continuous)
+        RoundedRectangle(cornerRadius: radius ?? height / 2, style: .continuous)
             .fill(Color(.tertiarySystemFill))
             .frame(width: width, height: height)
     }

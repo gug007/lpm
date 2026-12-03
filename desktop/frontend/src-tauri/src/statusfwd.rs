@@ -365,7 +365,10 @@ fn ensure_forward_blocking(app: &AppHandle, ssh: &SshSettings) {
             }
         }
         if forward_refused(&said) && refused.lock().unwrap().insert(reap_key) {
-            let _ = app_for_reap.emit("ssh-status-undeliverable", undeliverable(host_label, "forwarding"));
+            let _ = app_for_reap.emit(
+                "ssh-status-undeliverable",
+                undeliverable(host_label, "forwarding"),
+            );
         }
     });
     let forwards = state.forwards.clone();
@@ -394,7 +397,8 @@ fn relay_port(state: &StatusFwdState) -> Option<u16> {
             let pids: Vec<u32> = forwards.lock().unwrap().values().copied().collect();
             crate::procwin::is_proven_descendant(owner, &pids)
         });
-        let target = std::path::PathBuf::from(crate::socketsrv::serving(&config::remote_socket_path()));
+        let target =
+            std::path::PathBuf::from(crate::socketsrv::serving(&config::remote_socket_path()));
         *port = crate::statusrelay::start(target, admit).ok();
     }
     *port
@@ -427,14 +431,21 @@ mod tests {
 
     #[test]
     fn a_refused_forward_is_told_apart_from_a_dropped_link() {
-        assert!(forward_refused("Warning: remote port forwarding failed for listen path /h/.lpm/fwd/s.sock\n"));
-        assert!(!forward_refused("Connection to host closed by remote host.\n"));
+        assert!(forward_refused(
+            "Warning: remote port forwarding failed for listen path /h/.lpm/fwd/s.sock\n"
+        ));
+        assert!(!forward_refused(
+            "Connection to host closed by remote host.\n"
+        ));
     }
 
     #[test]
     fn the_socket_name_is_short_enough_for_any_ordinary_home() {
         let base = socket_basename();
-        assert!(base.len() <= "status-".len() + 16 + 1 + 8 + ".sock".len(), "{base}");
+        assert!(
+            base.len() <= "status-".len() + 16 + 1 + 8 + ".sock".len(),
+            "{base}"
+        );
         // ssh rejects a forward whose path won't fit sockaddr_un (104 on macOS).
         assert!(remote_socket_abs("/home/a-rather-long-user-name").len() < 104);
         assert_eq!(socket_basename(), base, "stable for the run");

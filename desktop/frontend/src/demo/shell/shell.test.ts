@@ -32,6 +32,15 @@ describe("demo shell", () => {
     expect(ctx.ran).toHaveBeenCalledWith("ls");
   });
 
+  it("keeps a pasted command of several lines at the prompt until Enter", () => {
+    const { sh, ctx } = shell();
+    sh.start();
+    sh.input("\x1b[200~git status &&\r  ls\x1b[201~");
+    expect(ctx.ran).not.toHaveBeenCalled();
+    sh.input("\r");
+    expect(ctx.ran).toHaveBeenCalledWith("git status &&\n  ls");
+  });
+
   it("reports the project's working tree", () => {
     const { sh, output } = shell();
     sh.input("git status\r");

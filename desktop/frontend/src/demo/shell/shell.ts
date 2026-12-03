@@ -40,6 +40,10 @@ function gitStatus(git: ReturnType<ShellContext["git"]>): string {
   );
 }
 
+const PASTE_ON = "\x1b[?2004h";
+const PASTE_START = "\x1b[200~";
+const PASTE_END = "\x1b[201~";
+
 export function createShell(io: ShellIO, ctx: ShellContext): Shell {
   const dir = ctx.cwd.split("/").pop() || ctx.cwd;
   const promptText = `${GREEN}${BOLD}➜${RESET}  ${CYAN}${BOLD}${dir}${RESET} `;
@@ -47,8 +51,11 @@ export function createShell(io: ShellIO, ctx: ShellContext): Shell {
   let agent: AgentSession | null = null;
   let timers: ReturnType<typeof setTimeout>[] = [];
   let foreground = false;
+  // Inside a bracketed paste, which zsh asks for at its prompt: a line break
+  // there stays in the line rather than running it.
+  let pasting = false;
 
-  const prompt = () => io.write(promptText);
+  const prompt = () => io.write(`${PASTE_ON}${promptText}`);
   // Read through a call: a line run mid-loop can hand the terminal to an agent.
   const activeAgent = () => agent;
 
@@ -114,12 +121,20 @@ export function createShell(io: ShellIO, ctx: ShellContext): Shell {
 
   function input(data: string) {
     if (agent) return agent.input(data);
-    const text = data.replace(/\x1b\[20[01]~/g, "");
+    const text = data;
     for (let i = 0; i < text.length; i++) {
       const handedOff = activeAgent();
       if (handedOff) return handedOff.input(text.slice(i));
       const ch = text[i];
-      if (ch === "\x03") {
+      const marker = text.startsWith(PASTE_START, i) || text.startsWith(PASTE_END, i);
+      if (marker) {
+        pasting = text.startsWith(PASTE_START, i);
+        i += PASTE_START.length - 1;
+      } else if (pasting && (ch === "\r" || ch === "\n")) {
+        line += "\n";
+        io.write("\r\n");
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+      } else if (ch === "\x03") {
         cancel();
         line = "";
         io.write("^C\r\n");

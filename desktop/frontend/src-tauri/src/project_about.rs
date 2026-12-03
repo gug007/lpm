@@ -57,12 +57,18 @@ mod tests {
     #[test]
     fn apply_sets_changes_and_clears() {
         let mut d = doc("name: store\n");
-        assert!(apply(&mut d, "Dark buttons\nhttps://acme.atlassian.net/browse/AND-1"));
+        assert!(apply(
+            &mut d,
+            "Dark buttons\nhttps://acme.atlassian.net/browse/AND-1"
+        ));
         assert_eq!(
             d["about"].as_str(),
             Some("Dark buttons\nhttps://acme.atlassian.net/browse/AND-1")
         );
-        assert!(!apply(&mut d, " Dark buttons\nhttps://acme.atlassian.net/browse/AND-1 "));
+        assert!(!apply(
+            &mut d,
+            " Dark buttons\nhttps://acme.atlassian.net/browse/AND-1 "
+        ));
         assert!(apply(&mut d, ""));
         assert!(d.get("about").is_none());
         assert!(!apply(&mut d, "  "));

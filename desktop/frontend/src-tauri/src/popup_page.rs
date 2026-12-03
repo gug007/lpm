@@ -18,7 +18,12 @@ pub fn handle<R: Runtime>(
     responder: UriSchemeResponder,
 ) {
     let label = ctx.webview_label();
-    let status = match read(label, request.uri().path(), request.method(), request.body()) {
+    let status = match read(
+        label,
+        request.uri().path(),
+        request.method(),
+        request.body(),
+    ) {
         Ok(message) => {
             let _ = ctx.app_handle().emit_to(
                 "main",
@@ -69,22 +74,46 @@ mod tests {
     fn only_a_popup_page_is_heard() {
         assert!(read("popup-a1", "/a1", &Method::POST, RUN).is_ok());
         assert!(read("popup-tab-a1", "/tab-a1", &Method::POST, RUN).is_ok());
-        assert_eq!(read("main", "/main", &Method::POST, RUN), Err(StatusCode::FORBIDDEN));
-        assert_eq!(read("browser-3", "/browser-3", &Method::POST, RUN), Err(StatusCode::FORBIDDEN));
+        assert_eq!(
+            read("main", "/main", &Method::POST, RUN),
+            Err(StatusCode::FORBIDDEN)
+        );
+        assert_eq!(
+            read("browser-3", "/browser-3", &Method::POST, RUN),
+            Err(StatusCode::FORBIDDEN)
+        );
     }
 
     #[test]
     fn only_at_the_pages_own_address() {
-        assert_eq!(read("popup-a1", "/", &Method::POST, RUN), Err(StatusCode::FORBIDDEN));
-        assert_eq!(read("popup-a1", "/b2", &Method::POST, RUN), Err(StatusCode::FORBIDDEN));
-        assert_eq!(read("popup-tab-a1", "/a1", &Method::POST, RUN), Err(StatusCode::FORBIDDEN));
+        assert_eq!(
+            read("popup-a1", "/", &Method::POST, RUN),
+            Err(StatusCode::FORBIDDEN)
+        );
+        assert_eq!(
+            read("popup-a1", "/b2", &Method::POST, RUN),
+            Err(StatusCode::FORBIDDEN)
+        );
+        assert_eq!(
+            read("popup-tab-a1", "/a1", &Method::POST, RUN),
+            Err(StatusCode::FORBIDDEN)
+        );
     }
 
     #[test]
     fn a_message_is_one_posted_object() {
-        assert_eq!(read("popup-a1", "/a1", &Method::GET, RUN), Err(StatusCode::METHOD_NOT_ALLOWED));
-        assert_eq!(read("popup-a1", "/a1", &Method::POST, b"[1]"), Err(StatusCode::BAD_REQUEST));
-        assert_eq!(read("popup-a1", "/a1", &Method::POST, b"run"), Err(StatusCode::BAD_REQUEST));
+        assert_eq!(
+            read("popup-a1", "/a1", &Method::GET, RUN),
+            Err(StatusCode::METHOD_NOT_ALLOWED)
+        );
+        assert_eq!(
+            read("popup-a1", "/a1", &Method::POST, b"[1]"),
+            Err(StatusCode::BAD_REQUEST)
+        );
+        assert_eq!(
+            read("popup-a1", "/a1", &Method::POST, b"run"),
+            Err(StatusCode::BAD_REQUEST)
+        );
         let big = format!(r#"{{"x":"{}"}}"#, "a".repeat(MAX_MESSAGE));
         assert_eq!(
             read("popup-a1", "/a1", &Method::POST, big.as_bytes()),

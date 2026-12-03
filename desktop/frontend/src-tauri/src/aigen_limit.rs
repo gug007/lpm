@@ -58,7 +58,10 @@ pub(crate) struct Watch {
 impl Watch {
     pub(crate) fn see(&mut self, ev: &Value) {
         if self.session.is_none() {
-            self.session = ev.get("session_id").and_then(Value::as_str).map(str::to_string);
+            self.session = ev
+                .get("session_id")
+                .and_then(Value::as_str)
+                .map(str::to_string);
         }
         match ev.get("type").and_then(Value::as_str) {
             Some("rate_limit_event") => {
@@ -128,12 +131,20 @@ struct Failure {
 /// the account the pool would pick in its place, after `PREFIX`.
 pub(crate) fn error(project: Option<&str>, account: &str, stop: Stop) -> String {
     hits::record(account, &stop);
-    let view = view(project.unwrap_or(GLOBAL_PROJECT), account, &stop, now_secs());
+    let view = view(
+        project.unwrap_or(GLOBAL_PROJECT),
+        account,
+        &stop,
+        now_secs(),
+    );
     let failure = Failure {
         message: sentence(&view, now_secs()),
         stop: view,
     };
-    format!("{PREFIX}{}", serde_json::to_string(&failure).unwrap_or_default())
+    format!(
+        "{PREFIX}{}",
+        serde_json::to_string(&failure).unwrap_or_default()
+    )
 }
 
 fn view(project: &str, account: &str, stop: &Stop, now: i64) -> StopView {
@@ -221,7 +232,13 @@ pub(crate) enum Retry {
 pub(crate) fn auto_retry(err: &str) -> Option<Retry> {
     let stop = stop_in(err)?;
     let settings = crate::config::load_settings();
-    let str_of = |key: &str| settings.get(key).and_then(Value::as_str).unwrap_or("").to_string();
+    let str_of = |key: &str| {
+        settings
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
     retry_for(&stop, &str_of("aiOnLimit"), &str_of("aiLimitFallback"))
 }
 
@@ -229,7 +246,11 @@ fn retry_for(stop: &Value, on_limit: &str, fallback: &str) -> Option<Retry> {
     let offer = stop.get("offer");
     if let Some(offer) = offer.filter(|_| on_limit == "switch") {
         let id = offer.get("account").and_then(Value::as_str)?.to_string();
-        let label = offer.get("label").and_then(Value::as_str).unwrap_or(&id).to_string();
+        let label = offer
+            .get("label")
+            .and_then(Value::as_str)
+            .unwrap_or(&id)
+            .to_string();
         return Some(Retry::Account { id, label });
     }
     let walled = stop.get("kind").and_then(Value::as_str) != Some("model");
@@ -240,7 +261,11 @@ fn retry_for(stop: &Value, on_limit: &str, fallback: &str) -> Option<Retry> {
 /// Who wrote a run that was tried again, for the line under its result.
 pub(crate) fn retry_note(err: &str, retry: &Retry) -> Value {
     let from = stop_in(err)
-        .and_then(|s| s.get("accountLabel").and_then(Value::as_str).map(str::to_string))
+        .and_then(|s| {
+            s.get("accountLabel")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
         .unwrap_or_else(|| "Main login".into());
     match retry {
         Retry::Account { id, label } => json!({ "from": from, "account": id, "label": label }),
@@ -261,7 +286,12 @@ impl Ai {
     /// The desktop's saved pick.
     pub(crate) fn saved() -> Ai {
         let (cli, model, effort, fast) = crate::remote::git_ai_opts();
-        Ai { cli, model, effort, fast }
+        Ai {
+            cli,
+            model,
+            effort,
+            fast,
+        }
     }
 
     /// Another agent, on its own default model.
@@ -347,10 +377,14 @@ pub(crate) fn put_error(reply: &mut Value, err: &str) {
 
 fn other_agents() -> Vec<&'static str> {
     let a = crate::aigen::check_aicl_is();
-    [("codex", a.codex), ("gemini", a.gemini), ("opencode", a.opencode)]
-        .into_iter()
-        .filter_map(|(cli, installed)| installed.then_some(cli))
-        .collect()
+    [
+        ("codex", a.codex),
+        ("gemini", a.gemini),
+        ("opencode", a.opencode),
+    ]
+    .into_iter()
+    .filter_map(|(cli, installed)| installed.then_some(cli))
+    .collect()
 }
 
 /// Puts who wrote a run that was tried again on a phone's reply.
@@ -383,7 +417,13 @@ mod tests {
         ]);
         assert_eq!(
             stopped(&watch, "/nowhere", Some("work")),
-            Some(("work".into(), Stop::Limit { window: Win::FiveHour, until: 1791507600 }))
+            Some((
+                "work".into(),
+                Stop::Limit {
+                    window: Win::FiveHour,
+                    until: 1791507600
+                }
+            ))
         );
     }
 
@@ -395,7 +435,13 @@ mod tests {
         ]);
         assert_eq!(
             stopped(&watch, "/nowhere", Some("default")),
-            Some(("default".into(), Stop::Limit { window: Win::Weekly, until: 5 }))
+            Some((
+                "default".into(),
+                Stop::Limit {
+                    window: Win::Weekly,
+                    until: 5
+                }
+            ))
         );
     }
 
@@ -412,13 +458,20 @@ mod tests {
 
     #[test]
     fn a_hold_needs_no_quota() {
-        let watch = watched(&[json!({"type": "assistant", "error": "unknown", "api_error": "account_on_hold"})]);
-        assert_eq!(stopped(&watch, "/nowhere", Some("default")), Some(("default".into(), Stop::Hold)));
+        let watch = watched(&[
+            json!({"type": "assistant", "error": "unknown", "api_error": "account_on_hold"}),
+        ]);
+        assert_eq!(
+            stopped(&watch, "/nowhere", Some("default")),
+            Some(("default".into(), Stop::Hold))
+        );
     }
 
     #[test]
     fn an_unknown_account_leaves_the_error_as_it_is() {
-        let watch = watched(&[json!({"type": "assistant", "error": "unknown", "api_error": "account_on_hold"})]);
+        let watch = watched(&[
+            json!({"type": "assistant", "error": "unknown", "api_error": "account_on_hold"}),
+        ]);
         assert_eq!(stopped(&watch, "/nowhere", None), None);
     }
 
@@ -438,7 +491,10 @@ mod tests {
             "{PREFIX}{}",
             json!({"message": "Main login hit its 5-hour limit. Work has room.", "stop": {"kind": "limit", "offer": {"account": "work", "label": "Work"}}})
         );
-        assert_eq!(readable(&err), "Main login hit its 5-hour limit. Work has room.");
+        assert_eq!(
+            readable(&err),
+            "Main login hit its 5-hour limit. Work has room."
+        );
         assert_eq!(stop_in(&err).unwrap()["offer"]["account"], "work");
         assert_eq!(readable("claude failed"), "claude failed");
         assert_eq!(stop_in("claude failed"), None);
@@ -451,10 +507,16 @@ mod tests {
         let model = json!({"kind": "model", "model": "Opus"});
         assert_eq!(
             retry_for(&offered, "switch", ""),
-            Some(Retry::Account { id: "work".into(), label: "Work".into() })
+            Some(Retry::Account {
+                id: "work".into(),
+                label: "Work".into()
+            })
         );
         assert_eq!(retry_for(&offered, "ask", "codex"), None);
-        assert_eq!(retry_for(&out, "switch", "codex"), Some(Retry::Agent("codex".into())));
+        assert_eq!(
+            retry_for(&out, "switch", "codex"),
+            Some(Retry::Agent("codex".into()))
+        );
         assert_eq!(retry_for(&out, "switch", ""), None);
         assert_eq!(retry_for(&model, "switch", "codex"), None);
     }

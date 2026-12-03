@@ -36,14 +36,22 @@ pub(crate) fn sorted_out(fs: &LocalFs, snap: &Snapshot) -> SharedSkills {
     let names: BTreeSet<&String> = snap.others.iter().collect();
     for name in names {
         let folder = if valid_name(name) && snap.layout.is_shared(name) {
-            fs.real_dir(name).and_then(|(dir, linked)| Some((skillsync::read_folder(&dir)?, linked)))
+            fs.real_dir(name)
+                .and_then(|(dir, linked)| Some((skillsync::read_folder(&dir)?, linked)))
         } else {
             None
         };
         match folder {
             Some((folder, linked)) => {
                 let hash = skillsync::digest(&folder.files);
-                out.skills.insert(name.clone(), ItemDigest { hash, mtime: folder.mtime, ..Default::default() });
+                out.skills.insert(
+                    name.clone(),
+                    ItemDigest {
+                        hash,
+                        mtime: folder.mtime,
+                        ..Default::default()
+                    },
+                );
                 if linked {
                     out.links.push(name.clone());
                 }
@@ -67,7 +75,11 @@ pub(crate) fn units<'a>(a: &'a SharedSkills, b: &'a SharedSkills) -> BTreeSet<&'
 
 /// Whether `item` would land on a skill its computer reads through a link.
 pub(crate) fn lands_on_link(local: &SharedSkills, remote: &SharedSkills, item: &SyncItem) -> bool {
-    let side = if item.direction == "toLocal" { local } else { remote };
+    let side = if item.direction == "toLocal" {
+        local
+    } else {
+        remote
+    };
     side.links.contains(&item.name)
 }
 

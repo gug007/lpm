@@ -3,7 +3,9 @@
 
 pub(crate) fn parse_secs(text: &str) -> Option<u64> {
     let text = text.trim();
-    let split = text.find(|c: char| !c.is_ascii_digit()).unwrap_or(text.len());
+    let split = text
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(text.len());
     let (num, unit) = text.split_at(split);
     let n = num.parse::<u64>().ok()?;
     match unit.trim() {

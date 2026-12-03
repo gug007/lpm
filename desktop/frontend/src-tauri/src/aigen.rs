@@ -809,7 +809,10 @@ fn run_ai_with(
 ) -> Result<String, String> {
     detect(cli)?;
     if let Some(id) = crate::aigen_limit::take_pick(gen_id).filter(|_| cli == "claude") {
-        let project = opts.project.as_deref().unwrap_or(crate::aigen_limit::GLOBAL_PROJECT);
+        let project = opts
+            .project
+            .as_deref()
+            .unwrap_or(crate::aigen_limit::GLOBAL_PROJECT);
         let spawn = crate::claude_pool::chosen_spawn_env(project, &id)?;
         opts.claude_env = spawn.env;
         opts.account = spawn.account;
@@ -899,8 +902,14 @@ fn run_ai_with(
         .unwrap_or_default();
     let canceled = take_canceled(gen_id);
     if is_claude && !canceled {
-        if let Some((account, stop)) = crate::aigen_limit::stopped(&watch, cwd, opts.account.as_deref()) {
-            return Err(crate::aigen_limit::error(opts.project.as_deref(), &account, stop));
+        if let Some((account, stop)) =
+            crate::aigen_limit::stopped(&watch, cwd, opts.account.as_deref())
+        {
+            return Err(crate::aigen_limit::error(
+                opts.project.as_deref(),
+                &account,
+                stop,
+            ));
         }
     }
     if !status.success() {
@@ -925,11 +934,7 @@ fn run_ai_with(
     })
 }
 
-fn handle_claude_event(
-    ev: &serde_json::Value,
-    on_progress: &dyn Fn(&str),
-    result: &mut String,
-) {
+fn handle_claude_event(ev: &serde_json::Value, on_progress: &dyn Fn(&str), result: &mut String) {
     match ev.get("type").and_then(|v| v.as_str()) {
         Some("assistant") => {
             if let Some(content) = ev
@@ -1404,10 +1409,17 @@ pub(crate) fn resolve_conflicts(
     on_progress: impl Fn(&str),
 ) -> Result<String, String> {
     let opts = ropts(run.project.as_deref(), model, effort, fast, true);
-    let outcome = run_ai_with(cli, &run.cwd, MERGE_CONFLICT_PROMPT, opts, &run.gen_id, &|line| {
-        run.say(line);
-        on_progress(line);
-    });
+    let outcome = run_ai_with(
+        cli,
+        &run.cwd,
+        MERGE_CONFLICT_PROMPT,
+        opts,
+        &run.gen_id,
+        &|line| {
+            run.say(line);
+            on_progress(line);
+        },
+    );
     run.finish(&outcome);
     outcome
 }
@@ -1853,7 +1865,10 @@ mod start_cli_tests {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         let err = start_cli(&mut cmd, "claude", &missing).unwrap_err();
-        assert_eq!(err, format!("the folder {missing} isn't on this {}", crate::sys::MACHINE));
+        assert_eq!(
+            err,
+            format!("the folder {missing} isn't on this {}", crate::sys::MACHINE)
+        );
     }
 
     #[test]
@@ -1862,6 +1877,9 @@ mod start_cli_tests {
         let mut cmd = std::process::Command::new("lpm-start-cli-no-such-program");
         cmd.current_dir(&here);
         let err = start_cli(&mut cmd, "lpm-start-cli-no-such-program", &here).unwrap_err();
-        assert!(err.starts_with("lpm-start-cli-no-such-program couldn't start: "), "{err}");
+        assert!(
+            err.starts_with("lpm-start-cli-no-such-program couldn't start: "),
+            "{err}"
+        );
     }
 }

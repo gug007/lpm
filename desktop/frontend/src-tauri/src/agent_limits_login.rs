@@ -52,7 +52,8 @@ fn switched_keys(
 
 /// The main login, then each account added in Settings.
 pub fn login_ids() -> impl Iterator<Item = String> {
-    std::iter::once(crate::claude_dirs::MAIN_LOGIN.to_string()).chain(crate::config::registered_claude_account_ids())
+    std::iter::once(crate::claude_dirs::MAIN_LOGIN.to_string())
+        .chain(crate::config::registered_claude_account_ids())
 }
 
 /// `same_login_as` over this computer's logins as they are signed in now.
@@ -62,11 +63,16 @@ pub fn same_logins() -> HashMap<String, String> {
 
 /// For each profile signed in as the same Claude account as one before it in
 /// `order`, that earlier profile: the one whose card speaks for the account.
-pub fn same_login_as(order: &[String], current: impl Fn(&str) -> Option<String>) -> HashMap<String, String> {
+pub fn same_login_as(
+    order: &[String],
+    current: impl Fn(&str) -> Option<String>,
+) -> HashMap<String, String> {
     let mut first: HashMap<String, String> = HashMap::new();
     let mut out = HashMap::new();
     for id in order {
-        let Some(identity) = current(id) else { continue };
+        let Some(identity) = current(id) else {
+            continue;
+        };
         match first.get(&identity) {
             Some(earlier) => {
                 out.insert(id.clone(), earlier.clone());

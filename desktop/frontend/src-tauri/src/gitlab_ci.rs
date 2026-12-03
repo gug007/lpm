@@ -207,7 +207,9 @@ mod tests {
         let log = tail(text).unwrap();
         assert_eq!(log.step, "step script");
         assert_eq!(log.lines.last().unwrap(), "ERROR: Job failed: exit code 1");
-        assert!(log.lines.contains(&"Failure: expected 2, got 3".to_string()));
+        assert!(log
+            .lines
+            .contains(&"Failure: expected 2, got 3".to_string()));
         assert!(!log.more);
         assert!(tail("\n\n").is_none());
     }

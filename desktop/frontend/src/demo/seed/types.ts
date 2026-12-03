@@ -9,7 +9,9 @@ import type { AgentRun, Todo } from "../../conversation/types";
 export type AgentKind = AICLI;
 
 export type AgentStep =
-  | { kind: "thinking" }
+  // `words`, for what the Conversation view shows of it ("Thought for 12s"):
+  // without them it's a pause too short to show.
+  | { kind: "thinking"; words?: string; secs?: number }
   | { kind: "tool"; label: string; arg: string; result: string; todos?: Todo[]; agent?: AgentRun }
   | { kind: "text"; text: string; style?: "default" | "muted" };
 

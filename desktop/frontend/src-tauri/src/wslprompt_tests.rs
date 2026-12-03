@@ -4,15 +4,24 @@ use super::*;
 fn reads_the_distros_answer() {
     assert_eq!(
         parse("prompt\n/bin/bash -l \n"),
-        Some(Foreground { at_prompt: true, command: "/bin/bash -l".into() })
+        Some(Foreground {
+            at_prompt: true,
+            command: "/bin/bash -l".into()
+        })
     );
     assert_eq!(
         parse("busy\nnode /usr/bin/codex \n"),
-        Some(Foreground { at_prompt: false, command: "node /usr/bin/codex".into() })
+        Some(Foreground {
+            at_prompt: false,
+            command: "node /usr/bin/codex".into()
+        })
     );
     assert_eq!(
         parse("busy\n"),
-        Some(Foreground { at_prompt: false, command: String::new() })
+        Some(Foreground {
+            at_prompt: false,
+            command: String::new()
+        })
     );
 }
 
@@ -51,7 +60,12 @@ fn tells_a_real_shell_at_its_prompt_from_one_running_a_job() {
     };
 
     let pair = native_pty_system()
-        .openpty(PtySize { rows: 24, cols: 80, pixel_width: 0, pixel_height: 0 })
+        .openpty(PtySize {
+            rows: 24,
+            cols: 80,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
         .unwrap();
     let mut cmd = CommandBuilder::new("bash");
     let start = format!("export LPM_PANE_ID={pane} && exec bash --norc --noprofile -i");
@@ -66,11 +80,18 @@ fn tells_a_real_shell_at_its_prompt_from_one_running_a_job() {
     let mut writer = pair.master.take_writer().unwrap();
 
     let idle = until(&|f| f.at_prompt);
-    assert!(idle.as_ref().is_some_and(|f| f.at_prompt && f.command.starts_with("bash")), "{idle:?}");
+    assert!(
+        idle.as_ref()
+            .is_some_and(|f| f.at_prompt && f.command.starts_with("bash")),
+        "{idle:?}"
+    );
 
     writer.write_all(b"(sleep 5 &); sleep 30\r").unwrap();
     let busy = until(&|f| !f.at_prompt);
-    assert!(busy.as_ref().is_some_and(|f| f.command == "sleep 30"), "{busy:?}");
+    assert!(
+        busy.as_ref().is_some_and(|f| f.command == "sleep 30"),
+        "{busy:?}"
+    );
 
     writer.write_all(b"\x03").unwrap();
     let back = until(&|f| f.at_prompt);

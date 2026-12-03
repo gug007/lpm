@@ -11,6 +11,13 @@ struct ConversationShown {
     var entries: [String] = []
     /// The newest entry in a few words, for the button back to the end.
     var newest: String?
+    /// How long each stopped turn ran, by its notice.
+    var stopped: [String: Int] = [:]
+    /// The agent's status as of the entries (`ConversationPace`): a call without its
+    /// result is going on now.
+    var live = false
+    /// The newest turn goes on, rather than the one the agent finished.
+    var working = false
 }
 
 /// Makes the screen's rows again only when the entries, the agent's state or the
@@ -19,25 +26,34 @@ struct ConversationShown {
 @MainActor
 final class ConversationShownCache {
     private var items: [ConversationItem]?
-    private var live = false
+    private var working = false
     private var firstNew: String?
+    private var pace = ConversationPace()
     private var files: Set<String> = []
     private var shown = ConversationShown()
 
-    func shown(_ items: [ConversationItem], live: Bool, firstNew: String?) -> ConversationShown {
+    /// `live` is the agent's status now, and `settled` that status once it's held for
+    /// `ConversationPace.wait`.
+    func shown(_ items: [ConversationItem], live: Bool, settled: Bool? = nil,
+               firstNew: String?) -> ConversationShown {
+        pace.read(items, status: live, settled: settled)
+        shown.live = pace.live
+        let working = pace.working
         // An unchanged list is the same array, which compares at once.
-        if let made = self.items, made == items, live == self.live, firstNew == self.firstNew { return shown }
-        let rows = ConversationRow.rows(items, live: live, splitAt: firstNew)
+        if let made = self.items, made == items, working == self.working, firstNew == self.firstNew { return shown }
+        let rows = ConversationRow.rows(items, live: working, splitAt: firstNew)
         let files = ConversationFileLinks.files(items)
         // The same links while no new file comes in, so the answers needn't be drawn again.
         if self.items == nil || files != self.files { shown.links = ConversationFileLinks(files: files) }
         shown.rows = rows
         shown.newRow = firstNew.flatMap { id in rows.first { $0.holds(id) }?.id }
-        shown.plan = live ? livePlan(items) : nil
+        shown.plan = working ? livePlan(items) : nil
+        shown.working = working
         shown.entries = items.map(\.id)
         shown.newest = items.last?.preview
+        shown.stopped = ConversationNotices.stoppedAfter(items)
         self.items = items
-        self.live = live
+        self.working = working
         self.firstNew = firstNew
         self.files = files
         return shown

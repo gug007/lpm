@@ -58,6 +58,24 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertEqual(steps(drawn[3]), ["r2"])
     }
 
+    func testKeepsAThoughtBetweenReadsInTheirRunAndOutOfTheTurnsCount() {
+        let think = { (id: String) in self.tool(id, "think", ["verb": "Thought for 9s"]) }
+        let items = [prompt("p"), think("k0"), tool("r1", "read"), think("k1"), tool("r2", "read"), tool("e1", "edit")]
+        let drawn = rows(items, live: true)
+        XCTAssertEqual(steps(drawn[1]), ["k0", "lookups:r1", "e1"])
+        if case .steps(let run) = drawn[1], case .lookups(let calls) = run[1] {
+            XCTAssertEqual(calls.map(\.id), ["r1", "k1", "r2"])
+        } else {
+            XCTFail("no lookups")
+        }
+        XCTAssertEqual(lookupsLabel([tool("r1", "read"), think("k1")], live: false), "Read 1 file")
+        let lone = rows([prompt("p"), tool("r1", "read"), think("k1"), tool("e1", "edit")], live: true)
+        XCTAssertEqual(steps(lone[1]), ["r1", "k1", "e1"])
+        let done = rows(items + [text("t", 0)])
+        XCTAssertEqual(work(done[1])?.steps, 3)
+        XCTAssertFalse(ids([prompt("p"), think("k0"), text("a"), think("k1"), text("b")]).contains("work:p"))
+    }
+
     func testPutsNeighbouringStepsOnOneCardASubagentOnItsOwn() {
         let items = [
             prompt("p"), tool("e1", "edit"), tool("x1", "run"), tool("r1", "read"), tool("r2", "read"),
@@ -91,6 +109,26 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertEqual(folded?.rows.map(\.id), ["t0", "steps:e1"])
     }
 
+    func testCarriesTheStepsAFinishedTurnLeftFailedAndCountsThosePutRight() {
+        func run(_ id: String, _ subject: String, _ state: String) -> ConversationItem {
+            tool(id, "run", ["subject": subject, "state": state])
+        }
+        let items = [prompt("p"), run("x1", "npm test", "failed"), run("x2", "npm run lint", "failed"),
+                     run("x3", "npm test", "done"), text("t")]
+        let done = work(rows(items)[1])
+        XCTAssertEqual(done?.failed.map(\.id), ["x2"])
+        XCTAssertEqual(done?.fixed, 1)
+        XCTAssertEqual(done?.failedLabel, "1 failed")
+        XCTAssertEqual(done?.fixedLabel, "1 failed, then passed")
+    }
+
+    func testKeepsAReplyWrittenInPiecesOutOfTheFold() {
+        let items = [prompt("p"), text("t0"), tool("e1", "edit"), tool("x1", "run"), text("t1"), text("t2")]
+        let drawn = rows(items)
+        XCTAssertEqual(drawn.map(\.id), ["p", "work:p", "t1", "t2"])
+        XCTAssertEqual(work(drawn[1])?.rows.map(\.id), ["t0", "steps:e1"])
+    }
+
     func testFoldsUpToTheLastStepWhenATurnEndedWithoutWordsAndNotALoneStep() {
         let ended = [prompt("p"), tool("e1", "edit"), tool("e2", "edit"), notice("n", "Interrupted")]
         XCTAssertEqual(ids(ended), ["p", "work:p", "n"])
@@ -117,6 +155,16 @@ final class ConversationRowsTests: XCTestCase {
         let done = rows(items + [text("t")])
         XCTAssertEqual(work(done[1])?.rows.map(\.id), ["steps:e1", "d2", "steps:e2"])
         XCTAssertEqual(work(done[1])?.steps, 2)
+    }
+
+    func testShowsNoPlanOnceTheToDoListIsEmptied() {
+        let items = [
+            prompt("p"), tool("d1", "other", ["todos": todos(1)]), tool("e1", "edit"),
+            tool("d2", "other", ["todos": [[String: Any]]()]), tool("e2", "edit"),
+        ]
+        XCTAssertNil(livePlan(items))
+        let done = rows(items + [text("t")])
+        XCTAssertEqual(work(done[1])?.rows.map(\.id), ["steps:e1"])
     }
 
     func testMarksAPromptOverAnHourAfterWhatCameBeforeUnlessTheDayChanged() {

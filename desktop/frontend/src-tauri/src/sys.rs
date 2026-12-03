@@ -93,7 +93,10 @@ fn is_posix_shell(shell: &Path) -> bool {
         shell
             .to_string_lossy()
             .to_ascii_lowercase()
-            .starts_with(&format!("{}\\", root.trim_end_matches('\\').to_ascii_lowercase()))
+            .starts_with(&format!(
+                "{}\\",
+                root.trim_end_matches('\\').to_ascii_lowercase()
+            ))
     });
     named_posix && !in_windows_dir
 }
@@ -120,7 +123,16 @@ pub fn drop_unusable_std_handles() {
             }
             let process = GetCurrentProcess();
             let mut copy = std::ptr::null_mut();
-            if DuplicateHandle(process, handle, process, &mut copy, 0, 0, DUPLICATE_SAME_ACCESS) != 0 {
+            if DuplicateHandle(
+                process,
+                handle,
+                process,
+                &mut copy,
+                0,
+                0,
+                DUPLICATE_SAME_ACCESS,
+            ) != 0
+            {
                 CloseHandle(copy);
             } else {
                 SetStdHandle(id, std::ptr::null_mut());
@@ -600,16 +612,22 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn only_a_posix_shell_from_the_environment_runs_lpm_lines() {
-        assert!(is_posix_shell(Path::new(r"C:\Program Files\Git\bin\bash.exe")));
+        assert!(is_posix_shell(Path::new(
+            r"C:\Program Files\Git\bin\bash.exe"
+        )));
         assert!(is_posix_shell(Path::new(r"C:\msys64\usr\bin\ZSH.EXE")));
         assert!(is_posix_shell(Path::new(r"D:\tools\dash.exe")));
         assert!(!is_posix_shell(Path::new(
             r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
         )));
-        assert!(!is_posix_shell(Path::new(r"C:\Program Files\PowerShell\7\pwsh.exe")));
+        assert!(!is_posix_shell(Path::new(
+            r"C:\Program Files\PowerShell\7\pwsh.exe"
+        )));
         assert!(!is_posix_shell(Path::new(r"C:\Windows\System32\cmd.exe")));
         let root = std::env::var("SystemRoot").unwrap();
-        assert!(!is_posix_shell(&Path::new(&root).join(r"System32\bash.exe")));
+        assert!(!is_posix_shell(
+            &Path::new(&root).join(r"System32\bash.exe")
+        ));
         let shell = login_shell();
         assert!(is_posix_shell(Path::new(&shell)), "{shell}");
     }

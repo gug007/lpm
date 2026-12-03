@@ -45,7 +45,10 @@ impl PreviewRoots {
 
     fn root(&self, token: &str) -> Option<PathBuf> {
         let roots = self.0.lock().unwrap();
-        roots.iter().find(|(t, _)| t == token).map(|(_, d)| d.clone())
+        roots
+            .iter()
+            .find(|(t, _)| t == token)
+            .map(|(_, d)| d.clone())
     }
 }
 

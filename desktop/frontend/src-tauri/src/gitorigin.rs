@@ -154,7 +154,11 @@ fn remote_repo(cwd: &str, remote: &str, refresh: bool) -> String {
 /// ssh in batch mode unless the repo picks its own ssh command. Its messages are
 /// English, so a caller can tell one failure from another.
 pub(crate) fn quiet_git_command(cwd: &str, args: &[&str]) -> Command {
-    let mut envs = vec![("GIT_TERMINAL_PROMPT", "0"), ("GCM_INTERACTIVE", "never"), ("LC_ALL", "C")];
+    let mut envs = vec![
+        ("GIT_TERMINAL_PROMPT", "0"),
+        ("GCM_INTERACTIVE", "never"),
+        ("LC_ALL", "C"),
+    ];
     let own_ssh = std::env::var_os("GIT_SSH_COMMAND").is_some()
         || git_out(cwd, &["config", "core.sshCommand"]).is_ok();
     if !own_ssh {

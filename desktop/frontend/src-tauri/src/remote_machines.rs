@@ -238,7 +238,9 @@ fn pair_reply(hub: &PeerClientHub, slug: &str) -> Value {
         .map(|m| m.entry)
         .find(|e| e.slug == slug)
     else {
-        return fail(format!("This machine is no longer connected to this {MACHINE}."));
+        return fail(format!(
+            "This machine is no longer connected to this {MACHINE}."
+        ));
     };
     let payload = match hub.remote_pair_blocking(slug) {
         Ok(p) => p,
@@ -352,7 +354,8 @@ mod tests {
 
     #[test]
     fn a_machine_that_stops_answering_keeps_its_projects_but_not_old_states() {
-        let projects = vec![json!({ "name": "api", "statusEntries": [{ "key": "k", "value": "Running" }] })];
+        let projects =
+            vec![json!({ "name": "api", "statusEntries": [{ "key": "k", "value": "Running" }] })];
         assert_eq!(last_known(&projects, Duration::from_secs(1)), projects);
         let stale = last_known(&projects, Duration::from_secs(60));
         assert_eq!(stale[0]["name"], "api");

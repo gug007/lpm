@@ -1,0 +1,43 @@
+package cx.lpm.mobile.core.model
+
+/** What a notice says happened, so it's drawn by what it is rather than its words. */
+enum class ConversationNoticeKind {
+    Error,
+    Interrupted,
+    Compacted;
+
+    companion object {
+        private val older = mapOf(
+            "Conversation compacted" to Compacted,
+            "Interrupted" to Interrupted
+        )
+
+        /** From the Mac's `notice`, or its words from a Mac older than the kinds. */
+        fun of(raw: String?, text: String): ConversationNoticeKind? =
+            entries.firstOrNull { it.name.lowercase() == raw } ?: older[text]
+    }
+}
+
+object ConversationNotices {
+    /**
+     * How long each stopped turn ran before it was stopped, by its notice: seconds
+     * from its prompt, where both say when. The desktop's conversation/notices.ts.
+     */
+    fun stoppedAfter(items: List<ConversationItem>): Map<String, Int> {
+        val after = mutableMapOf<String, Int>()
+        var asked: Long? = null
+        for (item in items) {
+            val kind = item.kind
+            if (kind is ConversationItem.Kind.Prompt) {
+                asked = item.at
+            } else if (kind is ConversationItem.Kind.Notice &&
+                kind.notice == ConversationNoticeKind.Interrupted
+            ) {
+                val from = asked ?: continue
+                val at = item.at ?: continue
+                after[item.id] = maxOf(0, Math.round((at - from) / 1000.0).toInt())
+            }
+        }
+        return after
+    }
+}

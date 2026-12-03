@@ -85,7 +85,14 @@ fn tracked_counts(cwd: &str, tracked: &HashSet<&str>) -> HashMap<String, (u64, u
     // the new path.
     let out = crate::git::git_command(
         cwd,
-        &["--no-optional-locks", "diff", "HEAD", "--numstat", "--no-renames", "-z"],
+        &[
+            "--no-optional-locks",
+            "diff",
+            "HEAD",
+            "--numstat",
+            "--no-renames",
+            "-z",
+        ],
         &[],
     )
     .output();
@@ -117,7 +124,11 @@ fn untracked_lines(path: &Path) -> u64 {
         return 0;
     };
     let mut bytes = Vec::new();
-    if file.take(UNTRACKED_READ_CAP).read_to_end(&mut bytes).is_err() {
+    if file
+        .take(UNTRACKED_READ_CAP)
+        .read_to_end(&mut bytes)
+        .is_err()
+    {
         return 0;
     }
     count_lines(&bytes)

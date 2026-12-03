@@ -41,7 +41,13 @@ struct UrlChanged {
     url: String,
 }
 
-pub(crate) fn place(wv: &tauri::Webview, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+pub(crate) fn place(
+    wv: &tauri::Webview,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
     wv.set_position(LogicalPosition::new(x, y))
         .map_err(|e| e.to_string())?;
     wv.set_size(LogicalSize::new(width.max(1.0), height.max(1.0)))

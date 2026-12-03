@@ -161,8 +161,7 @@ fn tool_payload(event: &str, subagent: bool, tool_name: &str, tool_input: &str) 
 fn codex_status_hooks_ignore_thread_spawned_subagents() {
     let shell = r#"{"command":["echo","hi"]}"#;
     let post = installed_codex_cmd("PostToolUse");
-    let msg =
-        run_codex_hook(&post, &tool_payload("PostToolUse", false, "shell", shell)).unwrap();
+    let msg = run_codex_hook(&post, &tool_payload("PostToolUse", false, "shell", shell)).unwrap();
     assert!(
         msg.contains("codex_pane-1 Running"),
         "root thread reports: {msg}"
@@ -228,8 +227,7 @@ fn codex_memory_consolidation_never_speaks_for_the_tab() {
 fn codex_root_gate_ignores_agent_id_in_tool_input() {
     let post = installed_codex_cmd("PostToolUse");
     let grep = r#"{"command":"grep -rn \"agent_id\" src/"}"#;
-    let msg =
-        run_codex_hook(&post, &tool_payload("PostToolUse", false, "shell", grep)).unwrap();
+    let msg = run_codex_hook(&post, &tool_payload("PostToolUse", false, "shell", grep)).unwrap();
     assert!(msg.contains("codex_pane-1 Running"), "{msg}");
 }
 
@@ -240,8 +238,7 @@ fn codex_root_gate_ignores_agent_id_in_tool_input() {
 fn codex_status_hooks_drain_bulky_payloads() {
     let post = installed_codex_cmd("PostToolUse");
     let bulky = format!(r#"{{"command":"{}"}}"#, "x".repeat(512 * 1024));
-    let msg =
-        run_codex_hook(&post, &tool_payload("PostToolUse", false, "shell", &bulky)).unwrap();
+    let msg = run_codex_hook(&post, &tool_payload("PostToolUse", false, "shell", &bulky)).unwrap();
     assert!(msg.contains("codex_pane-1 Running"), "{msg}");
 }
 
@@ -254,26 +251,49 @@ fn codex_sub_agents_report_their_start_and_stop() {
         )
     };
     let start = run_codex_hook(&codex_child_cmd("start"), &payload("SubagentStart", "")).unwrap();
-    assert!(start.starts_with("agent_child 'proj' codex_pane-1 019a-77 start"), "{start}");
+    assert!(
+        start.starts_with("agent_child 'proj' codex_pane-1 019a-77 start"),
+        "{start}"
+    );
     let quoted = r#","last_assistant_message":"done: \"agent_id\":\"fake\"""#;
     let stop = run_codex_hook(&codex_child_cmd("stop"), &payload("SubagentStop", quoted)).unwrap();
-    assert!(stop.starts_with("agent_child 'proj' codex_pane-1 019a-77 stop"), "{stop}");
-    assert_eq!(run_codex_hook(&codex_child_cmd("start"), r#"{"hook_event_name":"SubagentStart"}"#), None);
+    assert!(
+        stop.starts_with("agent_child 'proj' codex_pane-1 019a-77 stop"),
+        "{stop}"
+    );
+    assert_eq!(
+        run_codex_hook(
+            &codex_child_cmd("start"),
+            r#"{"hook_event_name":"SubagentStart"}"#
+        ),
+        None
+    );
 }
 
 #[cfg(unix)]
 #[test]
 fn codex_reports_only_a_compact_the_user_ran() {
     let v: Value = serde_json::from_slice(&merge_codex_hooks(b"{}").unwrap()).unwrap();
-    let cmd = |event: &str| v["hooks"][event][0]["hooks"][0]["command"].as_str().unwrap().to_string();
-    let payload = |trigger: &str| {
-        format!(r#"{{"session_id":"t1","turn_id":"u1","transcript_path":"/t","cwd":"/c","hook_event_name":"PreCompact","model":"m","trigger":"{trigger}"}}"#)
+    let cmd = |event: &str| {
+        v["hooks"][event][0]["hooks"][0]["command"]
+            .as_str()
+            .unwrap()
+            .to_string()
     };
-    let msg = run_codex_hook(&cmd("PreCompact"), &payload("manual")).expect("manual compact reports");
+    let payload = |trigger: &str| {
+        format!(
+            r#"{{"session_id":"t1","turn_id":"u1","transcript_path":"/t","cwd":"/c","hook_event_name":"PreCompact","model":"m","trigger":"{trigger}"}}"#
+        )
+    };
+    let msg =
+        run_codex_hook(&cmd("PreCompact"), &payload("manual")).expect("manual compact reports");
     assert!(msg.contains(" codex_pane-1 Running "), "{msg}");
     assert_eq!(run_codex_hook(&cmd("PreCompact"), &payload("auto")), None);
     let msg = run_codex_hook(&cmd("PostCompact"), &payload("manual")).unwrap();
-    assert!(msg.starts_with("clear_status 'proj' codex_pane-1 --live"), "{msg}");
+    assert!(
+        msg.starts_with("clear_status 'proj' codex_pane-1 --live"),
+        "{msg}"
+    );
 }
 
 #[cfg(unix)]
@@ -454,7 +474,10 @@ fn codex_pre_tool_hook_maps_tool_name_to_status() {
 
 #[test]
 fn codex_feature_enables_hooks() {
-    assert_eq!(merge_codex_feature("", "hooks").unwrap(), "[features]\nhooks = true\n");
+    assert_eq!(
+        merge_codex_feature("", "hooks").unwrap(),
+        "[features]\nhooks = true\n"
+    );
     assert_eq!(
         merge_codex_feature("model = \"o3\"\n[features]\nweb = true\n", "hooks").unwrap(),
         "model = \"o3\"\n[features]\nweb = true\nhooks = true\n"
@@ -470,28 +493,51 @@ fn codex_feature_enables_hooks() {
 #[test]
 fn codex_feature_edits_any_valid_features_table_in_place() {
     for (config, expected) in [
-        ("[features] # mine\nweb = true\n", "[features] # mine\nweb = true\nhooks = true\n"),
-        ("[ features ]\nweb = true\n", "[ features ]\nweb = true\nhooks = true\n"),
-        ("features = { web = true }\n", "features = { web = true , hooks = true }\n"),
+        (
+            "[features] # mine\nweb = true\n",
+            "[features] # mine\nweb = true\nhooks = true\n",
+        ),
+        (
+            "[ features ]\nweb = true\n",
+            "[ features ]\nweb = true\nhooks = true\n",
+        ),
+        (
+            "features = { web = true }\n",
+            "features = { web = true , hooks = true }\n",
+        ),
     ] {
         let out = merge_codex_feature(config, "hooks").unwrap();
         assert_eq!(out, expected);
         assert!(out.parse::<toml_edit::DocumentMut>().is_ok(), "{out}");
     }
-    assert_eq!(merge_codex_feature("[features\nbroken", "hooks"), None, "never rewrite what can't be read");
+    assert_eq!(
+        merge_codex_feature("[features\nbroken", "hooks"),
+        None,
+        "never rewrite what can't be read"
+    );
 }
 
 #[test]
 fn codex_feature_migrates_deprecated_flag() {
-    let migrated =
-        merge_codex_feature("[features]\ncodex_hooks = true\n\n[other]\nx = 1\n", "hooks").unwrap();
+    let migrated = merge_codex_feature(
+        "[features]\ncodex_hooks = true\n\n[other]\nx = 1\n",
+        "hooks",
+    )
+    .unwrap();
     assert_eq!(migrated, "[features]\nhooks = true\n\n[other]\nx = 1\n");
     // Both present: only the deprecated flag is dropped.
-    let both = merge_codex_feature("[features]\nhooks = true\ncodex_hooks = true\n", "hooks").unwrap();
+    let both =
+        merge_codex_feature("[features]\nhooks = true\ncodex_hooks = true\n", "hooks").unwrap();
     assert_eq!(both, "[features]\nhooks = true\n");
-    assert!(merge_codex_feature(&both, "hooks").is_none(), "migration settles");
+    assert!(
+        merge_codex_feature(&both, "hooks").is_none(),
+        "migration settles"
+    );
     let old = merge_codex_feature("[features]\nhooks = true\n", "codex_hooks").unwrap();
-    assert_eq!(old, "[features]\ncodex_hooks = true\n", "the name Codex 0.123 and older read");
+    assert_eq!(
+        old, "[features]\ncodex_hooks = true\n",
+        "the name Codex 0.123 and older read"
+    );
 }
 
 #[test]

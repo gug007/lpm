@@ -225,13 +225,15 @@ extension DemoServer {
     // MARK: cross-domain hooks
 
     /// Open the tab a `newTerminal` asks for: the agent's when it names one the
-    /// demo can start, else a shell. Called by talkRun too.
+    /// demo can start, else a shell, with what it was given to type at its prompt.
+    /// Called by talkRun too.
     func demoOpenTab(_ o: [String: Any], project: String) {
         let (n, id) = nextTerminalId(project)
-        let term = demoAgentTerminal(o, id: id, project: project)
-            ?? DemoWorld.Terminal(id: id, label: "Terminal \(n)", project: project,
-                                  buffer: shellPrompt(project))
-        world.terminals[project, default: []].append(term)
+        let typed = o["typed"] as? String ?? ""
+        var shell = DemoWorld.Terminal(id: id, label: "Terminal \(n)", project: project,
+                                       buffer: shellPrompt(project) + typed.replacingOccurrences(of: "\n", with: "\r\n"))
+        shell.pendingInput = typed
+        world.terminals[project, default: []].append(demoAgentTerminal(o, id: id, project: project) ?? shell)
     }
 
     /// Create the terminals for a freshly added project — mirrored from `copyOf`
@@ -643,6 +645,11 @@ extension DemoServer {
         if !echo.isEmpty { emit(id, echo) }
     }
 
+    /// `text` typed into an agent's tab and sent, as the Mac types a queued prompt.
+    func demoType(_ id: String, _ text: String) {
+        handleClaudeInput(id, text.replacingOccurrences(of: "\n", with: " ") + "\r")
+    }
+
     private func queueClaudeInput(_ id: String, _ d: String) {
         guard let term = demoTerminal(id) else { return }
         var queued = term.queuedInput
@@ -668,8 +675,8 @@ extension DemoServer {
     }
 
     private func flushQueuedClaude(_ id: String) {
-        guard let term = demoTerminal(id), !term.queuedInput.isEmpty || term.queuedSubmit
-        else { return }
+        guard let term = demoTerminal(id) else { return }
+        guard !term.queuedInput.isEmpty || term.queuedSubmit else { return deliverQueued(id) }
         let queued = term.queuedInput
         let submit = term.queuedSubmit
         updateTerminal(id) { $0.queuedInput = ""; $0.queuedSubmit = false }
@@ -742,25 +749,37 @@ extension DemoServer {
     }
 
     private func claudeScriptSteps() -> [(Double, String)] {
-        let todo = Self.checkoutTodos
-        return [
+        [
             (0.9, "\(dim)> Implement the checkout redesign: split the form into shipping and payment steps, and move the payment logic into lib/payments.ts\(reset)\r\n\r\n"),
             (2.6, "\(textDot) I'll look at the current checkout implementation first.\r\n\r\n"),
             (5.0, "\(toolDot) \(bold)Explore\(reset)(Find where checkout charges the card)\r\n  \(dim)⎿  Done (9 tool uses · 41s)\(reset)\r\n\r\n"),
             (7.0, "\(toolDot) \(bold)Read\(reset)(app/checkout/page.tsx)\r\n  \(dim)⎿  Read 148 lines\(reset)\r\n\r\n"),
             (9.0, "\(toolDot) \(bold)Read\(reset)(components/CheckoutForm.tsx)\r\n  \(dim)⎿  Read 214 lines\(reset)\r\n\r\n"),
             (11.5, "\(textDot) The form validates and charges the card inline. I'll extract that into a new lib/payments.ts module, then split the form into a shipping step and a payment step.\r\n\r\n"),
-            (13.5, "\(toolDot) \(bold)Update Todos\(reset)\r\n  \(dim)⎿\(reset)  \(bold)☐ \(todo[0])\(reset)\r\n     ☐ \(todo[1])\r\n     ☐ \(todo[2])\r\n     ☐ \(todo[3])\r\n\r\n"),
+            (13.5, todoLines(["active", "pending", "pending", "pending"])),
             (16.0, "\(toolDot) \(bold)Write\(reset)(lib/payments.ts)\r\n  \(dim)⎿  Created lib/payments.ts with 86 lines\(reset)\r\n\r\n"),
             (19.5, "\(toolDot) \(bold)Update\(reset)(components/CheckoutForm.tsx)\r\n  \(dim)⎿  Updated components/CheckoutForm.tsx with 42 additions and 18 removals\(reset)\r\n     \(red)-  const charge = await fetch(\"/api/charge\", …)\(reset)\r\n     \(green)+  const intent = await createPaymentIntent(cart)\(reset)\r\n\r\n"),
-            (21.5, "\(toolDot) \(bold)Update Todos\(reset)\r\n  \(dim)⎿  ☒ \(strike)\(todo[0])\(reset)\r\n     \(dim)☒ \(strike)\(todo[1])\(reset)\r\n     \(bold)☐ \(todo[2])\(reset)\r\n     ☐ \(todo[3])\r\n\r\n"),
+            (21.5, todoLines(["done", "done", "active", "pending"])),
             (24.5, "\(toolDot) \(bold)Update\(reset)(app/checkout/page.tsx)\r\n  \(dim)⎿  Updated app/checkout/page.tsx with 9 additions and 3 removals\(reset)\r\n\r\n"),
             (28.0, "\(toolDot) \(bold)Bash\(reset)(npm test)\r\n  \(dim)⎿  3 test files, 23 tests passed (1.2s)\(reset)\r\n\r\n"),
             (31.0, "\(toolDot) \(bold)Update\(reset)(README.md)\r\n  \(dim)⎿  Updated README.md with 6 additions\(reset)\r\n\r\n"),
-            (33.0, "\(toolDot) \(bold)Update Todos\(reset)\r\n  \(dim)⎿  ☒ \(strike)\(todo[0])\(reset)\r\n     \(dim)☒ \(strike)\(todo[1])\(reset)\r\n     \(dim)☒ \(strike)\(todo[2])\(reset)\r\n     \(dim)☒ \(strike)\(todo[3])\(reset)\r\n\r\n"),
+            (33.0, todoLines(["done", "done", "done", "done"])),
             (35.5, "\(textDot) Done — checkout is now a two-step flow:\r\n\r\n  • \(bold)lib/payments.ts\(reset) — payment intent creation and card validation\r\n  • \(bold)components/CheckoutForm.tsx\(reset) — shipping and payment steps\r\n  • \(bold)app/checkout/page.tsx\(reset) — wires up the step state\r\n  • \(bold)README.md\(reset) — documents the new flow\r\n\r\n  All 23 tests pass. Want me to update the cart badge to match the new flow?\r\n\r\n"),
             (37.5, "\u{1B}[?2004h\(dim)────────────────────────────────────\(reset)\r\n\(bold)>\(reset) "),
         ]
+    }
+
+    /// Claude Code's "Update Todos" block, the sample run's to-dos each in the state it
+    /// has in `states`: the one it's on bold, those done dim and struck through.
+    private func todoLines(_ states: [String]) -> String {
+        let lines = zip(Self.checkoutTodos, states).enumerated().map { i, todo in
+            let style = todo.1 == "done" ? dim : todo.1 == "active" ? bold : ""
+            let mark = todo.1 == "done" ? "☒ \(strike)" : "☐ "
+            // The first hangs off a dim ⎿, which a done one carries on.
+            let lead = i > 0 ? "     \(style)" : style == dim ? "  \(dim)⎿  " : "  \(dim)⎿\(reset)  \(style)"
+            return lead + mark + todo.0 + (style.isEmpty ? "" : reset)
+        }
+        return "\(toolDot) \(bold)Update Todos\(reset)\r\n" + lines.joined(separator: "\r\n") + "\r\n\r\n"
     }
 
     // MARK: transform engine

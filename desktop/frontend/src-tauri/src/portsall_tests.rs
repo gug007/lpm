@@ -21,7 +21,11 @@ fn rows(pairs: Vec<(i64, i64)>, owners: HashMap<i64, Owner>) -> Vec<ListeningPor
         |pid| pid * 100,
         |name| ProjectFacts {
             label: format!("{name} label"),
-            parent: if name == "shop-2" { "shop".into() } else { String::new() },
+            parent: if name == "shop-2" {
+                "shop".into()
+            } else {
+                String::new()
+            },
         },
     )
 }
@@ -29,7 +33,10 @@ fn rows(pairs: Vec<(i64, i64)>, owners: HashMap<i64, Owner>) -> Vec<ListeningPor
 #[test]
 fn a_server_on_both_stacks_is_one_row_and_rows_follow_port_order() {
     let out = rows(vec![(20, 5432), (10, 3000), (10, 3000)], HashMap::new());
-    assert_eq!(out.iter().map(|r| r.port).collect::<Vec<_>>(), vec![3000, 5432]);
+    assert_eq!(
+        out.iter().map(|r| r.port).collect::<Vec<_>>(),
+        vec![3000, 5432]
+    );
     assert_eq!(out[0].process, "node");
     assert_eq!(out[1].started_at, 2000);
 }
@@ -50,7 +57,10 @@ fn a_terminal_tab_keeps_its_title_and_outside_ports_stay_unowned() {
     let owners = HashMap::from([(10, pane("shop", "", "npm run dev")), (1, Owner::Lpm)]);
     let out = rows(vec![(10, 8080), (20, 5432), (1, 7777), (30, 8765)], owners);
     let by_port = |p| out.iter().find(|r| r.port == p).unwrap();
-    assert!(by_port(8765).own, "another copy of lpm is never a stray to kill");
+    assert!(
+        by_port(8765).own,
+        "another copy of lpm is never a stray to kill"
+    );
     assert_eq!(by_port(8080).terminal, "npm run dev");
     assert_eq!(by_port(8080).service, "");
     assert_eq!(by_port(5432).project, "");

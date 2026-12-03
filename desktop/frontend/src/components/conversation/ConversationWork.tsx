@@ -1,28 +1,47 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { formatDuration } from "../../jobsFormat";
-import { workLabel, type TurnWork } from "../../conversation/rows";
-import { ConversationDot } from "./ConversationDot";
+import { failedLabel } from "../../conversation/failures";
+import { workLabel, type StepEntry, type TurnWork } from "../../conversation/rows";
+import { ConversationMark } from "./ConversationMark";
 import { ConversationFoldRow } from "./ConversationFoldRow";
-import { HAIRLINE, SURFACE, useConversationState } from "./conversationScope";
+import { ConversationSteps } from "./ConversationSteps";
+import { HAIRLINE, SURFACE, useFold } from "./conversationScope";
 
 // A finished turn's work behind one line, how long it took and what it came
-// to; it opens to the steps and words between the prompt and the answer.
+// to; it opens to the steps and words between the prompt and the answer. A
+// step still failed when the turn ended shows under the line while it's shut,
+// so a failure never folds into a clean-looking turn.
 export function ConversationWork({ work, children }: { work: TurnWork; children: ReactNode }) {
-  const { revealed } = useConversationState();
-  const [open, setOpen] = useState(false);
-  const shown = open || revealed;
+  const [shown, toggle] = useFold();
+  const failed = failedLabel(work);
+  const failedSteps = useMemo<StepEntry[]>(
+    () => work.failed.map((item) => ({ kind: "tool", id: item.id, item })),
+    [work.failed],
+  );
   return (
     <div className="flex flex-col gap-2.5">
       <div className={`overflow-hidden rounded-lg ${SURFACE}`}>
-        <ConversationFoldRow open={shown} onToggle={() => setOpen(!shown)}>
-          <ConversationDot tone="done" />
+        <ConversationFoldRow open={shown} onToggle={toggle}>
+          <ConversationMark tone={failed.open ? "failed" : "done"} />
           <span className="shrink-0 text-[var(--text-secondary)]">
             {work.worked !== undefined ? `Worked ${formatDuration(work.worked)}` : "Worked"}
           </span>
-          <span className="min-w-0 truncate text-[var(--text-muted)]">· {workLabel(work)}</span>
+          <span className="min-w-0 truncate text-[var(--text-muted)]">
+            · {workLabel(work)}
+            {failed.fixed && `, ${failed.fixed}`}
+            {failed.open && (
+              <>
+                , <span className="text-[var(--accent-red-text)]">{failed.open}</span>
+              </>
+            )}
+          </span>
         </ConversationFoldRow>
       </div>
-      {shown && <div className={`ml-1.5 flex flex-col gap-2.5 border-l pl-3 ${HAIRLINE}`}>{children}</div>}
+      {shown ? (
+        <div className={`ml-1.5 flex flex-col gap-2.5 border-l pl-3 ${HAIRLINE}`}>{children}</div>
+      ) : (
+        failedSteps.length > 0 && <ConversationSteps steps={failedSteps} />
+      )}
     </div>
   );
 }

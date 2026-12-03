@@ -735,9 +735,7 @@ pub fn git_diffs(cwd: &str, paths: &[String]) -> Vec<BatchDiff> {
                 match matched.remove(p) {
                     Some(d) => d,
                     // Ambiguous header or no changes: cheap per-file fallback.
-                    None => {
-                        git_out(cwd, &path_args(&["diff", "HEAD"], &[p])).unwrap_or_default()
-                    }
+                    None => git_out(cwd, &path_args(&["diff", "HEAD"], &[p])).unwrap_or_default(),
                 }
             } else {
                 git_raw(cwd, &["diff", "--no-index", "--", "/dev/null", p])
@@ -1879,7 +1877,10 @@ mod tests {
         for &root in roots {
             let sep = if cfg!(windows) { r"\" } else { "/" };
             let at = |rel: &str| format!("{root}{sep}{}", rel.replace('/', sep));
-            assert_eq!(relative_to(root, &at("src/notes.txt")).unwrap(), "src/notes.txt");
+            assert_eq!(
+                relative_to(root, &at("src/notes.txt")).unwrap(),
+                "src/notes.txt"
+            );
             assert!(relative_to(root, "/elsewhere/x").is_none());
             assert!(!should_ignore(root, &at("src/notes.txt")));
             assert!(!should_ignore(root, &at(".git/HEAD")));

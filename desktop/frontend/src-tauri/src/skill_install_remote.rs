@@ -74,8 +74,7 @@ fn probe_script(stamp: &str) -> String {
 }
 
 fn probe(ssh: &SshSettings, stamp: &str) -> RemoteState {
-    let out = crate::sshexec::remote_login_script(ssh, &probe_script(stamp))
-        .output();
+    let out = crate::sshexec::remote_login_script(ssh, &probe_script(stamp)).output();
     let Ok(out) = out else {
         return RemoteState::Unknown;
     };

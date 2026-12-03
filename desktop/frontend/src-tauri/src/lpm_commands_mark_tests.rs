@@ -35,7 +35,8 @@ fn a_mark_already_there_is_set_in_its_place() {
 
 #[test]
 fn windows_line_endings_stay_windows_line_endings() {
-    let file = "---\r\nname: x\r\ndescription: d\r\nmetadata:\r\n  owner: me\r\n---\r\n\r\nBody\r\n";
+    let file =
+        "---\r\nname: x\r\ndescription: d\r\nmetadata:\r\n  owner: me\r\n---\r\n\r\nBody\r\n";
     let out = with_mark(file, "x", true);
     assert_eq!(out, "---\r\nname: x\r\ndescription: d\r\nmetadata:\r\n  owner: me\r\n  lpm-created: \"true\"\r\n---\r\n\r\nBody\r\n");
     assert_eq!(with_mark(&out, "x", false), file);

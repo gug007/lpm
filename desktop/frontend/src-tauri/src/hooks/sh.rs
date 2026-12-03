@@ -26,14 +26,14 @@ const REPORTER_PID_OPT: &str = " --reporter-pid=$PPID";
 /// way the socket splits it — an apostrophe in the name (`Bob's app`) otherwise
 /// ended the quote early and the whole frame failed to parse. Runs after the
 /// env recovery, which may fill in the name, and costs nothing for a plain one.
-const PROJECT_ARG: &str =
-    r#"pq=$LPM_PROJECT_NAME; case "$pq" in *\'*) pq=$(printf '%s' "$pq" | sed "s/'/'\"'\"'/g");; esac;"#;
+const PROJECT_ARG: &str = r#"pq=$LPM_PROJECT_NAME; case "$pq" in *\'*) pq=$(printf '%s' "$pq" | sed "s/'/'\"'\"'/g");; esac;"#;
 
 /// Reads the payload's own `session_id`. Agents serialize it as the payload's
 /// first key, so the match is anchored there: a tool's input or result can hold a
 /// `session_id` key of its own, and an unanchored match took that one — filing
 /// the turn's Running under a key its Stop never ends.
-pub(super) const SID_SED: &str = r#"sed -n 's/^[^"]*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'"#;
+pub(super) const SID_SED: &str =
+    r#"sed -n 's/^[^"]*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'"#;
 
 /// One hook line. Each part is sh that ends in `;`, empty when not needed.
 #[derive(Default)]

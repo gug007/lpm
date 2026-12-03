@@ -26,7 +26,11 @@ fn cache_dir() -> PathBuf {
 /// The site a link belongs to, as a file name: host and any port.
 fn site_key(url: &Url) -> Option<String> {
     let host = url.host_str()?.to_ascii_lowercase();
-    if host.is_empty() || !host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '[' | ']' | ':')) {
+    if host.is_empty()
+        || !host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '[' | ']' | ':'))
+    {
         return None;
     }
     let host = host.replace([':', '[', ']'], "_");
@@ -89,7 +93,10 @@ fn tag_attrs(tag: &str) -> Vec<(String, String)> {
         while i < chars.len() && !chars[i].is_whitespace() && chars[i] != '=' && chars[i] != '/' {
             i += 1;
         }
-        let name: String = chars[start..i].iter().collect::<String>().to_ascii_lowercase();
+        let name: String = chars[start..i]
+            .iter()
+            .collect::<String>()
+            .to_ascii_lowercase();
         if name.is_empty() {
             i += 1;
             continue;
@@ -138,7 +145,12 @@ fn icon_href(html: &str) -> Option<String> {
         let end = lower[start..].find('>').map_or(lower.len(), |e| start + e);
         from = end;
         let attrs = tag_attrs(&html[start..end]);
-        let get = |k: &str| attrs.iter().find(|(n, _)| n == k).map(|(_, v)| v.trim().to_string());
+        let get = |k: &str| {
+            attrs
+                .iter()
+                .find(|(n, _)| n == k)
+                .map(|(_, v)| v.trim().to_string())
+        };
         let (Some(rel), Some(href)) = (get("rel"), get("href")) else {
             continue;
         };
@@ -164,7 +176,9 @@ fn inline_icon(href: &str) -> Option<Vec<u8>> {
     let rest = href.strip_prefix("data:")?;
     let (meta, body) = rest.split_once(',')?;
     if meta.ends_with(";base64") {
-        base64::engine::general_purpose::STANDARD.decode(body.trim()).ok()
+        base64::engine::general_purpose::STANDARD
+            .decode(body.trim())
+            .ok()
     } else {
         Some(urlencoding::decode(body).ok()?.into_owned().into_bytes())
     }
@@ -196,7 +210,11 @@ fn get(client: &reqwest::blocking::Client, url: Url) -> Option<reqwest::blocking
 
 fn fetch_icon(origin: &Url) -> Option<Vec<u8>> {
     let client = http_client()?;
-    if let Some(resp) = origin.join("/favicon.ico").ok().and_then(|u| get(client, u)) {
+    if let Some(resp) = origin
+        .join("/favicon.ico")
+        .ok()
+        .and_then(|u| get(client, u))
+    {
         if let Some(bytes) = read_capped(resp, MAX_BYTES).filter(|b| image_mime(b).is_some()) {
             return Some(bytes);
         }
@@ -208,7 +226,10 @@ fn fetch_icon(origin: &Url) -> Option<Vec<u8>> {
     if href.starts_with("data:") {
         return inline_icon(&href).filter(|b| image_mime(b).is_some());
     }
-    let icon = base.join(&href).ok().filter(|u| matches!(u.scheme(), "http" | "https"))?;
+    let icon = base
+        .join(&href)
+        .ok()
+        .filter(|u| matches!(u.scheme(), "http" | "https"))?;
     read_capped(get(client, icon)?, MAX_BYTES).filter(|b| image_mime(b).is_some())
 }
 
@@ -222,7 +243,10 @@ fn read_capped_lossy(resp: reqwest::blocking::Response, cap: u64) -> String {
 /// share one fetch.
 fn site_lock(key: &str) -> Arc<Mutex<()>> {
     static LOCKS: OnceLock<Mutex<HashMap<String, Arc<Mutex<()>>>>> = OnceLock::new();
-    let mut locks = LOCKS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    let mut locks = LOCKS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     locks.entry(key.to_string()).or_default().clone()
 }
 
@@ -267,7 +291,10 @@ pub fn icon_for(link: &str) -> Option<String> {
 
 #[tauri::command]
 pub async fn link_icon(url: String) -> Option<String> {
-    tauri::async_runtime::spawn_blocking(move || icon_for(&url)).await.ok().flatten()
+    tauri::async_runtime::spawn_blocking(move || icon_for(&url))
+        .await
+        .ok()
+        .flatten()
 }
 
 #[cfg(test)]
@@ -298,8 +325,14 @@ mod tests {
     #[test]
     fn site_keys_are_plain_file_names() {
         let key = |u: &str| site_key(&Url::parse(u).unwrap());
-        assert_eq!(key("https://Acme.Atlassian.net/browse/AND-1").as_deref(), Some("acme.atlassian.net"));
-        assert_eq!(key("http://localhost:3000/x").as_deref(), Some("localhost_3000"));
+        assert_eq!(
+            key("https://Acme.Atlassian.net/browse/AND-1").as_deref(),
+            Some("acme.atlassian.net")
+        );
+        assert_eq!(
+            key("http://localhost:3000/x").as_deref(),
+            Some("localhost_3000")
+        );
         assert_eq!(key("http://[::1]:8080/").as_deref(), Some("___1__8080"));
     }
 

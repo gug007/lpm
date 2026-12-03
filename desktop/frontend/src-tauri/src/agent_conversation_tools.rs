@@ -115,7 +115,7 @@ fn described(call: &mut ToolCall, detail: &Value) {
     if let Some(patch) = detail.get("structuredPatch").and_then(Value::as_array) {
         if patch.is_empty() && str_of(detail, "type") == "create" {
             call.verb = "Created".into();
-            call.note = lines(str_of(detail, "content").lines().count());
+            call.added = Some(str_of(detail, "content").lines().count());
         } else {
             let (added, removed) = counts(patch);
             call.verb = "Edited".into();
@@ -148,27 +148,33 @@ fn back(run: &mut AgentRun, result: &Value, detail: Option<&Value>) {
         .and_then(Value::as_u64)
         .map(|ms| (ms + 500) / 1000);
     run.steps = detail.get("totalToolUseCount").and_then(Value::as_u64);
+    run.report = capped(&subagent_report(result, Some(detail)), REPORT_CHARS);
+}
+
+/// What a subagent reported: the report it handed back, else what it returned.
+/// The text the model was sent ends with lines Claude Code adds for the agent's
+/// own use, which go.
+pub(crate) fn subagent_report(result: &Value, detail: Option<&Value>) -> String {
+    let detail = detail.unwrap_or(&Value::Null);
     let handed = detail
         .get("handbackReport")
         .map(|report| str_of(report, "text"));
-    let text = match handed.filter(|text| !text.trim().is_empty()) {
-        Some(text) => text.to_string(),
-        None => detail
-            .get("content")
-            .and_then(|content| content_text(content, "\n\n"))
-            .unwrap_or_else(|| result_text(result)),
-    };
-    run.report = report_of(&text);
-}
-
-/// The report without what Claude Code adds under it for the agent's own use.
-fn report_of(text: &str) -> String {
+    if let Some(text) = handed.filter(|text| !text.trim().is_empty()) {
+        return text.trim().to_string();
+    }
+    if let Some(text) = detail
+        .get("content")
+        .and_then(|content| content_text(content, "\n\n"))
+    {
+        return text.trim().to_string();
+    }
+    let text = result_text(result);
     let end = ["\nagentId:", "<usage>"]
         .iter()
-        .filter_map(|mark| text.find(mark))
+        .filter_map(|mark| text.rfind(mark))
         .min()
         .unwrap_or(text.len());
-    capped(text[..end].trim(), REPORT_CHARS)
+    text[..end].trim().to_string()
 }
 
 /// The call of a turn that ended without its result.
@@ -260,14 +266,6 @@ pub(crate) fn result_text(result: &Value) -> String {
     content
         .and_then(|content| content_text(content, "\n"))
         .unwrap_or_default()
-}
-
-pub(crate) fn lines(count: usize) -> String {
-    if count == 1 {
-        "1 line".into()
-    } else {
-        format!("{count} lines")
-    }
 }
 
 /// The first line that says something, cut to what a line can hold.

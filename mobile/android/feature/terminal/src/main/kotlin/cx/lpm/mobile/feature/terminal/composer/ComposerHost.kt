@@ -49,6 +49,8 @@ internal class ComposerMode(
     val onSend: ((String) -> Unit)? = null,
     val onPreviewFile: ((String) -> Unit)? = null,
     val onHideTerminalKeyboard: () -> Unit = {},
+    /** Stops the terminal's agent; set while it works, when Stop takes an empty Send's place. */
+    val onStop: (() -> Unit)? = null,
     /** The project's Commands screen, from the `/` menu's "Manage commands". */
     val onManageCommands: (() -> Unit)? = null,
     /** The command editor seeded with the field's text, from Send's "Save as command". */
@@ -107,6 +109,9 @@ internal fun ComposerHost(
     val liveGround = if (state.terminalTools) Color.White else LpmTheme.colors.tint
     val liveGlyph = if (state.terminalTools) Color.Black else Color.White
     val controlColor = if (state.terminalTools) Color.White else LpmTheme.colors.label
+    val focusAsked = state.composer.focusAsked
+    val focusAskedBefore = remember { focusAsked }
+    LaunchedEffect(focusAsked) { if (focusAsked != focusAskedBefore) focusField = true }
     LaunchedEffect(focusField, showHistory, showMemory) {
         if (focusField && !showHistory && !showMemory) {
             focusRequester.requestFocus()
@@ -207,7 +212,12 @@ internal fun ComposerHost(
                 },
                 onAnswerOff = viewModel::answerOff,
                 onEditWaiting = viewModel::editWaiting,
-                onRetryWaiting = viewModel::retryWaiting
+                onRetryWaiting = viewModel::retryWaiting,
+                queued = QueuedPromptActions(
+                    onEdit = viewModel::editQueued,
+                    onRemove = viewModel::removeQueued,
+                    onSendNow = viewModel::sendQueuedNow
+                )
             ),
             dictationStrip = { stripModifier ->
                 DictationStrip(
@@ -275,6 +285,9 @@ internal fun ComposerHost(
                         onStop = viewModel::stopDictation
                     )
 
+                    mode.onStop != null && state.stopInSendSeat(mode.look.enabled) ->
+                        ComposerStopButton(onStop = mode.onStop)
+
                     state.micInSendSeat(mode.look.enabled) -> DictationMicDisc(
                         ground = liveGround,
                         glyph = liveGlyph,
@@ -322,6 +335,7 @@ internal fun ComposerHost(
                 onDismissWarning = viewModel::dismissWarning,
                 onDismissCommandNotice = viewModel::dismissCommandNotice,
                 onDismissIssueError = viewModel::dismissIssueError,
+                onDismissQueueError = viewModel::dismissQueueError,
                 onDismissRewriteError = viewModel::dismissRewriteError,
                 onDismissUploadError = viewModel::dismissUploadError,
                 onDismissRestore = viewModel::dismissRestore,

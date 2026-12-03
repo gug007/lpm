@@ -34,7 +34,11 @@ impl Doc {
     /// The same text as a skill of lpm's, for a file that wasn't one.
     pub(crate) fn made_by_lpm(mut self) -> Self {
         self.created_with_lpm = true;
-        if !self.extra.iter().any(|l| l.starts_with("disable-model-invocation:")) {
+        if !self
+            .extra
+            .iter()
+            .any(|l| l.starts_with("disable-model-invocation:"))
+        {
             self.extra.insert(0, MANUAL_ONLY.to_string());
         }
         self
@@ -44,13 +48,20 @@ impl Doc {
     /// description, so a skill with none falls back to its name, which
     /// `shown_description` reads back as none.
     pub(crate) fn to_skill(&self, name: &str) -> String {
-        let description = self.description.split_whitespace().collect::<Vec<_>>().join(" ");
+        let description = self
+            .description
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
         let description: String = if description.is_empty() {
             name.to_string()
         } else {
             description.chars().take(MAX_DESCRIPTION_CHARS).collect()
         };
-        let mut out = format!("---\nname: {name}\ndescription: {}\n", quote_if_needed(&description));
+        let mut out = format!(
+            "---\nname: {name}\ndescription: {}\n",
+            quote_if_needed(&description)
+        );
         for line in &self.extra {
             out.push_str(line);
             out.push('\n');
@@ -83,13 +94,20 @@ pub(crate) fn parse_doc(content: &str) -> Doc {
     let (head, body) = crate::aigen::split_frontmatter(content);
     let Some(head) = head else {
         return Doc {
-            body: content.trim_start_matches('\u{feff}').trim_matches(['\r', '\n']).trim_end().to_string(),
+            body: content
+                .trim_start_matches('\u{feff}')
+                .trim_matches(['\r', '\n'])
+                .trim_end()
+                .to_string(),
             ..Doc::default()
         };
     };
     let yaml = serde_norway::from_str::<Value>(head).ok();
     let mut doc = Doc {
-        description: yaml.as_ref().map(|v| crate::aigen::yaml_str(v, "description")).unwrap_or_default(),
+        description: yaml
+            .as_ref()
+            .map(|v| crate::aigen::yaml_str(v, "description"))
+            .unwrap_or_default(),
         body: body.trim_end().to_string(),
         extra: lines_without_owned(head),
         ..Doc::default()
@@ -126,7 +144,10 @@ fn lines_without_owned(head: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut in_owned = false;
     for line in head.lines().map(|l| l.trim_end_matches('\r')) {
-        if ["name:", "description:", "metadata:"].iter().any(|k| line.starts_with(k)) {
+        if ["name:", "description:", "metadata:"]
+            .iter()
+            .any(|k| line.starts_with(k))
+        {
             in_owned = true;
             continue;
         }

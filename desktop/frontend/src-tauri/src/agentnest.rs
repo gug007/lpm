@@ -141,7 +141,18 @@ fn process_table(fresh: bool) -> Arc<Table> {
 const MULTIPLEXER_COMMS: [&str; 5] = ["tmux", "screen", "zellij", "abduco", "dtach"];
 
 const SHELL_COMMS: [&str; 12] = [
-    "sh", "bash", "zsh", "dash", "fish", "ksh", "tcsh", "csh", "nu", "pwsh", "powershell", "cmd",
+    "sh",
+    "bash",
+    "zsh",
+    "dash",
+    "fish",
+    "ksh",
+    "tcsh",
+    "csh",
+    "nu",
+    "pwsh",
+    "powershell",
+    "cmd",
 ];
 
 fn basename(comm: &str) -> &str {
@@ -379,7 +390,11 @@ mod tests {
         let t = table(&[
             (10, 1, "-zsh"),
             (20, 10, "codex"),
-            (30, 20, "/u/.codex/packages/app-server-daemon/releases/0.160.0/bin/codex"),
+            (
+                30,
+                20,
+                "/u/.codex/packages/app-server-daemon/releases/0.160.0/bin/codex",
+            ),
         ]);
         assert!(!nested_in_table(&t, 30, 10));
     }
@@ -421,7 +436,10 @@ mod tests {
     fn an_agent_launched_by_a_pane_that_is_the_agent_is_nested() {
         let t = table(&[(10, 1, "claude"), (20, 10, "zsh"), (30, 20, "codex")]);
         assert!(nested_in_table(&t, 30, 10));
-        assert!(!nested_in_table(&t, 20, 10), "the root agent's own tool shell");
+        assert!(
+            !nested_in_table(&t, 20, 10),
+            "the root agent's own tool shell"
+        );
     }
 
     /// An editor the tab opened, Claude's background daemon, a detached run:
@@ -438,7 +456,12 @@ mod tests {
         assert!(nested_in_table(&editor, 300, 10));
         let detached = table(&[(10, 1, "-zsh"), (300, 1, "claude")]);
         assert!(nested_in_table(&detached, 300, 10));
-        let screen = table(&[(10, 1, "-zsh"), (99, 1, "SCREEN"), (20, 99, "zsh"), (30, 20, "codex")]);
+        let screen = table(&[
+            (10, 1, "-zsh"),
+            (99, 1, "SCREEN"),
+            (20, 99, "zsh"),
+            (30, 20, "codex"),
+        ]);
         assert!(!nested_in_table(&screen, 30, 10));
     }
 

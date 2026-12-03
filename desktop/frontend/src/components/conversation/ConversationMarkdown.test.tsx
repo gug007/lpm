@@ -17,9 +17,13 @@ const files = new Set<string>();
 
 const scope: ConversationScope = {
   openFile: vi.fn(),
+  openDiff: vi.fn(),
+  relative: (path) => path,
   openPath,
   isFile: async ({ raw }) => files.has(raw),
   reviewChanges: vi.fn(),
+  send: vi.fn(() => true),
+  showTerminal: vi.fn(),
   quote: vi.fn(),
   edit: vi.fn(),
   projectName: "app",

@@ -44,14 +44,24 @@ impl GitView {
         let tracked = any_in(&self.tracked);
         let ignored = places.iter().all(|p| self.ignored.contains(p));
         let kept_out = !tracked && !places.is_empty() && ignored;
-        SkillGit { tracked, kept_out, awaiting_commit: kept_out && any_in(&self.committed) }
+        SkillGit {
+            tracked,
+            kept_out,
+            awaiting_commit: kept_out && any_in(&self.committed),
+        }
     }
 }
 
 /// None outside a repo, which is also how a project without git reads.
 pub(crate) fn read_view(root: &Path, raw: &RawList) -> Option<GitView> {
-    let shared = raw.skills.iter().map(|(name, _)| format!("{SHARED_ROOT}/{name}"));
-    let claude = raw.claude.iter().map(|(name, _)| format!("{CLAUDE_ROOT}/{name}"));
+    let shared = raw
+        .skills
+        .iter()
+        .map(|(name, _)| format!("{SHARED_ROOT}/{name}"));
+    let claude = raw
+        .claude
+        .iter()
+        .map(|(name, _)| format!("{CLAUDE_ROOT}/{name}"));
     let places: Vec<String> = shared.chain(claude).collect();
     let asked: Vec<&str> = places.iter().map(String::as_str).collect();
     let ignored = crate::gitignore::ignored_in_repo(root, &asked)?;
@@ -64,13 +74,29 @@ pub(crate) fn read_view(root: &Path, raw: &RawList) -> Option<GitView> {
     let committed = if ignored.is_empty() {
         Vec::new()
     } else {
-        paths(&["ls-tree", "-r", "-z", "--name-only", "HEAD", "--", SHARED_ROOT, CLAUDE_ROOT])
+        paths(&[
+            "ls-tree",
+            "-r",
+            "-z",
+            "--name-only",
+            "HEAD",
+            "--",
+            SHARED_ROOT,
+            CLAUDE_ROOT,
+        ])
     };
-    Some(GitView { ignored, tracked, committed })
+    Some(GitView {
+        ignored,
+        tracked,
+        committed,
+    })
 }
 
 fn places(name: &str) -> [String; 2] {
-    [format!("{SHARED_ROOT}/{name}"), format!("{CLAUDE_ROOT}/{name}")]
+    [
+        format!("{SHARED_ROOT}/{name}"),
+        format!("{CLAUDE_ROOT}/{name}"),
+    ]
 }
 
 fn escaped(path: &str) -> String {
@@ -111,7 +137,9 @@ fn with_rules(text: &str, rules: &[String]) -> String {
 fn without_rules(text: &str, rules: &[String]) -> String {
     let bare = |line: &str| line.trim().trim_matches('/').to_string();
     let gone: HashSet<String> = rules.iter().map(|rule| bare(rule)).collect();
-    text.split_inclusive('\n').filter(|line| !gone.contains(&bare(line))).collect()
+    text.split_inclusive('\n')
+        .filter(|line| !gone.contains(&bare(line)))
+        .collect()
 }
 
 fn friendly(error: String) -> String {
@@ -122,7 +150,9 @@ fn friendly(error: String) -> String {
 }
 
 fn edit_exclude(fs: &dyn CommandFs, edit: impl Fn(&str, &str) -> String) -> Result<(), String> {
-    let path = fs.git(&["rev-parse", "--git-path", EXCLUDE]).map_err(friendly)?;
+    let path = fs
+        .git(&["rev-parse", "--git-path", EXCLUDE])
+        .map_err(friendly)?;
     let prefix = fs.git(&["rev-parse", "--show-prefix"]).map_err(friendly)?;
     let text = fs.read_git_file(&path)?;
     let next = edit(&text, &prefix);
@@ -158,13 +188,20 @@ fn let_in(fs: &dyn CommandFs, name: &str) -> Result<(), String> {
     let _ = fs.git(&["reset", "-q", "--", &shared, &claude]);
     let snap = current(fs)?;
     if snap.files.iter().any(|f| f.name == name && f.git.kept_out) {
-        return Err(format!("Another ignore rule still keeps /{name} out of Git."));
+        return Err(format!(
+            "Another ignore rule still keeps /{name} out of Git."
+        ));
     }
     Ok(())
 }
 
 /// Moves a saved skill to where the form asks. `want` None leaves it there.
-pub(crate) fn apply(fs: &dyn CommandFs, name: &str, is_out: bool, want: Option<bool>) -> Result<(), String> {
+pub(crate) fn apply(
+    fs: &dyn CommandFs,
+    name: &str,
+    is_out: bool,
+    want: Option<bool>,
+) -> Result<(), String> {
     match want {
         Some(true) if !is_out => keep_out(fs, name),
         Some(false) if is_out => let_in(fs, name),
@@ -174,7 +211,10 @@ pub(crate) fn apply(fs: &dyn CommandFs, name: &str, is_out: bool, want: Option<b
 
 pub(crate) fn move_rules(fs: &dyn CommandFs, from: &str, to: &str) -> Result<(), String> {
     edit_exclude(fs, |text, prefix| {
-        with_rules(&without_rules(text, &rules(prefix, from)), &rules(prefix, to))
+        with_rules(
+            &without_rules(text, &rules(prefix, from)),
+            &rules(prefix, to),
+        )
     })
 }
 
@@ -183,7 +223,15 @@ pub(crate) fn move_rules(fs: &dyn CommandFs, from: &str, to: &str) -> Result<(),
 /// keeps out a name that isn't in use, so this can fail quietly.
 pub(crate) fn forget_removed(fs: &dyn CommandFs, name: &str) {
     let [shared, claude] = places(name);
-    let left = fs.git(&["ls-files", "--others", "--ignored", "--exclude-standard", "--", &shared, &claude]);
+    let left = fs.git(&[
+        "ls-files",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "--",
+        &shared,
+        &claude,
+    ]);
     if left.is_ok_and(|files| files.is_empty()) {
         let _ = edit_exclude(fs, |text, prefix| without_rules(text, &rules(prefix, name)));
     }

@@ -2,6 +2,7 @@ import type { LineColor, SeedLine } from "./seed/types";
 
 export const RESET = "\x1b[0m";
 export const BOLD = "\x1b[1m";
+export const STRIKE = "\x1b[9m";
 export const INVERSE = "\x1b[7m";
 export const NO_INVERSE = "\x1b[27m";
 export const RED = "\x1b[31m";

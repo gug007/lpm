@@ -1,6 +1,7 @@
 import { count } from "../count";
 import { folderName } from "../path";
-import { dayOffset, startOfDay } from "../sendLater/time";
+import { dayOffset, HOUR, startOfDay } from "../sendLater/time";
+import { failures } from "./failures";
 import type { ConversationItem, NoticeItem, PromptItem, TextItem, Todo, ToolItem } from "./types";
 
 // The files a turn changed, added up from its edits.
@@ -9,12 +10,12 @@ export interface ChangedFile {
   name: string;
   added?: number;
   removed?: number;
+  /** The turn made it. */
+  created?: true;
 }
 
 // What a finished turn came to, under its last entry.
 export interface TurnEnd {
-  /** The turn's prompt. */
-  turn: string;
   /** Seconds; left out when the turn's work line says it. */
   worked?: number;
   files?: ChangedFile[];
@@ -27,7 +28,6 @@ export type StepEntry =
 
 /** A finished turn's work, between its prompt and its answer, behind one line. */
 export interface TurnWork {
-  turn: string;
   /** Seconds. */
   worked?: number;
   steps: number;
@@ -35,23 +35,33 @@ export interface TurnWork {
   edited: number;
   /** Commands run. */
   ran: number;
+  /** Calls still failed when the turn ended, shown without opening it. */
+  failed: ToolItem[];
+  /** Failed calls a later run of the same step put right. */
+  fixed: number;
   rows: ConversationRow[];
 }
 
 export type ConversationRow =
-  | { kind: "item"; id: string; item: PromptItem | TextItem | NoticeItem; reply?: true }
+  | {
+      kind: "item";
+      id: string;
+      item: PromptItem | TextItem | NoticeItem;
+      reply?: true;
+      /** A reply written in more than one piece: the pieces before `item`. */
+      lead?: TextItem[];
+    }
   | { kind: "steps"; id: string; steps: StepEntry[] }
   | { kind: "agent"; id: string; item: ToolItem }
-  | { kind: "plan"; id: string; item: ToolItem; todos: Todo[] }
+  | { kind: "plan"; id: string; todos: Todo[] }
   | { kind: "work"; id: string; work: TurnWork }
   | { kind: "day"; id: string; day: number }
   | { kind: "gap"; id: string; hours: number }
   | { kind: "turnEnd"; id: string; end: TurnEnd };
 
-// A prompt this long after what came before is a new sitting.
-const GAP_MS = 60 * 60_000;
+type PlanItem = ToolItem & { todos: Todo[] };
 
-const isPlan = (item: ConversationItem): item is ToolItem => item.kind === "tool" && item.todos !== undefined;
+const isPlan = (item: ConversationItem): item is PlanItem => item.kind === "tool" && item.todos !== undefined;
 
 // The rows for `items`, oldest first, as lpm Link draws them:
 // - neighbouring steps share one card, reads and searches among them folding
@@ -60,7 +70,8 @@ const isPlan = (item: ConversationItem): item is ToolItem => item.kind === "tool
 //   line, and the turn ends with the files it changed;
 // - to-do updates draw as the list they leave: a finished turn's last one where
 //   it happened, while the live turn's newest is pinned under the list (`livePlan`);
-// - a finished turn's last words are its reply, which keeps its actions under it;
+// - a finished turn's closing words are its reply, which stays out of the fold
+//   and keeps its actions under it, drawn as one entry when written in pieces;
 // - a day divider where the date changes, and a gap where a prompt comes over
 //   an hour after what came before.
 // The last turn counts as finished only once the agent isn't `live`. A run of
@@ -68,12 +79,11 @@ const isPlan = (item: ConversationItem): item is ToolItem => item.kind === "tool
 export function conversationRows(
   items: ConversationItem[],
   live: boolean,
-  now = Date.now(),
-  splitAt?: string,
+  { splitAt, now = Date.now() }: { splitAt?: string; now?: number } = {},
 ): ConversationRow[] {
   const rows: ConversationRow[] = [];
   const day = dayMarks(now);
-  const draw = (part: ConversationItem[], plan?: ToolItem, reply?: string) => drawn(part, day, plan, splitAt, reply);
+  const draw = (part: ConversationItem[], plan?: ToolItem, reply?: TextItem[]) => drawn(part, day, plan, splitAt, reply);
   const starts = items.flatMap((item, i) => (i === 0 || item.kind === "prompt" ? [i] : []));
   let lastAt: number | undefined;
   starts.forEach((start, n) => {
@@ -82,20 +92,20 @@ export function conversationRows(
     const prompt = turn[0].kind === "prompt" ? turn[0] : undefined;
     if (prompt?.at !== undefined && lastAt !== undefined) {
       const away = prompt.at - lastAt;
-      if (away >= GAP_MS && startOfDay(prompt.at) === startOfDay(lastAt)) {
-        rows.push({ kind: "gap", id: `gap:${prompt.id}`, hours: Math.floor(away / 3_600_000) });
+      if (away >= HOUR && startOfDay(prompt.at) === startOfDay(lastAt)) {
+        rows.push({ kind: "gap", id: `gap:${prompt.id}`, hours: Math.floor(away / HOUR) });
       }
     }
     const plan = finished ? turn.findLast(isPlan) : undefined;
-    const reply = finished ? turn.findLast((item) => item.kind === "text")?.id : undefined;
-    const fold = prompt && finished ? foldOf(turn) : undefined;
+    const reply = finished ? closingWords(turn) : undefined;
+    const fold = prompt && finished ? foldOf(turn, reply) : undefined;
     if (fold) {
       const work = turn.slice(1, fold);
-      rows.push(...draw(turn.slice(0, 1), plan));
+      rows.push(...draw(turn.slice(0, 1)));
       rows.push({
         kind: "work",
         id: `work:${turn[0].id}`,
-        work: { turn: turn[0].id, worked: workedOf(turn), ...tally(work), rows: draw(work, plan) },
+        work: { worked: workedOf(turn), ...tally(work), rows: draw(work, plan) },
       });
       rows.push(...draw(turn.slice(fold), plan, reply));
     } else {
@@ -103,7 +113,7 @@ export function conversationRows(
     }
     if (finished) {
       const end = turnEnd(turn, fold !== undefined);
-      if (end) rows.push({ kind: "turnEnd", id: `turnEnd:${end.turn}`, end });
+      if (end) rows.push({ kind: "turnEnd", id: `turnEnd:${turn[0].id}`, end });
     }
     lastAt = turn.findLast((item) => item.at !== undefined)?.at ?? lastAt;
   });
@@ -128,13 +138,15 @@ function drawn(
   dayOf: (item: ConversationItem) => number | undefined,
   plan: ToolItem | undefined,
   splitAt: string | undefined,
-  reply?: string,
+  reply?: TextItem[],
 ): ConversationRow[] {
   const rows: ConversationRow[] = [];
+  const last = reply?.at(-1);
+  const lead = reply?.slice(0, -1);
   let run: StepEntry[] = [];
   let lookups: ToolItem[] = [];
   const settle = () => {
-    if (lookups.length > 1) run.push({ kind: "lookups", id: `lookups:${lookups[0].id}`, calls: lookups });
+    if (lookups.filter(isLookup).length > 1) run.push({ kind: "lookups", id: `lookups:${lookups[0].id}`, calls: lookups });
     else for (const call of lookups) run.push({ kind: "tool", id: call.id, item: call });
     lookups = [];
   };
@@ -152,15 +164,17 @@ function drawn(
     }
     if (item.kind !== "tool") {
       flush();
-      rows.push(item.id === reply ? { kind: "item", id: item.id, item, reply: true } : { kind: "item", id: item.id, item });
+      if (item === last) rows.push({ kind: "item", id: item.id, item, reply: true, ...(lead?.length ? { lead } : {}) });
+      else if (!lead?.some((piece) => piece === item)) rows.push({ kind: "item", id: item.id, item });
     } else if (item.todos) {
       if (item !== plan || item.todos.length === 0) continue;
       flush();
-      rows.push({ kind: "plan", id: item.id, item, todos: item.todos });
+      rows.push({ kind: "plan", id: item.id, todos: item.todos });
     } else if (item.agent) {
       flush();
       rows.push({ kind: "agent", id: item.id, item });
-    } else if (item.what === "read" || item.what === "search") {
+    } else if (isLookup(item) || (item.what === "think" && lookups.length > 0)) {
+      // A thought between reads stays in their run rather than breaking it up.
       lookups.push(item);
     } else {
       settle();
@@ -171,24 +185,44 @@ function drawn(
   return rows;
 }
 
+const isLookup = (item: ToolItem) => item.what === "read" || item.what === "search";
+
 const firstCall = (entry: StepEntry) => (entry.kind === "tool" ? entry.item : entry.calls[0]);
 
+// A turn's closing words: the run of text that ends with its last. The agent
+// often writes them in more than one piece once its steps are done, and the
+// summary is usually the first.
+function closingWords(turn: ConversationItem[]): TextItem[] | undefined {
+  const last = turn.findLastIndex((item) => item.kind === "text");
+  if (last === -1) return undefined;
+  let first = last;
+  while (first > 0 && turn[first - 1].kind === "text") first--;
+  return turn.slice(first, last + 1) as TextItem[];
+}
+
 // Where a finished turn's answer starts: its work runs from the prompt to its
-// last words, or to its last step when it ended without any. Only work with a
-// step in it, and more than one entry, folds.
-function foldOf(turn: ConversationItem[]): number | undefined {
-  const answer = turn.findLastIndex((item, i) => i > 0 && item.kind === "text");
+// closing words, or to its last step when it ended without any. Only work with
+// a step in it, and more than one entry, folds.
+function foldOf(turn: ConversationItem[], words: TextItem[] | undefined): number | undefined {
+  const answer = words ? turn.indexOf(words[0]) : -1;
   const end = answer > 0 ? answer : turn.findLastIndex((item) => item.kind === "tool") + 1;
   const work = turn.slice(1, end);
-  return work.length > 1 && work.some((item) => item.kind === "tool") ? end : undefined;
+  return work.length > 1 && work.some((item) => item.kind === "tool" && item.what !== "think") ? end : undefined;
 }
 
 function tally(work: ConversationItem[]) {
-  const calls = work.filter((item): item is ToolItem => item.kind === "tool" && !item.todos);
+  const calls = work.filter(
+    (item): item is ToolItem => item.kind === "tool" && !item.todos && item.what !== "think",
+  );
   const edited = new Set(
     calls.filter((call) => call.what === "edit" && call.state === "done" && call.path).map((call) => call.path),
   );
-  return { steps: calls.length, edited: edited.size, ran: calls.filter((call) => call.what === "run").length };
+  return {
+    steps: calls.length,
+    edited: edited.size,
+    ran: calls.filter((call) => call.what === "run").length,
+    ...failures(calls),
+  };
 }
 
 // "14 steps, edited 3 files, ran 4 commands".
@@ -210,7 +244,7 @@ export function livePlan(items: ConversationItem[]): Todo[] | null {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
     if (item.kind === "prompt") return null;
-    if (isPlan(item)) return item.todos?.length ? item.todos : null;
+    if (isPlan(item)) return item.todos.length ? item.todos : null;
   }
   return null;
 }
@@ -221,19 +255,20 @@ export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
   if (a.kind !== b.kind || a.id !== b.id) return false;
   switch (a.kind) {
     case "item":
-      return a.item === (b as typeof a).item && a.reply === (b as typeof a).reply;
+      return (
+        a.item === (b as typeof a).item && a.reply === (b as typeof a).reply && sameItems(a.lead, (b as typeof a).lead)
+      );
     case "agent":
-    case "plan":
       return a.item === (b as typeof a).item;
+    case "plan":
+      return a.todos === (b as typeof a).todos;
     case "steps":
       return sameSteps(a.steps, (b as typeof a).steps);
     case "work": {
+      // Its totals all come from the calls its rows hold.
       const other = (b as typeof a).work;
       return (
         a.work.worked === other.worked &&
-        a.work.steps === other.steps &&
-        a.work.edited === other.edited &&
-        a.work.ran === other.ran &&
         a.work.rows.length === other.rows.length &&
         a.work.rows.every((row, i) => sameRow(row, other.rows[i]))
       );
@@ -246,6 +281,9 @@ export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
       return JSON.stringify(a.end) === JSON.stringify((b as typeof a).end);
   }
 }
+
+const sameItems = (a: TextItem[] = [], b: TextItem[] = []) =>
+  a.length === b.length && a.every((item, i) => item === b[i]);
 
 function sameSteps(a: StepEntry[], b: StepEntry[]): boolean {
   return (
@@ -266,9 +304,11 @@ function sameSteps(a: StepEntry[], b: StepEntry[]): boolean {
 export function rowHolds(row: ConversationRow, id: string): boolean {
   switch (row.kind) {
     case "item":
+      return row.item.id === id || !!row.lead?.some((piece) => piece.id === id);
     case "agent":
-    case "plan":
       return row.item.id === id;
+    case "plan":
+      return row.id === id;
     case "steps":
       return row.steps.some((entry) =>
         entry.kind === "tool" ? entry.item.id === id : entry.calls.some((call) => call.id === id),
@@ -293,7 +333,7 @@ function turnEnd(turn: ConversationItem[], folded: boolean): TurnEnd | null {
   const worked = folded ? undefined : workedOf(turn);
   const files = changedFiles(turn);
   if (worked === undefined && !files) return null;
-  return { turn: prompt.id, worked, files };
+  return { worked, files };
 }
 
 const sum = (a?: number, b?: number) => (a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0));
@@ -312,7 +352,13 @@ export function changedFiles(items: ConversationItem[]): ChangedFile[] | undefin
       known.added = sum(known.added, edit.added);
       known.removed = sum(known.removed, edit.removed);
     } else {
-      files.push({ path, name: edit.subject || folderName(path) || path, added: edit.added, removed: edit.removed });
+      files.push({
+        path,
+        name: edit.subject || folderName(path) || path,
+        added: edit.added,
+        removed: edit.removed,
+        ...(edit.verb === "Created" ? { created: true as const } : {}),
+      });
     }
   }
   return files;
@@ -323,7 +369,8 @@ export const filesTotal = (files: ChangedFile[], side: "added" | "removed") =>
 
 // "Read 3 files", "Searched twice", "Read 2 files, searched once", or what the
 // last call is at while the agent is still going.
-export function lookupsLabel(calls: ToolItem[], live: boolean): string {
+export function lookupsLabel(run: ToolItem[], live: boolean): string {
+  const calls = run.filter(isLookup);
   const last = calls[calls.length - 1];
   if (live && last?.state === "running") return last.what === "read" ? "Reading…" : "Searching…";
   const reads = calls.filter((call) => call.what === "read").length;

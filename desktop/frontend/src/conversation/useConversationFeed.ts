@@ -13,6 +13,12 @@ const RETRY_MS = 2000;
 
 export interface ConversationFeed {
   list: ConversationList;
+  /**
+   * Whether the agent was live when `list` was read. The status changes a
+   * moment before what the agent wrote is read: a turn drawn as over or going
+   * on by this changes with what it holds, in one frame.
+   */
+  live: boolean;
   loadingEarlier: boolean;
   loadEarlier: () => void;
 }
@@ -27,11 +33,12 @@ interface FeedPace {
 // One tab's conversation, read while the view shows it.
 export function useConversationFeed(projectName: string, session: AgentSessionRef, pace: FeedPace): ConversationFeed {
   const [list, setList] = useState<ConversationList>(EMPTY_LIST);
+  const [readLive, setReadLive] = useState(pace.live);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const paceRef = useRef(pace);
   paceRef.current = pace;
   const wake = useRef(() => {});
-  const { provider, sessionId } = session;
+  const { provider, sessionId, forkedFrom } = session;
 
   useEffect(() => {
     const watch = crypto.randomUUID();
@@ -43,17 +50,21 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       if (stopped || asking) return;
       clearTimeout(timer);
       asking = true;
-      let wait = paceRef.current.live ? POLL_MS : IDLE_MS;
+      const live = paceRef.current.live;
+      let wait = live ? POLL_MS : IDLE_MS;
       if (paceRef.current.active && document.visibilityState === "visible") {
         try {
-          const frame = await AgentConversationPoll(watch, projectName, provider, sessionId);
+          const frame = await AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom);
           if (frame && !stopped) setList((current) => applyFrame(current, frame));
         } catch (err) {
           if (!stopped) setList((current) => applyFrame(current, { ok: false, error: String(err) }));
           wait = RETRY_MS;
         }
+        if (!stopped) setReadLive(live);
       }
       asking = false;
+      // It changed while this read was out: read again now, not at the next tick.
+      if (paceRef.current.live !== live) wait = 0;
       if (!stopped) timer = setTimeout(tick, wait);
     };
     wake.current = () => void tick();
@@ -63,7 +74,7 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       clearTimeout(timer);
       AgentConversationClose(watch, projectName).catch(() => {});
     };
-  }, [projectName, provider, sessionId]);
+  }, [projectName, provider, sessionId, forkedFrom]);
 
   // Shown again, or the agent just took a prompt: ask now, not at the next tick.
   useEffect(() => {
@@ -80,5 +91,5 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       .finally(() => setLoadingEarlier(false));
   };
 
-  return { list, loadingEarlier, loadEarlier };
+  return { list, live: readLive, loadingEarlier, loadEarlier };
 }

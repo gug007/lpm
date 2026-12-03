@@ -170,6 +170,18 @@ class WireTerminalsTest {
     }
 
     @Test
+    fun newTerminalWithACommandTyped() {
+        assertFrame(
+            """{ "t": "newTerminal", "project": "api", "typed": "npm test" }""",
+            Wire.newTerminal("api", typed = "npm test")
+        )
+        assertFrame(
+            """{ "t": "newTerminal", "project": "api", "agent": "claude" }""",
+            Wire.newTerminal("api", AgentLaunch(agent = "claude"), typed = "npm test")
+        )
+    }
+
+    @Test
     fun agentSessionsAndFiles() {
         assertFrame("""{ "t": "agentOptions" }""", Wire.agentOptions())
         assertFrame(

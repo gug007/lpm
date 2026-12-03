@@ -57,6 +57,20 @@ export function forkedSessionOf(cmd: string | undefined): string | null {
   return claudeSessionIdOf(cmd);
 }
 
+// The session a Claude fork tab branched from, while `sessionId` is still the
+// fork its `startCmd` launched. Claude saves a fork only once it's sent a
+// prompt; until then its conversation is the one it branched from.
+export function forkedFromOf(
+  startCmd: string | undefined,
+  sessionId: string | undefined,
+): string | undefined {
+  const from = forkedSessionOf(startCmd);
+  if (!from || !sessionId || from === sessionId) return undefined;
+  const tokens = parse(startCmd)!.tokens;
+  const at = tokens.indexOf("--session-id");
+  return at !== -1 && tokens[at + 1] === sessionId ? from : undefined;
+}
+
 export function buildForkLaunch(resumeCmd: string): ForkLaunch | null {
   if (!canForkSession(resumeCmd)) return null;
   const { tokens, progIdx, prog } = parse(resumeCmd)!;

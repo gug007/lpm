@@ -23,13 +23,15 @@ interface ViewInputs {
   deleted: boolean;
   // The file has loaded; the view it opened on is kept from then on.
   ready: boolean;
+  // Asked to open on what changed.
+  diff?: boolean;
 }
 
 // A rendered file opens rendered and a changed file on its diff, unless the
-// link names a line: then the file itself opens there, since a diff hides the
+// opener asks for the diff, or the link names a line: then the file itself opens there, since a diff hides the
 // lines around its changes. A deleted file has only its diff. Once shown, the
 // view holds while the file changes underneath it.
-export function useFileViewerView({ line, renders, hasText, hasDiff, deleted, ready }: ViewInputs) {
+export function useFileViewerView({ line, renders, hasText, hasDiff, deleted, ready, diff }: ViewInputs) {
   const [picked, setPicked] = useState<FileViewerView | null>(null);
   const [opened, setOpened] = useState<FileViewerView | null>(null);
 
@@ -41,7 +43,7 @@ export function useFileViewerView({ line, renders, hasText, hasDiff, deleted, re
   }, [hasText, hasDiff, renders]);
 
   const fallback: FileViewerView =
-    hasDiff && (deleted || !hasText)
+    hasDiff && (deleted || !hasText || diff)
       ? "diff"
       : line > 0
         ? "source"

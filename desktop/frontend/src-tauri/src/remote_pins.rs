@@ -48,9 +48,7 @@ pub fn set_pinned(name: &str, pinned: bool) -> Result<(), String> {
     }
     let mut settings = config::load_settings();
     let next = with_pin(&pins_in(&settings), name, pinned);
-    let obj = settings
-        .as_object_mut()
-        .ok_or("settings.json malformed")?;
+    let obj = settings.as_object_mut().ok_or("settings.json malformed")?;
     if next.is_empty() {
         obj.remove(KEY);
     } else {
@@ -70,7 +68,10 @@ mod tests {
     #[test]
     fn pins_at_the_end_and_unpins_in_place() {
         let pins = names(&["api", "web"]);
-        assert_eq!(with_pin(&pins, "docs", true), names(&["api", "web", "docs"]));
+        assert_eq!(
+            with_pin(&pins, "docs", true),
+            names(&["api", "web", "docs"])
+        );
         assert_eq!(with_pin(&pins, "api", true), names(&["web", "api"]));
         assert_eq!(with_pin(&pins, "api", false), names(&["web"]));
         assert!(with_pin(&names(&["api"]), "api", false).is_empty());

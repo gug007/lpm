@@ -31,11 +31,8 @@ sealed interface ConversationRow {
         override val id: String get() = item.id
     }
 
-    /** The to-do list an update left. */
-    data class Plan(val item: ConversationItem, val todos: List<ConversationTodo>) :
-        ConversationRow {
-        override val id: String get() = item.id
-    }
+    /** The to-do list an update left; [id] the update's. */
+    data class Plan(override val id: String, val todos: List<ConversationTodo>) : ConversationRow
 
     /** A finished turn's work, behind one line. */
     data class Work(val work: ConversationTurnWork) : ConversationRow {
@@ -63,7 +60,7 @@ sealed interface ConversationRow {
     fun holds(entry: String): Boolean = when (this) {
         is Entry -> item.id == entry
         is Agent -> item.id == entry
-        is Plan -> item.id == entry
+        is Plan -> id == entry
         is Steps -> steps.any { step -> step.items.any { it.id == entry } }
         is Work -> work.rows.any { it.holds(entry) }
         is Day, is Gap, is TurnEnd -> false
@@ -87,7 +84,9 @@ sealed interface ConversationStep {
     data class Lookups(override val items: List<ConversationItem>) : ConversationStep {
         override val id: String get() = "lookups:" + items.first().id
 
-        private val calls: List<ConversationTool> get() = items.mapNotNull { it.tool }
+        private val calls: List<ConversationTool> get() = items.mapNotNull {
+            it.tool
+        }.filter { it.isLookup }
         val reads: Int get() = calls.count { it.isRead }
         val searches: Int get() = calls.count { !it.isRead }
         val failed: Boolean get() = calls.any { it.state == ConversationTool.State.Failed }
@@ -109,8 +108,18 @@ data class ConversationTurnWork(
     val edited: Int,
     /** Commands run. */
     val ran: Int,
-    val rows: List<ConversationRow>
+    val rows: List<ConversationRow>,
+    /** Calls still failed when the turn ended, shown without opening it. */
+    val failed: List<ConversationStep.Call> = emptyList(),
+    /** Failed calls a later run of the same step put right. */
+    val fixed: Int = 0
 ) {
+    /** "1 failed", while a call is. */
+    val failedLabel: String? get() = if (failed.isEmpty()) null else "${count(failed.size)} failed"
+
+    /** "1 failed, then passed": failures a later run of the same step put right. */
+    val fixedLabel: String? get() = if (fixed == 0) null else "${count(fixed)} failed, then passed"
+
     /** "14 steps, edited 3 files, ran 4 commands". */
     val label: String
         get() = listOfNotNull(
@@ -120,5 +129,7 @@ data class ConversationTurnWork(
         ).joinToString(", ")
 
     private fun count(n: Int, one: String, many: String) =
-        NumberFormat.getIntegerInstance().format(n) + " " + if (n == 1) one else many
+        count(n) + " " + if (n == 1) one else many
+
+    private fun count(n: Int) = NumberFormat.getIntegerInstance().format(n)
 }

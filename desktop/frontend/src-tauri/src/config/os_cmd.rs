@@ -76,7 +76,8 @@ mod tests {
 
     #[test]
     fn reads_each_system_and_its_snake_case_spelling() {
-        let e = entry("cmd: pnpm dev\ncmdLinux: pnpm dev --host 0.0.0.0\ncmd_windows: pnpm dev:win\n");
+        let e =
+            entry("cmd: pnpm dev\ncmdLinux: pnpm dev --host 0.0.0.0\ncmd_windows: pnpm dev:win\n");
         assert_eq!(e.os.linux, "pnpm dev --host 0.0.0.0");
         assert_eq!(e.os.windows, "pnpm dev:win");
         assert_eq!(e.os.macos, "");
@@ -84,7 +85,8 @@ mod tests {
 
     #[test]
     fn this_computer_runs_its_own_command_and_keeps_the_written_one() {
-        let e = entry("cmd: make\ncmdMacos: make mac\ncmdLinux: make linux\ncmdWindows: make win\n");
+        let e =
+            entry("cmd: make\ncmdMacos: make mac\ncmdLinux: make linux\ncmdWindows: make win\n");
         let mut cmd = e.cmd.clone();
         let mut written = String::new();
         e.os.pick(&mut cmd, &mut written);

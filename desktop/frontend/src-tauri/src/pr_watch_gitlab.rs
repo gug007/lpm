@@ -58,7 +58,8 @@ struct Position {
 
 pub(crate) fn open(cwd: &str, repo: &GitLabRepo) -> Result<Listing, String> {
     let me = signed_in_as(cwd, repo)?;
-    let path = format!("merge_requests?state=opened&order_by=updated_at&sort=desc&per_page={LISTED}");
+    let path =
+        format!("merge_requests?state=opened&order_by=updated_at&sort=desc&per_page={LISTED}");
     parse_open(&glab_api(cwd, repo, &path, &[])?, me)
 }
 
@@ -126,7 +127,11 @@ fn parse_open(json: &str, me: String) -> Result<Listing, String> {
             updated: mr.updated_at,
         })
         .collect();
-    Ok(Listing { me, can_push: true, pulls })
+    Ok(Listing {
+        me,
+        can_push: true,
+        pulls,
+    })
 }
 
 fn parse_notes(json: &str, can_write: impl Fn(u64) -> bool) -> Result<Vec<Review>, String> {

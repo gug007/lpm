@@ -18,7 +18,14 @@ mod tests {
 
     fn git(dir: &std::path::Path, args: &[&str]) {
         let ok = Command::new("git")
-            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
             .args(args)
             .current_dir(dir)
             .output()
@@ -37,17 +44,37 @@ mod tests {
         std::fs::write(root.join("old.ts"), format!("const old = \"{key}\";\n")).unwrap();
         git(root, &["add", "."]);
         git(root, &["commit", "-q", "-m", "init"]);
-        std::fs::write(root.join("old.ts"), format!("const old = \"{key}\";\nconst x = 1;\n")).unwrap();
-        std::fs::write(root.join("new.ts"), format!("\nexport const k = \"{key}\";\n")).unwrap();
+        std::fs::write(
+            root.join("old.ts"),
+            format!("const old = \"{key}\";\nconst x = 1;\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("new.ts"),
+            format!("\nexport const k = \"{key}\";\n"),
+        )
+        .unwrap();
         std::fs::write(root.join(".env"), "A=1\n").unwrap();
 
         let cwd = root.to_string_lossy().to_string();
-        let files = vec!["old.ts".to_string(), "new.ts".to_string(), ".env".to_string()];
+        let files = vec![
+            "old.ts".to_string(),
+            "new.ts".to_string(),
+            ".env".to_string(),
+        ];
         let mut found = git_scan_secrets(cwd, files).unwrap();
         found.sort_by(|a, b| a.path.cmp(&b.path));
-        let summary: Vec<(&str, u32, &str)> =
-            found.iter().map(|f| (f.path.as_str(), f.line, f.rule.as_str())).collect();
-        assert_eq!(summary, vec![(".env", 0, "Environment file"), ("new.ts", 2, "GitHub token")]);
+        let summary: Vec<(&str, u32, &str)> = found
+            .iter()
+            .map(|f| (f.path.as_str(), f.line, f.rule.as_str()))
+            .collect();
+        assert_eq!(
+            summary,
+            vec![
+                (".env", 0, "Environment file"),
+                ("new.ts", 2, "GitHub token")
+            ]
+        );
         assert!(found.iter().all(|f| !f.masked.contains(&key[4..30])));
     }
 }

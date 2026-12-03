@@ -86,7 +86,11 @@ fn job_prefix(id: &str) -> String {
 }
 
 fn repo_commands(root: &str) -> Arc<BTreeSet<String>> {
-    parsed(&REPO_COMMANDS, Path::new(root).join(".lpm.yml"), commands_of)
+    parsed(
+        &REPO_COMMANDS,
+        Path::new(root).join(".lpm.yml"),
+        commands_of,
+    )
 }
 
 fn commands_of(bytes: &[u8]) -> BTreeSet<String> {
@@ -154,8 +158,12 @@ fn load(dir: &Path) -> Arc<Allowed> {
 
 fn save(dir: &Path, all: &Allowed) -> Result<(), String> {
     let text = serde_json::to_vec_pretty(all).map_err(|e| e.to_string())?;
-    crate::fsatomic::write(&dir.join(FILE), &text, crate::fsatomic::Mode::Preserve(0o644))
-        .map_err(|e| e.to_string())
+    crate::fsatomic::write(
+        &dir.join(FILE),
+        &text,
+        crate::fsatomic::Mode::Preserve(0o644),
+    )
+    .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

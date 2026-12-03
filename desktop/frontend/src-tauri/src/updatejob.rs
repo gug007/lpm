@@ -224,6 +224,9 @@ mod tests {
         let job = UpdateJob::default();
         let guard = job.begin().unwrap();
         assert_eq!(guard.run(|| Ok(7)), Ok(7));
-        assert_eq!(guard.run(|| Err::<(), _>("boom".to_string())), Err("boom".into()));
+        assert_eq!(
+            guard.run(|| Err::<(), _>("boom".to_string())),
+            Err("boom".into())
+        );
     }
 }

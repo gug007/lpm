@@ -43,14 +43,19 @@ fn feed_for(watch: &str, project: &str) -> Arc<Mutex<Feed>> {
 }
 
 /// What changed in the conversation since this watch last asked: the newest
-/// entries the first time, `null` while nothing did.
+/// entries the first time, `null` while nothing did. `forked_from` is the
+/// session a Claude fork tab branched from.
 #[tauri::command(async)]
 pub fn agent_conversation_poll(
     watch: String,
     project_name: String,
     provider: String,
     session_id: String,
+    forked_from: Option<String>,
 ) -> Option<Value> {
+    if let Some(from) = forked_from.filter(|_| provider == "claude") {
+        crate::agent_conversation_fork::forked(&session_id, &from);
+    }
     let feed = feed_for(&watch, &project_name);
     let mut feed = feed.lock().unwrap();
     feed.read(session(provider, session_id));
@@ -66,6 +71,23 @@ pub fn agent_conversation_close(watch: String, project_name: String) {
     WATCHES.lock().unwrap().remove(&watch);
 }
 
+/// The tab's Claude Code went back to before its prompt `item`: the conversation
+/// stops short of it until the agent's transcript does.
+#[tauri::command]
+pub fn agent_conversation_rewound(
+    project_name: String,
+    provider: String,
+    session_id: String,
+    item: String,
+) {
+    let _ = project_name;
+    let session = AgentSession {
+        provider,
+        session_id,
+    };
+    crate::agent_conversation_rewound::rewound(&session, &item);
+}
+
 #[tauri::command(async)]
 pub fn agent_conversation_page(
     project_name: String,
@@ -73,7 +95,12 @@ pub fn agent_conversation_page(
     session_id: String,
     before: String,
 ) -> Result<Value, String> {
-    page(&project_name, session(provider, session_id), &before, DEFAULT_LIMIT)
+    page(
+        &project_name,
+        session(provider, session_id),
+        &before,
+        DEFAULT_LIMIT,
+    )
 }
 
 #[tauri::command(async)]

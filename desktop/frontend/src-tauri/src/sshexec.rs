@@ -183,25 +183,38 @@ mod tests {
     #[test]
     fn a_login_script_answers_on_stdout_with_the_profile_on_stderr() {
         let home = tempfile::tempdir().unwrap();
-        std::fs::write(home.path().join(".profile"), "echo 'Welcome to the build VM'\n").unwrap();
+        std::fs::write(
+            home.path().join(".profile"),
+            "echo 'Welcome to the build VM'\n",
+        )
+        .unwrap();
         let out = std::process::Command::new("sh")
             .args(["-c", &login_script("printf '%s' \"$HOME\"")])
             .env("HOME", home.path())
             .env_remove("BASH_ENV")
             .output()
             .unwrap();
-        assert_eq!(String::from_utf8_lossy(&out.stdout), home.path().to_string_lossy());
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            home.path().to_string_lossy()
+        );
         assert!(String::from_utf8_lossy(&out.stderr).contains("Welcome"));
     }
 
     #[test]
     fn a_login_banner_is_not_the_answer() {
-        assert_eq!(last_path_line("/usr/bin/bash\n").as_deref(), Some("/usr/bin/bash"));
+        assert_eq!(
+            last_path_line("/usr/bin/bash\n").as_deref(),
+            Some("/usr/bin/bash")
+        );
         assert_eq!(
             last_path_line("Welcome to the build VM\n/usr/bin/bash\n").as_deref(),
             Some("/usr/bin/bash")
         );
-        assert_eq!(last_path_line("Welcome\n/home/u").as_deref(), Some("/home/u"));
+        assert_eq!(
+            last_path_line("Welcome\n/home/u").as_deref(),
+            Some("/home/u")
+        );
         assert_eq!(last_path_line("not found\n"), None);
     }
 

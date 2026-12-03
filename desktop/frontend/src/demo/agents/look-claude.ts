@@ -1,4 +1,4 @@
-import { BOLD, RESET, band, duration, fg, hang, inline, truncate, type Span } from "../ansi";
+import { BOLD, RESET, STRIKE, band, duration, fg, hang, inline, truncate, type Span } from "../ansi";
 import type { Todo } from "../../conversation/types";
 import { BRAND, CLAUDE_STARS, settledVerb, workingVerb } from "./brand";
 import { dot, promptRows, type Composer, type Look, type LookContext } from "./look";
@@ -13,7 +13,6 @@ const code = (p: Palette) => fg(p.pick("#b1b9f9", "#5769f7"));
 // Claude Code's to-do list after an update: done ones struck through, the one
 // it's on in bold.
 function todoLines(todos: Todo[], p: Palette, cols: number): string[] {
-  const STRIKE = "\x1b[9m";
   return todos.flatMap((todo, i) => {
     const style = todo.state === "done" ? `${fg(p.muted)}${STRIKE}` : todo.state === "active" ? BOLD : "";
     const box = todo.state === "done" ? "☒" : "☐";

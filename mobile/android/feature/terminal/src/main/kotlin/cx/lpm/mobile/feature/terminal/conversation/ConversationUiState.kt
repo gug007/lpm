@@ -25,6 +25,8 @@ data class ConversationUiState(
     val sending: List<PendingPrompt> = emptyList(),
     /** Opened tool calls, by the store's key for them. */
     val details: Map<String, ConversationDetail> = emptyMap(),
+    /** What each call last showed, while what it has now is read. */
+    val held: Map<String, ConversationDetail.Parts> = emptyMap(),
     /** Prompts' attached images, by the store's key for them. */
     val images: Map<String, ConversationImage> = emptyMap(),
     /** The Mac sends prompts' images, so they show rather than a count. */
@@ -38,15 +40,24 @@ data class ConversationUiState(
     val newRow: String? = null,
     /** The to-do list the turn going on last left, pinned under the list. */
     val plan: List<ConversationTodo>? = null,
+    /** How long each stopped turn ran, in seconds, by its notice. */
+    val stopped: Map<String, Int> = emptyMap(),
+    /** The edit whose diff shows under its line: the newest in the turn the agent is on. */
+    val preview: String? = null,
     /** The tab's agent, when it's up to something. */
     val agent: ProjectAgentRow? = null,
+    /**
+     * The agent's status as of the entries (`ConversationPace`), for the rows: a call
+     * without its result is going on now.
+     */
+    val paced: Boolean = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou,
     /** The question a waiting agent asks, once the Mac has read one. */
     val ask: AgentAsk? = null,
     val connected: Boolean = true
 ) {
     val working: Boolean get() = agent?.state == AgentState.Working
 
-    /** The agent is still at it, so a call without its result is one going on now. */
+    /** The agent is still at it, by its status now; the rows go by [paced]. */
     val live: Boolean get() = working || agent?.state == AgentState.NeedsYou
 
     /**

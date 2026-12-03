@@ -7,9 +7,18 @@ fn hooks_switched_off_by_claudes_own_settings_are_reported() {
     let plain = json!({});
     assert!(claude_hooks_disabled(&user_off, None));
     assert!(!claude_hooks_disabled(&plain, None));
-    assert!(claude_hooks_disabled(&plain, Some(&json!({ "allowManagedHooksOnly": true }))));
-    assert!(claude_hooks_disabled(&plain, Some(&json!({ "disableAllHooks": true }))));
-    assert!(!claude_hooks_disabled(&plain, Some(&json!({ "disableAllHooks": false }))));
+    assert!(claude_hooks_disabled(
+        &plain,
+        Some(&json!({ "allowManagedHooksOnly": true }))
+    ));
+    assert!(claude_hooks_disabled(
+        &plain,
+        Some(&json!({ "disableAllHooks": true }))
+    ));
+    assert!(!claude_hooks_disabled(
+        &plain,
+        Some(&json!({ "disableAllHooks": false }))
+    ));
 }
 
 #[test]
@@ -79,7 +88,11 @@ fn session_start(model: &str) -> String {
 #[test]
 fn session_start_reports_the_model_the_session_runs() {
     let cmd = claude_installed("SessionStart");
-    for model in ["claude-fable-5-2", "claude-opus-5[1m]", "us.anthropic.claude-opus-4-1-20250805-v1:0"] {
+    for model in [
+        "claude-fable-5-2",
+        "claude-opus-5[1m]",
+        "us.anthropic.claude-opus-4-1-20250805-v1:0",
+    ] {
         let msg = run_hook_in_project(&cmd, &session_start(model), "proj").expect("delivered");
         assert!(
             msg.starts_with(&format!(
@@ -324,15 +337,34 @@ fn claude_sub_agents_ask_but_never_speak_for_the_session() {
             r#"{{"session_id":"s1","transcript_path":"/t","cwd":"/c","agent_id":"a7","agent_type":"general-purpose","hook_event_name":"{event}","tool_name":"Read","tool_input":{{}}}}"#
         )
     };
-    for event in ["PreToolUse", "UserPromptSubmit", "StopFailure", "PreCompact"] {
-        assert_eq!(run_codex_hook(&claude_installed(event), &sub(event)), None, "{event}");
+    for event in [
+        "PreToolUse",
+        "UserPromptSubmit",
+        "StopFailure",
+        "PreCompact",
+    ] {
+        assert_eq!(
+            run_codex_hook(&claude_installed(event), &sub(event)),
+            None,
+            "{event}"
+        );
     }
-    let asked = run_codex_hook(&claude_installed("PermissionRequest"), &sub("PermissionRequest")).unwrap();
-    assert!(asked.contains(" claude_code_s1 Waiting ") && asked.contains(" --asker=a7"), "{asked}");
+    let asked = run_codex_hook(
+        &claude_installed("PermissionRequest"),
+        &sub("PermissionRequest"),
+    )
+    .unwrap();
+    assert!(
+        asked.contains(" claude_code_s1 Waiting ") && asked.contains(" --asker=a7"),
+        "{asked}"
+    );
     // Carrying on speaks only to a question of its own (statusask.rs).
     for event in ["PostToolUse", "PostToolUseFailure", "ElicitationResult"] {
         let msg = run_codex_hook(&claude_installed(event), &sub(event)).unwrap();
-        assert!(msg.contains(" claude_code_s1 Running ") && msg.contains(" --answered=a7"), "{event}: {msg}");
+        assert!(
+            msg.contains(" claude_code_s1 Running ") && msg.contains(" --answered=a7"),
+            "{event}: {msg}"
+        );
     }
 }
 
@@ -344,13 +376,34 @@ fn the_main_thread_asks_and_works_as_itself() {
             r#"{{"session_id":"s1","transcript_path":"/t","cwd":"/c","hook_event_name":"{event}","tool_name":"{tool}","tool_input":{{"command":"echo \"tool_name\":\"AskUserQuestion\" --answered=x"}}}}"#
         )
     };
-    let asked = run_codex_hook(&claude_installed("PermissionRequest"), &main("PermissionRequest", "Bash")).unwrap();
-    assert!(asked.contains(" Waiting ") && asked.contains(" --asker=main"), "{asked}");
-    assert!(!asked.contains("--form"), "tool input can't make a form: {asked}");
-    let worked = run_codex_hook(&claude_installed("PostToolUse"), &main("PostToolUse", "Bash")).unwrap();
-    assert!(worked.contains(" Running ") && !worked.contains("--answered"), "{worked}");
-    let started = run_codex_hook(&claude_installed("PreToolUse"), &main("PreToolUse", "Bash")).unwrap();
-    assert!(started.contains(" Running ") && started.contains(" --tool"), "{started}");
+    let asked = run_codex_hook(
+        &claude_installed("PermissionRequest"),
+        &main("PermissionRequest", "Bash"),
+    )
+    .unwrap();
+    assert!(
+        asked.contains(" Waiting ") && asked.contains(" --asker=main"),
+        "{asked}"
+    );
+    assert!(
+        !asked.contains("--form"),
+        "tool input can't make a form: {asked}"
+    );
+    let worked = run_codex_hook(
+        &claude_installed("PostToolUse"),
+        &main("PostToolUse", "Bash"),
+    )
+    .unwrap();
+    assert!(
+        worked.contains(" Running ") && !worked.contains("--answered"),
+        "{worked}"
+    );
+    let started =
+        run_codex_hook(&claude_installed("PreToolUse"), &main("PreToolUse", "Bash")).unwrap();
+    assert!(
+        started.contains(" Running ") && started.contains(" --tool"),
+        "{started}"
+    );
 }
 
 // wl-w4d: Enter on the first of two questions read as the answer, and the
@@ -363,7 +416,10 @@ fn a_question_form_is_marked_as_one() {
             r#"{{"session_id":"s1","transcript_path":"/t","cwd":"/c","permission_mode":"default","hook_event_name":"PermissionRequest","tool_name":"{tool}","tool_input":{{"questions":[]}}}}"#
         );
         let msg = run_codex_hook(&claude_installed("PermissionRequest"), &payload).unwrap();
-        assert!(msg.contains(" Waiting ") && msg.contains(" --form"), "{tool}: {msg}");
+        assert!(
+            msg.contains(" Waiting ") && msg.contains(" --form"),
+            "{tool}: {msg}"
+        );
     }
 }
 
@@ -372,7 +428,10 @@ fn a_question_form_is_marked_as_one() {
 fn an_mcp_dialog_is_held_and_says_who_asked() {
     let payload = r#"{"session_id":"s1","transcript_path":"/t","cwd":"/c","hook_event_name":"Elicitation","mcp_server_name":"notes"}"#;
     let msg = run_codex_hook(&claude_installed("Elicitation"), payload).unwrap();
-    assert!(msg.contains(" Waiting ") && msg.contains(" --hold") && msg.contains(" --asker=main"), "{msg}");
+    assert!(
+        msg.contains(" Waiting ") && msg.contains(" --hold") && msg.contains(" --asker=main"),
+        "{msg}"
+    );
 }
 
 // multi-t1: teammates and background sub-agents report each stint of work, so
@@ -385,14 +444,38 @@ fn sub_agents_report_their_stints_of_work() {
             r#"{{"session_id":"s1","transcript_path":"/t","cwd":"/c","prompt_id":"p","agent_id":"agamma-6f5b","agent_type":"{kind}","hook_event_name":"{event}","background_tasks":[{{"id":"a1","type":"agent","agent_type":"other"}}]}}"#
         )
     };
-    let start = run_codex_hook(&claude_installed("SubagentStart"), &child("SubagentStart", "gamma")).unwrap();
-    assert!(start.starts_with("agent_child 'proj' claude_code_s1 agamma-6f5b start --pane=pane-1"), "{start}");
-    let stop = run_codex_hook(&claude_installed("SubagentStop"), &child("SubagentStop", "gamma")).unwrap();
-    assert!(stop.starts_with("agent_child 'proj' claude_code_s1 agamma-6f5b stop "), "{stop}");
+    let start = run_codex_hook(
+        &claude_installed("SubagentStart"),
+        &child("SubagentStart", "gamma"),
+    )
+    .unwrap();
+    assert!(
+        start.starts_with("agent_child 'proj' claude_code_s1 agamma-6f5b start --pane=pane-1"),
+        "{start}"
+    );
+    let stop = run_codex_hook(
+        &claude_installed("SubagentStop"),
+        &child("SubagentStop", "gamma"),
+    )
+    .unwrap();
+    assert!(
+        stop.starts_with("agent_child 'proj' claude_code_s1 agamma-6f5b stop "),
+        "{stop}"
+    );
     // Claude's own side agents (a title, a recap) have no type.
-    assert_eq!(run_codex_hook(&claude_installed("SubagentStop"), &child("SubagentStop", "")), None);
+    assert_eq!(
+        run_codex_hook(
+            &claude_installed("SubagentStop"),
+            &child("SubagentStop", "")
+        ),
+        None
+    );
     let odd = r#"{"session_id":"s1","agent_id":"a b;rm","agent_type":"x","hook_event_name":"SubagentStart"}"#;
-    assert_eq!(run_codex_hook(&claude_installed("SubagentStart"), odd), None, "only a plain id");
+    assert_eq!(
+        run_codex_hook(&claude_installed("SubagentStart"), odd),
+        None,
+        "only a plain id"
+    );
 }
 
 // A background task finishing, or a teammate's message, starts the next turn
@@ -401,15 +484,23 @@ fn sub_agents_report_their_stints_of_work() {
 #[test]
 fn a_prompt_claude_writes_itself_is_a_wake_up() {
     let prompt = |text: &str| {
-        format!(r#"{{"session_id":"s1","transcript_path":"/t","cwd":"/c","permission_mode":"default","hook_event_name":"UserPromptSubmit","prompt":"{text}"}}"#)
+        format!(
+            r#"{{"session_id":"s1","transcript_path":"/t","cwd":"/c","permission_mode":"default","hook_event_name":"UserPromptSubmit","prompt":"{text}"}}"#
+        )
     };
-    for text in [r"<task-notification>\n<task-id>b1</task-id>", r#"<agent-message from=\"alpha\">done"#] {
+    for text in [
+        r"<task-notification>\n<task-id>b1</task-id>",
+        r#"<agent-message from=\"alpha\">done"#,
+    ] {
         let msg = run_codex_hook(&claude_installed("UserPromptSubmit"), &prompt(text)).unwrap();
         assert!(msg.contains(" --prompt --wake"), "{text}: {msg}");
     }
     for text in ["fix the bug", r#"quote \"prompt\":\"<task-notification>\""#] {
         let msg = run_codex_hook(&claude_installed("UserPromptSubmit"), &prompt(text)).unwrap();
-        assert!(msg.contains(" --prompt") && !msg.contains("--wake"), "{text}: {msg}");
+        assert!(
+            msg.contains(" --prompt") && !msg.contains("--wake"),
+            "{text}: {msg}"
+        );
     }
 }
 
@@ -420,10 +511,16 @@ fn a_prompt_claude_writes_itself_is_a_wake_up() {
 fn a_manual_compact_takes_back_only_its_own_running() {
     let payload = r#"{"session_id":"s1","transcript_path":"/t","cwd":"/c","hook_event_name":"PreCompact","trigger":"manual"}"#;
     let msg = run_codex_hook(&claude_installed("PreCompact"), payload).unwrap();
-    assert!(msg.contains(" Running ") && msg.contains(" --compact"), "{msg}");
+    assert!(
+        msg.contains(" Running ") && msg.contains(" --compact"),
+        "{msg}"
+    );
     let payload = r#"{"session_id":"s1","transcript_path":"/t","cwd":"/c","hook_event_name":"PostCompact","trigger":"manual"}"#;
     let msg = run_codex_hook(&claude_installed("PostCompact"), payload).unwrap();
-    assert!(msg.starts_with("clear_status 'proj' claude_code_s1 --live --compact"), "{msg}");
+    assert!(
+        msg.starts_with("clear_status 'proj' claude_code_s1 --live --compact"),
+        "{msg}"
+    );
 }
 
 #[cfg(unix)]
@@ -714,12 +811,20 @@ fn claude_stop_hook_hands_the_shells_it_left_to_the_app() {
 
     // An empty list says no sub-agent is alive any more.
     let quiet = payload.replace(tasks, "[]");
-    assert!(run_codex_hook(&cmd, &quiet).unwrap().contains(" --bg-hex=5b5d "));
+    assert!(run_codex_hook(&cmd, &quiet)
+        .unwrap()
+        .contains(" --bg-hex=5b5d "));
     let paused = payload.replace(r#""type":"shell""#, r#""type":"agent""#);
     let msg = run_codex_hook(&cmd, &paused).unwrap();
-    assert!(msg.contains("claude_code_s1 Running") && msg.contains("--bg-hex="), "{msg}");
+    assert!(
+        msg.contains("claude_code_s1 Running") && msg.contains("--bg-hex="),
+        "{msg}"
+    );
     let older = r#"{"session_id":"s1","hook_event_name":"Stop","last_assistant_message":"x"}"#;
-    assert!(!run_codex_hook(&cmd, older).unwrap().contains("--bg-hex"), "a Claude without the field");
+    assert!(
+        !run_codex_hook(&cmd, older).unwrap().contains("--bg-hex"),
+        "a Claude without the field"
+    );
 }
 
 #[cfg(unix)]
@@ -844,7 +949,10 @@ fn claude_hooks_step_aside_under_cursor_without_running_its_payload() {
         ran.display()
     );
     for event in ["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"] {
-        let cmd = format!("{} <<'CURSOR_HOOK_EOF'\n{payload}\nCURSOR_HOOK_EOF", claude_installed(event));
+        let cmd = format!(
+            "{} <<'CURSOR_HOOK_EOF'\n{payload}\nCURSOR_HOOK_EOF",
+            claude_installed(event)
+        );
         let msg = run_hook_with_env(&cmd, "", "proj", &[("CURSOR_VERSION", "2026.10.01")]);
         assert_eq!(msg, None, "{event} reported for Cursor");
         assert!(!ran.exists(), "{event} ran the payload as shell");

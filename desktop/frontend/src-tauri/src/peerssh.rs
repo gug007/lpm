@@ -1012,7 +1012,10 @@ mod tests {
             "zsh:1: command not found: lpm",
         ] {
             let err = explain_unreachable_app(&target(), Installed::Desktop, shell_says.into());
-            assert!(err.contains("+ above your projects → Another computer"), "{err}");
+            assert!(
+                err.contains("+ above your projects → Another computer"),
+                "{err}"
+            );
             assert!(err.contains("root@example.test"), "{err}");
         }
         assert_eq!(

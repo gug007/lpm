@@ -97,7 +97,8 @@ impl Parser {
                 self.utf8.len += 1;
                 self.utf8.need -= 1;
                 if self.utf8.need == 0 {
-                    let text = String::from_utf8_lossy(&self.utf8.buf[..self.utf8.len]).into_owned();
+                    let text =
+                        String::from_utf8_lossy(&self.utf8.buf[..self.utf8.len]).into_owned();
                     self.utf8.len = 0;
                     for ch in text.chars() {
                         print_char(ch, grid);
@@ -326,7 +327,11 @@ impl Parser {
 
     fn string(&mut self, b: u8) {
         if self.state == State::StringEsc {
-            self.state = if b == b'\\' { State::Ground } else { State::String };
+            self.state = if b == b'\\' {
+                State::Ground
+            } else {
+                State::String
+            };
             return;
         }
         match b {
@@ -341,8 +346,8 @@ impl Parser {
 /// because a control inside a sequence is still a control.
 fn control(b: u8, grid: &mut Grid) {
     match b {
-        0x08 => grid.cursor_left(1),             // BS
-        0x09 => tab(grid),                       // HT
+        0x08 => grid.cursor_left(1),     // BS
+        0x09 => tab(grid),               // HT
         0x0A..=0x0C => grid.line_feed(), // LF/VT/FF
         0x0D => {
             grid.cursor_col = 0;
@@ -689,7 +694,10 @@ mod tests {
     fn a_combining_mark_stays_on_the_character_it_modifies() {
         // macOS hands out decomposed text in file paths, so a dev server that
         // prints one must not have its accents silently deleted.
-        assert_eq!(render(20, 3, "Cafe\u{301}/build".as_bytes()), "Cafe\u{301}/build");
+        assert_eq!(
+            render(20, 3, "Cafe\u{301}/build".as_bytes()),
+            "Cafe\u{301}/build"
+        );
         assert_eq!(render(20, 3, "e\u{301}tat".as_bytes()), "e\u{301}tat");
     }
 
@@ -699,7 +707,10 @@ mod tests {
         // write, leaves a CSI cut short. The sequence that follows must still
         // run rather than being drawn as text.
         assert_eq!(render(20, 3, b"abc\r\x1b[3\x1b[Kz"), "z");
-        assert_eq!(render(40, 3, b"start \x1b[3\x1b[32mgreen\x1b[0m end"), "start green end");
+        assert_eq!(
+            render(40, 3, b"start \x1b[3\x1b[32mgreen\x1b[0m end"),
+            "start green end"
+        );
     }
 
     #[test]
@@ -733,4 +744,3 @@ mod tests {
         );
     }
 }
-

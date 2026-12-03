@@ -1,7 +1,7 @@
 use super::*;
+use crate::hooks::plugin::tests::assert_hooks_for_every_state;
 #[cfg(unix)]
 use crate::hooks::plugin::tests::{frames_by_state, reported};
-use crate::hooks::plugin::tests::assert_hooks_for_every_state;
 #[cfg(unix)]
 use serde_json::{json, Value};
 
@@ -59,12 +59,18 @@ fn end(stop: &str) -> Value {
 
 #[cfg(unix)]
 fn tool(phase: &str, name: &str, id: &str) -> Value {
-    main(&format!("tool_execution_{phase}"), json!({ "toolName": name, "toolCallId": id }))
+    main(
+        &format!("tool_execution_{phase}"),
+        json!({ "toolName": name, "toolCallId": id }),
+    )
 }
 
 #[cfg(unix)]
 fn approval(phase: &str, id: &str) -> Value {
-    main(&format!("tool_approval_{phase}"), json!({ "toolName": "bash", "toolCallId": id }))
+    main(
+        &format!("tool_approval_{phase}"),
+        json!({ "toolName": "bash", "toolCallId": id }),
+    )
 }
 
 /// Calls the plugin's handlers as omp does, each session with its own context.
@@ -82,7 +88,11 @@ const HARNESS: &str = "const { default: lpmStatus } = await import(process.argv[
 #[test]
 fn the_plugin_follows_omp_turns() {
     let cases: Vec<(&str, Vec<Value>, &[&str])> = vec![
-        ("finished", vec![start(), end("stop")], &["running s1", "done s1"]),
+        (
+            "finished",
+            vec![start(), end("stop")],
+            &["running s1", "done s1"],
+        ),
         (
             "approved",
             vec![
@@ -109,7 +119,12 @@ fn the_plugin_follows_omp_turns() {
         ),
         (
             "question answered",
-            vec![start(), tool("start", "ask", "c1"), tool("end", "ask", "c1"), end("stop")],
+            vec![
+                start(),
+                tool("start", "ask", "c1"),
+                tool("end", "ask", "c1"),
+                end("stop"),
+            ],
             &["running s1", "waiting s1", "running s1", "done s1"],
         ),
         (
@@ -126,14 +141,32 @@ fn the_plugin_follows_omp_turns() {
         ),
         (
             "question dismissed",
-            vec![start(), tool("start", "ask", "c1"), tool("end", "ask", "c1"), end("aborted")],
+            vec![
+                start(),
+                tool("start", "ask", "c1"),
+                tool("end", "ask", "c1"),
+                end("aborted"),
+            ],
             &["running s1", "waiting s1", "running s1", "clear s1"],
         ),
-        ("interrupted", vec![start(), end("aborted")], &["running s1", "clear s1"]),
-        ("failed", vec![start(), end("error")], &["running s1", "error s1"]),
+        (
+            "interrupted",
+            vec![start(), end("aborted")],
+            &["running s1", "clear s1"],
+        ),
+        (
+            "failed",
+            vec![start(), end("error")],
+            &["running s1", "error s1"],
+        ),
         (
             "retried, then finished",
-            vec![start(), main("agent_end", end_event("error", true)), start(), end("stop")],
+            vec![
+                start(),
+                main("agent_end", end_event("error", true)),
+                start(),
+                end("stop"),
+            ],
             &["running s1", "done s1"],
         ),
         (
@@ -144,8 +177,14 @@ fn the_plugin_follows_omp_turns() {
                 tool("end", "task", "c1"),
                 main("agent_end", end_event("stop", true)),
                 sub("agent_start", json!({})),
-                sub("tool_approval_requested", json!({ "toolName": "bash", "toolCallId": "c2" })),
-                sub("tool_approval_resolved", json!({ "toolName": "bash", "toolCallId": "c2" })),
+                sub(
+                    "tool_approval_requested",
+                    json!({ "toolName": "bash", "toolCallId": "c2" }),
+                ),
+                sub(
+                    "tool_approval_resolved",
+                    json!({ "toolName": "bash", "toolCallId": "c2" }),
+                ),
                 sub("agent_end", end_event("toolUse", false)),
                 sub("session_shutdown", json!({})),
                 start(),
@@ -163,7 +202,11 @@ fn the_plugin_follows_omp_turns() {
             ],
             &["running s1", "clear s1", "running s3", "done s3"],
         ),
-        ("quit mid-turn", vec![start(), main("session_shutdown", json!({}))], &["running s1", "clear s1"]),
+        (
+            "quit mid-turn",
+            vec![start(), main("session_shutdown", json!({}))],
+            &["running s1", "clear s1"],
+        ),
         (
             "quit after the turn",
             vec![start(), end("stop"), main("session_shutdown", json!({}))],
@@ -171,7 +214,9 @@ fn the_plugin_follows_omp_turns() {
         ),
     ];
     for (case, events, expected) in cases {
-        let Some(states) = reported(&PLUGIN, HARNESS, events) else { return };
+        let Some(states) = reported(&PLUGIN, HARNESS, events) else {
+            return;
+        };
         assert_eq!(states, expected, "{case}");
     }
 }

@@ -81,7 +81,10 @@ fn list(project: &str, dir: &str) -> Result<(String, Vec<Value>), String> {
 fn outside_rows(root: &str, dir: &str) -> Result<Vec<Value>, String> {
     let mut entries = list_folder(root.to_string(), dir.to_string())?;
     entries.sort_by(compare_entries);
-    Ok(entries.iter().map(|e| entry_json(e, &e.name, &[])).collect())
+    Ok(entries
+        .iter()
+        .map(|e| entry_json(e, &e.name, &[]))
+        .collect())
 }
 
 fn project_rows(root: &str, dir: &str) -> Result<Vec<Value>, String> {

@@ -8,13 +8,17 @@ fn frame(kind: &str, path: &str, body: &str) -> Vec<u8> {
     out
 }
 
-const MINE: &str = "---\nname: fix\ndescription: Fix\nmetadata:\n  lpm-created: \"true\"\n---\n\nFix it.\n";
+const MINE: &str =
+    "---\nname: fix\ndescription: Fix\nmetadata:\n  lpm-created: \"true\"\n---\n\nFix it.\n";
 const THEIRS: &str = "---\nname: lint\ndescription: Lint\n---\n\nLint.\n";
 
 #[test]
 fn a_skill_kept_at_the_top_reads_back_as_that() {
     let bytes = frame("S", "lint", THEIRS);
-    let layout = Layout { skills: [("lint".to_string(), AT_ROOT.to_string())].into(), ..Layout::default() };
+    let layout = Layout {
+        skills: [("lint".to_string(), AT_ROOT.to_string())].into(),
+        ..Layout::default()
+    };
     let snap = parse_snapshot(&bytes, "/srv/.agents/skills", "/srv/.claude/skills", layout);
     assert!(snap.listed_others[0].at_root);
     assert_eq!(snap.listed_others[0].folder, None);
@@ -30,23 +34,44 @@ fn sorts_the_stream_into_lpm_skills_and_others() {
     bytes.extend(frame("C", "solo", THEIRS));
     let layout = Layout {
         folders: vec!["Review".to_string()],
-        skills: [("fix".to_string(), "Bugs".to_string()), ("lint".to_string(), "Review".to_string())].into(),
+        skills: [
+            ("fix".to_string(), "Bugs".to_string()),
+            ("lint".to_string(), "Review".to_string()),
+        ]
+        .into(),
         ..Layout::default()
     };
     let snap = parse_snapshot(&bytes, "/srv/.agents/skills", "/srv/.claude/skills", layout);
     assert!(snap.legacy);
     assert_eq!(snap.folders, ["Review", "Bugs"]);
-    let files: Vec<_> = snap.files.iter().map(|f| (f.name.as_str(), f.doc.body.as_str())).collect();
+    let files: Vec<_> = snap
+        .files
+        .iter()
+        .map(|f| (f.name.as_str(), f.doc.body.as_str()))
+        .collect();
     assert_eq!(files, [("fix", "Fix it.")]);
     assert_eq!(snap.others, ["lint", "dotfiles", "solo"]);
     assert_eq!(snap.listed_others[0].folder.as_deref(), Some("Review"));
-    let listed: Vec<_> = snap.listed_others.iter().map(|o| (o.name.as_str(), o.path.as_str())).collect();
+    let listed: Vec<_> = snap
+        .listed_others
+        .iter()
+        .map(|o| (o.name.as_str(), o.path.as_str()))
+        .collect();
     assert_eq!(
         listed,
-        [("lint", "/srv/.agents/skills/lint/SKILL.md"), ("solo", "/srv/.claude/skills/solo/SKILL.md")],
+        [
+            ("lint", "/srv/.agents/skills/lint/SKILL.md"),
+            ("solo", "/srv/.claude/skills/solo/SKILL.md")
+        ],
         "a link alone can't be read over SSH, so its name is only held"
     );
-    assert_eq!(snap.files[0].reach, Reach { claude: true, codex: true });
+    assert_eq!(
+        snap.files[0].reach,
+        Reach {
+            claude: true,
+            codex: true
+        }
+    );
 }
 
 #[test]
@@ -59,8 +84,20 @@ fn a_stream_says_where_git_stands_on_each_skill() {
     let snap = parse_snapshot(&bytes, "", "", Layout::default());
     assert!(snap.in_repo);
     let git = |name: &str| snap.files.iter().find(|f| f.name == name).unwrap().git;
-    assert_eq!(git("fix"), SkillGit { tracked: true, ..SkillGit::default() });
-    assert_eq!(git("kept"), SkillGit { kept_out: true, ..SkillGit::default() });
+    assert_eq!(
+        git("fix"),
+        SkillGit {
+            tracked: true,
+            ..SkillGit::default()
+        }
+    );
+    assert_eq!(
+        git("kept"),
+        SkillGit {
+            kept_out: true,
+            ..SkillGit::default()
+        }
+    );
 }
 
 #[test]
@@ -74,7 +111,13 @@ fn the_script_reports_git_as_a_host_would() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let git = |args: &[&str]| {
-        assert!(std::process::Command::new("git").args(args).current_dir(root).output().unwrap().status.success());
+        assert!(std::process::Command::new("git")
+            .args(args)
+            .current_dir(root)
+            .output()
+            .unwrap()
+            .status
+            .success());
     };
     git(&["init", "-q"]);
     for name in ["kept", "open"] {
@@ -83,8 +126,16 @@ fn the_script_reports_git_as_a_host_would() {
         std::fs::write(skill.join("SKILL.md"), MINE.replace("fix", name)).unwrap();
     }
     std::fs::create_dir_all(root.join(".claude/skills")).unwrap();
-    std::os::unix::fs::symlink("../../.agents/skills/kept", root.join(".claude/skills/kept")).unwrap();
-    std::fs::write(root.join(".git/info/exclude"), "/.agents/skills/kept\n/.claude/skills/kept\n").unwrap();
+    std::os::unix::fs::symlink(
+        "../../.agents/skills/kept",
+        root.join(".claude/skills/kept"),
+    )
+    .unwrap();
+    std::fs::write(
+        root.join(".git/info/exclude"),
+        "/.agents/skills/kept\n/.claude/skills/kept\n",
+    )
+    .unwrap();
     git(&["add", ".agents/skills/open"]);
 
     let quote = |path: &std::path::Path| format!("'{}'", path.display());
@@ -94,13 +145,33 @@ fn the_script_reports_git_as_a_host_would() {
         &quote(&root.join(".claude/skills")),
         &quote(&root.join(".lpm")),
     );
-    let out = std::process::Command::new("sh").arg("-c").arg(script).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let out = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(script)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let snap = parse_snapshot(&out.stdout, "", "", Layout::default());
     assert!(snap.in_repo);
     let state = |name: &str| snap.files.iter().find(|f| f.name == name).unwrap().git;
-    assert_eq!(state("kept"), SkillGit { kept_out: true, ..SkillGit::default() });
-    assert_eq!(state("open"), SkillGit { tracked: true, ..SkillGit::default() });
+    assert_eq!(
+        state("kept"),
+        SkillGit {
+            kept_out: true,
+            ..SkillGit::default()
+        }
+    );
+    assert_eq!(
+        state("open"),
+        SkillGit {
+            tracked: true,
+            ..SkillGit::default()
+        }
+    );
 }
 
 #[cfg(unix)]
@@ -110,7 +181,12 @@ fn the_script_says_nothing_of_git_outside_a_repo_and_still_succeeds() {
     let path = format!("'{}'", dir.path().display());
     let out = std::process::Command::new("sh")
         .arg("-c")
-        .arg(snapshot_script(&path, "'/none/a'", "'/none/b'", "'/none/c'"))
+        .arg(snapshot_script(
+            &path,
+            "'/none/a'",
+            "'/none/b'",
+            "'/none/c'",
+        ))
         .env("GIT_CEILING_DIRECTORIES", dir.path().parent().unwrap())
         .output()
         .unwrap();
@@ -121,14 +197,25 @@ fn the_script_says_nothing_of_git_outside_a_repo_and_still_succeeds() {
 #[test]
 fn a_skill_with_no_link_on_the_host_is_out_of_claudes_reach() {
     let snap = parse_snapshot(&frame("S", "fix", MINE), "", "", Layout::default());
-    assert_eq!(snap.files[0].reach, Reach { claude: false, codex: true });
+    assert_eq!(
+        snap.files[0].reach,
+        Reach {
+            claude: false,
+            codex: true
+        }
+    );
 }
 
 #[test]
 fn a_truncated_stream_stops_without_inventing_content() {
     let mut bytes = frame("S", "a", MINE);
     bytes.extend(b"S\x1fb\x1f99\nshort");
-    assert_eq!(parse_snapshot(&bytes, "", "", Layout::default()).files.len(), 1);
+    assert_eq!(
+        parse_snapshot(&bytes, "", "", Layout::default())
+            .files
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -147,7 +234,11 @@ fn reads_an_old_list_from_its_stream() {
     assert_eq!(
         files,
         [
-            (Some("Review".to_string()), "fix-ticket".to_string(), "Fix it.\nTwice.\n".to_string()),
+            (
+                Some("Review".to_string()),
+                "fix-ticket".to_string(),
+                "Fix it.\nTwice.\n".to_string()
+            ),
             (None, "explain".to_string(), "Explain.".to_string()),
         ]
     );
@@ -156,5 +247,8 @@ fn reads_an_old_list_from_its_stream() {
 #[test]
 fn paths_stay_quoted_under_home() {
     let fs = RemoteFs::new(SshSettings::default(), "~/code/app");
-    assert_eq!(fs.quoted("bugs/SKILL.md"), "\"$HOME\"'/code/app/.agents/skills/bugs/SKILL.md'");
+    assert_eq!(
+        fs.quoted("bugs/SKILL.md"),
+        "\"$HOME\"'/code/app/.agents/skills/bugs/SKILL.md'"
+    );
 }

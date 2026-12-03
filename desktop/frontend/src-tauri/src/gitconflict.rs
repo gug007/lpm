@@ -39,7 +39,17 @@ fn unresolved(cwd: &str, files: &[String]) -> Vec<String> {
         return Vec::new();
     }
     let specs: Vec<String> = picked.iter().map(|f| format!(":(top){f}")).collect();
-    let mut args = vec!["grep", "-l", "-z", "-I", "--full-name", "-E", "-e", MARKER_LINE, "--"];
+    let mut args = vec![
+        "grep",
+        "-l",
+        "-z",
+        "-I",
+        "--full-name",
+        "-E",
+        "-e",
+        MARKER_LINE,
+        "--",
+    ];
     args.extend(specs.iter().map(String::as_str));
     match git_command(cwd, &args, &[]).output() {
         Ok(o) if o.status.success() => nul_separated(&o.stdout),
@@ -100,7 +110,10 @@ fn landed_with_conflicts(conflicted: &[String], stashed: bool) -> String {
 }
 
 fn pull_failure(err: &str, strategy: &str, conflicted: &[String]) -> String {
-    if let Some(files) = files_after(err, "local changes to the following files would be overwritten") {
+    if let Some(files) = files_after(
+        err,
+        "local changes to the following files would be overwritten",
+    ) {
         return format!(
             "Your uncommitted changes to {} would be overwritten by the new commits. Commit or stash them first, or pull with autostash.",
             name_files(&files)
@@ -134,7 +147,10 @@ fn pull_failure(err: &str, strategy: &str, conflicted: &[String]) -> String {
         } else {
             "Resolve them and commit, or run `git merge --abort` to undo the pull."
         };
-        return format!("The pull stopped on conflicts in {}. {undo}", name_files(conflicted));
+        return format!(
+            "The pull stopped on conflicts in {}. {undo}",
+            name_files(conflicted)
+        );
     }
     err.to_string()
 }
@@ -208,9 +224,13 @@ mod tests {
 
     #[test]
     fn leftover_conflicts_are_named_before_a_pull() {
-        let err = "error: Pulling is not possible because you have unmerged files.\nhint: Fix them up";
+        let err =
+            "error: Pulling is not possible because you have unmerged files.\nhint: Fix them up";
         let msg = pull_failure(err, "ff", &files(&["README.md"]));
-        assert!(msg.starts_with("README.md still has unresolved conflicts"), "{msg}");
+        assert!(
+            msg.starts_with("README.md still has unresolved conflicts"),
+            "{msg}"
+        );
     }
 
     #[test]
@@ -224,7 +244,10 @@ mod tests {
 
     #[test]
     fn other_errors_pass_through() {
-        assert_eq!(pull_failure("fatal: no upstream", "ff", &[]), "fatal: no upstream");
+        assert_eq!(
+            pull_failure("fatal: no upstream", "ff", &[]),
+            "fatal: no upstream"
+        );
     }
 
     #[test]
@@ -238,12 +261,19 @@ mod tests {
 
     #[test]
     fn long_file_lists_are_cut_short() {
-        assert_eq!(name_files(&files(&["a", "b", "c", "d", "e"])), "a, b, c and 2 more files");
+        assert_eq!(
+            name_files(&files(&["a", "b", "c", "d", "e"])),
+            "a, b, c and 2 more files"
+        );
         assert_eq!(name_files(&files(&["a", "b", "c"])), "a, b and c");
     }
 
     fn git(dir: &Path, args: &[&str]) {
-        Command::new("git").args(args).current_dir(dir).output().unwrap();
+        Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap();
     }
 
     fn write(dir: &Path, name: &str, text: &str) {
@@ -333,6 +363,9 @@ mod tests {
         let (_tmp, a) = conflicted_clone();
         let cwd = a.to_str().unwrap().to_string();
         let err = crate::git::pull_branch(cwd, "ff".into(), vec![]).unwrap_err();
-        assert!(err.starts_with("Your uncommitted changes to README.md"), "{err}");
+        assert!(
+            err.starts_with("Your uncommitted changes to README.md"),
+            "{err}"
+        );
     }
 }

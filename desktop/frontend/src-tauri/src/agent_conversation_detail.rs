@@ -3,7 +3,8 @@
 use crate::agent_conversation::{capped, flag, list, str_of, Transcript};
 use crate::agent_conversation_claude::tool_results;
 use crate::agent_conversation_codex::{item_id, output, script};
-use crate::agent_conversation_tools::result_text;
+use crate::agent_conversation_proposal::proposed;
+use crate::agent_conversation_tools::{result_text, subagent_report};
 use crate::agent_session_titles::AgentProvider;
 use serde::Serialize;
 use serde_json::Value;
@@ -39,8 +40,11 @@ pub(crate) fn read(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<P
     }
 }
 
+/// A call with no result yet shows what it will change: approving it is
+/// approving that.
 fn claude(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<Part>>> {
     let mut call: Option<(String, Vec<Part>)> = None;
+    let mut proposal = None;
     each_line_with(transcript, id, |line| {
         let Ok(record) = serde_json::from_str::<Value>(line) else {
             return true;
@@ -51,6 +55,7 @@ fn claude(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<Part>>> {
                 name.to_string(),
                 claude_input(name, input).into_iter().collect(),
             ));
+            proposal = proposed(name, input);
             return true;
         }
         let result = tool_results(content)
@@ -61,9 +66,10 @@ fn claude(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<Part>>> {
             return true;
         };
         claude_result(parts, name, result, record.get("toolUseResult"));
+        proposal = None;
         false
     })?;
-    Ok(call.map(|(_, parts)| parts))
+    Ok(call.map(|(_, parts)| parts.into_iter().chain(proposal).collect()))
 }
 
 fn tool_use<'a>(content: Option<&'a Value>, id: &str) -> Option<(&'a str, &'a Value)> {
@@ -125,6 +131,7 @@ fn claude_result(parts: &mut Vec<Part>, name: &str, result: &Value, detail: Opti
         return;
     }
     let text = match detail {
+        _ if matches!(name, "Agent" | "Task") && !failed => subagent_report(result, detail),
         Some(detail) if detail.get("stdout").is_some() => {
             [str_of(detail, "stdout"), str_of(detail, "stderr")]
                 .iter()
@@ -255,7 +262,7 @@ fn codex_parts(item: &Value, nth: usize) -> Vec<Part> {
     parts
 }
 
-fn part(label: &str, style: Style, text: &str) -> Option<Part> {
+pub(crate) fn part(label: &str, style: Style, text: &str) -> Option<Part> {
     let text = text.trim_end();
     (!text.trim().is_empty()).then(|| Part {
         label: label.to_string(),

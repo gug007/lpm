@@ -16,6 +16,7 @@ import { ComposerNewInputButton } from "./ComposerNewInputButton";
 import { ComposerSaveCommandButton } from "./ComposerSaveCommandButton";
 import { ComposerToolbarSlot } from "./ComposerToolbarSlot";
 import { SquarePenIcon } from "./icons";
+import { ComposerStopButton } from "./ComposerStopButton";
 import { SendSplitButton, type SendSplitButtonProps } from "./SendSplitButton";
 import { TerminalHistoryButton, type TerminalHistoryButtonProps } from "./TerminalHistoryButton";
 import { TerminalHistoryPanel } from "./TerminalHistoryPanel";
@@ -54,6 +55,9 @@ interface ComposerToolbarProps {
   // asked for, each kind's tool, and the agent the hover cards name.
   answer: { kind: AnswerKind | null; tools: ComposerAnswerTools; turnOff: () => void; agent: AICLI | null };
   send: SendSplitButtonProps;
+  // Stops the terminal's agent while it works; Send takes its place again once
+  // something is typed, to queue it.
+  onStop?: () => void;
   // History › Drafts asked for from outside the row (a toast's Open Drafts),
   // wherever the Drafts tool sits.
   draftsOpen: boolean;
@@ -75,6 +79,7 @@ export function ComposerToolbar({
   saveCommand,
   answer,
   send,
+  onStop,
   draftsOpen,
   onDraftsClose,
 }: ComposerToolbarProps) {
@@ -250,7 +255,11 @@ export function ComposerToolbar({
       <div className="flex shrink-0 items-center gap-1.5">
         {layout.toolbar.includes("model") && slot("model")}
         {micBesideSend ? slot("mic") : recording && <ComposerMicButton into={editorRef} prominent />}
-        {!(micBesideSend && sendIdle) && !recording && <SendSplitButton {...send} />}
+        {onStop && sendIdle && !recording ? (
+          <ComposerStopButton onStop={onStop} />
+        ) : (
+          !(micBesideSend && sendIdle) && !recording && <SendSplitButton {...send} />
+        )}
       </div>
       <TerminalHistoryPanel
         {...history}

@@ -1,8 +1,8 @@
 // A skills list on this computer: its skills root, the .claude/skills beside it
 // and the .lpm folder an old list of commands sits in.
 use crate::lpm_commands::{
-    is_link_to_skill, is_visible_folder, legacy_name_of, parse_doc, ClaudeEntry, CommandFs, LegacyFile,
-    LegacyList, RawList, Snapshot, MAX_FILE_BYTES,
+    is_link_to_skill, is_visible_folder, legacy_name_of, parse_doc, ClaudeEntry, CommandFs,
+    LegacyFile, LegacyList, RawList, Snapshot, MAX_FILE_BYTES,
 };
 use crate::lpm_commands_layout as layout;
 use std::io::ErrorKind;
@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 
 pub(crate) const LEGACY_DIR: &str = "commands";
 pub(crate) const LEGACY_DONE: &str = ".migrated";
-pub(crate) const LEGACY_DONE_NOTE: &str = "Moved to skills. lpm doesn't read this folder any more.\n";
+pub(crate) const LEGACY_DONE_NOTE: &str =
+    "Moved to skills. lpm doesn't read this folder any more.\n";
 
 pub(crate) struct LocalFs {
     skills: PathBuf,
@@ -105,7 +106,14 @@ pub(crate) fn read_md_list(base: &Path) -> LegacyList {
 
 impl LocalFs {
     pub fn new(skills: PathBuf, claude: PathBuf, lpm: PathBuf) -> Self {
-        Self { skills, claude, codex: None, lpm, repo: None, layout: None }
+        Self {
+            skills,
+            claude,
+            codex: None,
+            lpm,
+            repo: None,
+            layout: None,
+        }
     }
 
     pub fn with_codex(mut self, dir: PathBuf) -> Self {
@@ -142,9 +150,15 @@ impl LocalFs {
     /// The folder a skill's files are in, following a link, and whether it took
     /// one: the skills root first, then Claude's and Codex's own folders.
     pub(crate) fn real_dir(&self, name: &str) -> Option<(PathBuf, bool)> {
-        let dir = self.roots().into_iter().map(|root| root.join(name)).find(|dir| dir.join("SKILL.md").is_file())?;
+        let dir = self
+            .roots()
+            .into_iter()
+            .map(|root| root.join(name))
+            .find(|dir| dir.join("SKILL.md").is_file())?;
         if is_symlink(&dir) {
-            return std::fs::canonicalize(&dir).ok().map(|target| (target, true));
+            return std::fs::canonicalize(&dir)
+                .ok()
+                .map(|target| (target, true));
         }
         Some((dir, false))
     }
@@ -154,8 +168,7 @@ impl LocalFs {
     fn home_of(&self, name: &str) -> &Path {
         let holds = |root: &Path| {
             let dir = root.join(name);
-            dir.join("SKILL.md").is_file()
-                && !is_symlink(&dir)
+            dir.join("SKILL.md").is_file() && !is_symlink(&dir)
         };
         if self.skills.join(name).join("SKILL.md").is_file() {
             return &self.skills;
@@ -169,7 +182,8 @@ impl LocalFs {
 
     fn path(&self, rel: &str) -> PathBuf {
         let name = rel.split('/').next().unwrap_or_default();
-        rel.split('/').fold(self.home_of(name).to_path_buf(), |p, part| p.join(part))
+        rel.split('/')
+            .fold(self.home_of(name).to_path_buf(), |p, part| p.join(part))
     }
 
     fn legacy_dir(&self) -> PathBuf {
@@ -187,7 +201,11 @@ impl LocalFs {
     fn link_target(&self, name: &str) -> PathBuf {
         let root_of = |dir: &Path| dir.parent().and_then(Path::parent).map(Path::to_path_buf);
         if root_of(&self.claude).is_some() && root_of(&self.claude) == root_of(&self.skills) {
-            Path::new("..").join("..").join(".agents").join("skills").join(name)
+            Path::new("..")
+                .join("..")
+                .join(".agents")
+                .join("skills")
+                .join(name)
         } else {
             self.skills.join(name)
         }
@@ -241,7 +259,11 @@ impl CommandFs for LocalFs {
             legacy: self.legacy_dir().is_dir() && !self.legacy_dir().join(LEGACY_DONE).exists(),
             skills_dir: self.skills.to_string_lossy().into_owned(),
             claude_dir: self.claude.to_string_lossy().into_owned(),
-            codex_dir: self.codex.as_ref().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default(),
+            codex_dir: self
+                .codex
+                .as_ref()
+                .map(|d| d.to_string_lossy().into_owned())
+                .unwrap_or_default(),
             layout: layout::read(self.layout.as_deref()),
             ..RawList::default()
         };
@@ -256,7 +278,10 @@ impl CommandFs for LocalFs {
         for (name, path) in visible_entries(&self.claude) {
             if let Ok(target) = std::fs::read_link(&path) {
                 let content = read_capped(&path.join("SKILL.md"));
-                raw.claude.push((name, ClaudeEntry::Link(target.to_string_lossy().into_owned(), content)));
+                raw.claude.push((
+                    name,
+                    ClaudeEntry::Link(target.to_string_lossy().into_owned(), content),
+                ));
             } else if let Some(content) = read_capped(&path.join("SKILL.md")) {
                 raw.claude.push((name, ClaudeEntry::Copy(content)));
             }
@@ -280,8 +305,12 @@ impl CommandFs for LocalFs {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        crate::fsatomic::write(&path, content.as_bytes(), crate::fsatomic::Mode::Preserve(0o644))
-            .map_err(|e| e.to_string())
+        crate::fsatomic::write(
+            &path,
+            content.as_bytes(),
+            crate::fsatomic::Mode::Preserve(0o644),
+        )
+        .map_err(|e| e.to_string())
     }
 
     fn link_claude(&self, name: &str) -> Result<(), String> {
@@ -294,7 +323,12 @@ impl CommandFs for LocalFs {
         let link = self.claude.join(name);
         match std::fs::symlink_metadata(&link) {
             Ok(meta) if meta.file_type().is_symlink() => {
-                if !is_link_to_skill(&std::fs::read_link(&link).unwrap_or_default().to_string_lossy(), name) {
+                if !is_link_to_skill(
+                    &std::fs::read_link(&link)
+                        .unwrap_or_default()
+                        .to_string_lossy(),
+                    name,
+                ) {
                     return Ok(());
                 }
                 std::fs::remove_file(&link)
@@ -302,8 +336,13 @@ impl CommandFs for LocalFs {
                     .map_err(|e| e.to_string())?;
             }
             Ok(_) => {
-                let ours = read_capped(&link.join("SKILL.md")).is_some_and(|c| parse_doc(&c).created_with_lpm);
-                return if ours { self.copy_for_claude(name, &link) } else { Ok(()) };
+                let ours = read_capped(&link.join("SKILL.md"))
+                    .is_some_and(|c| parse_doc(&c).created_with_lpm);
+                return if ours {
+                    self.copy_for_claude(name, &link)
+                } else {
+                    Ok(())
+                };
             }
             Err(_) => {}
         }
@@ -349,8 +388,12 @@ impl CommandFs for LocalFs {
     }
 
     fn rewrite(&self, path: &str, content: &str) -> Result<(), String> {
-        crate::fsatomic::write(Path::new(path), content.as_bytes(), crate::fsatomic::Mode::Preserve(0o644))
-            .map_err(|e| e.to_string())
+        crate::fsatomic::write(
+            Path::new(path),
+            content.as_bytes(),
+            crate::fsatomic::Mode::Preserve(0o644),
+        )
+        .map_err(|e| e.to_string())
     }
 
     fn location(&self, name: &str) -> String {
@@ -358,7 +401,10 @@ impl CommandFs for LocalFs {
     }
 
     fn git(&self, args: &[&str]) -> Result<String, String> {
-        let root = self.repo.as_ref().ok_or("Only a project's skills can be kept out of Git.")?;
+        let root = self
+            .repo
+            .as_ref()
+            .ok_or("Only a project's skills can be kept out of Git.")?;
         crate::git::git_out(&root.to_string_lossy(), args)
     }
 
@@ -375,15 +421,24 @@ impl CommandFs for LocalFs {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        crate::fsatomic::write(&path, text.as_bytes(), crate::fsatomic::Mode::Preserve(0o644))
-            .map_err(|e| e.to_string())
+        crate::fsatomic::write(
+            &path,
+            text.as_bytes(),
+            crate::fsatomic::Mode::Preserve(0o644),
+        )
+        .map_err(|e| e.to_string())
     }
 
     fn legacy_list(&self) -> Result<LegacyList, String> {
         Ok(read_md_list(&self.legacy_dir()))
     }
 
-    fn copy_legacy_files(&self, folder: &str, commands: &[String], skill: &str) -> Result<(), String> {
+    fn copy_legacy_files(
+        &self,
+        folder: &str,
+        commands: &[String],
+        skill: &str,
+    ) -> Result<(), String> {
         let beside: Vec<String> = commands.iter().map(|c| format!("{c}.md")).collect();
         let Ok(entries) = std::fs::read_dir(self.legacy_dir().join(folder)) else {
             return Ok(());
@@ -391,13 +446,15 @@ impl CommandFs for LocalFs {
         for entry in entries.flatten() {
             let name = entry.file_name();
             if !beside.iter().any(|b| name.to_str() == Some(b)) {
-                copy_tree(&entry.path(), &self.path(skill).join(&name)).map_err(|e| e.to_string())?;
+                copy_tree(&entry.path(), &self.path(skill).join(&name))
+                    .map_err(|e| e.to_string())?;
             }
         }
         Ok(())
     }
 
     fn finish_legacy(&self) -> Result<(), String> {
-        std::fs::write(self.legacy_dir().join(LEGACY_DONE), LEGACY_DONE_NOTE).map_err(|e| e.to_string())
+        std::fs::write(self.legacy_dir().join(LEGACY_DONE), LEGACY_DONE_NOTE)
+            .map_err(|e| e.to_string())
     }
 }

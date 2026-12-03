@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -29,12 +28,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -49,12 +50,13 @@ private const val FOLDED_FILES = 5
 
 /**
  * Under a finished turn: how long the agent worked, and the files it changed, each
- * opening the file.
+ * with its folder before its name, opening the project's review at what changed in
+ * it; the file itself is the icon at its end.
  */
 @Composable
 internal fun ConversationTurnEndView(
     end: ConversationTurnEnd,
-    onOpenPath: (String) -> Unit,
+    actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -79,12 +81,12 @@ internal fun ConversationTurnEndView(
                 )
             }
         }
-        end.changes?.let { ChangesCard(it, onOpenPath) }
+        end.changes?.let { ChangesCard(it, actions) }
     }
 }
 
 @Composable
-private fun ChangesCard(changes: ConversationChanges, onOpenPath: (String) -> Unit) {
+private fun ChangesCard(changes: ConversationChanges, actions: ConversationActions) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val colors = LpmTheme.colors
     val count = changes.files.size
@@ -119,7 +121,15 @@ private fun ChangesCard(changes: ConversationChanges, onOpenPath: (String) -> Un
         }
         shown.forEach { file ->
             Divider()
-            FileRow(file, onOpen = { onOpenPath(file.path) })
+            val inProject = actions.projectPath(file.path)
+            FileRow(
+                file = file,
+                folder = inProject?.substringBeforeLast('/', "")?.let {
+                    if (it.isEmpty()) it else "$it/"
+                }.orEmpty(),
+                onReview = { actions.onReview(inProject) },
+                onOpen = { actions.onOpenPath(file.path) }
+            )
         }
         if (count > FOLDED_FILES) {
             Divider()
@@ -140,42 +150,82 @@ private fun ChangesCard(changes: ConversationChanges, onOpenPath: (String) -> Un
 }
 
 @Composable
-private fun FileRow(file: ConversationChanges.File, onOpen: () -> Unit) {
+private fun FileRow(
+    file: ConversationChanges.File,
+    folder: String,
+    onReview: () -> Unit,
+    onOpen: () -> Unit
+) {
     val colors = LpmTheme.colors
-    val hint = stringResource(R.string.conversation_opens_file)
+    val hint = stringResource(R.string.conversation_opens_changes)
     val counts = stringResource(R.string.conversation_changes, "${file.added}", "${file.removed}")
+    val new = stringResource(R.string.conversation_new_file)
     Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 40.dp)
-            .clickableNoIndication(onOpen)
-            .clearAndSetSemantics {
-                contentDescription = "${file.name}, $counts"
-                role = Role.Button
-                onClick(hint) {
-                    onOpen()
-                    true
-                }
-            },
+        Modifier.fillMaxWidth().heightIn(min = 40.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            painter = painterResource(DesignR.drawable.ic_description),
-            contentDescription = null,
-            tint = colors.secondaryLabel,
-            modifier = Modifier.size(16.dp)
-        )
-        Text(
-            text = file.name,
-            modifier = Modifier.weight(1f),
-            style = LpmTheme.typography.subheadline.copy(fontFamily = FontFamily.Monospace),
-            color = colors.label,
-            maxLines = 1,
-            overflow = TextOverflow.MiddleEllipsis
-        )
-        DiffStat(file.added, file.removed)
-        DisclosureChevron(Modifier.width(12.dp))
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 40.dp)
+                .clickableNoIndication(onReview)
+                .clearAndSetSemantics {
+                    contentDescription = listOfNotNull(
+                        folder + file.name,
+                        new.takeIf { file.created },
+                        counts
+                    ).joinToString(", ")
+                    role = Role.Button
+                    onClick(hint) {
+                        onReview()
+                        true
+                    }
+                },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = colors.secondaryLabel)) { append(folder) }
+                    append(file.name)
+                },
+                modifier = Modifier.weight(1f),
+                style = LpmTheme.typography.subheadline.copy(fontFamily = FontFamily.Monospace),
+                color = colors.label,
+                maxLines = 1,
+                overflow = TextOverflow.StartEllipsis
+            )
+            if (file.created) {
+                Text(
+                    text = new,
+                    modifier = Modifier
+                        .background(colors.green.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                    style = LpmTheme.typography.caption2.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.green
+                )
+            }
+            DiffStat(file.added, file.removed)
+        }
+        val open = stringResource(R.string.conversation_open_named_file, file.name)
+        Box(
+            Modifier
+                .size(width = 32.dp, height = 40.dp)
+                .clickableNoIndication(onOpen)
+                .clearAndSetSemantics {
+                    contentDescription = open
+                    role = Role.Button
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(DesignR.drawable.ic_description),
+                contentDescription = null,
+                tint = colors.secondaryLabel,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 

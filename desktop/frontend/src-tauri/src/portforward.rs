@@ -658,9 +658,8 @@ pub fn resume_port_pollers(app: &AppHandle) {
     let running: Vec<String> = config::project_names()
         .into_iter()
         .filter(|name| {
-            config::spawn_info(name).is_ok_and(|info| {
-                info.is_remote && crate::sessions::session_exists(&info.session)
-            })
+            config::spawn_info(name)
+                .is_ok_and(|info| info.is_remote && crate::sessions::session_exists(&info.session))
         })
         .collect();
     let mut saved = crate::portforwardstore::load();
@@ -683,7 +682,16 @@ fn restore_forwards(app: &AppHandle, project: &str, saved: &[PortForward]) {
     for pf in saved {
         let epoch = armed_epoch(&state, project);
         let remote = i64::from(pf.remote_port);
-        if forward_impl(app, &state, project, remote, i64::from(pf.local_port), epoch).is_err() {
+        if forward_impl(
+            app,
+            &state,
+            project,
+            remote,
+            i64::from(pf.local_port),
+            epoch,
+        )
+        .is_err()
+        {
             let _ = forward_impl(app, &state, project, remote, 0, epoch);
         }
     }
@@ -1009,8 +1017,16 @@ mod tests {
         // ssh honors the first -o per keyword, so the first of each must be ours.
         let argv = forward_argv(&ssh(), 4000, 3000);
         let first = |key: &str| argv.iter().find(|a| a.starts_with(key)).cloned();
-        assert_eq!(first("ControlMaster=").as_deref(), Some("ControlMaster=no"), "{argv:?}");
-        assert_eq!(first("ControlPath=").as_deref(), Some("ControlPath=none"), "{argv:?}");
+        assert_eq!(
+            first("ControlMaster=").as_deref(),
+            Some("ControlMaster=no"),
+            "{argv:?}"
+        );
+        assert_eq!(
+            first("ControlPath=").as_deref(),
+            Some("ControlPath=none"),
+            "{argv:?}"
+        );
     }
 
     #[test]
@@ -1018,10 +1034,19 @@ mod tests {
         let state = PortFwdState::default();
         assert!(track_starting(&state, 101));
         assert!(track_starting(&state, 102));
-        assert!(unstart(&state, 102), "a tunnel that finished starting is its own to kill");
+        assert!(
+            unstart(&state, 102),
+            "a tunnel that finished starting is its own to kill"
+        );
         assert_eq!(begin_quit(&state), HashSet::from([101]));
-        assert!(!unstart(&state, 101), "the quit took it, and the kill with it");
-        assert!(!track_starting(&state, 103), "nothing new starts once quitting");
+        assert!(
+            !unstart(&state, 101),
+            "the quit took it, and the kill with it"
+        );
+        assert!(
+            !track_starting(&state, 103),
+            "nothing new starts once quitting"
+        );
         assert!(state.starting.lock().unwrap().is_empty());
     }
 
@@ -1041,8 +1066,10 @@ mod tests {
                 })
                 .collect();
             let taken = begin_quit(&state);
-            let tracked: HashSet<u32> =
-                trackers.into_iter().flat_map(|h| h.join().unwrap()).collect();
+            let tracked: HashSet<u32> = trackers
+                .into_iter()
+                .flat_map(|h| h.join().unwrap())
+                .collect();
             assert_eq!(tracked, taken);
             assert!(state.starting.lock().unwrap().is_empty());
         }

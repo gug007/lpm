@@ -10,8 +10,13 @@ pub(crate) const FOLDER_SEP: char = '/';
 pub(crate) fn legacy_name_of(file_name: &str) -> Option<&str> {
     let stem = file_name.strip_suffix(".md")?;
     let shaped = stem.len() <= MAX_NAME_LEN
-        && stem.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
-        && stem.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        && stem
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
+        && stem
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
     shaped.then_some(stem)
 }
 
@@ -24,7 +29,10 @@ pub(crate) fn is_visible_folder(name: &str) -> bool {
 pub(crate) fn valid_name(name: &str) -> bool {
     name.len() <= MAX_NAME_LEN
         && name.split('-').all(|part| {
-            !part.is_empty() && part.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+            !part.is_empty()
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
         })
         && crate::fsname::is_portable_everywhere(name)
 }
@@ -41,16 +49,29 @@ pub(crate) fn check_name(name: &str) -> Result<(), String> {
 pub(crate) fn skill_name(raw: &str) -> Option<String> {
     let lower: String = raw
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
         .collect();
-    let name = lower.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+    let name = lower
+        .split('-')
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
     valid_name(&name).then_some(name)
 }
 
 /// A folder is the path to it, so `Work/Reviews` sits inside `Work`.
 pub(crate) fn clean_folder(folder: &str) -> Result<String, String> {
-    let levels: Vec<&str> =
-        folder.split(FOLDER_SEP).map(str::trim).filter(|level| !level.is_empty()).collect();
+    let levels: Vec<&str> = folder
+        .split(FOLDER_SEP)
+        .map(str::trim)
+        .filter(|level| !level.is_empty())
+        .collect();
     if levels.is_empty() {
         return Err("Give the folder a name.".into());
     }
@@ -83,7 +104,11 @@ pub(crate) fn clean_folder_opt(folder: Option<&str>) -> Result<Option<String>, S
 pub(crate) fn add_folder(folders: &mut Vec<String>, path: &str) -> String {
     let mut spelled = String::new();
     for level in path.split(FOLDER_SEP) {
-        let next = if spelled.is_empty() { level.to_string() } else { format!("{spelled}{FOLDER_SEP}{level}") };
+        let next = if spelled.is_empty() {
+            level.to_string()
+        } else {
+            format!("{spelled}{FOLDER_SEP}{level}")
+        };
         spelled = match folders.iter().find(|f| f.eq_ignore_ascii_case(&next)) {
             Some(listed) => listed.clone(),
             None => {
@@ -98,7 +123,9 @@ pub(crate) fn add_folder(folders: &mut Vec<String>, path: &str) -> String {
 /// What `folder` becomes when the folder `from` becomes `to`, with None for the
 /// top of the list. The outer None leaves a folder outside `from` as it is.
 pub(crate) fn moved_folder(folder: &str, from: &str, to: Option<&str>) -> Option<Option<String>> {
-    let head = folder.get(..from.len()).filter(|head| head.eq_ignore_ascii_case(from))?;
+    let head = folder
+        .get(..from.len())
+        .filter(|head| head.eq_ignore_ascii_case(from))?;
     let rest = match &folder[head.len()..] {
         "" => None,
         rest => Some(rest.strip_prefix(FOLDER_SEP)?),

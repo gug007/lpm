@@ -98,7 +98,13 @@ pub fn handle(v: &Value) -> Value {
     let targets: Vec<WakeTarget> = v
         .get("targets")
         .and_then(Value::as_array)
-        .map(|items| items.iter().filter_map(WakeTarget::from_json).take(8).collect())
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(WakeTarget::from_json)
+                .take(8)
+                .collect()
+        })
         .unwrap_or_default();
     let port = v
         .get("port")
@@ -339,8 +345,15 @@ mod tests {
             .filter_map(WakeTarget::from_json)
             .collect();
         assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[1].broadcast, Ipv4Addr::BROADCAST, "no network named: every network");
-        assert_eq!(WakeTarget::from_json(&parsed[0].to_json()), Some(parsed[0].clone()));
+        assert_eq!(
+            parsed[1].broadcast,
+            Ipv4Addr::BROADCAST,
+            "no network named: every network"
+        );
+        assert_eq!(
+            WakeTarget::from_json(&parsed[0].to_json()),
+            Some(parsed[0].clone())
+        );
     }
 
     #[test]

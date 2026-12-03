@@ -10,6 +10,8 @@ struct ConversationPrompt: View {
     /// Where its images are, to show them: the tab and the entry.
     var image: (source: AnswerSource, item: String)?
     var onCompose: ((String) -> Void)?
+    /// Asks to go back to before this prompt; nil where the agent can't.
+    var onRewind: (() -> Void)?
     @State private var expanded = false
     /// The text's height whole, and as folded.
     @State private var fullHeight: CGFloat = 0
@@ -29,6 +31,11 @@ struct ConversationPrompt: View {
                         Button { UIPasteboard.general.string = text } label: { Label("Copy", systemImage: "doc.on.doc") }
                         if let onCompose, !text.isEmpty {
                             Button { onCompose(text) } label: { Label("Edit and Resend", systemImage: "pencil") }
+                        }
+                        if let onRewind, !text.isEmpty {
+                            Button(action: onRewind) {
+                                Label("Rewind to Here", systemImage: "clock.arrow.circlepath")
+                            }
                         }
                     }
             }

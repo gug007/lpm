@@ -101,7 +101,11 @@ pub(super) fn instruction(ctx: &TalkContext, now: chrono::NaiveDateTime) -> Stri
         );
     }
     if can.when {
-        let done = if can.send { r#", "done" (for "send" only) when it should wait until the agent finishes what it is doing,"# } else { "," };
+        let done = if can.send {
+            r#", "done" (for "send" only) when it should wait until the agent finishes what it is doing,"#
+        } else {
+            ","
+        };
         fields.push(format!(
             r#"Timing, for "agent"{also}:
 - "when": "now"{done} or "at" when the request says a time or a day ("tonight", "at 9", "tomorrow morning", "every Monday").
@@ -114,9 +118,18 @@ pub(super) fn instruction(ctx: &TalkContext, now: chrono::NaiveDateTime) -> Stri
         let lines: Vec<String> = ctx
             .tabs
             .iter()
-            .map(|t| format!("- key \"{}\": \"{}\", {} in {}", t.key, t.label, t.agent, t.project))
+            .map(|t| {
+                format!(
+                    "- key \"{}\": \"{}\", {} in {}",
+                    t.key, t.label, t.agent, t.project
+                )
+            })
             .collect();
-        let listed = if lines.is_empty() { "(none)".to_string() } else { lines.join("\n") };
+        let listed = if lines.is_empty() {
+            "(none)".to_string()
+        } else {
+            lines.join("\n")
+        };
         format!("\n\nOpen agent tabs:\n{listed}")
     } else {
         String::new()
@@ -126,11 +139,19 @@ pub(super) fn instruction(ctx: &TalkContext, now: chrono::NaiveDateTime) -> Stri
             .todos
             .iter()
             .map(|t| {
-                let place = if t.project.is_empty() { "the Inbox".to_string() } else { t.project.clone() };
+                let place = if t.project.is_empty() {
+                    "the Inbox".to_string()
+                } else {
+                    t.project.clone()
+                };
                 format!("- id \"{}\": \"{}\", in {place}", t.id, t.title())
             })
             .collect();
-        let listed = if lines.is_empty() { "(none)".to_string() } else { lines.join("\n") };
+        let listed = if lines.is_empty() {
+            "(none)".to_string()
+        } else {
+            lines.join("\n")
+        };
         format!("\n\nSaved to-dos, in the order they're to be done:\n{listed}")
     } else {
         String::new()

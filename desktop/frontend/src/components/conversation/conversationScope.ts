@@ -1,16 +1,26 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState } from "react";
+import { useStore } from "zustand";
+import { createStore, type StoreApi } from "zustand/vanilla";
 import type { AgentSessionRef } from "../../agentSession";
+import type { PromptItem } from "../../conversation/types";
 import type { AnswerPath } from "./answerPaths";
 
 // What a row can do outside the conversation: open a file, review the
 // changes, hand text to the tab's composer, or fork the session.
 export interface ConversationActions {
   openFile: (path: string) => void;
+  /** What changed in a file, on the viewer's diff. */
+  openDiff: (path: string) => void;
+  /** A path as it reads from the project's folder. */
+  relative: (path: string) => string;
   /** A path the agent wrote, opened as a click on it in the terminal would. */
   openPath: (path: AnswerPath) => void;
   /** Whether a path only the project or the disk can vouch for is a file. */
   isFile: (path: AnswerPath) => Promise<boolean>;
   reviewChanges: () => void;
+  /** Sends a prompt to the tab's agent; false when it couldn't go. */
+  send: (text: string) => boolean;
+  showTerminal: () => void;
   /** Into the composer, as a quote or as the text to send again. */
   quote: (text: string) => void;
   edit: (text: string) => void;
@@ -31,12 +41,25 @@ export interface ConversationScope extends ConversationActions {
 export interface ConversationState {
   /** The agent is at work or waiting on a question: its last turn isn't over. */
   live: boolean;
-  /** Find has words to look for, so every folded turn shows what it holds. */
+  /** Find has words to look for, so every fold shows what it holds. */
   revealed: boolean;
+  /** The last entry, the only one a next step is offered under. */
+  newest?: string;
+  /** How long each stopped turn ran, by its notice. */
+  stopped: ReadonlyMap<string, number>;
+  /** The edit whose diff shows under its row: the newest in the turn the agent is on. */
+  preview?: string;
+  /** Asks to go back to before a prompt; only for Claude Code between turns. */
+  rewind?: (item: PromptItem) => void;
 }
 
 export const ConversationScopeContext = createContext<ConversationScope | null>(null);
-export const ConversationStateContext = createContext<ConversationState>({ live: false, revealed: false });
+// Held in a store rather than handed down as one value, so a row reads only what
+// it shows: a new entry changes `newest` and `stopped`, and every prompt and
+// fold drawing again for it is what made a long conversation slow.
+export const ConversationStateContext = createContext<StoreApi<ConversationState>>(
+  createStore<ConversationState>(() => ({ live: false, revealed: false, stopped: new Map() })),
+);
 
 export function useConversationScope(): ConversationScope {
   const scope = useContext(ConversationScopeContext);
@@ -44,7 +67,18 @@ export function useConversationScope(): ConversationScope {
   return scope;
 }
 
-export const useConversationState = (): ConversationState => useContext(ConversationStateContext);
+export function useConversationState<T>(select: (state: ConversationState) => T): T {
+  return useStore(useContext(ConversationStateContext), select);
+}
+
+// Whether a fold shows what it holds, and the toggle for it: open while find
+// looks through the conversation, so a match is never folded away.
+export function useFold(): [boolean, () => void] {
+  const revealed = useConversationState((state) => state.revealed);
+  const [open, setOpen] = useState(false);
+  const shown = open || revealed;
+  return [shown, () => setOpen(!shown)];
+}
 
 // Soft fills of the text colour, so a surface reads on any theme.
 export const SURFACE = "bg-[color-mix(in_srgb,var(--text-primary)_5%,transparent)]";

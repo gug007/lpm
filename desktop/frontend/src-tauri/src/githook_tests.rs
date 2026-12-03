@@ -48,7 +48,10 @@ fn falls_back_to_the_hook_file_name() {
 #[test]
 fn cleans_colours_spinners_and_blank_runs() {
     let raw = "\u{1b}[33m⠋ Running\r\u{1b}[31m✖ eslint --fix\u{1b}[39m\n\n\n\nsrc/a.ts\u{1b}]8;;file:///a\u{7}\n  1:1  error  x  rule  \n\n";
-    assert_eq!(clean(raw), "✖ eslint --fix\n\nsrc/a.ts\n  1:1  error  x  rule");
+    assert_eq!(
+        clean(raw),
+        "✖ eslint --fix\n\nsrc/a.ts\n  1:1  error  x  rule"
+    );
 }
 
 #[test]
@@ -109,7 +112,10 @@ fn summarizes_tsc() {
 src/index.ts(9,1): error TS2304: Cannot find name 'foo'.
 
 Found 2 errors in the same file, starting at: src/index.ts:4";
-    assert_eq!(summarize(out, "/repo").as_deref(), Some("2 errors in src/index.ts"));
+    assert_eq!(
+        summarize(out, "/repo").as_deref(),
+        Some("2 errors in src/index.ts")
+    );
 }
 
 #[test]
@@ -154,7 +160,11 @@ mod real_git {
         git_out(&cwd, &["config", "user.email", "t@example.com"]).unwrap();
         git_out(&cwd, &["config", "user.name", "T"]).unwrap();
         git_out(&cwd, &["config", "commit.gpgsign", "false"]).unwrap();
-        git_out(&cwd, &["config", "core.hooksPath", &hooks.to_string_lossy()]).unwrap();
+        git_out(
+            &cwd,
+            &["config", "core.hooksPath", &hooks.to_string_lossy()],
+        )
+        .unwrap();
         let path = hooks.join(hook);
         std::fs::write(&path, script).unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -188,24 +198,36 @@ mod real_git {
     fn skipping_hooks_commits() {
         let (_dir, cwd) = repo("pre-commit", "#!/bin/sh\nexit 1\n");
         crate::git::commit_files(&cwd, "add a", &files(), true).unwrap();
-        assert_eq!(git_out(&cwd, &["log", "-1", "--format=%s"]).unwrap(), "add a");
+        assert_eq!(
+            git_out(&cwd, &["log", "-1", "--format=%s"]).unwrap(),
+            "add a"
+        );
     }
 
     #[test]
     fn names_the_files_a_formatter_hook_rewrote() {
-        let (_dir, cwd) = repo("pre-commit", "#!/bin/sh\nprintf 'formatted\\n' > a.txt\nexit 1\n");
+        let (_dir, cwd) = repo(
+            "pre-commit",
+            "#!/bin/sh\nprintf 'formatted\\n' > a.txt\nexit 1\n",
+        );
         match crate::git::commit_files(&cwd, "add a", &files(), false) {
             Err(Stopped::Hook(failure)) => assert_eq!(failure.changed, files()),
             other => panic!("expected a hook failure, got {other:?}"),
         }
         crate::git::commit_files(&cwd, "add a", &files(), true).unwrap();
-        assert_eq!(std::fs::read_to_string(Path::new(&cwd).join("a.txt")).unwrap(), "formatted\n");
+        assert_eq!(
+            std::fs::read_to_string(Path::new(&cwd).join("a.txt")).unwrap(),
+            "formatted\n"
+        );
         assert_eq!(git_out(&cwd, &["show", "HEAD:a.txt"]).unwrap(), "formatted");
     }
 
     #[test]
     fn a_commit_msg_hook_and_the_plain_error_say_so() {
-        let (_dir, cwd) = repo("commit-msg", "#!/bin/sh\necho 'subject must be lower case' >&2\nexit 1\n");
+        let (_dir, cwd) = repo(
+            "commit-msg",
+            "#!/bin/sh\necho 'subject must be lower case' >&2\nexit 1\n",
+        );
         let message = crate::git::git_commit(cwd.clone(), "Add A".into(), files()).unwrap_err();
         assert!(
             message.starts_with("The commit-msg hook stopped this commit"),

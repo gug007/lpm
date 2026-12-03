@@ -13,7 +13,10 @@ struct Recorder {
 impl Recorder {
     fn events(&self) -> Vec<Event<'static>> {
         let envelopes = self.envelopes.lock().unwrap();
-        envelopes.iter().filter_map(|e| e.event().cloned()).collect()
+        envelopes
+            .iter()
+            .filter_map(|e| e.event().cloned())
+            .collect()
     }
 }
 

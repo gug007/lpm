@@ -4,7 +4,10 @@
 
 use crate::config;
 use crate::status::now_millis;
-use crate::todos_model::{apply, move_todo, new_todo, place_new, prune, waiting_in_order, Snapshot, Todo, TodoChange, GONE};
+use crate::todos_model::{
+    apply, move_todo, new_todo, place_new, prune, waiting_in_order, Snapshot, Todo, TodoChange,
+    GONE,
+};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, State};
@@ -20,7 +23,10 @@ struct List {
 
 impl List {
     fn snapshot(&self) -> Snapshot {
-        Snapshot { rev: self.rev, items: self.items.clone() }
+        Snapshot {
+            rev: self.rev,
+            items: self.items.clone(),
+        }
     }
 }
 
@@ -95,7 +101,12 @@ impl TodoStore {
     }
 
     pub fn add(&self, app: &AppHandle, project: &str, text: &str) -> Result<Todo, String> {
-        let todo = new_todo(uuid::Uuid::new_v4().to_string(), project, text, now_millis())?;
+        let todo = new_todo(
+            uuid::Uuid::new_v4().to_string(),
+            project,
+            text,
+            now_millis(),
+        )?;
         self.mutate(app, |items| Ok(place_new(items, todo)))
     }
 
@@ -108,7 +119,13 @@ impl TodoStore {
     }
 
     /// Puts a to-do just before `before`, or just after `after`, in To do.
-    pub fn move_to(&self, app: &AppHandle, id: &str, before: Option<&str>, after: Option<&str>) -> Result<Snapshot, String> {
+    pub fn move_to(
+        &self,
+        app: &AppHandle,
+        id: &str,
+        before: Option<&str>,
+        after: Option<&str>,
+    ) -> Result<Snapshot, String> {
         self.mutate(app, |items| move_todo(items, id, before, after))?;
         Ok(self.snapshot())
     }
@@ -131,12 +148,22 @@ pub fn todos_list(store: State<'_, TodoStore>) -> Snapshot {
 }
 
 #[tauri::command(async)]
-pub fn todo_add(app: AppHandle, store: State<'_, TodoStore>, project: String, text: String) -> Result<Todo, String> {
+pub fn todo_add(
+    app: AppHandle,
+    store: State<'_, TodoStore>,
+    project: String,
+    text: String,
+) -> Result<Todo, String> {
     store.add(&app, &project, &text)
 }
 
 #[tauri::command(async)]
-pub fn todo_update(app: AppHandle, store: State<'_, TodoStore>, id: String, change: TodoChange) -> Result<Todo, String> {
+pub fn todo_update(
+    app: AppHandle,
+    store: State<'_, TodoStore>,
+    id: String,
+    change: TodoChange,
+) -> Result<Todo, String> {
     store.update(&app, &id, change)
 }
 

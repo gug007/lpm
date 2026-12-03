@@ -90,6 +90,11 @@ data class ConversationState(
     val lists: Map<String, ConversationList> = emptyMap(),
     /** Opened tool calls, by [ConversationStore.detailKey]. */
     val details: Map<String, ConversationDetail> = emptyMap(),
+    /**
+     * What each call last showed, by terminal and entry: kept on screen while what it has
+     * once it moves on is read.
+     */
+    val held: Map<String, ConversationDetail.Parts> = emptyMap(),
     /** Prompts' attached images by [ConversationStore.imageKey], fetched as they show. */
     val images: Map<String, ConversationImage> = emptyMap()
 )

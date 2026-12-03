@@ -4,10 +4,10 @@
 //! can't be made, or data that can't be read, comes back as words the card
 //! shows. Only a missing project or action is an error. An action's app, the
 //! page its tab shows, is made the same way.
+use crate::action_exec::{action_place, size_words};
 use crate::config::popup::{
     command_of, data_part, is_inline_page, popup_site, PopupData, PopupSite, View, SHOWN,
 };
-use crate::action_exec::{action_place, size_words};
 use crate::popup_cache;
 use crate::popup_run;
 use serde::Serialize;
@@ -117,7 +117,11 @@ pub(crate) fn content(
 fn fingerprint(site: &PopupSite) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    format!("{:?}{}{:?}{}{:?}", site.def, site.cwd, site.env, site.root, site.held).hash(&mut hasher);
+    format!(
+        "{:?}{}{:?}{}{:?}",
+        site.def, site.cwd, site.env, site.root, site.held
+    )
+    .hash(&mut hasher);
     hasher.finish()
 }
 
@@ -136,7 +140,10 @@ fn make(project: &str, action: &str, site: &PopupSite) -> PopupContent {
         out.error = "This page runs commands from the repo's .lpm.yml, which wait until you allow them in lpm.".into();
         return out;
     }
-    if let Some(file) = def.data_file().filter(|file| site.held.contains(&data_part(file))) {
+    if let Some(file) = def
+        .data_file()
+        .filter(|file| site.held.contains(&data_part(file)))
+    {
         out.error = format!(
             "This page reads {file}, which the repo's .lpm.yml names, so it waits until you allow it in lpm."
         );
@@ -157,7 +164,11 @@ fn make(project: &str, action: &str, site: &PopupSite) -> PopupContent {
     let (page, data) = std::thread::scope(|scope| {
         let data = scope.spawn(|| runner.data(&def.data));
         let page = runner.page(&def.source);
-        (page, data.join().unwrap_or_else(|_| Err("The data command stopped.".into())))
+        (
+            page,
+            data.join()
+                .unwrap_or_else(|_| Err("The data command stopped.".into())),
+        )
     });
     match page {
         Ok((html, file)) => {
@@ -189,15 +200,25 @@ struct Runner<'a> {
 
 impl<'a> Runner<'a> {
     fn new(project: &str, action: &str, site: &'a PopupSite) -> Self {
-        let (dir, mut env) =
-            action_place(project, &site.root, site.ssh.is_some(), &site.cwd, &site.env);
+        let (dir, mut env) = action_place(
+            project,
+            &site.root,
+            site.ssh.is_some(),
+            &site.cwd,
+            &site.env,
+        );
         env.insert("LPM_ACTION".into(), action.to_string());
         let within = site.def.repo.then(|| {
             Path::new(&site.root)
                 .canonicalize()
                 .unwrap_or_else(|_| PathBuf::from(&site.root))
         });
-        Self { site, dir, env, within }
+        Self {
+            site,
+            dir,
+            env,
+            within,
+        }
     }
 
     fn run(&self, cmd: &str, max: usize) -> Result<String, String> {
@@ -206,7 +227,13 @@ impl<'a> Runner<'a> {
     }
 
     fn read(&self, path: &str, max: usize) -> Result<(String, Option<String>), String> {
-        popup_run::read_file(self.site.ssh.as_ref(), &self.dir, path, max, self.within.as_deref())
+        popup_run::read_file(
+            self.site.ssh.as_ref(),
+            &self.dir,
+            path,
+            max,
+            self.within.as_deref(),
+        )
     }
 
     /// The page: what a `$(command)` prints, the page written in the config

@@ -240,9 +240,11 @@ enum Wire {
         json(["t": "backgroundRuns", "project": project])
     }
     /// A launch with an agent only for a Mac whose `features` has "agentLaunch";
-    /// without one it's the plain shell every Mac opens.
-    static func newTerminal(project: String, launch: AgentLaunch = AgentLaunch()) -> String {
+    /// without one it's the plain shell every Mac opens, with `typed` at its
+    /// prompt for one that has "terminalTyped".
+    static func newTerminal(project: String, launch: AgentLaunch = AgentLaunch(), typed: String = "") -> String {
         var o: [String: Any] = ["t": "newTerminal", "project": project]
+        if launch.agent.isEmpty, !typed.isEmpty { o["typed"] = typed }
         if !launch.agent.isEmpty {
             o["agent"] = launch.agent
             for (key, value) in [("model", launch.model), ("effort", launch.effort), ("prompt", launch.prompt)]
@@ -473,6 +475,15 @@ enum Wire {
               "dialog": read.dialog?.id ?? "", "reqId": reqId])
     }
 
+    /// Have Claude Code go back to before a prompt, passing `skip` later prompts
+    /// that read the same; `code` restores its files too. Only for a Mac whose
+    /// `features` has "rewindAgent".
+    static func rewindAgent(project: String, terminalId: String, item: String, prompt: String, skip: Int,
+                            code: Bool, reqId: String) -> String {
+        json(["t": "rewindAgent", "project": project, "terminalId": terminalId, "item": item, "prompt": prompt,
+              "skip": skip, "restore": code ? "both" : "conversation", "reqId": reqId])
+    }
+
     /// Answer the agent a notification is about, naming the report it answers.
     /// Only for a Mac whose `features` has "answerAgent".
     static func answerAgent(_ answer: AgentAnswer, reqId: String) -> String {
@@ -653,6 +664,15 @@ enum Wire {
         return json(o)
     }
     static func todoRemove(id: String) -> String { json(["t": "todoRemove", "id": id]) }
+
+    // MARK: queued prompts (a Mac whose `features` has "queuedPrompts")
+
+    static func queued() -> String { json(["t": "queued"]) }
+    static func queuePrompt(project: String, terminalId: String, text: String) -> String {
+        json(["t": "queuePrompt", "project": project, "terminalId": terminalId, "text": text])
+    }
+    static func queuedSendNow(id: String) -> String { json(["t": "queuedSendNow", "id": id]) }
+    static func queuedRemove(id: String) -> String { json(["t": "queuedRemove", "id": id]) }
     static func todoRun(id: String, agent: String, place: String) -> String {
         json(["t": "todoRun", "id": id, "agent": agent, "where": place])
     }
@@ -998,6 +1018,9 @@ enum Wire {
         case runAfterArm(project: String, error: String?)
         // The Mac's whole to-do list, as a reply to any to-do request or a push.
         case todos(rev: Int, items: [TodoItem], error: String?)
+        // Every tab's queued prompts, as a reply to any queue request or a push;
+        // a prompt the Mac wouldn't queue comes back to go in its tab's input.
+        case queued(rev: Int, items: [QueuedPrompt], refused: RefusedPrompt?)
         case gitScanSecrets(SecretScanReply)
         case gitBranchFiles(BranchFilesReply)
         case gitBranchDiffs(project: String, entries: [GitDiffEntry], error: String?)
@@ -1035,6 +1058,8 @@ enum Wire {
         case apnsToken(ok: Bool)
         // How an answer sent from a notification went; `error` is a sentence to show.
         case answerAgent(reqId: String, error: String?)
+        // How a rewind to before a prompt went; `error` is a sentence to show.
+        case rewindAgent(reqId: String, error: String?)
         case liveActivity(ok: Bool)
         // Composer parity replies.
         case composerActions([ComposerAction])
@@ -1502,6 +1527,14 @@ enum Wire {
                 return .todos(rev: (obj["rev"] as? NSNumber)?.intValue ?? 0,
                               items: (obj["items"] as? [[String: Any]] ?? []).compactMap(TodoItem.init),
                               error: failed ? (obj["error"] as? String ?? "The Mac couldn't change the to-do.") : nil)
+            case "queued":
+                let failed = obj["ok"] as? Bool == false
+                let refused = failed ? RefusedPrompt(terminal: obj["terminalId"] as? String ?? "",
+                                                     text: obj["text"] as? String ?? "",
+                                                     error: obj["error"] as? String ?? "The Mac couldn't queue it.") : nil
+                return .queued(rev: (obj["rev"] as? NSNumber)?.intValue ?? 0,
+                               items: (obj["items"] as? [[String: Any]] ?? []).compactMap(QueuedPrompt.init),
+                               refused: refused)
             case "runAfter":
                 return .runAfter((obj["waits"] as? [[String: Any]] ?? []).compactMap(RunAfterWait.init))
             case "runAfterOptions":
@@ -1600,6 +1633,10 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .answerAgent(reqId: Wire.reqIdString(obj["reqId"]),
                                     error: ok ? nil : (obj["error"] as? String ?? "The Mac couldn't send it."))
+            case "rewindAgent":
+                let ok = obj["ok"] as? Bool ?? false
+                return .rewindAgent(reqId: Wire.reqIdString(obj["reqId"]),
+                                    error: ok ? nil : (obj["error"] as? String ?? "Claude couldn't rewind."))
             case "liveActivity": return .liveActivity(ok: obj["ok"] as? Bool ?? false)
             case "composerActions":
                 return .composerActions((obj["actions"] as? [[String: Any]] ?? []).map(ComposerAction.init))

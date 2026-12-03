@@ -1238,8 +1238,8 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
     crate::gitwatch::drop_conn(&app, conn_id); // and the projects its review panes watched
     crate::porttunnel::drop_host_conn(conn_id); // close the streams it had open here
     crate::remote::relayed::drop_conn(conn_id); // end the phones it was carrying here
-                                             // Release any terminal control this peer held so ownership transfers back to a
-                                             // host window (or another presenter) instead of stranding on a gone client.
+                                                // Release any terminal control this peer held so ownership transfers back to a
+                                                // host window (or another presenter) instead of stranding on a gone client.
     let owner = ownership::owner(&hub, &device_id);
     for (id, new_owner) in app
         .state::<crate::control::ControlState>()
@@ -1932,7 +1932,9 @@ fn handle_sync(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {
                     .unwrap_or_default();
             let mut applied = 0u64;
             let mut errors: Vec<String> = Vec::new();
-            match crate::peersync::backup_before(items.iter().map(|i| (i.kind.as_str(), i.name.as_str()))) {
+            match crate::peersync::backup_before(
+                items.iter().map(|i| (i.kind.as_str(), i.name.as_str())),
+            ) {
                 Ok(_) => {
                     // Sidecar entries to write after the files land (revisions of the
                     // received units, keyed under the sending Mac's device id).
@@ -2104,7 +2106,11 @@ fn dispatch_invoke(
     // page a headless host has none of.
     if cmd == "agent_usage_stats" || cmd == crate::weekly_recap::RECAP_CMD {
         let days = args.get("days").and_then(Value::as_i64).unwrap_or(30);
-        let week = args.get("week").and_then(Value::as_str).unwrap_or_default().to_string();
+        let week = args
+            .get("week")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
         let period = args
             .get("period")
             .and_then(|v| serde_json::from_value(v.clone()).ok())
@@ -3787,7 +3793,10 @@ mod tests {
         assert!(pair_request_refusal(true).is_none());
         let frame = pair_request_refusal(false).expect("a headless host must refuse");
         assert_eq!(frame.get("t").and_then(Value::as_str), Some("error"));
-        let message = frame.get("error").and_then(Value::as_str).unwrap_or_default();
+        let message = frame
+            .get("error")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         assert!(message.contains("pairing code"), "{message}");
     }
 }

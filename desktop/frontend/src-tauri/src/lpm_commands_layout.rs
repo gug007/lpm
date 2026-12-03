@@ -70,7 +70,9 @@ impl Layout {
     pub(crate) fn move_folder(&mut self, from: &str, to: Option<&str>) {
         let mut folders = Vec::new();
         for folder in &self.folders {
-            if let Some(moved) = moved_folder(folder, from, to).unwrap_or_else(|| Some(folder.clone())) {
+            if let Some(moved) =
+                moved_folder(folder, from, to).unwrap_or_else(|| Some(folder.clone()))
+            {
                 add_folder(&mut folders, &moved);
             }
         }
@@ -86,7 +88,9 @@ impl Layout {
 }
 
 fn path_of(owner: &str) -> PathBuf {
-    config::lpm_dir().join(LAYOUT_DIR).join(format!("{owner}.json"))
+    config::lpm_dir()
+        .join(LAYOUT_DIR)
+        .join(format!("{owner}.json"))
 }
 
 pub(crate) fn global_path() -> PathBuf {
@@ -130,8 +134,12 @@ where
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let text = serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?;
-    crate::fsatomic::write(path, format!("{text}\n").as_bytes(), crate::fsatomic::Mode::Preserve(0o644))
-        .map_err(|e| e.to_string())
+    crate::fsatomic::write(
+        path,
+        format!("{text}\n").as_bytes(),
+        crate::fsatomic::Mode::Preserve(0o644),
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Sorted, so two computers holding the same layout hold the same file.

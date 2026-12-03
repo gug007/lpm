@@ -184,8 +184,8 @@ pub(crate) fn parse_days(value: &DaysValue, short_months: &str) -> Result<Parsed
     if let [DayItem::Text(t)] = items.as_slice() {
         let t = t.trim().to_lowercase();
         if t.contains(char::is_whitespace) {
-            let rule = parse_nth(&t)
-                .ok_or("Use a position like \"first mon\" or \"last weekday\".")?;
+            let rule =
+                parse_nth(&t).ok_or("Use a position like \"first mon\" or \"last weekday\".")?;
             return finish(ParsedDays::Rule(rule), short_months);
         }
     }
@@ -199,10 +199,14 @@ pub(crate) fn parse_days(value: &DaysValue, short_months: &str) -> Result<Parsed
             Kind::On(d) => on.push(d),
         }
     }
-    let kinds = [!weekdays.is_empty(), !dates.is_empty() || last, !on.is_empty()]
-        .iter()
-        .filter(|k| **k)
-        .count();
+    let kinds = [
+        !weekdays.is_empty(),
+        !dates.is_empty() || last,
+        !on.is_empty(),
+    ]
+    .iter()
+    .filter(|k| **k)
+    .count();
     if kinds > 1 {
         return Err("Use weekdays, dates of the month or calendar dates — not a mix.".into());
     }
@@ -256,7 +260,9 @@ fn days_in_month(date: NaiveDate) -> u32 {
     } else {
         NaiveDate::from_ymd_opt(y, m + 1, 1)
     };
-    next.and_then(|n| n.pred_opt()).map(|d| d.day()).unwrap_or(28)
+    next.and_then(|n| n.pred_opt())
+        .map(|d| d.day())
+        .unwrap_or(28)
 }
 
 fn weekday_of(date: NaiveDate) -> u8 {
@@ -281,10 +287,7 @@ fn nth_matches(date: NaiveDate, nth: u8, of: NthOf) -> bool {
                 return false;
             }
             let workdays: Vec<u32> = (1..=dim)
-                .filter(|day| {
-                    date.with_day(*day)
-                        .is_some_and(|x| weekday_of(x) < 5)
-                })
+                .filter(|day| date.with_day(*day).is_some_and(|x| weekday_of(x) < 5))
                 .collect();
             let pick = if nth == LAST {
                 workdays.last()
@@ -338,7 +341,10 @@ impl DateRule {
                 });
             }
             DateRule::On(dates) => {
-                let list: Vec<String> = dates.iter().map(|d| d.format("%Y-%m-%d").to_string()).collect();
+                let list: Vec<String> = dates
+                    .iter()
+                    .map(|d| d.format("%Y-%m-%d").to_string())
+                    .collect();
                 v["onDates"] = json!(list);
             }
         }
@@ -364,7 +370,9 @@ impl IntervalLimits {
         };
         let minute = t.hour() * 60 + t.minute();
         self.day_ok(t.date_naive())
-            && self.window.is_none_or(|(from, until)| minute >= from && minute <= until)
+            && self
+                .window
+                .is_none_or(|(from, until)| minute >= from && minute <= until)
     }
 
     /// The first moment at or after `at` a run may start.

@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use tauri::AppHandle;
 
 /// The login shell, from the account database when nothing set $SHELL.
-const LOGIN_SHELL: &str = r#"s="${SHELL:-$(getent passwd "$(id -un)" | cut -d: -f7)}"; exec "${s:-/bin/bash}" -l"#;
+const LOGIN_SHELL: &str =
+    r#"s="${SHELL:-$(getent passwd "$(id -un)" | cut -d: -f7)}"; exec "${s:-/bin/bash}" -l"#;
 
 pub(crate) fn builder(
     app: &AppHandle,

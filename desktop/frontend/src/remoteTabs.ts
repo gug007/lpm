@@ -1,6 +1,6 @@
 import { agentSessionOf, resumableSessionRefOf, type AgentSessionRef } from "./agentSession";
 import { isClaudeTab } from "./claudeTab";
-import { canForkSession } from "./forkSession";
+import { canForkSession, forkedFromOf } from "./forkSession";
 import { followsAgentTitle, terminalDisplayLabel, type TerminalInstance } from "./paneTree";
 import { peerSlugOf } from "./peer/markers";
 import type { ClaudeSwitch } from "./store/claudeSwitches";
@@ -9,7 +9,8 @@ import { detectAICLI } from "./slashCommands";
 // One terminal tab as phones and paired Macs see it. `cli` is detected from the
 // launch command (empty for plain shells). `agentSession` is the conversation
 // whose transcript the phone's copy key reads, so only for tabs whose
-// transcripts are on this Mac. `resumable` is the session id of the past
+// transcripts are on this Mac; a Claude fork that saved nothing yet also names
+// the session it branched from, whose conversation it holds until then. `resumable` is the session id of the past
 // conversation the tab holds, for any agent Resume session lists, so the
 // phone's list opens that tab instead of a second agent. The `can*` flags gate the phone's tab menu the
 // way the desktop's own tab menu is gated. While the tab moves to another
@@ -46,6 +47,7 @@ export function remoteTabOf(
   const canFork = canForkSession(t.resumeCmd);
   const local = localSessions && peerSlugOf(t.id) === null;
   const session = agentSessionOf(t);
+  const forkedFrom = forkedFromOf(t.startCmd, session?.sessionId);
   return {
     id: t.id,
     // The strip's name, which a running command can stand in for.
@@ -56,7 +58,7 @@ export function remoteTabOf(
     // Same fallback the composer uses: an older persisted tree can carry a tab
     // that predates history keys.
     historyKey: t.historyKey ?? t.id,
-    agentSession: local ? session : null,
+    agentSession: local && session ? (forkedFrom ? { ...session, forkedFrom } : session) : null,
     resumable: (local && (session ?? resumableSessionRefOf(t.resumeCmd))?.sessionId) || null,
     canFork,
     canForkCopy: canFork && sessionsReachable,
@@ -82,6 +84,7 @@ export function sameRemoteTabs(a: RemoteTab[], b: RemoteTab[]): boolean {
         p.historyKey === b[i].historyKey &&
         p.agentSession?.provider === b[i].agentSession?.provider &&
         p.agentSession?.sessionId === b[i].agentSession?.sessionId &&
+        p.agentSession?.forkedFrom === b[i].agentSession?.forkedFrom &&
         p.resumable === b[i].resumable &&
         p.canFork === b[i].canFork &&
         p.canForkCopy === b[i].canForkCopy &&

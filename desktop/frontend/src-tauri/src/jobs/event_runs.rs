@@ -8,9 +8,9 @@ use super::event_happening::{first_time, mark, matches, Happening};
 use super::event_pulls::{self, PullRequestsWanted};
 use super::events::EventKind;
 use super::{
-    active_runs, config, inflight, load_job_state, machines, max_concurrent,
-    record_capacity_skip, resolve_jobs, resolve_standalone_jobs, spawn_pipeline, state_key,
-    under_way, with_state, JobResolved, Schedule, Trigger,
+    active_runs, config, inflight, load_job_state, machines, max_concurrent, record_capacity_skip,
+    resolve_jobs, resolve_standalone_jobs, spawn_pipeline, state_key, under_way, with_state,
+    JobResolved, Schedule, Trigger,
 };
 use crate::sessionproto::PaneInfo;
 use crate::status::StatusEntry;
@@ -150,7 +150,10 @@ pub(super) fn scan_services(app: &AppHandle) {
     let Some(before) = seen_crashes().lock().unwrap().replace(now) else {
         return;
     };
-    let fresh: Vec<&PaneInfo> = crashes.iter().filter(|p| !before.contains(&run_of(p))).collect();
+    let fresh: Vec<&PaneInfo> = crashes
+        .iter()
+        .filter(|p| !before.contains(&run_of(p)))
+        .collect();
     if fresh.is_empty() {
         return;
     }
@@ -266,7 +269,9 @@ pub(super) fn offer(app: &AppHandle, project: &str, job: JobResolved, h: &Happen
     if h.by_me_at.is_some_and(|at| load_job_state(&key).ran_at(at)) {
         return;
     }
-    if inflight().lock().unwrap().contains_key(&key) || active_runs().lock().unwrap().contains_key(&key) {
+    if inflight().lock().unwrap().contains_key(&key)
+        || active_runs().lock().unwrap().contains_key(&key)
+    {
         return;
     }
     let mark = mark(spec.at_most, h, today);

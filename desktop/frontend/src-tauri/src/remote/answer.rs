@@ -58,10 +58,7 @@ pub(super) fn actions(entry: &StatusEntry) -> Vec<&'static str> {
 }
 
 /// The answers left once the alert's dialog was read (`Some`) or couldn't be.
-pub(super) fn with_dialog(
-    actions: Vec<&'static str>,
-    dialog: Option<&Value>,
-) -> Vec<&'static str> {
+pub(super) fn with_dialog(actions: Vec<&'static str>, dialog: Option<&Value>) -> Vec<&'static str> {
     if dialog.is_some() {
         return actions;
     }

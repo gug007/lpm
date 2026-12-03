@@ -4,11 +4,11 @@
 // wall-clock thread modelled on updates::start_auto_check so it survives sleep,
 // and the pipeline runs on worker threads so one slow job never stalls the tick.
 use crate::config;
-use crate::projects_crud::CopyMarks;
-use askform::Ask;
 use crate::jobcal::{self, AtValue, DateRule, DaysValue, IntervalLimits, ParsedDays, DAY_NAMES};
 use crate::notifychannels::NotificationEvent;
+use crate::projects_crud::CopyMarks;
 use crate::sendto;
+use askform::Ask;
 use chrono::{Datelike, TimeZone};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -536,7 +536,9 @@ fn resolve_schedule(sched: &ScheduleDef) -> Result<Schedule, String> {
     if !cron.is_empty() {
         let no_days = matches!(&sched.days, DaysValue::List(v) if v.is_empty());
         if sched.every.is_some() || !sched.at.is_empty() || !no_days {
-            return Err("A cron line says when the job runs on its own — drop at, every and days.".into());
+            return Err(
+                "A cron line says when the job runs on its own — drop at, every and days.".into(),
+            );
         }
         return crate::jobcron::parse(cron, MIN_INTERVAL_SECS).map(Schedule::Cron);
     }
@@ -592,10 +594,14 @@ fn resolve_run(project: &str, run: &RunDef) -> Result<RunTarget, String> {
     let prompt = run.prompt.trim();
     // An action may carry a prompt for the agent it launches; otherwise the
     // three are alternatives.
-    let count = [!action.is_empty(), !cmd.is_empty(), !prompt.is_empty() && action.is_empty()]
-        .iter()
-        .filter(|b| **b)
-        .count();
+    let count = [
+        !action.is_empty(),
+        !cmd.is_empty(),
+        !prompt.is_empty() && action.is_empty(),
+    ]
+    .iter()
+    .filter(|b| **b)
+    .count();
     if count == 0 {
         return Err("Give this job an action, a command, or a prompt to run.".into());
     }
@@ -1029,7 +1035,11 @@ fn day_fire_points(date: chrono::NaiveDate, spec: &CalendarSpec, seed: u64) -> V
 
 /// The days worth looking at for a fire point, nearest first, going forward from
 /// `today` or back from it. Calendar dates are listed outright, however far off.
-fn candidate_days(spec: &CalendarSpec, today: chrono::NaiveDate, forward: bool) -> Vec<chrono::NaiveDate> {
+fn candidate_days(
+    spec: &CalendarSpec,
+    today: chrono::NaiveDate,
+    forward: bool,
+) -> Vec<chrono::NaiveDate> {
     if let Some(DateRule::On(dates)) = &spec.dates {
         let mut days: Vec<_> = dates
             .iter()
@@ -1830,7 +1840,10 @@ fn run_env(
         // Where the lpm-memory skill saves and recalls sessions — a run in a
         // copy still belongs to the original's memory, like its terminals do.
         if let Ok(dir) = crate::session_memory_scope::memory_dir(project) {
-            env.push(("LPM_MEMORY_DIR".to_string(), dir.to_string_lossy().into_owned()));
+            env.push((
+                "LPM_MEMORY_DIR".to_string(),
+                dir.to_string_lossy().into_owned(),
+            ));
         }
     }
     if let Some(v) = scheduled_for {
@@ -2544,9 +2557,9 @@ fn found_nothing(quiet: bool, result: &str, output: Option<&str>) -> bool {
     quiet
         && result == COMPLETED
         && output.is_some_and(|o| {
-            o.trim()
-                .trim_matches(|c: char| matches!(c, '`' | '*' | '"' | '\'' | '.') || c.is_whitespace())
-                == NOTHING_TO_REPORT
+            o.trim().trim_matches(|c: char| {
+                matches!(c, '`' | '*' | '"' | '\'' | '.') || c.is_whitespace()
+            }) == NOTHING_TO_REPORT
         })
 }
 
@@ -2642,7 +2655,10 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
     // The job's own Claude account, else the project's fixed one, as a
     // scheduled terminal gets; a resumed session goes back to the account
     // holding its transcript.
-    let target = copy.as_deref().or(ran_in.as_deref()).unwrap_or(split_key(key).0);
+    let target = copy
+        .as_deref()
+        .or(ran_in.as_deref())
+        .unwrap_or(split_key(key).0);
     let crate::claude_pool::Spawn {
         env: claude,
         account,
@@ -2881,7 +2897,10 @@ fn dispatch_run(
                 // A standalone run has no project folder in its env; the skill
                 // reads this one before guessing from the working directory.
                 env.retain(|(k, _)| k != "LPM_MEMORY_DIR");
-                env.push(("LPM_MEMORY_DIR".to_string(), dir.to_string_lossy().into_owned()));
+                env.push((
+                    "LPM_MEMORY_DIR".to_string(),
+                    dir.to_string_lossy().into_owned(),
+                ));
                 crate::jobmemory::instruction(dir, &job.id)
             });
             spawn_captured(
@@ -3305,7 +3324,15 @@ fn refresh_rows(app: &AppHandle, key: &str) {
 }
 
 fn emit_status(app: &AppHandle, project: &str, job_id: &str, result: &str, copy: &Option<String>) {
-    emit_status_detail(app, project, job_id, result, copy, None, SendOut::Report(None));
+    emit_status_detail(
+        app,
+        project,
+        job_id,
+        result,
+        copy,
+        None,
+        SendOut::Report(None),
+    );
 }
 
 /// Every status goes to the views; how a run ended also goes wherever the job
@@ -3370,7 +3397,11 @@ fn outcome_words(result: &str) -> Option<(&'static str, &'static str, &'static s
         FOUND_WORK => ("Automation found work", "started working", "▶️"),
         ERROR => ("Automation hit a problem", "needs a look", "⚠️"),
         TIMED_OUT => ("Automation stopped", "ran too long and was stopped", "⏱️"),
-        ASKED => ("Automation needs your answer", "is waiting for your answer", "❓"),
+        ASKED => (
+            "Automation needs your answer",
+            "is waiting for your answer",
+            "❓",
+        ),
         _ => return None,
     })
 }
@@ -3674,7 +3705,14 @@ fn finish_orphan(
 ) {
     let log = std::fs::read_to_string(&run.log_path).unwrap_or_default();
     let entry = orphan_entry(run, &log, canceled, timed_out, now_secs(), ended_at);
-    if ended_quietly(app, key, run.quiet, false, &entry.result, entry.output.as_deref()) {
+    if ended_quietly(
+        app,
+        key,
+        run.quiet,
+        false,
+        &entry.result,
+        entry.output.as_deref(),
+    ) {
         return;
     }
     let report = entry.output.clone();
@@ -4193,7 +4231,8 @@ pub fn list_all_jobs() -> Result<Vec<Value>, String> {
     }
     let archived = crate::project_archive::hidden_names();
     if !archived.is_empty() {
-        out.iter_mut().for_each(|row| mark_archived_targets(row, &archived));
+        out.iter_mut()
+            .for_each(|row| mark_archived_targets(row, &archived));
     }
     Ok(out)
 }
@@ -4222,7 +4261,10 @@ pub(crate) fn job_count(project: &str) -> usize {
 /// on does, never firing for every run missed while it was archived.
 pub(crate) fn resume_from_now(project: &str) {
     let now = now_secs();
-    let ids: Vec<String> = resolve_jobs(project).into_iter().map(|(id, _, _)| id).collect();
+    let ids: Vec<String> = resolve_jobs(project)
+        .into_iter()
+        .map(|(id, _, _)| id)
+        .collect();
     let _ = with_state(|f| {
         for id in &ids {
             if let Some(st) = f.jobs.get_mut(&state_key(project, id)) {
@@ -4344,8 +4386,7 @@ pub fn run_job_now(app: AppHandle, project: String, job_id: String) -> Result<()
     }
     if ask::open_in(&st).is_some() {
         return Err(
-            "This automation is waiting for your answer. Answer or skip its question first."
-                .into(),
+            "This automation is waiting for your answer. Answer or skip its question first.".into(),
         );
     }
     spawn_pipeline(&app, &project, job, Trigger::Manual);
@@ -4559,7 +4600,14 @@ fn start_followup(
             effort: effort.clone(),
         },
         None => CaptureSpec {
-            cmdline: agent_prompt_cmdline(&agent, &model, &effort, full_access, browser, &condensed),
+            cmdline: agent_prompt_cmdline(
+                &agent,
+                &model,
+                &effort,
+                full_access,
+                browser,
+                &condensed,
+            ),
             agent: Some(agent),
             copy: tail.copy.clone(),
             ran_in: tail.ran_in.clone(),
@@ -5513,7 +5561,11 @@ mod tests {
     }
 
     fn local(y: i32, m: u32, d: u32, h: u32, min: u32) -> i64 {
-        local_epoch(chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap(), h * 60 + min).unwrap()
+        local_epoch(
+            chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap(),
+            h * 60 + min,
+        )
+        .unwrap()
     }
 
     fn resolve_yaml(yaml: &str) -> Result<Schedule, String> {
@@ -5523,10 +5575,14 @@ mod tests {
 
     #[test]
     fn several_times_a_day() {
-        let Schedule::Calendar(spec) = resolve_yaml("at: ['17:30', '09:00']\ndays: [mon]").unwrap() else {
+        let Schedule::Calendar(spec) = resolve_yaml("at: ['17:30', '09:00']\ndays: [mon]").unwrap()
+        else {
             panic!("expected a calendar schedule")
         };
-        assert_eq!((spec.at_min, spec.also_at.clone()), (540, vec![17 * 60 + 30]));
+        assert_eq!(
+            (spec.at_min, spec.also_at.clone()),
+            (540, vec![17 * 60 + 30])
+        );
         // Monday 12 October 2026.
         let monday = chrono::NaiveDate::from_ymd_opt(2026, 10, 12).unwrap();
         assert_eq!(
@@ -5543,18 +5599,31 @@ mod tests {
             panic!("expected a calendar schedule")
         };
         let now = local(2026, 10, 11, 12, 0);
-        assert_eq!(next_fire_point(&spec, now, 0), Some(local(2026, 10, 31, 8, 0)));
-        assert_eq!(most_recent_fire_point(&spec, now, 0), Some(local(2026, 10, 1, 8, 0)));
+        assert_eq!(
+            next_fire_point(&spec, now, 0),
+            Some(local(2026, 10, 31, 8, 0))
+        );
+        assert_eq!(
+            most_recent_fire_point(&spec, now, 0),
+            Some(local(2026, 10, 1, 8, 0))
+        );
 
         let Schedule::Calendar(nth) = resolve_yaml("at: '10:00'\ndays: first mon").unwrap() else {
             panic!("expected a calendar schedule")
         };
-        assert_eq!(next_fire_point(&nth, now, 0), Some(local(2026, 11, 2, 10, 0)));
+        assert_eq!(
+            next_fire_point(&nth, now, 0),
+            Some(local(2026, 11, 2, 10, 0))
+        );
 
-        let Schedule::Calendar(once) = resolve_yaml("at: '14:00'\ndays: [2027-03-01]").unwrap() else {
+        let Schedule::Calendar(once) = resolve_yaml("at: '14:00'\ndays: [2027-03-01]").unwrap()
+        else {
             panic!("expected a calendar schedule")
         };
-        assert_eq!(next_fire_point(&once, now, 0), Some(local(2027, 3, 1, 14, 0)));
+        assert_eq!(
+            next_fire_point(&once, now, 0),
+            Some(local(2027, 3, 1, 14, 0))
+        );
         assert_eq!(next_fire_point(&once, local(2027, 3, 1, 15, 0), 0), None);
 
         assert!(resolve_yaml("at: '08:00'\ndays: [1]\npickDays: 1").is_err());
@@ -5563,8 +5632,14 @@ mod tests {
 
     #[test]
     fn interval_held_to_a_window() {
-        let s = resolve_yaml("every: 30m\nat: '09:00'\nuntil: '18:00'\ndays: [mon, tue, wed, thu, fri]").unwrap();
-        let Schedule::Interval { limits: Some(_), .. } = &s else {
+        let s = resolve_yaml(
+            "every: 30m\nat: '09:00'\nuntil: '18:00'\ndays: [mon, tue, wed, thu, fri]",
+        )
+        .unwrap();
+        let Schedule::Interval {
+            limits: Some(_), ..
+        } = &s
+        else {
             panic!("expected an interval with limits")
         };
         let friday_evening = local(2026, 10, 16, 17, 50) as u64;
@@ -5805,18 +5880,30 @@ mod tests {
     #[test]
     fn cron_schedules_fire_on_their_line() {
         let s = resolve_yaml("cron: '0 18 * * 5'").unwrap();
-        assert_eq!(schedule_json(&s), json!({ "mode": "cron", "cron": "0 18 * * 5" }));
+        assert_eq!(
+            schedule_json(&s),
+            json!({ "mode": "cron", "cron": "0 18 * * 5" })
+        );
         // Friday 2026-07-10: due once 18:00 has passed a run made before it,
         // and only then.
-        let six = local_epoch(chrono::NaiveDate::from_ymd_opt(2026, 7, 10).unwrap(), 18 * 60).unwrap() as u64;
+        let six = local_epoch(
+            chrono::NaiveDate::from_ymd_opt(2026, 7, 10).unwrap(),
+            18 * 60,
+        )
+        .unwrap() as u64;
         assert!(!is_due(&s, six - 3_600, six - 60, 0));
         assert!(is_due(&s, six - 3_600, six + 60, 0));
         assert!(!is_due(&s, six + 30, six + 60, 0));
         assert_eq!(due_fire_at(&s, six - 3_600, six + 60, 0), Some(six));
-        assert_eq!(next_fire_at(&s, six, six, 0), Some((six + 7 * 86_400) as i64));
+        assert_eq!(
+            next_fire_at(&s, six, six, 0),
+            Some((six + 7 * 86_400) as i64)
+        );
 
         assert!(resolve_yaml("cron: '0 18 * * 5'\nat: '09:00'").is_err());
-        assert!(resolve_yaml("cron: '* * * * *'").unwrap_err().contains("5 minutes"));
+        assert!(resolve_yaml("cron: '* * * * *'")
+            .unwrap_err()
+            .contains("5 minutes"));
     }
 
     #[test]
@@ -6093,7 +6180,15 @@ mod tests {
         let var = |env: &[(String, String)], key: &str| {
             env.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())
         };
-        let copy = run_env("blog", "n", "/c", Trigger::Manual, None, None, Some("blog-x1"));
+        let copy = run_env(
+            "blog",
+            "n",
+            "/c",
+            Trigger::Manual,
+            None,
+            None,
+            Some("blog-x1"),
+        );
         assert_eq!(var(&copy, "LPM_PROJECT_NAME").as_deref(), Some("blog"));
         assert_eq!(var(&copy, "LPM_RUN_PROJECT").as_deref(), Some("blog-x1"));
         assert_eq!(var(&copy, "LPM_IS_COPY").as_deref(), Some("1"));
@@ -6514,7 +6609,11 @@ mod tests {
             "{\"type\":\"result\",\"subtype\":\"success\",\"result\":\"\",\"session_id\":\"s\"}",
         );
         let got = fallback_output(Some("claude"), &raw);
-        assert!(!got.contains("argumentHint"), "raw JSON leaked into the summary: {}", &got[..80.min(got.len())]);
+        assert!(
+            !got.contains("argumentHint"),
+            "raw JSON leaked into the summary: {}",
+            &got[..80.min(got.len())]
+        );
         assert_eq!(got, "It ended without a message.");
         // Text Claude never wrapped in an event is still why a run died.
         assert_eq!(
@@ -6597,7 +6696,8 @@ mod tests {
         assert_eq!(latest_message(&st), Some((2, "second".to_string())));
 
         let long = "é".repeat(PREVIEW_CHARS + 10);
-        st.history.push(entry(5, COMPLETED, Some(&long), None, None, None));
+        st.history
+            .push(entry(5, COMPLETED, Some(&long), None, None, None));
         let (at, text) = latest_message(&st).expect("a message");
         assert_eq!(at, 5);
         assert_eq!(text.chars().count(), PREVIEW_CHARS);
@@ -7118,7 +7218,15 @@ mod tests {
 
     #[test]
     fn memory_is_only_for_prompts_that_can_write_it() {
-        let memory = |run: RunDef| resolve_run("p", &RunDef { memory: true, ..run });
+        let memory = |run: RunDef| {
+            resolve_run(
+                "p",
+                &RunDef {
+                    memory: true,
+                    ..run
+                },
+            )
+        };
         assert!(matches!(
             memory(RunDef {
                 prompt: "any new models?".into(),
@@ -7163,7 +7271,9 @@ mod tests {
         assert!(nothing("  `NOTHING_TO_REPORT`.\n"));
         assert!(nothing("**NOTHING_TO_REPORT**"));
         assert!(!nothing("Nothing new today."));
-        assert!(!nothing("NOTHING_TO_REPORT\nBut one thing: Opus 5.5 is out."));
+        assert!(!nothing(
+            "NOTHING_TO_REPORT\nBut one thing: Opus 5.5 is out."
+        ));
         assert!(!nothing("Found two models. NOTHING_TO_REPORT otherwise."));
         assert!(!found_nothing(true, COMPLETED, None));
         assert!(!found_nothing(true, ERROR, Some("NOTHING_TO_REPORT")));
@@ -7174,30 +7284,50 @@ mod tests {
     fn send_to_defaults_to_lpm_and_takes_only_known_places() {
         let send_to = |v: Option<SendToValue>| resolve_send_to(v.as_ref());
         assert_eq!(send_to(None).unwrap(), vec!["lpm"]);
-        assert_eq!(send_to(Some(SendToValue::One("Telegram".into()))).unwrap(), vec!["telegram"]);
         assert_eq!(
-            send_to(Some(SendToValue::Many(vec!["lpm".into(), "telegram".into(), "lpm".into()])))
-                .unwrap(),
+            send_to(Some(SendToValue::One("Telegram".into()))).unwrap(),
+            vec!["telegram"]
+        );
+        assert_eq!(
+            send_to(Some(SendToValue::Many(vec![
+                "lpm".into(),
+                "telegram".into(),
+                "lpm".into()
+            ])))
+            .unwrap(),
             vec!["lpm", "telegram"]
         );
         assert_eq!(
-            send_to(Some(SendToValue::Many(vec!["Telegram:Releases".into(), "telegram:ops".into()])))
-                .unwrap(),
+            send_to(Some(SendToValue::Many(vec![
+                "Telegram:Releases".into(),
+                "telegram:ops".into()
+            ])))
+            .unwrap(),
             vec!["telegram:releases", "telegram:ops"]
         );
         assert!(send_to(Some(SendToValue::One("telegram:".into()))).is_err());
-        assert!(send_to(Some(SendToValue::Many(vec![]))).unwrap_err().contains("at least one"));
-        assert!(send_to(Some(SendToValue::One("fax".into()))).unwrap_err().contains("\"fax\""));
+        assert!(send_to(Some(SendToValue::Many(vec![])))
+            .unwrap_err()
+            .contains("at least one"));
+        assert!(send_to(Some(SendToValue::One("fax".into())))
+            .unwrap_err()
+            .contains("\"fax\""));
     }
 
     #[test]
     fn a_report_carries_what_the_run_said_and_how_its_check_went() {
-        assert_eq!(report_text(Some("  Two new models.\n"), None).as_deref(), Some("Two new models."));
+        assert_eq!(
+            report_text(Some("  Two new models.\n"), None).as_deref(),
+            Some("Two new models.")
+        );
         assert_eq!(
             report_text(Some("Upgraded."), Some(false)).as_deref(),
             Some("Upgraded.\n\nChecks failed.")
         );
-        assert_eq!(report_text(None, Some(true)).as_deref(), Some("Checks passed."));
+        assert_eq!(
+            report_text(None, Some(true)).as_deref(),
+            Some("Checks passed.")
+        );
         assert_eq!(report_text(Some(" "), None), None);
     }
 }

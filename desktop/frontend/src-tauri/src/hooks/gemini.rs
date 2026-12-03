@@ -1,7 +1,9 @@
 // Gemini CLI: lpm's hooks in its settings.json, which it runs through `bash -c`
 // (PowerShell on Windows) with the event's JSON on stdin, `session_id` first.
 use super::sh::{sid_prep, Frames, Hook};
-use super::{install_json_at, install_remote_json, merge_hooks_json, strip_hooks_json_at, Agent, MARKER};
+use super::{
+    install_json_at, install_remote_json, merge_hooks_json, strip_hooks_json_at, Agent, MARKER,
+};
 use crate::agentkind::AgentKind;
 use crate::hookform::HookForm;
 use serde_json::{json, Value};
@@ -35,7 +37,9 @@ fn settings_path() -> Option<std::path::PathBuf> {
 
 fn install() {
     if let Some(path) = settings_path() {
-        let _ = install_json_at(&path, |data| merge_gemini_hooks_in(data, &crate::hookform::local()));
+        let _ = install_json_at(&path, |data| {
+            merge_gemini_hooks_in(data, &crate::hookform::local())
+        });
     }
 }
 
@@ -56,13 +60,20 @@ pub(super) fn merge_gemini_hooks(data: &[u8]) -> Option<Vec<u8>> {
 /// when unchanged. Empty input starts the file; anything that isn't a JSON
 /// object (Gemini also reads comments, which serde can't keep) is left alone.
 pub(super) fn merge_gemini_hooks_in(data: &[u8], form: &HookForm) -> Option<Vec<u8>> {
-    merge_hooks_json(data, &GEMINI_EVENTS, |_| {}, |event| {
-        let command = match form {
-            HookForm::Shell => gemini_cmd(event),
-            HookForm::Cli(cli) => crate::hookform::powershell_command(cli, AGENT.kind.id(), event, MARKER),
-        };
-        gemini_entry(&command)
-    })
+    merge_hooks_json(
+        data,
+        &GEMINI_EVENTS,
+        |_| {},
+        |event| {
+            let command = match form {
+                HookForm::Shell => gemini_cmd(event),
+                HookForm::Cli(cli) => {
+                    crate::hookform::powershell_command(cli, AGENT.kind.id(), event, MARKER)
+                }
+            };
+            gemini_entry(&command)
+        },
+    )
 }
 
 fn gemini_entry(command: &str) -> Value {

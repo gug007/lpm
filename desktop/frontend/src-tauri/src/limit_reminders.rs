@@ -57,7 +57,13 @@ fn save(items: &[LimitReminder]) -> Result<(), String> {
 }
 
 /// The reminder a request asks for, or why it can't be set.
-fn validate(limit: &str, window: &str, resets_at: i64, name: &str, now: i64) -> Result<LimitReminder, String> {
+fn validate(
+    limit: &str,
+    window: &str,
+    resets_at: i64,
+    name: &str,
+    now: i64,
+) -> Result<LimitReminder, String> {
     let limit = limit.trim();
     if limit.is_empty() || limit.len() > 200 {
         return Err("That limit isn't one lpm knows.".into());
@@ -73,7 +79,11 @@ fn validate(limit: &str, window: &str, resets_at: i64, name: &str, now: i64) -> 
         limit: limit.to_string(),
         window: window.to_string(),
         resets_at,
-        name: if name.is_empty() { limit.to_string() } else { name },
+        name: if name.is_empty() {
+            limit.to_string()
+        } else {
+            name
+        },
     })
 }
 
@@ -101,7 +111,11 @@ fn take_due(items: &mut Vec<LimitReminder>, now: i64) -> Vec<LimitReminder> {
 
 /// What the banner and the phone notification say.
 pub(crate) fn wording(reminder: &LimitReminder) -> (String, String) {
-    let window = if reminder.window == "weekly" { "weekly" } else { "5-hour" };
+    let window = if reminder.window == "weekly" {
+        "weekly"
+    } else {
+        "5-hour"
+    };
     (
         reminder.name.clone(),
         format!("The {window} limit has reset. You can pick up where you left off."),
@@ -136,7 +150,11 @@ pub(crate) fn set(
     Ok(items)
 }
 
-pub(crate) fn clear(app: &AppHandle, limit: &str, window: &str) -> Result<Vec<LimitReminder>, String> {
+pub(crate) fn clear(
+    app: &AppHandle,
+    limit: &str,
+    window: &str,
+) -> Result<Vec<LimitReminder>, String> {
     let items = {
         let _guard = FILE_LOCK.lock().unwrap();
         let mut items = load();
@@ -269,8 +287,14 @@ mod tests {
 
     #[test]
     fn due_reminders_wait_past_the_reset() {
-        let mut items = vec![reminder("codex", "fiveHour", 1_000), reminder("claude:a", "weekly", 5_000)];
-        assert!(take_due(&mut items, 1_000).is_empty(), "the servers get a moment");
+        let mut items = vec![
+            reminder("codex", "fiveHour", 1_000),
+            reminder("claude:a", "weekly", 5_000),
+        ];
+        assert!(
+            take_due(&mut items, 1_000).is_empty(),
+            "the servers get a moment"
+        );
         let due = take_due(&mut items, 1_000 + AFTER_RESET_SECS);
         assert_eq!(due.len(), 1);
         assert_eq!(due[0].limit, "codex");
@@ -282,7 +306,10 @@ mod tests {
     fn wording_names_the_limit_and_window() {
         let (title, body) = wording(&reminder("codex", "weekly", 1));
         assert_eq!(title, "Claude");
-        assert_eq!(body, "The weekly limit has reset. You can pick up where you left off.");
+        assert_eq!(
+            body,
+            "The weekly limit has reset. You can pick up where you left off."
+        );
         let (_, body) = wording(&reminder("codex", "fiveHour", 1));
         assert!(body.starts_with("The 5-hour limit"));
     }

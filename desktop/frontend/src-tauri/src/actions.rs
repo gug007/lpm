@@ -683,9 +683,12 @@ mod command_tests {
                    hello\n\
                    bash: no job control in this shell\n";
         let lines = |login_shell| {
-            output_lines(Box::new(std::io::Cursor::new(out.as_bytes().to_vec())), login_shell)
-                .map(Result::unwrap)
-                .collect::<Vec<_>>()
+            output_lines(
+                Box::new(std::io::Cursor::new(out.as_bytes().to_vec())),
+                login_shell,
+            )
+            .map(Result::unwrap)
+            .collect::<Vec<_>>()
         };
         let all: Vec<String> = out.lines().map(String::from).collect();
         assert_eq!(lines(false), all);

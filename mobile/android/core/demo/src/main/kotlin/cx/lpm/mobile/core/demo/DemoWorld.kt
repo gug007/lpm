@@ -108,6 +108,11 @@ internal class DemoWorld(val clock: Clock) {
     var todoRev = 0
     var todoSeq = 0
 
+    // Prompts held for a tab until its agent is done (send_later.rs).
+    val queued = mutableListOf<DemoQueuedPrompt>()
+    var queuedRev = 0
+    var queuedSeq = 0
+
     // Keep awake: the demo Mac starts kept awake while its agents work.
     var keepAwakeMode = "agents"
     var keepAwakeEndsAt: Long? = null

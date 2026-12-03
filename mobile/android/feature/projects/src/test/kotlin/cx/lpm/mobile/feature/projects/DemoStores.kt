@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.data.git.GitHistoryStore
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.machines.MachineImporter
+import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
 import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.talk.TalkStore
@@ -44,6 +45,7 @@ val ScreenStores: Set<SessionStore.Factory> = setOf(
     SessionStore.Factory(::LpmCommandsStore),
     SessionStore.Factory(::TalkStore),
     SessionStore.Factory(::TodosStore),
+    SessionStore.Factory(::QueuedPromptsStore),
     SessionStore.Factory(::LinkIconStore)
 )
 

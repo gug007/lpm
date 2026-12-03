@@ -49,7 +49,10 @@ pub struct FixLoop {
 
 impl FixLoop {
     pub fn running(&self) -> bool {
-        matches!(self.state, Phase::Starting | Phase::Fixing | Phase::Watching)
+        matches!(
+            self.state,
+            Phase::Starting | Phase::Fixing | Phase::Watching
+        )
     }
 }
 
@@ -151,7 +154,9 @@ pub(crate) fn fix_verdict(agent: Agent, name: &str, waited: Duration, now: i64) 
         return Some(reason);
     }
     match agent {
-        Agent::Exited if waited >= START_GRACE => Some(format!("{name} quit before pushing a fix.")),
+        Agent::Exited if waited >= START_GRACE => {
+            Some(format!("{name} quit before pushing a fix."))
+        }
         Agent::Done(at) if now - at >= done_grace => {
             Some(format!("{name} finished without pushing a fix."))
         }

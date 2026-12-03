@@ -40,8 +40,9 @@ pub(crate) fn parse(out: &str) -> Option<Foreground> {
 
 #[cfg(windows)]
 fn distros() -> &'static std::sync::Mutex<std::collections::HashMap<String, String>> {
-    static DISTROS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, String>>> =
-        std::sync::OnceLock::new();
+    static DISTROS: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, String>>,
+    > = std::sync::OnceLock::new();
     DISTROS.get_or_init(Default::default)
 }
 

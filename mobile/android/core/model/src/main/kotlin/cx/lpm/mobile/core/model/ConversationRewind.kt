@@ -1,0 +1,26 @@
+package cx.lpm.mobile.core.model
+
+/** What rewinding to before a prompt goes back over: the desktop's conversation/rewind.ts. */
+object ConversationRewind {
+    /**
+     * [item]: the prompt's entry, which the conversation stops short of once rewound.
+     * [skip]: later prompts that read the same, to pass on the way up Claude's list.
+     */
+    data class Plan(val item: String, val prompt: String, val skip: Int, val changed: Int)
+
+    fun plan(items: List<ConversationItem>, id: String): Plan? {
+        val at = items.indexOfFirst { it.id == id }
+        val prompt = items.getOrNull(at)?.prompt?.takeIf { it.isNotBlank() } ?: return null
+        val later = items.drop(at + 1)
+        val line = firstLine(prompt)
+        val skip = later.count { item -> item.prompt?.let(::firstLine) == line }
+        val paths = later.mapNotNull { item ->
+            item.tool?.takeIf { it.what == "edit" && it.state == ConversationTool.State.Done }
+                ?.path?.takeIf { it.isNotEmpty() }
+        }
+        return Plan(id, prompt, skip, paths.toSet().size)
+    }
+
+    private fun firstLine(text: String): String =
+        text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim()
+}

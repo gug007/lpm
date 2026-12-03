@@ -130,3 +130,61 @@ fn a_list_sent_again_holds_the_newest_entries() {
     assert_eq!(ids(&now.items), ["b", "d"]);
     assert_eq!(frame["more"], json!(true));
 }
+
+#[test]
+fn a_rewound_conversation_stops_short_of_its_prompt() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("s.jsonl");
+    let prompt = |id: &str| {
+        format!(
+            "{}\n",
+            json!({"type": "user", "uuid": id, "message": {"content": id}})
+        )
+    };
+    std::fs::write(&path, [prompt("a"), prompt("b"), prompt("c")].concat()).unwrap();
+    let mut feed = Feed::new("t".into(), "app".into(), 9);
+    feed.session = session("rewound");
+    let transcript = crate::agent_conversation::Transcript {
+        provider: crate::agent_session_titles::AgentProvider::Claude,
+        path,
+    };
+    feed.reader = Some(Reader::open(transcript, 9).unwrap());
+    let (_, now) = feed.frame().unwrap();
+    feed.sent(now);
+    rewound::rewound(&session("rewound").unwrap(), "b");
+    feed.read(session("rewound"));
+    let (frame, now) = feed.frame().unwrap();
+    assert_eq!(ids(&now.items), ["a"]);
+    assert_eq!(frame["reset"], json!(true));
+    feed.sent(now);
+    rewound::rewound(&session("rewound").unwrap(), "gone");
+    feed.read(session("rewound"));
+    assert_eq!(ids(&feed.frame().unwrap().1.items), ["a", "b", "c"]);
+}
+
+#[test]
+fn a_fork_that_saved_nothing_shows_what_it_branched_from() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("parent.jsonl");
+    let said = |id: &str, at: &str| {
+        let record =
+            json!({"type": "user", "uuid": id, "timestamp": at, "message": {"content": id}});
+        format!("{record}\n")
+    };
+    let before = [
+        said("a", "2026-12-03T06:42:00Z"),
+        said("b", "2026-12-03T06:43:00Z"),
+    ]
+    .concat();
+    std::fs::write(&path, [before, said("c", "2026-12-03T06:50:00Z")].concat()).unwrap();
+    let mut feed = Feed::new("t".into(), "app".into(), 9);
+    feed.session = session("fork");
+    let transcript = crate::agent_conversation::Transcript {
+        provider: crate::agent_session_titles::AgentProvider::Claude,
+        path,
+    };
+    feed.reader = Some(Reader::open(transcript, 9).unwrap());
+    feed.until = Some(1_796_280_300_000);
+    let (_, now) = feed.frame().unwrap();
+    assert_eq!(ids(&now.items), ["a", "b"]);
+}

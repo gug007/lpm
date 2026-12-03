@@ -79,7 +79,10 @@ pub(super) fn settle(asks: &mut [Ask], canceled: bool, at: u64) {
 /// Every question the job holds, with the entry that asked it — None for the
 /// run still going, and for a keyed question, which belongs to no run.
 fn asks(st: &JobState) -> impl Iterator<Item = (Option<u64>, &Ask)> {
-    let live = st.active_run.iter().flat_map(|r| r.asks.iter().map(|a| (None, a)));
+    let live = st
+        .active_run
+        .iter()
+        .flat_map(|r| r.asks.iter().map(|a| (None, a)));
     let asked = st
         .history
         .iter()
@@ -140,7 +143,10 @@ fn find_mut<'a>(st: &'a mut JobState, id: &str) -> Option<(Option<u64>, &'a mut 
 }
 
 /// The job whose live run holds `token`.
-pub(super) fn by_token<'a>(f: &'a mut JobsStateFile, token: &str) -> Option<(&'a String, &'a mut JobState)> {
+pub(super) fn by_token<'a>(
+    f: &'a mut JobsStateFile,
+    token: &str,
+) -> Option<(&'a String, &'a mut JobState)> {
     f.jobs
         .iter_mut()
         .find(|(_, st)| st.active_run.as_ref().and_then(|r| r.token.as_deref()) == Some(token))
@@ -172,8 +178,8 @@ fn open(app: &AppHandle, token: &str, request: &Value) -> Result<Value, String> 
     let request = askform::parse_request(request)?;
     let now = now_secs();
     let (key, ask) = try_with_state(|f| {
-        let (key, st) = by_token(f, token)
-            .ok_or("This run has ended, so it can't ask anything now.")?;
+        let (key, st) =
+            by_token(f, token).ok_or("This run has ended, so it can't ask anything now.")?;
         if open_in(st).is_some() {
             return Err(
                 "This automation is already waiting for an answer to an earlier question."
@@ -221,7 +227,12 @@ fn find_by_token(token: &str, id: &str) -> Option<Ask> {
         load_state_file()
     };
     let (_, st) = by_token(&mut f, token)?;
-    st.active_run.as_ref()?.asks.iter().find(|a| a.id == id).cloned()
+    st.active_run
+        .as_ref()?
+        .asks
+        .iter()
+        .find(|a| a.id == id)
+        .cloned()
 }
 
 /// Hold until the question closes or `max` passes, then say how it stands.
@@ -292,10 +303,7 @@ fn resume_or_reopen(app: &AppHandle, key: &str, at: u64, ask: &Ask) -> Result<()
 /// still ending its turn resumes it now.
 pub(super) fn after_reap(app: &AppHandle, key: &str, at: u64, asks: &[Ask]) {
     blocked().lock().unwrap().remove(key);
-    if let Some(answered) = asks
-        .iter()
-        .find(|a| !a.blocking && a.status == ANSWERED)
-    {
+    if let Some(answered) = asks.iter().find(|a| !a.blocking && a.status == ANSWERED) {
         let _ = resume_or_reopen(app, key, at, answered);
     }
 }
@@ -309,7 +317,9 @@ pub(super) fn answer_in_words(key: &str, thread: &[u64], message: &str) {
             return Vec::new();
         };
         asks_mut(st)
-            .filter(|(at, a)| at.is_some_and(|at| thread.contains(&at)) && a.is_open() && !a.blocking)
+            .filter(|(at, a)| {
+                at.is_some_and(|at| thread.contains(&at)) && a.is_open() && !a.blocking
+            })
             .map(|(_, a)| {
                 a.answer_in_words(message, now);
                 a.clone()
@@ -519,20 +529,18 @@ fn job_question(
 }
 
 pub(crate) fn cmd_answer_job_question(args: &[String], app: &AppHandle) -> String {
-    job_result(
-        job_question(args, "answer_job_question").and_then(|(project, job_id, ask_id, options)| {
+    job_result(job_question(args, "answer_job_question").and_then(
+        |(project, job_id, ask_id, options)| {
             let answers = json_option(&options, "answers")?;
             answer_job_question(app.clone(), project, job_id, ask_id, answers)
-        }),
-    )
+        },
+    ))
 }
 
 pub(crate) fn cmd_dismiss_job_question(args: &[String], app: &AppHandle) -> String {
-    job_result(
-        job_question(args, "dismiss_job_question").and_then(|(project, job_id, ask_id, _)| {
-            dismiss_job_question(app.clone(), project, job_id, ask_id)
-        }),
-    )
+    job_result(job_question(args, "dismiss_job_question").and_then(
+        |(project, job_id, ask_id, _)| dismiss_job_question(app.clone(), project, job_id, ask_id),
+    ))
 }
 
 #[cfg(test)]

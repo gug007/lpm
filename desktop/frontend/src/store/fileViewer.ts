@@ -14,6 +14,9 @@ export interface FileViewerRequest {
   choices?: string[];
   // Opened from a dialog, which it has to sit above.
   overDialog?: boolean;
+  // Opens on what changed in the file, where it has a diff, even a file that
+  // would open rendered: a changed file's row in a conversation.
+  diff?: boolean;
 }
 
 // Minimized and docked keep the file (and a playing video) up while the app

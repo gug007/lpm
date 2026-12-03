@@ -1,0 +1,93 @@
+package cx.lpm.mobile.feature.terminal.conversation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
+import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.ConversationRewind
+import cx.lpm.mobile.feature.terminal.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * A rewind from the conversation: the prompt asked about, the Mac at work on it,
+ * and what went wrong. Once it goes back, the prompt goes to the composer.
+ */
+@Stable
+internal class ConversationRewindState(
+    private val scope: CoroutineScope,
+    private val run: suspend (ConversationRewind.Plan, Boolean) -> String?,
+    private val onRewound: (String) -> Unit
+) {
+    var asking by mutableStateOf<ConversationRewind.Plan?>(null)
+    var busy by mutableStateOf(false)
+    var failure by mutableStateOf<String?>(null)
+
+    fun ask(items: List<ConversationItem>, item: ConversationItem) {
+        asking = ConversationRewind.plan(items, item.id)
+    }
+
+    private fun go(plan: ConversationRewind.Plan, code: Boolean) {
+        asking = null
+        busy = true
+        scope.launch {
+            val error = run(plan, code)
+            busy = false
+            if (error == null) onRewound(plan.prompt) else failure = error
+        }
+    }
+
+    @Composable
+    fun Shown(modifier: Modifier = Modifier) {
+        asking?.let { plan -> ConversationRewindPrompt(plan, { go(plan, it) }, { asking = null }) }
+        failure?.let { ConversationRewindFailed(it) { failure = null } }
+        if (busy) {
+            val colors = LpmTheme.colors
+            Row(
+                modifier
+                    .padding(bottom = 12.dp)
+                    .background(colors.secondarySystemBackground, CircleShape)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ActivityIndicator()
+                Text(
+                    text = stringResource(R.string.conversation_rewinding),
+                    style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.label
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberConversationRewind(
+    viewModel: ConversationViewModel,
+    onCompose: (String) -> Unit
+): ConversationRewindState {
+    val scope = rememberCoroutineScope()
+    val compose by rememberUpdatedState(onCompose)
+    return remember(viewModel) {
+        ConversationRewindState(scope, viewModel::rewind) { compose(it) }
+    }
+}

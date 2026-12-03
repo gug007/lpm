@@ -92,9 +92,7 @@ pub fn detach(cmd: &mut Command) -> &mut Command {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        cmd.creation_flags(
-            DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB,
-        );
+        cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB);
     }
     cmd
 }
@@ -197,7 +195,9 @@ pub fn process_starts() -> Vec<(u32, u32, u64)> {
     pids.truncate(n.max(0) as usize);
     pids.into_iter()
         .filter(|&pid| pid > 0)
-        .filter_map(|pid| parent_and_start(pid as u32).map(|(ppid, start)| (pid as u32, ppid, start)))
+        .filter_map(|pid| {
+            parent_and_start(pid as u32).map(|(ppid, start)| (pid as u32, ppid, start))
+        })
         .collect()
 }
 
@@ -357,7 +357,10 @@ mod tests {
     fn a_process_has_one_start_time() {
         let me = std::process::id();
         let start = start_of(me).expect("this process");
-        assert_eq!(process_starts().iter().find(|p| p.0 == me).map(|p| p.2), Some(start));
+        assert_eq!(
+            process_starts().iter().find(|p| p.0 == me).map(|p| p.2),
+            Some(start)
+        );
         assert_eq!(start_of(u32::MAX - 7), None);
     }
 
@@ -382,7 +385,10 @@ mod tests {
         #[cfg(unix)]
         let mut child = Command::new("sleep").arg("30").spawn().unwrap();
         #[cfg(windows)]
-        let mut child = command("ping").args(["-n", "30", "127.0.0.1"]).spawn().unwrap();
+        let mut child = command("ping")
+            .args(["-n", "30", "127.0.0.1"])
+            .spawn()
+            .unwrap();
         let pid = child.id();
         assert!(is_alive(pid));
         kill(pid);

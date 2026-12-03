@@ -18,9 +18,9 @@ struct JumpToEndButton: View {
     var body: some View {
         Button(action: action) {
             if case .needsYou(let question) = note {
-                pill(tint: .orange, padded: true) {
+                pill(tint: AgentState.needsYou.tint, padded: true) {
                     Image(systemName: "bell.fill")
-                    (Text("Needs you").fontWeight(.semibold)
+                    (Text(AgentState.needsYou.label).fontWeight(.semibold)
                         + Text(question.map { " · \($0)" } ?? "").fontWeight(.regular))
                         .lineLimit(1)
                 }
@@ -47,7 +47,8 @@ struct JumpToEndButton: View {
 
     private var spoken: String {
         switch note {
-        case .needsYou(let question): return ["Needs you", question].compactMap { $0 }.joined(separator: ": ")
+        case .needsYou(let question):
+            return [AgentState.needsYou.label, question].compactMap { $0 }.joined(separator: ": ")
         default: return count > 0 ? ["\(count) new", newest].compactMap { $0 }.joined(separator: ": ") : ""
         }
     }

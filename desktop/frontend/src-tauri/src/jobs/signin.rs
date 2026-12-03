@@ -45,7 +45,10 @@ fn account_name(id: &str) -> String {
         "the main login".to_string()
     } else {
         let labels = crate::remote_claude::labels();
-        format!("the account \"{}\"", labels.get(id).map_or(id, String::as_str))
+        format!(
+            "the account \"{}\"",
+            labels.get(id).map_or(id, String::as_str)
+        )
     };
     match crate::claude_pool_members::ident_of(id).email {
         email if email.is_empty() => name,
@@ -97,7 +100,11 @@ mod tests {
         );
         assert_eq!(login_command(&config::ClaudeEnv::Scrub), "claude /login");
 
-        let said = advice("the main login (a@b.c)", "claude /login", "Failed to authenticate");
+        let said = advice(
+            "the main login (a@b.c)",
+            "claude /login",
+            "Failed to authenticate",
+        );
         assert!(said.starts_with("Claude couldn't run as the main login (a@b.c)"));
         assert!(said.contains("\nclaude /login\n"));
         assert!(said.ends_with("Failed to authenticate"));

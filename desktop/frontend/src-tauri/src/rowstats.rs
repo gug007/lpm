@@ -71,18 +71,15 @@ fn branch_base(cwd: &str, default_branch: &str) -> Option<String> {
 // Untracked files count too: to a person they are changed files. A folder
 // git hasn't seen counts once, as `git status` lists it.
 pub(crate) fn changed_files(cwd: &str, base: Option<&str>) -> i64 {
-    let status = git_out(cwd, &["--no-optional-locks", "status", "--porcelain=v1"])
-        .unwrap_or_default();
+    let status =
+        git_out(cwd, &["--no-optional-locks", "status", "--porcelain=v1"]).unwrap_or_default();
     let Some(base) = base else {
         return status.lines().filter(|l| !l.is_empty()).count() as i64;
     };
     let untracked = status.lines().filter(|l| l.starts_with("??")).count();
-    let tracked = git_out(
-        cwd,
-        &["--no-optional-locks", "diff", "--name-only", base],
-    )
-    .map(|out| out.lines().filter(|l| !l.is_empty()).count())
-    .unwrap_or(0);
+    let tracked = git_out(cwd, &["--no-optional-locks", "diff", "--name-only", base])
+        .map(|out| out.lines().filter(|l| !l.is_empty()).count())
+        .unwrap_or(0);
     (tracked + untracked) as i64
 }
 
@@ -130,7 +127,9 @@ fn json_version(path: &Path) -> Option<String> {
 fn toml_version(path: &Path, tables: &[&str]) -> Option<String> {
     let doc: toml_edit::DocumentMut = fs::read_to_string(path).ok()?.parse().ok()?;
     tables.iter().find_map(|table| {
-        let item = table.split('.').try_fold(doc.as_item(), |item, key| item.get(key))?;
+        let item = table
+            .split('.')
+            .try_fold(doc.as_item(), |item, key| item.get(key))?;
         let version = item.get("version")?.as_str()?.trim();
         (!version.is_empty()).then(|| version.to_string())
     })
@@ -163,7 +162,11 @@ mod tests {
         .unwrap();
         assert_eq!(manifest_version(dir.path()), "0.7.1");
 
-        fs::write(dir.path().join("package.json"), r#"{"name":"x","version":"2.4.1"}"#).unwrap();
+        fs::write(
+            dir.path().join("package.json"),
+            r#"{"name":"x","version":"2.4.1"}"#,
+        )
+        .unwrap();
         assert_eq!(manifest_version(dir.path()), "2.4.1");
     }
 

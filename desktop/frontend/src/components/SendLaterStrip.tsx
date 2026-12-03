@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNow } from "../hooks/useNow";
 import { promptPreview } from "../sendLater/preview";
+import { isQueued } from "../sendLater/queue";
 import { promptStatus, strongestTone, type PromptTone } from "../sendLater/status";
 import { layoutStrip, type StripGroup } from "../sendLater/stripLayout";
 import { shortWhenLabel } from "../sendLater/time";
@@ -24,7 +25,7 @@ const DOT_ROOM = 18;
 export function SendLaterStrip({ historyKey }: { historyKey: string }) {
   const all = useSendLater((s) => s.items);
   const holds = useSendLater((s) => s.holds);
-  const items = useMemo(() => all.filter((i) => i.historyKey === historyKey), [all, historyKey]);
+  const items = useMemo(() => all.filter((i) => i.historyKey === historyKey && !isQueued(i)), [all, historyKey]);
   const any = items.length > 0;
   const now = useNow(any, 30_000);
   const lineRef = useRef<HTMLDivElement>(null);

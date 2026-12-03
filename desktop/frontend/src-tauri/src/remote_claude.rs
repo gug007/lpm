@@ -53,7 +53,11 @@ pub(crate) fn labels() -> HashMap<String, String> {
 }
 
 fn read_reply(app: AppHandle, v: &Value) -> Value {
-    let account = v.get("account").and_then(Value::as_str).unwrap_or("default").to_string();
+    let account = v
+        .get("account")
+        .and_then(Value::as_str)
+        .unwrap_or("default")
+        .to_string();
     match crate::claude_usage_read::claude_read_usage(app, account.clone()) {
         Ok(()) => json!({ "t": "readUsage", "ok": true, "account": account }),
         Err(error) => json!({ "t": "readUsage", "ok": false, "account": account, "error": error }),
@@ -114,18 +118,19 @@ fn set_reply(app: AppHandle, v: &Value) -> Value {
                 .collect()
         })
         .unwrap_or_default();
-    let r = serde_json::from_value::<AccountChoiceArg>(v.get("choice").cloned().unwrap_or_default())
-        .map_err(|e| e.to_string())
-        .and_then(|choice| {
-            if !confirm.is_empty() {
-                set_claude_pool(PoolPatch {
-                    consent: Some(true),
-                    confirm: Some(confirm),
-                    ..Default::default()
-                })?;
-            }
-            set_claude_account_choice(app, project.clone(), choice)
-        });
+    let r =
+        serde_json::from_value::<AccountChoiceArg>(v.get("choice").cloned().unwrap_or_default())
+            .map_err(|e| e.to_string())
+            .and_then(|choice| {
+                if !confirm.is_empty() {
+                    set_claude_pool(PoolPatch {
+                        consent: Some(true),
+                        confirm: Some(confirm),
+                        ..Default::default()
+                    })?;
+                }
+                set_claude_account_choice(app, project.clone(), choice)
+            });
     match r {
         Ok(()) => json!({ "t": "setClaudeAccount", "project": project, "ok": true }),
         Err(e) => json!({ "t": "setClaudeAccount", "project": project, "ok": false, "error": e }),

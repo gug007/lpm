@@ -227,9 +227,18 @@ mod tests {
 
         assert_eq!(in_project(r, &root.join("app/page.tsx")), "app/page.tsx");
         assert_eq!(in_project(r, &root.join("./app/page.tsx")), "app/page.tsx");
-        assert_eq!(in_project(r, &base.path().join("storefront-wt/app/page.tsx")), "");
-        assert_eq!(in_project(r, &root.join("../storefront-wt/app/page.tsx")), "");
-        assert_eq!(in_project(r, &root.join("app/../app/page.tsx")), "app/page.tsx");
+        assert_eq!(
+            in_project(r, &base.path().join("storefront-wt/app/page.tsx")),
+            ""
+        );
+        assert_eq!(
+            in_project(r, &root.join("../storefront-wt/app/page.tsx")),
+            ""
+        );
+        assert_eq!(
+            in_project(r, &root.join("app/../app/page.tsx")),
+            "app/page.tsx"
+        );
         assert_eq!(in_project(r, &root), "");
         assert_eq!(in_project(None, &root.join("app/page.tsx")), "");
     }

@@ -58,9 +58,7 @@ fn external(service: &str) -> Option<&'static dyn Destination> {
 pub fn is_known(id: &str) -> bool {
     match split(id) {
         (LPM, None) => true,
-        (service, target) => {
-            external(service).is_some() && target.map_or(true, |t| !t.is_empty())
-        }
+        (service, target) => external(service).is_some() && target.map_or(true, |t| !t.is_empty()),
     }
 }
 

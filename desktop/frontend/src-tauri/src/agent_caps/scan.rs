@@ -187,7 +187,11 @@ fn markdown_in(cli: &str, kind: &str, scope: &str, dir: &Path, out: &mut AgentCa
         return;
     };
     for path in paths.filter_map(Result::ok) {
-        let Some(name) = path.file_stem().and_then(|s| s.to_str()).map(str::to_string) else {
+        let Some(name) = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .map(str::to_string)
+        else {
             continue;
         };
         let (description, manual, bytes) = describe(&path);
@@ -208,7 +212,11 @@ fn instructions_at(cli: &str, scope: &str, path: &Path, out: &mut AgentCapabilit
     if !path.is_file() {
         return;
     }
-    let Some(name) = path.file_name().and_then(|s| s.to_str()).map(str::to_string) else {
+    let Some(name) = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .map(str::to_string)
+    else {
         return;
     };
     let (description, manual, bytes) = describe(path);
@@ -251,8 +259,20 @@ pub(super) fn claude(
         {
             skills_in(r.cli, r.scope, &r.path, "", out);
         }
-        markdown_in("claude", KIND_COMMAND, "project", &project.join("commands"), out);
-        markdown_in("claude", KIND_SUBAGENT, "project", &project.join("agents"), out);
+        markdown_in(
+            "claude",
+            KIND_COMMAND,
+            "project",
+            &project.join("commands"),
+            out,
+        );
+        markdown_in(
+            "claude",
+            KIND_SUBAGENT,
+            "project",
+            &project.join("agents"),
+            out,
+        );
         instructions_at("claude", "project", &root.join("CLAUDE.md"), out);
     }
 
@@ -261,7 +281,13 @@ pub(super) fn claude(
     // to catch — and it would put their descriptions in the token estimate too.
     for (plugin, install_path, enabled) in plugins::installed_plugins(home) {
         let first = out.items.len();
-        skills_in("claude", "plugin", &install_path.join("skills"), &plugin, out);
+        skills_in(
+            "claude",
+            "plugin",
+            &install_path.join("skills"),
+            &plugin,
+            out,
+        );
         if !enabled {
             for cap in &mut out.items[first..] {
                 cap.enabled = false;
@@ -281,7 +307,13 @@ pub(super) fn codex(
     for r in skill_roots.iter().filter(|r| r.cli == "codex") {
         skills_in(r.cli, r.scope, &r.path, "", out);
     }
-    markdown_in("codex", KIND_COMMAND, "user", &codex_home.join("prompts"), out);
+    markdown_in(
+        "codex",
+        KIND_COMMAND,
+        "user",
+        &codex_home.join("prompts"),
+        out,
+    );
     instructions_at("codex", "user", &codex_home.join("AGENTS.md"), out);
 
     if let Some(root) = root {
@@ -353,7 +385,8 @@ mod tests {
     /// even though it costs no up-front context.
     #[test]
     fn reads_the_manual_only_flag_alongside_the_description() {
-        let doc = "---\nname: deploy\ndescription: Ship it\ndisable-model-invocation: true\n---\n\nBody.";
+        let doc =
+            "---\nname: deploy\ndescription: Ship it\ndisable-model-invocation: true\n---\n\nBody.";
         assert_eq!(super::describe_content(doc), ("Ship it".to_string(), true));
     }
 
@@ -418,7 +451,11 @@ mod tests {
     #[ignore]
     fn dump_this_machine() {
         let cwd = std::env::current_dir().unwrap();
-        let cwd = cwd.parent().and_then(|p| p.parent()).and_then(|p| p.parent()).unwrap();
+        let cwd = cwd
+            .parent()
+            .and_then(|p| p.parent())
+            .and_then(|p| p.parent())
+            .unwrap();
         let mut result = super::scan(&cwd.to_string_lossy());
         crate::agent_caps::mark_shadowed_for_test(&mut result.items);
         println!("cwd={} trusted={}", cwd.display(), result.trusted);
@@ -438,6 +475,10 @@ mod tests {
                 }
             );
         }
-        println!("{} capabilities, {} roots", result.items.len(), result.roots.len());
+        println!(
+            "{} capabilities, {} roots",
+            result.items.len(),
+            result.roots.len()
+        );
     }
 }

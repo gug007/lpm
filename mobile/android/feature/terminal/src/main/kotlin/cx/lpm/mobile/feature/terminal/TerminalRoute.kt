@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -21,11 +22,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.navigation.CommandEditorKey
 import cx.lpm.mobile.core.navigation.FilePreviewKey
+import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.ManageCommandsKey
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.TerminalKey
@@ -38,6 +41,7 @@ import cx.lpm.mobile.feature.terminal.composer.ComposerTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationRoute
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTheme
+import cx.lpm.mobile.feature.terminal.conversation.conversationProjectPath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -220,6 +224,7 @@ internal fun TerminalRoute(
                     }
                 },
                 conversation = {
+                    val git by rememberUpdatedState(state.git)
                     var forkingIntoCopy by remember { mutableStateOf(false) }
                     ConversationTheme(state.conversationAppearance) {
                         ConversationRoute(
@@ -227,6 +232,15 @@ internal fun TerminalRoute(
                             background = state.look.theme.backgroundColor,
                             onOpenPath = { path -> openPaths(listOf(path), 0) },
                             onCompose = viewModel::compose,
+                            onFocusComposer = viewModel::focusComposer,
+                            onSend = viewModel::submit,
+                            rewindable = terminal.cli == "claude",
+                            onReview = { path ->
+                                navigator.navigate(
+                                    GitReviewKey(key.project, key.session, focus = path)
+                                )
+                            },
+                            projectPath = { path -> conversationProjectPath(path, git) },
                             onShowTerminal = { viewModel.setViewMode(TerminalViewMode.Terminal) },
                             onFork = if (state.canFork) {
                                 { viewModel.fork(openSpawned) }
@@ -235,6 +249,11 @@ internal fun TerminalRoute(
                             },
                             onForkCopy = if (state.canForkCopy) {
                                 { forkingIntoCopy = true }
+                            } else {
+                                null
+                            },
+                            onRunCommand = if (state.canTypeInNewTerminal) {
+                                { command -> viewModel.typeInNewTerminal(command, openSpawned) }
                             } else {
                                 null
                             }
@@ -260,6 +279,11 @@ internal fun TerminalRoute(
                         background = state.look.theme.backgroundColor,
                         slots = slots,
                         onHideTerminalKeyboard = controller::hideKeyboard,
+                        onStop = if (state.agent?.state == AgentState.Working) {
+                            { viewModel.input(ESC) }
+                        } else {
+                            null
+                        },
                         onManageCommands = {
                             navigator.navigate(ManageCommandsKey(key.project, key.session))
                         },
@@ -305,3 +329,6 @@ private fun LightSystemBarIcons() {
         }
     }
 }
+
+/** The key Claude Code and Codex both stop on. */
+private const val ESC = "\u001b"

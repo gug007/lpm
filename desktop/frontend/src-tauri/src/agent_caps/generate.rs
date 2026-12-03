@@ -275,7 +275,10 @@ mod tests {
     #[test]
     fn a_missing_name_falls_back_to_the_hint() {
         let raw = "---\ndescription: Ships it. Use to deploy.\n---\nstep";
-        assert_eq!(parse_generated(raw, "Deploy Web").unwrap().name, "deploy-web");
+        assert_eq!(
+            parse_generated(raw, "Deploy Web").unwrap().name,
+            "deploy-web"
+        );
         assert_eq!(parse_generated(raw, "  ").unwrap_err(), NO_NAME);
     }
 

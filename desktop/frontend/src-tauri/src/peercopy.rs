@@ -277,12 +277,22 @@ mod tests {
 
         std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o775)).unwrap();
         assert_eq!(copies_root(tmp.path()).unwrap(), root);
-        assert_eq!(mode(&root), 0o700, "a folder left open to others is closed up");
+        assert_eq!(
+            mode(&root),
+            0o700,
+            "a folder left open to others is closed up"
+        );
 
         let planted = tempfile::tempdir().unwrap();
-        std::os::unix::fs::symlink(tmp.path(), planted.path().join(format!("{COPIES_DIR}-{uid}")))
-            .unwrap();
-        assert!(copies_root(planted.path()).is_err(), "a symlink in its place is refused");
+        std::os::unix::fs::symlink(
+            tmp.path(),
+            planted.path().join(format!("{COPIES_DIR}-{uid}")),
+        )
+        .unwrap();
+        assert!(
+            copies_root(planted.path()).is_err(),
+            "a symlink in its place is refused"
+        );
     }
 
     #[cfg(target_os = "macos")]

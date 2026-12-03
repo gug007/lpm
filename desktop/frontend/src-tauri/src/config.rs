@@ -914,7 +914,10 @@ fn default_claude_json() -> Option<Value> {
 /// setting). Interactive sessions honour it on their own; headless ones don't.
 pub fn claude_chrome_by_default() -> bool {
     default_claude_json()
-        .and_then(|v| v.get("claudeInChromeDefaultEnabled").and_then(Value::as_bool))
+        .and_then(|v| {
+            v.get("claudeInChromeDefaultEnabled")
+                .and_then(Value::as_bool)
+        })
         .unwrap_or(false)
 }
 
@@ -1926,7 +1929,10 @@ pub struct ActionInfo {
     pub config_cmd: String,
     #[serde(skip)]
     pub label_refresh: String,
-    #[serde(rename = "labelRefreshOnHover", skip_serializing_if = "std::ops::Not::not")]
+    #[serde(
+        rename = "labelRefreshOnHover",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     pub label_refresh_on_hover: bool,
     #[serde(skip)]
     pub label_refresh_on_change: bool,
@@ -2433,7 +2439,9 @@ pub(crate) fn sorted_by_position<T>(
     pos_of: impl Fn(&T) -> Option<f64>,
 ) -> Vec<T> {
     let mut names: Vec<String> = map.keys().cloned().collect();
-    sort_action_names(&mut names, |name| map.get(name).and_then(|value| pos_of(value)));
+    sort_action_names(&mut names, |name| {
+        map.get(name).and_then(|value| pos_of(value))
+    });
     names
         .into_iter()
         .filter_map(|name| map.remove(&name))
@@ -2788,7 +2796,11 @@ fn to_project_info(
     if let Some(list) = yaml.claude_accounts.take() {
         info["claudeAccounts"] = json!(crate::claude_choice::account_list(&list));
     }
-    if let Some(auto_pull) = yaml.auto_pull.as_ref().and_then(serde_norway::Value::as_bool) {
+    if let Some(auto_pull) = yaml
+        .auto_pull
+        .as_ref()
+        .and_then(serde_norway::Value::as_bool)
+    {
         info["autoPull"] = json!(auto_pull);
     }
     info
@@ -3306,7 +3318,8 @@ mod service_deps_tests {
     fn depends_on_alias_parses() {
         let svc: ServiceFull = serde_norway::from_str("cmd: go run .\ndepends_on: [db]\n").unwrap();
         assert_eq!(svc.depends_on, req(&["db"]));
-        let camel: ServiceFull = serde_norway::from_str("cmd: go run .\ndependsOn: [db]\n").unwrap();
+        let camel: ServiceFull =
+            serde_norway::from_str("cmd: go run .\ndependsOn: [db]\n").unwrap();
         assert_eq!(camel.depends_on, req(&["db"]));
     }
 }
@@ -3795,7 +3808,12 @@ mod action_lookup_tests {
         assert!(info.label_refresh_on_change);
         let json = serde_json::to_value(&info).unwrap();
         assert_eq!(json["labelRefreshOnHover"], true);
-        for key in ["labelRefresh", "labelRefreshOnChange", "configLabel", "configEmoji"] {
+        for key in [
+            "labelRefresh",
+            "labelRefreshOnChange",
+            "configLabel",
+            "configEmoji",
+        ] {
             assert!(json.get(key).is_none(), "{key}");
         }
     }
@@ -4116,7 +4134,10 @@ mod ssh_exec_tests {
     fn windows_background_ssh_never_prompts() {
         let ssh = remote("~/proj");
         for args in [ssh_exec_args(&ssh), scp_args(&ssh)] {
-            assert!(args.windows(2).any(|w| w == ["-o", "BatchMode=yes"]), "{args:?}");
+            assert!(
+                args.windows(2).any(|w| w == ["-o", "BatchMode=yes"]),
+                "{args:?}"
+            );
         }
         assert!(!ssh_args(&ssh).iter().any(|a| a.starts_with("BatchMode")));
     }

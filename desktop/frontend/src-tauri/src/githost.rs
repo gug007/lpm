@@ -3,9 +3,9 @@
 // isn't GitLab stays GitHub, as every remote was before GitLab was known. A
 // self-hosted GitLab is one whose host says "gitlab", or one `glab` is signed
 // in to.
+use crate::ttl_cache::TtlCache;
 use serde::Serialize;
 use std::path::PathBuf;
-use crate::ttl_cache::TtlCache;
 use std::time::Duration;
 
 /// An origin can change under a checkout; a minute is soon enough to notice.

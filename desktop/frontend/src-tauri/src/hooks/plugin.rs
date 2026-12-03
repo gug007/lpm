@@ -30,7 +30,9 @@ pub(super) struct Plugin {
 
 impl Plugin {
     pub fn path_in(&self, dir: &Path) -> PathBuf {
-        self.path.iter().fold(dir.to_path_buf(), |path, part| path.join(part))
+        self.path
+            .iter()
+            .fold(dir.to_path_buf(), |path, part| path.join(part))
     }
 
     /// The plugin with each state's hook filled in.
@@ -40,7 +42,10 @@ impl Plugin {
             .map(|state| {
                 let hook = match form {
                     HookForm::Shell => json!(["/bin/sh", ["-c", state_cmd(self.kind, state)]]),
-                    HookForm::Cli(cli) => json!([cli.to_string_lossy(), ["hook", self.kind.id(), state, MARKER]]),
+                    HookForm::Cli(cli) => json!([
+                        cli.to_string_lossy(),
+                        ["hook", self.kind.id(), state, MARKER]
+                    ]),
                 };
                 (state.to_string(), hook)
             })
@@ -49,13 +54,21 @@ impl Plugin {
     }
 
     pub fn with_hooks(&self, hooks: Map<String, Value>) -> String {
-        format!("{}\n{}", self.source, RUNNER.replace(HOOKS_SLOT, &Value::Object(hooks).to_string()))
+        format!(
+            "{}\n{}",
+            self.source,
+            RUNNER.replace(HOOKS_SLOT, &Value::Object(hooks).to_string())
+        )
     }
 
     /// Written once the agent's folder exists; rewritten only on change.
     pub fn install(&self, dir: Option<&Path>) {
         if let Some(dir) = dir {
-            let _ = install_owned_file(dir, &self.path_in(dir), &self.render(&crate::hookform::local()));
+            let _ = install_owned_file(
+                dir,
+                &self.path_in(dir),
+                &self.render(&crate::hookform::local()),
+            );
         }
     }
 

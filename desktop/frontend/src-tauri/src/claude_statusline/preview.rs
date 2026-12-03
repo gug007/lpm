@@ -167,4 +167,3 @@ pub(super) fn preview_claude_statusline_at(
 pub fn preview_claude_statusline(selection: Value) -> Result<String, String> {
     preview_claude_statusline_at(&selection, &statuslines_dir(), &claude_settings_path())
 }
-

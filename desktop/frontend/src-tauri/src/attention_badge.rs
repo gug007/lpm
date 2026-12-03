@@ -124,7 +124,9 @@ mod tests {
     }
 
     fn inked(rgba: &[u8]) -> usize {
-        rgba.chunks(4).filter(|p| p[..3] == INK && p[3] == 255).count()
+        rgba.chunks(4)
+            .filter(|p| p[..3] == INK && p[3] == 255)
+            .count()
     }
 
     #[test]
@@ -167,7 +169,10 @@ mod tests {
                 }
                 let (x, y) = ((i % size) as f32 + 0.5, (i / size) as f32 + 0.5);
                 let distance = ((x - center).powi(2) + (y - center).powi(2)).sqrt();
-                assert!(distance < center - 2.0, "count {count} inks ({x}, {y}) off the disc");
+                assert!(
+                    distance < center - 2.0,
+                    "count {count} inks ({x}, {y}) off the disc"
+                );
             }
         }
     }

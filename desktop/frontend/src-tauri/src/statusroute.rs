@@ -42,7 +42,9 @@ pub fn used_from(device_id: &str) {
 /// this machine.
 fn used_last(a: &Activity) -> Option<&str> {
     let (device, at) = a.peers.iter().max_by_key(|(_, at)| **at)?;
-    a.here.is_none_or(|here| *at > here).then_some(device.as_str())
+    a.here
+        .is_none_or(|here| *at > here)
+        .then_some(device.as_str())
 }
 
 /// Chime and post a banner for a status transition, wherever the person is. A
@@ -80,7 +82,9 @@ pub fn announce_news(app: &AppHandle, project: &str, pane_id: &str, news: &Statu
     let Some(event) = NotificationEvent::of_news(&news.value) else {
         return;
     };
-    deliver(app, event, project, pane_id, STATUS_RUNNING, &|| news.clone());
+    deliver(app, event, project, pane_id, STATUS_RUNNING, &|| {
+        news.clone()
+    });
 }
 
 fn deliver(

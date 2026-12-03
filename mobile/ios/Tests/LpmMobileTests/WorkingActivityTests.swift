@@ -1,0 +1,33 @@
+import XCTest
+@testable import LpmMobile
+
+/// The desktop's src/conversation/activity.test.ts, on the phone's Working line.
+final class WorkingActivityTests: XCTestCase {
+    private func tool(_ id: String, what: String = "run", verb: String = "Ran", subject: String = "",
+                      code: Bool = false, state: String = "done") -> ConversationItem {
+        ConversationItem(["id": id, "kind": "tool", "what": what, "verb": verb, "subject": subject,
+                          "code": code, "state": state])!
+    }
+
+    private let prompt = ConversationItem(["id": "p", "kind": "prompt", "text": "Fix the test"])!
+
+    func testNamesTheNewestCallStillRunning() {
+        let items = [
+            prompt,
+            tool("a", what: "read", verb: "Read", subject: "a.ts", code: true),
+            tool("b", verb: "Running", subject: "npm test", code: true, state: "running"),
+            ConversationItem(["id": "t", "kind": "text", "text": "Running the tests."])!,
+        ]
+        XCTAssertEqual(WorkingActivity.of(items), WorkingActivity(verb: "Running", subject: "npm test", code: true))
+    }
+
+    func testIsThinkingWhileTheNewestEntryIsAThought() {
+        let items = [prompt, tool("b", verb: "Running", state: "running"), tool("c", what: "think", verb: "Thought")]
+        XCTAssertEqual(WorkingActivity.of(items), WorkingActivity(verb: "Thinking"))
+    }
+
+    func testSaysNothingWhenNoCallOfThisTurnIsRunning() {
+        XCTAssertNil(WorkingActivity.of([tool("x", verb: "Running", state: "running"), prompt, tool("a")]))
+        XCTAssertNil(WorkingActivity.of([]))
+    }
+}

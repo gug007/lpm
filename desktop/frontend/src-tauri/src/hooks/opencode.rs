@@ -38,9 +38,9 @@ fn install() {
 }
 
 fn install_remote(ssh: &dyn crate::remoteshell::RemoteShell) -> bool {
-    PLUGINS
-        .iter()
-        .fold(true, |installed, plugin| plugin.install_remote(ssh) && installed)
+    PLUGINS.iter().fold(true, |installed, plugin| {
+        plugin.install_remote(ssh) && installed
+    })
 }
 
 fn uninstall() -> Result<(), String> {

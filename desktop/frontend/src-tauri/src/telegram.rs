@@ -86,7 +86,9 @@ pub(crate) fn call(token: &str, method: &str, body: Value) -> Result<Value, Stri
 
 /// A blocking request dropped on an async command worker panics, so the
 /// commands make theirs on a thread of their own.
-fn off_worker<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+fn off_worker<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
     std::thread::spawn(f)
         .join()
         .map_err(|_| "background thread panicked".to_string())?
@@ -204,7 +206,9 @@ fn extract_token(text: &str) -> Option<&str> {
             id.len() >= 5
                 && id.bytes().all(|b| b.is_ascii_digit())
                 && secret.len() >= 30
-                && secret.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                && secret
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
         })
 }
 

@@ -60,7 +60,11 @@ pub(crate) fn run(fs: &dyn CommandFs) -> Result<(), String> {
         };
         let folder = file.folder.clone().filter(|f| clean_folder(f).is_ok());
         // Already moved by a run that stopped before saving the folders.
-        if snap.files.iter().any(|f| f.name == base && f.doc.body == doc.body) {
+        if snap
+            .files
+            .iter()
+            .any(|f| f.name == base && f.doc.body == doc.body)
+        {
             filed.extend(folder.map(|folder| (base, folder)));
             continue;
         }
@@ -75,7 +79,10 @@ pub(crate) fn run(fs: &dyn CommandFs) -> Result<(), String> {
     fs.update_layout(&mut |layout| {
         layout.keep(&folders);
         for (name, folder) in &filed {
-            layout.skills.entry(name.clone()).or_insert_with(|| folder.clone());
+            layout
+                .skills
+                .entry(name.clone())
+                .or_insert_with(|| folder.clone());
         }
     })?;
     fs.finish_legacy()

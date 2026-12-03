@@ -75,7 +75,11 @@ pub(crate) fn capture(mut cmd: Command, max: usize) -> Result<Vec<u8>, String> {
     });
     let (err_tx, err_rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let _ = err_tx.send(stderr.map(|s| read_capped(s, STDERR_MAX).0).unwrap_or_default());
+        let _ = err_tx.send(
+            stderr
+                .map(|s| read_capped(s, STDERR_MAX).0)
+                .unwrap_or_default(),
+        );
     });
     let stop = |child: &mut std::process::Child| {
         crate::proctree::kill_tree_async(child.id() as i32);
@@ -211,7 +215,9 @@ mod tests {
 
     #[test]
     fn output_starts_where_the_command_began_printing() {
-        let noisy = format!("\u{1b}]1337;RemoteHost=me@mac\u{7}Restored session\n{OUTPUT_START}{{\"a\": 1}}\n");
+        let noisy = format!(
+            "\u{1b}]1337;RemoteHost=me@mac\u{7}Restored session\n{OUTPUT_START}{{\"a\": 1}}\n"
+        );
         assert_eq!(after_start(noisy.into_bytes()), b"{\"a\": 1}\n");
         assert_eq!(after_start(b"no mark\n".to_vec()), b"no mark\n");
     }
@@ -219,12 +225,16 @@ mod tests {
     #[test]
     fn output_that_prints_the_mark_itself_keeps_it() {
         let twice = format!("{OUTPUT_START}a{OUTPUT_START}");
-        assert_eq!(after_start(twice.into_bytes()), format!("a{OUTPUT_START}").into_bytes());
+        assert_eq!(
+            after_start(twice.into_bytes()),
+            format!("a{OUTPUT_START}").into_bytes()
+        );
     }
 
     #[test]
     fn the_reason_is_never_what_the_shell_says_for_itself() {
-        let noisy = "bash: cannot set terminal process group (-1): Inappropriate ioctl for device\n\
+        let noisy =
+            "bash: cannot set terminal process group (-1): Inappropriate ioctl for device\n\
                      bash: no job control in this shell\n\
                      first\n\
                      no token\n\

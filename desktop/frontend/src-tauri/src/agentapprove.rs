@@ -364,7 +364,11 @@ mod tests {
             pending().lock().unwrap().iter().all(|p| p.req.id != id),
             "still listed after its answer"
         );
-        assert_eq!(rx.try_recv().unwrap(), Decision::Once, "no tab grant offered");
+        assert_eq!(
+            rx.try_recv().unwrap(),
+            Decision::Once,
+            "no tab grant offered"
+        );
         assert!(take_answer(&id, Decision::Once).is_err(), "answered twice");
     }
 

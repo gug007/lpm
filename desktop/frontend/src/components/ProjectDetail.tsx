@@ -358,7 +358,7 @@ export function ProjectDetail({
       } else if (tab?.resume) {
         resumeRemoteSession(terminalRef.current, project.name, tab.resume);
       } else {
-        terminalRef.current?.createTerminal(background);
+        terminalRef.current?.createTerminal(background, undefined, tab?.typed);
       }
     }
   }, [

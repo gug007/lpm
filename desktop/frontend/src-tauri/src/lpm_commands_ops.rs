@@ -3,23 +3,31 @@
 // Each one checks the list as it is on disk first, so two skills in one list
 // never share a name and a skill lpm didn't create is never written over.
 use crate::lpm_commands::{
-    add_folder, check_name, clean_folder, clean_folder_opt, codex_policy_file, place_label, skill_file,
-    CommandFile, CommandFs, CommandInput, CommandRef, Doc, MAX_FILE_BYTES, Scope, Snapshot, Stores, AT_ROOT,
-    FOLDER_SEP,
+    add_folder, check_name, clean_folder, clean_folder_opt, codex_policy_file, place_label,
+    skill_file, CommandFile, CommandFs, CommandInput, CommandRef, Doc, Scope, Snapshot, Stores,
+    AT_ROOT, FOLDER_SEP, MAX_FILE_BYTES,
 };
 use crate::lpm_commands_doc::MAX_DESCRIPTION_CHARS;
 use crate::lpm_commands_folds as folds;
 use crate::lpm_commands_git as git;
 
 fn existing_folder(folders: &[String], folder: &str) -> Option<String> {
-    folders.iter().find(|f| f.eq_ignore_ascii_case(folder)).cloned()
+    folders
+        .iter()
+        .find(|f| f.eq_ignore_ascii_case(folder))
+        .cloned()
 }
 
 fn find<'a>(snap: &'a Snapshot, name: &str) -> Option<&'a CommandFile> {
     snap.files.iter().find(|f| f.name == name)
 }
 
-fn file_skill(fs: &dyn CommandFs, folders: &[String], name: &str, folder: Option<&str>) -> Result<(), String> {
+fn file_skill(
+    fs: &dyn CommandFs,
+    folders: &[String],
+    name: &str,
+    folder: Option<&str>,
+) -> Result<(), String> {
     fs.update_layout(&mut |layout| {
         layout.keep(folders);
         layout.file(name, folder);
@@ -36,13 +44,19 @@ pub(crate) fn create_skill(fs: &dyn CommandFs, name: &str, doc: Doc) -> Result<(
 
 /// Create or update a skill; with `previous` it is an edit, which may also
 /// rename it or move it to another folder or the other list.
-pub(crate) fn save(stores: &Stores, input: CommandInput, previous: Option<CommandRef>) -> Result<(), String> {
+pub(crate) fn save(
+    stores: &Stores,
+    input: CommandInput,
+    previous: Option<CommandRef>,
+) -> Result<(), String> {
     check_name(&input.name)?;
     if input.body.trim().is_empty() {
         return Err("Write the prompt first.".into());
     }
     if input.description.chars().count() > MAX_DESCRIPTION_CHARS {
-        return Err(format!("Keep the description to {MAX_DESCRIPTION_CHARS} characters."));
+        return Err(format!(
+            "Keep the description to {MAX_DESCRIPTION_CHARS} characters."
+        ));
     }
     if let Some(p) = &previous {
         check_name(&p.name)?;
@@ -52,11 +66,26 @@ pub(crate) fn save(stores: &Stores, input: CommandInput, previous: Option<Comman
     let snap = fs.snapshot()?;
     let same_list = previous.as_ref().filter(|p| p.scope == input.scope);
     let is_previous = |name: &str| same_list.is_some_and(|p| p.name == name);
-    if let Some(clash) = snap.files.iter().find(|f| f.name == input.name && !is_previous(&f.name)) {
-        return Err(format!("/{} already exists in {}.", clash.name, place_label(clash.folder.as_deref())));
+    if let Some(clash) = snap
+        .files
+        .iter()
+        .find(|f| f.name == input.name && !is_previous(&f.name))
+    {
+        return Err(format!(
+            "/{} already exists in {}.",
+            clash.name,
+            place_label(clash.folder.as_deref())
+        ));
     }
-    if snap.others.iter().any(|n| n.eq_ignore_ascii_case(&input.name)) {
-        return Err(format!("A skill named {} already exists, not created in lpm.", input.name));
+    if snap
+        .others
+        .iter()
+        .any(|n| n.eq_ignore_ascii_case(&input.name))
+    {
+        return Err(format!(
+            "A skill named {} already exists, not created in lpm.",
+            input.name
+        ));
     }
     let mut folders = snap.folders.clone();
     let folder = clean_folder_opt(input.folder.as_deref())?.map(|f| add_folder(&mut folders, &f));
@@ -75,7 +104,9 @@ pub(crate) fn save(stores: &Stores, input: CommandInput, previous: Option<Comman
         }
         Ok(doc)
     };
-    let want_out = input.keep_out_of_git.filter(|_| input.scope == Scope::Project);
+    let want_out = input
+        .keep_out_of_git
+        .filter(|_| input.scope == Scope::Project);
     let mut is_out = false;
     match previous {
         Some(p) if p.scope == input.scope => {
@@ -151,7 +182,12 @@ pub(crate) fn create_folder(stores: &Stores, scope: Scope, name: &str) -> Result
 
 /// Files a skill lpm didn't create under a folder, or back out of one with None.
 /// Its own file isn't touched.
-pub(crate) fn move_other(stores: &Stores, scope: Scope, name: &str, folder: Option<&str>) -> Result<(), String> {
+pub(crate) fn move_other(
+    stores: &Stores,
+    scope: Scope,
+    name: &str,
+    folder: Option<&str>,
+) -> Result<(), String> {
     let fs = stores.get(scope)?;
     let snap = fs.snapshot()?;
     if !snap.listed_others.iter().any(|o| o.name == name) {
@@ -175,25 +211,42 @@ pub(crate) fn move_other_to_root(stores: &Stores, scope: Scope, name: &str) -> R
 
 /// Turns another skill into one of lpm's, or one of lpm's back: the mark in its
 /// file, in every copy it has, decides. It keeps its folder and where it lives.
-pub(crate) fn convert(stores: &Stores, scope: Scope, name: &str, to_lpm: bool) -> Result<(), String> {
+pub(crate) fn convert(
+    stores: &Stores,
+    scope: Scope,
+    name: &str,
+    to_lpm: bool,
+) -> Result<(), String> {
     let fs = stores.get(scope)?;
     let snap = fs.snapshot()?;
     if to_lpm {
         check_name(name)?;
     }
-    let held = if to_lpm { snap.listed_others.iter().any(|o| o.name == name) } else { find(&snap, name).is_some() };
+    let held = if to_lpm {
+        snap.listed_others.iter().any(|o| o.name == name)
+    } else {
+        find(&snap, name).is_some()
+    };
     if !held {
         return Err(format!("/{name} isn't in this list any more."));
     }
     let files = fs.skill_files(name)?;
     if files.is_empty() {
-        return Err("This skill is a link to a folder somewhere else. Change it where it lives.".into());
+        return Err(
+            "This skill is a link to a folder somewhere else. Change it where it lives.".into(),
+        );
     }
-    if files.iter().any(|(_, content)| content.len() > MAX_FILE_BYTES) {
+    if files
+        .iter()
+        .any(|(_, content)| content.len() > MAX_FILE_BYTES)
+    {
         return Err("That skill is too long to convert.".into());
     }
     for (path, content) in &files {
-        fs.rewrite(path, &crate::lpm_commands_mark::with_mark(content, name, to_lpm))?;
+        fs.rewrite(
+            path,
+            &crate::lpm_commands_mark::with_mark(content, name, to_lpm),
+        )?;
     }
     if to_lpm {
         fs.link_claude(name)?;
@@ -227,7 +280,12 @@ pub(crate) fn share(stores: &Stores, name: &str, on: bool) -> Result<(), String>
     })
 }
 
-fn move_folder(fs: &dyn CommandFs, snap: &Snapshot, from: &str, to: Option<&str>) -> Result<(), String> {
+fn move_folder(
+    fs: &dyn CommandFs,
+    snap: &Snapshot,
+    from: &str,
+    to: Option<&str>,
+) -> Result<(), String> {
     fs.update_layout(&mut |layout| {
         layout.keep(&snap.folders);
         layout.move_folder(from, to);
@@ -239,7 +297,12 @@ fn move_folder(fs: &dyn CommandFs, snap: &Snapshot, from: &str, to: Option<&str>
 
 /// Gives a folder a new name or, with a new path, a new place in the list. What's
 /// inside goes with it.
-pub(crate) fn rename_folder(stores: &Stores, scope: Scope, from: &str, to: &str) -> Result<(), String> {
+pub(crate) fn rename_folder(
+    stores: &Stores,
+    scope: Scope,
+    from: &str,
+    to: &str,
+) -> Result<(), String> {
     let from = clean_folder(from)?;
     let to = clean_folder(to)?;
     let fs = stores.get(scope)?;
@@ -249,13 +312,19 @@ pub(crate) fn rename_folder(stores: &Stores, scope: Scope, from: &str, to: &str)
     };
     // Only the levels above it: changing the case of its own name is a rename.
     let to = match to.rsplit_once(FOLDER_SEP) {
-        Some((parent, name)) => format!("{}{FOLDER_SEP}{name}", add_folder(&mut snap.folders.clone(), parent)),
+        Some((parent, name)) => format!(
+            "{}{FOLDER_SEP}{name}",
+            add_folder(&mut snap.folders.clone(), parent)
+        ),
         None => to,
     };
     if to == current {
         return Ok(());
     }
-    if to.to_lowercase().starts_with(&format!("{}{FOLDER_SEP}", current.to_lowercase())) {
+    if to
+        .to_lowercase()
+        .starts_with(&format!("{}{FOLDER_SEP}", current.to_lowercase()))
+    {
         return Err("A folder can't move into itself.".into());
     }
     if !current.eq_ignore_ascii_case(&to) && existing_folder(&snap.folders, &to).is_some() {

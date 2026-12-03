@@ -1,18 +1,23 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.ConversationPace
+import cx.lpm.mobile.core.ui.providerMeta
+import kotlinx.coroutines.delay
 
 /**
  * The conversation over an agent's terminal; [onShowTerminal] for what only it can
@@ -28,8 +33,16 @@ internal fun ConversationRoute(
     onCompose: (String) -> Unit,
     onShowTerminal: () -> Unit,
     modifier: Modifier = Modifier,
+    onFocusComposer: () -> Unit = {},
+    onSend: (String) -> Boolean = { false },
+    onReview: (String?) -> Unit = {},
+    projectPath: (String) -> String? = { null },
     onFork: (() -> Unit)? = null,
     onForkCopy: (() -> Unit)? = null,
+    /** Opens a new terminal with a shell block's commands typed; null where the Mac can't. */
+    onRunCommand: ((String) -> Unit)? = null,
+    /** The tab runs Claude Code, which can go back to before a prompt. */
+    rewindable: Boolean = false,
     viewModel: ConversationViewModel =
         hiltViewModel<ConversationViewModel, ConversationViewModel.Factory>(
             key = "conversation:${target.session}:${target.terminal}",
@@ -46,6 +59,14 @@ internal fun ConversationRoute(
         viewModel.show()
         onDispose { if (activity?.isChangingConfigurations != true) viewModel.hide() }
     }
+    // The status once it's held a moment, which the rows take even with no entries
+    // after it (`ConversationPace`).
+    val live = state.live
+    LaunchedEffect(viewModel, live) {
+        viewModel.settle(null)
+        delay(ConversationPace.WAIT_MS)
+        viewModel.settle(live)
+    }
     val waiting = state.agent?.takeIf { it.state == AgentState.NeedsYou }
     if (waiting != null) {
         LaunchedEffect(waiting.id, waiting.since) { viewModel.followDialog(waiting.id) }
@@ -53,28 +74,51 @@ internal fun ConversationRoute(
     // Read when a row asks, so a call's detail or an image arriving redraws the rows
     // that show it and not every row.
     val details by rememberUpdatedState(state.details)
+    val held by rememberUpdatedState(state.held)
     val images by rememberUpdatedState(state.images)
     val ask by rememberUpdatedState(state.ask)
     val (links, showsImages) = state.links to state.showsImages
+    val rewind = rememberConversationRewind(viewModel, onCompose)
+    val items by rememberUpdatedState(state.items)
+    val canRewind = rewindable && !state.paced && viewModel.canRewind()
+    val agent = state.agent?.provider?.let { providerMeta(it).short }
     val actions = remember(
         viewModel,
+        agent,
+        canRewind,
         links,
         showsImages,
         onOpenPath,
         onCompose,
+        onFocusComposer,
+        onSend,
+        onReview,
+        projectPath,
         onShowTerminal,
         onFork,
-        onForkCopy
+        onForkCopy,
+        onRunCommand
     ) {
         ConversationActions(
             onLoadEarlier = viewModel::loadEarlier,
             onLoadDetail = viewModel::loadDetail,
-            detail = { viewModel.detail(details, it) },
+            detail = { viewModel.detail(details, held, it) },
             onOpenPath = onOpenPath,
+            onReview = onReview,
+            projectPath = projectPath,
             onCompose = onCompose,
+            onFocusComposer = onFocusComposer,
             onShowTerminal = onShowTerminal,
+            onSend = onSend,
+            agent = agent,
+            onRewind = if (canRewind) {
+                { item -> rewind.ask(items, item) }
+            } else {
+                null
+            },
             onFork = onFork,
             onForkCopy = onForkCopy,
+            onRunCommand = onRunCommand,
             onPick = { option -> ask?.let { viewModel.pick(it, option) } },
             links = links,
             showsImages = showsImages,
@@ -82,11 +126,13 @@ internal fun ConversationRoute(
             onLoadImage = viewModel::loadImage
         )
     }
-    ConversationScreen(
-        state = state,
-        background = background,
-        actions = actions,
-        onReadUpTo = viewModel::markSeen,
-        modifier = modifier
-    )
+    Box(modifier) {
+        ConversationScreen(
+            state = state,
+            background = background,
+            actions = actions,
+            onReadUpTo = viewModel::markSeen
+        )
+        rewind.Shown(Modifier.align(Alignment.BottomCenter))
+    }
 }

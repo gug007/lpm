@@ -15,7 +15,12 @@ pub fn handle(app: &AppHandle, t: &str, v: &Value) {
     let keys: Vec<String> = v
         .get("keys")
         .and_then(Value::as_array)
-        .map(|keys| keys.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .map(|keys| {
+            keys.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
     let store = app.state::<Arc<StatusStore>>();
     let changed = match t {

@@ -1,0 +1,121 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ToolItem } from "../../conversation/types";
+import { ConversationStep } from "./ConversationStep";
+import {
+  ConversationScopeContext,
+  type ConversationScope,
+  type ConversationState,
+} from "./conversationScope";
+import { ConversationStateProvider } from "./ConversationStateProvider";
+
+vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
+const detail = vi.fn();
+vi.mock("../../../bridge/commands", () => ({
+  AgentConversationDetail: (...args: unknown[]) => detail(...args),
+}));
+
+let container: HTMLDivElement;
+let root: Root;
+const showTerminal = vi.fn();
+const openDiff = vi.fn();
+const scope = {
+  showTerminal,
+  openFile: vi.fn(),
+  openDiff,
+  projectName: "app",
+  session: { provider: "claude", sessionId: "s" },
+} as unknown as ConversationScope;
+const NOW = 1_800_000_000_000;
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers({ now: NOW });
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  showTerminal.mockClear();
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.useRealTimers();
+});
+
+function show(item: ToolItem, live: boolean, preview?: string) {
+  const state: ConversationState = { live, revealed: false, stopped: new Map(), preview };
+  act(() =>
+    root.render(
+      <ConversationScopeContext.Provider value={scope}>
+        <ConversationStateProvider value={state}>
+          <ConversationStep item={item} />
+        </ConversationStateProvider>
+      </ConversationScopeContext.Provider>,
+    ),
+  );
+}
+
+const command: ToolItem = {
+  id: "t",
+  kind: "tool",
+  what: "run",
+  verb: "Running",
+  subject: "npm test",
+  code: true,
+  state: "running",
+  at: NOW - 168_000,
+  tail: ["✓ auth.test.ts (12 tests)", "❯ deploy.test.ts running 3 of 9…"],
+};
+
+describe("ConversationStep", () => {
+  it("shows a running command's time and the last lines it printed", () => {
+    show(command, true);
+    expect(container.textContent).toContain("2m 48s");
+    expect(container.textContent).toContain("❯ deploy.test.ts running 3 of 9…");
+    act(() => vi.advanceTimersByTime(2000));
+    expect(container.textContent).toContain("2m 50s");
+    const open = [...container.querySelectorAll("button")].find((b) => b.textContent === "Open in terminal");
+    act(() => open?.click());
+    expect(showTerminal).toHaveBeenCalledOnce();
+  });
+
+  it("shows the first lines of the edit the live turn previews", async () => {
+    const diff = ["@@ -1,8 +1,8 @@", ...Array.from({ length: 8 }, (_, i) => `+line ${i + 1}`)].join("\n");
+    detail.mockResolvedValue({ ok: true, item: "e", parts: [{ label: "File", style: "code", text: "a.ts" }, { label: "", style: "diff", text: diff }] });
+    const edited: ToolItem = { id: "e", kind: "tool", what: "edit", verb: "Edited", subject: "a.ts", path: "/p/a.ts", state: "done", added: 8, removed: 0 };
+    show(edited, true, "e");
+    await act(async () => {});
+    expect(container.textContent).toContain("line 5");
+    expect(container.textContent).not.toContain("line 8");
+    expect(container.textContent).toContain("Show all 9 lines");
+    const open = [...container.querySelectorAll("button")].find((b) => b.textContent === "Open diff");
+    act(() => open?.click());
+    expect(openDiff).toHaveBeenCalledWith("/p/a.ts");
+    show({ ...edited, id: "other" }, true, "e");
+    await act(async () => {});
+    expect(container.textContent).not.toContain("line 1");
+  });
+
+  it("goes back to one line once the command is over, or the turn is", () => {
+    show({ ...command, verb: "Ran", state: "done", tail: undefined, note: "9 passed" }, true);
+    expect(container.textContent).not.toContain("Open in terminal");
+    expect(container.textContent).toContain("9 passed");
+    show(command, false);
+    expect(container.textContent).not.toContain("Open in terminal");
+    expect(container.textContent).not.toContain("2m 48s");
+  });
+
+  it("tells each state by its mark's name as well as its colour", () => {
+    const mark = () => container.querySelector('[role="img"]')?.getAttribute("aria-label");
+    show(command, true);
+    expect(mark()).toBe("Running");
+    show({ ...command, past: "Ran" }, false);
+    expect(mark()).toBe("Stopped");
+    expect(container.querySelector("button")?.textContent).toMatch(/^Ran\s*npm test\s*· stopped$/);
+    show({ ...command, verb: "Ran", state: "failed", note: "2 failing" }, true);
+    expect(mark()).toBe("Failed");
+  });
+});

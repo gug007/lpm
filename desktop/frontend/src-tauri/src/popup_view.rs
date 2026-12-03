@@ -134,7 +134,14 @@ pub fn popup_view_open(
 /// A page still loading after `LOAD_WITHIN` (its script stuck, or a library it
 /// waits on never arriving) is closed, and the card says so.
 fn give_up_unless_loaded(app: &AppHandle, label: &str) {
-    if app.state::<PopupPages>().0.lock().unwrap().remove(label).is_none() {
+    if app
+        .state::<PopupPages>()
+        .0
+        .lock()
+        .unwrap()
+        .remove(label)
+        .is_none()
+    {
         return;
     }
     if let Some(webview) = app.get_webview(label) {
@@ -189,12 +196,19 @@ fn hand_page(app: &AppHandle, id: &str, function: &str, json: String) -> Result<
     };
     let json = serde_json::value::RawValue::from_string(json).map_err(|e| e.to_string())?;
     webview
-        .eval(format!("window.{function} && window.{function}({})", json.get()))
+        .eval(format!(
+            "window.{function} && window.{function}({})",
+            json.get()
+        ))
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
-pub fn popup_view_close(app: AppHandle, pages: State<'_, PopupPages>, id: String) -> Result<(), String> {
+pub fn popup_view_close(
+    app: AppHandle,
+    pages: State<'_, PopupPages>,
+    id: String,
+) -> Result<(), String> {
     let label = label_of(&id)?;
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     pages.0.lock().unwrap().remove(&label);
@@ -223,7 +237,11 @@ fn is_tab_label(label: &str) -> bool {
 
 /// Every card's page, leaving the pages of app tabs, which close with their tab.
 fn close_cards(app: &AppHandle, pages: &PopupPages) {
-    pages.0.lock().unwrap().retain(|label, _| is_tab_label(label));
+    pages
+        .0
+        .lock()
+        .unwrap()
+        .retain(|label, _| is_tab_label(label));
     for (label, webview) in app.webviews() {
         if is_popup_label(&label) && !is_tab_label(&label) {
             let _ = webview.close();
@@ -303,7 +321,9 @@ mod tests {
         let page = page_url("<p>héllo \"</p>").unwrap();
         assert_eq!(page.scheme(), "data");
         let encoded = page.as_str().rsplit(',').next().unwrap();
-        let decoded = base64::engine::general_purpose::STANDARD.decode(encoded).unwrap();
+        let decoded = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .unwrap();
         assert_eq!(String::from_utf8(decoded).unwrap(), "<p>héllo \"</p>");
     }
 

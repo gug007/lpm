@@ -92,7 +92,10 @@ impl Trace {
         let path = if remote {
             format!("/tmp/{name}")
         } else {
-            std::env::temp_dir().join(name).to_string_lossy().into_owned()
+            std::env::temp_dir()
+                .join(name)
+                .to_string_lossy()
+                .into_owned()
         };
         Self {
             cwd: cwd.to_string(),

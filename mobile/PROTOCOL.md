@@ -146,7 +146,8 @@ conversation as a list (`conversationWatch`, `conversationUnwatch`, `conversatio
 `conversationDetail`); `"conversationImages"` — the pictures pasted with a prompt in that
 list (`conversationImage`); `"restartTerminal"` — running an ended
 terminal again in its tab (`restartTerminal`); `"agentLaunch"` — `agentOptions`, and
-`newTerminal` starting an agent; `"agentSessions"` — `agentSessions` and `resumeSession`;
+`newTerminal` starting an agent; `"terminalTyped"` — `newTerminal` with a command `typed`
+at the new shell's prompt; `"agentSessions"` — `agentSessions` and `resumeSession`;
 `"actionPrompt"` — `runAction` with a `prompt`; `"gitConflicts"` — `git`'s `merge` and the
 requests that work through it (**Merge conflicts**); `"gitChecks"` — a branch's CI
 (`gitChecks`, `gitChecksRerun`) and the `ci` notify switch;
@@ -168,6 +169,8 @@ failed check's log; `"writeFile"` — `writeFile`, saving an edit to a project f
 to approve (see [Talk](#talk));
 `"todos"` — `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove` and `todoRun`,
 and the `todos` push (see [To-dos](#to-dos));
+`"queuedPrompts"` — `queued`, `queuePrompt`, `queuedSendNow` and `queuedRemove`, and the
+`queued` push (see [Queued prompts](#queued-prompts)); not offered by a headless host;
 `"projectAbout"` — `setProjectAbout` and `duplicate`'s `abouts`; `"linkIcon"` —
 `linkIcon`, a site's icon for the About links on project rows;
 `"generateApproval"` — `generateRequests` and `answerGenerate`, and the
@@ -440,7 +443,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "actionBgOutput", "project": "<name>", "runId": "<uuid>" }` | `{ "t": "actionBgOutput", "ok": true, "found": bool, "runId": "<uuid>", "project": "<name>", "label": "<action>", "startedAt": <unix>, "text": "<accumulated output>", "running": bool, "success": bool, "error": "…" }` — one poll of a background run's live output + terminal status (the phone polls every ~2s while `running`, mirroring `jobLiveOutput`). `found:false` once the run has been reaped (finished runs are retained ~5 min) or never existed |
 | `{ "t": "cancelActionBackground", "runId": "<uuid>" }` | `{ "t": "cancelActionBackground", "ok": true, "runId": "<uuid>" }` — reaps the run's process tree; a no-op if it already finished or is unknown |
 | `{ "t": "backgroundRuns", "project": "<name>" }` | `{ "t": "backgroundRuns", "ok": true, "project": "<name>", "runs": [{ "runId", "label", "startedAt", "running", "success", "error" }…] }` — running plus recently-finished background runs for the project (newest first), so a reconnecting phone can re-attach to a run it started before relaunch |
-| `{ "t": "newTerminal", "project": "<name>", "agent"?: "<agent id>", "model"?: "<value>", "effort"?: "<value>", "prompt"?: "<text>" }` | `{ "t": "newTerminal", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "…" }` — same relay; opens a new tab in the project, behind whatever the Mac shows. Without `agent` (or with `""`) it is a plain terminal. With one (an `id` from `agentOptions`, only when `features` has `"agentLaunch"`) the tab starts that agent — see [Agent tabs and files](#agent-tabs-and-files). The new terminal appears on a subsequent `terminals` re-request |
+| `{ "t": "newTerminal", "project": "<name>", "agent"?: "<agent id>", "model"?: "<value>", "effort"?: "<value>", "prompt"?: "<text>", "typed"?: "<command>" }` | `{ "t": "newTerminal", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "…" }` — same relay; opens a new tab in the project, behind whatever the Mac shows. Without `agent` (or with `""`) it is a plain terminal; a non-blank `typed` (only when `features` has `"terminalTyped"`, and ignored with an `agent`) is left at its prompt once the shell is up, pasted as a paste is so a command of several lines waits whole, and is **not** run. With one (an `id` from `agentOptions`, only when `features` has `"agentLaunch"`) the tab starts that agent — see [Agent tabs and files](#agent-tabs-and-files). The new terminal appears on a subsequent `terminals` re-request |
 | `{ "t": "closeTerminal", "project": "<name>", "id": "<termId>", "whenDone"?: bool }` | `{ "t": "closeTerminal", "ok": true }` — owner-window relay; kills the terminal and removes its tab. Re-request `terminals` to refresh. The Mac doesn't ask, so the phone does when the tab's agent is mid-task (`Running` or `Waiting` in the project's status), as the desktop does: **Close Now** sends the close, **Close When Done** sends it with `whenDone: true` (only when `features` has `"closeWhenDone"`). The tab then stays, listed with `closesWhenDone`, and closes by itself once its agents report `Done` and it stands for a few seconds. A turn interrupted or stopped by an error, an agent that quits, a finish someone looks at and unsent text take the wait back: the tab stays, listed without it. A pinned tab isn't marked |
 | `{ "t": "keepTerminal", "project": "<name>", "id": "<termId>" }` | `{ "t": "keepTerminal", "ok": true }` — relay; the desktop's tab menu › **Keep open**: takes back a close that waits. A tab that was to close with its whole pane keeps the pane open. Only for a terminal listed with `closesWhenDone` |
 | `{ "t": "renameTerminal", "project": "<name>", "id": "<termId>", "label": "<new>" }` | `{ "t": "renameTerminal", "ok": true }` — relay; renames the desktop tab (a `terminals.json` write, no PTY op) |
@@ -955,6 +958,28 @@ finishes its turn, then `review` until someone ticks it.
 
 **Todo**: `{ "id": "<id>", "project": "<name>"\|"", "text": "<prompt>", "status": "todo"\|"running"\|"review"\|"done", "agent": "<agent id it last ran with>", "tab": "<project>\|<tab id>", "createdAt": ms, "updatedAt": ms, "runAt": ms, "doneAt": ms, "rank": N }`. Show them as the desktop does: Needs your review (`review`, latest change first), Running, then the waiting ones (`todo`) by `rank` (lowest first; among equal ranks the newest first), the first three as Up next and the rest as Later. A done one stays listed for 30 days. `tab` is set while it runs and waits for review: the project it opened in (a copy's name for a run in a duplicate) and the tab's id, split at the last `|`.
 
+### Queued prompts
+
+Only when `features` has `"queuedPrompts"`. A prompt sent to an agent's tab while the
+agent is at work waits on the Mac and goes in once the agent is done, as one sent from
+the desktop's composer does (it's a Send later prompt of the "when done" kind). The
+main window types it in, so nothing goes in while it's closed. Each tab's queue shows
+in a tray above its composer, as on the desktop: "N queued for when <tab> is done", and
+on each prompt Edit (take it off and put its text back in the field), Remove, and Send
+now, which types it into the turn at work the way a prompt sent to the terminal does.
+While the tab's agent works and the Mac offers this, the composer's placeholder reads
+"Queue a message…" and Send queues instead of typing into the terminal.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "queued" }` | `{ "t": "queued", "rev": N, "items": [QueuedPrompt…], "ok": true }` |
+| `{ "t": "queuePrompt", "project": "<name>", "terminalId": "<id>", "text": "<prompt>" }` | the same frame, with it last in `items`; `{ …, "ok": false, "error": "…", "terminalId": "<id>", "text": "<prompt>" }` when the tab isn't open on the Mac or doesn't run an agent, the text is blank, or another copy of lpm on the Mac is the one sending scheduled prompts. Put a refused prompt's `text` back in that terminal's field |
+| `{ "t": "queuedSendNow", "id": "<id>" }` | the same frame — it goes into the tab now and leaves the list once typed in |
+| `{ "t": "queuedRemove", "id": "<id>" }` | the same frame, without it |
+| *(server push)* | `{ "t": "queued", "rev": N, "items": [QueuedPrompt…] }` — the whole list, to every phone, after any change from the Mac or any phone. Drop a frame whose `rev` is lower than the list shown |
+
+**QueuedPrompt**: `{ "id": "<id>", "project": "<name>", "tabKey": "<tab key>", "text": "<prompt>", "at": ms }`, oldest first. `tabKey` is the tab's lasting key, the `tabKey` of its entry in `terminals`, so a prompt stays with its tab across a restart.
+
 ### Machines this Mac connects to
 
 The Linux servers and other Macs this Mac is connected to (desktop: + above
@@ -1047,6 +1072,17 @@ are pinned as session-only flags, as the desktop's launch picker pins them
 `prompt` is submitted once the agent is ready. An `agent` the Mac doesn't know
 opens a plain terminal.
 
+**Run in Terminal.** A fenced block in an agent's answer has Copy, in a header
+over it that names its language or, with no language, in its corner (always
+shown on the phone, on hover or focus on the desktop). A block in `sh`, `bash`,
+`zsh`, `shell`, `console`, `shell-session`, `shellsession` or `terminal` also
+offers Run in Terminal, when `features` has `"terminalTyped"`: `newTerminal`
+with the block's commands as `typed`, then the new tab opens on the phone as
+one from New Tab does. A block that shows a session with `$ ` prompts gives the
+lines after the prompts, and the lines that continue one (after a trailing
+`\`), without the output between them; any other block gives its text as it is,
+trimmed. The desktop's own Run opens the tab on screen there.
+
 **The New Tab sheet** offers what the desktop's empty project offers: a
 terminal, then the project's actions that open an agent — a `terminal` action
 whose `cmd` runs one of the `agentOptions` ids as a command word (`claude`,
@@ -1130,9 +1166,9 @@ predates it). And one of:
 - `"kind": "prompt"`, `"text"`, `"images"?: N` — what the person asked, as they typed
   it (a slash command as `/name args`); `images` counts what was pasted with it.
 - `"kind": "text"`, `"text"` — what the agent said, as markdown.
-- `"kind": "tool"`, `"what": "read"\|"search"\|"edit"\|"run"\|"other"`, `"verb"`,
-  `"subject"?`, `"code"?: true`, `"path"?`, `"added"?: N`, `"removed"?: N`, `"note"?`,
-  `"state": "running"\|"done"\|"failed"` — one thing the agent did, worded by the Mac
+- `"kind": "tool"`, `"what": "read"\|"search"\|"edit"\|"run"\|"other"\|"think"`, `"verb"`,
+  `"past"?`, `"subject"?`, `"code"?: true`, `"path"?`, `"added"?: N`, `"removed"?: N`,
+  `"note"?`, `"state": "running"\|"done"\|"failed"` — one thing the agent did, worded by the Mac
   to read as a line: "Edited" "CheckoutForm.tsx" +42 −18, "Ran" "npm test" · "exit 1".
   `verb` follows the state ("Running", then "Ran"). `code` sets `subject` in the
   monospaced font; `path` is the file to open. A finished `"run"` says in `note` how it
@@ -1142,16 +1178,46 @@ predates it). And one of:
   todo as skipped, a pytest error as failed — else "exit N" for one that failed with a
   known exit code. A call has "denied", "stopped" or "in the background" instead when
   that is what happened. A call still `running` in a
-  conversation whose agent isn't working was never finished: draw it as ended.
+  conversation whose agent isn't working was never finished: draw it as stopped, worded
+  with `past` — what `verb` becomes once the call is over ("Ran"), sent only while it
+  runs — and "stopped" after its note: "Ran" "npm test" · "stopped". A Mac that
+  predates `past` leaves it out: keep `verb`. Each line's mark says how it went by its
+  shape as well as its colour, and to a screen reader by name: a spinner while it runs
+  ("Running"), a green check ("Done"), a red cross ("Failed"), a grey dash ("Stopped").
   A to-do update (Claude Code's TodoWrite, TaskCreate, TaskUpdate) carries
   `"todos": [{ "text": "…", "state": "pending"|"active"|"done" }…]`, the whole list
   as that call left it. A subagent's call (Claude Code's Agent and Task, Codex's
   started agents) carries `"agent": { "kind"?: "Explore", "took"?: N, "steps"?: N,
   "report"?: "…" }`: what kind of agent it is, and once it's back how many seconds it
   took, how many steps it took, and the start of its report as markdown (about 600
-  characters). A Mac that predates them leaves both out.
-- `"kind": "notice"`, `"text"` — what happened to the conversation itself
-  ("Interrupted", "Conversation compacted", an API error).
+  characters). A Mac that predates them leaves both out. While a Claude Code subagent
+  works, its `agent` carries `steps`, how many it has taken so far, and `"now": "…"`,
+  the newest of them worded as a step's line ("Searching retry", "Read webhooks.mdx"),
+  read from the transcript Claude writes for it (<session>/subagents/) and sent again
+  as they change; `now` goes once it's back. The card then shows how long it has been
+  at it, from its `at`, its steps and `now` in the monospaced font. A Mac that
+  predates them, a Claude that writes no such transcript and other agents leave them
+  out: the card says "Running".
+  A Claude Code `"run"` still `running` carries `"tail": ["…"]`, up to the last three
+  lines with something on them that the command has printed so far (escapes taken out,
+  a line a progress bar redraws as it was last drawn, each at most 240 characters),
+  read from the file Claude writes the output to while the command runs: the entry is
+  sent again as they change, and loses `tail` once the command is over. While the
+  agent works, the line shows how long the command has run, from its `at`, and under
+  it those lines and Open in Terminal. A Mac that predates `tail`, a Windows Mac and
+  other agents leave it out: the line and its time still show.
+  A `"think"` is what the agent thought before it acted, its `verb` saying for how long
+  ("Thought for 31s", or "Thought"): Claude Code's thinking, timed from the record
+  before it, and Codex's reasoning, timed from its start to its end. It carries
+  `"thinking": "…"`, markdown, when the transcript kept the words (Codex keeps a
+  summary). Thoughts back to back are one entry, sent again as it grows, and one that
+  kept no words and took under 5 seconds isn't sent. A Mac that predates it sends none.
+- `"kind": "notice"`, `"text"`, `"notice": "error"|"interrupted"|"compacted"` — what
+  happened to the conversation itself ("Interrupted", "Conversation compacted", an API
+  error). A Mac that predates `notice` leaves it out: read "Interrupted" and
+  "Conversation compacted" by their words. A failed request draws as a card, a stop as
+  "You stopped Claude after 1m 4s" (from its prompt's `at`); under the last entry, with
+  the agent idle, they offer Try Again or Continue, which send `continue`.
 
 The list draws as the desktop's Conversation view does (`src/conversation/rows.ts`):
 
@@ -1159,6 +1225,15 @@ The list draws as the desktop's Conversation view does (`src/conversation/rows.t
   run of two or more neighbouring `"read"` and `"search"` calls folds into one line —
   "Read 3 files", "Searched twice", "Read 2 files, searched once" — that opens to the
   calls; a run still going says "Reading…" or "Searching…" through its last call.
+- A `"think"` draws quieter than a call: a muted line with a head mark where the dot
+  goes, opening to its words, or not opening when it has none. Between reads and
+  searches it joins their run without counting in its line, and it's never one of a
+  turn's steps. While it's the newest entry and the agent works, the working line says
+  "Thinking".
+- In the turn the agent is working on, its newest `"edit"` with a `path` that didn't
+  fail shows its diff under its line: the `"diff"` part of its `conversationDetail`
+  (or the "Contents" of a new file), its first 6 lines with Show All, and Open Diff for
+  the review at that file.
 - A call with `agent` is a card of its own: its subject, "Explore agent · 3m 5s ·
   31 steps", and the first lines of its report.
 - A call with `todos` never draws as a line. A finished turn shows its last one as
@@ -1802,6 +1877,23 @@ answering, so the phone picks it and then opens the tab.
 The phone asks for a terminal's dialog when its report turns `Waiting` (and
 again, a few times, while none is drawn yet), drops it when the report moves on,
 and asks again after a pick fails.
+
+#### Rewinding a Claude Code tab
+
+Only when `features` has `"rewindAgent"`. The phone can take a Claude Code tab
+back to before one of its prompts, as the desktop's "Rewind to here" does. The
+Mac drives the agent's own `/rewind` the way a person would, reading each step
+off the screen (`agent_rewind.rs`, `rewindScreen.ts`), so the agent's memory and
+its file checkpoints go back together.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "rewindAgent", "project": "<name>", "terminalId": "<id>", "item": "<conversation entry id>", "prompt": "…", "skip": N, "restore": "both"\|"conversation", "reqId"?: <any> }` | `{ "t": "rewindAgent", "ok": true, "reqId": <any> }` / `{ "t": "rewindAgent", "ok": false, "error": "…", "reqId": <any> }` — `prompt` is the conversation prompt's text; Claude's list shows its first line. `skip` is how many later prompts read the same, passed on the way up the list. `both` restores the files from Claude's checkpoints as well as the conversation. Refused unless the tab runs Claude Code between turns (not working, not `Waiting`). Once Claude has gone back, the Mac clears the prompt it put back in the agent's input, and the phone puts it in its own composer instead. Runs off the read loop and can take several seconds; `error` is a sentence to show the user |
+
+Claude writes nothing to its transcript when it goes back, so once it has, the
+Mac's conversation for that session stops short of `item` (a reset `conversation`
+frame to every watch) until the next prompt sent from there takes the later turns
+out of the transcript itself.
 
 #### Live Activity
 

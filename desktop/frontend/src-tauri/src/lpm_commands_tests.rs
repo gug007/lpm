@@ -42,8 +42,15 @@ struct Lists {
 fn lists() -> Lists {
     let global = place();
     let project = place();
-    let stores = Stores { global: global.store(), project: Some(project.store()) };
-    Lists { global, project, stores }
+    let stores = Stores {
+        global: global.store(),
+        project: Some(project.store()),
+    };
+    Lists {
+        global,
+        project,
+        stores,
+    }
 }
 
 fn input(scope: Scope, folder: Option<&str>, name: &str, body: &str) -> CommandInput {
@@ -58,17 +65,28 @@ fn input(scope: Scope, folder: Option<&str>, name: &str, body: &str) -> CommandI
 }
 
 fn reference(scope: Scope, folder: Option<&str>, name: &str) -> CommandRef {
-    CommandRef { scope, folder: folder.map(str::to_string), name: name.to_string() }
+    CommandRef {
+        scope,
+        folder: folder.map(str::to_string),
+        name: name.to_string(),
+    }
 }
 
 fn names(list: &ScopeList) -> Vec<(Option<String>, String)> {
-    list.commands.iter().map(|c| (c.folder.clone(), c.name.clone())).collect()
+    list.commands
+        .iter()
+        .map(|c| (c.folder.clone(), c.name.clone()))
+        .collect()
 }
 
 fn foreign(place: &Place, name: &str) {
     let dir = place.skills.join(name);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("SKILL.md"), format!("---\nname: {name}\ndescription: Theirs\n---\n\nTheirs.\n")).unwrap();
+    std::fs::write(
+        dir.join("SKILL.md"),
+        format!("---\nname: {name}\ndescription: Theirs\n---\n\nTheirs.\n"),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -82,7 +100,12 @@ fn an_empty_place_lists_nothing() {
 #[test]
 fn saving_writes_a_marked_skill_every_agent_can_read() {
     let l = lists();
-    let mut cmd = input(Scope::Project, Some("Bugs"), "fix-ticket", "Fix {{ticket}}.");
+    let mut cmd = input(
+        Scope::Project,
+        Some("Bugs"),
+        "fix-ticket",
+        "Fix {{ticket}}.",
+    );
     cmd.description = "Fix a ticket".into();
     ops::save(&l.stores, cmd, None).unwrap();
     assert_eq!(
@@ -90,7 +113,10 @@ fn saving_writes_a_marked_skill_every_agent_can_read() {
         "---\nname: fix-ticket\ndescription: Fix a ticket\ndisable-model-invocation: true\nmetadata:\n  lpm-created: \"true\"\n---\n\nFix {{ticket}}.\n"
     );
     let policy = l.project.skills.join("fix-ticket/agents/openai.yaml");
-    assert_eq!(std::fs::read_to_string(policy).unwrap(), crate::agent_caps::CODEX_OPT_OUT);
+    assert_eq!(
+        std::fs::read_to_string(policy).unwrap(),
+        crate::agent_caps::CODEX_OPT_OUT
+    );
     let out = list_stores(&l.stores).unwrap().project.unwrap();
     assert_eq!(out.folders, ["Bugs"]);
     assert_eq!(out.commands[0].argument_hint, "<ticket>");
@@ -101,10 +127,20 @@ fn saving_writes_a_marked_skill_every_agent_can_read() {
 #[test]
 fn claude_reaches_a_project_skill_through_a_relative_link() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Project, None, "ship", "Ship it."), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Project, None, "ship", "Ship it."),
+        None,
+    )
+    .unwrap();
     let link = l.project.claude.join("ship");
-    assert_eq!(std::fs::read_link(&link).unwrap(), Path::new("../../.agents/skills/ship"));
-    assert!(std::fs::read_to_string(link.join("SKILL.md")).unwrap().contains("Ship it."));
+    assert_eq!(
+        std::fs::read_link(&link).unwrap(),
+        Path::new("../../.agents/skills/ship")
+    );
+    assert!(std::fs::read_to_string(link.join("SKILL.md"))
+        .unwrap()
+        .contains("Ship it."));
 }
 
 #[cfg(unix)]
@@ -114,11 +150,23 @@ fn a_claude_folder_elsewhere_gets_an_absolute_link() {
     let other = tempfile::tempdir().unwrap();
     let claude = other.path().join("account").join("skills");
     let stores = Stores {
-        global: Box::new(LocalFs::new(home.skills.clone(), claude.clone(), home.lpm.clone())),
+        global: Box::new(LocalFs::new(
+            home.skills.clone(),
+            claude.clone(),
+            home.lpm.clone(),
+        )),
         project: None,
     };
-    ops::save(&stores, input(Scope::Global, None, "ship", "Ship it."), None).unwrap();
-    assert_eq!(std::fs::read_link(claude.join("ship")).unwrap(), home.skills.join("ship"));
+    ops::save(
+        &stores,
+        input(Scope::Global, None, "ship", "Ship it."),
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        std::fs::read_link(claude.join("ship")).unwrap(),
+        home.skills.join("ship")
+    );
 }
 
 #[test]
@@ -138,30 +186,60 @@ fn a_name_only_claude_has_is_taken_too() {
     let l = lists();
     let dir = l.global.claude.join("deploy");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("SKILL.md"), "---\nname: deploy\ndescription: Theirs\n---\n\nTheirs.\n").unwrap();
-    assert!(ops::save(&l.stores, input(Scope::Global, None, "deploy", "Mine."), None).is_err());
-    assert!(std::fs::read_to_string(dir.join("SKILL.md")).unwrap().contains("Theirs."));
+    std::fs::write(
+        dir.join("SKILL.md"),
+        "---\nname: deploy\ndescription: Theirs\n---\n\nTheirs.\n",
+    )
+    .unwrap();
+    assert!(ops::save(
+        &l.stores,
+        input(Scope::Global, None, "deploy", "Mine."),
+        None
+    )
+    .is_err());
+    assert!(std::fs::read_to_string(dir.join("SKILL.md"))
+        .unwrap()
+        .contains("Theirs."));
 }
 
 #[cfg(unix)]
 #[test]
 fn a_link_to_somewhere_else_is_left_alone() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, Some("Git"), "ship", "a"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Git"), "ship", "a"),
+        None,
+    )
+    .unwrap();
     let link = l.global.claude.join("ship");
     std::fs::remove_file(&link).unwrap();
     std::os::unix::fs::symlink("/somewhere/dotfiles/ship", &link).unwrap();
-    assert!(ops::save(&l.stores, input(Scope::Global, None, "ship", "b"), Some(reference(Scope::Global, Some("Git"), "ship"))).is_err());
+    assert!(ops::save(
+        &l.stores,
+        input(Scope::Global, None, "ship", "b"),
+        Some(reference(Scope::Global, Some("Git"), "ship"))
+    )
+    .is_err());
     ops::rename_folder(&l.stores, Scope::Global, "Git", "Release").unwrap();
-    ops::delete(&l.stores, &reference(Scope::Global, Some("Release"), "ship")).unwrap();
-    assert_eq!(std::fs::read_link(&link).unwrap(), Path::new("/somewhere/dotfiles/ship"));
+    ops::delete(
+        &l.stores,
+        &reference(Scope::Global, Some("Release"), "ship"),
+    )
+    .unwrap();
+    assert_eq!(
+        std::fs::read_link(&link).unwrap(),
+        Path::new("/somewhere/dotfiles/ship")
+    );
 }
 
 #[test]
 fn a_prompt_too_long_to_read_back_is_refused() {
     let l = lists();
     let cmd = input(Scope::Global, None, "huge", &"x".repeat(MAX_FILE_BYTES));
-    assert!(ops::save(&l.stores, cmd, None).unwrap_err().contains("too long"));
+    assert!(ops::save(&l.stores, cmd, None)
+        .unwrap_err()
+        .contains("too long"));
     assert!(!l.global.skills.join("huge").exists());
 }
 
@@ -171,7 +249,11 @@ fn the_frontmatter_an_edit_keeps_counts_toward_the_limit() {
     ops::save(&l.stores, input(Scope::Global, None, "big", "Short."), None).unwrap();
     let padding = "x".repeat(MAX_FILE_BYTES - 256);
     let path = l.global.skills.join("big/SKILL.md");
-    let text = std::fs::read_to_string(&path).unwrap().replacen("metadata:", &format!("model: {padding}\nmetadata:"), 1);
+    let text = std::fs::read_to_string(&path).unwrap().replacen(
+        "metadata:",
+        &format!("model: {padding}\nmetadata:"),
+        1,
+    );
     std::fs::write(&path, text).unwrap();
     let edit = input(Scope::Global, None, "moved", &"y".repeat(512));
     let err = ops::save(&l.stores, edit, Some(reference(Scope::Global, None, "big"))).unwrap_err();
@@ -182,9 +264,20 @@ fn the_frontmatter_an_edit_keeps_counts_toward_the_limit() {
 #[test]
 fn a_skill_without_a_description_reads_back_without_one() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, None, "explain", "Explain it."), None).unwrap();
-    assert!(l.global.skill("explain").contains("description: explain\n"), "the standard requires one");
-    assert_eq!(list_stores(&l.stores).unwrap().global.commands[0].description, "");
+    ops::save(
+        &l.stores,
+        input(Scope::Global, None, "explain", "Explain it."),
+        None,
+    )
+    .unwrap();
+    assert!(
+        l.global.skill("explain").contains("description: explain\n"),
+        "the standard requires one"
+    );
+    assert_eq!(
+        list_stores(&l.stores).unwrap().global.commands[0].description,
+        ""
+    );
 }
 
 #[test]
@@ -198,7 +291,12 @@ fn a_description_past_the_standard_limit_is_refused() {
 #[test]
 fn names_are_unique_within_a_list_whatever_the_folder() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, Some("Git"), "commit", "a"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Git"), "commit", "a"),
+        None,
+    )
+    .unwrap();
     let err = ops::save(&l.stores, input(Scope::Global, None, "commit", "b"), None).unwrap_err();
     assert!(err.contains("already exists in the Git folder"), "{err}");
     ops::save(&l.stores, input(Scope::Project, None, "commit", "c"), None).unwrap();
@@ -221,8 +319,14 @@ fn editing_renames_the_skill_and_its_link_and_keeps_files_beside_it() {
     assert!(l.global.skills.join("new/scripts/run.sh").exists());
     assert!(l.global.skills.join("new/agents/openai.yaml").exists());
     let text = l.global.skill("new");
-    assert!(text.contains("name: new\n") && text.ends_with("\nb\n"), "{text}");
-    assert_eq!(names(&list_stores(&l.stores).unwrap().global), [(Some("Git".to_string()), "new".to_string())]);
+    assert!(
+        text.contains("name: new\n") && text.ends_with("\nb\n"),
+        "{text}"
+    );
+    assert_eq!(
+        names(&list_stores(&l.stores).unwrap().global),
+        [(Some("Git".to_string()), "new".to_string())]
+    );
     #[cfg(unix)]
     assert!(l.global.claude.join("new/SKILL.md").exists());
 }
@@ -230,9 +334,18 @@ fn editing_renames_the_skill_and_its_link_and_keeps_files_beside_it() {
 #[test]
 fn moving_a_skill_out_of_a_folder_leaves_the_folder() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, Some("Git"), "ship", "a"), None).unwrap();
-    ops::save(&l.stores, input(Scope::Global, None, "ship", "a"), Some(reference(Scope::Global, Some("Git"), "ship")))
-        .unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Git"), "ship", "a"),
+        None,
+    )
+    .unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, None, "ship", "a"),
+        Some(reference(Scope::Global, Some("Git"), "ship")),
+    )
+    .unwrap();
     let out = list_stores(&l.stores).unwrap().global;
     assert_eq!(names(&out), [(None, "ship".to_string())]);
     assert_eq!(out.folders, ["Git"], "the emptied folder stays");
@@ -241,7 +354,12 @@ fn moving_a_skill_out_of_a_folder_leaves_the_folder() {
 #[test]
 fn moving_between_lists_leaves_no_copy_behind() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, Some("Git"), "ship", "a"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Git"), "ship", "a"),
+        None,
+    )
+    .unwrap();
     ops::save(
         &l.stores,
         input(Scope::Project, Some("Release"), "ship", "a"),
@@ -251,18 +369,29 @@ fn moving_between_lists_leaves_no_copy_behind() {
     assert!(!l.global.skills.join("ship").exists());
     assert!(!l.global.claude.join("ship").exists());
     let out = list_stores(&l.stores).unwrap();
-    assert_eq!(names(&out.project.unwrap()), [(Some("Release".to_string()), "ship".to_string())]);
+    assert_eq!(
+        names(&out.project.unwrap()),
+        [(Some("Release".to_string()), "ship".to_string())]
+    );
     assert_eq!(out.global.folders, ["Git"]);
 }
 
 #[test]
 fn edits_keep_frontmatter_lpm_does_not_manage() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, None, "pr", "Write a PR."), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, None, "pr", "Write a PR."),
+        None,
+    )
+    .unwrap();
     let path = l.global.skills.join("pr/SKILL.md");
     let text = std::fs::read_to_string(&path).unwrap();
     let text = text
-        .replace("disable-model-invocation: true", "disable-model-invocation: false\nallowed-tools: Bash(git:*)")
+        .replace(
+            "disable-model-invocation: true",
+            "disable-model-invocation: false\nallowed-tools: Bash(git:*)",
+        )
         .replace("metadata:\n", "metadata:\n  author: me\n");
     std::fs::write(&path, text).unwrap();
     let mut cmd = input(Scope::Global, None, "pr", "Write a PR description.");
@@ -279,11 +408,27 @@ fn edits_keep_frontmatter_lpm_does_not_manage() {
 #[test]
 fn a_bad_name_or_an_empty_prompt_is_refused() {
     let l = lists();
-    for name in ["two words", "-dash", "dash-", "two--dashes", "Upper", "under_score", ""] {
-        assert!(ops::save(&l.stores, input(Scope::Global, None, name, "a"), None).is_err(), "{name}");
+    for name in [
+        "two words",
+        "-dash",
+        "dash-",
+        "two--dashes",
+        "Upper",
+        "under_score",
+        "",
+    ] {
+        assert!(
+            ops::save(&l.stores, input(Scope::Global, None, name, "a"), None).is_err(),
+            "{name}"
+        );
     }
     assert!(ops::save(&l.stores, input(Scope::Global, None, "ok", "   "), None).is_err());
-    assert!(ops::save(&l.stores, input(Scope::Global, Some("../up"), "ok", "a"), None).is_err());
+    assert!(ops::save(
+        &l.stores,
+        input(Scope::Global, Some("../up"), "ok", "a"),
+        None
+    )
+    .is_err());
 }
 
 #[test]
@@ -291,19 +436,35 @@ fn folders_are_created_renamed_and_kept_when_empty() {
     let l = lists();
     ops::create_folder(&l.stores, Scope::Global, "Writing").unwrap();
     assert!(ops::create_folder(&l.stores, Scope::Global, "writing").is_err());
-    ops::save(&l.stores, input(Scope::Global, Some("Writing"), "blog", "a"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Writing"), "blog", "a"),
+        None,
+    )
+    .unwrap();
     ops::rename_folder(&l.stores, Scope::Global, "Writing", "Posts").unwrap();
     ops::create_folder(&l.stores, Scope::Global, "Empty").unwrap();
     let out = list_stores(&l.stores).unwrap().global;
     assert_eq!(out.folders, ["Empty", "Posts"]);
-    assert_eq!(names(&out), [(Some("Posts".to_string()), "blog".to_string())]);
-    assert!(!l.global.skills.join("Posts").exists(), "a folder is only a label");
+    assert_eq!(
+        names(&out),
+        [(Some("Posts".to_string()), "blog".to_string())]
+    );
+    assert!(
+        !l.global.skills.join("Posts").exists(),
+        "a folder is only a label"
+    );
 }
 
 #[test]
 fn deleting_a_folder_keeps_its_skills() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Project, Some("Bugs"), "fix", "a"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Project, Some("Bugs"), "fix", "a"),
+        None,
+    )
+    .unwrap();
     ops::delete_folder(&l.stores, Scope::Project, "Bugs").unwrap();
     let out = list_stores(&l.stores).unwrap().project.unwrap();
     assert!(out.folders.is_empty());
@@ -313,7 +474,12 @@ fn deleting_a_folder_keeps_its_skills() {
 #[test]
 fn deleting_a_skill_removes_what_lpm_wrote_and_keeps_added_files() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, Some("Git"), "ship", "a"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Git"), "ship", "a"),
+        None,
+    )
+    .unwrap();
     ops::save(&l.stores, input(Scope::Global, None, "kit", "a"), None).unwrap();
     std::fs::write(l.global.skills.join("kit/notes.txt"), "mine").unwrap();
     ops::delete(&l.stores, &reference(Scope::Global, Some("Git"), "ship")).unwrap();
@@ -330,7 +496,12 @@ fn folder_skills_list_before_loose_ones() {
     let l = lists();
     ops::save(&l.stores, input(Scope::Global, None, "a-loose", "a"), None).unwrap();
     ops::save(&l.stores, input(Scope::Global, Some("Zed"), "z", "a"), None).unwrap();
-    ops::save(&l.stores, input(Scope::Global, Some("alpha"), "b", "a"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("alpha"), "b", "a"),
+        None,
+    )
+    .unwrap();
     let out = list_stores(&l.stores).unwrap().global;
     assert_eq!(
         names(&out),
@@ -345,7 +516,10 @@ fn folder_skills_list_before_loose_ones() {
 #[test]
 fn a_terminal_outside_projects_has_no_project_list() {
     let g = place();
-    let stores = Stores { global: g.store(), project: None };
+    let stores = Stores {
+        global: g.store(),
+        project: None,
+    };
     assert!(ops::save(&stores, input(Scope::Project, None, "x", "a"), None).is_err());
     assert!(list_stores(&stores).unwrap().project.is_none());
 }
@@ -365,13 +539,28 @@ fn import_turns_new_commands_into_skills_in_an_imported_folder() {
     let l = lists();
     let src = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(src.path().join("frontend")).unwrap();
-    std::fs::write(src.path().join("review.md"), "---\ndescription: Review\n---\nReview it.\n").unwrap();
-    std::fs::write(src.path().join("frontend/Make_Component.md"), "---\nmodel: opus\n---\nMake a component.\n").unwrap();
+    std::fs::write(
+        src.path().join("review.md"),
+        "---\ndescription: Review\n---\nReview it.\n",
+    )
+    .unwrap();
+    std::fs::write(
+        src.path().join("frontend/Make_Component.md"),
+        "---\nmodel: opus\n---\nMake a component.\n",
+    )
+    .unwrap();
     std::fs::write(src.path().join("empty.md"), "---\ndescription: x\n---\n").unwrap();
     std::fs::write(src.path().join("lint.md"), "Lint.").unwrap();
     foreign(&l.global, "lint");
-    ops::save(&l.stores, input(Scope::Global, None, "review", "mine"), None).unwrap();
-    let n = crate::lpm_commands_import::import(&l.stores, Scope::Global, &[src.path().to_path_buf()]).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, None, "review", "mine"),
+        None,
+    )
+    .unwrap();
+    let n =
+        crate::lpm_commands_import::import(&l.stores, Scope::Global, &[src.path().to_path_buf()])
+            .unwrap();
     assert_eq!(n, 1);
     let text = l.global.skill("make-component");
     assert!(text.contains("model: opus\n"), "{text}");
@@ -379,22 +568,42 @@ fn import_turns_new_commands_into_skills_in_an_imported_folder() {
     assert!(l.global.skill("lint").contains("Theirs."));
     let out = list_stores(&l.stores).unwrap().global;
     assert_eq!(out.folders, ["Imported"]);
-    let imported = out.commands.iter().find(|c| c.name == "make-component").unwrap();
+    let imported = out
+        .commands
+        .iter()
+        .find(|c| c.name == "make-component")
+        .unwrap();
     assert_eq!(imported.folder.as_deref(), Some("Imported"));
 }
 
 #[test]
 fn a_previous_place_outside_the_list_is_refused() {
     let l = lists();
-    let escape = CommandRef { scope: Scope::Global, folder: Some("../..".into()), name: "x".into() };
-    assert!(ops::save(&l.stores, input(Scope::Global, None, "ok", "a"), Some(escape)).is_err());
+    let escape = CommandRef {
+        scope: Scope::Global,
+        folder: Some("../..".into()),
+        name: "x".into(),
+    };
+    assert!(ops::save(
+        &l.stores,
+        input(Scope::Global, None, "ok", "a"),
+        Some(escape)
+    )
+    .is_err());
     let bad_name = reference(Scope::Global, None, "../x");
-    assert!(ops::save(&l.stores, input(Scope::Global, None, "ok", "a"), Some(bad_name)).is_err());
+    assert!(ops::save(
+        &l.stores,
+        input(Scope::Global, None, "ok", "a"),
+        Some(bad_name)
+    )
+    .is_err());
 }
 
 #[test]
 fn a_folded_description_reads_whole_and_is_written_back_plain() {
-    let doc = parse_doc("---\nname: old\ndescription: >-\n  Review the\n  changes\nallowed-tools: X\n---\nBody\n");
+    let doc = parse_doc(
+        "---\nname: old\ndescription: >-\n  Review the\n  changes\nallowed-tools: X\n---\nBody\n",
+    );
     assert_eq!(doc.description, "Review the changes");
     assert_eq!(doc.extra, ["allowed-tools: X"]);
     assert_eq!(
@@ -413,7 +622,8 @@ fn a_description_yaml_would_misread_is_quoted() {
 
 #[test]
 fn the_mark_has_to_be_lpms() {
-    let doc = |meta: &str| parse_doc(&format!("---\nname: x\n{meta}\n---\n\nBody\n")).created_with_lpm;
+    let doc =
+        |meta: &str| parse_doc(&format!("---\nname: x\n{meta}\n---\n\nBody\n")).created_with_lpm;
     assert!(doc("metadata:\n  lpm-created: \"true\""));
     assert!(doc("metadata: {lpm-created: true}"));
     assert!(!doc("metadata:\n  lpm-created: \"false\""));
@@ -459,11 +669,19 @@ fn a_skill_made_in_claudes_folder_is_listed_and_edited_where_it_is() {
 
     let mut edit = input(Scope::Project, Some("Ops"), "deploy", "Run it again.");
     edit.description = "Ship it.".into();
-    ops::save(&l.stores, edit, Some(reference(Scope::Project, None, "deploy"))).unwrap();
+    ops::save(
+        &l.stores,
+        edit,
+        Some(reference(Scope::Project, None, "deploy")),
+    )
+    .unwrap();
     let text = std::fs::read_to_string(dir.join("SKILL.md")).unwrap();
     assert!(text.contains("Run it again."), "{text}");
     assert!(!dir.is_symlink(), "it stays a real folder");
-    assert!(!l.project.skills.join("deploy").exists(), "nothing appears in the shared root");
+    assert!(
+        !l.project.skills.join("deploy").exists(),
+        "nothing appears in the shared root"
+    );
 }
 
 #[test]
@@ -480,7 +698,12 @@ fn renaming_and_deleting_a_skill_made_in_claudes_folder_stay_there() {
     assert!(l.project.claude.join("ship/SKILL.md").is_file());
     ops::delete(&l.stores, &reference(Scope::Project, None, "ship")).unwrap();
     assert!(!l.project.claude.join("ship").exists());
-    assert!(list_stores(&l.stores).unwrap().project.unwrap().commands.is_empty());
+    assert!(list_stores(&l.stores)
+        .unwrap()
+        .project
+        .unwrap()
+        .commands
+        .is_empty());
 }
 
 #[test]
@@ -490,28 +713,69 @@ fn a_skill_made_in_codexs_folder_is_listed_and_edited_where_it_is() {
     let dir = made_in(codex.path());
     let store = LocalFs::new(home.skills.clone(), home.claude.clone(), home.lpm.clone())
         .with_codex(codex.path().to_path_buf());
-    let stores = Stores { global: Box::new(store), project: None };
-    assert_eq!(names(&list_stores(&stores).unwrap().global), [(None, "deploy".to_string())]);
-    ops::save(&stores, input(Scope::Global, None, "deploy", "New."), Some(reference(Scope::Global, None, "deploy")))
-        .unwrap();
-    assert!(std::fs::read_to_string(dir.join("SKILL.md")).unwrap().ends_with("\nNew.\n"));
-    assert!(!home.claude.join("deploy").exists(), "Codex's skill gets no link for Claude");
-    assert!(stores.global.location("deploy").starts_with(&*codex.path().to_string_lossy()));
+    let stores = Stores {
+        global: Box::new(store),
+        project: None,
+    };
+    assert_eq!(
+        names(&list_stores(&stores).unwrap().global),
+        [(None, "deploy".to_string())]
+    );
+    ops::save(
+        &stores,
+        input(Scope::Global, None, "deploy", "New."),
+        Some(reference(Scope::Global, None, "deploy")),
+    )
+    .unwrap();
+    assert!(std::fs::read_to_string(dir.join("SKILL.md"))
+        .unwrap()
+        .ends_with("\nNew.\n"));
+    assert!(
+        !home.claude.join("deploy").exists(),
+        "Codex's skill gets no link for Claude"
+    );
+    assert!(stores
+        .global
+        .location("deploy")
+        .starts_with(&*codex.path().to_string_lossy()));
 }
 
 #[test]
 fn a_copy_for_claude_is_not_a_second_skill() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Project, None, "deploy", "Run it."), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Project, None, "deploy", "Run it."),
+        None,
+    )
+    .unwrap();
     let link = l.project.claude.join("deploy");
     let _ = std::fs::remove_file(&link);
     let _ = std::fs::remove_dir_all(&link);
     std::fs::create_dir_all(&link).unwrap();
-    std::fs::copy(l.project.skills.join("deploy/SKILL.md"), link.join("SKILL.md")).unwrap();
-    assert_eq!(list_stores(&l.stores).unwrap().project.unwrap().commands.len(), 1);
-    ops::save(&l.stores, input(Scope::Project, None, "deploy", "Newer."), Some(reference(Scope::Project, None, "deploy")))
-        .unwrap();
-    assert!(std::fs::read_to_string(link.join("SKILL.md")).unwrap().ends_with("\nNewer.\n"));
+    std::fs::copy(
+        l.project.skills.join("deploy/SKILL.md"),
+        link.join("SKILL.md"),
+    )
+    .unwrap();
+    assert_eq!(
+        list_stores(&l.stores)
+            .unwrap()
+            .project
+            .unwrap()
+            .commands
+            .len(),
+        1
+    );
+    ops::save(
+        &l.stores,
+        input(Scope::Project, None, "deploy", "Newer."),
+        Some(reference(Scope::Project, None, "deploy")),
+    )
+    .unwrap();
+    assert!(std::fs::read_to_string(link.join("SKILL.md"))
+        .unwrap()
+        .ends_with("\nNewer.\n"));
 }
 
 #[test]
@@ -519,9 +783,23 @@ fn an_unmarked_skill_in_an_agents_folder_stays_someone_elses() {
     let l = lists();
     let dir = l.project.claude.join("deploy");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("SKILL.md"), "---\nname: deploy\ndescription: Theirs\n---\n\nTheirs.\n").unwrap();
-    assert!(list_stores(&l.stores).unwrap().project.unwrap().commands.is_empty());
-    assert!(ops::save(&l.stores, input(Scope::Project, None, "deploy", "Mine."), None).is_err());
+    std::fs::write(
+        dir.join("SKILL.md"),
+        "---\nname: deploy\ndescription: Theirs\n---\n\nTheirs.\n",
+    )
+    .unwrap();
+    assert!(list_stores(&l.stores)
+        .unwrap()
+        .project
+        .unwrap()
+        .commands
+        .is_empty());
+    assert!(ops::save(
+        &l.stores,
+        input(Scope::Project, None, "deploy", "Mine."),
+        None
+    )
+    .is_err());
 }
 
 #[test]
@@ -534,17 +812,35 @@ fn a_shared_root_names_its_list() {
 
 // ---- running a skill in the agent itself -------------------------------------
 
-fn run_in(l: &Lists, cli: Option<&str>, name: &str, args: &str) -> crate::lpm_commands_expand::Expanded {
-    crate::lpm_commands_expand::expand_at("", None, &l.stores, name, args, cli).unwrap().0
+fn run_in(
+    l: &Lists,
+    cli: Option<&str>,
+    name: &str,
+    args: &str,
+) -> crate::lpm_commands_expand::Expanded {
+    crate::lpm_commands_expand::expand_at("", None, &l.stores, name, args, cli)
+        .unwrap()
+        .0
 }
 
 #[cfg(unix)]
 #[test]
 fn claude_and_codex_get_the_call_so_it_runs_as_a_skill() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, None, "review", "Review {{what}}."), None).unwrap();
-    assert_eq!(run_in(&l, Some("claude"), "review", "the login flow").text, "/review the login flow");
-    assert_eq!(run_in(&l, Some("codex"), "review", " the login flow ").text, "$review the login flow");
+    ops::save(
+        &l.stores,
+        input(Scope::Global, None, "review", "Review {{what}}."),
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        run_in(&l, Some("claude"), "review", "the login flow").text,
+        "/review the login flow"
+    );
+    assert_eq!(
+        run_in(&l, Some("codex"), "review", " the login flow ").text,
+        "$review the login flow"
+    );
     let bare = run_in(&l, Some("claude"), "review", "");
     assert_eq!(bare.text, "/review");
     assert!(bare.missing.is_empty(), "the agent asks for it itself");
@@ -553,7 +849,12 @@ fn claude_and_codex_get_the_call_so_it_runs_as_a_skill() {
 #[test]
 fn an_agent_that_cant_start_it_gets_the_prompt() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, None, "review", "Review {{what}}."), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, None, "review", "Review {{what}}."),
+        None,
+    )
+    .unwrap();
     for cli in [None, Some("gemini"), Some("opencode")] {
         assert_eq!(run_in(&l, cli, "review", "it").text, "Review it.");
     }
@@ -563,17 +864,36 @@ fn an_agent_that_cant_start_it_gets_the_prompt() {
 #[test]
 fn a_prompt_only_lpm_can_fill_stays_a_prompt() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, None, "kit", "Read {{dir}}/GUIDE.md"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, None, "kit", "Read {{dir}}/GUIDE.md"),
+        None,
+    )
+    .unwrap();
     let out = run_in(&l, Some("claude"), "kit", "");
-    assert!(out.text.starts_with("Read ") && out.text.ends_with("kit/GUIDE.md"), "{}", out.text);
+    assert!(
+        out.text.starts_with("Read ") && out.text.ends_with("kit/GUIDE.md"),
+        "{}",
+        out.text
+    );
 }
 
 #[cfg(unix)]
 #[test]
 fn a_name_in_both_lists_stays_a_prompt_so_the_project_s_runs() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, None, "ship", "Global ship."), None).unwrap();
-    ops::save(&l.stores, input(Scope::Project, None, "ship", "Project ship."), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, None, "ship", "Global ship."),
+        None,
+    )
+    .unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Project, None, "ship", "Project ship."),
+        None,
+    )
+    .unwrap();
     assert_eq!(run_in(&l, Some("claude"), "ship", "").text, "Project ship.");
 }
 
@@ -584,11 +904,27 @@ fn a_skill_claude_cant_reach_or_finds_someone_elses_stays_a_prompt() {
     let link = l.global.claude.join("ship");
     let _ = std::fs::remove_file(&link);
     let _ = std::fs::remove_dir_all(&link);
-    assert_eq!(run_in(&l, Some("claude"), "ship", "").text, "Mine.", "no link");
+    assert_eq!(
+        run_in(&l, Some("claude"), "ship", "").text,
+        "Mine.",
+        "no link"
+    );
     std::fs::create_dir_all(&link).unwrap();
-    std::fs::write(link.join("SKILL.md"), "---\nname: ship\ndescription: Theirs\n---\n\nTheirs.\n").unwrap();
-    assert_eq!(run_in(&l, Some("claude"), "ship", "").text, "Mine.", "theirs");
-    assert_eq!(run_in(&l, Some("codex"), "ship", "").text, "$ship", "Codex reads the shared root");
+    std::fs::write(
+        link.join("SKILL.md"),
+        "---\nname: ship\ndescription: Theirs\n---\n\nTheirs.\n",
+    )
+    .unwrap();
+    assert_eq!(
+        run_in(&l, Some("claude"), "ship", "").text,
+        "Mine.",
+        "theirs"
+    );
+    assert_eq!(
+        run_in(&l, Some("codex"), "ship", "").text,
+        "$ship",
+        "Codex reads the shared root"
+    );
 }
 
 #[test]
@@ -596,19 +932,34 @@ fn a_skill_in_one_agent_s_own_folder_runs_only_in_that_agent() {
     let l = lists();
     made_in(&l.project.claude);
     assert_eq!(run_in(&l, Some("claude"), "deploy", "").text, "/deploy");
-    assert_eq!(run_in(&l, Some("codex"), "deploy", "").text, "# Deploy\n\nRun it.");
+    assert_eq!(
+        run_in(&l, Some("codex"), "deploy", "").text,
+        "# Deploy\n\nRun it."
+    );
 }
 
 // ---- other skills ------------------------------------------------------------
 
 fn others(list: &ScopeList) -> Vec<(&str, Vec<&str>)> {
-    list.others.iter().map(|o| (o.name.as_str(), o.agents.iter().map(String::as_str).collect())).collect()
+    list.others
+        .iter()
+        .map(|o| {
+            (
+                o.name.as_str(),
+                o.agents.iter().map(String::as_str).collect(),
+            )
+        })
+        .collect()
 }
 
 fn theirs(root: &Path, name: &str) -> PathBuf {
     let dir = root.join(name);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("SKILL.md"), format!("---\nname: {name}\ndescription: About {name}\n---\n\nDo {name}.\n")).unwrap();
+    std::fs::write(
+        dir.join("SKILL.md"),
+        format!("---\nname: {name}\ndescription: About {name}\n---\n\nDo {name}.\n"),
+    )
+    .unwrap();
     dir
 }
 
@@ -620,15 +971,28 @@ fn each_list_shows_the_skills_lpm_did_not_create_with_who_reads_them() {
     theirs(&l.global.claude, "find-docs");
     ops::save(&l.stores, input(Scope::Global, None, "mine", "a"), None).unwrap();
     let out = list_stores(&l.stores).unwrap();
-    assert_eq!(others(out.project.as_ref().unwrap()), [("android-cli", vec!["claude", "opencode"])]);
+    assert_eq!(
+        others(out.project.as_ref().unwrap()),
+        [("android-cli", vec!["claude", "opencode"])]
+    );
     assert_eq!(
         others(&out.global),
-        [("find-docs", vec!["claude", "opencode"]), ("lint", vec!["codex", "gemini", "opencode"])]
+        [
+            ("find-docs", vec!["claude", "opencode"]),
+            ("lint", vec!["codex", "gemini", "opencode"])
+        ]
     );
     let lint = out.global.others.iter().find(|o| o.name == "lint").unwrap();
     assert_eq!(lint.description, "About lint");
     assert_eq!(lint.preview, "Do lint.");
-    assert_eq!(lint.path, l.global.skills.join("lint").join("SKILL.md").to_string_lossy());
+    assert_eq!(
+        lint.path,
+        l.global
+            .skills
+            .join("lint")
+            .join("SKILL.md")
+            .to_string_lossy()
+    );
 }
 
 #[test]
@@ -637,7 +1001,10 @@ fn a_skill_in_both_folders_is_one_row_every_agent_reads() {
     theirs(&l.global.skills, "lpm-cli");
     theirs(&l.global.claude, "lpm-cli");
     let out = list_stores(&l.stores).unwrap().global;
-    assert_eq!(others(&out), [("lpm-cli", vec!["claude", "codex", "gemini", "opencode"])]);
+    assert_eq!(
+        others(&out),
+        [("lpm-cli", vec!["claude", "codex", "gemini", "opencode"])]
+    );
 }
 
 #[cfg(unix)]
@@ -646,9 +1013,16 @@ fn claude_reaching_a_shared_skill_by_a_link_counts_as_reading_it() {
     let l = lists();
     theirs(&l.global.skills, "shared");
     std::fs::create_dir_all(&l.global.claude).unwrap();
-    std::os::unix::fs::symlink("../../.agents/skills/shared", l.global.claude.join("shared")).unwrap();
+    std::os::unix::fs::symlink(
+        "../../.agents/skills/shared",
+        l.global.claude.join("shared"),
+    )
+    .unwrap();
     let out = list_stores(&l.stores).unwrap().global;
-    assert_eq!(others(&out), [("shared", vec!["claude", "codex", "gemini", "opencode"])]);
+    assert_eq!(
+        others(&out),
+        [("shared", vec!["claude", "codex", "gemini", "opencode"])]
+    );
 }
 
 #[cfg(unix)]
@@ -672,8 +1046,14 @@ fn a_skill_in_codex_s_own_folder_is_read_by_codex_alone() {
     theirs(codex.path(), "testflight");
     let store = LocalFs::new(home.skills.clone(), home.claude.clone(), home.lpm.clone())
         .with_codex(codex.path().to_path_buf());
-    let stores = Stores { global: Box::new(store), project: None };
-    assert_eq!(others(&list_stores(&stores).unwrap().global), [("testflight", vec!["codex"])]);
+    let stores = Stores {
+        global: Box::new(store),
+        project: None,
+    };
+    assert_eq!(
+        others(&list_stores(&stores).unwrap().global),
+        [("testflight", vec!["codex"])]
+    );
 }
 
 #[test]
@@ -681,7 +1061,12 @@ fn skills_lpm_made_are_never_among_the_others() {
     let l = lists();
     ops::save(&l.stores, input(Scope::Project, None, "mine", "a"), None).unwrap();
     made_in(&l.project.claude);
-    assert!(list_stores(&l.stores).unwrap().project.unwrap().others.is_empty());
+    assert!(list_stores(&l.stores)
+        .unwrap()
+        .project
+        .unwrap()
+        .others
+        .is_empty());
 }
 
 #[test]
@@ -689,7 +1074,14 @@ fn a_long_skill_comes_as_its_start() {
     let l = lists();
     let dir = l.global.skills.join("long");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("SKILL.md"), format!("---\nname: long\ndescription: x\n---\n\n{}", "é".repeat(20_000))).unwrap();
+    std::fs::write(
+        dir.join("SKILL.md"),
+        format!(
+            "---\nname: long\ndescription: x\n---\n\n{}",
+            "é".repeat(20_000)
+        ),
+    )
+    .unwrap();
     let out = list_stores(&l.stores).unwrap().global;
     let preview = &out.others[0].preview;
     assert_eq!(preview.chars().count(), 16_001);
@@ -704,8 +1096,15 @@ fn another_skill_moves_into_a_folder_without_its_file_changing() {
     ops::create_folder(&l.stores, Scope::Global, "Docs").unwrap();
     ops::move_other(&l.stores, Scope::Global, "find-docs", Some("docs")).unwrap();
     let out = list_stores(&l.stores).unwrap().global;
-    assert_eq!(out.others[0].folder.as_deref(), Some("Docs"), "the folder's own spelling");
-    assert_eq!(std::fs::read_to_string(dir.join("SKILL.md")).unwrap(), before);
+    assert_eq!(
+        out.others[0].folder.as_deref(),
+        Some("Docs"),
+        "the folder's own spelling"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("SKILL.md")).unwrap(),
+        before
+    );
     ops::move_other(&l.stores, Scope::Global, "find-docs", None).unwrap();
     let out = list_stores(&l.stores).unwrap().global;
     assert_eq!(out.others[0].folder, None);
@@ -749,7 +1148,10 @@ fn another_skill_moves_to_the_top_of_its_list_and_back() {
     assert!(out.others[0].at_root);
     assert_eq!(out.others[0].folder, None);
     assert_eq!(out.folders, ["Tools"], "the folder it left stays");
-    assert_eq!(std::fs::read_to_string(dir.join("SKILL.md")).unwrap(), before);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("SKILL.md")).unwrap(),
+        before
+    );
 
     ops::move_other(&l.stores, Scope::Global, "lint", Some("Tools")).unwrap();
     let out = list_stores(&l.stores).unwrap().global;
@@ -759,7 +1161,10 @@ fn another_skill_moves_to_the_top_of_its_list_and_back() {
     ops::move_other_to_root(&l.stores, Scope::Global, "lint").unwrap();
     ops::move_other(&l.stores, Scope::Global, "lint", None).unwrap();
     let out = list_stores(&l.stores).unwrap().global;
-    assert!(!out.others[0].at_root, "no place at all is the Other skills group");
+    assert!(
+        !out.others[0].at_root,
+        "no place at all is the Other skills group"
+    );
 }
 
 #[test]
@@ -772,7 +1177,13 @@ fn a_folder_change_leaves_a_skill_at_the_top_alone() {
     ops::rename_folder(&l.stores, Scope::Global, "Tools", "Checks").unwrap();
     ops::delete_folder(&l.stores, Scope::Global, "Checks").unwrap();
     let out = list_stores(&l.stores).unwrap().global;
-    assert!(out.others.iter().find(|o| o.name == "lint").unwrap().at_root);
+    assert!(
+        out.others
+            .iter()
+            .find(|o| o.name == "lint")
+            .unwrap()
+            .at_root
+    );
 }
 
 #[test]
@@ -816,13 +1227,22 @@ fn another_skill_becomes_lpm_s_and_back_keeping_its_folder_and_text() {
     ops::convert(&l.stores, Scope::Global, "lint", true).unwrap();
     let out = list_stores(&l.stores).unwrap().global;
     assert!(out.others.is_empty());
-    assert_eq!(names(&out), [(Some("Tools".to_string()), "lint".to_string())]);
+    assert_eq!(
+        names(&out),
+        [(Some("Tools".to_string()), "lint".to_string())]
+    );
     assert_eq!(out.commands[0].description, "About lint");
     assert_eq!(out.commands[0].body, "Do lint.");
     #[cfg(unix)]
-    assert!(l.global.claude.join("lint/SKILL.md").exists(), "Claude reaches it like any lpm skill");
+    assert!(
+        l.global.claude.join("lint/SKILL.md").exists(),
+        "Claude reaches it like any lpm skill"
+    );
     let marked = l.global.skill("lint");
-    assert!(!marked.contains("disable-model-invocation"), "who may start it doesn't change: {marked}");
+    assert!(
+        !marked.contains("disable-model-invocation"),
+        "who may start it doesn't change: {marked}"
+    );
 
     ops::convert(&l.stores, Scope::Global, "lint", false).unwrap();
     let out = list_stores(&l.stores).unwrap().global;
@@ -836,9 +1256,15 @@ fn a_converted_skill_can_be_edited_where_it_lives() {
     let l = lists();
     let dir = theirs(&l.project.claude, "deploy");
     ops::convert(&l.stores, Scope::Project, "deploy", true).unwrap();
-    ops::save(&l.stores, input(Scope::Project, None, "deploy", "New."), Some(reference(Scope::Project, None, "deploy")))
-        .unwrap();
-    assert!(std::fs::read_to_string(dir.join("SKILL.md")).unwrap().ends_with("\nNew.\n"));
+    ops::save(
+        &l.stores,
+        input(Scope::Project, None, "deploy", "New."),
+        Some(reference(Scope::Project, None, "deploy")),
+    )
+    .unwrap();
+    assert!(std::fs::read_to_string(dir.join("SKILL.md"))
+        .unwrap()
+        .ends_with("\nNew.\n"));
     assert!(!dir.is_symlink());
 }
 
@@ -848,12 +1274,23 @@ fn every_copy_of_a_skill_converts_together() {
     theirs(&l.global.skills, "lpm-cli");
     let copy = theirs(&l.global.claude, "lpm-cli");
     ops::convert(&l.stores, Scope::Global, "lpm-cli", true).unwrap();
-    assert!(std::fs::read_to_string(copy.join("SKILL.md")).unwrap().contains("lpm-created"));
+    assert!(std::fs::read_to_string(copy.join("SKILL.md"))
+        .unwrap()
+        .contains("lpm-created"));
     let out = list_stores(&l.stores).unwrap().global;
     assert_eq!(names(&out), [(None, "lpm-cli".to_string())]);
-    ops::save(&l.stores, input(Scope::Global, None, "lpm-cli", "New."), Some(reference(Scope::Global, None, "lpm-cli")))
-        .unwrap();
-    assert!(std::fs::read_to_string(copy.join("SKILL.md")).unwrap().ends_with("\nNew.\n"), "the copy keeps up");
+    ops::save(
+        &l.stores,
+        input(Scope::Global, None, "lpm-cli", "New."),
+        Some(reference(Scope::Global, None, "lpm-cli")),
+    )
+    .unwrap();
+    assert!(
+        std::fs::read_to_string(copy.join("SKILL.md"))
+            .unwrap()
+            .ends_with("\nNew.\n"),
+        "the copy keeps up"
+    );
 }
 
 #[cfg(unix)]
@@ -866,7 +1303,9 @@ fn a_skill_behind_someone_s_link_stays_theirs() {
     std::os::unix::fs::symlink(&real, l.global.claude.join("dots")).unwrap();
     let err = ops::convert(&l.stores, Scope::Global, "dots", true).unwrap_err();
     assert!(err.contains("link"), "{err}");
-    assert!(!std::fs::read_to_string(real.join("SKILL.md")).unwrap().contains("lpm-created"));
+    assert!(!std::fs::read_to_string(real.join("SKILL.md"))
+        .unwrap()
+        .contains("lpm-created"));
 }
 
 #[test]
@@ -890,16 +1329,26 @@ fn old_list(place: &Place) -> PathBuf {
 fn an_old_list_moves_to_skills_once_and_stays_on_disk() {
     let l = lists();
     let dir = old_list(&l.global);
-    std::fs::write(dir.join("Explain_It.md"), "---\ndescription: Explain\n---\n\nExplain {{what}}.\n").unwrap();
+    std::fs::write(
+        dir.join("Explain_It.md"),
+        "---\ndescription: Explain\n---\n\nExplain {{what}}.\n",
+    )
+    .unwrap();
     std::fs::write(dir.join("Review/pr.md"), "Review the PR.\n").unwrap();
     let out = list_stores(&l.stores).unwrap().global;
     assert_eq!(out.folders, ["Empty", "Review"]);
     assert_eq!(
         names(&out),
-        [(Some("Review".to_string()), "pr".to_string()), (None, "explain-it".to_string())]
+        [
+            (Some("Review".to_string()), "pr".to_string()),
+            (None, "explain-it".to_string())
+        ]
     );
     let text = l.global.skill("explain-it");
-    assert!(text.contains("description: Explain\n") && text.contains("lpm-created: \"true\""), "{text}");
+    assert!(
+        text.contains("description: Explain\n") && text.contains("lpm-created: \"true\""),
+        "{text}"
+    );
     assert!(text.contains("disable-model-invocation: true"));
     assert!(l.global.skills.join("pr/agents/openai.yaml").exists());
     assert!(dir.join("Review/pr.md").exists(), "the old file stays");
@@ -908,7 +1357,11 @@ fn an_old_list_moves_to_skills_once_and_stays_on_disk() {
 
     ops::delete(&l.stores, &reference(Scope::Global, Some("Review"), "pr")).unwrap();
     let again = list_stores(&l.stores).unwrap().global;
-    assert_eq!(names(&again), [(None, "explain-it".to_string())], "a deleted skill doesn't come back");
+    assert_eq!(
+        names(&again),
+        [(None, "explain-it".to_string())],
+        "a deleted skill doesn't come back"
+    );
 }
 
 #[test]
@@ -930,13 +1383,23 @@ fn files_kept_beside_a_folder_command_go_with_it() {
     let l = lists();
     let dir = l.global.lpm.join("commands");
     std::fs::create_dir_all(dir.join("walkthrough/scripts")).unwrap();
-    std::fs::write(dir.join("walkthrough/walkthrough.md"), "Read {{dir}}/scripts/GUIDE.md\n").unwrap();
+    std::fs::write(
+        dir.join("walkthrough/walkthrough.md"),
+        "Read {{dir}}/scripts/GUIDE.md\n",
+    )
+    .unwrap();
     std::fs::write(dir.join("walkthrough/scripts/GUIDE.md"), "The guide.\n").unwrap();
     std::fs::write(dir.join("walkthrough/scripts/run.sh"), "#!/bin/sh\n").unwrap();
     let out = list_stores(&l.stores).unwrap().global;
-    assert_eq!(names(&out), [(Some("walkthrough".to_string()), "walkthrough".to_string())]);
+    assert_eq!(
+        names(&out),
+        [(Some("walkthrough".to_string()), "walkthrough".to_string())]
+    );
     let skill = l.global.skills.join("walkthrough");
-    assert_eq!(std::fs::read_to_string(skill.join("scripts/GUIDE.md")).unwrap(), "The guide.\n");
+    assert_eq!(
+        std::fs::read_to_string(skill.join("scripts/GUIDE.md")).unwrap(),
+        "The guide.\n"
+    );
     assert!(skill.join("scripts/run.sh").exists());
     assert!(!skill.join("walkthrough.md").exists());
 }
@@ -958,9 +1421,13 @@ fn a_move_cut_short_still_files_the_skills_it_made() {
     let dir = old_list(&l.global);
     std::fs::write(dir.join("Review/pr.md"), "Review the PR.\n").unwrap();
     let fs = l.global.store();
-    crate::lpm_commands_ops::create_skill(fs.as_ref(), "pr", Doc::new("", "Review the PR.")).unwrap();
+    crate::lpm_commands_ops::create_skill(fs.as_ref(), "pr", Doc::new("", "Review the PR."))
+        .unwrap();
     let out = list_stores(&l.stores).unwrap().global;
-    assert_eq!(names(&out), [(Some("Review".to_string()), "pr".to_string())]);
+    assert_eq!(
+        names(&out),
+        [(Some("Review".to_string()), "pr".to_string())]
+    );
 }
 
 // ---- folders inside folders --------------------------------------------------
@@ -969,11 +1436,19 @@ fn a_move_cut_short_still_files_the_skills_it_made() {
 fn a_folder_path_lists_every_level_and_sorts_inside_its_parent() {
     let l = lists();
     ops::create_folder(&l.stores, Scope::Global, "Work notes").unwrap();
-    ops::save(&l.stores, input(Scope::Global, Some(" Work / Reviews "), "go", "b"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some(" Work / Reviews "), "go", "b"),
+        None,
+    )
+    .unwrap();
     let out = list_stores(&l.stores).unwrap().global;
     assert_eq!(out.folders, ["Work", "Work/Reviews", "Work notes"]);
     assert_eq!(out.commands[0].folder.as_deref(), Some("Work/Reviews"));
-    assert!(!l.global.skills.join("Work").exists(), "a folder is still only a label");
+    assert!(
+        !l.global.skills.join("Work").exists(),
+        "a folder is still only a label"
+    );
 }
 
 #[test]
@@ -982,7 +1457,12 @@ fn a_new_folder_takes_its_parents_spelling() {
     ops::create_folder(&l.stores, Scope::Global, "Work").unwrap();
     ops::create_folder(&l.stores, Scope::Global, "work/Reviews").unwrap();
     assert!(ops::create_folder(&l.stores, Scope::Global, "WORK/reviews").is_err());
-    ops::save(&l.stores, input(Scope::Global, Some("WORK/REVIEWS"), "go", "b"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("WORK/REVIEWS"), "go", "b"),
+        None,
+    )
+    .unwrap();
     let out = list_stores(&l.stores).unwrap().global;
     assert_eq!(out.folders, ["Work", "Work/Reviews"]);
     assert_eq!(out.commands[0].folder.as_deref(), Some("Work/Reviews"));
@@ -991,7 +1471,12 @@ fn a_new_folder_takes_its_parents_spelling() {
 #[test]
 fn a_layout_written_by_hand_lands_in_the_listed_spelling() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, Some("Work"), "go", "Go."), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Work"), "go", "Go."),
+        None,
+    )
+    .unwrap();
     let layout = r#"{"folders": ["Work"], "skills": {"go": "work/deep/er"}}"#;
     std::fs::write(&l.global.layout, layout).unwrap();
     let out = list_stores(&l.stores).unwrap().global;
@@ -1002,16 +1487,34 @@ fn a_layout_written_by_hand_lands_in_the_listed_spelling() {
 #[test]
 fn renaming_a_folder_carries_all_that_is_inside_it() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, Some("Work"), "a", "b"), None).unwrap();
-    ops::save(&l.stores, input(Scope::Global, Some("Work/Reviews/Deep"), "c", "b"), None).unwrap();
-    ops::save(&l.stores, input(Scope::Global, Some("Workshop"), "d", "b"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Work"), "a", "b"),
+        None,
+    )
+    .unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Work/Reviews/Deep"), "c", "b"),
+        None,
+    )
+    .unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Workshop"), "d", "b"),
+        None,
+    )
+    .unwrap();
     foreign(&l.global, "theirs");
     ops::move_other(&l.stores, Scope::Global, "theirs", Some("Work/Reviews")).unwrap();
 
     ops::rename_folder(&l.stores, Scope::Global, "Work", "Job").unwrap();
 
     let out = list_stores(&l.stores).unwrap().global;
-    assert_eq!(out.folders, ["Job", "Job/Reviews", "Job/Reviews/Deep", "Workshop"]);
+    assert_eq!(
+        out.folders,
+        ["Job", "Job/Reviews", "Job/Reviews/Deep", "Workshop"]
+    );
     assert_eq!(
         names(&out),
         [
@@ -1026,13 +1529,20 @@ fn renaming_a_folder_carries_all_that_is_inside_it() {
 #[test]
 fn a_folder_moves_with_a_new_path_but_not_into_itself_or_onto_another() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, Some("Work/Reviews"), "a", "b"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Work/Reviews"), "a", "b"),
+        None,
+    )
+    .unwrap();
     ops::create_folder(&l.stores, Scope::Global, "Home").unwrap();
     ops::create_folder(&l.stores, Scope::Global, "Home/Reviews").unwrap();
 
-    let err = ops::rename_folder(&l.stores, Scope::Global, "Work", "Work/Reviews/Work").unwrap_err();
+    let err =
+        ops::rename_folder(&l.stores, Scope::Global, "Work", "Work/Reviews/Work").unwrap_err();
     assert!(err.contains("into itself"), "{err}");
-    let err = ops::rename_folder(&l.stores, Scope::Global, "Work/Reviews", "Home/Reviews").unwrap_err();
+    let err =
+        ops::rename_folder(&l.stores, Scope::Global, "Work/Reviews", "Home/Reviews").unwrap_err();
     assert!(err.contains("already exists"), "{err}");
 
     ops::rename_folder(&l.stores, Scope::Global, "Work/Reviews", "Reviews").unwrap();
@@ -1044,9 +1554,17 @@ fn a_folder_moves_with_a_new_path_but_not_into_itself_or_onto_another() {
 #[test]
 fn a_folder_can_change_case_and_a_new_parent_is_made() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, Some("Work/Reviews"), "a", "b"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Work/Reviews"), "a", "b"),
+        None,
+    )
+    .unwrap();
     ops::rename_folder(&l.stores, Scope::Global, "Work/Reviews", "work/REVIEWS").unwrap();
-    assert_eq!(list_stores(&l.stores).unwrap().global.folders, ["Work", "Work/REVIEWS"]);
+    assert_eq!(
+        list_stores(&l.stores).unwrap().global.folders,
+        ["Work", "Work/REVIEWS"]
+    );
     ops::rename_folder(&l.stores, Scope::Global, "Work/REVIEWS", "New/Inner").unwrap();
     let out = list_stores(&l.stores).unwrap().global;
     assert_eq!(out.folders, ["New", "New/Inner", "Work"]);
@@ -1055,9 +1573,24 @@ fn a_folder_can_change_case_and_a_new_parent_is_made() {
 #[test]
 fn deleting_a_folder_moves_what_it_held_up_a_level() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, Some("Work"), "a", "b"), None).unwrap();
-    ops::save(&l.stores, input(Scope::Global, Some("Work/Reviews"), "c", "b"), None).unwrap();
-    ops::save(&l.stores, input(Scope::Global, Some("Work/Reviews/Deep"), "d", "b"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Work"), "a", "b"),
+        None,
+    )
+    .unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Work/Reviews"), "c", "b"),
+        None,
+    )
+    .unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Work/Reviews/Deep"), "d", "b"),
+        None,
+    )
+    .unwrap();
     foreign(&l.global, "theirs");
     ops::move_other(&l.stores, Scope::Global, "theirs", Some("Work/Reviews")).unwrap();
 
@@ -1084,8 +1617,18 @@ fn deleting_a_folder_moves_what_it_held_up_a_level() {
 #[test]
 fn a_deleted_folder_inside_another_merges_with_a_folder_of_that_name() {
     let l = lists();
-    ops::save(&l.stores, input(Scope::Global, Some("Reviews"), "a", "b"), None).unwrap();
-    ops::save(&l.stores, input(Scope::Global, Some("Work/Reviews"), "c", "b"), None).unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Reviews"), "a", "b"),
+        None,
+    )
+    .unwrap();
+    ops::save(
+        &l.stores,
+        input(Scope::Global, Some("Work/Reviews"), "c", "b"),
+        None,
+    )
+    .unwrap();
     ops::delete_folder(&l.stores, Scope::Global, "Work").unwrap();
     let out = list_stores(&l.stores).unwrap().global;
     assert_eq!(out.folders, ["Reviews"]);
@@ -1105,10 +1648,23 @@ fn another_skill_files_in_a_new_folder_inside_another() {
 #[test]
 fn every_level_of_a_folder_path_has_to_be_a_good_name() {
     let l = lists();
-    for bad in ["../..", "Work/.git", "Work/a:b", "Work/Notes.", "/", "a/CON"] {
-        assert!(ops::create_folder(&l.stores, Scope::Global, bad).is_err(), "{bad}");
+    for bad in [
+        "../..",
+        "Work/.git",
+        "Work/a:b",
+        "Work/Notes.",
+        "/",
+        "a/CON",
+    ] {
+        assert!(
+            ops::create_folder(&l.stores, Scope::Global, bad).is_err(),
+            "{bad}"
+        );
     }
-    assert!(ops::create_folder(&l.stores, Scope::Global, &"a/".repeat(200)).is_err(), "too deep");
+    assert!(
+        ops::create_folder(&l.stores, Scope::Global, &"a/".repeat(200)).is_err(),
+        "too deep"
+    );
     assert!(list_stores(&l.stores).unwrap().global.folders.is_empty());
 }
 
@@ -1116,5 +1672,8 @@ fn every_level_of_a_folder_path_has_to_be_a_good_name() {
 fn slashes_around_a_folder_path_mean_nothing() {
     let l = lists();
     ops::create_folder(&l.stores, Scope::Global, "/Work//Reviews/").unwrap();
-    assert_eq!(list_stores(&l.stores).unwrap().global.folders, ["Work", "Work/Reviews"]);
+    assert_eq!(
+        list_stores(&l.stores).unwrap().global.folders,
+        ["Work", "Work/Reviews"]
+    );
 }

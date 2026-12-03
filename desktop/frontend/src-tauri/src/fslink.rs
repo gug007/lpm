@@ -415,8 +415,15 @@ mod tests {
         }
         let to = new.join("current.json");
         copy_link(&from, &to, Some((&old, &new))).unwrap();
-        if std::fs::symlink_metadata(&to).unwrap().file_type().is_symlink() {
-            assert_eq!(std::fs::read_link(&to).unwrap(), PathBuf::from(r"envs\dev.json"));
+        if std::fs::symlink_metadata(&to)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+        {
+            assert_eq!(
+                std::fs::read_link(&to).unwrap(),
+                PathBuf::from(r"envs\dev.json")
+            );
         } else {
             assert_eq!(std::fs::read_to_string(&to).unwrap(), "dev");
         }

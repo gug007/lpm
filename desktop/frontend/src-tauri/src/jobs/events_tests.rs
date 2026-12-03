@@ -17,13 +17,23 @@ fn an_event_resolves_with_its_filters_and_a_commit_by_default() {
 
 #[test]
 fn an_unknown_event_or_limit_is_named_back() {
-    assert!(resolve(&sched("on: prMerged")).unwrap_err().contains("\"prMerged\""));
-    assert!(resolve(&sched("on: ciFailed\natMost: hour")).unwrap_err().contains("\"hour\""));
+    assert!(resolve(&sched("on: prMerged"))
+        .unwrap_err()
+        .contains("\"prMerged\""));
+    assert!(resolve(&sched("on: ciFailed\natMost: hour"))
+        .unwrap_err()
+        .contains("\"hour\""));
 }
 
 #[test]
 fn an_event_takes_no_clock() {
-    for extra in ["at: '09:00'", "every: 6h", "cron: '0 9 * * *'", "manual: true", "days: [mon]"] {
+    for extra in [
+        "at: '09:00'",
+        "every: 6h",
+        "cron: '0 9 * * *'",
+        "manual: true",
+        "days: [mon]",
+    ] {
         let err = resolve(&sched(&format!("on: ciFailed\n{extra}"))).unwrap_err();
         assert!(err.contains("drop at, every"), "{extra}: {err}");
     }
@@ -36,7 +46,10 @@ fn a_filter_belongs_to_its_own_event() {
         "Branches go with ciFailed, prReviewed and prOpened."
     );
     let into = resolve(&sched("on: prReviewed\nbranches: [main]")).unwrap();
-    assert_eq!((into.kind, into.branches), (EventKind::PrReviewed, vec!["main".to_string()]));
+    assert_eq!(
+        (into.kind, into.branches),
+        (EventKind::PrReviewed, vec!["main".to_string()])
+    );
     assert!(resolve(&sched("on: prOpened\nservices: [api]")).is_err());
     assert_eq!(
         resolve(&sched("on: ciFailed\nservices: [api]")).unwrap_err(),
@@ -52,7 +65,10 @@ fn a_filter_belongs_to_its_own_event() {
 fn an_agents_finish_cant_start_an_action() {
     let agent = Schedule::Event(resolve(&sched("on: agentFinished")).unwrap());
     let ci = Schedule::Event(resolve(&sched("on: ciFailed")).unwrap());
-    let action = RunTarget::Action { name: "claude".into(), prompt: String::new() };
+    let action = RunTarget::Action {
+        name: "claude".into(),
+        prompt: String::new(),
+    };
     assert!(check_run(&agent, &action).is_err());
     assert!(check_run(&agent, &RunTarget::Cmd("make".into())).is_ok());
     assert!(check_run(&ci, &action).is_ok());

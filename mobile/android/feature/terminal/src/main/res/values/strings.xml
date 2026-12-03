@@ -33,6 +33,12 @@
     <string name="conversation_show_less">Show Less</string>
     <string name="conversation_show_all_lines">Show All %1$s Lines</string>
     <string name="conversation_show_terminal">Show Terminal</string>
+    <string name="conversation_ask_asking">%1$s is asking</string>
+    <string name="conversation_ask_needs_you">%1$s needs you</string>
+    <string name="conversation_ask_waiting">"· waiting "</string>
+    <string name="conversation_ask_terminal">Terminal</string>
+    <string name="conversation_open_in_terminal">Open in Terminal</string>
+    <string name="conversation_open_diff">Open Diff</string>
     <string name="conversation_queued">Queued</string>
     <string name="conversation_sending">Sending…</string>
     <string name="conversation_open_file">Open File</string>
@@ -55,6 +61,31 @@
     <string name="conversation_worked">Worked %1$s</string>
     <string name="conversation_show_all_files">Show All %1$s Files</string>
     <string name="conversation_opens_file">Opens the file</string>
+    <string name="conversation_opens_changes">Opens what changed in the file</string>
+    <string name="conversation_open_named_file">Open %1$s</string>
+    <string name="conversation_new_file">New</string>
+    <string name="conversation_request_failed">The request failed and the turn stopped</string>
+    <string name="conversation_try_again">Try Again</string>
+    <string name="conversation_continue">Continue</string>
+    <string name="conversation_stopped">You stopped %1$s</string>
+    <string name="conversation_stopped_after">You stopped %1$s after %2$s</string>
+    <string name="conversation_the_agent">the agent</string>
+    <string name="conversation_not_sent">Couldn\'t send it</string>
+    <string name="conversation_not_sent_detail">Try from the terminal.</string>
+    <string name="conversation_ok">OK</string>
+    <string name="conversation_rewind_here">Rewind to Here</string>
+    <string name="conversation_cancel">Cancel</string>
+    <string name="conversation_rewind_title">Rewind to before this prompt?</string>
+    <plurals name="conversation_rewind_changed">
+        <item quantity="one">%d file changed since then. Claude restores it from its checkpoints, and forgets everything after the prompt.</item>
+        <item quantity="other">%d files changed since then. Claude restores them from its checkpoints, and forgets everything after the prompt.</item>
+    </plurals>
+    <string name="conversation_rewind_unchanged">Claude forgets everything after the prompt. No files changed since then.</string>
+    <string name="conversation_rewind_both">Code and Chat</string>
+    <string name="conversation_rewind_chat">Chat Only</string>
+    <string name="conversation_rewind">Rewind</string>
+    <string name="conversation_rewinding">Rewinding…</string>
+    <string name="conversation_rewind_failed">Couldn\'t Rewind</string>
     <string name="conversation_copy">Copy</string>
     <string name="conversation_copy_markdown">Copy as Markdown</string>
     <string name="conversation_quote">Quote in Reply</string>
@@ -84,7 +115,11 @@
     <string name="conversation_todo_pending">To do</string>
     <string name="conversation_agent">Agent</string>
     <string name="conversation_agent_kind">%1$s agent</string>
-    <string name="conversation_agent_running">Running</string>
+    <string name="conversation_mark_running">Running</string>
+    <string name="conversation_mark_done">Done</string>
+    <string name="conversation_mark_failed">Failed</string>
+    <string name="conversation_mark_stopped">Stopped</string>
+    <string name="conversation_step_stopped">stopped</string>
     <string name="conversation_show_report">Show the full report</string>
     <string name="conversation_hide_report">Hide the full report</string>
     <string name="conversation_show_details">Show details</string>
@@ -138,6 +173,15 @@
 
     <!-- Composer -->
     <string name="composer_placeholder">Message</string>
+    <string name="composer_queue_placeholder">Queue a message…</string>
+    <plurals name="composer_queued_header">
+        <item quantity="one">%1$d queued for when %2$s is done</item>
+        <item quantity="other">%1$d queued for when %2$s is done</item>
+    </plurals>
+    <string name="composer_queued_edit">Edit</string>
+    <string name="composer_queued_remove">Remove</string>
+    <string name="composer_queued_send_now">Send now</string>
+    <string name="composer_stop">Stop the agent</string>
     <string name="composer_add">Add</string>
     <string name="composer_send">Send</string>
     <string name="composer_expand">Expand</string>

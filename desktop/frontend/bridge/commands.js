@@ -75,11 +75,14 @@ export function AgentRecentAnswers(projectName, provider, sessionId, limit) {
     limit,
   });
 }
-export function AgentConversationPoll(watch, projectName, provider, sessionId) {
-  return invoke("agent_conversation_poll", { watch, projectName, provider, sessionId });
+export function AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom) {
+  return invoke("agent_conversation_poll", { watch, projectName, provider, sessionId, forkedFrom });
 }
 export function AgentConversationClose(watch, projectName) {
   return invoke("agent_conversation_close", { watch, projectName });
+}
+export function AgentConversationRewound(projectName, provider, sessionId, item) {
+  return invoke("agent_conversation_rewound", { projectName, provider, sessionId, item });
 }
 export function AgentConversationPage(projectName, provider, sessionId, before) {
   return invoke("agent_conversation_page", { projectName, provider, sessionId, before });

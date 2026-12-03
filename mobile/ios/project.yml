@@ -62,7 +62,7 @@ targets:
         # build-tailnet.sh runs the Go toolchain, which reads and writes its
         # caches outside the project.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
-        MARKETING_VERSION: "1.91"
+        MARKETING_VERSION: "1.92"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -184,7 +184,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cx.lpm.mobile.notificationservice
-        MARKETING_VERSION: "1.91"
+        MARKETING_VERSION: "1.92"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -216,6 +216,9 @@ targets:
       - Sources/NotificationContent
       - Sources/Shared/AgentAnswerContent.swift
       - Sources/LpmMobile/MarkdownText.swift
+      - Sources/LpmMobile/MarkdownCodeBlock.swift
+      - Sources/LpmMobile/ShellCommand.swift
+      - Sources/LpmMobile/Haptics.swift
     # Linked by name: the extension point's context class lives here, and an
     # import alone leaves it out of the binary.
     dependencies:
@@ -223,7 +226,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cx.lpm.mobile.notificationcontent
-        MARKETING_VERSION: "1.91"
+        MARKETING_VERSION: "1.92"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -256,7 +259,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cx.lpm.mobile.widgets
-        MARKETING_VERSION: "1.91"
+        MARKETING_VERSION: "1.92"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -293,7 +296,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cx.lpm.mobile.share
-        MARKETING_VERSION: "1.91"
+        MARKETING_VERSION: "1.92"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"

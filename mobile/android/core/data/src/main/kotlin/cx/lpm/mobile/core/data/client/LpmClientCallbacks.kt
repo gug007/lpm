@@ -73,6 +73,7 @@ import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
+import cx.lpm.mobile.core.protocol.QueuedList
 import cx.lpm.mobile.core.protocol.RunAfterArmReply
 import cx.lpm.mobile.core.protocol.RunAfterList
 import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
@@ -276,6 +277,9 @@ abstract class LpmClientCallbacks {
     // To-dos: the Mac's whole list, as the answer to every change and as a push.
     var onTodos: ((reply: TodoList) -> Unit)? = null
 
+    // Every tab's queued prompts, as the answer to every request and as a push.
+    var onQueued: ((reply: QueuedList) -> Unit)? = null
+
     // The open pull request merged, and whether its branch went with it.
     var onGitMergePr: (
         (project: String, number: Int, deletedBranch: Boolean, error: String?) -> Unit
@@ -350,6 +354,7 @@ abstract class LpmClientCallbacks {
     var onApnsToken: ((ok: Boolean) -> Unit)? = null
     var onPushToken: ((ok: Boolean) -> Unit)? = null
     var onAnswerAgent: ((reqId: String, error: String?) -> Unit)? = null
+    var onRewindAgent: ((reqId: String, error: String?) -> Unit)? = null
 
     // The dialogs agents wait on, and the replies to picks from them: an `answerAgent`
     // reply goes to [onAnswerAgent] unless [onAgentDialogAnswer] takes it as its own.

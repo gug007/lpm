@@ -6,8 +6,8 @@
 
 use crate::config;
 use crate::send_later_model::{
-    check_due_at, check_repeat, first_state, next_wait, settle, settle_after_launch,
-    NewPrompt, PromptState, ScheduledPrompt, Snapshot, KIND_DONE,
+    check_due_at, check_repeat, first_state, next_wait, settle, settle_after_launch, NewPrompt,
+    PromptState, ScheduledPrompt, Snapshot, KIND_DONE,
 };
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};

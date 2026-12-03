@@ -144,7 +144,12 @@ impl PtySession {
         #[cfg(windows)]
         let told = told
             .or_else(|| {
-                let shell = self.child.lock().unwrap().process_id().filter(|_| !self.remote)?;
+                let shell = self
+                    .child
+                    .lock()
+                    .unwrap()
+                    .process_id()
+                    .filter(|_| !self.remote)?;
                 crate::shellprompt::at_prompt_now(shell)
             })
             .or_else(|| crate::wslprompt::foreground(&self.id).map(|f| f.at_prompt));
@@ -631,7 +636,10 @@ fn start_internal(
         }
         builder.env("TERM", "xterm-256color");
         builder.env("TERM_PROGRAM", "kitty");
-        builder.env("LPM_SOCKET_PATH", crate::socketsrv::serving(&config::socket_path()));
+        builder.env(
+            "LPM_SOCKET_PATH",
+            crate::socketsrv::serving(&config::socket_path()),
+        );
         builder.env("LPM_PROJECT_NAME", project_name);
         builder.env("LPM_PANE_ID", &id);
     } else {
@@ -685,7 +693,10 @@ fn start_internal(
         }
         builder.env("TERM", "xterm-256color");
         builder.env("TERM_PROGRAM", "kitty");
-        builder.env("LPM_SOCKET_PATH", crate::socketsrv::serving(&config::socket_path()));
+        builder.env(
+            "LPM_SOCKET_PATH",
+            crate::socketsrv::serving(&config::socket_path()),
+        );
         builder.env("LPM_PROJECT_NAME", project_name);
         builder.env("LPM_PANE_ID", &id);
         crate::shellwrap::apply(&mut builder, &shell);
@@ -1244,8 +1255,8 @@ pub(crate) fn session(state: &PtyState, id: &str) -> Option<Arc<PtySession>> {
 /// Write input to a terminal from the remote server (same hex-marker contract as
 /// write_terminal). Errors mirror the command's.
 pub fn remote_write(app: &AppHandle, id: &str, data: &str) -> Result<(), String> {
-    let sess = session(&app.state::<PtyState>(), id)
-        .ok_or_else(|| format!("terminal not found: {id}"))?;
+    let sess =
+        session(&app.state::<PtyState>(), id).ok_or_else(|| format!("terminal not found: {id}"))?;
     write_input(app, &sess, data)
 }
 

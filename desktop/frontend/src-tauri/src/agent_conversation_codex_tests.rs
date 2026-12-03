@@ -105,6 +105,19 @@ fn a_command_is_told_by_what_codex_made_of_it() {
 }
 
 #[test]
+fn a_call_still_running_reads_as_it_goes() {
+    let unknown = json!([{"type": "unknown", "cmd": "npm test"}]);
+    let running = run(unknown.clone(), "npm test", "in_progress", 0);
+    assert_eq!(
+        (running.verb.as_str(), running.state),
+        ("Running", ToolState::Running)
+    );
+    assert_eq!(run(unknown, "npm test", "completed", 0).verb, "Ran");
+    let read = json!([{"type": "read", "path": "a.rs", "name": "a.rs"}]);
+    assert_eq!(run(read, "cat a.rs", "inProgress", 0).verb, "Reading");
+}
+
+#[test]
 fn each_changed_file_is_its_own_entry() {
     let items = parse(&[item(
         "f",
@@ -134,7 +147,7 @@ fn each_changed_file_is_its_own_entry() {
         calls,
         [
             ("turn:f#0", "Edited", "a.ts", Some(2), Some(1)),
-            ("turn:f#1", "Created", "b.ts", None, None),
+            ("turn:f#1", "Created", "b.ts", Some(3), None),
             ("turn:f#2", "Deleted", "c.ts", None, None),
         ]
     );
@@ -193,7 +206,8 @@ fn an_interrupted_turn_says_so() {
     assert_eq!(
         items[1].body,
         Body::Notice {
-            text: "Interrupted".into()
+            text: "Interrupted".into(),
+            notice: NoticeKind::Interrupted
         }
     );
     assert_eq!(items[1].id, "turn:aborted");
@@ -283,4 +297,38 @@ fn a_command_says_how_its_tests_went() {
     assert_eq!(tested("failed", 101, failed), "2 failed, 21 passed");
     assert_eq!(tested("failed", 1, "boom\n"), "exit 1");
     assert_eq!(tested("completed", 0, "built\n"), "");
+}
+
+#[test]
+fn reasoning_reads_how_long_it_took_and_its_summary() {
+    let reasoned = |id: &str, took: i64, summary: Value| {
+        let mut record = item(
+            id,
+            json!({"type": "Reasoning", "summary_text": summary, "raw_content": []}),
+        );
+        record["payload"]["started_at_ms"] = json!(1_000);
+        record["payload"]["completed_at_ms"] = json!(1_000 + took);
+        record
+    };
+    let items = parse(&[
+        asked("1", "Fix it"),
+        reasoned(
+            "2",
+            7_900,
+            json!(["**Planning the fix**", "Start with the queue."]),
+        ),
+        said("3", "Looking."),
+        reasoned("4", 1_200, json!([])),
+        said("5", "Done."),
+    ]);
+    assert_eq!(items.len(), 4);
+    let Body::Tool(thought) = &items[1].body else {
+        panic!("not a thought")
+    };
+    assert_eq!(thought.what, What::Think);
+    assert_eq!(thought.verb, "Thought for 8s");
+    assert_eq!(
+        thought.thinking,
+        "**Planning the fix**\n\nStart with the queue."
+    );
 }

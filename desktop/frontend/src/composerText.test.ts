@@ -23,6 +23,9 @@ describe("composerPlaceholder", () => {
 
   it("keeps the neutral wording when the composer can't tell what runs there", () => {
     expect(composerPlaceholder({ label: "storefront" })).toBe("Send to storefront…");
+    expect(composerPlaceholder({ label: "Claude", agent: "Claude", started: true, queues: true })).toBe(
+      "Queue a message for Claude…",
+    );
   });
 });
 

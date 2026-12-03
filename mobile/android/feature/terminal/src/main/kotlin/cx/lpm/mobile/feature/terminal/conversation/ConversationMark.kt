@@ -1,0 +1,102 @@
+package cx.lpm.mobile.feature.terminal.conversation
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationTool
+import cx.lpm.mobile.feature.terminal.R
+
+/**
+ * How a call went, told by its shape as well as its colour, as on the desktop: a spinner
+ * while it runs, then a check, a cross, or a dash for one its agent stopped before it came back.
+ */
+internal enum class MarkTone(@StringRes val word: Int, @DrawableRes val icon: Int?) {
+    Running(R.string.conversation_mark_running, null),
+    Done(R.string.conversation_mark_done, DesignR.drawable.ic_check),
+    Failed(R.string.conversation_mark_failed, DesignR.drawable.ic_close),
+    Stopped(R.string.conversation_mark_stopped, DesignR.drawable.ic_remove);
+
+    companion object {
+        fun of(state: ConversationTool.State, running: Boolean): MarkTone = when {
+            running -> Running
+            state == ConversationTool.State.Failed -> Failed
+            state == ConversationTool.State.Done -> Done
+            else -> Stopped
+        }
+    }
+}
+
+@Composable
+internal fun ConversationMark(tone: MarkTone) {
+    val colors = LpmTheme.colors
+    Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+        val icon = tone.icon
+        if (icon == null) {
+            ConversationSpinner(colors.blue)
+        } else {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = when (tone) {
+                    MarkTone.Done -> colors.green
+                    MarkTone.Failed -> colors.red
+                    else -> colors.secondaryLabel
+                },
+                modifier = Modifier.requiredSize(16.dp)
+            )
+        }
+    }
+}
+
+/** The desktop's turning arc; it holds still when animations are off. */
+@Composable
+private fun ConversationSpinner(color: Color) {
+    val turn = rememberInfiniteTransition(label = "spinner").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            tween(SPIN_MS, easing = LinearEasing),
+            RepeatMode.Restart
+        ),
+        label = "turn"
+    )
+    Canvas(
+        Modifier
+            .size(12.dp)
+            .padding(1.dp)
+            .graphicsLayer { rotationZ = turn.value }
+    ) {
+        drawArc(
+            color = color,
+            startAngle = 0f,
+            sweepAngle = ARC_DEGREES,
+            useCenter = false,
+            style = Stroke(width = 1.75.dp.toPx(), cap = StrokeCap.Round)
+        )
+    }
+}
+
+private const val SPIN_MS = 1_000
+private const val ARC_DEGREES = 270f

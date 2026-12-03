@@ -201,7 +201,10 @@ fn the_closed_button_reads_like_the_app() {
         status_text(&a, true),
         "No answer in time — the default was used: Post now"
     );
-    assert_eq!(status_text(&a, false), "No answer in time — the default was used");
+    assert_eq!(
+        status_text(&a, false),
+        "No answer in time — the default was used"
+    );
     a.status = DISMISSED.into();
     assert_eq!(status_text(&a, true), "Skipped");
     a.status = REPLACED.into();

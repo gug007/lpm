@@ -65,15 +65,24 @@ mod tests {
     #[test]
     fn a_standalone_job_remembers_alongside_the_global_terminals() {
         let standalone = dir("").unwrap();
-        assert!(standalone.ends_with(Path::new("memory").join(crate::config::RESERVED_PROJECT_NAME)));
-        assert!(dir("blog").unwrap().ends_with(Path::new("memory").join("blog")));
+        assert!(
+            standalone.ends_with(Path::new("memory").join(crate::config::RESERVED_PROJECT_NAME))
+        );
+        assert!(dir("blog")
+            .unwrap()
+            .ends_with(Path::new("memory").join("blog")));
     }
 
     #[test]
     fn the_instruction_names_the_session_and_its_file() {
         let text = instruction(Path::new("/m/blog"), "deps");
         assert!(text.contains("`job-deps`"));
-        assert!(text.contains(&Path::new("/m/blog").join("job-deps.md").display().to_string()));
+        assert!(text.contains(
+            &Path::new("/m/blog")
+                .join("job-deps.md")
+                .display()
+                .to_string()
+        ));
         assert!(text.contains("lpm-memory skill"));
     }
 }

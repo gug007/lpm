@@ -95,7 +95,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(d.body, "");
-        assert_eq!(d.comments, vec![("dev".to_string(), "Follow the system".to_string())]);
+        assert_eq!(
+            d.comments,
+            vec![("dev".to_string(), "Follow the system".to_string())]
+        );
         assert_eq!(d.reader, "glab issue view 8 --comments");
     }
 }

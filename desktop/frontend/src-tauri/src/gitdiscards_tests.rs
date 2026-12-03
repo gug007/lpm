@@ -239,7 +239,12 @@ fn committing_a_name_with_brackets_leaves_the_file_it_would_match() {
     write(&root, "a.txt", "edited\n");
     write(&root, "[ab].txt", "edited\n");
 
-    crate::git::git_commit(root.clone(), "only brackets".into(), vec!["[ab].txt".into()]).unwrap();
+    crate::git::git_commit(
+        root.clone(),
+        "only brackets".into(),
+        vec!["[ab].txt".into()],
+    )
+    .unwrap();
 
     assert_eq!(changes_list(&root), vec!["a.txt"]);
 }

@@ -10,14 +10,16 @@ struct ConversationAnswer: View, Equatable {
     let onCompose: (String) -> Void
     let onFork: (() -> Void)?
     let onForkCopy: (() -> Void)?
+    var onRunCommand: ((String) -> Void)?
 
     static func == (a: Self, b: Self) -> Bool {
         a.text == b.text && a.links == b.links
             && (a.onFork == nil) == (b.onFork == nil) && (a.onForkCopy == nil) == (b.onForkCopy == nil)
+            && (a.onRunCommand == nil) == (b.onRunCommand == nil)
     }
 
     var body: some View {
-        MarkdownText(text, selectable: false, link: links.url)
+        MarkdownText(text, selectable: false, link: links.url, run: onRunCommand)
             .environment(\.openURL, OpenURLAction { url in
                 guard let path = links.path(of: url) else { return .systemAction }
                 onOpenPath(path)

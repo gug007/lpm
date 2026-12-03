@@ -248,7 +248,8 @@ impl Grid {
                     self.dropped += 1;
                 }
             }
-            self.screen.insert(self.scroll_bottom, Row::blank(self.cols));
+            self.screen
+                .insert(self.scroll_bottom, Row::blank(self.cols));
         }
     }
 
@@ -363,7 +364,8 @@ impl Grid {
         }
         for _ in 0..n.max(1).min(self.rows) {
             self.screen.remove(self.cursor_row);
-            self.screen.insert(self.scroll_bottom, Row::blank(self.cols));
+            self.screen
+                .insert(self.scroll_bottom, Row::blank(self.cols));
         }
     }
 
@@ -562,11 +564,7 @@ impl Grid {
     /// included in full — which is why callers tail it themselves.
     pub fn capture(&self, history: usize) -> String {
         let skip = self.scrollback.len().saturating_sub(history);
-        let rows = self
-            .scrollback
-            .iter()
-            .skip(skip)
-            .chain(self.screen.iter());
+        let rows = self.scrollback.iter().skip(skip).chain(self.screen.iter());
 
         let mut out = String::new();
         let mut first = true;

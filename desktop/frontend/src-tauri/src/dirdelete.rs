@@ -117,7 +117,10 @@ mod tests {
         tree(&dir);
         ensure_unused(&dir).unwrap();
         assert_eq!(entries(tmp.path()), ["wt"]);
-        assert_eq!(std::fs::read_to_string(dir.join("src/deep/b.txt")).unwrap(), "b");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("src/deep/b.txt")).unwrap(),
+            "b"
+        );
     }
 
     #[cfg(windows)]

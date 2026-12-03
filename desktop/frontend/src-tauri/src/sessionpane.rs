@@ -140,7 +140,11 @@ impl Pane {
             pid,
             dir: spec.dir.clone(),
             life: Mutex::new(Life {
-                job: if spec.command.is_empty() { Job::Idle } else { Job::Starting },
+                job: if spec.command.is_empty() {
+                    Job::Idle
+                } else {
+                    Job::Starting
+                },
                 started: 0,
                 shell_gone: false,
                 shell_code: None,

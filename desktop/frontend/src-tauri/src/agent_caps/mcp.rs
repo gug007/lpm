@@ -4,8 +4,8 @@
 //! themselves, so lpm parses them and never writes them back — mutation goes
 //! through the vendor's own command.
 
-use super::{AgentCapabilities, AgentCapability, CapabilityRoot};
 use super::KIND_MCP;
+use super::{AgentCapabilities, AgentCapability, CapabilityRoot};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -118,7 +118,13 @@ pub fn from_toml(text: &str, path: &str) -> Vec<AgentCapability> {
         .iter()
         .filter_map(|(name, item)| {
             let table = item.as_table()?;
-            let get = |k: &str| table.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let get = |k: &str| {
+                table
+                    .get(k)
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string()
+            };
             let args = table
                 .get("args")
                 .and_then(|v| v.as_array())
@@ -191,12 +197,7 @@ fn claude_mcp(home: &Path, cwd: &str, root: Option<&Path>, out: &mut AgentCapabi
     };
     let disabled = str_array(project.and_then(|p| p.get("disabledMcpjsonServers")));
     let trusted = out.trusted;
-    for mut cap in from_json(
-        &json,
-        "claude",
-        "project",
-        &mcp_json.to_string_lossy(),
-    ) {
+    for mut cap in from_json(&json, "claude", "project", &mcp_json.to_string_lossy()) {
         if disabled.iter().any(|d| d == &cap.name) {
             cap.enabled = false;
         } else if !trusted && cap.problem.is_empty() {
@@ -244,7 +245,8 @@ mod tests {
 
     #[test]
     fn transport_detail_covers_stdio_and_remote() {
-        let stdio = serde_json::json!({ "command": "npx", "args": ["-y", "@upstash/context7-mcp"] });
+        let stdio =
+            serde_json::json!({ "command": "npx", "args": ["-y", "@upstash/context7-mcp"] });
         assert_eq!(transport_detail(&stdio), "npx -y @upstash/context7-mcp");
         let http = serde_json::json!({ "type": "http", "url": "https://mcp.figma.com/mcp" });
         assert_eq!(transport_detail(&http), "https://mcp.figma.com/mcp (HTTP)");
@@ -274,6 +276,12 @@ enabled = false
         let repl = caps.iter().find(|c| c.name == "node_repl").unwrap();
         assert_eq!(repl.detail, "node repl.js");
         assert!(repl.enabled);
-        assert!(!caps.iter().find(|c| c.name == "computer-use").unwrap().enabled);
+        assert!(
+            !caps
+                .iter()
+                .find(|c| c.name == "computer-use")
+                .unwrap()
+                .enabled
+        );
     }
 }

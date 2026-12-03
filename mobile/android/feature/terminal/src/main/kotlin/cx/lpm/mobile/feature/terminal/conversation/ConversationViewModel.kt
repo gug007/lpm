@@ -17,8 +17,13 @@ import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionState
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.ConversationDrawnRows
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.ConversationNotices
+import cx.lpm.mobile.core.model.ConversationPace
+import cx.lpm.mobile.core.model.ConversationPreview
+import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.SessionKey
@@ -60,6 +65,13 @@ class ConversationViewModel @AssistedInject constructor(
     private val dialogs = session?.store<AgentDialogStore>()
     private val projects = session?.store<ProjectsStore>()
 
+    // Before uiState, which builds its first state as the model is made.
+    private val pace = ConversationPace()
+    private val drawnRows = ConversationDrawnRows()
+
+    /** The agent's status once it's held for [ConversationPace.WAIT_MS]; null while it changes. */
+    private val settled = MutableStateFlow<Boolean?>(null)
+
     val uiState: StateFlow<ConversationUiState> =
         if (session == null || conversations == null || dialogs == null || projects == null) {
             MutableStateFlow(ConversationUiState(connected = false))
@@ -68,7 +80,7 @@ class ConversationViewModel @AssistedInject constructor(
                 combine(conversations.state, conversations.seen.visits, ::shown)
                     .distinctUntilChanged(),
                 conversations.state.map(::fetched).distinctUntilChanged(),
-                projects.state,
+                combine(projects.state, settled, ::Status),
                 dialogs.state,
                 session.state,
                 ::build
@@ -79,7 +91,7 @@ class ConversationViewModel @AssistedInject constructor(
                     build(
                         shown(conversations.state.value, conversations.seen.visits.value),
                         fetched(conversations.state.value),
-                        projects.state.value,
+                        Status(projects.state.value, settled.value),
                         dialogs.state.value,
                         session.state.value
                     )
@@ -98,6 +110,8 @@ class ConversationViewModel @AssistedInject constructor(
         }
         val links by lazy { ConversationFileLinks(list.items) }
         val plan by lazy { ConversationRow.livePlan(list.items) }
+        val stopped by lazy { ConversationNotices.stoppedAfter(list.items) }
+        val preview by lazy { ConversationPreview.edit(list.items) }
 
         fun rows(live: Boolean): List<ConversationRow> = if (live) going else finished
     }
@@ -113,25 +127,31 @@ class ConversationViewModel @AssistedInject constructor(
     /** What rows asked the Mac for: opened calls and prompts' images. */
     private data class Fetched(
         val details: Map<String, ConversationDetail>,
+        val held: Map<String, ConversationDetail.Parts>,
         val images: Map<String, ConversationImage>
     )
 
     private fun fetched(conversations: ConversationState) =
-        Fetched(conversations.details, conversations.images)
+        Fetched(conversations.details, conversations.held, conversations.images)
+
+    /** The projects with the agents' status, and that status once it's held. */
+    private data class Status(val projects: ProjectsState, val settled: Boolean?)
 
     private fun build(
         shown: Shown,
         fetched: Fetched,
-        projects: ProjectsState,
+        status: Status,
         dialogs: AgentDialogState,
         session: SessionState
     ): ConversationUiState {
         val list = shown.list
-        val agent = agent(projects)
+        val agent = agent(status.projects)
         val ask: AgentAsk? = agent?.takeIf { it.state == AgentState.NeedsYou }
             ?.let { dialogs.ask(target.terminal, it.id) }
         val live = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou
-        val rows = shown.rows(live)
+        pace.read(list.items, live, status.settled)
+        val working = pace.working
+        val rows = drawnRows.keep(shown.rows(working))
         val newRow = shown.firstNew?.let { id -> rows.firstOrNull { it.holds(id) }?.id }
         return ConversationUiState(
             items = list.items,
@@ -142,11 +162,15 @@ class ConversationViewModel @AssistedInject constructor(
             error = list.error,
             sending = list.sending,
             details = fetched.details,
+            held = fetched.held,
             images = fetched.images,
             showsImages = conversations?.showsImages == true,
             links = shown.links,
             newRow = newRow,
-            plan = if (live) shown.plan else null,
+            plan = if (working) shown.plan else null,
+            stopped = shown.stopped,
+            preview = if (working) shown.preview else null,
+            paced = pace.live,
             agent = agent,
             ask = ask,
             connected = !session.away
@@ -155,6 +179,13 @@ class ConversationViewModel @AssistedInject constructor(
 
     private fun agent(projects: ProjectsState): ProjectAgentRow? =
         projects.project(target.project)?.let { agentRow(it, target.terminal, clock.millis()) }
+
+    fun canRewind(): Boolean = conversations?.canRewind("claude") == true
+
+    /** Has Claude Code go back to before [plan]'s prompt; what went wrong, or null. */
+    suspend fun rewind(plan: ConversationRewind.Plan, code: Boolean): String? =
+        conversations?.rewind(target.terminal, target.project, plan, code)
+            ?: return "lpm isn't connected to your Mac right now."
 
     /** The screen came up: the Mac pushes the conversation while it shows. */
     fun watch() {
@@ -210,8 +241,14 @@ class ConversationViewModel @AssistedInject constructor(
 
     fun detail(
         details: Map<String, ConversationDetail>,
+        held: Map<String, ConversationDetail.Parts>,
         item: ConversationItem
-    ): ConversationDetail? = details[ConversationStore.detailKey(target.terminal, item)]
+    ): ConversationDetail? = ConversationStore.detail(details, held, target.terminal, item)
+
+    /** The agent's [status] once it's held a moment, or null as it changes. */
+    fun settle(status: Boolean?) {
+        settled.value = status
+    }
 
     /** Ask for a waiting agent's question while the screen shows it waiting. */
     suspend fun followDialog(key: String) {

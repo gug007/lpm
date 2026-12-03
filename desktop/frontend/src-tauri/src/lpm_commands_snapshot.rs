@@ -1,6 +1,8 @@
 // What a list's places hold: read by `CommandFs`, here sorted into lpm's skills,
 // the skills that aren't lpm's, and the names lpm must leave alone.
-use crate::lpm_commands::{add_folder, clean_folder, parse_doc, valid_name, Doc, Layout, OtherSkill, Reach, AT_ROOT};
+use crate::lpm_commands::{
+    add_folder, clean_folder, parse_doc, valid_name, Doc, Layout, OtherSkill, Reach, AT_ROOT,
+};
 use crate::lpm_commands_git::{GitView, SkillGit, CLAUDE_ROOT, SHARED_ROOT};
 use std::collections::HashSet;
 
@@ -76,7 +78,13 @@ impl ClaudeEntry {
 impl Snapshot {
     fn add(&mut self, name: String, doc: Doc, reach: Reach) {
         let folder = self.folder_of(&name);
-        self.files.push(CommandFile { name, doc, folder, reach, git: SkillGit::default() });
+        self.files.push(CommandFile {
+            name,
+            doc,
+            folder,
+            reach,
+            git: SkillGit::default(),
+        });
     }
 
     /// As the list spells it, whatever was saved. A folder only a skill names joins
@@ -110,7 +118,9 @@ impl Snapshot {
     fn also_read_by(&mut self, name: &str, readers: &[&str]) {
         if let Some(other) = self.listed_others.iter_mut().find(|o| o.name == name) {
             other.agents.extend(readers.iter().map(|r| r.to_string()));
-            other.agents.sort_by_key(|a| READER_ORDER.iter().position(|r| r == a));
+            other
+                .agents
+                .sort_by_key(|a| READER_ORDER.iter().position(|r| r == a));
             other.agents.dedup();
         }
     }
@@ -120,7 +130,11 @@ impl Snapshot {
         let mut others = std::mem::take(&mut self.listed_others);
         for other in &mut others {
             other.folder = self.folder_of(&other.name);
-            other.at_root = self.layout.skills.get(&other.name).is_some_and(|f| f == AT_ROOT);
+            other.at_root = self
+                .layout
+                .skills
+                .get(&other.name)
+                .is_some_and(|f| f == AT_ROOT);
             other.shared = self.layout.is_shared(&other.name);
         }
         self.listed_others = others;
@@ -128,11 +142,20 @@ impl Snapshot {
 
     /// A skill outside the skills root: lpm's unless it is a copy of one in
     /// `shared`, which is how Claude gets a skill where links aren't allowed.
-    fn add_elsewhere(&mut self, name: String, content: &str, shared: &HashSet<String>, place: Elsewhere) {
+    fn add_elsewhere(
+        &mut self,
+        name: String,
+        content: &str,
+        shared: &HashSet<String>,
+        place: Elsewhere,
+    ) {
         let doc = parse_doc(content);
         if !doc.created_with_lpm {
             self.add_other(name, &doc, place.path, place.readers, place.linked);
-        } else if valid_name(&name) && !shared.contains(&name) && !self.files.iter().any(|f| f.name == name) {
+        } else if valid_name(&name)
+            && !shared.contains(&name)
+            && !self.files.iter().any(|f| f.name == name)
+        {
             self.add(name, doc, place.reach);
         }
     }
@@ -156,7 +179,11 @@ fn preview_of(body: &str) -> String {
 /// Spelled as Agent setup's scan spells it, since that's how it finds the skill
 /// there. A root over SSH belongs to the other machine, so it keeps `/` on Windows.
 fn skill_path(root: &str, name: &str) -> String {
-    let sep = if cfg!(windows) && root.contains('\\') { '\\' } else { '/' };
+    let sep = if cfg!(windows) && root.contains('\\') {
+        '\\'
+    } else {
+        '/'
+    };
     format!("{}{sep}{name}{sep}SKILL.md", root.trim_end_matches(sep))
 }
 
@@ -164,7 +191,10 @@ impl RawList {
     pub(crate) fn sorted_out(self) -> Snapshot {
         let mut folders = Vec::new();
         for folder in &self.layout.folders {
-            add_folder(&mut folders, &clean_folder(folder).unwrap_or_else(|_| folder.clone()));
+            add_folder(
+                &mut folders,
+                &clean_folder(folder).unwrap_or_else(|_| folder.clone()),
+            );
         }
         let mut snap = Snapshot {
             folders,
@@ -182,7 +212,10 @@ impl RawList {
         for (name, content) in self.skills {
             let doc = parse_doc(&content);
             if doc.created_with_lpm && valid_name(&name) {
-                let reach = Reach { claude: claude_finds.contains(name.as_str()), codex: true };
+                let reach = Reach {
+                    claude: claude_finds.contains(name.as_str()),
+                    codex: true,
+                };
                 snap.add(name, doc, reach);
             } else {
                 let path = skill_path(&self.skills_dir, &name);
@@ -197,31 +230,58 @@ impl RawList {
                     snap.also_read_by(name, CLAUDE_READERS);
                 }
                 ClaudeEntry::Link(_, Some(content)) => {
-                    snap.add_other(name.clone(), &parse_doc(content), path, CLAUDE_READERS, true);
+                    snap.add_other(
+                        name.clone(),
+                        &parse_doc(content),
+                        path,
+                        CLAUDE_READERS,
+                        true,
+                    );
                 }
                 ClaudeEntry::Link(_, None) => snap.others.push(name.clone()),
                 ClaudeEntry::Copy(content) => {
-                    let reach = Reach { claude: true, codex: false };
-                    let place = Elsewhere { path, readers: CLAUDE_READERS, reach, linked: false };
+                    let reach = Reach {
+                        claude: true,
+                        codex: false,
+                    };
+                    let place = Elsewhere {
+                        path,
+                        readers: CLAUDE_READERS,
+                        reach,
+                        linked: false,
+                    };
                     snap.add_elsewhere(name.clone(), content, &shared, place);
                 }
             }
         }
         for (name, content) in self.codex {
-            let reach = Reach { claude: false, codex: true };
+            let reach = Reach {
+                claude: false,
+                codex: true,
+            };
             let linked = self.links.contains(&name);
-            let place = Elsewhere { path: skill_path(&self.codex_dir, &name), readers: CODEX_READERS, reach, linked };
+            let place = Elsewhere {
+                path: skill_path(&self.codex_dir, &name),
+                readers: CODEX_READERS,
+                reach,
+                linked,
+            };
             snap.add_elsewhere(name, &content, &shared, place);
         }
         snap.file_others();
         if let Some(git) = &self.git {
             snap.in_repo = true;
-            let in_claude: HashSet<&str> = self.claude.iter().map(|(name, _)| name.as_str()).collect();
+            let in_claude: HashSet<&str> =
+                self.claude.iter().map(|(name, _)| name.as_str()).collect();
             for file in &mut snap.files {
                 let name = file.name.as_str();
                 let places = [
-                    shared.contains(name).then(|| format!("{SHARED_ROOT}/{name}")),
-                    in_claude.contains(name).then(|| format!("{CLAUDE_ROOT}/{name}")),
+                    shared
+                        .contains(name)
+                        .then(|| format!("{SHARED_ROOT}/{name}")),
+                    in_claude
+                        .contains(name)
+                        .then(|| format!("{CLAUDE_ROOT}/{name}")),
                 ];
                 file.git = git.skill(&places.into_iter().flatten().collect::<Vec<_>>());
             }
@@ -231,7 +291,9 @@ impl RawList {
 }
 
 pub(crate) fn is_link_to_skill(target: &str, name: &str) -> bool {
-    target.replace('\\', "/").ends_with(&format!(".agents/skills/{name}"))
+    target
+        .replace('\\', "/")
+        .ends_with(&format!(".agents/skills/{name}"))
 }
 
 #[cfg(test)]

@@ -108,14 +108,22 @@ impl Disk for OnDisk {
 /// The main checkout a linked worktree's `.git` file points into
 /// (`gitdir: /repo/.git/worktrees/name`), or nothing for a submodule.
 pub(crate) fn worktree_main(dot_git: &str) -> Option<PathBuf> {
-    let gitdir = dot_git.lines().find_map(|l| l.strip_prefix("gitdir:"))?.trim();
+    let gitdir = dot_git
+        .lines()
+        .find_map(|l| l.strip_prefix("gitdir:"))?
+        .trim();
     let normalized = gitdir.replace('\\', "/");
     let at = normalized.find("/.git/worktrees/")?;
     Some(PathBuf::from(&gitdir[..at]))
 }
 
 const UNIX_TEMP: &[&str] = if cfg!(unix) {
-    &["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]
+    &[
+        "/tmp",
+        "/private/tmp",
+        "/var/folders",
+        "/private/var/folders",
+    ]
 } else {
     &[]
 };
@@ -154,7 +162,10 @@ fn guarded_places(home: &Path) -> Vec<(PathBuf, &'static str)> {
         (home.join("Desktop"), "Desktop"),
         (home.join("Documents"), "Documents"),
         (home.join("Downloads"), "Downloads"),
-        (home.join("Library").join("Mobile Documents"), "iCloud Drive"),
+        (
+            home.join("Library").join("Mobile Documents"),
+            "iCloud Drive",
+        ),
         (PathBuf::from("/Volumes"), "an external drive"),
     ]
 }
@@ -181,7 +192,9 @@ pub(crate) fn merge(seen: Vec<Seen>, places: &Places, disk: &dyn Disk) -> Vec<Re
             .map(|(place, label)| (place.clone(), *label));
         let folder = match &guarded {
             Some((place, _)) => {
-                let depth = path.strip_prefix(place).map_or(0, |rest| rest.components().count());
+                let depth = path
+                    .strip_prefix(place)
+                    .map_or(0, |rest| rest.components().count());
                 let shallowest = if place == Path::new("/Volumes") { 2 } else { 1 };
                 (depth >= shallowest).then(|| path.clone())
             }
@@ -200,7 +213,11 @@ pub(crate) fn merge(seen: Vec<Seen>, places: &Places, disk: &dyn Disk) -> Vec<Re
             uses: Vec::new(),
             protected_place: guarded.map(|(_, label)| label),
         });
-        match entry.uses.iter_mut().find(|u| u.app == s.app && u.label == s.label) {
+        match entry
+            .uses
+            .iter_mut()
+            .find(|u| u.app == s.app && u.label == s.label)
+        {
             Some(existing) => existing.used_at = existing.used_at.max(s.used_at),
             None => entry.uses.push(RecentUse {
                 app: s.app,
@@ -212,7 +229,11 @@ pub(crate) fn merge(seen: Vec<Seen>, places: &Places, disk: &dyn Disk) -> Vec<Re
     merged
         .into_iter()
         .map(|(path, mut m)| {
-            m.uses.sort_by(|a, b| b.used_at.cmp(&a.used_at).then_with(|| a.label.cmp(&b.label)));
+            m.uses.sort_by(|a, b| {
+                b.used_at
+                    .cmp(&a.used_at)
+                    .then_with(|| a.label.cmp(&b.label))
+            });
             RecentFolder {
                 name: path
                     .file_name()
@@ -307,7 +328,10 @@ pub(crate) fn stack_from_names(names: &[String]) -> Option<&'static str> {
         "Ruby"
     } else if has("composer.json") {
         "PHP"
-    } else if ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"].iter().any(|n| has(n)) {
+    } else if ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"]
+        .iter()
+        .any(|n| has(n))
+    {
         "Python"
     } else if has("build.gradle.kts") {
         "Kotlin"
@@ -337,7 +361,10 @@ pub(crate) fn millis(time: SystemTime) -> Option<i64> {
 }
 
 pub(crate) fn modified_ms(path: &Path) -> Option<i64> {
-    std::fs::metadata(path).and_then(|m| m.modified()).ok().and_then(millis)
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(millis)
 }
 
 /// The newest modification time among the files in `dir` that `keep` accepts.

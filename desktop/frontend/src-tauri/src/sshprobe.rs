@@ -104,7 +104,11 @@ mod tests {
             .env("PATH", "/nonexistent")
             .output()
             .unwrap();
-        assert_eq!(parse_delivery(&bare.stdout), Some(false), "a host with none of them");
+        assert_eq!(
+            parse_delivery(&bare.stdout),
+            Some(false),
+            "a host with none of them"
+        );
         assert_eq!(parse_delivery(b"motd\nlpm-delivery:1\n"), Some(false));
         assert_eq!(parse_delivery(b""), None);
     }

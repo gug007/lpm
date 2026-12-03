@@ -389,7 +389,14 @@ pub(super) fn close_seq(open: &str) -> &'static str {
     }
 }
 
-pub(super) fn meter_append(var: &str, label: &str, jq: &str, style: &str, color: &str, icon: &str) -> String {
+pub(super) fn meter_append(
+    var: &str,
+    label: &str,
+    jq: &str,
+    style: &str,
+    color: &str,
+    icon: &str,
+) -> String {
     // The icon and label take the segment color (or dim); the bar/number keep their tint.
     let lopen = open_seq(color, true);
     let label = if label.is_empty() {
@@ -425,7 +432,12 @@ if [ -n "$branch" ]; then
 fi
 "##;
 
-pub(super) fn segment_snippet(segment: &Segment, style: &str, icons: bool, git_status: bool) -> String {
+pub(super) fn segment_snippet(
+    segment: &Segment,
+    style: &str,
+    icons: bool,
+    git_status: bool,
+) -> String {
     let color = segment.color.as_str();
     let id = segment.id.as_str();
     // Emoji prefix, only when icons are on and this segment has one.
@@ -629,4 +641,3 @@ pub(super) fn build_custom_statusline(spec: &CustomSpec) -> Result<String, Strin
     out.push_str("printf '%b' \"$out\"\n");
     Ok(out)
 }
-

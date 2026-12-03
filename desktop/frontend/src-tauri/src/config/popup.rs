@@ -14,7 +14,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Every format a popup may name. Those this build can't show yet still count,
 /// so a config written for a newer lpm says so instead of reading as a mistake.
-const FORMATS: &[&str] = &["html", "widgets", "vega", "markdown", "image", "terminal", "url"];
+const FORMATS: &[&str] = &[
+    "html", "widgets", "vega", "markdown", "image", "terminal", "url",
+];
 pub(crate) const SHOWN: &[&str] = &["html"];
 
 pub(crate) const APP_KIND: &str = "app";
@@ -188,9 +190,7 @@ fn app_page(kind: &str, app: Option<&AppDef>, popup: Option<&PopupDef>) -> Optio
         (Some(AppDef::Page(def)), _) => Some(def.clone()),
         (_, Some(popup)) => Some(popup.clone()),
         _ if opens_app(kind, app) => Some(PopupDef {
-            problem: format!(
-                "{APP_CONFIG} needs a page, as in `app: scripts/stars/app.html`."
-            ),
+            problem: format!("{APP_CONFIG} needs a page, as in `app: scripts/stars/app.html`."),
             ..sized(DEFAULT_SIZE)
         }),
         _ => None,
@@ -207,7 +207,11 @@ pub struct AppInfo {
     pub problem: String,
 }
 
-pub(super) fn app_info(kind: &str, app: Option<&AppDef>, popup: Option<&PopupDef>) -> Option<AppInfo> {
+pub(super) fn app_info(
+    kind: &str,
+    app: Option<&AppDef>,
+    popup: Option<&PopupDef>,
+) -> Option<AppInfo> {
     if !opens_app(kind, app) {
         return None;
     }
@@ -295,10 +299,14 @@ fn from_map(map: &Mapping) -> PopupDef {
         data: data(map.get("data")),
         title: text(map, "title").unwrap_or_default().trim().into(),
         refresh: text(map, "refresh").map(|r| parse_refresh(&r)).unwrap_or(0),
-        cache: text(map, "cache").and_then(|c| parse_secs(&c)).map_or(DEFAULT_CACHE_SECS, |s| {
-            s.max(MIN_CACHE_SECS)
-        }),
-        ..sized(text(map, "size").and_then(|s| parse_size(&s)).unwrap_or(DEFAULT_SIZE))
+        cache: text(map, "cache")
+            .and_then(|c| parse_secs(&c))
+            .map_or(DEFAULT_CACHE_SECS, |s| s.max(MIN_CACHE_SECS)),
+        ..sized(
+            text(map, "size")
+                .and_then(|s| parse_size(&s))
+                .unwrap_or(DEFAULT_SIZE),
+        )
     }
 }
 

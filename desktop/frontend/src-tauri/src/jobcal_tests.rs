@@ -26,13 +26,20 @@ fn weekday_names_stay_weekdays() {
         parse_days(&list(vec![text("thu"), text("mon"), text("thu")]), "").unwrap(),
         ParsedDays::Weekdays(vec![0, 3])
     );
-    assert_eq!(parse_days(&DaysValue::default(), "").unwrap(), ParsedDays::Weekdays(vec![]));
+    assert_eq!(
+        parse_days(&DaysValue::default(), "").unwrap(),
+        ParsedDays::Weekdays(vec![])
+    );
     assert!(parse_days(&list(vec![text("monday")]), "").is_err());
 }
 
 #[test]
 fn dates_of_the_month() {
-    let parsed = parse_days(&list(vec![DayItem::Num(15), DayItem::Num(1), text("last")]), "").unwrap();
+    let parsed = parse_days(
+        &list(vec![DayItem::Num(15), DayItem::Num(1), text("last")]),
+        "",
+    )
+    .unwrap();
     assert_eq!(
         parsed,
         ParsedDays::Rule(DateRule::MonthDays {
@@ -57,7 +64,10 @@ fn short_months_only_with_dates() {
     let the_31st = list(vec![DayItem::Num(31)]);
     assert!(matches!(
         parse_days(&the_31st, "last").unwrap(),
-        ParsedDays::Rule(DateRule::MonthDays { fill_short: true, .. })
+        ParsedDays::Rule(DateRule::MonthDays {
+            fill_short: true,
+            ..
+        })
     ));
     assert!(parse_days(&the_31st, "sometimes").is_err());
     assert!(parse_days(&list(vec![text("mon")]), "last").is_err());
@@ -167,7 +177,10 @@ fn interval_limits_open_inside_the_window_only() {
 
     assert_eq!(limits.next_open(at(monday, 10, 0)), Some(at(monday, 10, 0)));
     assert_eq!(limits.next_open(at(monday, 7, 0)), Some(at(monday, 9, 0)));
-    assert_eq!(limits.next_open(at(monday, 19, 0)), Some(at(d(2026, 10, 13), 9, 0)));
+    assert_eq!(
+        limits.next_open(at(monday, 19, 0)),
+        Some(at(d(2026, 10, 13), 9, 0))
+    );
     // Friday evening waits for Monday morning.
     assert_eq!(
         limits.next_open(at(d(2026, 10, 16), 19, 0)),
@@ -184,7 +197,10 @@ fn json_shapes() {
         fill_short: true,
     }
     .write_json(&mut v);
-    assert_eq!(v, json!({ "monthDays": [1, 15], "lastDay": true, "shortMonths": "last" }));
+    assert_eq!(
+        v,
+        json!({ "monthDays": [1, 15], "lastDay": true, "shortMonths": "last" })
+    );
 
     let mut v = json!({});
     DateRule::Nth {
@@ -204,5 +220,8 @@ fn json_shapes() {
         days: vec![0, 4],
     }
     .write_json(&mut v);
-    assert_eq!(v, json!({ "fromMinutes": 540, "untilMinutes": 1080, "days": ["mon", "fri"] }));
+    assert_eq!(
+        v,
+        json!({ "fromMinutes": 540, "untilMinutes": 1080, "days": ["mon", "fri"] })
+    );
 }

@@ -121,7 +121,8 @@ pub struct Distro {
 pub fn parse_list(text: &str) -> Vec<Distro> {
     text.lines()
         .filter_map(|line| {
-            let line = line.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}' || c == '\0');
+            let line =
+                line.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}' || c == '\0');
             let (is_default, line) = match line.strip_prefix('*') {
                 Some(rest) => (true, rest.trim_start()),
                 None => (false, line),
@@ -186,7 +187,10 @@ pub fn pane_line(distro: &str, script: &str) -> String {
         .iter()
         .map(|w| crate::config::shell_quote(w))
         .collect();
-    format!("MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe {}", words.join(" "))
+    format!(
+        "MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe {}",
+        words.join(" ")
+    )
 }
 
 /// Runs `"$0" "$@"` in a login bash so a tool installed for the user (gh in
@@ -196,7 +200,13 @@ const LOGIN_EXEC: &str = r#"exec bash -lc 'exec 1>&3 3>&-; exec "$0" "$@"' "$@" 
 /// wsl.exe's arguments for `program args` in `dir` inside the distro, with
 /// `envs` set on it. git comes straight from /usr/bin; anything else is looked
 /// up the way the user's shell would.
-pub fn tool_args(distro: &str, dir: &str, program: &str, args: &[&str], envs: &[(&str, &str)]) -> Vec<String> {
+pub fn tool_args(
+    distro: &str,
+    dir: &str,
+    program: &str,
+    args: &[&str],
+    envs: &[(&str, &str)],
+) -> Vec<String> {
     let mut out: Vec<String> = ["-d", distro, "--cd", dir, "--exec"]
         .into_iter()
         .map(String::from)
@@ -219,9 +229,20 @@ pub fn exe() -> std::path::PathBuf {
 
 /// `program args` run in the WSL folder `cwd`: git and gh for a WSL project.
 #[cfg(windows)]
-pub fn tool_command(target: &Target, program: &str, args: &[&str], envs: &[(&str, &str)]) -> std::process::Command {
+pub fn tool_command(
+    target: &Target,
+    program: &str,
+    args: &[&str],
+    envs: &[(&str, &str)],
+) -> std::process::Command {
     let mut cmd = crate::osproc::command(exe());
-    cmd.args(tool_args(&target.distro, &target.linux, program, args, envs));
+    cmd.args(tool_args(
+        &target.distro,
+        &target.linux,
+        program,
+        args,
+        envs,
+    ));
     cmd
 }
 

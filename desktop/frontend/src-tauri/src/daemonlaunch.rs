@@ -74,7 +74,11 @@ fn mounted_appimage(
 #[cfg(any(windows, test))]
 fn copy_name(prefix: &str, version: &str, len: u64, modified_nanos: u128) -> String {
     let mut hash: u32 = 0x811c_9dc5;
-    for byte in len.to_le_bytes().iter().chain(&modified_nanos.to_le_bytes()) {
+    for byte in len
+        .to_le_bytes()
+        .iter()
+        .chain(&modified_nanos.to_le_bytes())
+    {
         hash ^= u32::from(*byte);
         hash = hash.wrapping_mul(0x0100_0193);
     }
@@ -272,7 +276,10 @@ mod tests {
         let mount = Path::new("/tmp/.mount_lpmAbC");
         let inside = mount.join("usr/bin/lpm-desktop");
 
-        assert_eq!(appimage(&inside, os(&image), os(mount)), Some(image.clone()));
+        assert_eq!(
+            appimage(&inside, os(&image), os(mount)),
+            Some(image.clone())
+        );
         assert_eq!(
             appimage(Path::new("/home/u/dev/lpm-desktop"), os(&image), os(mount)),
             None
@@ -285,7 +292,11 @@ mod tests {
 
         let extracted = Path::new("/tmp/appimage_extracted_abc");
         assert_eq!(
-            appimage(&extracted.join("usr/bin/lpm-desktop"), os(&image), os(extracted)),
+            appimage(
+                &extracted.join("usr/bin/lpm-desktop"),
+                os(&image),
+                os(extracted)
+            ),
             Some(image.clone())
         );
     }
@@ -336,7 +347,11 @@ mod tests {
         let copies: Vec<_> = launchers.into_iter().map(|t| t.join().unwrap()).collect();
         let first = copies[0].clone().expect("a copy");
         assert!(copies.iter().all(|c| c.as_ref() == Some(&first)));
-        assert_eq!(std::fs::read_dir(&bin).unwrap().count(), 1, "no staging left");
+        assert_eq!(
+            std::fs::read_dir(&bin).unwrap().count(),
+            1,
+            "no staging left"
+        );
     }
 
     #[cfg(windows)]
@@ -348,7 +363,10 @@ mod tests {
         std::fs::write(dir.path().join("WebView2Loader.dll"), b"loader").unwrap();
         let bin = dir.path().join("bin");
         windows::copy_into(&exe, &bin).expect("a copy");
-        assert_eq!(std::fs::read(bin.join("WebView2Loader.dll")).unwrap(), b"loader");
+        assert_eq!(
+            std::fs::read(bin.join("WebView2Loader.dll")).unwrap(),
+            b"loader"
+        );
     }
 
     #[test]

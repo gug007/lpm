@@ -222,7 +222,11 @@ pub fn git_commit_file_patch(
     path: String,
     old_path: Option<String>,
 ) -> Result<String, String> {
-    let paths: Vec<&str> = old_path.as_deref().into_iter().chain([path.as_str()]).collect();
+    let paths: Vec<&str> = old_path
+        .as_deref()
+        .into_iter()
+        .chain([path.as_str()])
+        .collect();
     diff_tree(&cwd, &hash, &["-p"], &paths)
 }
 

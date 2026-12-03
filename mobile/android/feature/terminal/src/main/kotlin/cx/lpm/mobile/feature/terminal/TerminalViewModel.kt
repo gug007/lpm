@@ -22,6 +22,7 @@ import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.accountMove
 import cx.lpm.mobile.core.data.terminals.canSwitchTabAccounts
+import cx.lpm.mobile.core.data.terminals.canTypeInNewTerminal
 import cx.lpm.mobile.core.data.terminals.canUseTabMenu
 import cx.lpm.mobile.core.data.terminals.closeTerminal
 import cx.lpm.mobile.core.data.terminals.continueInAgent
@@ -33,6 +34,7 @@ import cx.lpm.mobile.core.data.terminals.limitStop
 import cx.lpm.mobile.core.data.terminals.movedTab
 import cx.lpm.mobile.core.data.terminals.restoredTab
 import cx.lpm.mobile.core.data.terminals.switchTerminalAccount
+import cx.lpm.mobile.core.data.terminals.typeInNewTerminal
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AppearanceMode
 import cx.lpm.mobile.core.model.HandoffAgent
@@ -242,6 +244,14 @@ class TerminalViewModel @AssistedInject constructor(
             ?.appendParagraph(text)
     }
 
+    /** Focuses the composer, for what the agent should do instead of what it was told no to. */
+    fun focusComposer() {
+        val term = uiState.value.terminal ?: return
+        session?.store<ComposerSessions>()
+            ?.store(term.id, term.project, term.label)
+            ?.askFocus()
+    }
+
     /**
      * Carry on with the tab lpm reopened: what was typed here goes with it, and so
      * does control if this phone had it. A restart or a move to another account asked
@@ -301,6 +311,7 @@ class TerminalViewModel @AssistedInject constructor(
             continueAgents = terminal?.let { terminals?.continueTargets(it) }.orEmpty(),
             canFork = terminals?.canUseTabMenu == true && terminal?.canFork == true,
             canForkCopy = terminals?.canUseTabMenu == true && terminal?.canForkCopy == true,
+            canTypeInNewTerminal = terminals?.canTypeInNewTerminal == true,
             offersConversation = session?.offersConversation(t, project, id) == true,
             connectionReady = s.isReady,
             saved = own.saved?.takeIf { s.away },
@@ -337,6 +348,9 @@ class TerminalViewModel @AssistedInject constructor(
     fun closeScreen(screen: Any) {
         terminals?.closeTerminalScreen(screenIds.remove(screen) ?: currentId, screen)
     }
+
+    /** Sends a prompt to the agent, as the composer does; false when it couldn't go. */
+    fun submit(text: String): Boolean = terminals?.submit(currentId, text) == true
 
     fun input(data: String) {
         terminals?.input(currentId, data)
@@ -404,6 +418,12 @@ class TerminalViewModel @AssistedInject constructor(
     fun fork(onSpawn: (TerminalInfo) -> Unit) {
         val terminal = uiState.value.terminal ?: return
         terminals?.forkTerminal(terminal, onSpawn)
+    }
+
+    /** A new terminal in the tab's project with [command] typed at its prompt, then hand it on. */
+    fun typeInNewTerminal(command: String, onSpawn: (TerminalInfo) -> Unit) {
+        val terminal = uiState.value.terminal ?: return
+        terminals?.typeInNewTerminal(terminal.project, command, onSpawn)
     }
 
     /** Continue the tab's conversation in a fresh copy of the project. */

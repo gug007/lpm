@@ -40,7 +40,12 @@ mod tests {
     #[test]
     fn the_wsl_login_keeps_only_the_script_on_stdout() {
         let out = Command::new("sh")
-            .args(["-c", WSL_LOGIN, "sh", "echo noise >&2; printf '%s' \"it's $((1 + 1))\""])
+            .args([
+                "-c",
+                WSL_LOGIN,
+                "sh",
+                "echo noise >&2; printf '%s' \"it's $((1 + 1))\"",
+            ])
             .output()
             .unwrap();
         assert!(out.status.success());
@@ -50,7 +55,13 @@ mod tests {
     #[test]
     fn a_distro_is_reached_through_wsl_exe() {
         let cmd = Wsl("Ubuntu".into()).login_script("true");
-        let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
-        assert_eq!(args, ["-d", "Ubuntu", "--exec", "sh", "-c", WSL_LOGIN, "sh", "true"]);
+        let args: Vec<_> = cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            ["-d", "Ubuntu", "--exec", "sh", "-c", WSL_LOGIN, "sh", "true"]
+        );
     }
 }

@@ -4,7 +4,9 @@
 //! or it has been seen for longer than the auto-archive setting. Nothing else
 //! reads this list: to badges, chimes and notifications a seen agent is as gone
 //! as a dismissed one.
-use super::{is_agent_key, now_millis, retain_in, StatusEntry, StatusStore, STATUS_DONE, STATUS_ERROR};
+use super::{
+    is_agent_key, now_millis, retain_in, StatusEntry, StatusStore, STATUS_DONE, STATUS_ERROR,
+};
 use crate::config;
 use serde_json::Value;
 use std::sync::mpsc::{channel, Sender};
@@ -35,7 +37,10 @@ pub fn keeps_finished(settings: &Value) -> bool {
 /// How long an agent stays seen before it archives itself; None for never.
 /// Unset, or a value it can't read, means an hour.
 fn archive_after_ms(settings: &Value) -> Option<i64> {
-    match settings.get("autoArchiveAgentsAfter").and_then(Value::as_str) {
+    match settings
+        .get("autoArchiveAgentsAfter")
+        .and_then(Value::as_str)
+    {
         Some("never") => None,
         value => Some(value.and_then(duration_ms).unwrap_or(HOUR_MS)),
     }
@@ -47,7 +52,10 @@ fn duration_ms(value: &str) -> Option<i64> {
         return None;
     }
     let (amount, unit) = value.split_at(value.len().checked_sub(1)?);
-    let amount = amount.parse::<i64>().ok().filter(|n| (1..=MAX_AMOUNT).contains(n))?;
+    let amount = amount
+        .parse::<i64>()
+        .ok()
+        .filter(|n| (1..=MAX_AMOUNT).contains(n))?;
     let unit_ms = match unit {
         "m" => MINUTE_MS,
         "h" => HOUR_MS,
@@ -125,7 +133,10 @@ impl StatusStore {
         let mut seen = self.seen.write().unwrap();
         let mut touched = false;
         if let Some(bucket) = seen.get_mut(project) {
-            for e in bucket.values_mut().filter(|e| keys.contains(&e.key) && e.seen_at != now) {
+            for e in bucket
+                .values_mut()
+                .filter(|e| keys.contains(&e.key) && e.seen_at != now)
+            {
                 e.seen_at = now;
                 touched = true;
             }
@@ -180,7 +191,9 @@ impl StatusStore {
     pub(super) fn forget_seen(&self, project: &str, reported: &StatusEntry) {
         let pane = reported.pane_id.as_str();
         let agent = !pane.is_empty() && is_agent_key(&reported.key);
-        retain_in(&self.seen, project, |e| e.key == reported.key || (agent && e.pane_id == pane));
+        retain_in(&self.seen, project, |e| {
+            e.key == reported.key || (agent && e.pane_id == pane)
+        });
     }
 }
 
@@ -311,8 +324,14 @@ mod tests {
         assert!(s.mark_seen_on_pane("p", "p-1", STATUS_DONE, 500));
         assert_eq!(keys(s.list("p")), ["claude_code_b"]);
         let seen = s.seen_list("p");
-        assert_eq!((seen[0].key.as_str(), seen[0].seen_at), ("claude_code_a", 500));
-        assert!(!s.mark_seen_on_pane("p", "p-1", STATUS_WAITING, 600), "a question is never seen");
+        assert_eq!(
+            (seen[0].key.as_str(), seen[0].seen_at),
+            ("claude_code_a", 500)
+        );
+        assert!(
+            !s.mark_seen_on_pane("p", "p-1", STATUS_WAITING, 600),
+            "a question is never seen"
+        );
     }
 
     #[test]
@@ -324,7 +343,11 @@ mod tests {
         s.set("p", entry("claude_code_new", STATUS_RUNNING, 300, "p-1"));
         assert_eq!(keys(s.seen_list("p")), ["claude_code_c"]);
         s.set("p", entry("deploy", STATUS_RUNNING, 300, "p-2"));
-        assert_eq!(keys(s.seen_list("p")), ["claude_code_c"], "only an agent takes the tab");
+        assert_eq!(
+            keys(s.seen_list("p")),
+            ["claude_code_c"],
+            "only an agent takes the tab"
+        );
         s.set("p", entry("claude_code_c", STATUS_RUNNING, 400, "p-2"));
         assert!(s.seen_list("p").is_empty());
     }
@@ -370,9 +393,20 @@ mod tests {
         s.set("p", entry("b", STATUS_DONE, 100, "p-2"));
         s.mark_seen("p", &strings(&["a", "b"]), 200);
         assert!(s.move_pane("p", "p-1", "p-9"));
-        assert_eq!(s.seen_list("p").iter().find(|e| e.key == "a").unwrap().pane_id, "p-9");
+        assert_eq!(
+            s.seen_list("p")
+                .iter()
+                .find(|e| e.key == "a")
+                .unwrap()
+                .pane_id,
+            "p-9"
+        );
         s.hold_pane("p-2");
-        assert_eq!(keys(s.seen_list("p")), ["a"], "a closing tab is out of sight");
+        assert_eq!(
+            keys(s.seen_list("p")),
+            ["a"],
+            "a closing tab is out of sight"
+        );
         assert!(s.clear_pane("p", "p-2"));
         s.release_pane("p-2");
         assert_eq!(keys(s.seen_list("p")), ["a"]);
@@ -394,12 +428,20 @@ mod tests {
         s.set("q", entry("new", STATUS_DONE, 100, "q-1"));
         s.mark_seen("p", &strings(&["old"]), 0);
         s.mark_seen("q", &strings(&["new"]), 23 * HOUR_MS);
-        assert_eq!(sweep(&s, &json!({}), 24 * HOUR_MS - 1), ["p"], "on by default, after an hour");
+        assert_eq!(
+            sweep(&s, &json!({}), 24 * HOUR_MS - 1),
+            ["p"],
+            "on by default, after an hour"
+        );
         assert_eq!(keys(s.seen_list("q")), ["new"]);
         let never = json!({ "autoArchiveAgentsAfter": "never" });
         assert!(sweep(&s, &never, 99 * HOUR_MS).is_empty());
         let off = json!({ "keepFinishedAgents": false });
-        assert_eq!(sweep(&s, &off, 23 * HOUR_MS), ["q"], "everything once switched off");
+        assert_eq!(
+            sweep(&s, &off, 23 * HOUR_MS),
+            ["q"],
+            "everything once switched off"
+        );
     }
 
     #[test]
@@ -407,11 +449,26 @@ mod tests {
         assert!(keeps_finished(&json!({})));
         assert!(!keeps_finished(&json!({ "keepFinishedAgents": false })));
         assert_eq!(archive_after_ms(&json!({})), Some(HOUR_MS));
-        assert_eq!(archive_after_ms(&json!({ "autoArchiveAgentsAfter": "8h" })), Some(8 * HOUR_MS));
-        assert_eq!(archive_after_ms(&json!({ "autoArchiveAgentsAfter": "90m" })), Some(90 * MINUTE_MS));
-        assert_eq!(archive_after_ms(&json!({ "autoArchiveAgentsAfter": "3w" })), Some(21 * DAY_MS));
-        assert_eq!(archive_after_ms(&json!({ "autoArchiveAgentsAfter": "never" })), None);
-        assert_eq!(archive_after_ms(&json!({ "autoArchiveAgentsAfter": "soon" })), Some(HOUR_MS));
+        assert_eq!(
+            archive_after_ms(&json!({ "autoArchiveAgentsAfter": "8h" })),
+            Some(8 * HOUR_MS)
+        );
+        assert_eq!(
+            archive_after_ms(&json!({ "autoArchiveAgentsAfter": "90m" })),
+            Some(90 * MINUTE_MS)
+        );
+        assert_eq!(
+            archive_after_ms(&json!({ "autoArchiveAgentsAfter": "3w" })),
+            Some(21 * DAY_MS)
+        );
+        assert_eq!(
+            archive_after_ms(&json!({ "autoArchiveAgentsAfter": "never" })),
+            None
+        );
+        assert_eq!(
+            archive_after_ms(&json!({ "autoArchiveAgentsAfter": "soon" })),
+            Some(HOUR_MS)
+        );
         for bad in ["", "0d", "1000h", "2y", "d", "-1d", "1.5h", "2дн"] {
             assert!(!is_archive_after(bad), "{bad}");
         }

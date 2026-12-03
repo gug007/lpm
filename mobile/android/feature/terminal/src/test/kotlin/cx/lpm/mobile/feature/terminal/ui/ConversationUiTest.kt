@@ -60,6 +60,8 @@ class ConversationUiTest {
                 },
                 detail = { details[it.id] },
                 onOpenPath = { events += "open $it" },
+                onReview = { events += "review $it" },
+                projectPath = { it.removePrefix("/p/") },
                 onCompose = { events += "compose $it" },
                 links = ConversationFileLinks(state.items)
             )
@@ -105,7 +107,8 @@ class ConversationUiTest {
             .assertExists()
         compose.onNodeWithContentDescription("2 files changed, 5 added, 1 removed").assertExists()
         compose.onNodeWithContentDescription("b.ts, 3 added, 0 removed").performClick()
-        assertEquals(listOf("open /p/b.ts"), events)
+        compose.onNodeWithContentDescription("Open b.ts").performClick()
+        assertEquals(listOf("review b.ts", "open /p/b.ts"), events)
     }
 
     @Test
@@ -154,20 +157,36 @@ class ConversationUiTest {
         compose.onNodeWithText("Fix the badge").assertExists()
         compose.onNodeWithText("2 images").assertExists()
         compose.onNodeWithText("Looking into it").assertExists()
-        compose.onNodeWithContentDescription("Read 2 files, searched once").performClick()
-        compose.onNodeWithContentDescription("Read b.ts").assertExists()
-        compose.onNodeWithContentDescription("Edited a.ts, 9 added, 3 removed").assertExists()
-        compose.onNodeWithText("Interrupted").assertExists()
+        compose.onNodeWithContentDescription("Done, Read 2 files, searched once").performClick()
+        compose.onNodeWithContentDescription("Done, Read b.ts").assertExists()
+        compose.onNodeWithContentDescription("Done, Edited a.ts, 9 added, 3 removed").assertExists()
+        compose.onNodeWithText("You stopped the agent").assertExists()
+        compose.onNodeWithText("Continue").assertExists()
+    }
+
+    @Test
+    fun `each step says how it went, and one its agent left reads as stopped`() {
+        val left = ConversationTool(
+            "run", "Running", "npm test", true, "", null, null, "", State.Running, past = "Ran"
+        )
+        show(
+            items(
+                ConversationItem("r", Kind.Tool(left)),
+                tool("f", "run", "Ran", "npm run lint", state = State.Failed)
+            )
+        )
+        compose.onNodeWithContentDescription("Stopped, Ran npm test, stopped").assertExists()
+        compose.onNodeWithContentDescription("Failed, Ran npm run lint").assertExists()
     }
 
     @Test
     fun `a step opens to what it did and its file`() {
         show(items(tool("e1", "edit", "Edited", "a.ts", "/p/a.ts")))
-        compose.onNodeWithContentDescription("Edited a.ts").performClick()
+        compose.onNodeWithContentDescription("Done, Edited a.ts").performClick()
         compose.onNodeWithText("all good").assertExists()
         compose.onNodeWithText("Open File").performClick()
         assertEquals(listOf("detail e1", "open /p/a.ts"), events)
-        compose.onNodeWithContentDescription("Edited a.ts").performClick()
+        compose.onNodeWithContentDescription("Done, Edited a.ts").performClick()
         compose.onNodeWithText("all good").assertDoesNotExist()
     }
 
@@ -200,6 +219,23 @@ class ConversationUiTest {
         show(ConversationUiState(loaded = true, agent = agent))
         compose.onNodeWithText("No Conversation Yet").assertDoesNotExist()
         compose.onNodeWithText("Working").assertExists()
+    }
+
+    @Test
+    fun `the working line names the step under way`() {
+        val agent = ProjectAgentRow(
+            id = "claude_t1",
+            state = AgentState.Working,
+            title = "Claude",
+            provider = "claude",
+            terminalId = "t1",
+            since = null,
+            until = null
+        )
+        val running = tool("r", "run", "Running", "npm test", state = State.Running)
+        show(items(ConversationItem("p", Kind.Prompt("ship it", 0)), running).copy(agent = agent))
+        compose.onNodeWithText("Running").assertExists()
+        compose.onNodeWithText("Working").assertDoesNotExist()
     }
 
     @Test

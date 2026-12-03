@@ -100,7 +100,7 @@ import { paneAgentStatus, type PaneStatus } from "../hooks/usePaneStatus";
 import { closePaneTooltip, runningAgentCount } from "../paneCloseSummary";
 import { useBrowserUrls } from "../store/browserUrls";
 import { useFilesView } from "../store/filesView";
-import { canForkSession } from "../forkSession";
+import { canForkSession, forkedFromOf } from "../forkSession";
 import { actionTextColor } from "../actionColors";
 import { CloseWhenDoneMark } from "./CloseWhenDoneMark";
 import { SendLaterTabMark } from "./SendLaterTabMark";
@@ -1063,6 +1063,7 @@ function PaneViewImpl(props: PaneViewProps) {
                       cwd={interactiveCwd}
                       sshRoot={sshRoot}
                       session={composerSession}
+                      forkedFrom={forkedFromOf(t.startCmd, composerSession.sessionId)}
                       status={composerStatus}
                       visible={visible}
                       focused={focused}
@@ -1146,6 +1147,7 @@ function PaneViewImpl(props: PaneViewProps) {
             onSubmit={(input) => onSubmitInput(composerTab.id, input)}
             onFocusTerminal={() => onFocusTerminalInput(composerTab.id)}
             agentWaiting={composerStatus?.state === "needs-you"}
+            agentWorking={composerStatus?.state === "working"}
             onRunInDuplicates={onRunInDuplicates}
             onOpenMemorySession={onOpenMemorySession}
             memory={composerTab.memory}

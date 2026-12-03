@@ -36,7 +36,6 @@ import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.designsystem.theme.isLargeText
 import cx.lpm.mobile.core.model.ConversationRow
-import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.feature.terminal.R
 import kotlin.math.roundToLong
@@ -72,7 +71,9 @@ internal fun ConversationWorkRow(
                     expanded = !expanded
                 }
                 .clearAndSetSemantics {
-                    contentDescription = "$worked, $label"
+                    contentDescription =
+                        listOfNotNull(worked, label, work.fixedLabel, work.failedLabel)
+                            .joinToString(", ")
                     stateDescription = state
                 }
                 .fillMaxWidth()
@@ -82,11 +83,18 @@ internal fun ConversationWorkRow(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ConversationDot(ConversationTool.State.Done, running = false)
+            val failed = work.failedLabel
+            val fixed = work.fixedLabel
+            ConversationMark(if (failed != null) MarkTone.Failed else MarkTone.Done)
             Text(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(color = colors.secondaryLabel)) { append(worked) }
-                    withStyle(SpanStyle(color = colors.tertiaryLabel)) { append(" · $label") }
+                    withStyle(SpanStyle(color = colors.tertiaryLabel)) {
+                        append(" · $label")
+                        if (fixed != null) append(", $fixed")
+                        if (failed != null) append(", ")
+                    }
+                    if (failed != null) withStyle(SpanStyle(color = colors.red)) { append(failed) }
                 },
                 modifier = Modifier.weight(1f),
                 style = LpmTheme.typography.subheadline,
@@ -108,6 +116,10 @@ internal fun ConversationWorkRow(
                     key(inner.id) { ConversationRowView(inner, live = live, actions = actions) }
                 }
             }
+        } else if (work.failed.isNotEmpty()) {
+            // A step still failed shows while the turn is shut, so a failure never
+            // folds into a clean-looking turn.
+            ConversationRowView(ConversationRow.Steps(work.failed), live = live, actions = actions)
         }
     }
 }

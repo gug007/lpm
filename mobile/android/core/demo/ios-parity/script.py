@@ -177,6 +177,11 @@ for item in ['payments', 'test', 'done', 'nope']:
     at(47400, 'conversationDetail', id='demo-storefront-claude', project='storefront',
        item='demo-storefront-claude/' + item, reqId='c-' + item)
 at(47400, 'conversationPage', id='demo-storefront-claude', project='storefront', before='demo-storefront-claude/ask', reqId='c-p')
+# going back to before a prompt: one it doesn't hold, then one it does
+at(47500, 'rewindAgent', project='storefront', terminalId='demo-storefront-claude', prompt='nope', skip=0,
+   restore='conversation', reqId='r1')
+at(47600, 'rewindAgent', project='storefront', terminalId='demo-storefront-claude', prompt='more', skip=0,
+   restore='both', reqId='r2')
 
 # lifecycle
 at(5000, 'start', name='api-gateway', profile='')
@@ -848,7 +853,20 @@ at(104500, 'todoRemove', id='todo-7')
 at(104600, 'todoRun', id='todo-2', agent='codex', where='copy')
 at(104600, 'todoRun', id='todo-2', agent='codex', where='copy')
 at(104600, 'todoRun', id='todo-4', agent='claude', where='here')
+# Queued prompts: two held for a Claude tab, one for a tab that's gone, Send now on the
+# first, and the second going in once Claude is done with it
+at(106000, 'queuePrompt', project='storefront', terminalId='demo-storefront-3', text='Also bump the version')
+at(106000, 'queuePrompt', project='storefront', terminalId='demo-storefront-3', text='Then open a PR', reqId='q2')
+at(106000, 'queuePrompt', project='storefront', terminalId='nope', text='Lost')
+at(106100, 'queued')
+at(106100, 'queuedRemove', id='nope')
+at(106200, 'queuedSendNow', id='demo-queued-1')
 at(109500, 'todos')
+# Run in Terminal: a plain shell with a command of two lines left whole at its prompt,
+# and an agent's tab, which takes no typed command
+at(109600, 'newTerminal', project='blog', typed='npm run lint &&\n  npm test')
+at(109600, 'newTerminal', project='blog', agent='claude', typed='ls')
+at(109700, 'terminals', project='blog'); at(109700, 'sub', id='demo-blog-2')
 steps.append({'at': 110000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:

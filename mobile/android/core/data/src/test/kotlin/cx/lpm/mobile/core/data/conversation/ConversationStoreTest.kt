@@ -146,6 +146,38 @@ class ConversationStoreTest {
     }
 
     @Test
+    fun `a step that moves on shows what it had until what it has now is read`() = runTest {
+        val f = ready()
+        f.store.watch(TERM, "api")
+        f.push(tool("b", "running"), reset = true)
+        f.loadDetail(f.list.items.single())
+        f.receive(
+            """{"t":"conversationDetail","ok":true,"parts":[{"style":"code","text":"ls"}],""" +
+                """"reqId":"${f.socket.sentOf("conversationDetail").last().string("reqId")}"}"""
+        )
+        val shown = { s: ConversationState ->
+            ConversationStore.detail(s.details, s.held, TERM, f.list.items.single())
+        }
+        val before = ConversationDetail.Parts(
+            listOf(ConversationPart("", ConversationPart.Style.Code, "ls"))
+        )
+        f.push(tool("b", "done"))
+        assertEquals(before, shown(f.store.state.value))
+        f.loadDetail(f.list.items.single())
+        assertEquals(before, shown(f.store.state.value))
+        f.receive(
+            """{"t":"conversationDetail","ok":false,"error":"Gone.",""" +
+                """"reqId":"${f.socket.sentOf("conversationDetail").last().string("reqId")}"}"""
+        )
+        assertEquals(ConversationDetail.Failed("Gone."), shown(f.store.state.value))
+        val elsewhere = f.store.state.value.held
+        assertEquals(
+            null,
+            ConversationStore.detail(emptyMap(), elsewhere, "t9", f.list.items.single())
+        )
+    }
+
+    @Test
     fun `a step the Mac never answers says so`() = runTest {
         val f = ready()
         f.store.watch(TERM, "api")

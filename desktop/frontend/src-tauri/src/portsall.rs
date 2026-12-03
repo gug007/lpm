@@ -284,7 +284,9 @@ pub(crate) fn kill_local(pid: i64, port: i64) -> Result<(), String> {
     }
     let owners = owners();
     let parents = process_parents();
-    let name = crate::procinfo::commands(&[pid as i32]).remove(&(pid as i32)).unwrap_or_default();
+    let name = crate::procinfo::commands(&[pid as i32])
+        .remove(&(pid as i32))
+        .unwrap_or_default();
     if is_lpm_process(&name) || matches!(walk_to_owner(pid, &owners, &parents), Some(Owner::Lpm)) {
         return Err(format!("port {port} is held by lpm itself"));
     }
@@ -319,15 +321,25 @@ pub fn list_ports_overview(app: AppHandle, computers: bool) -> PortsOverview {
 }
 
 #[tauri::command(async)]
-pub fn kill_port_holder(app: AppHandle, machine: String, pid: i64, port: i64) -> Result<(), String> {
+pub fn kill_port_holder(
+    app: AppHandle,
+    machine: String,
+    pid: i64,
+    port: i64,
+) -> Result<(), String> {
     if machine.is_empty() || machine == LOCAL {
         return kill_local(pid, port);
     }
     let hub = app
         .try_state::<PeerClientHub>()
         .ok_or("That computer isn't connected")?;
-    hub.invoke_within(&machine, KILL_CMD, json!({ "pid": pid, "port": port }), PEER_WAIT)
-        .map(|_| ())
+    hub.invoke_within(
+        &machine,
+        KILL_CMD,
+        json!({ "pid": pid, "port": port }),
+        PEER_WAIT,
+    )
+    .map(|_| ())
 }
 
 #[cfg(test)]

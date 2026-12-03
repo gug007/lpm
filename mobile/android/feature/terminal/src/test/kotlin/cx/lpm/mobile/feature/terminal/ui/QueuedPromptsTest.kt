@@ -1,0 +1,53 @@
+package cx.lpm.mobile.feature.terminal.ui
+
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.QueuedPrompt
+import cx.lpm.mobile.feature.terminal.composer.QueuedPromptActions
+import cx.lpm.mobile.feature.terminal.composer.QueuedPrompts
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class QueuedPromptsTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val events = mutableListOf<String>()
+
+    private val prompts = listOf(
+        QueuedPrompt("a", "app", "k1", "Also bump the version", at = 1),
+        QueuedPrompt("b", "app", "k1", "Then open a PR against main", at = 2)
+    )
+
+    @Test
+    fun `each queued prompt can be edited, removed or sent now`() {
+        compose.setContent {
+            LpmTheme(darkTheme = true) {
+                QueuedPrompts(
+                    prompts,
+                    "Claude",
+                    QueuedPromptActions(
+                        onEdit = { events += "edit:${it.id}" },
+                        onRemove = { events += "remove:${it.id}" },
+                        onSendNow = { events += "now:${it.id}" }
+                    )
+                )
+            }
+        }
+        compose.onNodeWithText("2 queued for when Claude is done").assertExists()
+        compose.onAllNodesWithText("Send now", useUnmergedTree = true)[1].performClick()
+        compose.onAllNodesWithContentDescription("Edit")[0].performClick()
+        compose.onAllNodesWithContentDescription("Remove")[1].performClick()
+        assertEquals(listOf("now:b", "edit:a", "remove:b"), events)
+    }
+}

@@ -209,7 +209,12 @@ mod tests {
     #[test]
     fn powershell_command_quotes_the_marker_instead_of_commenting_it() {
         assert_eq!(
-            powershell_command(Path::new(r"C:\lpm\lpm-cli.exe"), "cursor", "stop", "# lpm-hook"),
+            powershell_command(
+                Path::new(r"C:\lpm\lpm-cli.exe"),
+                "cursor",
+                "stop",
+                "# lpm-hook"
+            ),
             r"C:\lpm\lpm-cli.exe hook cursor stop '# lpm-hook'"
         );
     }

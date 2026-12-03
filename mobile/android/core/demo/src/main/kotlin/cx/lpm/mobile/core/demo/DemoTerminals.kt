@@ -298,15 +298,18 @@ private val composerActions = listOf(
 
 /**
  * Open the tab a `newTerminal` asks for: the agent's when it names one the demo can
- * start, else a shell. Called by talkRun too.
+ * start, else a shell, with what it was given to type at its prompt. Called by talkRun
+ * too.
  */
 internal fun DemoServer.demoOpenTab(o: Dict, project: String) {
     val (n, id) = nextTerminalId(project)
+    val typed = o.string("typed").orEmpty()
     val term = demoAgentTerminal(o, id, project) ?: DemoWorld.Terminal(
         id = id,
         label = "Terminal $n",
         project = project,
-        buffer = shellPrompt(project)
+        buffer = shellPrompt(project) + typed.replace("\n", "\r\n"),
+        pendingInput = typed
     )
     world.terminals.getOrPut(project) { mutableListOf() }.add(term)
 }

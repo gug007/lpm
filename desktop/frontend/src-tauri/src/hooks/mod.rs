@@ -60,7 +60,10 @@ static AGENTS: [Agent; 6] = [
 /// Fired async at startup (app.go: `go a.installAgentHooks()`), and again from
 /// [`refresh_agent_hooks`]. Writes only what changed.
 pub fn install_agent_hooks() {
-    LAST_INSTALL.store(crate::status::now_millis(), std::sync::atomic::Ordering::Relaxed);
+    LAST_INSTALL.store(
+        crate::status::now_millis(),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     for agent in &AGENTS {
         (agent.install)();
     }
@@ -212,7 +215,10 @@ fn merge_hooks_json(
 fn install_json_at(path: &Path, merge: impl Fn(&[u8]) -> Option<Vec<u8>>) -> Result<(), String> {
     let data = match std::fs::read(path) {
         Ok(data) => data,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound && path.parent().is_some_and(Path::is_dir) => {
+        Err(e)
+            if e.kind() == std::io::ErrorKind::NotFound
+                && path.parent().is_some_and(Path::is_dir) =>
+        {
             Vec::new()
         }
         Err(_) => return Ok(()),
@@ -238,7 +244,8 @@ fn install_remote_json(
     let Some(data) = read_remote_agent_file(ssh, dir_expr, file_expr) else {
         return false;
     };
-    if !data.iter().all(u8::is_ascii_whitespace) && serde_json::from_slice::<Value>(&data).is_err() {
+    if !data.iter().all(u8::is_ascii_whitespace) && serde_json::from_slice::<Value>(&data).is_err()
+    {
         return false;
     }
     match merge(&data) {
@@ -249,8 +256,13 @@ fn install_remote_json(
 
 /// A host's copy of an agent file (empty when there is none yet), or None when
 /// the host is unreachable or the agent's folder isn't there.
-fn read_remote_agent_file(ssh: &dyn crate::remoteshell::RemoteShell, dir_expr: &str, file_expr: &str) -> Option<Vec<u8>> {
-    let script = format!("[ -d {dir_expr} ] || exit 3; if [ -e {file_expr} ]; then cat {file_expr}; fi");
+fn read_remote_agent_file(
+    ssh: &dyn crate::remoteshell::RemoteShell,
+    dir_expr: &str,
+    file_expr: &str,
+) -> Option<Vec<u8>> {
+    let script =
+        format!("[ -d {dir_expr} ] || exit 3; if [ -e {file_expr} ]; then cat {file_expr}; fi");
     let out = ssh.login_script(&script).output().ok()?;
     out.status.success().then_some(out.stdout)
 }
@@ -262,10 +274,15 @@ fn install_owned_file(agent_dir: &Path, path: &Path, content: &str) -> Result<()
         return Ok(());
     }
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
     }
-    crate::fsatomic::write(path, content.as_bytes(), crate::fsatomic::Mode::Preserve(0o644))
-        .map_err(|e| format!("cannot write {}: {e}", path.display()))
+    crate::fsatomic::write(
+        path,
+        content.as_bytes(),
+        crate::fsatomic::Mode::Preserve(0o644),
+    )
+    .map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
 /// Delete a file `install_owned_file` wrote, never one without the marker.
@@ -280,7 +297,12 @@ fn remove_owned_file(path: &Path) -> Result<(), String> {
 
 /// `install_owned_file` on an SSH host. Whether the host now has the file: not
 /// when it is unreachable or the agent's folder isn't there yet.
-fn install_remote_owned_file(ssh: &dyn crate::remoteshell::RemoteShell, dir_expr: &str, file_expr: &str, content: &str) -> bool {
+fn install_remote_owned_file(
+    ssh: &dyn crate::remoteshell::RemoteShell,
+    dir_expr: &str,
+    file_expr: &str,
+    content: &str,
+) -> bool {
     match read_remote_agent_file(ssh, dir_expr, file_expr) {
         Some(current) if current == content.as_bytes() => true,
         Some(_) => write_remote_file(ssh, file_expr, content.as_bytes()),
@@ -294,7 +316,11 @@ fn install_remote_owned_file(ssh: &dyn crate::remoteshell::RemoteShell, dir_expr
 /// `"$HOME/.claude/settings.json"`. The byte-count check keeps a connection
 /// dropped mid-pipe from renaming a truncated temp file over the real one.
 /// Returns whether the remote write succeeded.
-pub fn write_remote_file(ssh: &dyn crate::remoteshell::RemoteShell, path_expr: &str, bytes: &[u8]) -> bool {
+pub fn write_remote_file(
+    ssh: &dyn crate::remoteshell::RemoteShell,
+    path_expr: &str,
+    bytes: &[u8],
+) -> bool {
     let script = format!(
         "mkdir -p \"$(dirname {path_expr})\" && t={path_expr}.lpmtmp && cat > \"$t\" && [ \"$(wc -c < \"$t\")\" -eq {} ] && mv -f \"$t\" {path_expr}",
         bytes.len()
@@ -360,7 +386,10 @@ fn install_once(host: String, shell: std::sync::Arc<dyn crate::remoteshell::Remo
             .iter()
             .filter(|agent| !st.done.contains(&done_key(agent, &host)))
             .collect();
-        let recent = st.tried.get(&host).is_some_and(|at| at.elapsed() < REMOTE_RETRY);
+        let recent = st
+            .tried
+            .get(&host)
+            .is_some_and(|at| at.elapsed() < REMOTE_RETRY);
         if pending.is_empty() || recent || !st.in_flight.insert(host.clone()) {
             return; // installed, tried a moment ago, or an install is running
         }

@@ -1,0 +1,56 @@
+package cx.lpm.mobile.core.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** The desktop's src/conversation/activity.test.ts, on the phone's Working line. */
+class WorkingActivityTest {
+    private fun tool(
+        id: String,
+        what: String = "run",
+        verb: String = "Ran",
+        subject: String = "",
+        code: Boolean = false,
+        state: ConversationTool.State = ConversationTool.State.Done
+    ) = ConversationItem(
+        id,
+        ConversationItem.Kind.Tool(
+            ConversationTool(what, verb, subject, code, "", null, null, "", state)
+        )
+    )
+
+    private val prompt = ConversationItem("p", ConversationItem.Kind.Prompt("Fix the test", 0))
+    private val running = ConversationTool.State.Running
+
+    @Test
+    fun `names the newest call still running`() {
+        val items = listOf(
+            prompt,
+            tool("a", what = "read", verb = "Read", subject = "a.ts", code = true),
+            tool("b", verb = "Running", subject = "npm test", code = true, state = running),
+            ConversationItem("t", ConversationItem.Kind.Text("Running the tests."))
+        )
+        assertEquals(WorkingActivity("Running", "npm test", true), WorkingActivity.of(items))
+    }
+
+    @Test
+    fun `is thinking while the newest entry is a thought`() {
+        val items = listOf(
+            prompt,
+            tool("b", verb = "Running", state = running),
+            tool("c", what = "think", verb = "Thought")
+        )
+        assertEquals(WorkingActivity("Thinking"), WorkingActivity.of(items))
+    }
+
+    @Test
+    fun `says nothing when no call of this turn is running`() {
+        assertNull(
+            WorkingActivity.of(
+                listOf(tool("x", verb = "Running", state = running), prompt, tool("a"))
+            )
+        )
+        assertNull(WorkingActivity.of(emptyList()))
+    }
+}

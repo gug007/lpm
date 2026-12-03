@@ -1,7 +1,7 @@
 // What the Mac reads out of a Claude Code or Codex transcript
 // (agent_conversation.rs): the same entries lpm Link's Conversation view shows.
 
-export type ToolWhat = "read" | "search" | "edit" | "run" | "other";
+export type ToolWhat = "read" | "search" | "edit" | "run" | "other" | "think";
 export type ToolState = "running" | "done" | "failed";
 
 interface Entry {
@@ -21,9 +21,13 @@ export interface TextItem extends Entry {
   text: string;
 }
 
+export type NoticeKind = "error" | "interrupted" | "compacted";
+
 export interface NoticeItem extends Entry {
   kind: "notice";
   text: string;
+  /** What happened; absent from a host older than the kinds. */
+  notice?: NoticeKind;
 }
 
 export type TodoState = "pending" | "active" | "done";
@@ -34,18 +38,22 @@ export interface Todo {
 }
 
 // A subagent's run: its kind ("Explore"), and once it's back, how long it
-// took in seconds, how many steps it took, and the start of its report.
+// took in seconds, how many steps it took, and the start of its report. While
+// it works, the steps it has taken so far and the newest ("Searching retry").
 export interface AgentRun {
   kind?: string;
   took?: number;
   steps?: number;
   report?: string;
+  now?: string;
 }
 
 export interface ToolItem extends Entry {
   kind: "tool";
   what: ToolWhat;
   verb: string;
+  /** While it runs: what `verb` becomes once it's over ("Ran"). */
+  past?: string;
   subject?: string;
   code?: boolean;
   path?: string;
@@ -57,6 +65,10 @@ export interface ToolItem extends Entry {
   todos?: Todo[];
   /** On a subagent's call. */
   agent?: AgentRun;
+  /** On a command still running: the last lines it printed. */
+  tail?: string[];
+  /** On a thought ("Thought for 31s"): its words, when the transcript kept them. */
+  thinking?: string;
 }
 
 export type ConversationItem = PromptItem | TextItem | NoticeItem | ToolItem;

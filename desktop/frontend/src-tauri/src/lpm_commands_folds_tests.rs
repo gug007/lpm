@@ -9,13 +9,20 @@ struct List {
 
 fn store_at(dir: &Path, list: &str) -> Box<LocalFs> {
     let root = dir.join(list);
-    let store = LocalFs::new(root.join(".agents/skills"), root.join(".claude/skills"), root.join(".lpm"));
+    let store = LocalFs::new(
+        root.join(".agents/skills"),
+        root.join(".claude/skills"),
+        root.join(".lpm"),
+    );
     Box::new(store.with_layout(dir.join("layouts").join(format!("{list}.json"))))
 }
 
 fn list() -> List {
     let dir = tempfile::tempdir().unwrap();
-    let stores = Stores { global: store_at(dir.path(), "global"), project: Some(store_at(dir.path(), "project")) };
+    let stores = Stores {
+        global: store_at(dir.path(), "global"),
+        project: Some(store_at(dir.path(), "project")),
+    };
     List { dir, stores }
 }
 
@@ -98,7 +105,9 @@ fn folds_sit_where_a_sync_of_the_layouts_finds_them() {
     let layout = Path::new("skill-layout/web.json");
     let at = path_of(layout).unwrap();
     assert_eq!(at, Path::new("skill-layout/folds/web.json"));
-    assert!(crate::lpm_commands_layout::is_layout_file(at.to_str().unwrap()));
+    assert!(crate::lpm_commands_layout::is_layout_file(
+        at.to_str().unwrap()
+    ));
     assert!(is_folds_file(at.to_str().unwrap()));
     assert!(!is_folds_file(layout.to_str().unwrap()));
 }
@@ -211,7 +220,10 @@ fn a_list_with_no_layout_keeps_nothing_and_says_nothing() {
 #[test]
 fn outside_a_project_there_are_only_the_global_folds() {
     let dir = tempfile::tempdir().unwrap();
-    let stores = Stores { global: store_at(dir.path(), "global"), project: None };
+    let stores = Stores {
+        global: store_at(dir.path(), "global"),
+        project: None,
+    };
     set(stores.global.layout_path(), Some("Work"), false).unwrap();
     let folds = of(&stores);
     assert_eq!(folds.global.closed, closed(&["Work"]));
@@ -220,6 +232,12 @@ fn outside_a_project_there_are_only_the_global_folds() {
 
 #[test]
 fn the_wire_names_are_camel_case() {
-    let folds = ListFolds { closed: closed(&["Work"]), others_open: true };
-    assert_eq!(serde_json::to_value(&folds).unwrap(), serde_json::json!({ "closed": ["Work"], "othersOpen": true }));
+    let folds = ListFolds {
+        closed: closed(&["Work"]),
+        others_open: true,
+    };
+    assert_eq!(
+        serde_json::to_value(&folds).unwrap(),
+        serde_json::json!({ "closed": ["Work"], "othersOpen": true })
+    );
 }

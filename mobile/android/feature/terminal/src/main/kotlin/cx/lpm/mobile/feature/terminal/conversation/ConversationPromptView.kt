@@ -57,7 +57,8 @@ internal fun ConversationPrompt(
     images: Int = 0,
     at: Long? = null,
     attached: PromptImages? = null,
-    onCompose: ((String) -> Unit)? = null
+    onCompose: ((String) -> Unit)? = null,
+    onRewind: (() -> Unit)? = null
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val copy = rememberCopy()
@@ -91,6 +92,13 @@ internal fun ConversationPrompt(
                         title = stringResource(R.string.conversation_edit_resend),
                         onClick = { onCompose(text) },
                         icon = painterResource(DesignR.drawable.ic_edit)
+                    )
+                }
+                if (onRewind != null && text.isNotEmpty()) {
+                    ContextMenuItem(
+                        title = stringResource(R.string.conversation_rewind_here),
+                        onClick = onRewind,
+                        icon = painterResource(DesignR.drawable.ic_history)
                     )
                 }
             }

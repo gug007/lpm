@@ -153,7 +153,8 @@ pub fn load_groups() -> Result<Value, String> {
 /// since whoever read it as empty would write that back over every folder.
 pub(crate) fn read_groups() -> Result<Value, String> {
     let path = config::groups_path();
-    let unreadable = |why: String| format!("Couldn't read your folders ({}): {why}", path.display());
+    let unreadable =
+        |why: String| format!("Couldn't read your folders ({}): {why}", path.display());
     let bytes = match std::fs::read(&path) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(json!({ "groups": [] })),
@@ -295,7 +296,8 @@ pub fn set_project_label(app: AppHandle, name: String, label: String) -> Result<
     }
     // Write to the project's own file: list_projects reads each label per-file,
     // so routing a duplicate's label to its parent would rename the parent.
-    let wrote = config::edit_project_yaml(&name, |doc| Ok(config::set_text_key(doc, "label", wanted)))?;
+    let wrote =
+        config::edit_project_yaml(&name, |doc| Ok(config::set_text_key(doc, "label", wanted)))?;
     if wrote {
         let _ = app.emit("projects-changed", ());
     }

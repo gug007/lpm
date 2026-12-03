@@ -45,7 +45,9 @@ fn font(profile: &Dictionary) -> (Option<String>, Option<f64>) {
         return (None, None);
     };
     match spec.rsplit_once(' ') {
-        Some((name, size)) if size.parse::<f64>().is_ok() => (Some(name.to_string()), size.parse().ok()),
+        Some((name, size)) if size.parse::<f64>().is_ok() => {
+            (Some(name.to_string()), size.parse().ok())
+        }
         _ => (Some(spec.to_string()), None),
     }
 }
@@ -90,10 +92,16 @@ mod tests {
     fn reads_the_default_profiles_font_and_colors() {
         let mut other = Dictionary::new();
         other.insert("Guid".into(), Value::String("a".into()));
-        other.insert("Normal Font".into(), Value::String("Menlo-Regular 11".into()));
+        other.insert(
+            "Normal Font".into(),
+            Value::String("Menlo-Regular 11".into()),
+        );
         let mut main = Dictionary::new();
         main.insert("Guid".into(), Value::String("b".into()));
-        main.insert("Normal Font".into(), Value::String("MesloLGS-NF-Regular 12".into()));
+        main.insert(
+            "Normal Font".into(),
+            Value::String("MesloLGS-NF-Regular 12".into()),
+        );
         main.insert("Background Color".into(), rgb(0.0, 0.168, 0.212));
         main.insert("Foreground Color".into(), rgb(0.514, 0.580, 0.588));
         main.insert("Ansi 1 Color".into(), rgb(0.863, 0.196, 0.184));

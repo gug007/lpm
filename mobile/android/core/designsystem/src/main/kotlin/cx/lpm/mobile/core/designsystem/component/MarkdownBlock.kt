@@ -12,8 +12,8 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
 
         data class ListItem(val marker: String, val depth: Int) : Kind
 
-        /** A fence; [wraps] when it has no language, or a prose one. */
-        data class Code(val wraps: Boolean) : Kind
+        /** A fence, with the [language] it names; [wraps] when it has none, or a prose one. */
+        data class Code(val wraps: Boolean, val language: String = "") : Kind
 
         data object Rule : Kind
     }
@@ -31,7 +31,7 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
             val blocks = mutableListOf<MarkdownBlock>()
             val paragraph = mutableListOf<String>()
             var fenced: MutableList<String>? = null
-            var fenceWraps = true
+            var fenceLanguage = ""
 
             fun emit(kind: Kind, text: String) {
                 blocks += MarkdownBlock(blocks.size, kind, text)
@@ -48,12 +48,12 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
                 val open = fenced
                 when {
                     trimmed.startsWith("```") || trimmed.startsWith("~~~") -> if (open != null) {
-                        emit(Kind.Code(fenceWraps), open.joinToString("\n"))
+                        emit(code(fenceLanguage), open.joinToString("\n"))
                         fenced = null
                     } else {
                         flushParagraph()
                         fenced = mutableListOf()
-                        fenceWraps = proseFence(trimmed)
+                        fenceLanguage = language(trimmed)
                     }
 
                     open != null -> open += line
@@ -84,7 +84,7 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
                     }
                 }
             }
-            fenced?.let { emit(Kind.Code(fenceWraps), it.joinToString("\n")) }
+            fenced?.let { emit(code(fenceLanguage), it.joinToString("\n")) }
             flushParagraph()
             return blocks
         }
@@ -92,11 +92,13 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
         private val proseLanguages =
             setOf("", "text", "txt", "plain", "plaintext", "markdown", "md")
 
-        /** A fence that holds words rather than code, by the language that opens it. */
-        fun proseFence(opening: String): Boolean {
-            val info = opening.dropWhile { it == '`' || it == '~' }.trimSpaces()
-            return info.substringBefore(' ').lowercase() in proseLanguages
-        }
+        /** The language an opening fence names, "" for none. */
+        fun language(opening: String): String =
+            opening.dropWhile { it == '`' || it == '~' }.trimSpaces().substringBefore(' ')
+
+        /** A fence holds words rather than code when its language is a prose one. */
+        private fun code(language: String) =
+            Kind.Code(wraps = language.lowercase() in proseLanguages, language = language)
 
         private fun isRule(trimmed: String): Boolean {
             if (trimmed.length < 3) return false

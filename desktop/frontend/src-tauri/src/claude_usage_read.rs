@@ -22,7 +22,9 @@ fn reading_now() -> &'static Mutex<HashSet<String>> {
 /// why nothing was read, in words for the card.
 #[tauri::command(async)]
 pub fn claude_read_usage(app: AppHandle, account: String) -> Result<(), String> {
-    if account != crate::claude_dirs::MAIN_LOGIN && crate::config::claude_config_dir_for_account(&account).is_none() {
+    if account != crate::claude_dirs::MAIN_LOGIN
+        && crate::config::claude_config_dir_for_account(&account).is_none()
+    {
         return Err("That account is no longer set up here.".into());
     }
     if !crate::claude_pool_members::ident_of(&account).signed_in {
@@ -50,15 +52,35 @@ pub fn claude_read_usage(app: AppHandle, account: String) -> Result<(), String> 
         updated_at: crate::agent_limits::now_millis(),
         ..Default::default()
     };
-    crate::agent_limits::record_claude(&app, &store, &account, limits, crate::agent_limits::now_secs(), true);
+    crate::agent_limits::record_claude(
+        &app,
+        &store,
+        &account,
+        limits,
+        crate::agent_limits::now_secs(),
+        true,
+    );
     Ok(())
 }
 
 /// The probe's stdout, or why it failed.
 fn run_probe(account: &str) -> Result<String, String> {
     let args: Vec<String> = [
-        "-p", ".", "--model", "haiku", "--output-format", "stream-json", "--verbose", "--max-turns", "1",
-        "--no-session-persistence", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+        "-p",
+        ".",
+        "--model",
+        "haiku",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--max-turns",
+        "1",
+        "--no-session-persistence",
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--setting-sources",
+        "",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -66,13 +88,17 @@ fn run_probe(account: &str) -> Result<String, String> {
     let mut cmd = crate::shellpath::cli_command("claude", &args);
     for (key, _) in std::env::vars_os() {
         let name = key.to_string_lossy();
-        if name.starts_with("LPM_") || name.starts_with("CLAUDECODE") || name == "CLAUDE_CODE_ENTRYPOINT" {
+        if name.starts_with("LPM_")
+            || name.starts_with("CLAUDECODE")
+            || name == "CLAUDE_CODE_ENTRYPOINT"
+        {
             cmd.env_remove(&key);
         }
     }
     crate::config::claude_env_for_account(Some(account)).apply(&mut cmd);
     cmd.current_dir(std::env::temp_dir());
-    let out = crate::statusfwd::run_with_timeout(cmd, TIMEOUT).ok_or("Claude didn't answer in time.")?;
+    let out =
+        crate::statusfwd::run_with_timeout(cmd, TIMEOUT).ok_or("Claude didn't answer in time.")?;
     Ok(String::from_utf8_lossy(&out).into_owned())
 }
 
@@ -96,9 +122,17 @@ fn failure_of(stdout: &str) -> Option<String> {
     if result.get("is_error").and_then(Value::as_bool) != Some(true) {
         return None;
     }
-    let text = result.get("result").and_then(Value::as_str).unwrap_or("").trim();
+    let text = result
+        .get("result")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
     let text: String = text.chars().take(160).collect();
-    Some(if text.is_empty() { "Claude couldn't answer.".into() } else { format!("Claude couldn't answer: {text}") })
+    Some(if text.is_empty() {
+        "Claude couldn't answer.".into()
+    } else {
+        format!("Claude couldn't answer: {text}")
+    })
 }
 
 fn windows_of(info: &Value) -> Option<(Option<LimitWindow>, Option<LimitWindow>)> {

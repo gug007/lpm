@@ -33,7 +33,7 @@ internal fun ConversationToolDetail(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (detail) {
             ConversationDetail.Loading, null ->
-                ActivityIndicator(size = ActivityIndicatorSize.Small)
+                ActivityIndicator(Modifier.waitIn(), size = ActivityIndicatorSize.Small)
 
             is ConversationDetail.Failed -> Text(
                 text = detail.error,

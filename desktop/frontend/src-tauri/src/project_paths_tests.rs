@@ -68,7 +68,10 @@ fn tells_files_from_folders_and_nothing() {
     std::fs::write(dir.path().join("a b.csv"), "x").unwrap();
     std::fs::create_dir(dir.path().join("sub")).unwrap();
     let asked = ["a b.csv", "sub", "gone"].map(String::from).to_vec();
-    assert_eq!(which_are_files(&root_of(&dir), &asked), [true, false, false]);
+    assert_eq!(
+        which_are_files(&root_of(&dir), &asked),
+        [true, false, false]
+    );
 }
 
 #[test]
@@ -96,7 +99,9 @@ fn answer(fields: &[&str]) -> Vec<u8> {
 
 #[test]
 fn reads_a_hosts_answer_past_what_its_profile_printed() {
-    let out = answer(&["f", "/srv/api", "/srv/api", "/var/log", "/var/log", "api.log"]);
+    let out = answer(&[
+        "f", "/srv/api", "/srv/api", "/var/log", "/var/log", "api.log",
+    ]);
     let found = parse_located(&out, "/var/log/api.log").unwrap();
     assert_eq!(found.kind, PathKind::File);
     assert_eq!(found.path, "/var/log/api.log");
@@ -105,11 +110,25 @@ fn reads_a_hosts_answer_past_what_its_profile_printed() {
 
 #[test]
 fn a_host_path_is_in_the_project_as_named_or_as_resolved() {
-    let named = answer(&["f", "/srv/api", "/data/api", "/srv/api/cur", "/data/r5", "x.ts"]);
+    let named = answer(&[
+        "f",
+        "/srv/api",
+        "/data/api",
+        "/srv/api/cur",
+        "/data/r5",
+        "x.ts",
+    ]);
     let found = parse_located(&named, "cur/x.ts").unwrap();
     assert_eq!(found.rel.as_deref(), Some("cur/x.ts"));
 
-    let resolved = answer(&["d", "/home/me/app", "/data/app", "/data/app/src", "/data/app/src", ""]);
+    let resolved = answer(&[
+        "d",
+        "/home/me/app",
+        "/data/app",
+        "/data/app/src",
+        "/data/app/src",
+        "",
+    ]);
     let found = parse_located(&resolved, "/data/app/src").unwrap();
     assert_eq!(found.rel.as_deref(), Some("src"));
     assert_eq!(found.path, "/data/app/src");
@@ -136,7 +155,10 @@ fn a_file_at_a_hosts_top_level_keeps_one_slash() {
 fn what_a_host_lacks_is_missing_and_no_answer_is_none() {
     let out = answer(&["m", "/srv/api", "/srv/api", "/srv/api", "/srv/api", ""]);
     let found = parse_located(&out, "~/gone").unwrap();
-    assert_eq!((found.kind, found.path.as_str()), (PathKind::Missing, "~/gone"));
+    assert_eq!(
+        (found.kind, found.path.as_str()),
+        (PathKind::Missing, "~/gone")
+    );
     assert_eq!(parse_located(b"only a banner\n", "/x"), None);
 }
 
@@ -207,8 +229,12 @@ mod scripts {
         for (locked, typed, rel) in [outside, inside] {
             std::fs::create_dir(&locked).unwrap();
             std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o600)).unwrap();
-            let found = parse_located(&run(LOCATE_SCRIPT, &project, &home, &[typed]), typed).unwrap();
-            assert_eq!((found.kind, PathBuf::from(&found.path)), (PathKind::Dir, locked.clone()));
+            let found =
+                parse_located(&run(LOCATE_SCRIPT, &project, &home, &[typed]), typed).unwrap();
+            assert_eq!(
+                (found.kind, PathBuf::from(&found.path)),
+                (PathKind::Dir, locked.clone())
+            );
             assert_eq!(found.rel.as_deref(), rel);
             std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
         }
@@ -230,7 +256,12 @@ mod scripts {
             .map(|e| (e.name, e.is_dir))
             .collect();
         names.sort();
-        let expected = [("a b.log", false), ("broken", false), ("cur", true), ("it's here", true)];
+        let expected = [
+            ("a b.log", false),
+            ("broken", false),
+            ("cur", true),
+            ("it's here", true),
+        ];
         assert_eq!(names, expected.map(|(n, d)| (n.to_string(), d)));
 
         let empty = list(&home.join("-n/it's here"));

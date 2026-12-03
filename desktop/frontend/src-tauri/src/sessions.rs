@@ -87,7 +87,9 @@ pub fn ended_services(session: &str) -> HashMap<String, Option<i32>> {
 }
 
 fn pane_ended(pane_id: &str) -> bool {
-    all_panes().iter().any(|pane| pane.id == pane_id && pane.ended)
+    all_panes()
+        .iter()
+        .any(|pane| pane.id == pane_id && pane.ended)
 }
 
 /// Every pane the daemon holds, with the session it belongs to. The port
@@ -562,7 +564,11 @@ mod tests {
                 .unwrap_or_default()
                 .contains("second-run")
         });
-        assert_eq!(list_pane_ids(&session.0).len(), 1, "the pane is still there");
+        assert_eq!(
+            list_pane_ids(&session.0).len(),
+            1,
+            "the pane is still there"
+        );
     }
 
     #[test]
@@ -584,8 +590,15 @@ mod tests {
                 .contains("first-run")
         });
 
-        restart_service_pane(&pane, ".", "", &BTreeMap::new(), "echo sec''ond-run; sleep 30", None)
-            .unwrap();
+        restart_service_pane(
+            &pane,
+            ".",
+            "",
+            &BTreeMap::new(),
+            "echo sec''ond-run; sleep 30",
+            None,
+        )
+        .unwrap();
         eventually("the second run", || {
             capture_pane(&pane, 100)
                 .unwrap_or_default()
@@ -653,8 +666,7 @@ mod tests {
             return;
         }
         let session = SessionGuard::new("crash");
-        start_project_services(&session.0, ".", &[service("web", "sh -c 'exit 7'")], None)
-            .unwrap();
+        start_project_services(&session.0, ".", &[service("web", "sh -c 'exit 7'")], None).unwrap();
         eventually("the failure to be reported", || {
             panes_of(&session.0)
                 .first()
@@ -683,8 +695,15 @@ mod tests {
         assert_eq!(gone.pid, 0, "a gone shell's pid may name another process");
         assert!(capture_pane(&gone.id, 100).unwrap().contains("last-words"));
 
-        restart_service_pane(&gone.id, ".", "", &BTreeMap::new(), "echo sec''ond-run; sleep 30", None)
-            .unwrap();
+        restart_service_pane(
+            &gone.id,
+            ".",
+            "",
+            &BTreeMap::new(),
+            "echo sec''ond-run; sleep 30",
+            None,
+        )
+        .unwrap();
         let panes = panes_of(&session.0);
         assert_eq!(panes.len(), 1);
         assert_ne!(panes[0].id, gone.id, "a new shell took its place");
@@ -712,12 +731,17 @@ mod tests {
         let root = dir.path().to_string_lossy().into_owned();
         start_project_services(&session.0, &root, &[service("svc", "bash ./svc.sh")], None)
             .unwrap();
-        eventually("the script to start", || dir.path().join("svc.started").exists());
+        eventually("the script to start", || {
+            dir.path().join("svc.started").exists()
+        });
         std::thread::sleep(Duration::from_secs(1));
 
         kill_session_wait(&session.0).unwrap();
 
-        assert!(dir.path().join("svc.marker").exists(), "the INT trap never ran");
+        assert!(
+            dir.path().join("svc.marker").exists(),
+            "the INT trap never ran"
+        );
     }
 
     #[test]
@@ -819,9 +843,6 @@ mod tests {
         eventually("the killed pane to leave the session", || {
             list_pane_ids(&session.0).len() == 1
         });
-        assert_eq!(
-            list_service_panes(&session.0).unwrap()[0].service,
-            "db"
-        );
+        assert_eq!(list_service_panes(&session.0).unwrap()[0].service, "db");
     }
 }

@@ -1,0 +1,172 @@
+//! Claude Code's `/rewind`, read off its terminal screen: the list of prompts
+//! to go back to, then the menu of what to restore. The twin of
+//! src/conversation/rewindScreen.ts, which the desktop reads from its own xterm:
+//! keep the two in step.
+use regex::Regex;
+use std::sync::LazyLock;
+
+pub(crate) const RESTORE_BOTH: &str = "Restore code and conversation";
+pub(crate) const RESTORE_CHAT: &str = "Restore conversation";
+
+static TITLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s{1,3}Rewind\s*$").unwrap());
+static SELECTED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s{1,4}❯\s+(\S.*?)\s*$").unwrap());
+static OPTION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s*(?:❯\s*)?(\d{1,2})\.\s+(\S.*?)\s*$").unwrap());
+static INPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^❯\s(\S.*?)\s*$").unwrap());
+static RULE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*[─━]{20,}\s*$").unwrap());
+
+const CURRENT: &str = "(current)";
+
+/// The rows under the rewind title, when the screen shows it.
+fn under_title(rows: &[String]) -> Option<&[String]> {
+    let title = rows.iter().rposition(|row| TITLE.is_match(row))?;
+    Some(&rows[title + 1..])
+}
+
+/// The list's rows, when the screen shows the list rather than its menu.
+pub(crate) fn list(rows: &[String]) -> Option<&[String]> {
+    let list = under_title(rows)?;
+    list.iter()
+        .any(|row| row.trim().ends_with(CURRENT))
+        .then_some(list)
+}
+
+/// The prompt the list has selected ("(current)" for none).
+pub(crate) fn selected(rows: &[String]) -> Option<String> {
+    list(rows)?
+        .iter()
+        .find_map(|row| SELECTED.captures(row))
+        .map(|c| c[1].to_string())
+}
+
+/// The key that picks `label` in the menu of what to restore; `None` when the
+/// screen doesn't show the menu or the menu doesn't offer it.
+pub(crate) fn option(rows: &[String], label: &str) -> Option<String> {
+    under_title(rows)?.iter().find_map(|row| {
+        let c = OPTION.captures(row)?;
+        (&c[2] == label).then(|| c[1].to_string())
+    })
+}
+
+pub(crate) fn shows_menu(rows: &[String]) -> bool {
+    option(rows, RESTORE_CHAT).is_some()
+}
+
+pub(crate) fn shows_rewind(rows: &[String]) -> bool {
+    under_title(rows).is_some()
+}
+
+/// What the agent's input box holds, the row between its two rules: a rewound
+/// prompt comes back there. Prompts above in the transcript look the same.
+pub(crate) fn input(rows: &[String]) -> Option<String> {
+    let rules: Vec<usize> = (0..rows.len())
+        .filter(|&i| RULE.is_match(&rows[i]))
+        .collect();
+    let top = *rules.iter().rev().nth(1)?;
+    INPUT.captures(rows.get(top + 1)?).map(|c| c[1].to_string())
+}
+
+/// Whether a row of the list shows `prompt`: its first line, cut with "…" when it
+/// doesn't fit or more lines follow.
+pub(crate) fn shows(row: &str, prompt: &str) -> bool {
+    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let line = words(
+        prompt
+            .lines()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or_default(),
+    );
+    let shown = words(row);
+    match shown.strip_suffix('…') {
+        Some(head) => !head.trim().is_empty() && line.starts_with(head.trim_end()),
+        None => !shown.is_empty() && shown == line,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn screen(text: &str) -> Vec<String> {
+        text.lines().map(String::from).collect()
+    }
+
+    const LIST: &str = "⏺ ok
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind
+
+  Restore the code and/or conversation to the point before…
+
+    Fix it
+    ⚠ No code restore
+
+  ❯ Rewrite the checkout page so the shipping step and the payment step each get their own ro…
+    3 files changed +12 -4
+
+    First line of a prompt…
+    No code changes
+
+    (current)
+
+  Enter to continue · Esc to cancel";
+
+    const MENU: &str = "  Rewind
+
+  Restore the conversation to the point before you sent this message:
+
+  │ Bring the search box back
+
+  ❯ 1. Restore code and conversation
+    2. Restore conversation
+    3. Restore code
+    4. Summarize from here
+    5. Never mind";
+
+    #[test]
+    fn the_list_shows_the_prompt_it_has_selected() {
+        let rows = screen(LIST);
+        let picked = selected(&rows).unwrap();
+        assert!(picked.starts_with("Rewrite the checkout page"));
+        assert!(shows(&picked, "Rewrite the checkout page so the shipping step and the payment step each get their own route, keep the cart"));
+        assert!(!shows(&picked, "Fix it"));
+        assert!(option(&rows, RESTORE_CHAT).is_none());
+        let current = LIST
+            .replace("  ❯ Rewrite", "    Rewrite")
+            .replace("    (current)", "  ❯ (current)");
+        assert_eq!(selected(&screen(&current)).as_deref(), Some(CURRENT));
+    }
+
+    #[test]
+    fn the_menu_offers_each_restore_by_its_number() {
+        let rows = screen(MENU);
+        assert_eq!(option(&rows, RESTORE_BOTH).as_deref(), Some("1"));
+        assert_eq!(option(&rows, RESTORE_CHAT).as_deref(), Some("2"));
+        assert!(selected(&rows).is_none());
+        let chat_only = "  Rewind\n\n  ❯ 1. Restore conversation\n    2. Never mind";
+        assert!(option(&screen(chat_only), RESTORE_BOTH).is_none());
+        assert!(shows_menu(&screen(chat_only)));
+    }
+
+    #[test]
+    fn a_prompt_shows_by_its_first_line() {
+        assert!(shows("Fix it", "Fix it"));
+        assert!(!shows("Fix it", "Fix it now"));
+        assert!(shows(
+            "First line of a prompt…",
+            "First line of a prompt\nsecond line"
+        ));
+        assert!(!shows("…", "anything"));
+    }
+
+    #[test]
+    fn a_rewound_prompt_is_back_in_the_input() {
+        let rule = "─".repeat(40);
+        let rows = screen(&format!(
+            "❯ Fix it\n\n⏺ ok\n{rule}\n❯\u{a0}Bring the search box back\n{rule}\n  rewind-demo · Haiku"
+        ));
+        assert_eq!(input(&rows).as_deref(), Some("Bring the search box back"));
+        assert!(input(&screen(&format!("❯ Fix it\n{rule}\n❯\u{a0}\n{rule}"))).is_none());
+        assert!(!shows_rewind(&rows));
+    }
+}

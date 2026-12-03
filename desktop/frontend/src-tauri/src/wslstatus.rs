@@ -71,7 +71,17 @@ pub(crate) fn ensure_bridge(app: &tauri::AppHandle, distro: &str) {
         return;
     }
     let child = crate::osproc::command(crate::wsl::exe())
-        .args(["-d", distro, "--exec", "sh", "-c", LISTENER, "sh", SOCKET_REL, PY_LISTENER])
+        .args([
+            "-d",
+            distro,
+            "--exec",
+            "sh",
+            "-c",
+            LISTENER,
+            "sh",
+            SOCKET_REL,
+            PY_LISTENER,
+        ])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -105,7 +115,11 @@ mod tests {
 
     #[test]
     fn the_listener_prints_what_a_hook_sends_and_answers_it() {
-        if std::process::Command::new("python3").arg("--version").output().is_err() {
+        if std::process::Command::new("python3")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
             return;
         }
         let home = tempfile::tempdir().unwrap();
@@ -121,7 +135,8 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         let mut conn = std::os::unix::net::UnixStream::connect(&sock).unwrap();
-        conn.write_all(b"set_status 'app' claude_code_p1 Done --pane=p1\n").unwrap();
+        conn.write_all(b"set_status 'app' claude_code_p1 Done --pane=p1\n")
+            .unwrap();
         let mut reply = String::new();
         conn.read_to_string(&mut reply).unwrap();
         assert_eq!(reply, "OK\n");
@@ -136,6 +151,9 @@ mod tests {
 
     #[test]
     fn terminals_point_the_hooks_at_the_listener() {
-        assert_eq!(socket_export(), format!("export LPM_SOCKET_PATH=\"$HOME/{SOCKET_REL}\""));
+        assert_eq!(
+            socket_export(),
+            format!("export LPM_SOCKET_PATH=\"$HOME/{SOCKET_REL}\"")
+        );
     }
 }

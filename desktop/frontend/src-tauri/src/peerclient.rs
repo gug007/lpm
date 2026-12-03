@@ -47,7 +47,8 @@ const PAIR_REQUEST_WINDOW: Duration = Duration::from_secs(150); // wait for the 
 const INVOKE_GRACE: Duration = Duration::from_secs(5); // past the host's own deadline, so its error comes back
 const SYNC_TIMEOUT: Duration = Duration::from_secs(60); // digest / fetch round-trip
 const SYNC_APPLY_TIMEOUT: Duration = Duration::from_secs(180); // an older host snapshots all of ~/.lpm first
-pub(crate) const IGNORED_SYNC_UNSUPPORTED: &str = "the other computer needs a newer lpm to sync files";
+pub(crate) const IGNORED_SYNC_UNSUPPORTED: &str =
+    "the other computer needs a newer lpm to sync files";
 const REMOTE_PAIR_TIMEOUT: Duration = Duration::from_secs(20); // arm a code + render its QR
 const REMOTE_PAIR_UNSUPPORTED: &str = "this host needs to update lpm to show its pairing code";
 /// A reachability failure rather than a refusal — a follower retries these with
@@ -145,14 +146,14 @@ struct PeerConn {
     supports_git_bring: AtomicBool, // host can hand over its working state as a packfile
     supports_git_follow: AtomicBool, // host can also answer the working-state fingerprint
     supports_ignored_sync: AtomicBool, // host lists, sends and takes files of its projects (ignoredhost.rs)
-    supports_git_watch: AtomicBool, // ...and push changes instead of waiting to be asked
-    supports_remote_pair: AtomicBool, // host can arm its own phone pairing and hand back the QR
-    supports_file_upload: AtomicBool, // host can take an attached file in chunks, not one frame
-    supports_file_save: AtomicBool, // ...and save one over a file of its own (hostfilesave.rs)
-    supports_media_range: AtomicBool, // host serves a video's byte ranges for preview
-    supports_media_audio: AtomicBool, // ...and an audio file's
-    supports_file_range: AtomicBool, // host serves any file a chunk at a time
-    supports_self_update: AtomicBool, // a paired Mac can update lpm there (peermacupdate.rs)
+    supports_git_watch: AtomicBool,    // ...and push changes instead of waiting to be asked
+    supports_remote_pair: AtomicBool,  // host can arm its own phone pairing and hand back the QR
+    supports_file_upload: AtomicBool,  // host can take an attached file in chunks, not one frame
+    supports_file_save: AtomicBool,    // ...and save one over a file of its own (hostfilesave.rs)
+    supports_media_range: AtomicBool,  // host serves a video's byte ranges for preview
+    supports_media_audio: AtomicBool,  // ...and an audio file's
+    supports_file_range: AtomicBool,   // host serves any file a chunk at a time
+    supports_self_update: AtomicBool,  // a paired Mac can update lpm there (peermacupdate.rs)
     beta_updates: AtomicBool, // the host follows the Beta update channel (updatechannel.rs)
     supports_host_settings: AtomicBool, // host shares the settings Settings shows (peersettings.rs)
     supports_host_folders: AtomicBool, // host shares its sidebar folders (hostfolders.rs)
@@ -160,18 +161,18 @@ struct PeerConn {
     supports_host_jobs: AtomicBool, // host takes its shared automations from here (hostjobs.rs)
     supports_port_tunnel: AtomicBool, // host opens its web servers here (porttunnel.rs)
     supports_phone_relay: AtomicBool, // host runs phones this Mac relays to it (peerclient/phone.rs)
-    supports_limits: AtomicBool, // host trades Claude usage limits (agent_limits_share.rs)
-    supports_tab_share: AtomicBool, // this Mac may share the host's tabs (tabshare/machines.rs)
+    supports_limits: AtomicBool,      // host trades Claude usage limits (agent_limits_share.rs)
+    supports_tab_share: AtomicBool,   // this Mac may share the host's tabs (tabshare/machines.rs)
     supports_handoff: AtomicBool, // host takes a session from here and gives one back (handoffhost.rs)
     supports_agent_files: AtomicBool, // agents here may copy files there, as far as it allows (agentcp.rs)
-    supports_agent_exec: AtomicBool, // ...and run commands there, when it allows (agentexec.rs)
+    supports_agent_exec: AtomicBool,  // ...and run commands there, when it allows (agentexec.rs)
     agent_policy: Mutex<crate::agentfiles::Policy>, // ...what it allows them, as it last said
     host_home: Mutex<String>, // its home folder as it writes paths; empty when it didn't say
     // The phones this Mac is relaying to the host, by channel: where the frames
     // the host sends each one go.
     phones: Mutex<HashMap<u64, SyncSender<String>>>,
-    in_run: AtomicBool,        // a request just queued is one of a run (see invoke_in_run)
-    generation: AtomicU64,     // bump to retire the current connection thread
+    in_run: AtomicBool, // a request just queued is one of a run (see invoke_in_run)
+    generation: AtomicU64, // bump to retire the current connection thread
     health: crate::peerhealth::LinkHealth,
     // The address that answered last, dialled first next time.
     last_host: Mutex<Option<String>>,
@@ -1204,7 +1205,11 @@ impl PeerClientHub {
                     && conns.get(&p.slug).is_some_and(|c| {
                         !c.guest.load(Ordering::Relaxed) && c.connected.load(Ordering::Relaxed)
                     });
-                let name = if p.alias.trim().is_empty() { p.host } else { p.alias };
+                let name = if p.alias.trim().is_empty() {
+                    p.host
+                } else {
+                    p.alias
+                };
                 (p.host_id, p.slug, name, up)
             })
             .collect()
@@ -1479,7 +1484,9 @@ impl PeerClientHub {
                 .map(|i| json!({ "kind": i.kind, "name": i.name }))
                 .collect();
             let fetched = self.fetch_items(slug, req_items, &mut errors)?;
-            match crate::peersync::backup_before(to_local.iter().map(|i| (i.kind.as_str(), i.name.as_str()))) {
+            match crate::peersync::backup_before(
+                to_local.iter().map(|i| (i.kind.as_str(), i.name.as_str())),
+            ) {
                 Ok(path) => {
                     backup_path = path;
                     for it in &fetched {

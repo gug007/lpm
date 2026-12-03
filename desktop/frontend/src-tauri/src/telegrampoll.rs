@@ -82,10 +82,7 @@ pub fn posted() {
 }
 
 fn ensure_running() {
-    if APP.get().is_none()
-        || FATAL.load(Ordering::SeqCst)
-        || RUNNING.swap(true, Ordering::SeqCst)
-    {
+    if APP.get().is_none() || FATAL.load(Ordering::SeqCst) || RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
     STOP.store(false, Ordering::SeqCst);
@@ -244,9 +241,9 @@ fn pump(client: &reqwest::blocking::Client, token: &str, timeout: u64) -> Result
         let Some(id) = update["update_id"].as_i64() else {
             continue;
         };
-        let seen = APP
-            .get()
-            .map_or(Seen::Other, |app| telegramanswer::handle(app, token, update));
+        let seen = APP.get().map_or(Seen::Other, |app| {
+            telegramanswer::handle(app, token, update)
+        });
         let mut guard = HELD.lock().unwrap_or_else(|e| e.into_inner());
         let held = guard.get_or_insert_with(HashMap::new);
         if seen == Seen::Foreign && (held.contains_key(&id) || held.len() < MAX_HELD) {
@@ -257,7 +254,10 @@ fn pump(client: &reqwest::blocking::Client, token: &str, timeout: u64) -> Result
             done.push(id);
         }
     }
-    let ids: Vec<i64> = list.iter().filter_map(|u| u["update_id"].as_i64()).collect();
+    let ids: Vec<i64> = list
+        .iter()
+        .filter_map(|u| u["update_id"].as_i64())
+        .collect();
     let next = {
         let mut guard = HELD.lock().unwrap_or_else(|e| e.into_inner());
         let held = guard.get_or_insert_with(HashMap::new);
@@ -322,9 +322,18 @@ mod tests {
             wait_after(&err(Some(409), None, other), 3),
             Some(Duration::from_secs(5))
         );
-        assert_eq!(wait_after(&err(None, None, ""), 0), Some(Duration::from_secs(2)));
-        assert_eq!(wait_after(&err(None, None, ""), 2), Some(Duration::from_secs(8)));
-        assert_eq!(wait_after(&err(None, None, ""), 9), Some(Duration::from_secs(60)));
+        assert_eq!(
+            wait_after(&err(None, None, ""), 0),
+            Some(Duration::from_secs(2))
+        );
+        assert_eq!(
+            wait_after(&err(None, None, ""), 2),
+            Some(Duration::from_secs(8))
+        );
+        assert_eq!(
+            wait_after(&err(None, None, ""), 9),
+            Some(Duration::from_secs(60))
+        );
     }
 
     #[test]

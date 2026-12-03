@@ -31,7 +31,8 @@ internal fun ConversationAnswer(
     onCompose: (String) -> Unit,
     modifier: Modifier = Modifier,
     onFork: (() -> Unit)? = null,
-    onForkCopy: (() -> Unit)? = null
+    onForkCopy: (() -> Unit)? = null,
+    onRunCommand: ((String) -> Unit)? = null
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val copy = rememberCopy()
@@ -42,7 +43,8 @@ internal fun ConversationAnswer(
             selectable = false,
             spanLink = links::path,
             onSpanLink = onOpenPath,
-            onLongPress = { menuOpen = true }
+            onLongPress = { menuOpen = true },
+            run = onRunCommand
         )
         ContextMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             ContextMenuItem(

@@ -1,0 +1,70 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ToolItem } from "../../conversation/types";
+import { ConversationAgent } from "./ConversationAgent";
+import { type ConversationState } from "./conversationScope";
+import { ConversationStateProvider } from "./ConversationStateProvider";
+
+vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
+vi.mock("../../../bridge/commands", () => ({ AgentConversationDetail: vi.fn() }));
+
+let container: HTMLDivElement;
+let root: Root;
+const NOW = 1_800_000_000_000;
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers({ now: NOW });
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.useRealTimers();
+});
+
+function show(item: ToolItem, live: boolean) {
+  const state: ConversationState = { live, revealed: false, stopped: new Map() };
+  act(() =>
+    root.render(
+      <ConversationStateProvider value={state}>
+        <ConversationAgent item={item} />
+      </ConversationStateProvider>,
+    ),
+  );
+}
+
+const working: ToolItem = {
+  id: "a",
+  kind: "tool",
+  what: "other",
+  verb: "Running agent",
+  past: "Ran agent",
+  subject: "Find every caller of sendWebhook",
+  state: "running",
+  at: NOW - 38_000,
+  agent: { kind: "Explore", steps: 7, now: "Searching sendWebhook(" },
+};
+
+describe("ConversationAgent", () => {
+  it("shows how long a working subagent has been at it, its steps and the newest", () => {
+    show(working, true);
+    expect(container.textContent).toContain("Explore agent · 38s · 7 steps");
+    expect(container.textContent).toContain("Searching sendWebhook(");
+    act(() => vi.advanceTimersByTime(2000));
+    expect(container.textContent).toContain("Explore agent · 40s · 7 steps");
+  });
+
+  it("keeps only what it came back with once it's over", () => {
+    show({ ...working, verb: "Ran agent", state: "done", agent: { kind: "Explore", took: 41, steps: 9 } }, true);
+    expect(container.textContent).toContain("Explore agent · 41s · 9 steps");
+    show(working, false);
+    expect(container.textContent).toContain("Explore agent · Stopped · 7 steps");
+    expect(container.textContent).not.toContain("Searching sendWebhook(");
+  });
+});

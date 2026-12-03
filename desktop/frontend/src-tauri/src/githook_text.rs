@@ -61,7 +61,12 @@ fn plural(n: u64, word: &str) -> String {
 /// The program a lint-staged task runs: `npx eslint --fix` is eslint.
 fn program(task: &str) -> Option<String> {
     task.split_whitespace()
-        .find(|word| !matches!(*word, "npx" | "pnpm" | "yarn" | "bunx" | "bun" | "exec" | "run" | "dlx"))
+        .find(|word| {
+            !matches!(
+                *word,
+                "npx" | "pnpm" | "yarn" | "bunx" | "bun" | "exec" | "run" | "dlx"
+            )
+        })
         .map(|word| word.rsplit(['/', '\\']).next().unwrap_or(word).to_string())
         .filter(|name| !name.is_empty())
 }
@@ -113,7 +118,11 @@ fn tools(output: &str) -> Vec<String> {
 /// eslint's "✖ 3 problems (3 errors, 0 warnings)": the errors, else the warnings.
 fn problems(line: &str) -> Option<String> {
     static ESLINT: OnceLock<Regex> = OnceLock::new();
-    let m = re(&ESLINT, r"(\d+) problems? \((\d+) errors?, (\d+) warnings?\)").captures(line)?;
+    let m = re(
+        &ESLINT,
+        r"(\d+) problems? \((\d+) errors?, (\d+) warnings?\)",
+    )
+    .captures(line)?;
     let errors: u64 = m[2].parse().ok()?;
     let warnings: u64 = m[3].parse().ok()?;
     Some(if errors > 0 {
@@ -187,7 +196,9 @@ fn first_error(output: &str) -> Option<String> {
     output
         .lines()
         .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with("husky - ") && !line.starts_with("hint:"))
+        .filter(|line| {
+            !line.is_empty() && !line.starts_with("husky - ") && !line.starts_with("hint:")
+        })
         .find(|line| line.to_lowercase().contains("error") || line.contains('✖'))
         .map(str::to_string)
 }

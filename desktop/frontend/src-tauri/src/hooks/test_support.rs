@@ -32,7 +32,12 @@ pub(crate) fn run_hook_in_project(cmd: &str, payload: &str, project: &str) -> Op
 
 /// `run_hook_in_project` with `env` added to the hook's environment.
 #[cfg(unix)]
-pub(crate) fn run_hook_with_env(cmd: &str, payload: &str, project: &str, env: &[(&str, &str)]) -> Option<String> {
+pub(crate) fn run_hook_with_env(
+    cmd: &str,
+    payload: &str,
+    project: &str,
+    env: &[(&str, &str)],
+) -> Option<String> {
     use std::io::{Read, Write};
     let td = tempfile::tempdir().unwrap();
     let sock = td.path().join("s.sock");
@@ -77,7 +82,8 @@ pub(crate) fn run_hook_with_env(cmd: &str, payload: &str, project: &str, env: &[
 /// The lpm command installed for a Claude event, as Claude would run it.
 #[cfg(unix)]
 pub(crate) fn claude_installed(event: &str) -> String {
-    let v: serde_json::Value = serde_json::from_slice(&super::claude::merge_claude_hooks(b"{}").unwrap()).unwrap();
+    let v: serde_json::Value =
+        serde_json::from_slice(&super::claude::merge_claude_hooks(b"{}").unwrap()).unwrap();
     v["hooks"][event][0]["hooks"][0]["command"]
         .as_str()
         .unwrap()

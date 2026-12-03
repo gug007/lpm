@@ -22,6 +22,7 @@ const shortcuts = () => [
   { keys: "@", does: "Add a file" },
   { keys: "/", does: "Commands" },
   { keys: primaryHint("v"), does: "Paste a screenshot" },
+  { keys: "Esc Esc", does: "Stop the agent" },
   { keys: agentTabViewChordLabel(), does: "Show the terminal" },
   { keys: "Right-click", does: "Quote or resend" },
 ];

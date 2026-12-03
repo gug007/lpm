@@ -20,23 +20,22 @@ struct ConversationAwaiting: View {
     }
 }
 
-/// The agent's mark beside "Working", turning while it works.
+/// The agent's mark beside "Working", breathing while it works.
 struct ConversationWorkingMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let provider: String
-    var turning = true
-    @State private var angle: Double = 0
+    var breathing = true
 
     var body: some View {
         if let mark = AgentMark(provider) {
-            mark
-                .frame(width: 15, height: 15)
-                .rotationEffect(.degrees(angle))
-                .onAppear {
-                    guard turning, !reduceMotion else { return }
-                    withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) { angle = 360 }
-                }
-                .accessibilityHidden(true)
+            let still = mark.frame(width: 15, height: 15).accessibilityHidden(true)
+            if breathing, !reduceMotion {
+                still.phaseAnimator([false, true]) { view, full in
+                    view.scaleEffect(full ? 1 : 0.84).opacity(full ? 1 : 0.5)
+                } animation: { _ in .easeInOut(duration: 0.9) }
+            } else {
+                still
+            }
         }
     }
 }

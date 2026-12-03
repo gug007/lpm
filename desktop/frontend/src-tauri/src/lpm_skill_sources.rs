@@ -48,12 +48,18 @@ pub(crate) struct LockEntry {
 impl LockEntry {
     /// GitHub, the one host whose folder hashes skills.sh saves.
     pub(crate) fn on_github(&self) -> bool {
-        self.source_type == "github" && is_owner_repo(&self.source) && !self.skill_folder_hash.is_empty()
+        self.source_type == "github"
+            && is_owner_repo(&self.source)
+            && !self.skill_folder_hash.is_empty()
     }
 
     /// The skill's folder in its repository, "" for one at the top.
     pub(crate) fn folder(&self) -> String {
-        let mut path = self.skill_path.as_deref().unwrap_or_default().replace('\\', "/");
+        let mut path = self
+            .skill_path
+            .as_deref()
+            .unwrap_or_default()
+            .replace('\\', "/");
         if path.to_lowercase().ends_with("skill.md") {
             path.truncate(path.len() - "skill.md".len());
         }
@@ -65,7 +71,10 @@ impl LockEntry {
 pub(crate) enum Origin {
     Skills(LockEntry),
     /// The clone's top folder and the skill's folder inside it, with `/`.
-    Git { top: PathBuf, rel: String },
+    Git {
+        top: PathBuf,
+        rel: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -93,7 +102,12 @@ impl Found {
 }
 
 fn is_owner_repo(source: &str) -> bool {
-    let ok = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    let ok = |part: &str| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    };
     matches!(source.split_once('/'), Some((owner, repo)) if ok(owner) && ok(repo) && repo != "." && repo != "..")
 }
 
@@ -101,7 +115,9 @@ fn is_owner_repo(source: &str) -> bool {
 fn home_relative(path: &Path) -> String {
     let path = path.to_string_lossy();
     match dirs::home_dir().and_then(|h| std::fs::canonicalize(h).ok()) {
-        Some(home) => crate::config::collapse_home_in(&path, &home.to_string_lossy(), cfg!(windows)),
+        Some(home) => {
+            crate::config::collapse_home_in(&path, &home.to_string_lossy(), cfg!(windows))
+        }
         None => path.into_owned(),
     }
 }
@@ -119,7 +135,10 @@ fn lock_path() -> PathBuf {
     });
     match state {
         Some(dir) => Path::new(dir).join("skills").join(LOCK_FILE),
-        None => dirs::home_dir().unwrap_or_default().join(".agents").join(LOCK_FILE),
+        None => dirs::home_dir()
+            .unwrap_or_default()
+            .join(".agents")
+            .join(LOCK_FILE),
     }
 }
 
@@ -131,14 +150,21 @@ fn parse_lock(text: &str) -> BTreeMap<String, LockEntry> {
 }
 
 fn read_lock() -> BTreeMap<String, LockEntry> {
-    std::fs::read_to_string(lock_path()).map(|t| parse_lock(&t)).unwrap_or_default()
+    std::fs::read_to_string(lock_path())
+        .map(|t| parse_lock(&t))
+        .unwrap_or_default()
 }
 
 /// The clone a folder sits in and the folder's place inside it.
 fn clone_of(dir: &Path) -> Option<(PathBuf, String)> {
-    let top = crate::git::git_out(&dir.to_string_lossy(), &["rev-parse", "--show-toplevel"]).ok()?;
+    let top =
+        crate::git::git_out(&dir.to_string_lossy(), &["rev-parse", "--show-toplevel"]).ok()?;
     let top = std::fs::canonicalize(top.trim()).ok()?;
-    let rel = dir.strip_prefix(&top).ok()?.to_string_lossy().replace('\\', "/");
+    let rel = dir
+        .strip_prefix(&top)
+        .ok()?
+        .to_string_lossy()
+        .replace('\\', "/");
     Some((top, rel))
 }
 
@@ -157,7 +183,10 @@ pub(crate) fn found(fs: &LocalFs, snap: &Snapshot) -> Vec<Found> {
                 }
                 _ => return None,
             };
-            Some(Found { name: other.name.clone(), origin })
+            Some(Found {
+                name: other.name.clone(),
+                origin,
+            })
         })
         .collect()
 }
@@ -171,12 +200,16 @@ pub(crate) fn folder_hash(tree: &serde_json::Value, folder: &str) -> Option<Stri
     tree.get("tree")?
         .as_array()?
         .iter()
-        .find(|e| e.get("type").and_then(|t| t.as_str()) == Some("tree") && e.get("path").and_then(|p| p.as_str()) == Some(folder))
+        .find(|e| {
+            e.get("type").and_then(|t| t.as_str()) == Some("tree")
+                && e.get("path").and_then(|p| p.as_str()) == Some(folder)
+        })
         .and_then(|e| e.get("sha")?.as_str().map(str::to_string))
 }
 
 fn github_client() -> Result<&'static reqwest::blocking::Client, String> {
-    static CLIENT: std::sync::OnceLock<Option<reqwest::blocking::Client>> = std::sync::OnceLock::new();
+    static CLIENT: std::sync::OnceLock<Option<reqwest::blocking::Client>> =
+        std::sync::OnceLock::new();
     CLIENT
         .get_or_init(|| {
             reqwest::blocking::Client::builder()
@@ -191,14 +224,20 @@ fn github_client() -> Result<&'static reqwest::blocking::Client, String> {
 
 /// The repository's whole tree at `git_ref`, or at its default branch. Asked
 /// without credentials, so GitHub's hourly limit for anyone applies.
-pub(crate) fn github_tree(source: &str, git_ref: Option<&str>) -> Result<serde_json::Value, String> {
+pub(crate) fn github_tree(
+    source: &str,
+    git_ref: Option<&str>,
+) -> Result<serde_json::Value, String> {
     if !is_owner_repo(source) {
         return Err(format!("{source} isn't a GitHub repository."));
     }
     let client = github_client()?;
     let refs = git_ref.map_or(vec!["HEAD", "main", "master"], |r| vec![r]);
     for git_ref in refs {
-        let url = format!("https://api.github.com/repos/{source}/git/trees/{}?recursive=1", urlencoding::encode(git_ref));
+        let url = format!(
+            "https://api.github.com/repos/{source}/git/trees/{}?recursive=1",
+            urlencoding::encode(git_ref)
+        );
         let response = client
             .get(url)
             .header("Accept", "application/vnd.github+json")
@@ -206,7 +245,11 @@ pub(crate) fn github_tree(source: &str, git_ref: Option<&str>) -> Result<serde_j
             .map_err(|_| "GitHub couldn't be reached.".to_string())?;
         match response.status().as_u16() {
             200 => return response.json().map_err(|e| e.to_string()),
-            403 | 429 => return Err("GitHub's limit for checks is used up for now. lpm tries again later.".into()),
+            403 | 429 => {
+                return Err(
+                    "GitHub's limit for checks is used up for now. lpm tries again later.".into(),
+                )
+            }
             _ => continue,
         }
     }
@@ -216,11 +259,14 @@ pub(crate) fn github_tree(source: &str, git_ref: Option<&str>) -> Result<serde_j
 /// How many commits upstream of the clone's branch touch the skill's folder.
 pub(crate) fn commits_behind(top: &Path, rel: &str) -> Result<u32, String> {
     let path = if rel.is_empty() { "." } else { rel };
-    crate::git::git_out(&top.to_string_lossy(), &["rev-list", "--count", "HEAD..@{u}", "--", path])
-        .map_err(|_| "The clone's branch has no upstream to pull from.".to_string())?
-        .trim()
-        .parse()
-        .map_err(|_| "git didn't say how far behind the clone is.".to_string())
+    crate::git::git_out(
+        &top.to_string_lossy(),
+        &["rev-list", "--count", "HEAD..@{u}", "--", path],
+    )
+    .map_err(|_| "The clone's branch has no upstream to pull from.".to_string())?
+    .trim()
+    .parse()
+    .map_err(|_| "git didn't say how far behind the clone is.".to_string())
 }
 
 #[cfg(test)]

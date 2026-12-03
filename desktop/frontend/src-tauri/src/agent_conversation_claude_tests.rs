@@ -52,7 +52,7 @@ fn shown(items: &[Item]) -> Vec<String> {
             Body::Prompt { text, images } => format!("> {text} [{images}]"),
             Body::Text { text } => text.clone(),
             Body::Tool(call) => format!("* {} {}", call.verb, call.subject),
-            Body::Notice { text } => format!("- {text}"),
+            Body::Notice { text, .. } => format!("- {text}"),
         })
         .collect()
 }
@@ -86,12 +86,73 @@ fn a_turn_reads_as_prompt_work_and_answer() {
         shown(&items),
         [
             "> Fix the badge",
+            "* Thought ",
             "I'll look first.",
             "* Read page.tsx",
             "Done."
         ]
     );
-    assert_eq!(items[2].id, "t1");
+    assert_eq!(items[3].id, "t1");
+}
+
+#[test]
+fn a_thought_took_from_the_record_before_it() {
+    let at = |mut record: Value, ts: &str| {
+        record["timestamp"] = json!(ts);
+        record
+    };
+    let redacted = json!({"type": "redacted_thinking", "data": "…"});
+    let items = parse(&[
+        at(
+            said("u1", None, "Why do retries double-send?"),
+            "2026-12-03T10:00:00Z",
+        ),
+        at(
+            answer(
+                "a1",
+                "u1",
+                json!({"type": "thinking", "thinking": "Look at the queue."}),
+            ),
+            "2026-12-03T10:00:31Z",
+        ),
+        at(
+            answer(
+                "a2",
+                "a1",
+                call("t1", "Read", json!({"file_path": "/p/q.ts"})),
+            ),
+            "2026-12-03T10:00:32Z",
+        ),
+        at(result("t1", "…", json!({})), "2026-12-03T10:00:33Z"),
+        at(
+            answer("a3", "r-t1", redacted.clone()),
+            "2026-12-03T10:00:35Z",
+        ),
+        at(answer("a4", "a3", redacted), "2026-12-03T10:00:47Z"),
+        at(
+            answer("a5", "a4", text("The retry runs twice.")),
+            "2026-12-03T10:00:48Z",
+        ),
+    ]);
+    assert_eq!(
+        shown(&items),
+        [
+            "> Why do retries double-send?",
+            "* Thought for 31s ",
+            "* Read q.ts",
+            "* Thought for 14s ",
+            "The retry runs twice."
+        ]
+    );
+    let Body::Tool(first) = &items[1].body else {
+        panic!()
+    };
+    assert_eq!(first.thinking, "Look at the queue.");
+    let Body::Tool(second) = &items[3].body else {
+        panic!()
+    };
+    assert!(second.thinking.is_empty());
+    assert_eq!(items[3].id, "a4");
 }
 
 #[test]
@@ -100,10 +161,12 @@ fn a_call_is_running_until_its_result() {
     let items = parse(std::slice::from_ref(&started));
     assert_eq!(only_call(&items).verb, "Running");
     assert_eq!(only_call(&items).state, ToolState::Running);
+    assert_eq!(serde_json::to_value(only_call(&items)).unwrap()["past"], "Ran");
 
     let items = parse(&[started, result("t", "ok", json!({"stdout": "ok"}))]);
     assert_eq!(only_call(&items).verb, "Ran");
     assert_eq!(only_call(&items).state, ToolState::Done);
+    assert!(serde_json::to_value(only_call(&items)).unwrap().get("past").is_none());
 }
 
 #[test]

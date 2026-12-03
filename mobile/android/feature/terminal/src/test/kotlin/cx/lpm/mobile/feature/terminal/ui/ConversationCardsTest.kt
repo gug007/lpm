@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationAgentRun
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationItem.Kind
@@ -21,6 +22,7 @@ import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTodo
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.ConversationTool.State
+import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.feature.terminal.conversation.ConversationActions
 import cx.lpm.mobile.feature.terminal.conversation.ConversationScreen
@@ -97,11 +99,11 @@ class ConversationCardsTest {
                 ConversationItem("t", Kind.Text("Fixed."), now + 252_000)
             )
         )
-        compose.onNodeWithContentDescription("Edited a.ts").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Done, Edited a.ts").assertDoesNotExist()
         compose.onNodeWithContentDescription("Worked 4m 12s, 2 steps, ran 1 command")
             .performClick()
-        compose.onNodeWithContentDescription("Edited a.ts").assertExists()
-        compose.onNodeWithContentDescription("Ran npm test").assertExists()
+        compose.onNodeWithContentDescription("Done, Edited a.ts").assertExists()
+        compose.onNodeWithContentDescription("Done, Ran npm test").assertExists()
         compose.onNodeWithText("Fixed.").assertExists()
     }
 
@@ -125,6 +127,61 @@ class ConversationCardsTest {
         compose.onNodeWithText("In full").assertExists()
         compose.onNodeWithText("Hide the full report").assertExists()
         assertEquals(listOf("detail a1"), events)
+    }
+
+    @Test
+    fun `a working subagent shows how long it's been at it, its steps and the newest`() {
+        val now = System.currentTimeMillis()
+        val run = ConversationAgentRun("explore", steps = 7, now = "Searching flaky")
+        show(
+            items(
+                ConversationItem("p", Kind.Prompt("Go", 0), now - 40_000),
+                tool(
+                    "a1",
+                    "other",
+                    "Running agent",
+                    "Find the flaky test",
+                    state = State.Running,
+                    at = now - 38_500,
+                    agent = run
+                ),
+                live = true
+            ).copy(
+                agent = ProjectAgentRow(
+                    id = "claude_t1",
+                    state = AgentState.Working,
+                    title = "Claude",
+                    provider = "claude",
+                    terminalId = "t1",
+                    since = null,
+                    until = null
+                ),
+                paced = true
+            )
+        )
+        compose.onNodeWithText("Explore agent · 3", substring = true).assertExists()
+        compose.onNodeWithText("s · 7 steps", substring = true).assertExists()
+        compose.onNodeWithText("Searching flaky").assertExists()
+    }
+
+    @Test
+    fun `a shell block in an answer opens in a new terminal, typed but not run`() {
+        val ran = mutableListOf<String>()
+        show {
+            ConversationScreen(
+                state = items(
+                    ConversationItem(
+                        "t",
+                        Kind.Text("Try:\n\n```console\n$ npm test\n> 12 passed\n```")
+                    )
+                ),
+                background = Color.Black,
+                actions = ConversationActions(onRunCommand = { ran += it })
+            )
+        }
+        compose.onNodeWithText("Run in Terminal").performClick()
+        assertEquals(listOf("npm test"), ran)
+        compose.onNodeWithContentDescription("Copy").assertExists()
     }
 
     @Test

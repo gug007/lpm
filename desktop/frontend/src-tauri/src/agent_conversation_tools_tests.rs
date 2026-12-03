@@ -56,8 +56,8 @@ fn a_new_file_is_created() {
         json!({"type": "create", "structuredPatch": [], "content": "a\nb\n"}),
     );
     assert_eq!(
-        (call.verb.as_str(), call.note.as_str()),
-        ("Created", "2 lines")
+        (call.verb.as_str(), call.added, call.note.as_str()),
+        ("Created", Some(2), "")
     );
     let call = done_with(
         "Write",
@@ -181,13 +181,12 @@ fn a_note_said_for_another_reason_stays() {
 fn a_subagent_comes_back_with_its_run() {
     let input =
         json!({"description": "Audit the forms", "subagent_type": "Explore", "prompt": "Look"});
-    let content =
-        json!([{"type": "text", "text": "Found 4 forms.\nagentId: a1 (resume with SendMessage)"}]);
+    let content = json!([{"type": "text", "text": "Found 4 forms."}]);
     let detail = json!({
         "status": "completed", "agentType": "Explore", "content": content,
         "totalDurationMs": 185_400, "totalToolUseCount": 31,
     });
-    let result = json!({"content": "Found 4 forms."});
+    let result = json!({"content": "Found 4 forms.\nagentId: a1 (use SendMessage)\n<usage>tokens: 9</usage>"});
     let call = done_with("Agent", input.clone(), result.clone(), detail);
     assert_eq!(call.verb, "Ran agent");
     let run = call.agent.unwrap();
@@ -214,4 +213,11 @@ fn a_subagent_comes_back_with_its_run() {
         (later.verb.as_str(), later.agent.unwrap().report.as_str()),
         ("Started agent", "")
     );
+}
+
+#[test]
+fn a_subagent_report_loses_the_lines_claude_code_adds_under_it() {
+    let text = "Checked the <usage> tags.\nagentId: a1 (use SendMessage)\n<usage>tokens: 9</usage>";
+    let result = json!({"content": [{"type": "text", "text": text}]});
+    assert_eq!(subagent_report(&result, None), "Checked the <usage> tags.");
 }

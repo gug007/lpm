@@ -41,6 +41,8 @@ data class TerminalUiState(
     /** The Mac can fork the tab's session into a new tab, or into a copy of the project. */
     val canFork: Boolean = false,
     val canForkCopy: Boolean = false,
+    /** The Mac opens a terminal with a command typed at its prompt, for Run in Terminal. */
+    val canTypeInNewTerminal: Boolean = false,
     /** The Mac lists the tab's conversation, so the screen can show that instead. */
     val offersConversation: Boolean = false,
     val viewMode: TerminalViewMode = TerminalViewMode.Terminal,

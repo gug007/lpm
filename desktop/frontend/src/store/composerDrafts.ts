@@ -225,6 +225,21 @@ export function subscribeComposerInsert(terminalId: string, cb: ComposerInsertCa
   };
 }
 
+// A terminal's input, focused from elsewhere in the window: told no from the
+// conversation, the agent waits to hear what to do instead.
+const focusSubs = new Map<string, () => void>();
+
+export function subscribeComposerFocus(terminalId: string, cb: () => void): () => void {
+  focusSubs.set(terminalId, cb);
+  return () => {
+    if (focusSubs.get(terminalId) === cb) focusSubs.delete(terminalId);
+  };
+}
+
+export function focusComposer(terminalId: string): void {
+  focusSubs.get(terminalId)?.();
+}
+
 // Each mapped token in `text` renumbered past the prompt's own images, so it
 // can't take over a chip already there.
 function adoptImages(tab: ComposerInputTab, text: string, images: Record<string, string>): string {

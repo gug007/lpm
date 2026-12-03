@@ -37,7 +37,8 @@ fn unit(project: &str, name: &str) -> String {
 }
 
 fn split(unit: &str) -> Result<(&str, &str), String> {
-    unit.rsplit_once('/').ok_or_else(|| format!("not a project skill: {unit}"))
+    unit.rsplit_once('/')
+        .ok_or_else(|| format!("not a project skill: {unit}"))
 }
 
 fn paired(a: &KeptSkills, b: &KeptSkills, unit: &str) -> bool {
@@ -104,8 +105,13 @@ fn add_project(project: &str, repo: String, fs: &LocalFs, out: &mut KeptSkills) 
     };
     let list = skillsync::sorted_out(fs, &snap, is_kept_out);
     out.repos.insert(project.to_string(), repo);
-    out.skills.extend(list.skills.into_iter().map(|(name, item)| (unit(project, &name), item)));
-    out.held.extend(list.held.iter().map(|name| unit(project, name)));
+    out.skills.extend(
+        list.skills
+            .into_iter()
+            .map(|(name, item)| (unit(project, &name), item)),
+    );
+    out.held
+        .extend(list.held.iter().map(|name| unit(project, name)));
 }
 
 fn is_kept_out(file: &CommandFile) -> bool {
@@ -131,7 +137,11 @@ pub(crate) fn local_list<'a>(projects: impl Iterator<Item = &'a String>) -> Kept
 }
 
 fn holds(fs: &LocalFs, name: &str, test: impl Fn(&CommandFile) -> bool) -> Result<bool, String> {
-    Ok(fs.snapshot()?.files.iter().any(|f| f.name == name && test(f)))
+    Ok(fs
+        .snapshot()?
+        .files
+        .iter()
+        .any(|f| f.name == name && test(f)))
 }
 
 fn item_in(fs: &LocalFs, unit: &str, name: &str) -> Result<WireItem, String> {
@@ -139,7 +149,11 @@ fn item_in(fs: &LocalFs, unit: &str, name: &str) -> Result<WireItem, String> {
         return Err(format!("/{name} isn't kept out of Git on this computer"));
     }
     let item = skillsync::item_from(fs, name)?;
-    Ok(WireItem { kind: KIND.into(), name: unit.into(), ..item })
+    Ok(WireItem {
+        kind: KIND.into(),
+        name: unit.into(),
+        ..item
+    })
 }
 
 fn apply_in(fs: &LocalFs, name: &str, json: &[u8]) -> Result<String, String> {

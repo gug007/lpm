@@ -70,7 +70,11 @@ pub(super) fn gemini(out: &mut Vec<Seen>) {
 }
 
 /// The keys of a JSON object (or of its `field` object) whose values `keep`.
-pub(crate) fn object_keys(bytes: &[u8], field: Option<&str>, keep: impl Fn(&Value) -> bool) -> Vec<String> {
+pub(crate) fn object_keys(
+    bytes: &[u8],
+    field: Option<&str>,
+    keep: impl Fn(&Value) -> bool,
+) -> Vec<String> {
     let Ok(value) = serde_json::from_slice::<Value>(bytes) else {
         return Vec::new();
     };
@@ -80,6 +84,11 @@ pub(crate) fn object_keys(bytes: &[u8], field: Option<&str>, keep: impl Fn(&Valu
     };
     object
         .and_then(Value::as_object)
-        .map(|map| map.iter().filter(|(_, v)| keep(v)).map(|(k, _)| k.clone()).collect())
+        .map(|map| {
+            map.iter()
+                .filter(|(_, v)| keep(v))
+                .map(|(k, _)| k.clone())
+                .collect()
+        })
         .unwrap_or_default()
 }

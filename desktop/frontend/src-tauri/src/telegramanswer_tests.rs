@@ -56,7 +56,10 @@ const NOW: i64 = 1_700_000_000;
 
 #[test]
 fn the_user_tapping_lpms_own_message_may_answer() {
-    assert_eq!(trusted_tap(&link(), &entry(), &tap(OWNER, TEXT, keyboard(), NOW)), Ok(()));
+    assert_eq!(
+        trusted_tap(&link(), &entry(), &tap(OWNER, TEXT, keyboard(), NOW)),
+        Ok(())
+    );
 }
 
 #[test]
@@ -82,7 +85,8 @@ fn relabelled_buttons_are_refused() {
 
 #[test]
 fn an_edited_question_under_the_same_buttons_is_refused() {
-    let edited = "❓ \"deploy\" is waiting for your answer.\n\nDeploy v1.2 to production? (Ship / No)";
+    let edited =
+        "❓ \"deploy\" is waiting for your answer.\n\nDeploy v1.2 to production? (Ship / No)";
     assert!(trusted_tap(&link(), &entry(), &tap(OWNER, edited, keyboard(), NOW)).is_err());
 }
 
@@ -95,7 +99,10 @@ fn a_message_too_old_to_show_is_refused() {
 fn an_entry_from_before_texts_were_kept_checks_only_the_buttons() {
     let mut e = entry();
     e.posts[0].text.clear();
-    assert_eq!(trusted_tap(&link(), &e, &tap(OWNER, "anything", keyboard(), NOW)), Ok(()));
+    assert_eq!(
+        trusted_tap(&link(), &e, &tap(OWNER, "anything", keyboard(), NOW)),
+        Ok(())
+    );
 }
 
 #[test]

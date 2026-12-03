@@ -8,33 +8,33 @@ struct ConversationLoading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Spacer(minLength: 0)
-            bar(0.62, height: 34, radius: 18, fill: 0.09, alignment: .trailing)
+            bar(0.62, height: 34, alignment: .trailing)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Self.steps.indices, id: \.self) { i in
-                    bar(Self.steps[i], height: 32, radius: 8, fill: 0.05)
+                    bar(Self.steps[i], height: 32, radius: 8)
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Self.lines.indices, id: \.self) { i in
-                    bar(Self.lines[i], height: 12, radius: 6, fill: 0.09)
+                    bar(Self.lines[i], height: 12)
                 }
             }
         }
+        .shimmer()
+        .frame(maxHeight: .infinity, alignment: .bottom)
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(maxWidth: 680)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading the conversation")
+        .waitIn()
     }
 
-    private func bar(_ share: CGFloat, height: CGFloat, radius: CGFloat, fill: Double,
+    private func bar(_ share: CGFloat, height: CGFloat, radius: CGFloat? = nil,
                      alignment: Alignment = .leading) -> some View {
         GeometryReader { geo in
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(Color.primary.opacity(fill))
-                .frame(width: geo.size.width * share)
+            SkeletonBar(width: geo.size.width * share, height: height, radius: radius)
                 .frame(maxWidth: .infinity, alignment: alignment)
         }
         .frame(height: height)

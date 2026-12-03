@@ -168,12 +168,15 @@ pub fn cmd_delete_job_history(args: &[String], app: &AppHandle) -> String {
 
 pub fn cmd_mark_job_seen(args: &[String], app: &AppHandle) -> String {
     let (positional, options) = parse_options(args);
-    let result = runs_job(&positional, &options, "mark_job_seen <project> <job_id> [at]").and_then(
-        |job| {
-            let at = job.rest.first().and_then(|at| at.parse::<u64>().ok());
-            crate::jobs::mark_job_seen(app.clone(), job.project.to_string(), job.id.to_string(), at)
-        },
-    );
+    let result = runs_job(
+        &positional,
+        &options,
+        "mark_job_seen <project> <job_id> [at]",
+    )
+    .and_then(|job| {
+        let at = job.rest.first().and_then(|at| at.parse::<u64>().ok());
+        crate::jobs::mark_job_seen(app.clone(), job.project.to_string(), job.id.to_string(), at)
+    });
     crate::socketsrv::job_result(result)
 }
 

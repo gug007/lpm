@@ -59,8 +59,11 @@ fn freeable_dir(dir: &Path, name: &str) -> bool {
 /// Outside a repository nothing is tracked, so nothing needs protecting from a
 /// delete; `project_size::tracked` counts every folder as tracked there.
 fn in_git(root: &Path) -> bool {
-    crate::git::git_out(&root.to_string_lossy(), &["rev-parse", "--is-inside-work-tree"])
-        .is_ok_and(|out| out.trim() == "true")
+    crate::git::git_out(
+        &root.to_string_lossy(),
+        &["rev-parse", "--is-inside-work-tree"],
+    )
+    .is_ok_and(|out| out.trim() == "true")
 }
 
 /// Walk the copy once, counting each file's own bytes. A freeable folder is

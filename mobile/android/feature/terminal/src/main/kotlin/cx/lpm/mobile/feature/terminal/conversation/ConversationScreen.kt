@@ -48,7 +48,9 @@ import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.WorkingActivity
 import cx.lpm.mobile.feature.terminal.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -168,6 +170,20 @@ private fun Rows(
             list.animateScrollToItem(0)
         }
     }
+    // The newest row growing in place does the same. Laid out from the end, the end
+    // stays put as it grows; this takes in a reader a line or two above it.
+    val newest by rememberUpdatedState(state.rows.lastOrNull()?.id)
+    LaunchedEffect(follow) {
+        var was: Pair<String?, Int>? = null
+        snapshotFlow {
+            val key = newest
+            key to (list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.size ?: 0)
+        }.collect { now ->
+            val grew = was?.first == now.first && now.second > (was?.second ?: 0)
+            was = now
+            if (grew && follow.atEnd && follow.heading == null) list.animateScrollToItem(0)
+        }
+    }
     // What came before is asked for while about three screens of rows are still above
     // the reader, so a fast scroll back doesn't wait at the start for it. Once for each
     // first entry: after a failure, Show Earlier asks again.
@@ -215,7 +231,15 @@ private fun Rows(
             item(key = "end") { Spacer(Modifier.height(END_MARKER)) }
             state.agent?.let { agent ->
                 item(key = "status") {
-                    ConversationStatus(agent, state.ask, actions, Modifier.readable())
+                    val step = remember(state.items) { ConversationAsk.waitingStep(state.items) }
+                    ConversationStatus(
+                        agent,
+                        state.ask,
+                        step,
+                        actions,
+                        Modifier.readable(),
+                        activity = remember(state.items) { WorkingActivity.of(state.items) }
+                    )
                 }
             }
             if (state.awaiting) {
@@ -234,7 +258,16 @@ private fun Rows(
             items(state.rows.asReversed(), key = { it.id }, contentType = { it::class }) { row ->
                 Column(Modifier.readable(), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
                     if (row.id == state.newRow) ConversationNewDivider()
-                    ConversationRowView(row, live = state.live, actions = actions)
+                    // Only the row with the previewed edit is given it, so a new one
+                    // leaves the others as they are.
+                    ConversationRowView(
+                        row,
+                        live = state.paced,
+                        actions = actions,
+                        next = !state.paced && row.id == state.items.lastOrNull()?.id,
+                        stoppedAfter = state.stopped[row.id],
+                        preview = state.preview?.takeIf { row.holds(it) }
+                    )
                 }
             }
             if (state.more) {

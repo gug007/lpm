@@ -97,8 +97,11 @@ pub fn claude_config_dir() -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
         let default = dirs::home_dir().map(|home| home.join(".claude"));
-        or_own_env(profile_claude_config_dir(), crate::config::CLAUDE_CONFIG_DIR_ENV)
-            .filter(|dir| Some(dir) != default.as_ref())
+        or_own_env(
+            profile_claude_config_dir(),
+            crate::config::CLAUDE_CONFIG_DIR_ENV,
+        )
+        .filter(|dir| Some(dir) != default.as_ref())
     })
     .as_deref()
 }

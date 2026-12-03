@@ -13,7 +13,13 @@ const MARK_LINE: &str = "lpm-created: \"true\"";
 pub(crate) fn with_mark(content: &str, name: &str, on: bool) -> String {
     marked_in_place(content, name, on)
         .filter(|out| parse_doc(out).created_with_lpm == on)
-        .unwrap_or_else(|| Doc { created_with_lpm: on, ..parse_doc(content) }.to_skill(name))
+        .unwrap_or_else(|| {
+            Doc {
+                created_with_lpm: on,
+                ..parse_doc(content)
+            }
+            .to_skill(name)
+        })
 }
 
 fn marked_in_place(content: &str, name: &str, on: bool) -> Option<String> {
@@ -23,14 +29,23 @@ fn marked_in_place(content: &str, name: &str, on: bool) -> Option<String> {
     if crate::aigen::yaml_str(&yaml, "name") != name {
         return None;
     }
-    if !matches!(yaml.get("metadata"), None | Some(Value::Mapping(_)) | Some(Value::Null)) {
+    if !matches!(
+        yaml.get("metadata"),
+        None | Some(Value::Mapping(_)) | Some(Value::Null)
+    ) {
         return None;
     }
     let start = head.as_ptr() as usize - content.as_ptr() as usize;
     let eol = if head.contains("\r\n") { "\r\n" } else { "\n" };
     let edited = edit_head(head, on, eol)?;
-    serde_norway::from_str::<Value>(&edited).ok().filter(Value::is_mapping)?;
-    Some(format!("{}{edited}{}", &content[..start], &content[start + head.len()..]))
+    serde_norway::from_str::<Value>(&edited)
+        .ok()
+        .filter(Value::is_mapping)?;
+    Some(format!(
+        "{}{edited}{}",
+        &content[..start],
+        &content[start + head.len()..]
+    ))
 }
 
 fn is_metadata_key(line: &str) -> bool {

@@ -53,8 +53,13 @@ extension ComposerStore {
     func editWaiting(_ id: UUID) {
         guard let prompt = waiting.first(where: { $0.id == id }) else { return }
         waiting.removeAll { $0.id == id }
+        takeBack(prompt.text)
+    }
+
+    /// Words back in the field, in a tab of their own when it holds a draft.
+    func takeBack(_ words: String) {
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { newTab() }
-        text = prompt.text
+        text = words
     }
 
     func retryWaiting(_ id: UUID) {

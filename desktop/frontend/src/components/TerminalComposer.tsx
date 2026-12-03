@@ -45,6 +45,7 @@ import { ComposerActionsModal } from "./ComposerActionsModal";
 import { ComposerVariantsModal } from "./ComposerVariantsModal";
 import { ComposerToolbar } from "./ComposerToolbar";
 import { readAgentDialog } from "../agentDialogScreen";
+import { sendTerminalInput } from "../terminal-io";
 import { takeAgentModeKey } from "../agentModeKey";
 import { useAgentAskFocus } from "../hooks/useAgentAskFocus";
 import { EMPTY_PICK, switchableCLI } from "../agentModelSwitch";
@@ -57,6 +58,7 @@ import {
   loadComposerDraft,
   saveComposerDraft,
   subscribeComposerInsert,
+  subscribeComposerFocus,
   subscribeInboundPrompt,
   subscribeRemoteDraft,
   tabFromPrompt,
@@ -191,6 +193,8 @@ import { addTodo, openTodosView } from "../store/todos";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { SendLaterPopover } from "./SendLaterPopover";
 import { SendLaterStrip } from "./SendLaterStrip";
+import { ComposerQueue } from "./ComposerQueue";
+import { useSendLater } from "../store/sendLater";
 import { isImeComposing } from "../imeComposing";
 import { MACHINE } from "../machineWords";
 
@@ -253,6 +257,8 @@ interface TerminalComposerProps {
   agentAsks?: () => boolean;
   // The agent's reported status says it waits on a choice in the terminal.
   agentWaiting?: boolean;
+  // The agent is at work: with nothing typed, Stop takes Send's place.
+  agentWorking?: boolean;
   // Hand the current prompt off to the "run in duplicates" flow. The host opens
   // the seeded Duplicate dialog for the seed's copies and, on confirm, calls
   // `runHere` to run the same prompt in this terminal as copy #1 — so the
@@ -284,6 +290,8 @@ const SHARED_TEXT_ONLY = "Only text can be sent to a shared tab.";
 const MENTION_LOG_LINES = 200;
 const NO_PROMPT: SendPrompt = { text: "", imageCount: 0 };
 const NO_VARIANTS: string[] = [];
+// The key Claude Code and Codex both stop on.
+const ESC = "\x1b";
 
 
 // "/lpm-memory " (Claude) or "$lpm-memory " (Codex skill mention) with a
@@ -318,7 +326,7 @@ function sameTabView(a: ComposerTabView[], b: ComposerTabView[]): boolean {
   return a.every((t, i) => t.id === b[i].id && t.label === b[i].label);
 }
 
-export function TerminalComposer({ terminalId, historyKey, projectName, shown, focused, targetLabel, agent, agentStarted, terminals, session, cwd, launchCmd, actionName, fontSize, canFork, onFork, canForkCopy, onForkCopy, onSubmit, onFocusTerminal, agentAsks = () => !!readAgentDialog(terminalId), agentWaiting = false, onRunInDuplicates, onOpenMemorySession, memory, onDetachMemory, guest = false }: TerminalComposerProps) {
+export function TerminalComposer({ terminalId, historyKey, projectName, shown, focused, targetLabel, agent, agentStarted, terminals, session, cwd, launchCmd, actionName, fontSize, canFork, onFork, canForkCopy, onForkCopy, onSubmit, onFocusTerminal, agentAsks = () => !!readAgentDialog(terminalId), agentWaiting = false, agentWorking = false, onRunInDuplicates, onOpenMemorySession, memory, onDetachMemory, guest = false }: TerminalComposerProps) {
   // A remote (peer) terminal runs on another machine, so an attachment is
   // uploaded to the host at attach time and the chip holds the host-valid path
   // that comes back — images via UploadClipboardImageForTerminal, any other file
@@ -385,6 +393,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // agent); plain shells get no menu. Commands load lazily on focus.
   const slashCli = detectAICLI(launchCmd);
   const agentName = session?.provider ?? slashCli ?? "";
+  const sendLaterSender = useSendLater((s) => s.sender);
+  // While the agent works, a prompt waits in the tray for it to finish; the
+  // tray's Send now still puts it into the turn.
+  const queues = agentWorking && !!agentName && !guest && sendLaterSender;
   const projectIsRemote = useAppStore((s) => s.projects.find((p) => p.name === projectName)?.isRemote ?? false);
   // Read when the field is rebuilt rather than subscribed to, so project status
   // updates don't re-render the composer.
@@ -1001,6 +1013,15 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     });
   }, [terminalId, syncState, insertItems, registerImagePath, rememberAsChip, chipFieldMentions]);
 
+  useEffect(() => {
+    return subscribeComposerFocus(terminalId, () => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      editor.focus();
+      placeCaretAtEnd(editor);
+    });
+  }, [terminalId]);
+
   // Insert the chips that resolved and warn about any that didn't, so a failed
   // save (decode/temp-write error) never vanishes without feedback.
   const insertImageChips = useCallback(
@@ -1363,6 +1384,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }
     const run = slashCli ? lpmRun.match(value) : null;
     if (run) return runLpmCommand(run.name, run.args, images);
+    if (queues) {
+      await sendLater.queue();
+      return;
+    }
     await deliverPrompt(value, images);
   };
 
@@ -2563,6 +2588,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           onReorder={reorderTabs}
         />
       )}
+      <ComposerQueue historyKey={historyKey} label={targetLabel} />
       <div
         className={`rounded-xl p-px ${
           busy
@@ -2647,7 +2673,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             style={textStyle}
             className="pointer-events-none absolute left-3.5 right-3.5 top-1.5 truncate text-[var(--composer-fg-muted)]"
           >
-            {composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind })}
+            {composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, queues })}
           </div>
         )}
         {hint && (
@@ -2742,6 +2768,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             answer: answer.kind,
             subjects: videoIdle ? { items: videoSubjects, onPick: (s) => void sendVideoSubject(s) } : undefined,
           }}
+          onStop={agentWorking ? () => void sendTerminalInput(terminalId, ESC).catch(() => {}) : undefined}
           draftsOpen={sendLater.draftsOpen}
           onDraftsClose={sendLater.closeDrafts}
         />

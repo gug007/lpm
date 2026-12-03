@@ -1,5 +1,5 @@
 use super::*;
-use crate::agent_conversation::ToolCall;
+use crate::agent_conversation::{NoticeKind, ToolCall};
 
 fn item(id: &str, body: Body) -> Item {
     Item {
@@ -127,6 +127,7 @@ fn a_request_without_an_answer_is_unfinished_and_keeps_its_notices() {
             "n1",
             Body::Notice {
                 text: "Claude usage limit reached".into(),
+                notice: NoticeKind::Error,
             },
         ),
     ];

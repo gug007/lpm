@@ -22,6 +22,7 @@ import {
   stepDelay,
 } from "./script";
 import { imagePaste, pasteLabel, slashCommand } from "./prompts";
+import { createRewind } from "./rewind";
 import { palette } from "./theme";
 
 // What a launch command says beyond AgentLaunch, as parseLaunch reads it:
@@ -113,6 +114,13 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     palette: colors,
   });
 
+  const rewind = createRewind(sessionId, look, ctx, (lines, prompt) => {
+    host.write(CLEAR);
+    screen.reset();
+    commit = lines;
+    editor.set(prompt);
+  });
+
   function frame(): string[] {
     const c = ctx();
     const lines: string[] = [];
@@ -121,7 +129,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
       lines.push(...turn.lines.live(), ...look.working(working, c).map((line) => clip(line, c.cols - 1)));
     }
     for (const text of queue) lines.push(...look.queued(text, c));
-    lines.push("", ...look.composer({ text: editor.text, cursor: editor.cursor, fresh, exiting, work }, c));
+    lines.push("", ...(rewind.lines(c) ?? look.composer({ text: editor.text, cursor: editor.cursor, fresh, exiting, work }, c)));
     return lines;
   }
 
@@ -323,6 +331,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
       return;
     }
     if (slash?.kind === "clear") return clearSession();
+    if (slash?.kind === "rewind") return rewind.show();
     if (!slash) return run(sent, text);
     commit.push(...look.query(command, ctx()), ...look.notice(slash.text, ctx()));
     if (slash.model) model = slash.model;
@@ -345,6 +354,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
   }
 
   function handle(key: Key) {
+    if (rewind.key(key)) return;
     switch (key.name) {
       case "text":
         return editor.insert(key.text);

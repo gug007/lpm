@@ -1,9 +1,8 @@
 import { memo } from "react";
-import { sameRow, type ConversationRow } from "../../conversation/rows";
+import { dayLabel, gapLabel, sameRow, type ConversationRow } from "../../conversation/rows";
 import { ConversationAgent } from "./ConversationAgent";
 import { ConversationAnswer } from "./ConversationAnswer";
-import { ConversationDayDivider } from "./ConversationDayDivider";
-import { ConversationGap } from "./ConversationGap";
+import { ConversationRule } from "./ConversationRule";
 import { ConversationNotice } from "./ConversationNotice";
 import { ConversationPlan } from "./ConversationPlan";
 import { ConversationPrompt } from "./ConversationPrompt";
@@ -14,9 +13,9 @@ import { ConversationWork } from "./ConversationWork";
 export const ConversationRowView = memo(function ConversationRowView({ row }: { row: ConversationRow }) {
   switch (row.kind) {
     case "day":
-      return <ConversationDayDivider day={row.day} />;
+      return <ConversationRule label={dayLabel(row.day)} />;
     case "gap":
-      return <ConversationGap hours={row.hours} />;
+      return <ConversationRule label={gapLabel(row.hours)} faint />;
     case "turnEnd":
       return <ConversationTurnEnd end={row.end} />;
     case "steps":
@@ -36,8 +35,10 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
     case "item": {
       const { item } = row;
       if (item.kind === "prompt") return <ConversationPrompt item={item} />;
-      if (item.kind === "text") return <ConversationAnswer text={item.text} reply={row.reply} />;
-      return <ConversationNotice text={item.text} />;
+      if (item.kind === "text") {
+        return <ConversationAnswer text={item.text} lead={row.lead?.map((piece) => piece.text)} reply={row.reply} />;
+      }
+      return <ConversationNotice item={item} />;
     }
   }
 }, (a, b) => sameRow(a.row, b.row));

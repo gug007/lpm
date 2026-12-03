@@ -27,13 +27,23 @@ fn change_of(v: &Value) -> Result<TodoChange, String> {
         Some("done") => Some(TodoStatus::Done),
         Some(_) => return Err("A to-do can only be ticked or put back from the phone.".into()),
     };
-    Ok(TodoChange { text: text("text"), project: text("project"), status, ..TodoChange::default() })
+    Ok(TodoChange {
+        text: text("text"),
+        project: text("project"),
+        status,
+        ..TodoChange::default()
+    })
 }
 
 /// The plan Talk's Run would start for this to-do, with the agent and place
 /// the phone picked. A copy made for it is named after it by the window.
 fn run_plan(store: &TodoStore, v: &Value) -> Result<TalkPlan, String> {
-    let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    let field = |k: &str| {
+        v.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
     let todo = store.find(&field("id")).ok_or(GONE)?;
     if todo.status != TodoStatus::Todo {
         return Err("That to-do has already been run.".into());
@@ -54,7 +64,9 @@ fn run_plan(store: &TodoStore, v: &Value) -> Result<TalkPlan, String> {
 
 fn run(hub: &RemoteHub, app: &AppHandle, store: &TodoStore, v: &Value) -> Result<(), String> {
     if app.get_webview_window("main").is_none() {
-        return Err(format!("Open the lpm app on your {MACHINE} to run a to-do."));
+        return Err(format!(
+            "Open the lpm app on your {MACHINE} to run a to-do."
+        ));
     }
     let plan = run_plan(store, v)?;
     let ctx = super::talk::context(app, TalkCan::ALL);
@@ -72,8 +84,12 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, t: &str, v: &Value) -> Va
     let anchor = |k: &str| v.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
     let result = match t {
         "todoAdd" => store.add(app, field("project"), field("text")).map(drop),
-        "todoUpdate" => change_of(v).and_then(|c| store.update(app, field("id"), c)).map(drop),
-        "todoMove" => store.move_to(app, field("id"), anchor("before"), anchor("after")).map(drop),
+        "todoUpdate" => change_of(v)
+            .and_then(|c| store.update(app, field("id"), c))
+            .map(drop),
+        "todoMove" => store
+            .move_to(app, field("id"), anchor("before"), anchor("after"))
+            .map(drop),
         "todoRemove" => store.remove(app, field("id")),
         "todoRun" => run(hub, app, &store, v),
         _ => Ok(()),
@@ -110,7 +126,10 @@ mod tests {
     #[test]
     fn the_list_frame_carries_its_rev_and_items() {
         let f = frame(&json!({ "rev": 4, "items": [{ "id": "a" }] }));
-        assert_eq!(f, json!({ "t": "todos", "rev": 4, "items": [{ "id": "a" }] }));
+        assert_eq!(
+            f,
+            json!({ "t": "todos", "rev": 4, "items": [{ "id": "a" }] })
+        );
     }
 
     #[test]

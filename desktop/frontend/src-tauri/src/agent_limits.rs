@@ -218,7 +218,12 @@ impl AgentLimitsStore {
         // A reading of another Claude account has nothing to merge with.
         let prev = m
             .get(key)
-            .filter(|p| !crate::agent_limits_login::switched(p.identity.as_deref(), limits.identity.as_deref()))
+            .filter(|p| {
+                !crate::agent_limits_login::switched(
+                    p.identity.as_deref(),
+                    limits.identity.as_deref(),
+                )
+            })
             .unwrap_or(&blank);
         let merged = merge_limits(prev, limits, now);
         let changed = m
@@ -270,7 +275,8 @@ impl AgentLimitsStore {
     /// Drops `keys`; true when any was there.
     pub fn remove(&self, keys: &[String]) -> bool {
         let mut m = self.entries.write().unwrap();
-        keys.iter().fold(false, |any, k| m.remove(k).is_some() || any)
+        keys.iter()
+            .fold(false, |any, k| m.remove(k).is_some() || any)
     }
 }
 
@@ -347,7 +353,10 @@ pub(crate) fn now_secs() -> i64 {
 /// Full snapshot map — the payload the frontend fetches and the event carries.
 /// Readings of an account a profile no longer holds are dropped first.
 #[tauri::command(async)]
-pub fn agent_limits(app: AppHandle, store: State<'_, Arc<AgentLimitsStore>>) -> HashMap<String, ProviderLimits> {
+pub fn agent_limits(
+    app: AppHandle,
+    store: State<'_, Arc<AgentLimitsStore>>,
+) -> HashMap<String, ProviderLimits> {
     drop_stale_logins(&app, &store);
     store.snapshot()
 }

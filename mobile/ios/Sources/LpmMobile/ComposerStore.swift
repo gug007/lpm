@@ -132,6 +132,8 @@ final class ComposerStore: ObservableObject {
     /// Set by the composer view from its FocusState so an inbound draft can yield
     /// to a user who is focused and typing here.
     var isEditorFocused = false
+    /// Counts the asks to focus the field from elsewhere: the agent was told no.
+    @Published var focusAsked = 0
 
     init(termId: String, project: String, label: String, model: AppModel) {
         self.termId = termId

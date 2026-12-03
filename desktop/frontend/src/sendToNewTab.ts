@@ -51,6 +51,12 @@ export function startPromptInNewTab(
     });
 }
 
+// Opens a plain terminal in `projectName`, on screen, with `command` typed at
+// its prompt for the user to read and run.
+export function typeInNewTerminal(projectName: string, command: string): void {
+  useAppStore.getState().triggerRemoteAction(projectName, null, undefined, undefined, { typed: command, focus: true });
+}
+
 export function sentToastText(row: SendTargetRow, mode: "send" | "move"): string {
   if (row.launch) return `Started a new tab in ${row.projectLabel}`;
   return mode === "move" ? `Moved to ${row.label}` : `Sent to ${row.label}`;

@@ -52,7 +52,11 @@ fn each_run_of_a_pane_starts_at_its_own_time() {
     let (ended, code, second) = pane.0.outcome();
     assert_eq!((ended, code), (false, None));
     assert!(second > first);
-    assert_eq!(ends_with(&pane.0, 7), second, "ending leaves its start as it was");
+    assert_eq!(
+        ends_with(&pane.0, 7),
+        second,
+        "ending leaves its start as it was"
+    );
 }
 
 #[test]

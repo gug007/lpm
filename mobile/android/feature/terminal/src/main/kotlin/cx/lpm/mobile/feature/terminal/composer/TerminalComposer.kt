@@ -62,7 +62,9 @@ internal class ComposerCallbacks(
     /** A prompt waiting for the Mac, back into the field. */
     val onEditWaiting: (String) -> Unit = {},
     /** A prompt that wasn't sent, waiting again. */
-    val onRetryWaiting: (String) -> Unit = {}
+    val onRetryWaiting: (String) -> Unit = {},
+    /** The tab's queued prompts: back into the field, off, or into the turn now. */
+    val queued: QueuedPromptActions = QueuedPromptActions()
 )
 
 /**
@@ -125,6 +127,7 @@ internal fun TerminalComposer(
             }
         }
         WaitingPrompts(composer.waiting, callbacks.onEditWaiting, callbacks.onRetryWaiting)
+        QueuedPrompts(state.queue.prompts, state.queue.label, callbacks.queued)
         ComposerTabStrip(
             items = composer.tabStripItems,
             activeIndex = composer.activeIndex,

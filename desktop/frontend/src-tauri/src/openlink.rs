@@ -64,7 +64,10 @@ fn parse(url: &Url) -> Option<OpenLink> {
                 .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         });
         let prompt = value("prompt").filter(|p| !p.is_empty());
-        if prompt.as_ref().is_some_and(|p| p.chars().count() > MAX_PROMPT) {
+        if prompt
+            .as_ref()
+            .is_some_and(|p| p.chars().count() > MAX_PROMPT)
+        {
             return None;
         }
         (None, agent, prompt)
@@ -98,7 +101,10 @@ mod tests {
         assert_eq!(l.kind, "open");
         assert_eq!(l.project, "saas-app");
         assert_eq!(l.tab.as_deref(), Some("t-12"));
-        assert_eq!(link("lpm://open?project=My%20App").unwrap().project, "My App");
+        assert_eq!(
+            link("lpm://open?project=My%20App").unwrap().project,
+            "My App"
+        );
         assert_eq!(link("lpm://open/?project=a").unwrap().tab, None);
     }
 
@@ -117,7 +123,10 @@ mod tests {
         assert_eq!(link("lpm://open?project="), None);
         assert_eq!(link("lpm://join?i=abc"), None);
         assert_eq!(link("https://open?project=a"), None);
-        assert_eq!(link("lpm://new?project=a&agent=rm%20-rf").unwrap().agent, None);
+        assert_eq!(
+            link("lpm://new?project=a&agent=rm%20-rf").unwrap().agent,
+            None
+        );
         let long = "x".repeat(MAX_PROMPT + 1);
         assert_eq!(link(&format!("lpm://new?project=a&prompt={long}")), None);
     }

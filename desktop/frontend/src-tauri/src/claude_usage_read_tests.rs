@@ -35,6 +35,9 @@ fn an_older_event_shape_still_reads_its_one_window() {
 fn a_run_without_an_event_reports_its_own_error() {
     let out = r#"{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}"#;
     assert!(windows_from_stream(out).is_none());
-    assert_eq!(failure_of(out).as_deref(), Some("Claude couldn't answer: Not logged in · Please run /login"));
+    assert_eq!(
+        failure_of(out).as_deref(),
+        Some("Claude couldn't answer: Not logged in · Please run /login")
+    );
     assert!(failure_of(WEEKLY_ONLY).is_none());
 }

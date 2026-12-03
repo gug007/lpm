@@ -27,10 +27,13 @@ internal fun ConversationRowView(
     row: ConversationRow,
     live: Boolean,
     actions: ConversationActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    next: Boolean = false,
+    stoppedAfter: Int? = null,
+    preview: String? = null
 ) {
     when (row) {
-        is ConversationRow.Steps -> ConversationStepsCard(row, live, actions, modifier)
+        is ConversationRow.Steps -> ConversationStepsCard(row, live, actions, modifier, preview)
 
         is ConversationRow.Agent -> ConversationAgentCard(row, live, actions, modifier)
 
@@ -42,7 +45,7 @@ internal fun ConversationRowView(
 
         is ConversationRow.Gap -> ConversationGapDivider(row.label, modifier)
 
-        is ConversationRow.TurnEnd -> ConversationTurnEndView(row.end, actions.onOpenPath, modifier)
+        is ConversationRow.TurnEnd -> ConversationTurnEndView(row.end, actions, modifier)
 
         is ConversationRow.Entry -> when (val kind = row.item.kind) {
             is Kind.Prompt -> ConversationPrompt(
@@ -51,7 +54,8 @@ internal fun ConversationRowView(
                 images = kind.images,
                 at = row.item.at,
                 attached = PromptImages(row.item.id, actions),
-                onCompose = actions.onCompose
+                onCompose = actions.onCompose,
+                onRewind = actions.onRewind?.let { rewind -> { rewind(row.item) } }
             )
 
             is Kind.Text -> ConversationAnswer(
@@ -61,26 +65,18 @@ internal fun ConversationRowView(
                 onCompose = actions.onCompose,
                 modifier = modifier,
                 onFork = actions.onFork,
-                onForkCopy = actions.onForkCopy
+                onForkCopy = actions.onForkCopy,
+                onRunCommand = actions.onRunCommand
             )
 
-            is Kind.Notice -> if (kind.text == COMPACTED_NOTICE) {
-                ConversationCompacted(modifier)
-            } else {
-                Text(
-                    text = kind.text,
-                    modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    style = LpmTheme.typography.footnote,
-                    color = LpmTheme.colors.secondaryLabel,
-                    textAlign = TextAlign.Center
-                )
-            }
+            is Kind.Notice -> ConversationNoticeView(kind, stoppedAfter, next, actions, modifier)
 
             is Kind.Tool -> ConversationStepsCard(
                 ConversationRow.Steps(listOf(ConversationStep.Call(row.item, kind.tool))),
                 live,
                 actions,
-                modifier
+                modifier,
+                preview
             )
         }
     }

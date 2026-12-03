@@ -51,10 +51,19 @@ const NOTIFICATION_EVENTS: &[(NotificationEvent, &[(NotificationChannel, bool)])
     ),
     (NotificationEvent::AutoPull, &[(InApp, true)]),
     (NotificationEvent::Peers, &[(InApp, true)]),
-    (NotificationEvent::SendLater, &[(InApp, true), (Banner, true)]),
-    (NotificationEvent::KeepAwake, &[(InApp, true), (Banner, true)]),
+    (
+        NotificationEvent::SendLater,
+        &[(InApp, true), (Banner, true)],
+    ),
+    (
+        NotificationEvent::KeepAwake,
+        &[(InApp, true), (Banner, true)],
+    ),
     (NotificationEvent::Ci, &[(InApp, true), (Banner, true)]),
-    (NotificationEvent::ServiceCrash, &[(InApp, true), (Banner, true)]),
+    (
+        NotificationEvent::ServiceCrash,
+        &[(InApp, true), (Banner, true)],
+    ),
 ];
 
 impl NotificationEvent {

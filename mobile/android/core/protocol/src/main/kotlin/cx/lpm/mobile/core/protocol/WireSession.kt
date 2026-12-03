@@ -205,6 +205,29 @@ sealed interface WireSession {
     }
 
     /**
+     * Have Claude Code go back to before [prompt] (the conversation's [item]), passing
+     * [skip] later prompts that read the same; [code] restores its files too. Only for a Mac whose `features`
+     * has "rewindAgent".
+     */
+    fun rewindAgent(
+        project: String,
+        terminalId: String,
+        item: String,
+        prompt: String,
+        skip: Int,
+        code: Boolean,
+        reqId: String
+    ): String = frame("rewindAgent") {
+        put("project", project)
+        put("terminalId", terminalId)
+        put("item", item)
+        put("prompt", prompt)
+        put("skip", skip)
+        put("restore", if (code) "both" else "conversation")
+        put("reqId", reqId)
+    }
+
+    /**
      * Pick one of a dialog's options, naming the report and the dialog it was picked
      * from, so the Mac types it only while both still stand.
      */

@@ -10,7 +10,8 @@ use serde::de::DeserializeOwned;
 use serde_norway::{Mapping, Value};
 
 const SERVICE_SHAPE: &str = "expected a command, or a map with cmd, cwd, port, env and dependsOn";
-const ACTION_SHAPE: &str = "expected a command, or a map with cmd, label and the other action settings";
+const ACTION_SHAPE: &str =
+    "expected a command, or a map with cmd, label and the other action settings";
 const INPUT_SHAPE: &str = "expected a map with label, type, default and the other input settings";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -75,14 +76,19 @@ fn fields<T: DeserializeOwned>(path: &[String], map: &Mapping, out: &mut Vec<Pro
 fn schema_problems(root: &Mapping, out: &mut Vec<Problem>) {
     for (k, v) in root {
         let Some(name) = key_text(k) else { continue };
-        let Some(err) = field_error::<ProjectYaml>(k, v) else { continue };
+        let Some(err) = field_error::<ProjectYaml>(k, v) else {
+            continue;
+        };
         let path = vec![name.clone()];
         match (name.as_str(), v) {
             ("services", Value::Mapping(map)) => services(&path, map, out),
             ("profiles", Value::Mapping(map)) => {
                 for (pk, list) in map {
                     if let Some(p) = key_text(pk).filter(|_| !accepts::<Vec<String>>(list)) {
-                        out.push(Problem::at(&child(&path, p), "expected a list of service names"));
+                        out.push(Problem::at(
+                            &child(&path, p),
+                            "expected a list of service names",
+                        ));
                     }
                 }
             }
@@ -103,8 +109,14 @@ fn services(path: &[String], map: &Mapping, out: &mut Vec<Problem>) {
         if let Value::Mapping(m) = def {
             for (fk, fv) in m {
                 let Some(field) = key_text(fk) else { continue };
-                let Some(err) = field_error::<ServiceFull>(fk, fv) else { continue };
-                let message = if field == "port" { port_message(fv) } else { humanize(&err) };
+                let Some(err) = field_error::<ServiceFull>(fk, fv) else {
+                    continue;
+                };
+                let message = if field == "port" {
+                    port_message(fv)
+                } else {
+                    humanize(&err)
+                };
                 out.push(Problem::at(&child(&path, field), message));
             }
         }
@@ -140,7 +152,10 @@ fn port_problems(root: &Mapping, out: &mut Vec<Problem>) {
             match taken.iter().find(|(p, _)| *p == full.port) {
                 Some((_, first)) => out.push(Problem::at(
                     &path,
-                    format!("{} is also {first}'s port. Each service needs a port of its own.", full.port),
+                    format!(
+                        "{} is also {first}'s port. Each service needs a port of its own.",
+                        full.port
+                    ),
                 )),
                 None => taken.push((full.port, name)),
             }
@@ -210,7 +225,10 @@ fn inputs(path: &[String], key: &Value, v: &Value, out: &mut Vec<Problem>) {
             for (i, item) in items.iter().enumerate() {
                 match split_keyed(item.clone()) {
                     Some((name, rest)) => one_input(&child(path, name), &rest, out),
-                    None => out.push(Problem::at(&child(path, nth(i)), "each input in a list needs a `key`")),
+                    None => out.push(Problem::at(
+                        &child(path, nth(i)),
+                        "each input in a list needs a `key`",
+                    )),
                 }
             }
         }
@@ -226,7 +244,9 @@ fn one_input(path: &[String], v: &Value, out: &mut Vec<Problem>) {
     if let Value::Mapping(m) = v {
         for (k, fv) in m {
             let Some(field) = key_text(k) else { continue };
-            let Some(err) = field_error::<ActionInputDef>(k, fv) else { continue };
+            let Some(err) = field_error::<ActionInputDef>(k, fv) else {
+                continue;
+            };
             match (field.as_str(), fv) {
                 ("options", Value::Sequence(items)) => options(&child(path, "options"), items, out),
                 _ => out.push(Problem::at(&child(path, field), humanize(&err))),
@@ -269,13 +289,23 @@ fn humanize(err: &str) -> String {
         .split_once("invalid type: ")
         .and_then(|(_, rest)| rest.split_once(", expected "))
     {
-        return format!("expected {}, found {}", expected_words(expected), found_words(found));
+        return format!(
+            "expected {}, found {}",
+            expected_words(expected),
+            found_words(found)
+        );
     }
     for (name, words) in [
         ("ServiceDef", SERVICE_SHAPE),
         ("ActionDef", ACTION_SHAPE),
-        ("PortSpec", "expected a port number, a range such as \"3000-3010\", or a list of them"),
-        ("ActionInputOptionDef", "an option is plain text, or a map with both a label and a value"),
+        (
+            "PortSpec",
+            "expected a port number, a range such as \"3000-3010\", or a list of them",
+        ),
+        (
+            "ActionInputOptionDef",
+            "an option is plain text, or a map with both a label and a value",
+        ),
     ] {
         if err.contains(&format!("untagged enum {name}")) {
             return words.into();
@@ -342,7 +372,11 @@ fn locate(content: &str, path: &[String]) -> Option<usize> {
                 break;
             }
             let key = text.trim_start_matches("- ");
-            let quoted = [format!("{seg}:"), format!("\"{seg}\":"), format!("'{seg}':")];
+            let quoted = [
+                format!("{seg}:"),
+                format!("\"{seg}\":"),
+                format!("'{seg}':"),
+            ];
             if quoted.iter().any(|q| key.starts_with(q.as_str())) {
                 hit = Some((i, indent));
                 break;
@@ -360,7 +394,10 @@ fn problems(doc: &Value) -> Vec<Problem> {
     let mut out = Vec::new();
     let Value::Mapping(root) = doc else {
         if !doc.is_null() {
-            out.push(Problem::at(&[], "The config must be a map of settings (root, services, actions…)."));
+            out.push(Problem::at(
+                &[],
+                "The config must be a map of settings (root, services, actions…).",
+            ));
         }
         return out;
     };
@@ -457,20 +494,34 @@ pub(crate) fn project_dropped_actions(file_name: &str, root: &str, is_remote: bo
         files.push((String::new(), super::project_path(&parent)));
     }
     if !is_remote && !root.is_empty() {
-        files.push((".lpm.yml: ".into(), std::path::Path::new(root).join(".lpm.yml")));
+        files.push((
+            ".lpm.yml: ".into(),
+            std::path::Path::new(root).join(".lpm.yml"),
+        ));
     }
     let mut templates: Vec<String> = Vec::new();
     let mut out = Vec::new();
     for (prefix, path) in files {
-        let Ok(content) = std::fs::read_to_string(&path) else { continue };
-        out.extend(dropped_actions(&content).into_iter().map(|t| format!("{prefix}{t}")));
+        let Ok(content) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        out.extend(
+            dropped_actions(&content)
+                .into_iter()
+                .map(|t| format!("{prefix}{t}")),
+        );
         for name in extends_of(&content) {
             if templates.contains(&name) {
                 continue;
             }
-            let found = super::template_actions_path(&name).and_then(|p| std::fs::read_to_string(p).ok());
+            let found =
+                super::template_actions_path(&name).and_then(|p| std::fs::read_to_string(p).ok());
             if let Some(text) = found {
-                out.extend(dropped_actions(&text).into_iter().map(|t| format!("template {name}: {t}")));
+                out.extend(
+                    dropped_actions(&text)
+                        .into_iter()
+                        .map(|t| format!("template {name}: {t}")),
+                );
             }
             templates.push(name);
         }
@@ -523,7 +574,8 @@ mod tests {
     fn list_inputs_are_fine_unless_an_entry_has_no_key() {
         let fine = "actions:\n  greet:\n    cmd: echo {{who}}\n    inputs:\n      - key: who\n        default: World\n";
         assert!(texts(fine).is_empty());
-        let keyless = "actions:\n  greet:\n    cmd: echo {{who}}\n    inputs:\n      - label: Who\n";
+        let keyless =
+            "actions:\n  greet:\n    cmd: echo {{who}}\n    inputs:\n      - label: Who\n";
         assert_eq!(
             texts(keyless),
             vec!["actions › greet › inputs › #1 (line 4): each input in a list needs a `key`"]
@@ -541,14 +593,17 @@ mod tests {
 
     #[test]
     fn an_existing_problem_does_not_block_an_unrelated_edit() {
-        let before = "services:\n  web:\n    cmd: a\n    port: 3000\n  api:\n    cmd: b\n    port: 3000\n";
+        let before =
+            "services:\n  web:\n    cmd: a\n    port: 3000\n  api:\n    cmd: b\n    port: 3000\n";
         let after = format!("{before}label: Renamed\n");
         assert!(refuse_new_problems(before, &after).is_ok());
         let worse = "services:\n  web:\n    cmd: a\n    port: abc\n";
         let err = refuse_new_problems(before, worse).unwrap_err();
         assert!(err.starts_with("services › web › port (line 4)"), "{err}");
         assert!(refuse_new_problems("", "services: {}\n").is_ok());
-        assert!(refuse_new_problems("", "bad: [unclosed\n").unwrap_err().starts_with("invalid YAML"));
+        assert!(refuse_new_problems("", "bad: [unclosed\n")
+            .unwrap_err()
+            .starts_with("invalid YAML"));
     }
 
     #[test]
@@ -565,7 +620,10 @@ mod tests {
     fn a_service_given_a_list_is_explained() {
         let yml = "services:\n  web: true\n  fine: x\nssh: 5\n";
         let found = texts(yml);
-        assert_eq!(found[0], format!("services › web (line 2): {SERVICE_SHAPE}"));
+        assert_eq!(
+            found[0],
+            format!("services › web (line 2): {SERVICE_SHAPE}")
+        );
         assert_eq!(found[1], "ssh (line 4): expected a map, found 5");
         assert_eq!(found.len(), 2);
     }

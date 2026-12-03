@@ -78,7 +78,11 @@ fn blocks_of(markdown: &str, max: usize) -> Vec<Block> {
             }
             out.extend(blockquote(&quote, max));
         } else if line.chars().count() > max {
-            out.extend(char_chunks(line, max).iter().map(|piece| Block::text(piece)));
+            out.extend(
+                char_chunks(line, max)
+                    .iter()
+                    .map(|piece| Block::text(piece)),
+            );
             i += 1;
         } else {
             out.push(line_block(line));
@@ -109,7 +113,10 @@ fn line_block(line: &str) -> Block {
 /// The opening of a fenced code block: its fence and language.
 fn fence_open(line: &str) -> Option<(&'static str, &str)> {
     let fence = ["```", "~~~"].into_iter().find(|f| line.starts_with(f))?;
-    Some((fence, line[3..].trim_matches(|c| c == '`' || c == '~').trim()))
+    Some((
+        fence,
+        line[3..].trim_matches(|c| c == '`' || c == '~').trim(),
+    ))
 }
 
 fn is_table_row(line: &str) -> bool {
@@ -143,11 +150,16 @@ fn is_rule(line: &str) -> bool {
 }
 
 fn list_item(line: &str) -> Option<String> {
-    let rest = ["- ", "* ", "+ "].iter().find_map(|m| line.strip_prefix(m))?;
+    let rest = ["- ", "* ", "+ "]
+        .iter()
+        .find_map(|m| line.strip_prefix(m))?;
     let rest = rest.trim_start();
     Some(if let Some(task) = rest.strip_prefix("[ ] ") {
         format!("☐ {task}")
-    } else if let Some(task) = rest.strip_prefix("[x] ").or_else(|| rest.strip_prefix("[X] ")) {
+    } else if let Some(task) = rest
+        .strip_prefix("[x] ")
+        .or_else(|| rest.strip_prefix("[X] "))
+    {
         format!("☑ {task}")
     } else {
         rest.to_string()
@@ -166,7 +178,10 @@ fn preformatted(lines: &[&str], lang: &str, max: usize) -> Vec<Block> {
             html: if lang.is_empty() {
                 format!("<pre>{}</pre>", escape(&text))
             } else {
-                format!("<pre><code class=\"language-{lang}\">{}</code></pre>", escape(&text))
+                format!(
+                    "<pre><code class=\"language-{lang}\">{}</code></pre>",
+                    escape(&text)
+                )
             },
             plain: text,
         })
@@ -179,7 +194,10 @@ fn blockquote(lines: &[&str], max: usize) -> Vec<Block> {
         .map(|text| Block {
             html: format!(
                 "<blockquote>{}</blockquote>",
-                text.lines().map(|l| inline(l, Ctx::Quote)).collect::<Vec<_>>().join("\n")
+                text.lines()
+                    .map(|l| inline(l, Ctx::Quote))
+                    .collect::<Vec<_>>()
+                    .join("\n")
             ),
             plain: text,
         })
@@ -211,7 +229,10 @@ fn char_chunks(line: &str, max: usize) -> Vec<String> {
     if chars.is_empty() {
         return vec![String::new()];
     }
-    chars.chunks(max.max(1)).map(|c| c.iter().collect()).collect()
+    chars
+        .chunks(max.max(1))
+        .map(|c| c.iter().collect())
+        .collect()
 }
 
 fn pack(blocks: Vec<Block>, max: usize) -> Vec<Message> {
@@ -351,7 +372,11 @@ fn link(c: &[char], i: usize, ctx: Ctx, out: &mut String) -> usize {
     };
     let label = &c[i + 1..label_end];
     let target: String = c[label_end + 2..url_end].iter().collect();
-    let url = target.split_whitespace().next().unwrap_or("").trim_matches(['<', '>']);
+    let url = target
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .trim_matches(['<', '>']);
     if linkable(url) && matches!(ctx, Ctx::Top | Ctx::Emphasis) {
         out.push_str(&format!("<a href=\"{}\">", escape_attr(url)));
         render(label, Ctx::Link, out);
@@ -409,7 +434,11 @@ fn autolink(c: &[char], i: usize, ctx: Ctx, out: &mut String) -> usize {
         let url: String = c[i + 1..close].iter().collect();
         if linkable(&url) && !url.contains(char::is_whitespace) {
             if matches!(ctx, Ctx::Top | Ctx::Emphasis) {
-                out.push_str(&format!("<a href=\"{}\">{}</a>", escape_attr(&url), escape(&url)));
+                out.push_str(&format!(
+                    "<a href=\"{}\">{}</a>",
+                    escape_attr(&url),
+                    escape(&url)
+                ));
             } else {
                 out.push_str(&escape(&url));
             }
@@ -426,16 +455,26 @@ fn bare_url(c: &[char], i: usize) -> Option<usize> {
     if i > 0 && c[i - 1].is_alphanumeric() {
         return None;
     }
-    let rest: String = c[i..c.len().min(i + 8)].iter().collect::<String>().to_ascii_lowercase();
+    let rest: String = c[i..c.len().min(i + 8)]
+        .iter()
+        .collect::<String>()
+        .to_ascii_lowercase();
     if !rest.starts_with("https://") && !rest.starts_with("http://") {
         return None;
     }
-    let mut end = i + c[i..].iter().take_while(|ch| !ch.is_whitespace() && **ch != '<').count();
+    let mut end = i + c[i..]
+        .iter()
+        .take_while(|ch| !ch.is_whitespace() && **ch != '<')
+        .count();
     while end > i {
         let last = c[end - 1];
         let open = c[i..end].iter().filter(|ch| **ch == '(').count();
         let close = c[i..end].iter().filter(|ch| **ch == ')').count();
-        if matches!(last, '.' | ',' | ';' | ':' | '!' | '?' | '"' | '\'' | '*' | '_') || (last == ')' && close > open) {
+        if matches!(
+            last,
+            '.' | ',' | ';' | ':' | '!' | '?' | '"' | '\'' | '*' | '_'
+        ) || (last == ')' && close > open)
+        {
             end -= 1;
         } else {
             break;

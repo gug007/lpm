@@ -127,7 +127,9 @@ fn ahead_behind(cwd: &str) -> Result<(i64, i64), String> {
         cwd,
         &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
     )?;
-    let mut parts = out.split_whitespace().map(|n| n.parse::<i64>().unwrap_or(0));
+    let mut parts = out
+        .split_whitespace()
+        .map(|n| n.parse::<i64>().unwrap_or(0));
     Ok((parts.next().unwrap_or(0), parts.next().unwrap_or(0)))
 }
 

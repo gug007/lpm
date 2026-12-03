@@ -391,18 +391,17 @@ pub fn clear_openai_key() -> Result<(), String> {
 
 #[tauri::command(async)]
 pub fn openai_voices() -> Vec<String> {
-    crate::openaitts::VOICES.iter().map(|v| (*v).to_string()).collect()
+    crate::openaitts::VOICES
+        .iter()
+        .map(|v| (*v).to_string())
+        .collect()
 }
 
 /// Synthesize `text` with the saved key and return base64 AAC. Used by the
 /// desktop player and, via remote.rs, by the phone.
 #[tauri::command(async)]
 pub fn openai_tts_speak(text: String) -> Result<String, String> {
-    let audio = crate::openaitts::synthesize_off_worker(
-        text,
-        openai_voice(),
-        openai_speed(),
-    )?;
+    let audio = crate::openaitts::synthesize_off_worker(text, openai_voice(), openai_speed())?;
     use base64::Engine as _;
     Ok(base64::engine::general_purpose::STANDARD.encode(audio))
 }

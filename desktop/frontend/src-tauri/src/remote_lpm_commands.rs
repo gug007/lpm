@@ -55,12 +55,18 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {
     let verb = t.to_string();
     let v = v.clone();
     std::thread::spawn(move || {
-        let project = v.get("project").and_then(Value::as_str).unwrap_or_default().to_string();
+        let project = v
+            .get("project")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
         let answer = Request::parse(kind(&verb, &v), &v)
             .and_then(|request| dispatch(&app, &project, request))
             .and_then(|reply| match reply {
                 Reply::Expanded(_) | Reply::Updated(_) => reply.to_value(),
-                Reply::Updates(_) => reply.to_value().map(|updates| json!({ "updates": updates })),
+                Reply::Updates(_) => reply
+                    .to_value()
+                    .map(|updates| json!({ "updates": updates })),
                 _ => reply.to_value().map(|lists| json!({ "lists": lists })),
             });
         let mut reply = match answer {
@@ -85,8 +91,13 @@ pub fn command_used(app: &AppHandle, v: &Value) {
     let app = app.clone();
     let v = v.clone();
     std::thread::spawn(move || {
-        let project = v.get("project").and_then(Value::as_str).unwrap_or_default().to_string();
-        let counted = Request::parse("used", &v).and_then(|request| dispatch(&app, &project, request));
+        let project = v
+            .get("project")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let counted =
+            Request::parse("used", &v).and_then(|request| dispatch(&app, &project, request));
         if let Err(e) = counted {
             eprintln!("lpm: couldn't count a / command: {e}");
         }
@@ -108,13 +119,19 @@ fn agent_row(c: AgentCommand, lists: Option<&LpmCommands>) -> Option<Value> {
         "user" => Some(&l.global),
         _ => None,
     });
-    let folder = others.and_then(|l| l.others.iter().find(|o| o.name == c.name)).and_then(|o| o.folder.clone());
+    let folder = others
+        .and_then(|l| l.others.iter().find(|o| o.name == c.name))
+        .and_then(|o| o.folder.clone());
     let runs = lists.and_then(|l| l.agent_runs.get(&c.name.to_lowercase()));
     let mut row = serde_json::to_value(c).ok()?;
     if folder.is_some() {
         row["folder"] = json!(folder);
     }
-    put_runs(&mut row, runs.map(|r| r.recent_runs), runs.map(|r| r.last_run_at));
+    put_runs(
+        &mut row,
+        runs.map(|r| r.recent_runs),
+        runs.map(|r| r.last_run_at),
+    );
     Some(row)
 }
 

@@ -1,6 +1,7 @@
 import type { CommandMap } from "../backend";
 import type { ConversationItem } from "../../conversation/types";
 import { demoConversation, demoStepParts } from "../agents/transcript";
+import { project } from "./state";
 
 // Each open Conversation view: the session list it read and how much of it it
 // was sent. A session's entries are only ever added to, so a poll sends what
@@ -23,9 +24,11 @@ export const conversationCommands: CommandMap = {
     watched.delete(str(args.watch));
     return null;
   },
+  // The demo's /rewind cuts its transcript itself.
+  agent_conversation_rewound: () => null,
   agent_conversation_page: () => ({ ok: true, items: [], more: false }),
   agent_conversation_detail: (args) => {
-    const parts = demoStepParts(str(args.sessionId), str(args.item));
+    const parts = demoStepParts(str(args.sessionId), str(args.item), project(str(args.projectName))?.git.changes);
     if (!parts) throw new Error("This isn't in the conversation any more.");
     return { ok: true, item: str(args.item), parts };
   },

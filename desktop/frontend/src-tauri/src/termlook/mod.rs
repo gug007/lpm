@@ -57,7 +57,11 @@ impl Palette {
             foreground: self.foreground?,
             cursor: self.cursor,
             selection: self.selection,
-            ansi: self.ansi.into_iter().map(Option::unwrap_or_default).collect(),
+            ansi: self
+                .ansi
+                .into_iter()
+                .map(Option::unwrap_or_default)
+                .collect(),
         })
     }
 }

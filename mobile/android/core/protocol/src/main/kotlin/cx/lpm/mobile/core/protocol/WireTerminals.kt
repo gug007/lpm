@@ -35,18 +35,23 @@ sealed interface WireTerminals {
 
     /**
      * A launch with an agent only for a Mac whose `features` has "agentLaunch"; without
-     * one it's the plain shell every Mac opens.
+     * one it's the plain shell every Mac opens, with [typed] at its prompt for one that
+     * has "terminalTyped".
      */
-    fun newTerminal(project: String, launch: AgentLaunch = AgentLaunch()): String =
-        frame("newTerminal") {
-            put("project", project)
-            if (launch.agent.isNotEmpty()) {
-                put("agent", launch.agent)
-                putNonEmpty("model", launch.model)
-                putNonEmpty("effort", launch.effort)
-                putNonEmpty("prompt", launch.prompt)
-            }
+    fun newTerminal(
+        project: String,
+        launch: AgentLaunch = AgentLaunch(),
+        typed: String = ""
+    ): String = frame("newTerminal") {
+        put("project", project)
+        if (launch.agent.isEmpty()) putNonEmpty("typed", typed)
+        if (launch.agent.isNotEmpty()) {
+            put("agent", launch.agent)
+            putNonEmpty("model", launch.model)
+            putNonEmpty("effort", launch.effort)
+            putNonEmpty("prompt", launch.prompt)
         }
+    }
 
     fun agentOptions(): String = frame("agentOptions")
 

@@ -36,7 +36,13 @@ pub(super) fn context(app: &AppHandle, can: TalkCan) -> TalkContext {
     let (projects, agents) = crate::talkplan::local_projects(app);
     let tabs = crate::talkplan::open_tabs(app, &projects);
     let todos = crate::talkplan::saved_todos(app, can);
-    TalkContext { projects, agents, tabs, todos, can }
+    TalkContext {
+        projects,
+        agents,
+        tabs,
+        todos,
+        can,
+    }
 }
 
 pub(super) fn plan(out: &SyncSender<String>, app: &AppHandle, v: &Value) {
@@ -80,6 +86,8 @@ mod tests {
     fn a_reply_names_the_request_it_answers() {
         let r = stamped("talkRun", json!({ "ok": true }), &json!({ "reqId": "r1" }));
         assert_eq!(r, json!({ "t": "talkRun", "ok": true, "reqId": "r1" }));
-        assert!(stamped("talkPlan", json!({}), &json!({})).get("reqId").is_none());
+        assert!(stamped("talkPlan", json!({}), &json!({}))
+            .get("reqId")
+            .is_none());
     }
 }

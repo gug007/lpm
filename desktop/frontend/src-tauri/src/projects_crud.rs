@@ -811,10 +811,18 @@ pub(crate) struct CopyMarks<'a> {
 /// A label identical to the copy's name adds nothing, so only a distinct one is
 /// stored; a blank About is left out.
 fn write_marks(m: &mut Mapping, plan: &DuplicatePlan, marks: CopyMarks) {
-    if let Some(l) = marks.label.map(str::trim).filter(|l| !l.is_empty() && *l != plan.new_name) {
+    if let Some(l) = marks
+        .label
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && *l != plan.new_name)
+    {
         yset(m, "label", l);
     }
-    if let Some(a) = marks.about.map(crate::project_about::normalize).filter(|a| !a.is_empty()) {
+    if let Some(a) = marks
+        .about
+        .map(crate::project_about::normalize)
+        .filter(|a| !a.is_empty())
+    {
         yset(m, "about", a.as_str());
     }
 }
@@ -924,14 +932,19 @@ fn run_worktree_duplicate(
         write_marks(m, plan, marks);
     });
     if let Err(error) = write {
-        if let Err(cleanup_error) = remove_linked_worktree(source_root, &plan.new_root, Some(&branch)) {
+        if let Err(cleanup_error) =
+            remove_linked_worktree(source_root, &plan.new_root, Some(&branch))
+        {
             return Err(format!("{error}; cleanup failed: {cleanup_error}"));
         }
         return Err(error);
     }
     if let Some(i) = issue {
         if let Err(e) = issue_branch::link(source_root, &branch, i.number) {
-            eprintln!("worktree {}: couldn't link issue #{}: {e}", plan.new_name, i.number);
+            eprintln!(
+                "worktree {}: couldn't link issue #{}: {e}",
+                plan.new_name, i.number
+            );
         }
     }
     for failure in crate::worktree_files::bring(&plan.original, source_root, &plan.new_root) {
@@ -959,7 +972,14 @@ pub(crate) fn duplicate_one(
     folder_id: Option<&str>,
 ) -> Result<String, String> {
     let plan = prepare_duplicate(name, folder_id)?;
-    run_duplicate(app, &plan, marks, exclude_uncommitted, reinstall_deps, pull_latest)?;
+    run_duplicate(
+        app,
+        &plan,
+        marks,
+        exclude_uncommitted,
+        reinstall_deps,
+        pull_latest,
+    )?;
     Ok(plan.new_name)
 }
 
@@ -990,7 +1010,10 @@ pub fn duplicate_project(
     duplicate_one(
         &app,
         &name,
-        CopyMarks { label: label.as_deref(), about: about.as_deref() },
+        CopyMarks {
+            label: label.as_deref(),
+            about: about.as_deref(),
+        },
         exclude_uncommitted,
         reinstall_deps,
         pull_latest,
@@ -1011,7 +1034,10 @@ pub fn duplicate_worktree_project(
     duplicate_worktree_one(
         &app,
         &name,
-        CopyMarks { label: label.as_deref(), about: about.as_deref() },
+        CopyMarks {
+            label: label.as_deref(),
+            about: about.as_deref(),
+        },
         reinstall_deps,
         folder_id.as_deref(),
         issue.as_ref(),
@@ -1104,7 +1130,10 @@ pub fn start_duplicate_project(
         let result = run_duplicate(
             &app,
             &plan,
-            CopyMarks { label: label.as_deref(), about: about.as_deref() },
+            CopyMarks {
+                label: label.as_deref(),
+                about: about.as_deref(),
+            },
             exclude_uncommitted,
             reinstall_deps,
             pull_latest,
@@ -1138,7 +1167,10 @@ pub fn start_duplicate_worktree_project(
     let new_name = plan.new_name.clone();
     dup_status_start(&new_name);
     std::thread::spawn(move || {
-        let marks = CopyMarks { label: label.as_deref(), about: about.as_deref() };
+        let marks = CopyMarks {
+            label: label.as_deref(),
+            about: about.as_deref(),
+        };
         let result = run_worktree_duplicate(&app, &plan, marks, reinstall_deps, issue.as_ref());
         let ok = result.is_ok();
         let error = result.err();

@@ -9,7 +9,9 @@
 // has no business near those decisions. Its CLI asks for approvals without
 // firing any hook, so a Cursor tab never shows Waiting.
 use super::sh::{send_cmd, Frames, Hook};
-use super::{install_json_at, install_remote_json, merge_hooks_json, strip_hooks_json_at, Agent, MARKER};
+use super::{
+    install_json_at, install_remote_json, merge_hooks_json, strip_hooks_json_at, Agent, MARKER,
+};
 use crate::agentkind::AgentKind;
 use crate::hookform::HookForm;
 use serde_json::{json, Map, Value};
@@ -40,7 +42,9 @@ fn hooks_path() -> Option<std::path::PathBuf> {
 
 fn install() {
     if let Some(path) = hooks_path() {
-        let _ = install_json_at(&path, |data| merge_cursor_hooks_in(data, &crate::hookform::local()));
+        let _ = install_json_at(&path, |data| {
+            merge_cursor_hooks_in(data, &crate::hookform::local())
+        });
     }
 }
 
@@ -67,7 +71,9 @@ pub(super) fn merge_cursor_hooks_in(data: &[u8], form: &HookForm) -> Option<Vec<
     merge_hooks_json(data, &CURSOR_EVENTS, version, |event| {
         let command = match form {
             HookForm::Shell => sh_c(&cursor_cmd(event)),
-            HookForm::Cli(cli) => crate::hookform::powershell_command(cli, AGENT.kind.id(), event, MARKER),
+            HookForm::Cli(cli) => {
+                crate::hookform::powershell_command(cli, AGENT.kind.id(), event, MARKER)
+            }
         };
         json!({ "command": command })
     })

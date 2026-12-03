@@ -3,10 +3,12 @@
 //! model traffic beside it; only a rollout from before those records is read
 //! from the traffic itself.
 use crate::agent_conversation::{
-    capped, list, str_of, AgentRun, Body, Item, ToolCall, ToolState, What, PROMPT_CHARS, TEXT_CHARS,
+    capped, list, str_of, AgentRun, Body, Item, NoticeKind, ToolCall, ToolState, What,
+    PROMPT_CHARS, TEXT_CHARS,
 };
 use crate::agent_conversation_outcome::test_summary;
-use crate::agent_conversation_tools::{files, lines, one_line, short_command};
+use crate::agent_conversation_thought as thought;
+use crate::agent_conversation_tools::{files, one_line, short_command};
 use crate::agent_usage::timestamp_millis;
 use serde_json::Value;
 
@@ -49,7 +51,7 @@ impl CodexParser {
             "item_completed" => self.completed(payload, at),
             "turn_aborted" => {
                 let id = format!("{}:aborted", str_of(payload, "turn_id"));
-                self.push(id, at, notice("Interrupted"));
+                self.push(id, at, notice(NoticeKind::Interrupted, "Interrupted"));
             }
             "thread_rolled_back" => {
                 let turns = payload.get("num_turns").and_then(Value::as_u64);
@@ -88,9 +90,10 @@ impl CodexParser {
                 }
             }
             "McpToolCall" => {
-                let mut call = ToolCall::new(What::Other, "Used", str_of(item, "tool")).code();
+                let tool = str_of(item, "tool");
+                let mut call = ToolCall::new(What::Other, "Using", tool).code().then("Used");
                 call.note = str_of(item, "server").replace('_', " ");
-                call.state = state(item);
+                settle(&mut call, item);
                 self.push(id, at, Body::Tool(call));
             }
             "Extension" if str_of(item, "kind") == "web.search" => {
@@ -111,7 +114,20 @@ impl CodexParser {
                 call.agent = Some(AgentRun::default());
                 self.push(id, at, Body::Tool(call));
             }
-            "ContextCompaction" => self.push(id, at, notice("Conversation compacted")),
+            "Reasoning" => {
+                let ms = |k: &str| payload.get(k).and_then(Value::as_i64);
+                let took = thought::between(ms("started_at_ms"), ms("completed_at_ms"));
+                let mut words = said(item, "summary_text");
+                if words.is_empty() {
+                    words = said(item, "raw_content");
+                }
+                thought::push(&mut self.items, id, at, took, &words.join("\n\n"));
+            }
+            "ContextCompaction" => self.push(
+                id,
+                at,
+                notice(NoticeKind::Compacted, "Conversation compacted"),
+            ),
             _ => {}
         }
     }
@@ -167,6 +183,16 @@ impl CodexParser {
     }
 }
 
+/// The words in a list of them: strings, or parts that hold a "text".
+fn said(item: &Value, key: &str) -> Vec<String> {
+    list(item, key)
+        .filter_map(|part| part.as_str().or_else(|| part.get("text")?.as_str()))
+        .map(str::trim)
+        .filter(|words| !words.is_empty())
+        .map(String::from)
+        .collect()
+}
+
 /// When an entry was written. A typed record is written once its item is over,
 /// and says when that started: for a command, when it was run.
 fn written_at(record: &Value, payload: &Value) -> Option<i64> {
@@ -188,8 +214,11 @@ pub(crate) fn item_id(payload: &Value, item: &Value) -> String {
     format!("{}:{}", str_of(payload, "turn_id"), str_of(item, "id"))
 }
 
-fn notice(text: &str) -> Body {
-    Body::Notice { text: text.into() }
+fn notice(notice: NoticeKind, text: &str) -> Body {
+    Body::Notice {
+        text: text.into(),
+        notice,
+    }
 }
 
 fn texts(value: &Value) -> Vec<String> {
@@ -206,11 +235,12 @@ fn injected(text: &str) -> bool {
     text.is_empty() || text.starts_with('<') || text.starts_with("# AGENTS.md instructions")
 }
 
-fn state(item: &Value) -> ToolState {
+/// A call still running reads as it goes ("Running"), one that's over as it went ("Ran").
+fn settle(call: &mut ToolCall, item: &Value) {
     match str_of(item, "status") {
-        "failed" | "declined" => ToolState::Failed,
-        "in_progress" | "inProgress" => ToolState::Running,
-        _ => ToolState::Done,
+        "failed" | "declined" => call.over(ToolState::Failed),
+        "in_progress" | "inProgress" => call.state = ToolState::Running,
+        _ => call.over(ToolState::Done),
     }
 }
 
@@ -219,7 +249,9 @@ fn command_run(item: &Value) -> ToolCall {
     let every = |kind: &str| !parsed.is_empty() && parsed.iter().all(|p| str_of(p, "type") == kind);
     let mut call = if every("read") {
         let paths: Vec<&str> = parsed.iter().map(|p| str_of(p, "path")).collect();
-        let mut call = ToolCall::new(What::Read, "Read", files(&paths)).code();
+        let mut call = ToolCall::new(What::Read, "Reading", files(&paths))
+            .code()
+            .then("Read");
         if let [one] = paths[..] {
             call.path = absolute(one, str_of(item, "cwd"));
         }
@@ -227,19 +259,23 @@ fn command_run(item: &Value) -> ToolCall {
     } else if every("search") {
         ToolCall::new(
             What::Search,
-            "Searched",
+            "Searching",
             one_line(str_of(parsed[0], "query")),
         )
         .code()
+        .then("Searched")
     } else if every("list_files") {
         match one_line(str_of(parsed[0], "path")) {
-            path if path.is_empty() => ToolCall::new(What::Search, "Listed", "files"),
-            path => ToolCall::new(What::Search, "Listed", path).code(),
+            path if path.is_empty() => ToolCall::new(What::Search, "Listing", "files"),
+            path => ToolCall::new(What::Search, "Listing", path).code(),
         }
+        .then("Listed")
     } else {
-        ToolCall::new(What::Run, "Ran", short_command(&script(item))).code()
+        ToolCall::new(What::Run, "Running", short_command(&script(item)))
+            .code()
+            .then("Ran")
     };
-    call.state = state(item);
+    settle(&mut call, item);
     let tests = (call.what == What::Run && call.state != ToolState::Running)
         .then(|| test_summary(output(item)))
         .flatten();
@@ -290,19 +326,22 @@ fn file_changes(item: &Value) -> Vec<ToolCall> {
     changes
         .iter()
         .map(|(path, change)| {
-            let mut call = ToolCall::file(What::Edit, "Edited", path);
-            match str_of(change, "type") {
-                "add" => {
-                    call.verb = "Created".into();
-                    call.note = lines(str_of(change, "content").lines().count());
-                }
-                "delete" => call.verb = "Deleted".into(),
+            let kind = str_of(change, "type");
+            let (doing, done) = match kind {
+                "add" => ("Creating", "Created"),
+                "delete" => ("Deleting", "Deleted"),
+                _ => ("Editing", "Edited"),
+            };
+            let mut call = ToolCall::file(What::Edit, doing, path).then(done);
+            match kind {
+                "add" => call.added = Some(str_of(change, "content").lines().count()),
+                "delete" => {}
                 _ => {
                     let (added, removed) = diff_counts(str_of(change, "unified_diff"));
                     (call.added, call.removed) = (Some(added), Some(removed));
                 }
             }
-            call.state = state(item);
+            settle(&mut call, item);
             call
         })
         .collect()

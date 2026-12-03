@@ -3,7 +3,6 @@ package cx.lpm.mobile.core.designsystem.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
@@ -58,7 +56,8 @@ fun MarkdownText(
     selectable: Boolean = true,
     spanLink: ((String) -> String?)? = null,
     onSpanLink: (String) -> Unit = {},
-    onLongPress: (() -> Unit)? = null
+    onLongPress: (() -> Unit)? = null,
+    run: ((String) -> Unit)? = null
 ) {
     val blocks = remember(text) { MarkdownBlock.parse(text) }
     val colors = LpmTheme.colors
@@ -101,7 +100,7 @@ fun MarkdownText(
                     Color.Transparent
                 }
                 Column(Modifier.background(highlight, RoundedCornerShape(6.dp))) {
-                    MarkdownBlockView(block, code, link, named)
+                    MarkdownBlockView(block, code, link, named, run)
                 }
             }
         }
@@ -150,7 +149,8 @@ private fun MarkdownBlockView(
     block: MarkdownBlock,
     code: SpanStyle,
     link: SpanStyle,
-    named: ((String) -> LinkAnnotation?)?
+    named: ((String) -> LinkAnnotation?)?,
+    run: ((String) -> Unit)?
 ) {
     val type = LpmTheme.typography
     val colors = LpmTheme.colors
@@ -188,20 +188,7 @@ private fun MarkdownBlockView(
             )
         }
 
-        // Code keeps its lines and scrolls sideways; a block of words (a drafted
-        // reply, a quoted message) wraps.
-        is Kind.Code -> Text(
-            text = block.text,
-            style = type.footnote.copy(fontFamily = FontFamily.Monospace),
-            softWrap = kind.wraps,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.secondarySystemBackground, RoundedCornerShape(10.dp))
-                .then(
-                    if (kind.wraps) Modifier else Modifier.horizontalScroll(rememberScrollState())
-                )
-                .padding(10.dp)
-        )
+        is Kind.Code -> MarkdownCodeBlock(block.text, kind.language, kind.wraps, run)
 
         Kind.Rule -> Spacer(
             Modifier

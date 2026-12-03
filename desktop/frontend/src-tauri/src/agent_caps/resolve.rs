@@ -105,8 +105,18 @@ mod tests {
     #[test]
     fn user_skill_shadows_the_project_copy() {
         let mut items = vec![
-            cap(KIND_SKILL, "project", "deploy", "/p/.claude/skills/deploy/SKILL.md"),
-            cap(KIND_SKILL, "user", "deploy", "/h/.claude/skills/deploy/SKILL.md"),
+            cap(
+                KIND_SKILL,
+                "project",
+                "deploy",
+                "/p/.claude/skills/deploy/SKILL.md",
+            ),
+            cap(
+                KIND_SKILL,
+                "user",
+                "deploy",
+                "/h/.claude/skills/deploy/SKILL.md",
+            ),
         ];
         mark_shadowed(&mut items);
         assert_eq!(items[0].shadowed_by, "/h/.claude/skills/deploy/SKILL.md");
@@ -116,8 +126,18 @@ mod tests {
     #[test]
     fn subagents_resolve_the_other_way_round() {
         let mut items = vec![
-            cap(KIND_SUBAGENT, "project", "review", "/p/.claude/agents/review.md"),
-            cap(KIND_SUBAGENT, "user", "review", "/h/.claude/agents/review.md"),
+            cap(
+                KIND_SUBAGENT,
+                "project",
+                "review",
+                "/p/.claude/agents/review.md",
+            ),
+            cap(
+                KIND_SUBAGENT,
+                "user",
+                "review",
+                "/h/.claude/agents/review.md",
+            ),
         ];
         mark_shadowed(&mut items);
         assert!(items[0].shadowed_by.is_empty());
@@ -151,8 +171,18 @@ mod tests {
     #[test]
     fn instructions_files_stack_instead_of_shadowing() {
         let mut items = vec![
-            cap(super::super::KIND_INSTRUCTIONS, "user", "CLAUDE.md", "/h/CLAUDE.md"),
-            cap(super::super::KIND_INSTRUCTIONS, "project", "CLAUDE.md", "/p/CLAUDE.md"),
+            cap(
+                super::super::KIND_INSTRUCTIONS,
+                "user",
+                "CLAUDE.md",
+                "/h/CLAUDE.md",
+            ),
+            cap(
+                super::super::KIND_INSTRUCTIONS,
+                "project",
+                "CLAUDE.md",
+                "/p/CLAUDE.md",
+            ),
         ];
         mark_shadowed(&mut items);
         assert!(items.iter().all(|c| c.shadowed_by.is_empty()));
@@ -160,14 +190,11 @@ mod tests {
 
     #[test]
     fn problems_sort_to_the_top() {
-        let mut items = vec![
-            cap(KIND_SKILL, "user", "aaa", "/a"),
-            {
-                let mut c = cap(KIND_SKILL, "user", "zzz", "/z");
-                c.problem = "broken".into();
-                c
-            },
-        ];
+        let mut items = vec![cap(KIND_SKILL, "user", "aaa", "/a"), {
+            let mut c = cap(KIND_SKILL, "user", "zzz", "/z");
+            c.problem = "broken".into();
+            c
+        }];
         sort(&mut items);
         assert_eq!(items[0].name, "zzz");
     }

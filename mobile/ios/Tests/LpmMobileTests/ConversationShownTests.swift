@@ -25,12 +25,45 @@ final class ConversationShownTests: XCTestCase {
         XCTAssertEqual(again.rows, first.rows)
     }
 
-    func testTheAgentStartingFoldsTheLastTurnAgain() {
+    func testTheAgentStartingKeepsTheTurnItFinishedFoldedUntilSomethingComesIn() {
         let cache = ConversationShownCache()
         let items = [prompt("p"), read("r", "src/a.ts"), read("s", "src/b.ts"), answer("a")]
         let finished = cache.shown(items, live: false, firstNew: nil)
-        let going = cache.shown(items, live: true, firstNew: nil)
-        XCTAssertNotEqual(finished.rows, going.rows)
+        XCTAssertEqual(finished.rows.map(\.id), ["p", "work:p", "a"])
+        XCTAssertNotEqual(ConversationShownCache().shown(items, live: true, firstNew: nil).rows, finished.rows)
+        // Working before the prompt is in, and still once that's held: the turn stays folded.
+        XCTAssertEqual(cache.shown(items, live: true, firstNew: nil).rows, finished.rows)
+        let held = cache.shown(items, live: true, settled: true, firstNew: nil)
+        XCTAssertTrue(held.live)
+        XCTAssertFalse(held.working)
+        XCTAssertEqual(held.rows, finished.rows)
+        let next = cache.shown(items + [prompt("p2")], live: true, firstNew: nil)
+        XCTAssertTrue(next.working)
+        XCTAssertEqual(next.rows.map(\.id), ["p", "work:p", "a", "p2"])
+    }
+
+    func testATurnFoldsWithItsLastAnswerRatherThanBeforeIt() {
+        let cache = ConversationShownCache()
+        let going = [prompt("p"), read("r", "src/a.ts"), read("s", "src/b.ts")]
+        let working = cache.shown(going, live: true, firstNew: nil)
+        XCTAssertTrue(working.working)
+        // Done before the answer is in: the turn stays open on what it holds.
+        let early = cache.shown(going, live: false, firstNew: nil)
+        XCTAssertTrue(early.live)
+        XCTAssertEqual(early.rows, working.rows)
+        let done = cache.shown(going + [answer("a")], live: false, firstNew: nil)
+        XCTAssertFalse(done.live)
+        XCTAssertEqual(done.rows.map(\.id), ["p", "work:p", "a"])
+    }
+
+    func testAStatusWithNoEntriesAfterItIsTakenOnceItHolds() {
+        let cache = ConversationShownCache()
+        let items = [prompt("p"), read("r", "src/a.ts"), read("s", "src/b.ts"), answer("a")]
+        XCTAssertTrue(cache.shown(items, live: true, firstNew: nil).working)
+        XCTAssertTrue(cache.shown(items, live: false, firstNew: nil).working)
+        let settled = cache.shown(items, live: false, settled: false, firstNew: nil)
+        XCTAssertFalse(settled.live)
+        XCTAssertEqual(settled.rows.map(\.id), ["p", "work:p", "a"])
     }
 
     func testNewEntriesShowAndANewFileLinks() {

@@ -30,30 +30,66 @@ struct Rule {
 }
 
 const RULES: &[Rule] = &[
-    Rule { label: "AWS access key ID", pattern: r"\b((?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16})\b", prefix: 4 },
+    Rule {
+        label: "AWS access key ID",
+        pattern: r"\b((?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16})\b",
+        prefix: 4,
+    },
     Rule {
         label: "AWS secret access key",
         pattern: r#"(?i)aws_?secret_?access_?key["']?\s*[:=]\s*["']?([A-Za-z0-9/+=]{40})\b"#,
         prefix: 0,
     },
-    Rule { label: "Stripe secret key", pattern: r"\b(sk_live_[0-9A-Za-z]{20,})", prefix: 8 },
-    Rule { label: "Stripe restricted key", pattern: r"\b(rk_live_[0-9A-Za-z]{20,})", prefix: 8 },
-    Rule { label: "GitHub token", pattern: r"\b((?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,})", prefix: 4 },
-    Rule { label: "GitHub token", pattern: r"\b(github_pat_[A-Za-z0-9_]{50,})", prefix: 11 },
-    Rule { label: "Anthropic API key", pattern: r"\b(sk-ant-[A-Za-z0-9_\-]{20,})", prefix: 7 },
+    Rule {
+        label: "Stripe secret key",
+        pattern: r"\b(sk_live_[0-9A-Za-z]{20,})",
+        prefix: 8,
+    },
+    Rule {
+        label: "Stripe restricted key",
+        pattern: r"\b(rk_live_[0-9A-Za-z]{20,})",
+        prefix: 8,
+    },
+    Rule {
+        label: "GitHub token",
+        pattern: r"\b((?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,})",
+        prefix: 4,
+    },
+    Rule {
+        label: "GitHub token",
+        pattern: r"\b(github_pat_[A-Za-z0-9_]{50,})",
+        prefix: 11,
+    },
+    Rule {
+        label: "Anthropic API key",
+        pattern: r"\b(sk-ant-[A-Za-z0-9_\-]{20,})",
+        prefix: 7,
+    },
     Rule {
         label: "OpenAI API key",
         pattern: r"\b(sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{40,})",
         prefix: 3,
     },
-    Rule { label: "OpenAI API key", pattern: r"\b(sk-[A-Za-z0-9_\-]{10,}T3BlbkFJ[A-Za-z0-9_\-]{10,})", prefix: 3 },
-    Rule { label: "Slack token", pattern: r"\b(xox[abposr]-[A-Za-z0-9\-]{10,})", prefix: 5 },
+    Rule {
+        label: "OpenAI API key",
+        pattern: r"\b(sk-[A-Za-z0-9_\-]{10,}T3BlbkFJ[A-Za-z0-9_\-]{10,})",
+        prefix: 3,
+    },
+    Rule {
+        label: "Slack token",
+        pattern: r"\b(xox[abposr]-[A-Za-z0-9\-]{10,})",
+        prefix: 5,
+    },
     Rule {
         label: "Slack webhook URL",
         pattern: r"(https://hooks\.slack\.com/services/T[A-Za-z0-9_]+/B[A-Za-z0-9_]+/[A-Za-z0-9_]+)",
         prefix: 32,
     },
-    Rule { label: "Google API key", pattern: r"\b(AIza[0-9A-Za-z_\-]{35})", prefix: 4 },
+    Rule {
+        label: "Google API key",
+        pattern: r"\b(AIza[0-9A-Za-z_\-]{35})",
+        prefix: 4,
+    },
     Rule {
         label: "Private key",
         pattern: r"(-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----)",
@@ -104,13 +140,20 @@ pub fn scan_line(text: &str) -> Vec<(&'static str, String)> {
         }
     }
     found.sort_by_key(|(_, _, start)| *start);
-    found.into_iter().map(|(label, masked, _)| (label, masked)).collect()
+    found
+        .into_iter()
+        .map(|(label, masked, _)| (label, masked))
+        .collect()
 }
 
 /// A dotenv file meant to hold real values: `.env`, `.env.local`, `prod.env`,
 /// but not the checked-in templates (`.env.example`, `.env.sample`, …).
 pub fn is_env_file(path: &str) -> bool {
-    let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_ascii_lowercase();
+    let name = path
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(path)
+        .to_ascii_lowercase();
     const TEMPLATES: [&str; 5] = ["example", "sample", "template", "dist", "defaults"];
     if TEMPLATES.iter().any(|t| name.ends_with(&format!(".{t}"))) {
         return false;
@@ -213,31 +256,64 @@ mod tests {
     fn masks_all_but_the_kind_and_the_tail() {
         assert_eq!(mask("sk_live_abcdefghijklmnopQx", 8), "sk_live_••••Qx");
         assert_eq!(mask("AKIA1234", 4), "AKIA••••");
-        assert_eq!(mask("-----BEGIN PRIVATE KEY-----", usize::MAX), "-----BEGIN PRIVATE KEY-----");
+        assert_eq!(
+            mask("-----BEGIN PRIVATE KEY-----", usize::MAX),
+            "-----BEGIN PRIVATE KEY-----"
+        );
     }
 
     #[test]
     fn finds_each_key_format() {
         let cases = [
-            (format!("const k = \"{}\";", fake("AKIA", 16).to_uppercase()), "AWS access key ID"),
-            (format!("aws_secret_access_key = {}", fake("", 40)), "AWS secret access key"),
-            (format!("STRIPE={}", fake("sk_live_", 24)), "Stripe secret key"),
-            (format!("STRIPE={}", fake("rk_live_", 24)), "Stripe restricted key"),
+            (
+                format!("const k = \"{}\";", fake("AKIA", 16).to_uppercase()),
+                "AWS access key ID",
+            ),
+            (
+                format!("aws_secret_access_key = {}", fake("", 40)),
+                "AWS secret access key",
+            ),
+            (
+                format!("STRIPE={}", fake("sk_live_", 24)),
+                "Stripe secret key",
+            ),
+            (
+                format!("STRIPE={}", fake("rk_live_", 24)),
+                "Stripe restricted key",
+            ),
             (format!("token: {}", fake("ghp_", 36)), "GitHub token"),
-            (format!("token: {}", fake("github_pat_", 70)), "GitHub token"),
-            (format!("ANTHROPIC_API_KEY={}", fake("sk-ant-api03-", 40)), "Anthropic API key"),
-            (format!("OPENAI_API_KEY={}", fake("sk-proj-", 60)), "OpenAI API key"),
-            (format!("key = {}T3BlbkFJ{}", fake("sk-", 20), fake("", 20)), "OpenAI API key"),
+            (
+                format!("token: {}", fake("github_pat_", 70)),
+                "GitHub token",
+            ),
+            (
+                format!("ANTHROPIC_API_KEY={}", fake("sk-ant-api03-", 40)),
+                "Anthropic API key",
+            ),
+            (
+                format!("OPENAI_API_KEY={}", fake("sk-proj-", 60)),
+                "OpenAI API key",
+            ),
+            (
+                format!("key = {}T3BlbkFJ{}", fake("sk-", 20), fake("", 20)),
+                "OpenAI API key",
+            ),
             (format!("slack = {}", fake("xoxb-", 30)), "Slack token"),
             (format!("maps: {}", fake("AIza", 35)), "Google API key"),
             ("-----BEGIN RSA PRIVATE KEY-----".to_string(), "Private key"),
-            ("-----BEGIN OPENSSH PRIVATE KEY-----".to_string(), "Private key"),
+            (
+                "-----BEGIN OPENSSH PRIVATE KEY-----".to_string(),
+                "Private key",
+            ),
         ];
         for (line, rule) in cases {
             let found = scan_line(&line);
             assert_eq!(found.len(), 1, "{line}: {found:?}");
             assert_eq!(found[0].0, rule, "{line}");
-            assert!(found[0].1.contains("••••") || rule == "Private key", "{line}");
+            assert!(
+                found[0].1.contains("••••") || rule == "Private key",
+                "{line}"
+            );
         }
     }
 
@@ -266,10 +342,22 @@ mod tests {
 
     #[test]
     fn recognises_env_files_but_not_templates() {
-        for path in [".env", "app/.env.local", ".env.production", "deploy/prod.env"] {
+        for path in [
+            ".env",
+            "app/.env.local",
+            ".env.production",
+            "deploy/prod.env",
+        ] {
             assert!(is_env_file(path), "{path}");
         }
-        for path in [".env.example", "config/.env.sample", ".env.template", ".envrc", "env.ts", "src/environment.ts"] {
+        for path in [
+            ".env.example",
+            "config/.env.sample",
+            ".env.template",
+            ".envrc",
+            "env.ts",
+            "src/environment.ts",
+        ] {
             assert!(!is_env_file(path), "{path}");
         }
     }

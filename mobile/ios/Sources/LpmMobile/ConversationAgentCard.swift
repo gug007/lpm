@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A subagent's call: what it was sent to do, how it went, and the start of its
-/// report, opening to the same detail a step's line opens to.
+/// report, opening to the same detail a step's line opens to. While it works, how
+/// long it has been at it, its steps so far and the newest of them.
 struct ConversationAgentCard: View {
     @Environment(AppModel.self) private var model
     let source: AnswerSource
@@ -28,10 +29,24 @@ struct ConversationAgentCard: View {
             }
             .font(.subheadline)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                ConversationDot(state: tool.state, running: running)
-                meta
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                ConversationMark(state: tool.state, running: running)
+                Group {
+                    if running, item.at != nil {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in meta(at: context.date) }
+                    } else {
+                        meta(at: .now)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+            }
+            .accessibilityElement(children: .combine)
+            if running, !run.now.isEmpty {
+                Text(run.now)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
             if !report.isEmpty {
                 Text(report)
@@ -63,15 +78,19 @@ struct ConversationAgentCard: View {
         }
     }
 
-    /// "Explore agent · 3m 5s · 31 steps".
-    private var meta: Text {
+    /// "Explore agent · 3m 5s · 31 steps", the time counted up to `date` while it works.
+    private func meta(at date: Date) -> Text {
         var parts = [run.kind.isEmpty ? "Agent" : run.kind.prefix(1).uppercased() + run.kind.dropFirst() + " agent"]
-        if running {
+        if running, let at = item.at {
+            parts.append(formatDuration(max(0, Int(date.timeIntervalSince(at)))))
+        } else if running {
             parts.append("Running")
+        } else if tool.state == .running {
+            parts.append("Stopped")
         } else if let took = run.took {
             parts.append(formatDuration(Int(took.rounded())))
         }
-        if let steps = run.steps { parts.append(steps == 1 ? "1 step" : "\(steps.formatted()) steps") }
+        if let steps = run.steps { parts.append(conversationCount(steps, "step", "steps")) }
         var text = Text(parts.joined(separator: " · "))
         if tool.state == .failed, !tool.note.isEmpty {
             text = text + Text(" · \(tool.note)").foregroundStyle(.red)
@@ -80,12 +99,7 @@ struct ConversationAgentCard: View {
     }
 
     private func link(report: Bool) -> String {
-        switch (expanded, report) {
-        case (false, true): return "Show the full report"
-        case (false, false): return "Show details"
-        case (true, true): return "Hide the full report"
-        case (true, false): return "Hide details"
-        }
+        "\(expanded ? "Hide" : "Show") \(report ? "the full report" : "details")"
     }
 
     private var spoken: String {

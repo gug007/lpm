@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,7 +42,6 @@ import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationStep
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.ui.diff.DiffStat
-import cx.lpm.mobile.core.ui.pulseAlpha
 import cx.lpm.mobile.feature.terminal.R
 
 private const val LARGE_TEXT_LINES = 3
@@ -62,7 +58,8 @@ internal fun ConversationToolRow(
     live: Boolean,
     actions: ConversationActions,
     modifier: Modifier = Modifier,
-    nested: Boolean = false
+    nested: Boolean = false,
+    previews: Boolean = false
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -71,8 +68,13 @@ internal fun ConversationToolRow(
     LaunchedEffect(failed) { if (failed) expanded = true }
     val added = tool.added
     val removed = tool.removed
-    val spoken = spoken(tool)
+    val tone = MarkTone.of(tool.state, running = live && tool.isRunning)
+    val stopped = tone == MarkTone.Stopped
+    val spoken = spoken(tool, stopped)
     val large = isLargeText()
+    // A command the agent is still running, timed and followed under its line.
+    val command = live && tool.isRunning && tool.what == "run"
+    val since = item.at
     // Once more when the call ends: it has more to show then.
     if (expanded) LaunchedEffect(item.id, tool.state) { actions.onLoadDetail(item) }
     StepBox(
@@ -95,11 +97,11 @@ internal fun ConversationToolRow(
             spoken = spoken,
             onClick = { expanded = !expanded },
             onLongClick = { menuOpen = true },
-            dot = { ConversationDot(tool.state, running = live && tool.isRunning) }
+            tone = tone
         ) {
             Text(
-                text = words(tool),
-                modifier = Modifier.weight(1f, fill = false),
+                text = words(tool, stopped),
+                modifier = Modifier.weight(1f, fill = command),
                 style = LpmTheme.typography.subheadline,
                 color = LpmTheme.colors.label,
                 // At the largest text sizes a line is a few letters, so it takes three.
@@ -111,8 +113,20 @@ internal fun ConversationToolRow(
                 overflow = TextOverflow.Ellipsis
             )
             if (added != null && removed != null) DiffStat(added, removed)
+            if (command && since != null) ConversationStepClock(since)
         }
-        if (expanded) ConversationToolDetail(actions.detail(item), tool.path, actions.onOpenPath)
+        if (command) {
+            ConversationStepTail(
+                tool.tail.orEmpty(),
+                actions.onShowTerminal,
+                Modifier.padding(start = 14.dp)
+            )
+        }
+        if (expanded) {
+            ConversationToolDetail(actions.detail(item), tool.path, actions.onOpenPath)
+        } else if (previews) {
+            ConversationEditPreview(item, tool.path, actions, Modifier.padding(start = 14.dp))
+        }
     }
 }
 
@@ -133,11 +147,11 @@ internal fun ConversationLookups(
             spoken = label,
             onClick = { expanded = !expanded },
             onLongClick = null,
-            dot = {
-                ConversationDot(
-                    if (run.failed) ConversationTool.State.Failed else ConversationTool.State.Done,
-                    running = running != null
-                )
+            tone = when {
+                run.failed -> MarkTone.Failed
+                running != null -> MarkTone.Running
+                run.running != null -> MarkTone.Stopped
+                else -> MarkTone.Done
             }
         ) {
             Text(
@@ -151,7 +165,12 @@ internal fun ConversationLookups(
         }
         if (expanded) {
             run.items.forEach { item ->
-                item.tool?.let { ConversationToolRow(item, it, live, actions, nested = true) }
+                val tool = item.tool ?: return@forEach
+                if (tool.isThought) {
+                    ConversationThoughtRow(tool, nested = true)
+                } else {
+                    ConversationToolRow(item, tool, live, actions, nested = true)
+                }
             }
         }
     }
@@ -161,7 +180,7 @@ internal val ConversationTool.isRunning: Boolean get() = state == ConversationTo
 
 /** A line of a steps card, tinted red when its call failed, or a call inside an opened line. */
 @Composable
-private fun StepBox(
+internal fun StepBox(
     nested: Boolean,
     failed: Boolean,
     modifier: Modifier = Modifier,
@@ -184,16 +203,21 @@ private fun StepBox(
     }
 }
 
-/** A step's line: its dot, its words, and a chevron that turns as it opens. */
+/**
+ * A step's line: its mark, its words, and a chevron that turns as it opens. A [tone] says
+ * how it went, and is read out ahead of [spoken].
+ */
 @Composable
-private fun StepLine(
+internal fun StepLine(
     expanded: Boolean,
     spoken: String,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
-    dot: @Composable () -> Unit,
+    tone: MarkTone? = null,
+    mark: @Composable () -> Unit = { tone?.let { ConversationMark(it) } },
     words: @Composable RowScope.() -> Unit
 ) {
+    val said = tone?.let { "${stringResource(it.word)}, $spoken" } ?: spoken
     val state = stringResource(
         if (expanded) R.string.conversation_expanded else R.string.conversation_collapsed
     )
@@ -207,7 +231,7 @@ private fun StepLine(
                 onClick = onClick
             )
             .clearAndSetSemantics {
-                contentDescription = spoken
+                contentDescription = said
                 stateDescription = state
             }
             .fillMaxWidth()
@@ -215,7 +239,7 @@ private fun StepLine(
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        dot()
+        mark()
         Row(
             Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -225,50 +249,40 @@ private fun StepLine(
     }
 }
 
-/** How a call went: the desktop's blue while it runs, then green or red. */
 @Composable
-internal fun ConversationDot(state: ConversationTool.State, running: Boolean) {
+private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString {
     val colors = LpmTheme.colors
-    val color = when {
-        running -> colors.blue
-
-        state == ConversationTool.State.Failed -> colors.red
-
-        state == ConversationTool.State.Done -> colors.green
-
-        // Left without its result by an agent no longer at it.
-        else -> colors.secondaryLabel
-    }
-    val pulse = if (running) pulseAlpha() else null
-    Box(
-        Modifier
-            .size(7.dp)
-            .graphicsLayer { alpha = pulse?.invoke() ?: 1f }
-            .background(color, CircleShape)
-    )
-}
-
-@Composable
-private fun words(tool: ConversationTool): AnnotatedString {
-    val colors = LpmTheme.colors
+    val note = note(tool, stopped)
     return buildAnnotatedString {
-        withStyle(SpanStyle(color = colors.secondaryLabel)) { append(tool.verb) }
+        withStyle(SpanStyle(color = colors.secondaryLabel)) { append(verb(tool, stopped)) }
         if (tool.subject.isNotEmpty()) {
             append(" ")
             val family = if (tool.code) FontFamily.Monospace else null
             withStyle(SpanStyle(fontFamily = family)) { append(tool.subject) }
         }
-        if (tool.note.isNotEmpty()) {
+        if (note.isNotEmpty()) {
             val failed = tool.state == ConversationTool.State.Failed
             withStyle(SpanStyle(color = if (failed) colors.red else colors.secondaryLabel)) {
-                append(" · ${tool.note}")
+                append(" · $note")
             }
         }
     }
 }
 
+/** Left running by an agent no longer at it, a call reads as over. */
+private fun verb(tool: ConversationTool, stopped: Boolean): String =
+    if (stopped && tool.past.isNotEmpty()) tool.past else tool.verb
+
 @Composable
-private fun spoken(tool: ConversationTool): String {
+private fun note(tool: ConversationTool, stopped: Boolean): String {
+    if (!stopped) return tool.note
+    return listOf(tool.note, stringResource(R.string.conversation_step_stopped))
+        .filter { it.isNotEmpty() }
+        .joinToString(" · ")
+}
+
+@Composable
+private fun spoken(tool: ConversationTool, stopped: Boolean): String {
     val added = tool.added
     val removed = tool.removed
     val changes = if (added != null && removed != null) {
@@ -277,8 +291,8 @@ private fun spoken(tool: ConversationTool): String {
         null
     }
     return listOfNotNull(
-        listOf(tool.verb, tool.subject).filter { it.isNotEmpty() }.joinToString(" "),
-        tool.note.ifEmpty { null },
+        listOf(verb(tool, stopped), tool.subject).filter { it.isNotEmpty() }.joinToString(" "),
+        note(tool, stopped).ifEmpty { null },
         changes
     ).joinToString(", ")
 }

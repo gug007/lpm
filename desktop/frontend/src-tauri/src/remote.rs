@@ -62,32 +62,34 @@ mod conversation;
 mod dialog;
 mod dictation;
 mod file_write;
+mod generate;
+mod issues;
 mod live;
 mod mac_alert;
 mod mentions;
 mod notify_levels;
-mod power;
 mod paused;
+mod power;
 mod push_detail;
 mod push_fit;
+mod queued;
 mod recap_push;
-mod generate;
-mod reminders;
 mod relay;
-mod issues;
-mod review;
 pub(crate) mod relayed;
+mod reminders;
+mod review;
+mod rewind;
 mod tab_account;
-mod talk;
 mod tab_menu;
-mod todos;
 pub(crate) mod tabs;
+mod talk;
+mod todos;
 
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
+pub(crate) use generate::push_generate_request;
 pub(crate) use mac_alert::send_all as send_mac_alert;
 pub(crate) use paused::push_pause_notice;
 pub(crate) use recap_push::send_weekly_recap;
-pub(crate) use generate::push_generate_request;
 pub(crate) use reminders::push_limit_reminder;
 
 // One phone connection's transport. The acceptor handles both this build's
@@ -152,8 +154,8 @@ const AUTH_TIMEOUT: Duration = Duration::from_secs(20);
 // near either threshold; a phone that vanished without a RST does.
 pub(crate) const READ_SILENCE_PING: Duration = Duration::from_secs(30); // send a protocol Ping past this
 pub(crate) const READ_SILENCE_DEAD: Duration = Duration::from_secs(90); // give the connection up past this
-// Fail a blocked write instead of hanging for the kernel's retransmission
-// timeout (minutes) on a peer that stopped ACKing.
+                                                                        // Fail a blocked write instead of hanging for the kernel's retransmission
+                                                                        // timeout (minutes) on a peer that stopped ACKing.
 pub(crate) const WRITE_TIMEOUT: Duration = Duration::from_secs(20);
 // How long a goodbye gets to reach the phones: several drain ticks of every
 // connection thread, short enough not to hold up sleep or quit.
@@ -187,10 +189,12 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_agents::LAUNCH_FEATURE,
     crate::remote_agents::SESSIONS_FEATURE,
     crate::remote_agents::ACTION_PROMPT_FEATURE,
+    crate::remote_agents::TYPED_FEATURE,
     crate::remote_files::FEATURE,
     crate::remote_files::LOCATE_FEATURE,
     answer::FEATURE,
     dialog::FEATURE,
+    rewind::FEATURE,
     GIT_DISCARD_FILES_FEATURE,
     conflicts::FEATURE,
     live::FEATURE,
@@ -235,6 +239,9 @@ pub(crate) fn phone_features() -> Vec<&'static str> {
     let mut features = PHONE_FEATURES.to_vec();
     if dictation::available() {
         features.push(dictation::FEATURE);
+    }
+    if queued::available() {
+        features.push(queued::FEATURE);
     }
     features
 }
@@ -1553,8 +1560,11 @@ fn authenticate(ws: &mut ClientWs, hub: &RemoteHub) -> FirstFrame {
             match pair_device(hub, code, name, replaced_device_id(&v), &phone_id_of(&v)) {
                 Ok((id, token)) => {
                     let _ = ws.send(Message::text(
-                        hello(hub, json!({ "t": "paired", "deviceId": id, "token": token }))
-                            .to_string(),
+                        hello(
+                            hub,
+                            json!({ "t": "paired", "deviceId": id, "token": token }),
+                        )
+                        .to_string(),
                     ));
                     FirstFrame::Done(Some(AuthOutcome::Paired(id)))
                 }
@@ -1753,7 +1763,11 @@ fn handle_pair_request(
                 return None;
             };
             let _ = ws.send(Message::text(
-                hello(hub, json!({ "t": "paired", "deviceId": id, "token": token })).to_string(),
+                hello(
+                    hub,
+                    json!({ "t": "paired", "deviceId": id, "token": token }),
+                )
+                .to_string(),
             ));
             Some(AuthOutcome::Paired(id))
         }
@@ -1864,7 +1878,8 @@ impl PairFailure {
 /// means unstamped, which is never read as expired — see `stamp_pairing_code`.
 fn pairing_code_expired(armed_at: i64) -> bool {
     armed_at != 0
-        && crate::status::now_millis().saturating_sub(armed_at) > PAIRING_CODE_TTL.as_millis() as i64
+        && crate::status::now_millis().saturating_sub(armed_at)
+            > PAIRING_CODE_TTL.as_millis() as i64
 }
 
 /// Start the life of an armed-but-unstamped code, so the TTL has something to
@@ -2929,7 +2944,9 @@ fn handle_msg(
                         .unwrap_or_default();
                     let agent = crate::aigen::list_agent_commands(cli, cwd).unwrap_or_default();
                     let commands = crate::remote_lpm_commands::slash_rows(&project, agent);
-                    let _ = out.try_send(json!({ "t": "slash", "id": id, "commands": commands }).to_string());
+                    let _ = out.try_send(
+                        json!({ "t": "slash", "id": id, "commands": commands }).to_string(),
+                    );
                 });
             }
         }
@@ -3052,7 +3069,9 @@ fn handle_msg(
                 let _ = app.emit("status-changed", &project);
             }
         }
-        "archiveStatus" | "markStatusSeen" | "markStatusUnread" => crate::remote_seen::handle(app, t, &v),
+        "archiveStatus" | "markStatusSeen" | "markStatusUnread" => {
+            crate::remote_seen::handle(app, t, &v)
+        }
         "finishPaused" => paused::handle(app, &v),
         // Register (or refresh) this device's push identity: its push token (APNs
         // from iOS's `apnsToken`, APNs or FCM from `pushToken`), the APNs
@@ -3078,7 +3097,10 @@ fn handle_msg(
             // dropped) or lpm restarted since. Say so instead of seeding an empty
             // screen the phone would keep typing into.
             let Some((cols, rows)) = pty::remote_dims(&app.state::<pty::PtyState>(), &id) else {
-                send(ws, json!({ "t": "exit", "id": id, "code": -1, "gone": true }))?;
+                send(
+                    ws,
+                    json!({ "t": "exit", "id": id, "code": -1, "gone": true }),
+                )?;
                 return Ok(());
             };
             subs.lock().unwrap().insert(id.clone());
@@ -3516,10 +3538,7 @@ fn handle_msg(
                 )?;
             } else {
                 if !project.is_empty() {
-                    let mut req = json!({ "project": project });
-                    if let Some(agent) = crate::remote_agents::launch_request(&v) {
-                        req["agent"] = agent;
-                    }
+                    let req = crate::remote_agents::new_terminal_request(&project, &v);
                     queue_run_action(hub, app, req);
                 }
                 send(ws, json!({ "t": "newTerminal", "ok": true }))?;
@@ -3681,7 +3700,8 @@ fn handle_msg(
                                 })
                                 .collect();
                             let default_branch = crate::git::git_default_branch(cwd.clone());
-                            let (lines_added, lines_removed) = crate::gitlines::line_totals(&cwd, &changed);
+                            let (lines_added, lines_removed) =
+                                crate::gitlines::line_totals(&cwd, &changed);
                             let mut reply = json!({ "t": "git", "project": project, "ok": true, "isRepo": true,
                             "branch": st.branch, "detached": st.detached, "hasUpstream": st.has_upstream,
                             "ahead": st.ahead, "behind": st.behind,
@@ -3695,7 +3715,10 @@ fn handle_msg(
                             }
                             // A branch with nowhere to push yet (a fresh worktree's) still
                             // has work only here: its commits not on the default branch.
-                            if !st.has_upstream && !default_branch.is_empty() && default_branch != st.branch {
+                            if !st.has_upstream
+                                && !default_branch.is_empty()
+                                && default_branch != st.branch
+                            {
                                 reply["aheadOfDefault"] = json!(crate::git::git_commit_count(
                                     cwd.clone(),
                                     default_branch,
@@ -3848,7 +3871,8 @@ fn handle_msg(
                     let out = out.clone();
                     std::thread::spawn(move || {
                         let r = crate::gitautopull::git_auto_pull_undo(cwd).map(|_| ());
-                        let _ = out.try_send(git_result_reply("gitAutoPullUndo", &project, r).to_string());
+                        let _ = out
+                            .try_send(git_result_reply("gitAutoPullUndo", &project, r).to_string());
                     });
                 }
                 Err(e) => send(
@@ -3963,7 +3987,12 @@ fn handle_msg(
             let paths: Vec<String> = v
                 .get("paths")
                 .and_then(Value::as_array)
-                .map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(String::from)
+                        .collect()
+                })
                 .unwrap_or_default();
             let reply = match config::project_root(&project) {
                 Ok(_) if paths.is_empty() => Err("Pick a file to discard.".to_string()),
@@ -4052,20 +4081,21 @@ fn handle_msg(
                 Ok((cwd, _)) => {
                     let (app, out, ask) = (app.clone(), out.clone(), v.clone());
                     std::thread::spawn(move || {
-                        let (result, retried) = crate::aigen_limit::run_asked(&ask, |ai, account| {
-                            crate::aigen::generate_commit_message(
-                                app.clone(),
-                                project.clone(),
-                                cwd.clone(),
-                                ai.cli.clone(),
-                                ai.model.clone(),
-                                ai.effort.clone(),
-                                ai.fast,
-                                files.clone(),
-                                String::new(),
-                                crate::aigen_limit::gen_on(account),
-                            )
-                        });
+                        let (result, retried) =
+                            crate::aigen_limit::run_asked(&ask, |ai, account| {
+                                crate::aigen::generate_commit_message(
+                                    app.clone(),
+                                    project.clone(),
+                                    cwd.clone(),
+                                    ai.cli.clone(),
+                                    ai.model.clone(),
+                                    ai.effort.clone(),
+                                    ai.fast,
+                                    files.clone(),
+                                    String::new(),
+                                    crate::aigen_limit::gen_on(account),
+                                )
+                            });
                         let reply = match result {
                             Ok(message) => {
                                 let mut reply = json!({ "t": "gitGenMessage", "project": project, "ok": true, "message": message });
@@ -4094,31 +4124,32 @@ fn handle_msg(
                     let (app, out, ask) = (app.clone(), out.clone(), v.clone());
                     std::thread::spawn(move || {
                         let base = crate::git::git_default_branch(cwd.clone());
-                        let (result, retried) = crate::aigen_limit::run_asked(&ask, |ai, account| {
-                            let title = crate::aigen::generate_pr_title(
-                                app.clone(),
-                                project.clone(),
-                                cwd.clone(),
-                                ai.cli.clone(),
-                                ai.model.clone(),
-                                ai.effort.clone(),
-                                ai.fast,
-                                base.clone(),
-                                crate::aigen_limit::gen_on(account),
-                            )?;
-                            let body = crate::aigen::generate_pr_description(
-                                app.clone(),
-                                project.clone(),
-                                cwd.clone(),
-                                ai.cli.clone(),
-                                ai.model.clone(),
-                                ai.effort.clone(),
-                                ai.fast,
-                                base.clone(),
-                                crate::aigen_limit::gen_on(account),
-                            )?;
-                            Ok((title, body))
-                        });
+                        let (result, retried) =
+                            crate::aigen_limit::run_asked(&ask, |ai, account| {
+                                let title = crate::aigen::generate_pr_title(
+                                    app.clone(),
+                                    project.clone(),
+                                    cwd.clone(),
+                                    ai.cli.clone(),
+                                    ai.model.clone(),
+                                    ai.effort.clone(),
+                                    ai.fast,
+                                    base.clone(),
+                                    crate::aigen_limit::gen_on(account),
+                                )?;
+                                let body = crate::aigen::generate_pr_description(
+                                    app.clone(),
+                                    project.clone(),
+                                    cwd.clone(),
+                                    ai.cli.clone(),
+                                    ai.model.clone(),
+                                    ai.effort.clone(),
+                                    ai.fast,
+                                    base.clone(),
+                                    crate::aigen_limit::gen_on(account),
+                                )?;
+                                Ok((title, body))
+                            });
                         let reply = match result {
                             Ok((title, body)) => {
                                 let mut reply = json!({ "t": "gitGenPr", "project": project, "ok": true, "title": title, "body": body });
@@ -4126,7 +4157,8 @@ fn handle_msg(
                                 reply
                             }
                             Err(e) => {
-                                let mut reply = json!({ "t": "gitGenPr", "project": project, "ok": false });
+                                let mut reply =
+                                    json!({ "t": "gitGenPr", "project": project, "ok": false });
                                 crate::aigen_limit::put_error(&mut reply, &e);
                                 reply
                             }
@@ -4152,7 +4184,12 @@ fn handle_msg(
                     std::thread::spawn(move || {
                         let base = crate::git::git_default_branch(cwd.clone());
                         let reply = match crate::git::create_pull_request(
-                            cwd, title, body, base, draft, close_issue,
+                            cwd,
+                            title,
+                            body,
+                            base,
+                            draft,
+                            close_issue,
                         ) {
                             Ok(url) => {
                                 json!({ "t": "gitCreatePr", "project": project, "ok": true, "url": url })
@@ -4357,7 +4394,14 @@ fn handle_msg(
             }
             if t == "serviceLogsWatch" {
                 let stop = crate::remote_service_logs::start(project, pane_index, out.clone());
-                watches.insert(key, RemoteWatch { stop, _watcher: None, take: None });
+                watches.insert(
+                    key,
+                    RemoteWatch {
+                        stop,
+                        _watcher: None,
+                        take: None,
+                    },
+                );
             }
         }
         // A take recorded on the phone and transcribed here (see remote/dictation).
@@ -4851,9 +4895,16 @@ fn handle_msg(
         "memory" | "memorySession" | "memorySave" | "memoryDelete" => {
             crate::remote_memory::handle(out, t, &v)
         }
-        "lpmCommands" | "lpmCommandSave" | "lpmCommandDelete" | "lpmCommandFolder"
-        | "lpmCommandExpand" | "lpmCommandOtherFolder" | "lpmCommandConvert" | "lpmSkillShare"
-        | "lpmSkillUpdates" | "lpmSkillUpdate" => crate::remote_lpm_commands::handle(app, out, t, &v),
+        "lpmCommands"
+        | "lpmCommandSave"
+        | "lpmCommandDelete"
+        | "lpmCommandFolder"
+        | "lpmCommandExpand"
+        | "lpmCommandOtherFolder"
+        | "lpmCommandConvert"
+        | "lpmSkillShare"
+        | "lpmSkillUpdates"
+        | "lpmSkillUpdate" => crate::remote_lpm_commands::handle(app, out, t, &v),
         "lpmCommandUsed" => crate::remote_lpm_commands::command_used(app, &v),
         "machines" | "machinePair" => crate::remote_machines::handle(app, out, t, &v),
         "gitHistory" | "gitCommitFiles" | "gitCommitPatch" => {
@@ -4873,7 +4924,9 @@ fn handle_msg(
             let reply = crate::keepawake_cmds::answer_phone(t, &v);
             let _ = out.try_send(reply.to_string());
         }
-        "claudeAccounts" | "setClaudeAccount" | "readUsage" => crate::remote_claude::handle(app, out, t, &v),
+        "claudeAccounts" | "setClaudeAccount" | "readUsage" => {
+            crate::remote_claude::handle(app, out, t, &v)
+        }
         "gitChecks" | "gitChecksRerun" | "gitCommitChecks" | "gitMergePr" => {
             crate::remote_ci::handle(out, t, &v)
         }
@@ -4895,9 +4948,16 @@ fn handle_msg(
         "todos" | "todoAdd" | "todoUpdate" | "todoMove" | "todoRemove" | "todoRun" => {
             send(ws, todos::handle(hub, app, t, &v))?;
         }
+        "queued" | "queuePrompt" | "queuedSendNow" | "queuedRemove" => {
+            send(ws, queued::handle(hub, app, t, &v))?;
+        }
         "gitCheckLog" => check_log::handle(out, &v),
-        "gitMergeResolve" | "gitMergeStop" | "gitMergeAbort" | "gitMergeContinue"
-        | "gitConflictTake" | "gitConflictResolved" => conflicts::handle(app, out, t, &v),
+        "gitMergeResolve"
+        | "gitMergeStop"
+        | "gitMergeAbort"
+        | "gitMergeContinue"
+        | "gitConflictTake"
+        | "gitConflictResolved" => conflicts::handle(app, out, t, &v),
         "writeFile" => file_write::handle(out, &v),
         "answers" => {
             let id = str_field("id").unwrap_or_default();
@@ -4913,7 +4973,14 @@ fn handle_msg(
             }
             if t == "conversationWatch" {
                 let stop = conversation::watch(hub, out.clone(), &v);
-                watches.insert(key, RemoteWatch { stop, _watcher: None, take: None });
+                watches.insert(
+                    key,
+                    RemoteWatch {
+                        stop,
+                        _watcher: None,
+                        take: None,
+                    },
+                );
             }
         }
         "conversationPage" | "conversationDetail" | "conversationImage" => {
@@ -4921,6 +4988,7 @@ fn handle_msg(
         }
         "answerAgent" => answer::handle(hub, app, out, &v),
         "agentDialog" => send(ws, dialog::reply(hub, app, &v))?,
+        "rewindAgent" => rewind::handle(hub, app, out, &v),
         "limitReminders" | "setLimitReminder" | "clearLimitReminder" => {
             send(ws, reminders::handle(app, t, &v))?;
         }
@@ -5620,7 +5688,8 @@ struct PushDevice {
 impl PushDevice {
     /// `wants`, for an alert about `project` at the level the phone set for it.
     fn wants_in(&self, project: &str, status: &str) -> bool {
-        self.wants(status) && notify_levels::allows(&self.projects, project, status == STATUS_WAITING)
+        self.wants(status)
+            && notify_levels::allows(&self.projects, project, status == STATUS_WAITING)
     }
 
     /// An `lpm generate` request waits on the user as a waiting agent does; only a
@@ -6381,6 +6450,7 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
     tabs::install(hub, app);
     reminders::install(hub, app);
     todos::install(hub, app);
+    queued::install(hub, app);
     generate::install(hub, app);
     conflicts::install(hub, app);
     let h = hub.clone();
@@ -6817,6 +6887,9 @@ pub fn remote_set_terminal_labels(
         );
         caps_map.insert(id.to_string(), tab_menu::TabCaps::from_value(item));
         account_map.insert(id.to_string(), tab_account::TabAccount::from_value(item));
+        if let Some(session) = item.get("agentSession") {
+            crate::agent_conversation_fork::note_tab(session);
+        }
         match item
             .get("agentSession")
             .and_then(crate::remote_answers::AgentSession::from_value)
@@ -6841,8 +6914,14 @@ pub fn remote_set_terminal_labels(
     let tab_keys: Vec<(String, String)> = labels
         .iter()
         .filter_map(|item| {
-            let id = item.get("id").and_then(Value::as_str).filter(|s| !s.is_empty())?;
-            let key = item.get("historyKey").and_then(Value::as_str).filter(|s| !s.is_empty())?;
+            let id = item
+                .get("id")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())?;
+            let key = item
+                .get("historyKey")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())?;
             Some((id.to_string(), key.to_string()))
         })
         .collect();
@@ -8529,7 +8608,10 @@ mod tests {
         assert_eq!((apns.platform, apns.env.as_str()), ("", "sandbox"));
         assert!(apns.prefs.waiting && apns.prefs.done && apns.prefs.error);
         assert!(!apns.prefs.automation_started);
-        assert!(!apns.prefs.weekly_recap, "older phones can't show the recap");
+        assert!(
+            !apns.prefs.weekly_recap,
+            "older phones can't show the recap"
+        );
         assert!(!apns.prefs.ci, "older phones can't show CI results");
 
         // `apnsToken` stays APNs even if it names another platform.
@@ -8851,7 +8933,8 @@ mod tests {
         .unwrap();
         assert!(v.get("actions").is_none(), "no answers offered, no key");
         assert!(v.get("summary").is_none() && v.get("changes").is_none());
-        let detail = json!({ "summary": "Ship it?", "changes": { "files": 2, "added": 9, "removed": 1 } });
+        let detail =
+            json!({ "summary": "Ship it?", "changes": { "files": 2, "added": 9, "removed": 1 } });
         let done: Value = serde_json::from_str(&alert_payload(
             "srv-a",
             "web-app-a1b2c3",
@@ -8862,7 +8945,10 @@ mod tests {
         .unwrap();
         assert_eq!(done["summary"], "Ship it?");
         assert_eq!(done["changes"]["added"], 9);
-        assert_eq!(done["project"], "web-app-a1b2c3", "detail never replaces a field");
+        assert_eq!(
+            done["project"], "web-app-a1b2c3",
+            "detail never replaces a field"
+        );
         assert_eq!(v["serverId"], "srv-a");
         // Matching keys off the file name; the phone shows the label.
         assert_eq!(v["project"], "web-app-a1b2c3");

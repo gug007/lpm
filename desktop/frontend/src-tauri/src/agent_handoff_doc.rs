@@ -99,7 +99,7 @@ impl Conversation {
         let notices = after
             .iter()
             .filter_map(|i| match &i.body {
-                Body::Notice { text } => Some(one_line(text, NOTICE_CHARS)),
+                Body::Notice { text, .. } => Some(one_line(text, NOTICE_CHARS)),
                 _ => None,
             })
             .filter(|t| !t.is_empty())

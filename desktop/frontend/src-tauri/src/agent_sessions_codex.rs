@@ -182,7 +182,10 @@ pub(crate) fn recent_cwds(home: &Path) -> Vec<(String, i64)> {
             continue;
         };
         let Ok(rows) = statement.query_map([], |row| {
-            Ok((row.get::<_, Option<String>>(0)?, row.get::<_, Option<i64>>(1)?))
+            Ok((
+                row.get::<_, Option<String>>(0)?,
+                row.get::<_, Option<i64>>(1)?,
+            ))
         }) else {
             continue;
         };

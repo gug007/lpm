@@ -1,11 +1,14 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { copyToClipboard } from "../../copyToClipboard";
 import type { ToolItem } from "../../conversation/types";
 import { LineCounts } from "../LineCounts";
-import { ConversationDot, dotTone } from "./ConversationDot";
+import { ConversationMark, markTone } from "./ConversationMark";
+import { ConversationEditPreview } from "./ConversationEditPreview";
 import { ConversationFoldRow } from "./ConversationFoldRow";
 import type { ConversationMenuItem } from "./ConversationMenu";
+import { ConversationStepClock } from "./ConversationStepClock";
 import { ConversationStepDetail } from "./ConversationStepDetail";
+import { ConversationStepTail } from "./ConversationStepTail";
 import { FAILED_TINT, MONO, useConversationScope, useConversationState } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
 
@@ -15,10 +18,15 @@ function stepText(item: ToolItem): string {
 
 // One thing the agent did, on one line of its card; a click opens what it was
 // given and what came back. A failed call opens itself.
-export function ConversationStep({ item }: { item: ToolItem }) {
+export const ConversationStep = memo(function ConversationStep({ item }: { item: ToolItem }) {
   const { openFile } = useConversationScope();
-  const { live } = useConversationState();
+  const live = useConversationState((state) => state.live);
+  const previewed = useConversationState((state) => state.preview === item.id);
   const failed = item.state === "failed";
+  const tone = markTone(item.state, live);
+  const running = tone === "running" && item.what === "run";
+  const verb = tone === "stopped" ? (item.past ?? item.verb) : item.verb;
+  const note = tone === "stopped" ? [item.note, "stopped"].filter(Boolean).join(" · ") : item.note;
   const [open, setOpen] = useState(failed);
   const { onContextMenu, menu } = useConversationMenu();
   useEffect(() => {
@@ -35,24 +43,26 @@ export function ConversationStep({ item }: { item: ToolItem }) {
   return (
     <div className={failed ? FAILED_TINT : undefined}>
       <ConversationFoldRow open={open} onToggle={() => setOpen((was) => !was)} onContextMenu={onContextMenu}>
-        <ConversationDot tone={dotTone(item.state, live)} />
-        <span className="shrink-0 text-[var(--text-secondary)]">{item.verb}</span>
+        <ConversationMark tone={tone} />
+        <span className="shrink-0 text-[var(--text-secondary)]">{verb}</span>
         {item.subject && (
           <span className={`min-w-0 truncate text-[var(--text-primary)] ${item.code ? MONO : ""}`}>{item.subject}</span>
         )}
-        {item.note && (
+        {note && (
           <span
             className={`min-w-0 shrink truncate ${failed ? "text-[var(--accent-red-text)]" : "text-[var(--text-muted)]"}`}
           >
-            · {item.note}
+            · {note}
           </span>
         )}
         {(item.added !== undefined || item.removed !== undefined) && (
           <LineCounts added={item.added ?? 0} removed={item.removed ?? 0} className="shrink-0 font-mono text-xs font-semibold" />
         )}
+        {running && item.at !== undefined && <ConversationStepClock since={item.at} />}
       </ConversationFoldRow>
-      {open && <ConversationStepDetail item={item} />}
+      {running && <ConversationStepTail lines={item.tail ?? []} />}
+      {open ? <ConversationStepDetail item={item} /> : previewed && <ConversationEditPreview item={item} />}
       {menu(menuItems)}
     </div>
   );
-}
+});

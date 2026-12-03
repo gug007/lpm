@@ -168,7 +168,10 @@ fn mirror_rel(path: &Path, is_dir: bool) -> Option<String> {
     } else {
         &parts[..parts.len().saturating_sub(1)]
     };
-    if dirs.iter().any(|seg| config::IGNORED_WATCH_DIRS.contains(seg)) {
+    if dirs
+        .iter()
+        .any(|seg| config::IGNORED_WATCH_DIRS.contains(seg))
+    {
         return None;
     }
     (!parts.is_empty()).then(|| parts.join("/"))
@@ -345,10 +348,16 @@ mod tests {
             pull.contains("cd \"$HOME\"'\\''/code/app'\\'' && {"),
             "{pull}"
         );
-        assert!(pull.contains("--exclude='\\''node_modules/?*'\\''"), "{pull}");
+        assert!(
+            pull.contains("--exclude='\\''node_modules/?*'\\''"),
+            "{pull}"
+        );
         assert!(pull.contains(" -cf - .; [ $? -le 1 ]; }"), "{pull}");
         let push = push_script("/srv/app");
-        assert!(push.starts_with("sh -c 'cd '\\''/srv/app'\\'' && "), "{push}");
+        assert!(
+            push.starts_with("sh -c 'cd '\\''/srv/app'\\'' && "),
+            "{push}"
+        );
         assert!(!push.contains("--keep-newer-files"), "{push}");
     }
 
@@ -439,7 +448,12 @@ mod tests {
             .unwrap()
             .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000))
             .unwrap();
-        write(mirror.path(), "clash", "a file where the host has a dir", 2_000);
+        write(
+            mirror.path(),
+            "clash",
+            "a file where the host has a dir",
+            2_000,
+        );
         write(mirror.path(), "ok.txt", "fine", 2_000);
         let changed = changed_files(mirror.path(), &Manifest::default());
 
@@ -479,7 +493,10 @@ mod tests {
     // part of the project.
     #[test]
     fn a_file_named_like_an_ignored_dir_is_mirrored() {
-        assert_eq!(mirror_rel(Path::new("./build"), false).as_deref(), Some("build"));
+        assert_eq!(
+            mirror_rel(Path::new("./build"), false).as_deref(),
+            Some("build")
+        );
         assert_eq!(
             mirror_rel(Path::new("src/dist"), false).as_deref(),
             Some("src/dist")

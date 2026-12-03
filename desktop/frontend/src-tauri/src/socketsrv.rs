@@ -197,7 +197,11 @@ fn remote_allowed(command: &str) -> bool {
 pub(crate) fn replay_remote(app: &AppHandle, frames: &str) {
     let store = app.state::<std::sync::Arc<StatusStore>>();
     for line in frames.lines().filter(|line| !line.is_empty()) {
-        let verb = shell_split(line).into_iter().next().unwrap_or_default().to_lowercase();
+        let verb = shell_split(line)
+            .into_iter()
+            .next()
+            .unwrap_or_default()
+            .to_lowercase();
         if remote_allowed(&verb) {
             process_command(line, &store, app);
         }
@@ -424,9 +428,15 @@ fn cmd_set_auto_pull(args: &[String], app: &AppHandle) -> String {
         "on" => Some(true),
         "off" => Some(false),
         "default" => None,
-        other => return format!("ERROR: unknown auto pull value {other:?}: use on, off or default"),
+        other => {
+            return format!("ERROR: unknown auto pull value {other:?}: use on, off or default")
+        }
     };
-    reply(crate::gitautopull::set_auto_pull(app.clone(), project.clone(), value))
+    reply(crate::gitautopull::set_auto_pull(
+        app.clone(),
+        project.clone(),
+        value,
+    ))
 }
 
 fn cmd_start_project(args: &[String], app: &AppHandle) -> String {
@@ -562,9 +572,7 @@ fn cmd_duplicate_project(
 
     let issue = match issue_option(&name, options.get("issue"), worktree) {
         Ok(issue) => issue,
-        Err(error) => {
-            return writeln!(w, "{}", serde_json::json!({ "ok": false, "error": error }))
-        }
+        Err(error) => return writeln!(w, "{}", serde_json::json!({ "ok": false, "error": error })),
     };
     // The issue's own text is for an agent alone (src/spawnPrompt.ts).
     let agent_only = asked.is_none();
@@ -1051,9 +1059,8 @@ fn cmd_set_job_enabled(args: &[String]) -> String {
             .to_string();
     };
     job_result(
-        ensure_job_exists(job.project, job.id).and_then(|_| {
-            crate::jobs::set_job_enabled(job.project.into(), job.id.into(), enabled)
-        }),
+        ensure_job_exists(job.project, job.id)
+            .and_then(|_| crate::jobs::set_job_enabled(job.project.into(), job.id.into(), enabled)),
     )
 }
 
@@ -1161,7 +1168,10 @@ fn rehomed(
     current_pane: impl Fn(&str) -> String,
     home_of: impl Fn(&str) -> Option<String>,
 ) -> Option<Vec<String>> {
-    if !matches!(command, "set_status" | "clear_status" | "set_resume" | "agent_child") {
+    if !matches!(
+        command,
+        "set_status" | "clear_status" | "set_resume" | "agent_child"
+    ) {
         return None;
     }
     let (slots, options) = scan_args(args);
@@ -1188,7 +1198,8 @@ fn home_of(app: &AppHandle, project: &str, pane_id: &str) -> String {
     if pane_id.is_empty() {
         return project.to_string();
     }
-    crate::pty::project_of(&app.state::<crate::pty::PtyState>(), pane_id).unwrap_or_else(|| project.to_string())
+    crate::pty::project_of(&app.state::<crate::pty::PtyState>(), pane_id)
+        .unwrap_or_else(|| project.to_string())
 }
 
 /// A key naming the pane rather than a session is one the tab's own agent
@@ -1369,13 +1380,24 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
 /// for that turn gives way to (donehold.rs). A question isn't — whoever asked
 /// it, the turn it interrupts goes on — and neither is a sub-agent's report or
 /// a /compact, which works on the session rather than in a turn of it.
-fn speaks_for_the_turn(entry: &StatusEntry, answered: Option<&str>, options: &HashMap<String, String>) -> bool {
-    entry.value != crate::status::STATUS_WAITING && answered.is_none() && !options.contains_key("compact")
+fn speaks_for_the_turn(
+    entry: &StatusEntry,
+    answered: Option<&str>,
+    options: &HashMap<String, String>,
+) -> bool {
+    entry.value != crate::status::STATUS_WAITING
+        && answered.is_none()
+        && !options.contains_key("compact")
 }
 
 /// Store a report and tell everyone who listens: the status-changed event, the
 /// chime, the banner. Returns whether anything changed.
-pub(crate) fn publish(app: &AppHandle, store: &StatusStore, project: &str, entry: StatusEntry) -> bool {
+pub(crate) fn publish(
+    app: &AppHandle,
+    store: &StatusStore,
+    project: &str,
+    entry: StatusEntry,
+) -> bool {
     let home = home_of(app, project, &entry.pane_id);
     let project = home.as_str();
     let watched = crate::status::is_live(&entry.value) || entry.agent_pid > 0;
@@ -1426,8 +1448,13 @@ fn cmd_agent_child(args: &[String], app: &AppHandle) -> String {
     match phase.as_str() {
         "start" => {
             crate::agentchildren::started(project, key, child);
-            if let Some(entry) = crate::agentchildren::resumed_work(&store, project, key, Some(&pane)) {
-                let alive = crate::pty::session_exists(&app.state::<crate::pty::PtyState>(), &entry.pane_id);
+            if let Some(entry) =
+                crate::agentchildren::resumed_work(&store, project, key, Some(&pane))
+            {
+                let alive = crate::pty::session_exists(
+                    &app.state::<crate::pty::PtyState>(),
+                    &entry.pane_id,
+                );
                 if alive {
                     publish(app, &store, project, entry);
                 }
@@ -1527,7 +1554,10 @@ fn shell_split(s: &str) -> Vec<String> {
 /// `--<name>-hex` transport (see [`decode_hex_options`]) so every verb gets it.
 pub(crate) fn parse_options(args: &[String]) -> (Vec<String>, HashMap<String, String>) {
     let (slots, options) = scan_args(args);
-    (slots.into_iter().map(|i| args[i].clone()).collect(), options)
+    (
+        slots.into_iter().map(|i| args[i].clone()).collect(),
+        options,
+    )
 }
 
 /// `parse_options` with each positional's index in `args` instead of its text.
@@ -1608,26 +1638,43 @@ mod tests {
     fn a_moved_tabs_reports_name_the_project_it_moved_to() {
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let rehome = |command: &str, a: &[&str]| {
-            rehomed(command, &args(a), |p| p.to_string(), |p| (p == "p1").then(|| "api".to_string()))
+            rehomed(
+                command,
+                &args(a),
+                |p| p.to_string(),
+                |p| (p == "p1").then(|| "api".to_string()),
+            )
         };
         assert_eq!(
             rehome("set_status", &["bowen", "claude:x", "Running", "--pane=p1"]),
             Some(args(&["api", "claude:x", "Running", "--pane=p1"]))
         );
         assert_eq!(
-            rehome("set_status", &["--icon", "x", "bowen", "k", "Done", "--pane", "p1"]),
+            rehome(
+                "set_status",
+                &["--icon", "x", "bowen", "k", "Done", "--pane", "p1"]
+            ),
             Some(args(&["--icon", "x", "api", "k", "Done", "--pane", "p1"]))
         );
         assert_eq!(
-            rehome("set_resume", &["bowen", "p1", "sess-1", "--provider=claude"]),
+            rehome(
+                "set_resume",
+                &["bowen", "p1", "sess-1", "--provider=claude"]
+            ),
             Some(args(&["api", "p1", "sess-1", "--provider=claude"]))
         );
         assert_eq!(
             rehome("clear_status", &["bowen", "claude_code_p1"]),
             Some(args(&["api", "claude_code_p1"]))
         );
-        assert_eq!(rehome("set_status", &["bowen", "k", "Done", "--pane=p2"]), None);
-        assert_eq!(rehome("set_status", &["api", "k", "Done", "--pane=p1"]), None);
+        assert_eq!(
+            rehome("set_status", &["bowen", "k", "Done", "--pane=p2"]),
+            None
+        );
+        assert_eq!(
+            rehome("set_status", &["api", "k", "Done", "--pane=p1"]),
+            None
+        );
         assert_eq!(rehome("start_project", &["bowen"]), None);
     }
 
@@ -1747,7 +1794,10 @@ mod tests {
         }));
         assert!(reply.get("svg").is_none());
         assert_eq!(reply["code"], "AB12-CD34");
-        assert_eq!(reply["url"], "lpm://pair?p=8765&c=AB12-CD34&h=10.0.0.2&f=ab");
+        assert_eq!(
+            reply["url"],
+            "lpm://pair?p=8765&c=AB12-CD34&h=10.0.0.2&f=ab"
+        );
         assert_eq!(reply["hosts"], serde_json::json!(["10.0.0.2"]));
         assert_eq!(reply["port"], 8765);
     }
@@ -1930,8 +1980,7 @@ mod tests {
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>();
         let parsed =
-            decode_payload::<ConfigApplyPayload>(&[format!("--payload-hex={encoded}")])
-                .unwrap();
+            decode_payload::<ConfigApplyPayload>(&[format!("--payload-hex={encoded}")]).unwrap();
         assert_eq!(parsed.layer, "repo");
         assert_eq!(parsed.project, "web");
         assert_eq!(parsed.expected_revision, "abc");

@@ -29,7 +29,7 @@ struct ConversationDayDivider: View {
     }
 
     var body: some View {
-        ConversationRule(label: label, rule: 0.18, weight: .semibold, muted: false)
+        ConversationRule(label: label)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -39,24 +39,21 @@ struct ConversationGapDivider: View {
     let hours: Int
 
     var body: some View {
-        ConversationRule(label: gapLabel(hours: hours), rule: 0.09, weight: .medium, muted: true)
+        ConversationRule(label: gapLabel(hours: hours), faint: true)
     }
 }
 
-/// A label centred on a rule across the list.
+/// A label centred on a rule across the list; a faint one, lighter, for a gap.
 private struct ConversationRule: View {
     let label: String
-    /// The rule's opacity of the text colour.
-    let rule: Double
-    let weight: Font.Weight
-    let muted: Bool
+    var faint = false
 
     var body: some View {
         HStack(spacing: 10) {
             line
             Text(label)
-                .font(.caption2.weight(weight))
-                .foregroundStyle(muted ? .tertiary : .secondary)
+                .font(.caption2.weight(faint ? .medium : .semibold))
+                .foregroundStyle(faint ? .tertiary : .secondary)
                 .fixedSize()
             line
         }
@@ -66,13 +63,12 @@ private struct ConversationRule: View {
     }
 
     private var line: some View {
-        Rectangle().fill(Color.primary.opacity(rule)).frame(height: 1)
+        Rectangle().fill(Color.primary.opacity(faint ? 0.09 : 0.18)).frame(height: 1)
     }
 }
 
 /// The agent's context was compacted: it goes on from a summary of what's above.
 struct ConversationCompacted: View {
-    static let notice = "Conversation compacted"
     @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 12.5
 
     var body: some View {

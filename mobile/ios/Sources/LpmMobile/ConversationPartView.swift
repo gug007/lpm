@@ -10,16 +10,17 @@ struct ConversationPartView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var parsed: ParsedDiff?
     @State private var full = false
+    /// The lines a long one stops at.
+    private let foldedLines: Int
 
-    static let foldedLines = 24
-
-    init(part: ConversationPart, ext: String = "") {
+    init(part: ConversationPart, ext: String = "", fold: Int = 24) {
         self.part = part
         self.ext = ext
+        foldedLines = fold
         lines = part.text.components(separatedBy: "\n")
     }
 
-    private var folds: Bool { part.style != .markdown && lines.count > Self.foldedLines }
+    private var folds: Bool { part.style != .markdown && lines.count > foldedLines }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -35,7 +36,7 @@ struct ConversationPartView: View {
                 code
             case .diff:
                 if let parsed, !parsed.blocks.isEmpty {
-                    ConversationDiffView(parsed: parsed, limit: folds ? Self.foldedLines : nil)
+                    ConversationDiffView(parsed: parsed, limit: folds ? foldedLines : nil)
                         .mask(fade)
                 } else {
                     // Until it's parsed, and for one without hunks.
@@ -57,7 +58,7 @@ struct ConversationPartView: View {
     }
 
     private var code: some View {
-        Text(folds ? lines.prefix(Self.foldedLines).joined(separator: "\n") : part.text)
+        Text(folds ? lines.prefix(foldedLines).joined(separator: "\n") : part.text)
             .font(.system(.footnote, design: .monospaced))
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)

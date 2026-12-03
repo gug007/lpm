@@ -3,6 +3,7 @@ import {
   buildForkLaunch,
   canForkSession,
   claudeSessionIdOf,
+  forkedFromOf,
   forkedSessionOf,
 } from "./forkSession";
 
@@ -109,5 +110,21 @@ describe("forkedSessionOf", () => {
     expect(forkedSessionOf("claude --resume src")).toBeNull();
     expect(forkedSessionOf("codex fork s1")).toBeNull();
     expect(forkedSessionOf(undefined)).toBeNull();
+  });
+});
+
+describe("forkedFromOf", () => {
+  const fork = "claude --resume src --permission-mode auto --fork-session --session-id f1";
+
+  it("names what a fork tab branched from while it runs that fork", () => {
+    expect(forkedFromOf(fork, "f1")).toBe("src");
+  });
+
+  it("is undefined once the tab runs another session, or for any other launch", () => {
+    expect(forkedFromOf(fork, "other")).toBeUndefined();
+    expect(forkedFromOf(fork, undefined)).toBeUndefined();
+    expect(forkedFromOf("claude --resume src --fork-session", "claude")).toBeUndefined();
+    expect(forkedFromOf("claude --session-id f1", "f1")).toBeUndefined();
+    expect(forkedFromOf(undefined, "f1")).toBeUndefined();
   });
 });

@@ -61,7 +61,10 @@ pub fn harden(win: &tauri::WebviewWindow) {
         let Ok(core) = pv.controller().CoreWebView2() else {
             return;
         };
-        if let Ok(settings) = core.Settings().and_then(|s| s.cast::<ICoreWebView2Settings3>()) {
+        if let Ok(settings) = core
+            .Settings()
+            .and_then(|s| s.cast::<ICoreWebView2Settings3>())
+        {
             let _ = settings.SetAreBrowserAcceleratorKeysEnabled(false);
         }
         allow_app_clipboard_reads(&core, dev_url);
@@ -77,8 +80,8 @@ fn allow_app_clipboard_reads(
         COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ,
         COREWEBVIEW2_PERMISSION_STATE_ALLOW,
     };
-    let handler = webview2_com::PermissionRequestedEventHandler::create(Box::new(
-        move |_, args| unsafe {
+    let handler =
+        webview2_com::PermissionRequestedEventHandler::create(Box::new(move |_, args| unsafe {
             let Some(args) = args else {
                 return Ok(());
             };
@@ -93,8 +96,7 @@ fn allow_app_clipboard_reads(
                 args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
             }
             Ok(())
-        },
-    ));
+        }));
     let mut token = 0i64;
     let _ = unsafe { core.add_PermissionRequested(&handler, &mut token) };
 }
@@ -141,7 +143,10 @@ mod tests {
         assert!(!is_app_origin("https://example.com/", None));
         assert!(!is_app_origin("not a url", None));
         let dev = tauri::Url::parse("http://127.0.0.1:9245").unwrap();
-        assert!(is_app_origin("http://127.0.0.1:9245/src/main.tsx", Some(&dev)));
+        assert!(is_app_origin(
+            "http://127.0.0.1:9245/src/main.tsx",
+            Some(&dev)
+        ));
         assert!(!is_app_origin("http://127.0.0.1:9246/", Some(&dev)));
         assert!(!is_app_origin("http://127.0.0.1:9245/", None));
     }

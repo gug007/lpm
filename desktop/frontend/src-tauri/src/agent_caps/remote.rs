@@ -77,8 +77,8 @@ pub fn scan(ssh: &crate::config::SshSettings, dir: &str) -> AgentCapabilities {
         exists: false,
     });
 
-    let output = crate::sshexec::remote_command(ssh, "", "bash", &["-lc", &script(dir)], &[])
-        .output();
+    let output =
+        crate::sshexec::remote_command(ssh, "", "bash", &["-lc", &script(dir)], &[]).output();
     let Ok(o) = output else { return out };
     if !o.status.success() {
         return out;

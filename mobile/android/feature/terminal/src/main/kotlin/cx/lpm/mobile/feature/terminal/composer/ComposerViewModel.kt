@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
 import cx.lpm.mobile.core.data.services.ServiceLogsState
 import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.MacSession
@@ -17,6 +18,7 @@ import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.MentionAgent
 import cx.lpm.mobile.core.model.MentionPlace
+import cx.lpm.mobile.core.model.QueuedPrompt
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.ServiceInfo
 import cx.lpm.mobile.core.model.SlashCommand
@@ -116,6 +118,18 @@ class ComposerViewModel @AssistedInject constructor(
         onSent = ::noteSent
     )
 
+    private val queueError = MutableStateFlow<String?>(null)
+
+    private val queue = ComposerQueue(
+        session?.store<QueuedPromptsStore>(),
+        projects,
+        terminals,
+        store,
+        target,
+        viewModelScope,
+        onRefused = { queueError.value = it }
+    )
+
     private val issues = ComposerIssues(
         session?.store<GitExtrasStore>(),
         target.project,
@@ -196,6 +210,8 @@ class ComposerViewModel @AssistedInject constructor(
         .combine(historyPicks.restore) { state, restore -> state.copy(restore = restore) }
         .combine(lpmCommands.notice) { state, notice -> state.copy(commandNotice = notice) }
         .combine(issues.error) { state, error -> state.copy(issueError = error) }
+        .combine(queue.state) { state, queued -> state.copy(queue = queued) }
+        .combine(queueError) { state, error -> state.copy(queueError = error) }
         .combine(dictation.state) { state, take ->
             state.copy(dictation = take, dictationOwner = dictationOwner)
         }
@@ -317,9 +333,14 @@ class ComposerViewModel @AssistedInject constructor(
 
     private fun slashRows() = terminals?.state?.value.slashRows(target)
 
-    /** Sent while the Mac is away, the prompt waits above the composer instead. */
+    /**
+     * Sent while the agent works, the prompt waits on the Mac for it to finish; sent
+     * while the Mac is away, it waits above the composer instead.
+     */
     private fun deliver(body: String, onSend: ((String) -> Unit)?): Boolean {
         when {
+            onSend == null && queue.queues() -> queue.queue(body)
+
             sendNow(body, onSend) -> noteSent(body)
 
             waiting.queueIfAway(body) -> Unit
@@ -439,6 +460,16 @@ class ComposerViewModel @AssistedInject constructor(
     }
 
     fun dismissIssueError() = issues.dismissError()
+
+    fun dismissQueueError() {
+        queueError.value = null
+    }
+
+    fun editQueued(prompt: QueuedPrompt) = queue.edit(prompt)
+
+    fun removeQueued(prompt: QueuedPrompt) = queue.remove(prompt)
+
+    fun sendQueuedNow(prompt: QueuedPrompt) = queue.sendNow(prompt)
 
     fun dismissSlowLink() {
         session?.link?.markSlowHintShown()

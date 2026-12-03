@@ -42,7 +42,7 @@ class MarkdownBlockTest {
         assertEquals(
             listOf(
                 Kind.Paragraph to "Before",
-                Kind.Code(wraps = false) to "# not a heading\n\n- nor a list",
+                Kind.Code(wraps = false, language = "kotlin") to "# not a heading\n\n- nor a list",
                 Kind.Paragraph to "After"
             ),
             blocks.map { it.kind to it.text }
@@ -57,7 +57,26 @@ class MarkdownBlockTest {
             Kind.Code(wraps = true),
             kinds("```\nSorry for the slow reply.\n```").single().first
         )
-        assertEquals(Kind.Code(wraps = true), kinds("``` text\nSorry.\n```").single().first)
-        assertEquals(Kind.Code(wraps = false), kinds("```ts\nconst a = 1\n```").single().first)
+        assertEquals(
+            Kind.Code(wraps = true, language = "text"),
+            kinds("``` text\nSorry.\n```").single().first
+        )
+        assertEquals(
+            Kind.Code(wraps = false, language = "ts"),
+            kinds("```ts\nconst a = 1\n```").single().first
+        )
+    }
+
+    @Test
+    fun aShellBlockGivesItsCommandsWithoutPromptsOrOutput() {
+        assertEquals(true, ShellCommand.isShell("Bash"))
+        assertEquals(false, ShellCommand.isShell("ts"))
+        assertEquals("cd web\nnpm install", ShellCommand.commands("cd web\nnpm install\n"))
+        val session =
+            "$ git status\nOn branch main\n$ docker run \\\n    -p 80:80 nginx\nUnable to find image"
+        assertEquals(
+            "git status\ndocker run \\\n    -p 80:80 nginx",
+            ShellCommand.commands(session)
+        )
     }
 }

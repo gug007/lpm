@@ -6,13 +6,24 @@ struct ConversationRowActions {
     /// The files the steps touched, for the names answers give them.
     let links: ConversationFileLinks
     let onOpenPath: (String) -> Void
+    /// Opens the project's review at a file it changed, by its path in the project.
+    var onReview: (String?) -> Void = { _ in }
     /// Puts text in the tab's composer.
     let onCompose: (String) -> Void
     /// Continue the session in a new tab, or a copy of the project; nil where it can't fork.
     let onFork: (() -> Void)?
     let onForkCopy: (() -> Void)?
+    /// Opens a new terminal with a shell block's commands typed; nil where the Mac can't.
+    var onRunCommand: ((String) -> Void)?
     /// The finished turns' work rows opened, by row.
     let opened: Binding<Set<String>>
+    /// The agent, as a notice names it.
+    var agent = "the agent"
+    /// Sends a prompt to the tab's agent; false when it couldn't go.
+    var onSend: (String) -> Bool = { _ in false }
+    var onShowTerminal: () -> Void = {}
+    /// Asks to go back to before a prompt; nil unless Claude Code is between turns.
+    var onRewind: ((ConversationItem) -> Void)?
 }
 
 /// One row of an agent's conversation. Equatable, so the screen drawn again for
@@ -23,19 +34,29 @@ struct ConversationRowView: View, Equatable {
     let live: Bool
     /// A finished turn's work row is opened.
     var open = false
+    /// It's the last entry and the agent is idle, so a notice offers the next step.
+    var next = false
+    /// How long a stopped turn ran, in seconds, for its notice.
+    var stoppedAfter: Int?
+    /// The edit whose diff shows under its line: the newest in the turn the agent is on.
+    var preview: String?
     let actions: ConversationRowActions
 
     static func == (a: Self, b: Self) -> Bool {
-        a.row == b.row && a.live == b.live && a.open == b.open && a.actions.source == b.actions.source
+        a.row == b.row && a.live == b.live && a.open == b.open && a.next == b.next
+            && a.stoppedAfter == b.stoppedAfter && a.preview == b.preview && a.actions.agent == b.actions.agent
+            && a.actions.source == b.actions.source
             && a.actions.links == b.actions.links
             && (a.actions.onFork == nil) == (b.actions.onFork == nil)
+            && (a.actions.onRewind == nil) == (b.actions.onRewind == nil)
             && (a.actions.onForkCopy == nil) == (b.actions.onForkCopy == nil)
+            && (a.actions.onRunCommand == nil) == (b.actions.onRunCommand == nil)
     }
 
     var body: some View {
         switch row {
         case .steps(let steps):
-            ConversationStepsCard(steps: steps, live: live, actions: actions)
+            ConversationStepsCard(steps: steps, live: live, preview: preview, actions: actions)
         case .agent(let item):
             if let tool = item.tool, let run = tool.agent {
                 ConversationAgentCard(source: actions.source, item: item, tool: tool, run: run, live: live,
@@ -50,25 +71,23 @@ struct ConversationRowView: View, Equatable {
         case .gap(let hours, _):
             ConversationGapDivider(hours: hours)
         case .turnEnd(let end):
-            ConversationTurnEndView(end: end, onOpenPath: actions.onOpenPath)
+            ConversationTurnEndView(end: end, project: actions.source.project, onOpenPath: actions.onOpenPath,
+                                    onReview: actions.onReview)
         case .item(let item):
             switch item.kind {
             case .prompt(let text, let images):
                 ConversationPrompt(text: text, images: images, at: item.at, image: (actions.source, item.id),
-                                   onCompose: actions.onCompose)
+                                   onCompose: actions.onCompose,
+                                   onRewind: actions.onRewind.map { rewind in { rewind(item) } })
             case .text(let text):
                 ConversationAnswer(text: text, links: actions.links, onOpenPath: actions.onOpenPath,
                                    onCompose: actions.onCompose, onFork: actions.onFork,
-                                   onForkCopy: actions.onForkCopy)
+                                   onForkCopy: actions.onForkCopy, onRunCommand: actions.onRunCommand)
                     .equatable()
             case .tool:
                 ConversationStepsCard(steps: [.tool(item)], live: live, actions: actions)
-            case .notice(let text):
-                if text == ConversationCompacted.notice {
-                    ConversationCompacted()
-                } else {
-                    ConversationNotice(text: text)
-                }
+            case .notice(let text, let kind):
+                ConversationNoticeView(text: text, kind: kind, after: stoppedAfter, next: next, actions: actions)
             }
         }
     }
@@ -88,18 +107,5 @@ struct ConversationPendingPrompt: View {
                 .foregroundStyle(.secondary)
                 .padding(.trailing, 6)
         }
-    }
-}
-
-private struct ConversationNotice: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 2)
     }
 }

@@ -48,17 +48,25 @@ static CONNECTION: Mutex<Option<Connection>> = Mutex::new(None);
 
 pub fn send(app: &AppHandle, method: &'static str) -> Result<(), Unavailable> {
     let mut guard = CONNECTION.lock().unwrap_or_else(|e| e.into_inner());
-    if !guard.as_ref().is_some_and(|c| c.alive.load(Ordering::SeqCst)) {
+    if !guard
+        .as_ref()
+        .is_some_and(|c| c.alive.load(Ordering::SeqCst))
+    {
         *guard = Some(connect(app)?);
     }
     let conn = guard.as_mut().expect("connected above");
     conn.next_id += 1;
     let id = conn.next_id;
     let line = json!({ "id": id, "method": method, "params": { "client": "lpm" } });
-    conn.pending.lock().unwrap_or_else(|e| e.into_inner()).insert(id, method);
+    conn.pending
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(id, method);
     if let Err(e) = writeln!(conn.stream, "{line}") {
         conn.alive.store(false, Ordering::SeqCst);
-        return Err(Unavailable::Failed(format!("could not reach VoiceToText: {e}")));
+        return Err(Unavailable::Failed(format!(
+            "could not reach VoiceToText: {e}"
+        )));
     }
     Ok(())
 }
@@ -72,7 +80,10 @@ pub fn send_if_connected(method: &'static str) -> bool {
     };
     conn.next_id += 1;
     let id = conn.next_id;
-    conn.pending.lock().unwrap_or_else(|e| e.into_inner()).insert(id, method);
+    conn.pending
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(id, method);
     writeln!(conn.stream, "{}", json!({ "id": id, "method": method })).is_ok()
 }
 
@@ -118,10 +129,12 @@ fn spawn_reader(
             let Ok(msg) = serde_json::from_str::<Value>(&line) else {
                 continue;
             };
-            let method = msg
-                .get("id")
-                .and_then(Value::as_u64)
-                .and_then(|id| pending.lock().unwrap_or_else(|e| e.into_inner()).remove(&id));
+            let method = msg.get("id").and_then(Value::as_u64).and_then(|id| {
+                pending
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&id)
+            });
             if let Some(event) = translate(&msg, method) {
                 let _ = app.emit(EVENT, event);
             }
@@ -281,6 +294,9 @@ mod tests {
         std::fs::write(old.join("Info.plist"), "<dict></dict>").unwrap();
         assert!(speaks_api(&dir.path().join("New.app").to_string_lossy()));
         assert!(!speaks_api(&dir.path().join("Old.app").to_string_lossy()));
-        assert!(!declares(&dir.path().join("New.app").to_string_lossy(), AUDIO_MARKER));
+        assert!(!declares(
+            &dir.path().join("New.app").to_string_lossy(),
+            AUDIO_MARKER
+        ));
     }
 }

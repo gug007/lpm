@@ -293,7 +293,12 @@ pub(crate) fn app_bundle_path() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     crate::linkhelper::bundle_of(&exe)
         .map(Path::to_path_buf)
-        .ok_or_else(|| format!("could not determine .app bundle path from {}", exe.display()))
+        .ok_or_else(|| {
+            format!(
+                "could not determine .app bundle path from {}",
+                exe.display()
+            )
+        })
 }
 
 #[tauri::command(async)]

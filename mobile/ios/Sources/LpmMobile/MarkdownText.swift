@@ -13,12 +13,16 @@ struct MarkdownText: View {
     private let selectable: Bool
     /// Where a code or bold span goes when tapped, for the spans that go somewhere.
     private let link: ((String) -> URL?)?
+    /// Opens a terminal with a shell block's commands typed, for its Run in Terminal.
+    private let run: ((String) -> Void)?
 
-    init(_ text: String, speakingBlock: Int? = nil, selectable: Bool = true, link: ((String) -> URL?)? = nil) {
+    init(_ text: String, speakingBlock: Int? = nil, selectable: Bool = true, link: ((String) -> URL?)? = nil,
+         run: ((String) -> Void)? = nil) {
         blocks = MarkdownBlock.parse(text)
         self.speakingBlock = speakingBlock
         self.selectable = selectable
         self.link = link
+        self.run = run
     }
 
     /// The words without their Markdown, a line a block.
@@ -68,30 +72,11 @@ struct MarkdownText: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.leading, CGFloat(depth) * 16)
-        case .code(let wraps):
-            codeBlock(block.text, wraps: wraps)
+        case .code(let wraps, let language):
+            MarkdownCodeBlock(code: block.text, language: language, wraps: wraps, run: run)
         case .rule:
             Divider().padding(.vertical, 2)
         }
-    }
-
-    /// Code keeps its lines and scrolls sideways; a block of words (a drafted
-    /// reply, a quoted message) wraps.
-    @ViewBuilder
-    private func codeBlock(_ code: String, wraps: Bool) -> some View {
-        let text = Text(code)
-            .font(.system(.footnote, design: .monospaced))
-            .padding(10)
-        Group {
-            if wraps {
-                text
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) { text }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground),
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     /// Code blocks paint their own background and are never spoken, so they stay
@@ -120,8 +105,9 @@ struct MarkdownBlock: Identifiable {
         case heading(Int)
         case paragraph
         case listItem(marker: String, depth: Int)
-        /// A fence; `wraps` when it has no language, or a prose one.
-        case code(wraps: Bool)
+        /// A fence, with the language it names; `wraps` when it has none, or a
+        /// prose one.
+        case code(wraps: Bool, language: String)
         case rule
     }
 
@@ -141,7 +127,7 @@ extension MarkdownBlock {
         var blocks: [MarkdownBlock] = []
         var paragraph: [String] = []
         var fenced: [String]?
-        var fenceWraps = true
+        var fenceLanguage = ""
         var nextId = 0
 
         func emit(_ kind: Kind, _ text: String) {
@@ -159,12 +145,12 @@ extension MarkdownBlock {
 
             if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
                 if let open = fenced {
-                    emit(.code(wraps: fenceWraps), open.joined(separator: "\n"))
+                    emit(codeKind(fenceLanguage), open.joined(separator: "\n"))
                     fenced = nil
                 } else {
                     flushParagraph()
                     fenced = []
-                    fenceWraps = proseFence(trimmed)
+                    fenceLanguage = language(trimmed)
                 }
                 continue
             }
@@ -194,7 +180,7 @@ extension MarkdownBlock {
             paragraph.append(trimmed)
         }
 
-        if let open = fenced { emit(.code(wraps: fenceWraps), open.joined(separator: "\n")) }
+        if let open = fenced { emit(codeKind(fenceLanguage), open.joined(separator: "\n")) }
         flushParagraph()
         return blocks
     }
@@ -202,10 +188,14 @@ extension MarkdownBlock {
     private static let proseLanguages: Set<String> = ["", "text", "txt", "plain", "plaintext", "markdown", "md"]
 
     /// A fence that holds words rather than code, by the language that opens it.
-    static func proseFence(_ opening: String) -> Bool {
+    /// The language an opening fence names, "" for none.
+    static func language(_ opening: String) -> String {
         let info = opening.drop { $0 == "`" || $0 == "~" }.trimmingCharacters(in: .whitespaces)
-        let language = info.split(separator: " ").first.map(String.init) ?? ""
-        return proseLanguages.contains(language.lowercased())
+        return info.split(separator: " ").first.map(String.init) ?? ""
+    }
+
+    private static func codeKind(_ language: String) -> Kind {
+        .code(wraps: proseLanguages.contains(language.lowercased()), language: language)
     }
 
     private static func isRule(_ trimmed: String) -> Bool {

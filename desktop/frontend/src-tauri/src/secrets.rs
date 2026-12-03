@@ -36,9 +36,7 @@ mod native {
         kSecAttrAccount, kSecAttrLabel, kSecAttrService, kSecClass, kSecClassGenericPassword,
         kSecReturnData, kSecValueData,
     };
-    use security_framework_sys::keychain_item::{
-        SecItemAdd, SecItemCopyMatching, SecItemDelete,
-    };
+    use security_framework_sys::keychain_item::{SecItemAdd, SecItemCopyMatching, SecItemDelete};
 
     const SERVICE: &str = "lpm";
 
@@ -65,7 +63,8 @@ mod native {
 
     pub fn exists(account: &str) -> Result<bool, String> {
         let query = CFDictionary::from_CFType_pairs(&query_pairs(account));
-        let status = unsafe { SecItemCopyMatching(query.as_concrete_TypeRef(), std::ptr::null_mut()) };
+        let status =
+            unsafe { SecItemCopyMatching(query.as_concrete_TypeRef(), std::ptr::null_mut()) };
         match status {
             0 => Ok(true),
             s if s == errSecItemNotFound => Ok(false),

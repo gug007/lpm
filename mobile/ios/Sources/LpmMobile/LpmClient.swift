@@ -116,6 +116,7 @@ final class LpmClient: NSObject {
     var onActionPopup: ((_ reply: ActionPopupReply) -> Void)?
     var onRunAfter: ((_ waits: [RunAfterWait]) -> Void)?
     var onTodos: ((_ rev: Int, _ items: [TodoItem], _ error: String?) -> Void)?
+    var onQueued: ((_ rev: Int, _ items: [QueuedPrompt], _ refused: RefusedPrompt?) -> Void)?
     var onRunAfterOptions: ((_ project: String, _ action: String, _ options: [RunAfterOption], _ error: String?) -> Void)?
     var onRunAfterArm: ((_ project: String, _ error: String?) -> Void)?
     var onGitChanged: ((_ project: String) -> Void)?
@@ -186,6 +187,7 @@ final class LpmClient: NSObject {
     // The desktop acknowledged (or rejected) an apnsToken registration.
     var onApnsToken: ((_ ok: Bool) -> Void)?
     var onAnswerAgent: ((_ reqId: String, _ error: String?) -> Void)?
+    var onRewindAgent: ((_ reqId: String, _ error: String?) -> Void)?
     var onLiveActivity: ((_ ok: Bool) -> Void)?
     // Composer parity replies.
     var onComposerActions: ((_ actions: [ComposerAction]) -> Void)?
@@ -320,6 +322,7 @@ final class LpmClient: NSObject {
     static let agentLaunchFeature = "agentLaunch"
     static let agentSessionsFeature = "agentSessions"
     static let actionPromptFeature = "actionPrompt"
+    static let typedTerminalFeature = "terminalTyped"
     static let listDirFeature = "listDir"
     static let locatePathFeature = "locatePath"
     static let tabMenuFeature = "tabMenu"
@@ -328,6 +331,7 @@ final class LpmClient: NSObject {
     static let closeWhenDoneFeature = "closeWhenDone"
     static let tabAccountFeature = "tabAccount"
     static let answerAgentFeature = "answerAgent"
+    static let rewindAgentFeature = "rewindAgent"
     static let liveActivityFeature = "liveActivity"
     static let weeklyRecapFeature = "weeklyRecap"
     static let recapMonthFeature = "recapMonth"
@@ -375,6 +379,9 @@ final class LpmClient: NSObject {
     // `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove`, `todoRun` and the
     // `todos` push.
     static let todosFeature = "todos"
+    // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
+    // push: prompts sent while an agent works wait on the Mac for it to finish.
+    static let queuedPromptsFeature = "queuedPrompts"
 
     // Requests made while the link is down or half-dead, delivered on the next
     // `ready`. iOS kills the socket seconds after backgrounding and the
@@ -614,9 +621,9 @@ final class LpmClient: NSObject {
             self.injectInbound(Wire.json([
                 "t": "ready", "serverId": DemoServer.serverId, "serverName": DemoServer.serverName,
                 "features": [ChunkedUpload.feature, Self.serviceLogsWatchFeature, Self.agentAnswersFeature,
-                             Self.agentConversationFeature,
+                             Self.agentConversationFeature, Self.rewindAgentFeature,
                              Self.restartTerminalFeature, Self.agentLaunchFeature, Self.agentSessionsFeature,
-                             Self.actionPromptFeature, Self.listDirFeature, Self.locatePathFeature, Self.tabMenuFeature,
+                             Self.actionPromptFeature, Self.typedTerminalFeature, Self.listDirFeature, Self.locatePathFeature, Self.tabMenuFeature,
                              Self.moveTabFeature, Self.continueInAgentFeature, Self.closeWhenDoneFeature,
                              Self.tabAccountFeature,
                              Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature,
@@ -632,7 +639,7 @@ final class LpmClient: NSObject {
                              Self.gitScanSecretsFeature, Self.gitBranchDiffFeature, Self.gitPrDiscussionFeature,
                              Self.gitIssuesFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature,
-                             Self.runAfterFeature, Self.todosFeature, Self.projectAboutFeature,
+                             Self.runAfterFeature, Self.todosFeature, Self.queuedPromptsFeature, Self.projectAboutFeature,
                              Self.linkIconFeature],
             ]))
         }
@@ -1141,8 +1148,8 @@ final class LpmClient: NSObject {
     }
     func cancelActionBackground(runId: String) { send(Wire.cancelActionBackground(runId: runId)) }
     func requestBackgroundRuns(project: String) { send(Wire.backgroundRuns(project: project)) }
-    func newTerminal(project: String, launch: AgentLaunch = AgentLaunch()) {
-        send(Wire.newTerminal(project: project, launch: launch))
+    func newTerminal(project: String, launch: AgentLaunch = AgentLaunch(), typed: String = "") {
+        send(Wire.newTerminal(project: project, launch: launch, typed: typed))
     }
     func requestAgentOptions() { send(Wire.agentOptions()) }
     func requestAgentSessions(project: String, search: String, limit: Int) {
@@ -1401,6 +1408,12 @@ final class LpmClient: NSObject {
     func todoUpdate(id: String, status: String) { send(Wire.todoUpdate(id: id, status: status)) }
     func todoMove(id: String, before: String?, after: String?) { send(Wire.todoMove(id: id, before: before, after: after)) }
     func todoRemove(id: String) { send(Wire.todoRemove(id: id)) }
+    func requestQueued() { send(Wire.queued()) }
+    func queuePrompt(project: String, terminalId: String, text: String) {
+        send(Wire.queuePrompt(project: project, terminalId: terminalId, text: text))
+    }
+    func queuedSendNow(id: String) { send(Wire.queuedSendNow(id: id)) }
+    func queuedRemove(id: String) { send(Wire.queuedRemove(id: id)) }
     func todoRun(id: String, agent: String, place: String) { send(Wire.todoRun(id: id, agent: agent, place: place)) }
     func requestGitCommitFiles(project: String, hash: String) {
         send(Wire.gitCommitFiles(project: project, hash: hash))
@@ -1435,6 +1448,10 @@ final class LpmClient: NSObject {
     }
     func pickAgentDialog(_ read: AgentDialogRead, option: String, reqId: String) {
         send(Wire.pickAgentDialog(read, option: option, reqId: reqId))
+    }
+    func rewindAgent(project: String, terminalId: String, plan: ConversationRewind.Plan, code: Bool, reqId: String) {
+        send(Wire.rewindAgent(project: project, terminalId: terminalId, item: plan.item, prompt: plan.prompt,
+                              skip: plan.skip, code: code, reqId: reqId))
     }
     func requestActionPopup(project: String, action: String, fresh: Bool) {
         send(Wire.actionPopup(project: project, action: action, fresh: fresh))
@@ -1837,6 +1854,7 @@ final class LpmClient: NSObject {
             case .actionPopup(let reply): self.onActionPopup?(reply)
             case .runAfter(let waits): self.onRunAfter?(waits)
             case .todos(let rev, let items, let error): self.onTodos?(rev, items, error)
+            case .queued(let rev, let items, let refused): self.onQueued?(rev, items, refused)
             case .runAfterOptions(let proj, let action, let options, let error):
                 self.onRunAfterOptions?(proj, action, options, error)
             case .runAfterArm(let proj, let error): self.onRunAfterArm?(proj, error)
@@ -1881,6 +1899,7 @@ final class LpmClient: NSObject {
                 self.onGitAutoSwitchBase?(proj, base, error, pullError)
             case .apnsToken(let ok): self.onApnsToken?(ok)
             case .answerAgent(let reqId, let error): self.onAnswerAgent?(reqId, error)
+            case .rewindAgent(let reqId, let error): self.onRewindAgent?(reqId, error)
             case .liveActivity(let ok): self.onLiveActivity?(ok)
             case .composerActions(let actions): self.onComposerActions?(actions)
             case .transformVariant(let reqId, let idx, let text, let error):

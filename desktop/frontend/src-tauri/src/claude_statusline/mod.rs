@@ -229,7 +229,10 @@ pub(crate) fn restore_for_uninstall() -> Result<(), String> {
     let settings = claude_settings_path();
     let forwarder = remove_claude_statusline_at(&settings);
     let statusline = restore_statusline_at(&settings, &statuslines_dir());
-    for path in account_settings_copies().into_iter().chain(profile_settings()) {
+    for path in account_settings_copies()
+        .into_iter()
+        .chain(profile_settings())
+    {
         let _ = remove_claude_statusline_at(&path);
     }
     forwarder.and(statusline)
@@ -567,7 +570,6 @@ pub fn apply_claude_statusline_custom(spec: Value) -> Result<(), String> {
 pub fn claude_statusline_preset_spec(id: String) -> Result<CustomSpec, String> {
     preset_spec(&id).ok_or_else(|| format!("unknown status line template: {id}"))
 }
-
 
 #[cfg(test)]
 mod forwarder_tests;

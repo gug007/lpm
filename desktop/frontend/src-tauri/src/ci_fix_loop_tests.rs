@@ -79,7 +79,11 @@ fn a_failure_is_typed_only_where_the_agent_still_is() {
     for entries in [nothing_reported, unseen_finish] {
         for since in [400, 600] {
             let given = |at_prompt| {
-                hand_over(&read_agent(entries, "t1", since, at_prompt), at_prompt, "Codex")
+                hand_over(
+                    &read_agent(entries, "t1", since, at_prompt),
+                    at_prompt,
+                    "Codex",
+                )
             };
             assert_eq!(given(Some(false)), Handover::Send);
             assert_eq!(
@@ -122,7 +126,10 @@ fn waiting_for_the_push_ends_only_when_the_agent_cant_get_there() {
         None,
         "the agent is still starting"
     );
-    assert_eq!(fix_verdict(Agent::Done(now - 60_000), "Codex", minute, now), None);
+    assert_eq!(
+        fix_verdict(Agent::Done(now - 60_000), "Codex", minute, now),
+        None
+    );
     assert_eq!(
         fix_verdict(Agent::Done(now - 4 * 60_000), "Codex", minute, now).as_deref(),
         Some("Codex finished without pushing a fix.")
@@ -186,7 +193,10 @@ fn the_line_under_the_switch_says_where_the_round_stands() {
     );
     assert!(watching.progress > 1.0 / 3.0 && watching.progress < 2.0 / 3.0);
     assert!(watching.running());
-    assert_eq!(view(Phase::Fixing, 1).detail, "Claude Code is fixing 7c41e2a");
+    assert_eq!(
+        view(Phase::Fixing, 1).detail,
+        "Claude Code is fixing 7c41e2a"
+    );
     let passed = view(Phase::Passed, 2);
     assert_eq!(passed.detail, "CI passed after 2 rounds");
     assert_eq!(passed.progress, 1.0);

@@ -43,6 +43,10 @@ data class ComposerUiState(
     val commandNotice: CommandNotice? = null,
     /** Why a picked issue couldn't go in the prompt. */
     val issueError: String? = null,
+    /** Why the Mac wouldn't queue a prompt, which is back in the field. */
+    val queueError: String? = null,
+    /** The tab's queued prompts, and whether a prompt sent now joins them. */
+    val queue: ComposerQueueState = ComposerQueueState(),
     /** The link's round trip while it's slow and the composer hasn't said so yet. */
     val slowLinkMs: Int? = null,
     /** What the machine is ("Mac", "PC", "Linux host"), for a warning that names it. */
@@ -99,6 +103,10 @@ data class ComposerUiState(
      */
     fun micInSendSeat(enabled: Boolean): Boolean =
         enabled && composer.sendState == SendState.Empty && !composer.transforming && !videoIdle
+
+    /** Nothing to send while the agent works: Stop has the seat, as on desktop. */
+    fun stopInSendSeat(enabled: Boolean): Boolean =
+        enabled && composer.sendState == SendState.Empty && !videoIdle
 
     fun micBesideSend(enabled: Boolean): Boolean =
         enabled && !stripShown && !micInSendSeat(enabled = true)

@@ -50,12 +50,17 @@ fn apply(doc: &DocumentMut, palette: &mut Palette, font: &mut (Option<String>, O
     if let Some(family) = text(doc, &["font", "normal", "family"]) {
         font.0 = Some(family);
     }
-    if let Some(size) = get(doc, &["font", "size"]).and_then(|s| s.as_float().or(s.as_integer().map(|i| i as f64))) {
+    if let Some(size) =
+        get(doc, &["font", "size"]).and_then(|s| s.as_float().or(s.as_integer().map(|i| i as f64)))
+    {
         font.1 = Some(size);
     }
 }
 
-pub(super) fn look_from(config: &str, load: impl Fn(&str) -> Option<String>) -> Option<TerminalLook> {
+pub(super) fn look_from(
+    config: &str,
+    load: impl Fn(&str) -> Option<String>,
+) -> Option<TerminalLook> {
     let doc: DocumentMut = config.parse().ok()?;
     let mut palette = Palette::default();
     let mut font = (None, None);
@@ -78,7 +83,10 @@ pub(super) fn look() -> Option<TerminalLook> {
     let path = config_path()?;
     let dir = path.parent()?.to_path_buf();
     look_from(&read(&path)?, |p| {
-        let p = p.strip_prefix("~/").map(|rest| home().join(rest)).unwrap_or_else(|| dir.join(p));
+        let p = p
+            .strip_prefix("~/")
+            .map(|rest| home().join(rest))
+            .unwrap_or_else(|| dir.join(p));
         read(&p)
     })
 }
@@ -91,7 +99,10 @@ mod tests {
     fn reads_the_config_over_the_theme_it_imports() {
         let config = "[general]\nimport = [\"themes/nord.toml\"]\n\n[font]\nsize = 13.5\n\n[font.normal]\nfamily = \"Hack\"\n\n[colors.primary]\nbackground = \"0x101010\"\n";
         let theme = "[colors.primary]\nbackground = \"#2e3440\"\nforeground = \"#d8dee9\"\n\n[colors.normal]\nred = \"#bf616a\"\n\n[colors.bright]\nred = \"#d08770\"\n";
-        let look = look_from(config, |p| (p == "themes/nord.toml").then(|| theme.to_string())).unwrap();
+        let look = look_from(config, |p| {
+            (p == "themes/nord.toml").then(|| theme.to_string())
+        })
+        .unwrap();
         assert_eq!(look.font_family.as_deref(), Some("Hack"));
         assert_eq!(look.font_size, Some(13.5));
         let colors = look.colors.unwrap();

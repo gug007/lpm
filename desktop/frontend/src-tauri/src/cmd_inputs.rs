@@ -169,8 +169,14 @@ mod tests {
 
     #[test]
     fn bare_values_are_single_quoted_unless_safe() {
-        assert_eq!(sub("deploy --env {{env}}", &[("env", "staging")]), "deploy --env staging");
-        assert_eq!(sub("git tag {{tag}}", &[("tag", "v1 final")]), "git tag 'v1 final'");
+        assert_eq!(
+            sub("deploy --env {{env}}", &[("env", "staging")]),
+            "deploy --env staging"
+        );
+        assert_eq!(
+            sub("git tag {{tag}}", &[("tag", "v1 final")]),
+            "git tag 'v1 final'"
+        );
         assert_eq!(sub("echo {{msg}}", &[("msg", "it's")]), "echo 'it'\\''s'");
         assert_eq!(sub("run {{flag}}", &[("flag", "")]), "run ''");
     }
@@ -178,22 +184,34 @@ mod tests {
     #[test]
     fn inside_double_quotes_the_string_is_closed_around_the_answer() {
         assert_eq!(
-            sub("echo \"hello {{who}} from {{place}}\"", &[("who", "Ana Smith"), ("place", "office")]),
+            sub(
+                "echo \"hello {{who}} from {{place}}\"",
+                &[("who", "Ana Smith"), ("place", "office")]
+            ),
             "echo \"hello \"'Ana Smith'\" from office\""
         );
-        assert_eq!(sub("echo \"{{x}}\"", &[("x", "$(whoami)")]), "echo \"\"'$(whoami)'\"\"");
+        assert_eq!(
+            sub("echo \"{{x}}\"", &[("x", "$(whoami)")]),
+            "echo \"\"'$(whoami)'\"\""
+        );
         assert_eq!(sub("echo \"[{{x}}]\"", &[("x", "")]), "echo \"[]\"");
     }
 
     #[test]
     fn inside_single_quotes_only_the_quote_is_escaped() {
-        assert_eq!(sub("echo 'hi {{x}}!'", &[("x", "it's me")]), "echo 'hi it'\\''s me!'");
+        assert_eq!(
+            sub("echo 'hi {{x}}!'", &[("x", "it's me")]),
+            "echo 'hi it'\\''s me!'"
+        );
     }
 
     #[test]
     fn command_substitution_resets_the_quoting() {
         assert_eq!(
-            sub("echo \"$(printf %s {{x}})\" {{y}}", &[("x", "a b"), ("y", "c d")]),
+            sub(
+                "echo \"$(printf %s {{x}})\" {{y}}",
+                &[("x", "a b"), ("y", "c d")]
+            ),
             "echo \"$(printf %s 'a b')\" 'c d'"
         );
     }
@@ -222,12 +240,21 @@ mod tests {
     #[test]
     fn escaped_quotes_do_not_open_a_string() {
         assert_eq!(sub("echo \\\"{{x}}", &[("x", "a b")]), "echo \\\"'a b'");
-        assert_eq!(sub("echo \"a\\\"{{x}}\"", &[("x", "a b")]), "echo \"a\\\"\"'a b'\"\"");
+        assert_eq!(
+            sub("echo \"a\\\"{{x}}\"", &[("x", "a b")]),
+            "echo \"a\\\"\"'a b'\"\""
+        );
     }
 
     #[test]
     fn raw_tokens_and_unknown_keys() {
-        assert_eq!(sub("sh -c {{frag|raw}}", &[("frag", "a | b")]), "sh -c a | b");
-        assert_eq!(sub("echo {{other}} {{x}}", &[("x", "y")]), "echo {{other}} y");
+        assert_eq!(
+            sub("sh -c {{frag|raw}}", &[("frag", "a | b")]),
+            "sh -c a | b"
+        );
+        assert_eq!(
+            sub("echo {{other}} {{x}}", &[("x", "y")]),
+            "echo {{other}} y"
+        );
     }
 }

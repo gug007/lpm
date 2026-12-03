@@ -12,6 +12,7 @@ import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import { ensureLang, tokenizeLines, type Token } from "../highlight";
+import { CodeBlockActions } from "./CodeBlockActions";
 
 interface MessageMarkdownProps {
   /** 1-based source line being read aloud, tinted while it plays. */
@@ -191,18 +192,6 @@ const PROSE_LANGS = new Set(["", "text", "txt", "plain", "plaintext", "markdown"
 
 function CodeBlock({ code, lang }: CodeBlockProps) {
   const [lines, setLines] = useState<Token[][] | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  const copy = () => {
-    void navigator.clipboard.writeText(code);
-    setCopied(true);
-  };
-
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
 
   useEffect(() => {
     if (!lang) {
@@ -226,25 +215,17 @@ function CodeBlock({ code, lang }: CodeBlockProps) {
   }, [code, lang]);
 
   return (
-    <div className="my-2 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-code,var(--bg-hover))]">
-      {lang && (
+    <div className="group relative my-2 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-code,var(--bg-hover))]">
+      {lang ? (
         <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
           <span>{lang}</span>
-          <button
-            onClick={copy}
-            className={`rounded px-1 text-[10px] ${
-              copied
-                ? "text-[var(--accent-green-text)]"
-                : "hover:bg-[var(--bg-primary)] hover:text-[var(--text-primary)]"
-            }`}
-            title="Copy"
-          >
-            {copied ? "copied" : "copy"}
-          </button>
+          <CodeBlockActions code={code} lang={lang} />
         </div>
+      ) : (
+        <CodeBlockActions code={code} lang="" />
       )}
       <pre
-        className={`select-text px-3 py-2 text-[12.5px] leading-5 ${
+        className={`select-text py-2 pl-3 text-[12.5px] leading-5 ${lang ? "pr-3" : "pr-9"} ${
           PROSE_LANGS.has(lang.toLowerCase()) ? "whitespace-pre-wrap break-words" : "overflow-x-auto"
         }`}
       >

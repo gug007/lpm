@@ -49,10 +49,21 @@ pub(crate) enum Body {
         text: String,
     },
     Tool(ToolCall),
-    /// What happened to the conversation itself: interrupted, compacted.
+    /// What happened to the conversation itself: interrupted, compacted, or a
+    /// request that failed.
     Notice {
         text: String,
+        notice: NoticeKind,
     },
+}
+
+/// What a notice says happened, so it's drawn by what it is rather than its words.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum NoticeKind {
+    Error,
+    Interrupted,
+    Compacted,
 }
 
 /// One thing the agent did, worded to read as a line: "Edited CheckoutForm.tsx".
@@ -60,8 +71,9 @@ pub(crate) enum Body {
 pub(crate) struct ToolCall {
     pub(crate) what: What,
     pub(crate) verb: String,
-    /// What `verb` becomes once the call is over.
-    #[serde(skip)]
+    /// What `verb` becomes once the call is over, sent while it runs so a call
+    /// its agent left behind can read as over.
+    #[serde(rename = "past", skip_serializing_if = "Option::is_none")]
     pub(crate) done: Option<&'static str>,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) subject: String,
@@ -84,6 +96,15 @@ pub(crate) struct ToolCall {
     /// On a subagent's call.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) agent: Option<AgentRun>,
+    /// On a command still running: the last lines it printed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tail: Option<Vec<String>>,
+    /// On a thought: its words, when the transcript kept them.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) thinking: String,
+    /// On a thought: how long it took, which its verb says.
+    #[serde(skip)]
+    pub(crate) took_ms: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -101,7 +122,8 @@ pub(crate) enum TodoState {
 }
 
 /// A subagent's run: its kind, and once it's back, how long it took in seconds,
-/// how many steps it took and the start of its report.
+/// how many steps it took and the start of its report. While it works, the steps
+/// it has taken so far and the newest of them, where Claude writes them down.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub(crate) struct AgentRun {
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -112,6 +134,8 @@ pub(crate) struct AgentRun {
     pub(crate) steps: Option<u64>,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) report: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) now: String,
 }
 
 impl ToolCall {
@@ -129,6 +153,9 @@ impl ToolCall {
             state: ToolState::Done,
             todos: None,
             agent: None,
+            tail: None,
+            thinking: String::new(),
+            took_ms: 0,
         }
     }
 
@@ -144,7 +171,7 @@ impl ToolCall {
     }
 
     pub(crate) fn over(&mut self, state: ToolState) {
-        if let Some(done) = self.done {
+        if let Some(done) = self.done.take() {
             self.verb = done.to_string();
         }
         self.state = state;
@@ -167,6 +194,7 @@ pub(crate) enum What {
     Edit,
     Run,
     Other,
+    Think,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]

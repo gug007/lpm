@@ -47,7 +47,11 @@ fn item(p: &Place, name: &str) -> Vec<u8> {
 fn only_lpms_skills_are_listed_and_the_rest_are_held() {
     let p = place();
     write(&p.skills, "mine/SKILL.md", &doc("body"));
-    write(&p.skills, "theirs/SKILL.md", "---\nname: theirs\ndescription: d\n---\n\nbody\n");
+    write(
+        &p.skills,
+        "theirs/SKILL.md",
+        "---\nname: theirs\ndescription: d\n---\n\nbody\n",
+    );
     let list = listed(&p);
     assert_eq!(list.skills.keys().collect::<Vec<_>>(), ["mine"]);
     assert_eq!(list.held, ["theirs"]);
@@ -113,7 +117,9 @@ fn a_skill_stays_in_the_folder_this_computer_keeps_it_in() {
     write(&to.claude, "deploy/SKILL.md", &doc("old"));
     write(&from.skills, "deploy/SKILL.md", &doc("new"));
     apply_to(&store(&to), "deploy", &item(&from, "deploy")).unwrap();
-    assert!(std::fs::read_to_string(to.claude.join("deploy/SKILL.md")).unwrap().contains("new"));
+    assert!(std::fs::read_to_string(to.claude.join("deploy/SKILL.md"))
+        .unwrap()
+        .contains("new"));
     assert!(!to.skills.join("deploy").exists());
 }
 
@@ -126,7 +132,10 @@ fn someone_elses_skill_is_never_replaced_or_deleted() {
 
     assert!(apply_to(&store(&to), "lint", &item(&from, "lint")).is_err());
     assert!(delete_from(&store(&to), "lint").is_err());
-    assert_eq!(std::fs::read_to_string(to.claude.join("lint/SKILL.md")).unwrap(), theirs);
+    assert_eq!(
+        std::fs::read_to_string(to.claude.join("lint/SKILL.md")).unwrap(),
+        theirs
+    );
 }
 
 #[test]
@@ -148,7 +157,10 @@ fn a_path_out_of_the_folder_is_refused() {
             { "path": path, "b64": "" },
         ] })
         .to_string();
-        assert!(apply_to(&store(&to), "x", sent.as_bytes()).is_err(), "{path}");
+        assert!(
+            apply_to(&store(&to), "x", sent.as_bytes()).is_err(),
+            "{path}"
+        );
     }
     assert!(!to.skills.join("x").exists());
 }
@@ -194,7 +206,9 @@ fn a_linked_skill_folder_is_held_and_never_written_through() {
 
     assert_eq!(listed(&to).held, ["deploy"]);
     assert!(apply_to(&store(&to), "deploy", &item(&from, "deploy")).is_err());
-    assert!(std::fs::read_to_string(elsewhere.join("SKILL.md")).unwrap().contains("mine"));
+    assert!(std::fs::read_to_string(elsewhere.join("SKILL.md"))
+        .unwrap()
+        .contains("mine"));
 }
 
 #[cfg(unix)]
@@ -222,7 +236,11 @@ fn a_backup_holds_lpms_skills_and_not_the_others() {
     let p = place();
     write(&p.skills, "mine/SKILL.md", &doc("body"));
     write(&p.skills, "mine/scripts/go.sh", "x");
-    write(&p.skills, "theirs/SKILL.md", "---\nname: theirs\ndescription: d\n---\n\nbody\n");
+    write(
+        &p.skills,
+        "theirs/SKILL.md",
+        "---\nname: theirs\ndescription: d\n---\n\nbody\n",
+    );
     let dst = p._dir.path().join("backup");
     back_up_from(&store(&p), &dst).unwrap();
     assert!(dst.join("mine/scripts/go.sh").is_file());

@@ -56,6 +56,10 @@ pub fn apply() {
         return;
     }
     unsafe {
-        RegDeleteKeyValueW(HKEY_CURRENT_USER, crate::sys::wide(KEY).as_ptr(), crate::sys::wide(VALUE).as_ptr());
+        RegDeleteKeyValueW(
+            HKEY_CURRENT_USER,
+            crate::sys::wide(KEY).as_ptr(),
+            crate::sys::wide(VALUE).as_ptr(),
+        );
     }
 }

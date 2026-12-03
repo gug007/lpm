@@ -8,7 +8,7 @@ struct ConversationItem: Identifiable, Equatable {
         case prompt(text: String, images: Int)
         case text(String)
         case tool(ConversationTool)
-        case notice(String)
+        case notice(String, ConversationNoticeKind?)
     }
 
     let id: String
@@ -40,7 +40,7 @@ struct ConversationItem: Identifiable, Equatable {
         case "prompt": kind = .prompt(text: text, images: o["images"] as? Int ?? 0)
         case "text": kind = .text(text)
         case "tool": kind = .tool(ConversationTool(o))
-        case "notice": kind = .notice(text)
+        case "notice": kind = .notice(text, ConversationNoticeKind(o["notice"] as? String, text: text))
         default: return nil
         }
     }
@@ -52,6 +52,8 @@ struct ConversationTool: Equatable {
 
     let what: String
     let verb: String
+    /// While it runs: what `verb` becomes once it's over ("Ran").
+    let past: String
     let subject: String
     /// The subject is a name or a command rather than words.
     let code: Bool
@@ -65,13 +67,19 @@ struct ConversationTool: Equatable {
     let todos: [ConversationTodo]?
     /// On a subagent's call.
     let agent: ConversationAgentRun?
+    /// On a command still running: the last lines it printed.
+    let tail: [String]?
+    /// On a thought ("Thought for 31s"): its words, when the transcript kept them.
+    let thinking: String
 
     /// Reading or searching: a run of these folds into one line.
     var isLookup: Bool { what == "read" || what == "search" }
+    var isThought: Bool { what == "think" }
 
     init(_ o: [String: Any]) {
         what = o["what"] as? String ?? ""
         verb = o["verb"] as? String ?? ""
+        past = o["past"] as? String ?? ""
         subject = o["subject"] as? String ?? ""
         code = o["code"] as? Bool ?? false
         path = o["path"] as? String ?? ""
@@ -81,6 +89,8 @@ struct ConversationTool: Equatable {
         state = State(rawValue: o["state"] as? String ?? "") ?? .done
         todos = (o["todos"] as? [Any]).map { $0.compactMap { ($0 as? [String: Any]).map(ConversationTodo.init) } }
         agent = (o["agent"] as? [String: Any]).map(ConversationAgentRun.init)
+        tail = o["tail"] as? [String]
+        thinking = o["thinking"] as? String ?? ""
     }
 }
 
@@ -103,18 +113,21 @@ struct ConversationTodo: Equatable {
 }
 
 /// A subagent's run: its kind ("Explore"), and once it's back, how long it took,
-/// how many steps it took, and the start of its report as markdown.
+/// how many steps it took, and the start of its report as markdown. While it
+/// works, the steps it has taken so far and the newest ("Searching retry").
 struct ConversationAgentRun: Equatable {
     let kind: String
     let took: TimeInterval?
     let steps: Int?
     let report: String
+    let now: String
 
     init(_ o: [String: Any]) {
         kind = o["kind"] as? String ?? ""
         took = (o["took"] as? NSNumber)?.doubleValue
         steps = (o["steps"] as? NSNumber)?.intValue
         report = o["report"] as? String ?? ""
+        now = o["now"] as? String ?? ""
     }
 }
 

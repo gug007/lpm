@@ -34,7 +34,10 @@ fn the_field_reads_as_a_list_a_word_or_nothing() {
         parse(Some(&MachinesValue::Many(ids(&["a", " b ", "a", "ANY"])))),
         Some(listed(&["a", "b"], true))
     );
-    assert_eq!(parse(Some(&MachinesValue::One("any".into()))), Some(listed(&[], true)));
+    assert_eq!(
+        parse(Some(&MachinesValue::One("any".into()))),
+        Some(listed(&[], true))
+    );
     assert_eq!(parse(Some(&MachinesValue::Many(ids(&["", " "])))), None);
 }
 
@@ -49,10 +52,19 @@ fn a_listed_computer_waits_only_for_the_ones_before_it() {
 #[test]
 fn any_computer_goes_after_the_listed_ones_in_hostid_order() {
     let m = listed(&["m"], true);
-    assert_eq!(ahead_of(&m, "q", &ids(&["m", "r", "p"])), Some(ids(&["m", "p"])));
-    assert_eq!(ahead_of(&listed(&[], true), "b", &ids(&["c", "a"])), Some(ids(&["a"])));
+    assert_eq!(
+        ahead_of(&m, "q", &ids(&["m", "r", "p"])),
+        Some(ids(&["m", "p"]))
+    );
+    assert_eq!(
+        ahead_of(&listed(&[], true), "b", &ids(&["c", "a"])),
+        Some(ids(&["a"]))
+    );
     assert_eq!(others(&m, "q", &ids(&["m", "r"])), ids(&["m", "r"]));
-    assert_eq!(others(&listed(&["a", "b"], false), "a", &ids(&["c"])), ids(&["b"]));
+    assert_eq!(
+        others(&listed(&["a", "b"], false), "a", &ids(&["c"])),
+        ids(&["b"])
+    );
 }
 
 #[test]
@@ -68,7 +80,10 @@ fn one_ahead_that_dropped_off_gets_a_few_minutes_per_place() {
     assert_eq!(turn(&[Ahead::Away(STAND_IN_GRACE)]), Turn::Run);
     let both = [Ahead::Away(STAND_IN_GRACE), Ahead::Away(3600)];
     assert_eq!(turn(&both), Turn::Wait);
-    assert_eq!(turn(&[Ahead::Away(2 * STAND_IN_GRACE), Ahead::Passes]), Turn::Run);
+    assert_eq!(
+        turn(&[Ahead::Away(2 * STAND_IN_GRACE), Ahead::Passes]),
+        Turn::Run
+    );
 }
 
 #[test]
@@ -209,8 +224,10 @@ fn decide_with(
     now: u64,
     seen: u64,
 ) -> Decision {
-    let mut answers: HashMap<String, Answer> =
-        answers.into_iter().map(|(id, a)| (id.to_string(), a)).collect();
+    let mut answers: HashMap<String, Answer> = answers
+        .into_iter()
+        .map(|(id, a)| (id.to_string(), a))
+        .collect();
     decide(m, me, known, |id| answers.remove(id), fire, now, seen)
 }
 
@@ -218,7 +235,15 @@ const FIRE: u64 = 1_000_000;
 
 #[test]
 fn a_computer_not_listed_leaves_the_run_alone() {
-    let d = decide_with(&listed(&["a"], false), "b", &[up("a")], vec![], FIRE, FIRE, FIRE);
+    let d = decide_with(
+        &listed(&["a"], false),
+        "b",
+        &[up("a")],
+        vec![],
+        FIRE,
+        FIRE,
+        FIRE,
+    );
     assert_eq!(d.plan, Plan::Skip);
 }
 
@@ -268,7 +293,15 @@ fn a_listed_computer_this_one_isnt_paired_with_doesnt_hold_the_run_up() {
 fn the_first_skips_a_missed_run_another_made_and_keeps_it() {
     let m = listed(&["a", "b"], false);
     let late = FIRE + 3600;
-    let d = decide_with(&m, "a", &[up("b")], vec![("b", ran_at(FIRE + 300))], FIRE, late, late);
+    let d = decide_with(
+        &m,
+        "a",
+        &[up("b")],
+        vec![("b", ran_at(FIRE + 300))],
+        FIRE,
+        late,
+        late,
+    );
     assert_eq!(d.plan, Plan::Skip);
     assert_eq!(d.take.len(), 1);
     assert_eq!(d.take[0].0, "b");
@@ -285,7 +318,15 @@ fn the_first_skips_a_missed_run_another_made_and_keeps_it() {
 fn the_first_runs_what_nobody_ran_and_still_keeps_older_runs() {
     let m = listed(&["a", "b"], false);
     let late = FIRE + 3600;
-    let d = decide_with(&m, "a", &[up("b")], vec![("b", ran_at(FIRE - 60))], FIRE, late, late);
+    let d = decide_with(
+        &m,
+        "a",
+        &[up("b")],
+        vec![("b", ran_at(FIRE - 60))],
+        FIRE,
+        late,
+        late,
+    );
     assert_eq!(d.plan, Plan::Run);
     assert_eq!(d.take.len(), 1);
 }
@@ -296,7 +337,15 @@ fn a_missed_run_waits_a_little_for_the_others_to_come_back() {
     let woke = FIRE + 3600;
     let d = decide_with(&m, "a", &[down("b", 0)], vec![], FIRE, woke, woke);
     assert_eq!(d.plan, Plan::Hold);
-    let d = decide_with(&m, "a", &[down("b", 0)], vec![], FIRE, woke + CATCH_UP_GRACE, woke);
+    let d = decide_with(
+        &m,
+        "a",
+        &[down("b", 0)],
+        vec![],
+        FIRE,
+        woke + CATCH_UP_GRACE,
+        woke,
+    );
     assert_eq!(d.plan, Plan::Run);
     // On time, the first doesn't wait for anyone.
     let d = decide_with(&m, "a", &[down("b", 0)], vec![], FIRE, FIRE + 30, FIRE);
@@ -332,7 +381,15 @@ fn with_any_a_lower_hostid_that_is_on_and_has_it_goes_first() {
         FIRE,
     );
     assert_eq!(d.plan, Plan::Skip);
-    let d = decide_with(&m, "b", &[down("a", STAND_IN_GRACE), up("c")], vec![], FIRE, FIRE, FIRE);
+    let d = decide_with(
+        &m,
+        "b",
+        &[down("a", STAND_IN_GRACE), up("c")],
+        vec![],
+        FIRE,
+        FIRE,
+        FIRE,
+    );
     assert_eq!(d.plan, Plan::Run);
 }
 
@@ -344,7 +401,8 @@ fn resolved(text: &str) -> JobResolved {
 #[test]
 fn a_job_naming_its_computers_is_switched_in_its_config_and_an_older_pause_holds() {
     let on = resolved("schedule: { manual: true }\nrun: { cmd: x }\nmachines: [m]");
-    let off = resolved("schedule: { manual: true }\nrun: { cmd: x }\nmachines: [m]\nenabled: false");
+    let off =
+        resolved("schedule: { manual: true }\nrun: { cmd: x }\nmachines: [m]\nenabled: false");
     let mut st = JobState {
         enabled_override: Some(true),
         ..JobState::default()

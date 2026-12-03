@@ -199,7 +199,10 @@ fn evict_stalest_drops_the_transcript_written_longest_ago() {
 
     evict_stalest(&mut cache);
 
-    let mut left: Vec<_> = cache.keys().map(|p| p.to_string_lossy().into_owned()).collect();
+    let mut left: Vec<_> = cache
+        .keys()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
     left.sort();
     assert_eq!(left, ["idle.jsonl", "live.jsonl"]);
 }

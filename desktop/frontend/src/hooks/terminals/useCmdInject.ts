@@ -1,6 +1,6 @@
 import { useRef, useCallback, type RefObject } from "react";
 import { EventsOn } from "../../../bridge/runtime";
-import { interactivePaneOutputAt } from "../../components/InteractivePane";
+import { interactivePaneOutputAt, pasteIntoTerminal } from "../../components/InteractivePane";
 import { sendTerminalInput } from "../../terminal-io";
 
 // Injection waits for pty output to go quiet for PROMPT_IDLE_MS before
@@ -112,6 +112,24 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
     [scheduleInputInject, scheduleSeedInject],
   );
 
+  // Leave `text` at the shell's prompt for the user to run, pasted as a paste is
+  // so a command of several lines waits there whole. A tab not drawn yet has no
+  // paste, so its shell gets the bracketed-paste markers itself.
+  const scheduleTypedInject = useCallback(
+    (id: string, text: string) => {
+      runWhenIdle(
+        id,
+        () => {
+          if (pasteIntoTerminal(id, text)) return;
+          const typed = text.includes("\n") ? `\x1b[200~${text}\x1b[201~` : text;
+          sendTerminalInput(id, typed).catch(() => {});
+        },
+        true,
+      );
+    },
+    [runWhenIdle],
+  );
+
   // Teardown helper for the orchestrator's unmount effect: tear down any
   // in-flight command injections.
   const cancelPendingInjects = useCallback(() => {
@@ -120,5 +138,5 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
     cleanups.clear();
   }, []);
 
-  return { scheduleCmdInject, scheduleSeedInject, cancelPendingInjects };
+  return { scheduleCmdInject, scheduleSeedInject, scheduleTypedInject, cancelPendingInjects };
 }

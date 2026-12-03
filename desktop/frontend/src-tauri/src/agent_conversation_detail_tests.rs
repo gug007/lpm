@@ -113,6 +113,23 @@ fn a_call_still_running_has_its_input_alone() {
 }
 
 #[test]
+fn an_edit_waiting_on_approval_shows_the_change_it_proposes() {
+    let (_dir, transcript) = written(
+        AgentProvider::Claude,
+        &[
+            json!({"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Edit", "input": {"file_path": "/nowhere/a.ts", "old_string": "a", "new_string": "b"}}]}}),
+        ],
+    );
+    assert_eq!(
+        brief(&read(&transcript, "t1").unwrap().unwrap()),
+        [
+            ("File", Style::Code, "/nowhere/a.ts"),
+            ("", Style::Diff, "@@ -1,1 +1,1 @@\n-a\n+b")
+        ]
+    );
+}
+
+#[test]
 fn a_codex_change_shows_the_file_its_line_is_about() {
     let (_dir, transcript) = written(
         AgentProvider::Codex,
@@ -133,4 +150,18 @@ fn a_codex_change_shows_the_file_its_line_is_about() {
     );
     let first = read(&transcript, "turn:f#0").unwrap().unwrap();
     assert_eq!(first[1].style, Style::Diff);
+}
+
+#[test]
+fn a_subagent_shows_its_report_without_what_claude_code_adds() {
+    let parts = claude_call(
+        "Agent",
+        json!({"description": "Audit the forms", "prompt": "Look"}),
+        json!({"content": "Found 4 forms.\nagentId: a1 (use SendMessage)\n<usage>tokens: 9</usage>"}),
+        json!({"status": "completed", "agentType": "Explore"}),
+    );
+    assert_eq!(
+        brief(&parts).last(),
+        Some(&("Output", Style::Markdown, "Found 4 forms."))
+    );
 }

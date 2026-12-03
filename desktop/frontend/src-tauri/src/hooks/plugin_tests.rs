@@ -14,7 +14,11 @@ fn hooks_of(plugin: &str) -> Value {
 pub(in crate::hooks) fn assert_hooks_for_every_state(plugin: &Plugin) {
     let source = plugin.render(&HookForm::Shell);
     assert!(source.starts_with(plugin.source));
-    assert!(source.lines().next().unwrap().starts_with("// lpm status plugin"));
+    assert!(source
+        .lines()
+        .next()
+        .unwrap()
+        .starts_with("// lpm status plugin"));
     assert!(source.contains(MARKER));
     assert!(!source.contains(HOOKS_SLOT));
     let hooks = hooks_of(&source);
@@ -22,12 +26,18 @@ pub(in crate::hooks) fn assert_hooks_for_every_state(plugin: &Plugin) {
     for state in STATES {
         assert_eq!(hooks[state][0], "/bin/sh", "{state}");
         assert_eq!(hooks[state][1][0], "-c", "{state}");
-        assert!(hooks[state][1][1].as_str().unwrap().ends_with(MARKER), "{state}");
+        assert!(
+            hooks[state][1][1].as_str().unwrap().ends_with(MARKER),
+            "{state}"
+        );
     }
 
     for state in STATES {
         let line = hooks[state][1][1].as_str().unwrap();
-        assert!(!line.contains(" & }"), "{state}: delivered in the background, so out of order");
+        assert!(
+            !line.contains(" & }"),
+            "{state}: delivered in the background, so out of order"
+        );
     }
 
     let cli = HookForm::Cli(PathBuf::from(r"C:\Program Files\lpm\lpm-cli.exe"));
@@ -35,7 +45,10 @@ pub(in crate::hooks) fn assert_hooks_for_every_state(plugin: &Plugin) {
     for state in STATES {
         assert_eq!(
             hooks[state],
-            json!([r"C:\Program Files\lpm\lpm-cli.exe", ["hook", plugin.kind.id(), state, MARKER]])
+            json!([
+                r"C:\Program Files\lpm\lpm-cli.exe",
+                ["hook", plugin.kind.id(), state, MARKER]
+            ])
         );
     }
 }
@@ -49,8 +62,12 @@ pub(in crate::hooks) fn frames_by_state(plugin: &Plugin) -> Vec<String> {
         .iter()
         .map(|state| {
             let cmd = hooks[state][1][1].as_str().unwrap();
-            let frame = crate::hooks::test_support::run_hook_in_project(cmd, r#"{"session_id":"ses_1"}"#, "proj")
-                .expect(state);
+            let frame = crate::hooks::test_support::run_hook_in_project(
+                cmd,
+                r#"{"session_id":"ses_1"}"#,
+                "proj",
+            )
+            .expect(state);
             frame.split(" --reporter-pid=").next().unwrap().to_string()
         })
         .collect()
@@ -61,8 +78,16 @@ pub(in crate::hooks) fn frames_by_state(plugin: &Plugin) -> Vec<String> {
 /// plugin at argv[2] and feeds it the events in argv[3] (JSON) as the agent
 /// would. None when Node isn't installed.
 #[cfg(unix)]
-pub(in crate::hooks) fn reported(plugin: &Plugin, harness: &str, events: Vec<Value>) -> Option<Vec<String>> {
-    if std::process::Command::new("node").arg("--version").output().is_err() {
+pub(in crate::hooks) fn reported(
+    plugin: &Plugin,
+    harness: &str,
+    events: Vec<Value>,
+) -> Option<Vec<String>> {
+    if std::process::Command::new("node")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
         eprintln!("node not found: {:?} plugin turns not checked", plugin.kind);
         return None;
     }
@@ -71,7 +96,10 @@ pub(in crate::hooks) fn reported(plugin: &Plugin, harness: &str, events: Vec<Val
     let hooks = STATES
         .iter()
         .map(|state| {
-            let record = format!("printf '%s %s\\n' {state} \"$(cat)\" >> '{}'", log.display());
+            let record = format!(
+                "printf '%s %s\\n' {state} \"$(cat)\" >> '{}'",
+                log.display()
+            );
             (state.to_string(), json!(["/bin/sh", ["-c", record]]))
         })
         .collect();
@@ -85,11 +113,18 @@ pub(in crate::hooks) fn reported(plugin: &Plugin, harness: &str, events: Vec<Val
         .arg(Value::Array(events).to_string())
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let log = std::fs::read_to_string(&log).unwrap_or_default();
     Some(
         log.lines()
-            .map(|line| line.replace(r#" {"session_id":"#, " ").replace(['"', '}'], ""))
+            .map(|line| {
+                line.replace(r#" {"session_id":"#, " ")
+                    .replace(['"', '}'], "")
+            })
             .collect(),
     )
 }
@@ -107,7 +142,10 @@ fn install_waits_for_the_agent_rewrites_only_on_change_and_uninstall_takes_only_
     let dir = td.path().join("agent");
     let path = PLUGIN.path_in(&dir);
     PLUGIN.install(Some(&dir));
-    assert!(!dir.exists(), "the agent isn't installed: nothing is created");
+    assert!(
+        !dir.exists(),
+        "the agent isn't installed: nothing is created"
+    );
 
     std::fs::create_dir(&dir).unwrap();
     PLUGIN.install(Some(&dir));

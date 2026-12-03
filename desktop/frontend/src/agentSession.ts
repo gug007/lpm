@@ -9,6 +9,8 @@ export type AgentSessionProvider = "claude" | "codex";
 export interface AgentSessionRef {
   provider: AgentSessionProvider;
   sessionId: string;
+  /** A Claude fork that saved nothing yet: the session it branched from. */
+  forkedFrom?: string;
 }
 
 // Every agent whose past conversations Resume session lists. Claude and Codex

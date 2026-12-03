@@ -132,7 +132,11 @@ mod commands {
     #[test]
     fn json_output_is_data_and_other_output_is_text() {
         let tmp = tempfile::tempdir().unwrap();
-        let out = make("p", "a", &site(tmp.path(), with_data("$(echo '{\"total\": 3}')")));
+        let out = make(
+            "p",
+            "a",
+            &site(tmp.path(), with_data("$(echo '{\"total\": 3}')")),
+        );
         assert_eq!(out.data, serde_json::json!({ "total": 3 }));
         assert!(out.text.is_empty());
         let out = make("p", "a", &site(tmp.path(), with_data("$(echo 12 commits)")));
@@ -143,7 +147,11 @@ mod commands {
     #[test]
     fn a_failing_data_command_keeps_the_page() {
         let tmp = tempfile::tempdir().unwrap();
-        let out = make("p", "a", &site(tmp.path(), with_data("$(echo 'bad token' >&2; exit 1)")));
+        let out = make(
+            "p",
+            "a",
+            &site(tmp.path(), with_data("$(echo 'bad token' >&2; exit 1)")),
+        );
         assert_eq!(out.html.as_deref(), Some("<p></p>"));
         assert_eq!(out.data_error, "The data command exited with 1: bad token.");
     }
@@ -172,7 +180,11 @@ fn a_held_command_says_why_and_runs_nothing() {
     let mut held_site = site(tmp.path(), html(&format!("$({command})")));
     held_site.held.insert(command);
     let out = make("p", "a", &held_site);
-    assert!(out.error.contains("wait until you allow them"), "{}", out.error);
+    assert!(
+        out.error.contains("wait until you allow them"),
+        "{}",
+        out.error
+    );
     assert!(out.html.is_none());
     assert!(!marker.exists());
 }
@@ -188,7 +200,10 @@ fn a_held_page_from_a_file_waits_too() {
     assert!(out.html.is_none());
 
     held_site.held.clear();
-    assert_eq!(make("p", "a", &held_site).html.as_deref(), Some("<p>run</p>"));
+    assert_eq!(
+        make("p", "a", &held_site).html.as_deref(),
+        Some("<p>run</p>")
+    );
 }
 
 #[test]
@@ -222,7 +237,11 @@ fn a_repo_popup_cant_read_a_file_outside_the_project() {
         ..def.clone()
     };
     let out = make("p", "a", &site(project.path(), repo));
-    assert!(out.data_error.contains("outside the project"), "{}", out.data_error);
+    assert!(
+        out.data_error.contains("outside the project"),
+        "{}",
+        out.data_error
+    );
     assert_eq!(out.text, "");
 
     let out = make("p", "a", &site(project.path(), def));

@@ -20,7 +20,10 @@ fn reads_the_three_kinds_and_numbers_unnamed_questions() {
         .map(|q| (q.id.as_str(), q.kind.as_str()))
         .collect();
     assert_eq!(kinds, [("q1", CONFIRM), ("q2", CHOICE), ("notes", TEXT)]);
-    assert_eq!(req.questions[1].options[1].description.as_deref(), Some("Frankfurt"));
+    assert_eq!(
+        req.questions[1].options[1].description.as_deref(),
+        Some("Frankfurt")
+    );
 }
 
 #[test]
@@ -83,7 +86,11 @@ fn confirm_answers_take_booleans_words_and_the_button_labels() {
         (json!("N"), false),
         (json!("Hold"), false),
     ] {
-        assert_eq!(normalize_one(q, &given).unwrap(), Some(json!(expected)), "{given}");
+        assert_eq!(
+            normalize_one(q, &given).unwrap(),
+            Some(json!(expected)),
+            "{given}"
+        );
     }
     assert!(normalize_one(q, &json!("perhaps")).is_err());
     assert_eq!(normalize_one(q, &json!("")).unwrap(), None);
@@ -96,7 +103,10 @@ fn choice_answers_match_labels_and_take_own_words_only_with_other() {
         { "type": "choice", "text": "Tags?", "options": ["a", "b", "c"], "multiple": true, "other": true },
     ]}));
     let (one, many) = (&ask.questions[0], &ask.questions[1]);
-    assert_eq!(normalize_one(one, &json!("EU-WEST")).unwrap(), Some(json!(["eu-west"])));
+    assert_eq!(
+        normalize_one(one, &json!("EU-WEST")).unwrap(),
+        Some(json!(["eu-west"]))
+    );
     assert!(normalize_one(one, &json!("ap-south")).is_err());
     assert!(normalize_one(one, &json!(["us-east", "eu-west"])).is_err());
     assert_eq!(
@@ -114,7 +124,8 @@ fn every_required_question_needs_an_answer() {
     ]}));
     assert!(normalize_answers(&ask.questions, &json!({})).is_err());
     assert!(normalize_answers(&ask.questions, &json!("yes")).is_err());
-    let answers = normalize_answers(&ask.questions, &json!({ "q1": "yes", "notes": "  " })).unwrap();
+    let answers =
+        normalize_answers(&ask.questions, &json!({ "q1": "yes", "notes": "  " })).unwrap();
     assert_eq!(Value::Object(answers), json!({ "q1": true }));
 }
 
@@ -127,7 +138,10 @@ fn expiry_uses_the_defaults_only_when_they_cover_everything() {
     covered.expire(500);
     assert_eq!(covered.status, ANSWERED);
     assert!(covered.auto);
-    assert_eq!(Value::Object(covered.answers.clone()), json!({ "q1": false }));
+    assert_eq!(
+        Value::Object(covered.answers.clone()),
+        json!({ "q1": false })
+    );
 
     let mut uncovered = ask_of(json!({ "questions": [
         { "type": "confirm", "text": "Deploy?", "default": "no" },
@@ -145,8 +159,11 @@ fn the_agent_reads_its_answers_by_label() {
         { "type": "choice", "text": "Regions?", "options": ["us-east", "eu-west"], "multiple": true },
         { "text": "Notes?", "optional": true },
     ]}));
-    let answers =
-        normalize_answers(&ask.questions, &json!({ "q1": true, "q2": ["eu-west", "us-east"] })).unwrap();
+    let answers = normalize_answers(
+        &ask.questions,
+        &json!({ "q1": true, "q2": ["eu-west", "us-east"] }),
+    )
+    .unwrap();
     ask.answer(answers, 200, false);
     assert_eq!(
         ask.answer_text(),

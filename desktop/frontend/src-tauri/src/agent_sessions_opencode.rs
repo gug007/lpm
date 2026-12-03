@@ -4,7 +4,9 @@
 //! row; OpenCode 1 in `session`. Columns differ across versions, so each one is
 //! probed before it appears in a statement, as codex's are.
 use crate::agent_session_titles::{compact_fallback, compact_title};
-use crate::agent_sessions::{escape_like, open_store, root_spellings, AgentSessionSummary, StorePage};
+use crate::agent_sessions::{
+    escape_like, open_store, root_spellings, AgentSessionSummary, StorePage,
+};
 use rusqlite::Connection;
 use std::collections::HashSet;
 use std::path::Path;

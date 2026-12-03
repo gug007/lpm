@@ -27,7 +27,10 @@ fn limit_defaults_to_one_and_stays_within_the_pick_list() {
 
 #[test]
 fn budget_drops_the_oldest_answers_first() {
-    let kept = within_budget(vec![answer("newest"), answer("middle"), answer("oldest")], 12);
+    let kept = within_budget(
+        vec![answer("newest"), answer("middle"), answer("oldest")],
+        12,
+    );
     assert_eq!(texts(&kept), ["newest", "middle"]);
 }
 
@@ -48,7 +51,10 @@ fn session_needs_both_provider_and_id() {
             session_id: "abc-123".into(),
         })
     );
-    assert_eq!(AgentSession::from_value(&json!({ "provider": "codex" })), None);
+    assert_eq!(
+        AgentSession::from_value(&json!({ "provider": "codex" })),
+        None
+    );
     assert_eq!(
         AgentSession::from_value(&json!({ "provider": "", "sessionId": "abc" })),
         None

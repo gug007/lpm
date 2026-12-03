@@ -86,7 +86,7 @@ class DemoServerTest {
         "markStatusUnread", "duplicateDefaults", "start", "stop",
         "toggleService", "services", "fileChunk", "serviceLogs", "serviceLogsWatch",
         "serviceLogsUnwatch", "conversationWatch", "conversationUnwatch", "conversationPage",
-        "conversationDetail", "renameProject", "setProjectAbout", "linkIcon",
+        "conversationDetail", "rewindAgent", "renameProject", "setProjectAbout", "linkIcon",
         "setWorkStatus", "remove", "duplicate",
         "createProject", "createSshProject", "cloneProject", "listDirs", "listSshHosts",
         "sidebarCreateFolder", "sidebarRenameFolder", "sidebarDeleteFolder", "sidebarMoveProject",
@@ -135,6 +135,7 @@ class DemoServerTest {
         "writeFile", "agentOptions", "agentSessions", "resumeSession", "listDir", "locatePath",
         "talkPlan", "talkRun",
         "runAfterList", "runAfterOptions", "runAfterArm", "runAfterCancel",
-        "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun"
+        "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun",
+        "queued", "queuePrompt", "queuedSendNow", "queuedRemove"
     )
 }

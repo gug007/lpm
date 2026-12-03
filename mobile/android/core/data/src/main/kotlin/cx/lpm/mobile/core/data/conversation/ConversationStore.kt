@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.requestConversationDetail
 import cx.lpm.mobile.core.data.client.requestConversationImage
 import cx.lpm.mobile.core.data.client.requestConversationPage
+import cx.lpm.mobile.core.data.client.rewindAgent
 import cx.lpm.mobile.core.data.client.unwatchConversation
 import cx.lpm.mobile.core.data.client.watchConversation
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -15,6 +16,7 @@ import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
@@ -60,6 +62,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     private val pages = MacRequests<ConversationPageReply>(REQUEST_TIMEOUT_MS)
     private val parts = MacRequests<ConversationDetailReply>(REQUEST_TIMEOUT_MS)
     private val pictures = MacRequests<ConversationImageReply>(IMAGE_TIMEOUT_MS)
+    private val rewinds = MacRequests<Rewound>(REWIND_TIMEOUT_MS)
 
     /** Where each tab's reader got to. */
     val seen = ConversationSeen(session.preferences)
@@ -84,6 +87,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         client.onConversationPage = { pages.deliver(it.reqId, it) }
         client.onConversationDetail = { parts.deliver(it.reqId, it) }
         client.onConversationImage = { pictures.deliver(it.reqId, it) }
+        client.onRewindAgent = { reqId, error -> rewinds.deliver(reqId, Rewound(error)) }
         session.store<TerminalsStore>().onSubmitted = ::noteSent
     }
 
@@ -118,6 +122,32 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         pages.failAll()
         parts.failAll()
         pictures.failAll()
+        rewinds.failAll()
+    }
+
+    /** The Mac can have a tab running [cli] rewind: it's Claude Code. */
+    fun canRewind(cli: String): Boolean =
+        cli == "claude" && client?.hostFeatures?.contains(LpmClient.REWIND_AGENT_FEATURE) == true
+
+    /**
+     * Has Claude Code go back to before [plan]'s prompt ([code]: its files too); null
+     * when it did, else what went wrong.
+     */
+    suspend fun rewind(
+        terminal: String,
+        project: String,
+        plan: ConversationRewind.Plan,
+        code: Boolean
+    ): String? {
+        val client = client ?: return DISCONNECTED
+        return when (
+            val answer = rewinds.ask {
+                client.rewindAgent(project, terminal, plan, code, it)
+            }
+        ) {
+            is MacAnswer.Reply -> answer.value.error
+            is MacAnswer.None -> answer.why.message
+        }
     }
 
     /** A screen showing the conversation came up; [unwatch] when it goes. */
@@ -177,15 +207,17 @@ class ConversationStore(private val session: MacSession) : SessionStore {
                 client.requestConversationDetail(terminal, project, item.id, it)
             }
             if (state.value.details[key] != ConversationDetail.Loading) return@launch
-            val loaded = reply?.parts
-            setDetail(
-                key,
-                if (loaded != null) {
-                    ConversationDetail.Parts(loaded)
-                } else {
-                    ConversationDetail.Failed(reply?.error ?: TIMED_OUT)
-                }
-            )
+            val loaded = reply?.parts?.let(ConversationDetail::Parts)
+            if (loaded == null) {
+                setDetail(key, ConversationDetail.Failed(reply?.error ?: TIMED_OUT))
+                return@launch
+            }
+            mutable.update {
+                it.copy(
+                    details = it.details + (key to loaded),
+                    held = it.held + (heldKey(terminal, item) to loaded)
+                )
+            }
         }
     }
 
@@ -257,6 +289,9 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     companion object {
         private const val REQUEST_TIMEOUT_MS = 20_000L
         private const val IMAGE_TIMEOUT_MS = 30_000L
+
+        // The Mac walks Claude's list a row at a time, reading the screen as it goes.
+        private const val REWIND_TIMEOUT_MS = 60_000L
         private const val IMAGE_FAILED = "Couldn't load the image."
 
         // How long a prompt sent to an agent that isn't working may take to show up.
@@ -268,6 +303,26 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         fun detailKey(terminal: String, item: ConversationItem): String =
             "$terminal/${item.id}/${item.tool?.state}"
 
+        /**
+         * What [item] shows. While what it has now is read, or before it's asked for, the
+         * parts it showed last, so a step that moves on doesn't fold to a spinner; what it
+         * has now, or why that couldn't be read, once it's in.
+         */
+        fun detail(
+            details: Map<String, ConversationDetail>,
+            held: Map<String, ConversationDetail.Parts>,
+            terminal: String,
+            item: ConversationItem
+        ): ConversationDetail? = when (val found = details[detailKey(terminal, item)]) {
+            ConversationDetail.Loading, null -> held[heldKey(terminal, item)] ?: found
+            is ConversationDetail.Parts, is ConversationDetail.Failed -> found
+        }
+
+        private fun heldKey(terminal: String, item: ConversationItem) = "$terminal/${item.id}"
+
         fun imageKey(terminal: String, item: String, index: Int): String = "$terminal/$item/$index"
     }
 }
+
+/** What the Mac said about a rewind: null when it went back. */
+private data class Rewound(val error: String?)

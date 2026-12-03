@@ -102,9 +102,9 @@ export function useComposerSendLater({
   const closeDrafts = useCallback(() => setDraftsOpen(false), []);
 
   // Take the prompt in the input onto the schedule, with Undo on the toast that
-  // says so. True once it's there.
+  // says so (none when `done` is null). True once it's there.
   const scheduleInput = useCallback(
-    async (at: number, kind: ScheduledPromptKind, done: string, failed: string, repeatMs = 0): Promise<boolean> => {
+    async (at: number, kind: ScheduledPromptKind, done: string | null, failed: string, repeatMs = 0): Promise<boolean> => {
       const prompt = readPrompt();
       if (!prompt || !claim(prompt.id)) return false;
       try {
@@ -120,7 +120,7 @@ export function useComposerSendLater({
           repeatMs,
         });
         retire(prompt.id);
-        toast.success(done, { action: { label: "Undo", onClick: () => void unschedule(item) } });
+        if (done) toast.success(done, { action: { label: "Undo", onClick: () => void unschedule(item) } });
         return true;
       } catch (err) {
         toast.error(`${failed}: ${String(err)}`);
@@ -163,6 +163,10 @@ export function useComposerSendLater({
     [scheduleInput, subject],
   );
 
+  // A prompt sent while the agent works: held in the tray above the input,
+  // which says so, until the agent finishes.
+  const queue = useCallback(() => scheduleInput(Date.now(), "done", null, "Couldn't queue it"), [scheduleInput]);
+
   return {
     picker,
     openForPrompt,
@@ -170,6 +174,7 @@ export function useComposerSendLater({
     close,
     pick,
     sendWhenDone,
+    queue,
     whenDoneHint: `Waits for ${subject} to finish, then sends`,
     draftsOpen: draftsOpen && shown,
     closeDrafts,

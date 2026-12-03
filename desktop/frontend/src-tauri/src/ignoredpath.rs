@@ -159,10 +159,21 @@ mod tests {
     #[test]
     fn only_the_chosen_files_and_what_their_folders_hold_are_within() {
         let chosen = [".env".to_string(), "public/uploads/".to_string()];
-        for inside in [".env", "public/uploads", "public/uploads/a.png", "public/uploads/x/y"] {
+        for inside in [
+            ".env",
+            "public/uploads",
+            "public/uploads/a.png",
+            "public/uploads/x/y",
+        ] {
             assert!(within(&chosen, inside), "{inside:?} should be within");
         }
-        for outside in [".envrc", "package.json", "public", "public/uploads-old/a", ".claude/settings.json"] {
+        for outside in [
+            ".envrc",
+            "package.json",
+            "public",
+            "public/uploads-old/a",
+            ".claude/settings.json",
+        ] {
             assert!(
                 !within(&chosen, outside),
                 "{outside:?} should not be within"

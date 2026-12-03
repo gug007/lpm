@@ -12,7 +12,12 @@ import { DEPLOYS_PAGE, REVENUE_PAGE } from "./saas-pages";
 const TASK_CLAUDE: AgentTask = {
   prompt: "Add a 14-day trial to the billing flow",
   steps: [
-    { kind: "thinking" },
+    {
+      kind: "thinking",
+      secs: 12,
+      words:
+        "A trial belongs where the subscription is made, so `createSubscription` in billing.ts is the place. Find its callers first: if checkout passes a price of its own, a trial set there would be skipped.",
+    },
     { kind: "tool", label: "Read", arg: "src/lib/billing.ts", result: "28 lines" },
     { kind: "tool", label: "Grep", arg: "createSubscription", result: "4 matches" },
     {

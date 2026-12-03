@@ -1,5 +1,7 @@
 use super::*;
-use crate::lpm_commands::{list_stores, CommandInput, CommandRef, LocalFs, Scope, ScopeList, Stores};
+use crate::lpm_commands::{
+    list_stores, CommandInput, CommandRef, LocalFs, Scope, ScopeList, Stores,
+};
 use crate::lpm_commands_ops as ops;
 use serde_json::json;
 use std::path::PathBuf;
@@ -15,13 +17,20 @@ fn file_at(dir: &Path, list: &str) -> PathBuf {
 
 fn store_at(dir: &Path, list: &str) -> Box<LocalFs> {
     let root = dir.join(list);
-    let store = LocalFs::new(root.join(".agents/skills"), root.join(".claude/skills"), root.join(".lpm"));
+    let store = LocalFs::new(
+        root.join(".agents/skills"),
+        root.join(".claude/skills"),
+        root.join(".lpm"),
+    );
     Box::new(store.with_layout(file_at(dir, list)))
 }
 
 fn list() -> List {
     let dir = tempfile::tempdir().unwrap();
-    let stores = Stores { global: store_at(dir.path(), "global"), project: Some(store_at(dir.path(), "project")) };
+    let stores = Stores {
+        global: store_at(dir.path(), "global"),
+        project: Some(store_at(dir.path(), "project")),
+    };
     List { dir, stores }
 }
 
@@ -31,7 +40,10 @@ impl List {
     }
 
     fn skill_md(&self, name: &str) -> PathBuf {
-        self.root().join(".agents/skills").join(name).join("SKILL.md")
+        self.root()
+            .join(".agents/skills")
+            .join(name)
+            .join("SKILL.md")
     }
 
     fn write_skill(&self, name: &str, text: &str) {
@@ -40,7 +52,8 @@ impl List {
     }
 
     fn saved(&self) -> serde_json::Value {
-        serde_json::from_slice(&std::fs::read(file_at(self.dir.path(), "project")).unwrap()).unwrap()
+        serde_json::from_slice(&std::fs::read(file_at(self.dir.path(), "project")).unwrap())
+            .unwrap()
     }
 
     fn listed(&self) -> ScopeList {
@@ -48,12 +61,20 @@ impl List {
     }
 
     fn folder_of(&self, name: &str) -> Option<String> {
-        self.listed().commands.into_iter().find(|c| c.name == name)?.folder
+        self.listed()
+            .commands
+            .into_iter()
+            .find(|c| c.name == name)?
+            .folder
     }
 
     /// With the description as listed, the way the app sends a skill back.
     fn save(&self, name: &str, folder: Option<&str>, body: &str, previous: Option<&str>) {
-        let listed = self.listed().commands.into_iter().find(|c| Some(c.name.as_str()) == previous);
+        let listed = self
+            .listed()
+            .commands
+            .into_iter()
+            .find(|c| Some(c.name.as_str()) == previous);
         let input = CommandInput {
             scope: Scope::Project,
             folder: folder.map(str::to_string),
@@ -68,7 +89,11 @@ impl List {
 }
 
 fn target(name: &str) -> CommandRef {
-    CommandRef { scope: Scope::Project, folder: None, name: name.to_string() }
+    CommandRef {
+        scope: Scope::Project,
+        folder: None,
+        name: name.to_string(),
+    }
 }
 
 /// Valid, but not how lpm would write it: rewriting changes these bytes.
@@ -79,7 +104,10 @@ const HAND_WRITTEN: &str =
 fn sorting_a_skill_writes_nothing_beside_it() {
     let l = list();
     l.save("ship", Some("Release"), "Ship it.", None);
-    assert_eq!(l.saved(), json!({ "folders": ["Release"], "skills": { "ship": "Release" } }));
+    assert_eq!(
+        l.saved(),
+        json!({ "folders": ["Release"], "skills": { "ship": "Release" } })
+    );
     let text = std::fs::read_to_string(l.skill_md("ship")).unwrap();
     assert!(!text.contains("Release"), "{text}");
     assert!(!l.root().join(".lpm").exists(), "{:?}", l.root());
@@ -90,7 +118,10 @@ fn moving_a_skill_leaves_its_file_exactly_as_it_was() {
     let l = list();
     l.write_skill("ship", HAND_WRITTEN);
     l.save("ship", Some("Release"), "Ship it.", Some("ship"));
-    assert_eq!(std::fs::read_to_string(l.skill_md("ship")).unwrap(), HAND_WRITTEN);
+    assert_eq!(
+        std::fs::read_to_string(l.skill_md("ship")).unwrap(),
+        HAND_WRITTEN
+    );
     assert_eq!(l.folder_of("ship").as_deref(), Some("Release"));
 }
 
@@ -100,7 +131,10 @@ fn renaming_a_folder_leaves_every_file_exactly_as_it_was() {
     l.write_skill("ship", HAND_WRITTEN);
     l.save("ship", Some("Release"), "Ship it.", Some("ship"));
     ops::rename_folder(&l.stores, Scope::Project, "Release", "Deploy").unwrap();
-    assert_eq!(std::fs::read_to_string(l.skill_md("ship")).unwrap(), HAND_WRITTEN);
+    assert_eq!(
+        std::fs::read_to_string(l.skill_md("ship")).unwrap(),
+        HAND_WRITTEN
+    );
     assert_eq!(l.folder_of("ship").as_deref(), Some("Deploy"));
 }
 
@@ -109,7 +143,9 @@ fn editing_a_skill_still_writes_its_file() {
     let l = list();
     l.write_skill("ship", HAND_WRITTEN);
     l.save("ship", None, "Ship it twice.", Some("ship"));
-    assert!(std::fs::read_to_string(l.skill_md("ship")).unwrap().ends_with("\nShip it twice.\n"));
+    assert!(std::fs::read_to_string(l.skill_md("ship"))
+        .unwrap()
+        .ends_with("\nShip it twice.\n"));
 }
 
 #[test]
@@ -127,7 +163,10 @@ fn an_old_name_left_behind_moves_with_its_folder() {
     l.save("old", Some("Git"), "a", None);
     l.save("new", Some("Git"), "a", Some("old"));
     ops::rename_folder(&l.stores, Scope::Project, "Git", "Source").unwrap();
-    assert_eq!(l.saved()["skills"], json!({ "old": "Source", "new": "Source" }));
+    assert_eq!(
+        l.saved()["skills"],
+        json!({ "old": "Source", "new": "Source" })
+    );
 }
 
 #[test]
@@ -145,7 +184,9 @@ fn a_rename_outside_lpm_loses_the_folder_until_it_is_renamed_back() {
     l.save("old", Some("Git"), "a", None);
     let skills = l.root().join(".agents/skills");
     std::fs::rename(skills.join("old"), skills.join("new")).unwrap();
-    let doc = std::fs::read_to_string(skills.join("new/SKILL.md")).unwrap().replace("name: old", "name: new");
+    let doc = std::fs::read_to_string(skills.join("new/SKILL.md"))
+        .unwrap()
+        .replace("name: old", "name: new");
     std::fs::write(skills.join("new/SKILL.md"), doc).unwrap();
     assert_eq!(l.folder_of("new"), None);
     std::fs::rename(skills.join("new"), skills.join("old")).unwrap();
@@ -204,11 +245,17 @@ fn folders_are_saved_in_one_order_whichever_came_first() {
     let saved = |file: &str, order: &[&str]| {
         let path = dir.path().join(file);
         for folder in order {
-            update(Some(&path), &mut |layout| layout.keep(&[folder.to_string()])).unwrap();
+            update(Some(&path), &mut |layout| {
+                layout.keep(&[folder.to_string()])
+            })
+            .unwrap();
         }
         std::fs::read(path).unwrap()
     };
-    assert_eq!(saved("a.json", &["Zed", "Alpha/Inner"]), saved("b.json", &["Alpha", "Alpha/Inner", "Zed"]));
+    assert_eq!(
+        saved("a.json", &["Zed", "Alpha/Inner"]),
+        saved("b.json", &["Alpha", "Alpha/Inner", "Zed"])
+    );
 }
 
 #[test]
@@ -245,7 +292,10 @@ fn changes_at_once_lose_nothing() {
         for n in 0..16 {
             let path = &path;
             scope.spawn(move || {
-                update(Some(path), &mut |layout| layout.file(&format!("skill-{n}"), Some("Git"))).unwrap();
+                update(Some(path), &mut |layout| {
+                    layout.file(&format!("skill-{n}"), Some("Git"))
+                })
+                .unwrap();
             });
         }
     });

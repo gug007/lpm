@@ -43,6 +43,7 @@ class DemoServer(
         registerFilesHandlers()
         registerTabMenuHandlers()
         registerConversationHandlers()
+        registerQueuedHandlers()
         registerGitHandlers()
         registerGitDiscardHandlers()
         registerMergeConflictHandlers()

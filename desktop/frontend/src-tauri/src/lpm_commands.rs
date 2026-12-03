@@ -181,7 +181,12 @@ pub(crate) trait CommandFs {
     fn legacy_list(&self) -> Result<LegacyList, String>;
     /// Copies what sits beside the `commands` of an old folder into a skill's
     /// folder, for prompts that point at files kept next to them.
-    fn copy_legacy_files(&self, folder: &str, commands: &[String], skill: &str) -> Result<(), String>;
+    fn copy_legacy_files(
+        &self,
+        folder: &str,
+        commands: &[String],
+        skill: &str,
+    ) -> Result<(), String>;
     fn finish_legacy(&self) -> Result<(), String>;
 }
 
@@ -247,7 +252,10 @@ pub(crate) fn project_place(project: &str) -> Result<Option<ProjectPlace>, Strin
 
 /// The skills root Codex, Gemini and OpenCode read, where lpm's own skills live.
 pub(crate) fn agents_skills_dir() -> PathBuf {
-    dirs::home_dir().unwrap_or_default().join(".agents").join("skills")
+    dirs::home_dir()
+        .unwrap_or_default()
+        .join(".agents")
+        .join("skills")
 }
 
 /// Claude Code's skills folder, under its config dir.
@@ -259,7 +267,11 @@ pub(crate) fn claude_skills_dir() -> PathBuf {
 }
 
 pub(crate) fn global_store() -> LocalFs {
-    let store = LocalFs::new(agents_skills_dir(), claude_skills_dir(), crate::config::lpm_dir())
+    let store = LocalFs::new(
+        agents_skills_dir(),
+        claude_skills_dir(),
+        crate::config::lpm_dir(),
+    )
     .with_layout(crate::lpm_commands_layout::global_path());
     match crate::agentdirs::codex_home() {
         Some(codex) => store.with_codex(codex.join("skills")),
@@ -299,9 +311,11 @@ pub(crate) fn stores_at(place: Option<&ProjectPlace>) -> Stores {
     let project = place.map(|p| {
         let layout = crate::lpm_commands_layout::project_path(&p.name);
         match &p.ssh {
-            Some(ssh) => Box::new(crate::lpm_commands_remote::RemoteFs::new(ssh.clone(), &p.root).with_layout(layout))
+            Some(ssh) => Box::new(
+                crate::lpm_commands_remote::RemoteFs::new(ssh.clone(), &p.root).with_layout(layout),
+            ) as Box<dyn CommandFs>,
+            None => Box::new(project_store(Path::new(&p.root)).with_layout(layout))
                 as Box<dyn CommandFs>,
-            None => Box::new(project_store(Path::new(&p.root)).with_layout(layout)) as Box<dyn CommandFs>,
         }
     });
     Stores {
@@ -351,7 +365,13 @@ pub(crate) fn current(fs: &dyn CommandFs) -> Result<Snapshot, String> {
 }
 
 fn read_scope(fs: &dyn CommandFs, scope: Scope) -> Result<ScopeList, String> {
-    let Snapshot { mut folders, files, listed_others: mut others, in_repo, .. } = current(fs)?;
+    let Snapshot {
+        mut folders,
+        files,
+        listed_others: mut others,
+        in_repo,
+        ..
+    } = current(fs)?;
     let mut commands: Vec<LpmCommand> = files
         .into_iter()
         .map(|f| LpmCommand {
@@ -374,16 +394,27 @@ fn read_scope(fs: &dyn CommandFs, scope: Scope) -> Result<ScopeList, String> {
     folders.sort_by_key(|f| folder_order(f));
     commands.sort_by(|a, b| {
         let key = |c: &LpmCommand| (c.folder.is_none(), c.folder.as_deref().map(folder_order));
-        key(a).cmp(&key(b)).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        key(a)
+            .cmp(&key(b))
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
     others.sort_by_key(|o| o.name.to_lowercase());
-    Ok(ScopeList { folders, commands, others, in_repo })
+    Ok(ScopeList {
+        folders,
+        commands,
+        others,
+        in_repo,
+    })
 }
 
 /// The SKILL.md in a skill's folder, written the way that folder is: a Windows
 /// path on Windows, and `/` for one an SSH host names.
 fn skill_md_at(dir: &str) -> String {
-    let sep = if dir.contains('\\') && !dir.contains('/') { '\\' } else { '/' };
+    let sep = if dir.contains('\\') && !dir.contains('/') {
+        '\\'
+    } else {
+        '/'
+    };
     format!("{}{sep}SKILL.md", dir.trim_end_matches(sep))
 }
 

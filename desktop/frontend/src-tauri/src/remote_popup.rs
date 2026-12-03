@@ -45,7 +45,12 @@ mod tests {
 
     #[test]
     fn an_unknown_project_answers_with_an_error_not_a_page() {
-        let v = reply("no-such-project-for-popup-test", "no-such-action-for-popup-test", false, View::Popup);
+        let v = reply(
+            "no-such-project-for-popup-test",
+            "no-such-action-for-popup-test",
+            false,
+            View::Popup,
+        );
         assert_eq!(v["t"], "actionPopup");
         assert_eq!(v["ok"], false);
         assert!(v.get("popup").is_none());
@@ -53,7 +58,12 @@ mod tests {
 
     #[test]
     fn an_app_answers_under_its_own_name() {
-        let v = reply("no-such-project-for-popup-test", "no-such-action-for-popup-test", false, View::App);
+        let v = reply(
+            "no-such-project-for-popup-test",
+            "no-such-action-for-popup-test",
+            false,
+            View::App,
+        );
         assert_eq!(v["t"], "actionApp");
         assert_eq!(v["ok"], false);
         assert!(v.get("app").is_none());

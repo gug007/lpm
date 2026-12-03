@@ -82,6 +82,13 @@ struct TerminalComposer: View {
         model.terminals[project]?.first { $0.id == termId }?.cli ?? ""
     }
     private var memoryAvailable: Bool { terminalTools && !sshProject }
+    /// While the agent works, a prompt waits on the Mac for it to finish; the
+    /// tray's Send now still puts it into the turn.
+    private var queues: Bool { onSend == nil && terminalTools && model.promptQueues(termId, project: project) }
+    private var queuedHere: [QueuedPrompt] {
+        let tab = model.terminals[project]?.first { $0.id == termId }?.tabKey ?? termId
+        return model.queued.items(project: project, tabKey: tab)
+    }
     private var sshProject: Bool { model.projects.first { $0.name == project }?.isRemote ?? false }
     /// The user's lpm commands run here: an agent terminal on a Mac that keeps them.
     private var lpmCommandsOn: Bool {
@@ -277,7 +284,13 @@ struct TerminalComposer: View {
     /// an upload, when it has to stay.
     private var micInSendSeat: Bool {
         guard case .empty = sendState, !videoIdle else { return false }
-        return !disabled && !store.transforming
+        return !disabled && !store.transforming && !stopInSendSeat
+    }
+    /// The agent is at work and nothing is typed: Stop takes Send's place, as on the
+    /// desktop, and Send comes back with the first word, to queue it.
+    private var stopInSendSeat: Bool {
+        guard case .empty = sendState, !videoIdle, !disabled else { return false }
+        return model.agentRow(terminal: termId, project: project)?.state == .working
     }
     private var micBesideSend: Bool { !stripShown && !micInSendSeat && !disabled }
 
@@ -334,6 +347,11 @@ struct TerminalComposer: View {
             .onDisappear { dictation.leave(dictationOwner) }
             .onChange(of: photoItems) { _, items in if !items.isEmpty { loadPhotos(items) } }
             .onChange(of: model.serviceLogsResult) { _, _ in flushPendingLog() }
+            .onChange(of: model.queued.refused) { _, refused in
+                guard let refused, refused.terminal == termId else { return }
+                store.takeBack(refused.text)
+                toast = ComposerToast(text: refused.error)
+            }
             // Recompute memoized mentions on fragment change or a source load.
             .onChange(of: mentionQuery) { _, _ in recomputeMentions() }
             .onChange(of: mentionsCount) { _, _ in if mentionActive { recomputeMentions() } }
@@ -413,6 +431,10 @@ struct TerminalComposer: View {
                 Divider().opacity(0.5)
             }
             WaitingPromptsView(store: store)
+            QueuedPromptsView(prompts: queuedHere, label: label) { prompt in
+                model.queued.remove(prompt)
+                store.takeBack(prompt.text)
+            }
             ComposerTabStrip(items: tabStripItems, activeIndex: store.activeIndex,
                              onSwitch: { store.switchTab($0) },
                              onClose: { store.closeTab($0) })
@@ -677,6 +699,16 @@ struct TerminalComposer: View {
     @ViewBuilder private var trailingControls: some View {
         if takeActive {
             DictationStopButton(store: dictation, glyph: liveSendForeground)
+        } else if stopInSendSeat {
+            Button { key("\u{1b}") } label: {
+                Image(systemName: "stop.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color(.systemBackground))
+                    .frame(width: 32, height: 32)
+                    .background(Color.primary, in: Circle())
+                    .frame(width: 36, height: 36)
+            }
+            .accessibilityLabel("Stop the agent")
         } else if micInSendSeat {
             DictationDisc(ground: liveSendGround, label: "Dictate", action: startDictation) {
                 Image(systemName: "mic")
@@ -773,12 +805,14 @@ struct TerminalComposer: View {
                     .padding(.vertical, 8)
                     .allowsHitTesting(false)
             }
-            TextField(answerKind?.placeholder ?? placeholder, text: store.textBinding, axis: .vertical)
+            TextField(answerKind?.placeholder ?? (queues ? "Queue a message…" : placeholder),
+                      text: store.textBinding, axis: .vertical)
                 .font(.body)
                 .lineLimit(1...(isFull ? fullLineLimit : 5))
                 .opacity(fieldHidden ? 0 : 1)
                 .focused($focused)
                 .onChange(of: focused) { _, isFocused in store.isEditorFocused = isFocused }
+                .onChange(of: store.focusAsked) { _, _ in focused = true }
                 .hardwareReturnSends(focus: $focused, send: send)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -938,7 +972,9 @@ struct TerminalComposer: View {
     /// Deliver a composed body and reset the active tab (closing it if others
     /// exist). Sent while the Mac is away, it waits above the composer instead.
     private func deliver(_ body: String) {
-        if sendNow(body) {
+        if queues {
+            model.queued.queue(project: project, terminal: termId, text: body)
+        } else if sendNow(body) {
             store.noteSent(body, label: label)
         } else if model.promptCanWait(termId) {
             store.queue(body)

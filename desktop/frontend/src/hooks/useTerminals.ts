@@ -64,7 +64,7 @@ export function useTerminals(
     holdPersistedPanes,
   } = useTreeCore({ projectName, onCountRef });
 
-  const { scheduleCmdInject, scheduleSeedInject, cancelPendingInjects } = useCmdInject({
+  const { scheduleCmdInject, scheduleSeedInject, scheduleTypedInject, cancelPendingInjects } = useCmdInject({
     submitPromptRef,
   });
 
@@ -169,6 +169,7 @@ export function useTerminals(
     forward,
     scheduleCmdInject,
     scheduleSeedInject,
+    scheduleTypedInject,
   });
 
   const {

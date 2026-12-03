@@ -4,8 +4,8 @@
 // prompt can hold any bytes.
 use crate::config::{quote_remote_path, SshSettings};
 use crate::lpm_commands::{
-    is_visible_folder, legacy_name_of, skill_file, ClaudeEntry, CommandFs, Layout, LegacyFile, LegacyList, RawList,
-    Snapshot, MAX_FILE_BYTES,
+    is_visible_folder, legacy_name_of, skill_file, ClaudeEntry, CommandFs, Layout, LegacyFile,
+    LegacyList, RawList, Snapshot, MAX_FILE_BYTES,
 };
 use crate::lpm_commands_git::{GitView, CLAUDE_ROOT, SHARED_ROOT};
 use crate::lpm_commands_layout as layout;
@@ -80,7 +80,10 @@ done
 /// The next header line of a stream, and where what follows it starts.
 fn next_line(bytes: &[u8], at: usize) -> Option<(String, usize)> {
     let nl = bytes[at..].iter().position(|&b| b == b'\n')?;
-    Some((String::from_utf8_lossy(&bytes[at..at + nl]).into_owned(), at + nl + 1))
+    Some((
+        String::from_utf8_lossy(&bytes[at..at + nl]).into_owned(),
+        at + nl + 1,
+    ))
 }
 
 /// `len` bytes of file at `at`, or None for a stream cut short.
@@ -89,10 +92,18 @@ fn framed(bytes: &[u8], at: usize, len: &str) -> Option<(String, usize)> {
     if len > MAX_FILE_BYTES || at + len > bytes.len() {
         return None;
     }
-    Some((String::from_utf8_lossy(&bytes[at..at + len]).into_owned(), at + len))
+    Some((
+        String::from_utf8_lossy(&bytes[at..at + len]).into_owned(),
+        at + len,
+    ))
 }
 
-pub(crate) fn parse_snapshot(bytes: &[u8], skills_dir: &str, claude_dir: &str, layout: Layout) -> Snapshot {
+pub(crate) fn parse_snapshot(
+    bytes: &[u8],
+    skills_dir: &str,
+    claude_dir: &str,
+    layout: Layout,
+) -> Snapshot {
     let mut raw = RawList {
         skills_dir: skills_dir.to_string(),
         claude_dir: claude_dir.to_string(),
@@ -101,22 +112,40 @@ pub(crate) fn parse_snapshot(bytes: &[u8], skills_dir: &str, claude_dir: &str, l
     };
     let mut i = 0;
     while i < bytes.len() {
-        let Some((header, next)) = next_line(bytes, i) else { break };
+        let Some((header, next)) = next_line(bytes, i) else {
+            break;
+        };
         i = next;
         let fields: Vec<&str> = header.split('\u{1f}').collect();
         match fields.as_slice() {
             ["L"] => raw.legacy = true,
             ["G"] => raw.git = Some(GitView::default()),
-            ["T", path] => raw.git.get_or_insert_default().tracked.push(path.to_string()),
-            ["H", path] => raw.git.get_or_insert_default().committed.push(path.to_string()),
+            ["T", path] => raw
+                .git
+                .get_or_insert_default()
+                .tracked
+                .push(path.to_string()),
+            ["H", path] => raw
+                .git
+                .get_or_insert_default()
+                .committed
+                .push(path.to_string()),
             ["I", path] => {
-                raw.git.get_or_insert_default().ignored.insert(path.to_string());
+                raw.git
+                    .get_or_insert_default()
+                    .ignored
+                    .insert(path.to_string());
             }
             ["K", name, target] if is_visible_folder(name) => {
-                raw.claude.push((name.to_string(), ClaudeEntry::Link(target.to_string(), None)));
+                raw.claude.push((
+                    name.to_string(),
+                    ClaudeEntry::Link(target.to_string(), None),
+                ));
             }
             ["S" | "C", name, len] => {
-                let Some((content, end)) = framed(bytes, i, len) else { break };
+                let Some((content, end)) = framed(bytes, i, len) else {
+                    break;
+                };
                 i = end;
                 if !is_visible_folder(name) {
                     continue;
@@ -124,7 +153,8 @@ pub(crate) fn parse_snapshot(bytes: &[u8], skills_dir: &str, claude_dir: &str, l
                 if fields[0] == "S" {
                     raw.skills.push((name.to_string(), content));
                 } else {
-                    raw.claude.push((name.to_string(), ClaudeEntry::Copy(content)));
+                    raw.claude
+                        .push((name.to_string(), ClaudeEntry::Copy(content)));
                 }
             }
             _ => {}
@@ -137,13 +167,17 @@ pub(crate) fn parse_legacy(bytes: &[u8]) -> LegacyList {
     let mut out = LegacyList::default();
     let mut i = 0;
     while i < bytes.len() {
-        let Some((header, next)) = next_line(bytes, i) else { break };
+        let Some((header, next)) = next_line(bytes, i) else {
+            break;
+        };
         i = next;
         let fields: Vec<&str> = header.split('\u{1f}').collect();
         match fields.as_slice() {
             ["D", name] if is_visible_folder(name) => out.folders.push(name.to_string()),
             ["F", path, len] => {
-                let Some((content, end)) = framed(bytes, i, len) else { break };
+                let Some((content, end)) = framed(bytes, i, len) else {
+                    break;
+                };
                 i = end;
                 let (folder, file) = match path.split_once('/') {
                     Some((f, file)) if is_visible_folder(f) => (Some(f.to_string()), file),
@@ -151,7 +185,11 @@ pub(crate) fn parse_legacy(bytes: &[u8]) -> LegacyList {
                     None => (None, *path),
                 };
                 if let Some(name) = legacy_name_of(file) {
-                    out.files.push(LegacyFile { folder, name: name.to_string(), content });
+                    out.files.push(LegacyFile {
+                        folder,
+                        name: name.to_string(),
+                        content,
+                    });
                 }
             }
             _ => {}
@@ -235,10 +273,16 @@ true
 
 impl CommandFs for RemoteFs {
     fn snapshot(&self) -> Result<Snapshot, String> {
-        let script = snapshot_script(&quote_remote_path(&self.root), &self.quoted(""), &self.claude(""), &self.lpm(""));
+        let script = snapshot_script(
+            &quote_remote_path(&self.root),
+            &self.quoted(""),
+            &self.claude(""),
+            &self.lpm(""),
+        );
         let (skills, claude) = (self.at(".agents/skills"), self.at(".claude/skills"));
         let saved = layout::read(self.layout.as_deref());
-        self.run(&script).map(|bytes| parse_snapshot(&bytes, &skills, &claude, saved))
+        self.run(&script)
+            .map(|bytes| parse_snapshot(&bytes, &skills, &claude, saved))
     }
 
     fn write(&self, rel: &str, content: &str) -> Result<(), String> {
@@ -300,8 +344,12 @@ rmdir \"$D\" 2>/dev/null
     fn skill_files(&self, name: &str) -> Result<Vec<(String, String)>, String> {
         let roots = [self.quoted(name), self.claude(name)];
         let mut out = Vec::new();
-        for (dir, path) in roots.iter().zip([self.quoted(&skill_file(name)), self.claude(&skill_file(name))]) {
-            let script = format!("if [ ! -L {dir} ] && [ -f {path} ]; then cat {path}; else exit 3; fi");
+        for (dir, path) in roots.iter().zip([
+            self.quoted(&skill_file(name)),
+            self.claude(&skill_file(name)),
+        ]) {
+            let script =
+                format!("if [ ! -L {dir} ] && [ -f {path} ]; then cat {path}; else exit 3; fi");
             if let Ok(bytes) = self.run(&script) {
                 out.push((path, String::from_utf8_lossy(&bytes).into_owned()));
             }
@@ -336,15 +384,24 @@ rmdir \"$D\" 2>/dev/null
         if crate::hooks::write_remote_file(&self.ssh, &self.git_file(path), text.as_bytes()) {
             Ok(())
         } else {
-            Err(format!("Couldn't save Git's ignore rules on {}.", self.ssh.host))
+            Err(format!(
+                "Couldn't save Git's ignore rules on {}.",
+                self.ssh.host
+            ))
         }
     }
 
     fn legacy_list(&self) -> Result<LegacyList, String> {
-        self.run(&legacy_script(&self.lpm(LEGACY_DIR))).map(|bytes| parse_legacy(&bytes))
+        self.run(&legacy_script(&self.lpm(LEGACY_DIR)))
+            .map(|bytes| parse_legacy(&bytes))
     }
 
-    fn copy_legacy_files(&self, folder: &str, commands: &[String], skill: &str) -> Result<(), String> {
+    fn copy_legacy_files(
+        &self,
+        folder: &str,
+        commands: &[String],
+        skill: &str,
+    ) -> Result<(), String> {
         let beside: Vec<String> = commands.iter().map(|c| format!("{c}.md")).collect();
         let script = format!(
             "D={dir}
@@ -367,7 +424,10 @@ done
         if crate::hooks::write_remote_file(&self.ssh, &path, LEGACY_DONE_NOTE.as_bytes()) {
             Ok(())
         } else {
-            Err(format!("Couldn't finish moving commands on {}.", self.ssh.host))
+            Err(format!(
+                "Couldn't finish moving commands on {}.",
+                self.ssh.host
+            ))
         }
     }
 }

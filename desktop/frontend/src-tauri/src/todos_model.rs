@@ -162,24 +162,41 @@ pub fn place_new(items: &mut Vec<Todo>, todo: Todo) -> Todo {
         .filter(|(_, t)| t.status == TodoStatus::Todo)
         .collect();
     let below_all = waiting.get(UP_NEXT - 1).map_or(ids.len(), |(i, _)| i + 1);
-    let own: Vec<usize> = waiting.iter().filter(|(_, t)| t.project == todo.project).map(|(i, _)| *i).collect();
+    let own: Vec<usize> = waiting
+        .iter()
+        .filter(|(_, t)| t.project == todo.project)
+        .map(|(i, _)| *i)
+        .collect();
     let below_own = own.get(UP_NEXT - 1).map_or(0, |i| i + 1);
     let id = todo.id.clone();
     ids.insert(below_all.max(below_own), id.clone());
     items.push(todo);
     set_order(items, &ids);
-    items.iter().find(|t| t.id == id).cloned().expect("just added")
+    items
+        .iter()
+        .find(|t| t.id == id)
+        .cloned()
+        .expect("just added")
 }
 
 /// Moves a to-do to just before `before`, else just after `after`, else to
 /// the end.
-pub fn move_todo(items: &mut [Todo], id: &str, before: Option<&str>, after: Option<&str>) -> Result<(), String> {
+pub fn move_todo(
+    items: &mut [Todo],
+    id: &str,
+    before: Option<&str>,
+    after: Option<&str>,
+) -> Result<(), String> {
     if !items.iter().any(|t| t.id == id) {
         return Err(GONE.into());
     }
     let mut ids = ordered_ids(items);
     ids.retain(|x| x != id);
-    let find = |anchor: &str| ids.iter().position(|x| x == anchor).ok_or_else(|| GONE.to_string());
+    let find = |anchor: &str| {
+        ids.iter()
+            .position(|x| x == anchor)
+            .ok_or_else(|| GONE.to_string())
+    };
     let at = match (before, after) {
         (Some(b), _) => find(b)?,
         (None, Some(a)) => find(a)? + 1,

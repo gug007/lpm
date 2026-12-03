@@ -53,7 +53,10 @@ pub(crate) struct PullRequestNews {
 pub(crate) enum News {
     Opened,
     /// Reviewed, the newest of them at this time.
-    Reviewed { at: String, bots_only: bool },
+    Reviewed {
+        at: String,
+        bots_only: bool,
+    },
 }
 
 pub(crate) fn pull_request(app: &AppHandle, n: PullRequestNews) {
@@ -139,7 +142,10 @@ mod tests {
         hold(&mut held, "web", "fix", &review("first"));
         hold(&mut held, "web", "other", &review("first"));
         hold(&mut held, "web", "fix", &review("second"));
-        let waiting: Vec<(&str, &str)> = held.iter().map(|(_, id, h)| (id.as_str(), h.once.as_str())).collect();
+        let waiting: Vec<(&str, &str)> = held
+            .iter()
+            .map(|(_, id, h)| (id.as_str(), h.once.as_str()))
+            .collect();
         assert_eq!(waiting, vec![("other", "first"), ("fix", "second")]);
     }
 }

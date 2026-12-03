@@ -33,7 +33,11 @@ fn ignore_skill(root: &str) {
 
 /// What lpm does when a skill Git already holds is kept out of it.
 fn keep_out(root: &str) {
-    git_out(root, &["rm", "-r", "-q", "--cached", "--", ".claude/skills/release"]).unwrap();
+    git_out(
+        root,
+        &["rm", "-r", "-q", "--cached", "--", ".claude/skills/release"],
+    )
+    .unwrap();
     ignore_skill(root);
 }
 
@@ -83,7 +87,10 @@ fn a_picked_removal_is_committed_and_the_file_stays() {
     git_commit(root.clone(), "keep the skill out".into(), files(&[SKILL])).unwrap();
 
     assert!(in_head(&root, SKILL).is_none());
-    assert_eq!(std::fs::read_to_string(Path::new(&root).join(SKILL)).unwrap(), "one\nlocal edit\n");
+    assert_eq!(
+        std::fs::read_to_string(Path::new(&root).join(SKILL)).unwrap(),
+        "one\nlocal edit\n"
+    );
     assert_eq!(status(&root), "");
 }
 
@@ -95,11 +102,19 @@ fn new_deleted_and_changed_files_still_stage_together() {
     write(&root, "fresh/inside.txt", "in a new folder\n");
     std::fs::remove_file(Path::new(&root).join(SKILL)).unwrap();
 
-    git_commit(root.clone(), "mixed".into(), files(&["a.txt", "new.txt", "fresh/", SKILL])).unwrap();
+    git_commit(
+        root.clone(),
+        "mixed".into(),
+        files(&["a.txt", "new.txt", "fresh/", SKILL]),
+    )
+    .unwrap();
 
     assert_eq!(status(&root), "");
     assert_eq!(in_head(&root, "a.txt").as_deref(), Some("a\nb"));
-    assert_eq!(in_head(&root, "fresh/inside.txt").as_deref(), Some("in a new folder"));
+    assert_eq!(
+        in_head(&root, "fresh/inside.txt").as_deref(),
+        Some("in a new folder")
+    );
     assert!(in_head(&root, "new.txt").is_some());
     assert!(in_head(&root, SKILL).is_none());
 }
@@ -111,7 +126,13 @@ fn an_amend_leaves_a_removal_staged_too() {
     write(&root, "a.txt", "a\nb\n");
     let head = git_out(&root, &["rev-parse", "HEAD"]).unwrap();
 
-    git_amend_commit(root.clone(), "first, amended".into(), files(&["a.txt"]), head).unwrap();
+    git_amend_commit(
+        root.clone(),
+        "first, amended".into(),
+        files(&["a.txt"]),
+        head,
+    )
+    .unwrap();
 
     assert_eq!(status(&root), format!("D  {SKILL}"));
     assert_eq!(in_head(&root, "a.txt").as_deref(), Some("a\nb"));

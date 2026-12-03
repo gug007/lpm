@@ -141,13 +141,21 @@ impl StatusStore {
         let mut m = self.entries.write().unwrap();
         let mut seen = self.seen.write().unwrap();
         let live = m.get(project).is_some_and(|b| b.contains_key(&entry.key));
-        let shown = seen.get(project).is_some_and(|b| b.contains_key(&entry.key));
+        let shown = seen
+            .get(project)
+            .is_some_and(|b| b.contains_key(&entry.key));
         if live || shown {
             return;
         }
-        let into = if entry.seen_at > 0 { &mut *seen } else { &mut *m };
+        let into = if entry.seen_at > 0 {
+            &mut *seen
+        } else {
+            &mut *m
+        };
         entry.revived = entry.seen_at == 0;
-        into.entry(project.to_string()).or_default().insert(entry.key.clone(), entry);
+        into.entry(project.to_string())
+            .or_default()
+            .insert(entry.key.clone(), entry);
     }
 
     /// Put restored agents with no tab yet on `pane`.
@@ -155,7 +163,10 @@ impl StatusStore {
         let mut placed = false;
         for map in [&self.entries, &self.seen] {
             if let Some(bucket) = map.write().unwrap().get_mut(project) {
-                for e in bucket.values_mut().filter(|e| e.pane_id.is_empty() && keys.contains(&e.key)) {
+                for e in bucket
+                    .values_mut()
+                    .filter(|e| e.pane_id.is_empty() && keys.contains(&e.key))
+                {
                     e.pane_id = pane.to_string();
                     placed = true;
                 }
@@ -173,18 +184,33 @@ impl StatusStore {
                 return tabs.get(&e.pane_id).cloned();
             }
             waiting.get(project).and_then(|by_tab| {
-                by_tab.iter().find(|(_, keys)| keys.contains(&e.key)).map(|(tab, _)| tab.clone())
+                by_tab
+                    .iter()
+                    .find(|(_, keys)| keys.contains(&e.key))
+                    .map(|(tab, _)| tab.clone())
             })
         };
         let mut out = SavedAgents::new();
         let m = self.entries.read().unwrap();
         let seen = self.seen.read().unwrap();
-        let finished = m.iter().map(|(p, b)| (p, b.values().filter(|e| is_finished(&e.value)).collect::<Vec<_>>()));
-        let opened = seen.iter().map(|(p, b)| (p, b.values().collect::<Vec<_>>()));
+        let finished = m.iter().map(|(p, b)| {
+            (
+                p,
+                b.values()
+                    .filter(|e| is_finished(&e.value))
+                    .collect::<Vec<_>>(),
+            )
+        });
+        let opened = seen
+            .iter()
+            .map(|(p, b)| (p, b.values().collect::<Vec<_>>()));
         for (project, entries) in finished.chain(opened) {
             for e in entries {
                 if let Some(tab) = tab_of(project, e) {
-                    out.entry(project.clone()).or_default().push(Saved { tab, entry: e.clone() });
+                    out.entry(project.clone()).or_default().push(Saved {
+                        tab,
+                        entry: e.clone(),
+                    });
                 }
             }
         }
@@ -225,20 +251,39 @@ mod tests {
         before.mark_seen("p", &["claude_code_b".to_string()], 500);
         let saved = before.saved_agents();
         let keys: Vec<&str> = saved["p"].iter().map(|s| s.entry.key.as_str()).collect();
-        assert_eq!(keys, ["claude_code_a", "claude_code_b"], "work in progress isn't kept");
+        assert_eq!(
+            keys,
+            ["claude_code_a", "claude_code_b"],
+            "work in progress isn't kept"
+        );
 
         let json = serde_json::to_vec(&saved).unwrap();
         let after = StatusStore::new();
         TABS.lock().unwrap().clear();
         restore(&after, serde_json::from_slice(&json).unwrap());
         let new = after.get("p", "claude_code_a").unwrap();
-        assert_eq!((new.pane_id.as_str(), new.revived), ("", true), "no tab yet, and no second alert");
+        assert_eq!(
+            (new.pane_id.as_str(), new.revived),
+            ("", true),
+            "no tab yet, and no second alert"
+        );
         assert_eq!(after.seen_list("p")[0].seen_at, 500);
-        assert_eq!(after.saved_agents()["p"].len(), 2, "still saved while waiting for their tabs");
+        assert_eq!(
+            after.saved_agents()["p"].len(),
+            2,
+            "still saved while waiting for their tabs"
+        );
 
-        assert!(attach(&after, "p", &[("t-9".to_string(), "hk-b".to_string())]));
+        assert!(attach(
+            &after,
+            "p",
+            &[("t-9".to_string(), "hk-b".to_string())]
+        ));
         assert_eq!(after.seen_list("p")[0].pane_id, "t-9");
         assert_eq!(after.get("p", "claude_code_a").unwrap().pane_id, "");
-        assert!(!attach(&after, "p", &[("t-9".to_string(), "hk-b".to_string())]), "placed once");
+        assert!(
+            !attach(&after, "p", &[("t-9".to_string(), "hk-b".to_string())]),
+            "placed once"
+        );
     }
 }

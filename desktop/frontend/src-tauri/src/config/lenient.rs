@@ -53,9 +53,8 @@ pub(super) fn inputs<'de, D: Deserializer<'de>>(
         Value::Sequence(items) => items
             .into_iter()
             .map(|item| {
-                let (key, rest) = split_keyed(item).ok_or_else(|| {
-                    D::Error::custom("each input in a list needs a `key`")
-                })?;
+                let (key, rest) = split_keyed(item)
+                    .ok_or_else(|| D::Error::custom("each input in a list needs a `key`"))?;
                 let def = serde_norway::from_value(rest).map_err(D::Error::custom)?;
                 Ok((key, def))
             })
@@ -113,6 +112,8 @@ mod tests {
 
     #[test]
     fn a_keyless_list_input_drops_its_action() {
-        assert!(layer("actions:\n  greet:\n    cmd: x\n    inputs:\n      - label: Who\n").is_empty());
+        assert!(
+            layer("actions:\n  greet:\n    cmd: x\n    inputs:\n      - label: Who\n").is_empty()
+        );
     }
 }

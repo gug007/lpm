@@ -135,7 +135,10 @@ impl RepoState {
 
     /// Reviews of `number` up to this time are known.
     pub(crate) fn mark(&self, number: u64) -> &str {
-        self.seen.get(&number).map(|s| s.mark.as_str()).unwrap_or("")
+        self.seen
+            .get(&number)
+            .map(|s| s.mark.as_str())
+            .unwrap_or("")
     }
 
     pub(crate) fn settle(&mut self, read: impl IntoIterator<Item = Seen>) {

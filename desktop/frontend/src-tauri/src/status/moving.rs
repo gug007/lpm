@@ -67,8 +67,21 @@ mod tests {
         store.set("bowen", entry("claude:t1", "t1", "Running"));
         store.set("bowen", entry("claude:t2", "t2", "Done"));
         assert!(store.move_pane_project("t1", "bowen", "api"));
-        assert_eq!(store.list("api").iter().map(|e| e.key.as_str()).collect::<Vec<_>>(), ["claude:t1"]);
-        assert_eq!(store.list("bowen").iter().map(|e| e.key.as_str()).collect::<Vec<_>>(), ["claude:t2"]);
+        assert_eq!(
+            store
+                .list("api")
+                .iter()
+                .map(|e| e.key.as_str())
+                .collect::<Vec<_>>(),
+            ["claude:t1"]
+        );
+        assert_eq!(
+            store
+                .list("bowen")
+                .iter()
+                .map(|e| e.key.as_str())
+                .collect::<Vec<_>>(),
+            ["claude:t2"]
+        );
     }
-
 }

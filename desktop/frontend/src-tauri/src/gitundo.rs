@@ -106,7 +106,12 @@ pub(crate) fn amend_files(
         .add(cwd, files)
         .map_err(|e| Stopped::Other(format!("staging files: {e}")))
         .and_then(|()| {
-            crate::githook::commit(cwd, &["commit", "--amend", "-m", message], skip_hooks, files)
+            crate::githook::commit(
+                cwd,
+                &["commit", "--amend", "-m", message],
+                skip_hooks,
+                files,
+            )
         });
     removals.keep(cwd, files);
     amended

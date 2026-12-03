@@ -662,7 +662,10 @@ mod tests {
             .unwrap();
         assert!(fsperm::try_lock_exclusive(&lock).unwrap());
         snapshot_lpm(&src, &dst).unwrap();
-        assert_eq!(std::fs::read_to_string(dst.join("settings.json")).unwrap(), "{}");
+        assert_eq!(
+            std::fs::read_to_string(dst.join("settings.json")).unwrap(),
+            "{}"
+        );
         assert!(dst.join("projects/app.yml").is_file());
         assert!(!dst.join("send-later.lock").exists());
     }
@@ -698,7 +701,10 @@ mod tests {
         snapshot_sync_surface(&src, &sync).unwrap();
         assert!(sync.join("keys/play.json").is_file());
         #[cfg(unix)]
-        assert_eq!(fsperm::mode(&std::fs::metadata(sync.join("keys")).unwrap()) & 0o777, 0o700);
+        assert_eq!(
+            fsperm::mode(&std::fs::metadata(sync.join("keys")).unwrap()) & 0o777,
+            0o700
+        );
     }
 
     #[test]

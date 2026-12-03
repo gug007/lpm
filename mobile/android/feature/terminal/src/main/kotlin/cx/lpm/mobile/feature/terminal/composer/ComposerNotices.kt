@@ -11,6 +11,7 @@ internal class ComposerNoticeActions(
     val onDismissWarning: () -> Unit,
     val onDismissCommandNotice: () -> Unit,
     val onDismissIssueError: () -> Unit,
+    val onDismissQueueError: () -> Unit,
     val onDismissRewriteError: () -> Unit,
     val onDismissUploadError: () -> Unit,
     val onDismissRestore: () -> Unit,
@@ -45,6 +46,8 @@ internal fun ComposerNotices(
         notice is CommandNotice.Failed -> notice.error to actions.onDismissCommandNotice
 
         state.issueError != null -> state.issueError to actions.onDismissIssueError
+
+        state.queueError != null -> state.queueError to actions.onDismissQueueError
 
         state.composer.transformError != null ->
             state.composer.transformError to actions.onDismissRewriteError

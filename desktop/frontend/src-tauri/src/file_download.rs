@@ -281,7 +281,15 @@ pub(crate) fn read_from_host(
 ) -> Result<(String, Vec<u8>), String> {
     let mut data = Vec::new();
     let transfer = Transfer::default();
-    from_host(ssh, root, rel, Some(cap), &transfer, &mut data, &mut |_, _| {})?;
+    from_host(
+        ssh,
+        root,
+        rel,
+        Some(cap),
+        &transfer,
+        &mut data,
+        &mut |_, _| {},
+    )?;
     Ok((name_of(rel).to_string(), data))
 }
 
@@ -323,12 +331,7 @@ fn from_host(
     settle(received, exited_ok, &stderr, name_of(rel))
 }
 
-fn save(
-    app: &AppHandle,
-    id: &str,
-    source: &Source,
-    dest: &Path,
-) -> Result<Option<String>, String> {
+fn save(app: &AppHandle, id: &str, source: &Source, dest: &Path) -> Result<Option<String>, String> {
     let transfer = Arc::new(Transfer::default());
     running()
         .lock()

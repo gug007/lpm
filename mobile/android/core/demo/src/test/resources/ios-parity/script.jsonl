@@ -393,6 +393,8 @@
 {"at": 47400, "frame": {"t": "conversationDetail", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/done", "reqId": "c-done"}}
 {"at": 47400, "frame": {"t": "conversationDetail", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/nope", "reqId": "c-nope"}}
 {"at": 47400, "frame": {"t": "conversationPage", "id": "demo-storefront-claude", "project": "storefront", "before": "demo-storefront-claude/ask", "reqId": "c-p"}}
+{"at": 47500, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "nope", "skip": 0, "restore": "conversation", "reqId": "r1"}}
+{"at": 47600, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "more", "skip": 0, "restore": "both", "reqId": "r2"}}
 {"at": 48000, "frame": {"t": "gitCheckout", "project": "storefront", "branch": "main", "remote": ""}}
 {"at": 48000, "frame": {"t": "gitCheckout", "project": "storefront", "branch": "fix/cart-badge", "remote": ""}}
 {"at": 48500, "frame": {"t": "gitCheckout", "project": "storefront", "branch": "release", "remote": "origin"}}
@@ -888,5 +890,15 @@
 {"at": 104600, "frame": {"t": "todoRun", "id": "todo-2", "agent": "codex", "where": "copy"}}
 {"at": 104600, "frame": {"t": "todoRun", "id": "todo-2", "agent": "codex", "where": "copy"}}
 {"at": 104600, "frame": {"t": "todoRun", "id": "todo-4", "agent": "claude", "where": "here"}}
+{"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "demo-storefront-3", "text": "Also bump the version"}}
+{"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "demo-storefront-3", "text": "Then open a PR", "reqId": "q2"}}
+{"at": 106000, "frame": {"t": "queuePrompt", "project": "storefront", "terminalId": "nope", "text": "Lost"}}
+{"at": 106100, "frame": {"t": "queued"}}
+{"at": 106100, "frame": {"t": "queuedRemove", "id": "nope"}}
+{"at": 106200, "frame": {"t": "queuedSendNow", "id": "demo-queued-1"}}
 {"at": 109500, "frame": {"t": "todos"}}
+{"at": 109600, "frame": {"t": "newTerminal", "project": "blog", "typed": "npm run lint &&\n  npm test"}}
+{"at": 109600, "frame": {"t": "newTerminal", "project": "blog", "agent": "claude", "typed": "ls"}}
+{"at": 109700, "frame": {"t": "terminals", "project": "blog"}}
+{"at": 109700, "frame": {"t": "sub", "id": "demo-blog-2"}}
 {"at": 110000}

@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentLaunch
 import cx.lpm.mobile.core.model.AgentSession
 import cx.lpm.mobile.core.model.ClaudeAccountChoice
+import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.HistoryCursor
 import cx.lpm.mobile.core.model.MacKeepAwake
@@ -102,8 +103,11 @@ fun LpmClient.requestActionApp(project: String, action: String, fresh: Boolean) 
 
 fun LpmClient.requestBackgroundRuns(project: String) = send(Wire.backgroundRuns(project))
 
-fun LpmClient.newTerminal(project: String, launch: AgentLaunch = AgentLaunch()) =
-    send(Wire.newTerminal(project, launch))
+fun LpmClient.newTerminal(
+    project: String,
+    launch: AgentLaunch = AgentLaunch(),
+    typed: String = ""
+) = send(Wire.newTerminal(project, launch, typed))
 
 fun LpmClient.requestAgentOptions() = send(Wire.agentOptions())
 
@@ -258,6 +262,14 @@ fun LpmClient.requestAgentDialog(project: String, terminalId: String) =
 
 fun LpmClient.pickAgentDialog(read: AgentDialogRead, option: String, reqId: String) =
     send(Wire.pickAgentDialog(read, option, reqId))
+
+fun LpmClient.rewindAgent(
+    project: String,
+    terminalId: String,
+    plan: ConversationRewind.Plan,
+    code: Boolean,
+    reqId: String
+) = send(Wire.rewindAgent(project, terminalId, plan.item, plan.prompt, plan.skip, code, reqId))
 
 fun LpmClient.startProject(name: String, profile: String = "") = send(Wire.start(name, profile))
 

@@ -14,12 +14,26 @@ internal class ConversationActions(
     val onLoadDetail: (ConversationItem) -> Unit = {},
     val detail: (ConversationItem) -> ConversationDetail? = { null },
     val onOpenPath: (String) -> Unit = {},
+    /** Opens the project's review at a file, by its path in the project; null for every change. */
+    val onReview: (String?) -> Unit = {},
+    /** The path git knows a file a turn changed by, from the agent's path to it. */
+    val projectPath: (String) -> String? = { null },
     /** Puts text in the tab's composer: a quote to answer, a prompt to send again. */
     val onCompose: (String) -> Unit = {},
+    /** Focuses the tab's composer: told no, the agent waits to hear what to do instead. */
+    val onFocusComposer: () -> Unit = {},
     val onShowTerminal: () -> Unit = {},
+    /** Sends a prompt to the tab's agent; false when it couldn't go. */
+    val onSend: (String) -> Boolean = { false },
+    /** The agent, as a notice names it; null before it's known. */
+    val agent: String? = null,
+    /** Asks to go back to before a prompt; null unless Claude Code is between turns. */
+    val onRewind: ((ConversationItem) -> Unit)? = null,
     /** Continue the session in a new tab, or a copy of the project; null where it can't fork. */
     val onFork: (() -> Unit)? = null,
     val onForkCopy: (() -> Unit)? = null,
+    /** Opens a new terminal with a shell block's commands typed; null where the Mac can't. */
+    val onRunCommand: ((String) -> Unit)? = null,
     val onPick: (AgentDialogOption) -> Unit = {},
     /** The files the steps touched, for the names answers give them. */
     val links: ConversationFileLinks = ConversationFileLinks(emptyList()),

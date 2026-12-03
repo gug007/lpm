@@ -124,10 +124,16 @@ fn a_project_name_with_an_apostrophe_still_reaches_the_socket() {
     let payload = r#"{"session_id":"s1","transcript_path":"/t","cwd":"/c","hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{}}"#;
     let msg = run_hook_in_project(&claude_installed("PreToolUse"), payload, "Bob's app")
         .expect("frame delivered");
-    assert!(msg.starts_with(r#"set_status 'Bob'"'"'s app' claude_code_s1 Running "#), "{msg}");
+    assert!(
+        msg.starts_with(r#"set_status 'Bob'"'"'s app' claude_code_s1 Running "#),
+        "{msg}"
+    );
     let codex = codex_status_cmd("set_status '$pq' codex_$LPM_PANE_ID Done");
     let msg = run_hook_in_project(&codex, r#"{"session_id":"t"}"#, "Bob's app").unwrap();
-    assert!(msg.starts_with(r#"set_status 'Bob'"'"'s app' codex_pane-1 Done"#), "{msg}");
+    assert!(
+        msg.starts_with(r#"set_status 'Bob'"'"'s app' codex_pane-1 Done"#),
+        "{msg}"
+    );
 }
 
 #[test]
@@ -151,7 +157,11 @@ fn capture_resume_cmd_shape() {
 #[test]
 fn every_agent_kind_installs_its_hooks_once() {
     for kind in AgentKind::ALL {
-        assert_eq!(AGENTS.iter().filter(|agent| agent.kind == kind).count(), 1, "{kind:?}");
+        assert_eq!(
+            AGENTS.iter().filter(|agent| agent.kind == kind).count(),
+            1,
+            "{kind:?}"
+        );
     }
 }
 
@@ -173,7 +183,12 @@ fn lpm_commands(agent: &str, settings: &[u8]) -> Vec<(String, String)> {
 }
 
 #[cfg(unix)]
-fn run_quietly(shell: &str, cmd: &str, payload: &str, env: &[(&str, &std::path::Path)]) -> Option<std::process::Output> {
+fn run_quietly(
+    shell: &str,
+    cmd: &str,
+    payload: &str,
+    env: &[(&str, &std::path::Path)],
+) -> Option<std::process::Output> {
     use std::io::Write;
     let mut child = std::process::Command::new(shell)
         .arg("-c")
@@ -186,7 +201,12 @@ fn run_quietly(shell: &str, cmd: &str, payload: &str, env: &[(&str, &std::path::
         .stderr(std::process::Stdio::piped())
         .spawn()
         .ok()?;
-    child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .unwrap();
     Some(child.wait_with_output().unwrap())
 }
 
@@ -198,14 +218,23 @@ fn every_hook_exits_zero_and_prints_nothing_outside_lpm() {
     let home = tempfile::tempdir().unwrap();
     let mut cmds = lpm_commands("codex", &merge_codex_hooks(b"{}").unwrap());
     cmds.extend(lpm_commands("claude", &merge_claude_hooks(b"{}").unwrap()));
-    let payload = r#"{"session_id":"s1","transcript_path":"/none","cwd":"/tmp","hook_event_name":"Stop"}"#;
+    let payload =
+        r#"{"session_id":"s1","transcript_path":"/none","cwd":"/tmp","hook_event_name":"Stop"}"#;
     for shell in ["sh", "bash", "zsh"] {
         for (hook, cmd) in &cmds {
             let Some(out) = run_quietly(shell, cmd, payload, &[("HOME", home.path())]) else {
                 break;
             };
-            assert!(out.status.success(), "{hook} under {shell} exited {:?}", out.status.code());
-            assert!(out.stdout.is_empty(), "{hook} under {shell} printed {:?}", out.stdout);
+            assert!(
+                out.status.success(),
+                "{hook} under {shell} exited {:?}",
+                out.status.code()
+            );
+            assert!(
+                out.stdout.is_empty(),
+                "{hook} under {shell} printed {:?}",
+                out.stdout
+            );
         }
     }
 }
@@ -238,7 +267,11 @@ fn a_hook_that_holds_its_frame_back_still_exits_zero() {
         let Some(out) = run_quietly(shell, &codex_permission_request_cmd(), &payload, &env) else {
             continue;
         };
-        assert!(out.status.success(), "{shell} exited {:?}", out.status.code());
+        assert!(
+            out.status.success(),
+            "{shell} exited {:?}",
+            out.status.code()
+        );
         assert!(out.stdout.is_empty(), "{shell} printed {:?}", out.stdout);
     }
 }

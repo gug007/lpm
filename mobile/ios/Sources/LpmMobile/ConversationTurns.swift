@@ -16,6 +16,8 @@ struct ConversationChanges: Equatable {
         let name: String
         var added: Int?
         var removed: Int?
+        /// The turn made it.
+        var created = false
 
         var id: String { path }
     }
@@ -36,7 +38,8 @@ struct ConversationChanges: Equatable {
                 files[at].removed = Self.sum(files[at].removed, edit.removed)
             } else {
                 let name = edit.subject.isEmpty ? (edit.path as NSString).lastPathComponent : edit.subject
-                files.append(File(path: edit.path, name: name, added: edit.added, removed: edit.removed))
+                files.append(File(path: edit.path, name: name, added: edit.added, removed: edit.removed,
+                                  created: edit.verb == "Created"))
             }
         }
         self.files = files
@@ -97,14 +100,17 @@ extension ConversationRow {
     }
 
     /// Where a finished turn's answer starts: its work runs from the prompt to its
-    /// last words, or to its last step when it ended without any. Only work with a
-    /// step in it, and more than one entry, folds.
+    /// closing words, the run of text that ends with its last, or to its last step
+    /// when it ended without any. The agent often writes those words in more than
+    /// one piece, the summary usually first. Only work with a step in it, and more
+    /// than one entry, folds.
     private static func foldOf(_ turn: [ConversationItem]) -> Int? {
-        let answer = turn.indices.last { $0 > 0 && turn[$0].isText }
+        var answer = turn.indices.last { $0 > 0 && turn[$0].isText }
+        while let at = answer, at > 1, turn[at - 1].isText { answer = at - 1 }
         let end = answer ?? (turn.lastIndex { $0.tool != nil }.map { $0 + 1 } ?? 0)
         guard end > 1 else { return nil }
         let work = turn[1..<end]
-        return work.count > 1 && work.contains { $0.tool != nil } ? end : nil
+        return work.count > 1 && work.contains { $0.tool.map { !$0.isThought } ?? false } ? end : nil
     }
 
     private static func workedOf(_ turn: ArraySlice<ConversationItem>) -> TimeInterval? {
@@ -123,21 +129,39 @@ extension ConversationRow {
 }
 
 /// The to-do list the live turn last left, pinned under the list while the agent
-/// works on it.
+/// works on it: none once it's emptied.
 func livePlan(_ items: [ConversationItem]) -> [ConversationTodo]? {
     for item in items.reversed() {
         if item.isPrompt { return nil }
-        if let todos = item.tool?.todos { return todos }
+        if let todos = item.tool?.todos { return todos.isEmpty ? nil : todos }
     }
     return nil
 }
 
 extension ConversationWork {
     init(turn: String, worked: TimeInterval?, tally work: ArraySlice<ConversationItem>, rows: [ConversationRow]) {
-        let calls = work.compactMap(\.tool).filter { $0.todos == nil }
+        let calls = work.compactMap(\.tool).filter { $0.todos == nil && !$0.isThought }
         let edited = Set(calls.filter { $0.what == "edit" && $0.state == .done && !$0.path.isEmpty }.map(\.path))
+        let (failed, fixed) = Self.failures(work.filter { $0.tool != nil && $0.tool?.todos == nil })
         self.init(turn: turn, worked: worked, steps: calls.count, edited: edited.count,
-                  ran: calls.filter { $0.what == "run" }.count, rows: rows)
+                  ran: calls.filter { $0.what == "run" }.count, rows: rows, failed: failed, fixed: fixed)
+    }
+
+    /// A turn's failed calls: those still failed, and how many a later run of the
+    /// same step put right, so a fixed failure doesn't read as an open one.
+    private static func failures(_ calls: [ConversationItem]) -> ([ConversationItem], Int) {
+        var failed: [ConversationItem] = []
+        var fixed = 0
+        for (i, item) in calls.enumerated() {
+            guard let call = item.tool, call.state == .failed else { continue }
+            let putRight = calls[(i + 1)...].contains { later in
+                guard let tool = later.tool else { return false }
+                return tool.state == .done && tool.what == call.what && tool.subject == call.subject
+                    && tool.path == call.path
+            }
+            if putRight { fixed += 1 } else { failed.append(item) }
+        }
+        return (failed, fixed)
     }
 }
 
@@ -171,7 +195,11 @@ private struct RowDrawer {
         var run: [ConversationStep] = []
         var lookups: [ConversationItem] = []
         func settle() {
-            if lookups.count > 1 { run.append(.lookups(lookups)) } else { run += lookups.map(ConversationStep.tool) }
+            if lookups.filter({ $0.tool?.isLookup == true }).count > 1 {
+                run.append(.lookups(lookups))
+            } else {
+                run += lookups.map(ConversationStep.tool)
+            }
             lookups = []
         }
         func flush() {
@@ -191,13 +219,14 @@ private struct RowDrawer {
                 continue
             }
             if let todos = tool.todos {
-                guard item.id == plan else { continue }
+                guard item.id == plan, !todos.isEmpty else { continue }
                 flush()
-                rows.append(.plan(item, todos))
+                rows.append(.plan(id: item.id, todos: todos))
             } else if tool.agent != nil {
                 flush()
                 rows.append(.agent(item))
-            } else if tool.isLookup {
+            } else if tool.isLookup || (tool.isThought && !lookups.isEmpty) {
+                // A thought between reads stays in their run rather than breaking it up.
                 lookups.append(item)
             } else {
                 settle()

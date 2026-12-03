@@ -73,10 +73,11 @@ pub fn list_agent_sessions(
     let needle = search.trim().to_lowercase();
     let (root, needle) = (&project.root, &needle);
     let claude = || {
-        let candidates =
-            claude::candidates_in(crate::claude_dirs::account_dirs().into_iter().map(|a| {
-                (a.id, crate::claude_dirs::sessions_dir(&a.dir, root))
-            }));
+        let candidates = claude::candidates_in(
+            crate::claude_dirs::account_dirs()
+                .into_iter()
+                .map(|a| (a.id, crate::claude_dirs::sessions_dir(&a.dir, root))),
+        );
         scan_page(&candidates, needle, limit, claude::summary)
     };
     // Codex stops at the page size with no way to tell a full page from an

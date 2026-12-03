@@ -82,7 +82,10 @@ mod tests {
 
     #[test]
     fn a_join_link_carries_its_invite() {
-        assert_eq!(payload("lpm://join?i=eyJ2Ijox_-9").as_deref(), Some("eyJ2Ijox_-9"));
+        assert_eq!(
+            payload("lpm://join?i=eyJ2Ijox_-9").as_deref(),
+            Some("eyJ2Ijox_-9")
+        );
         assert_eq!(payload("lpm://join/?x=1&i=abc").as_deref(), Some("abc"));
     }
 
@@ -94,6 +97,9 @@ mod tests {
         assert_eq!(payload("lpm://join?i=a%20b"), None);
         assert_eq!(payload("lpm://join?i=<script>"), None);
         assert_eq!(payload("https://lpm.cx/join?i=abc"), None);
-        assert_eq!(payload(&format!("lpm://join?i={}", "a".repeat(MAX_PAYLOAD + 1))), None);
+        assert_eq!(
+            payload(&format!("lpm://join?i={}", "a".repeat(MAX_PAYLOAD + 1))),
+            None
+        );
     }
 }

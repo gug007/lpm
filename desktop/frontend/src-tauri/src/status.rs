@@ -115,7 +115,11 @@ impl StatusEntry {
         if self.turn_start <= 0 {
             return None;
         }
-        let end = if self.ended_at > 0 { self.ended_at } else { now };
+        let end = if self.ended_at > 0 {
+            self.ended_at
+        } else {
+            now
+        };
         u64::try_from(end - self.turn_start).ok()
     }
 }
@@ -137,7 +141,9 @@ fn carry_turn(existing: Option<&StatusEntry>, incoming: &mut StatusEntry) {
     if is_live(&incoming.value) {
         incoming.turn_start = started.unwrap_or(incoming.timestamp);
         incoming.ended_at = 0;
-        incoming.queued = existing.filter(|e| is_live(&e.value)).map_or(0, |e| e.queued);
+        incoming.queued = existing
+            .filter(|e| is_live(&e.value))
+            .map_or(0, |e| e.queued);
     } else if incoming.value == STATUS_DONE || incoming.value == STATUS_ERROR {
         incoming.turn_start = started.unwrap_or(0);
         incoming.ended_at = incoming.timestamp;
@@ -213,7 +219,9 @@ fn should_replace(existing: &StatusEntry, incoming: &StatusEntry) -> bool {
 /// keeps a re-reported entry's timestamp, so value and timestamp name a report —
 /// and a question another asker joined or left since is not the one seen.
 fn same_report(current: &StatusEntry, seen: &StatusEntry) -> bool {
-    current.value == seen.value && current.timestamp == seen.timestamp && current.askers == seen.askers
+    current.value == seen.value
+        && current.timestamp == seen.timestamp
+        && current.askers == seen.askers
 }
 
 /// Whether an agent's hooks report under `key` (agentkind.rs).
@@ -253,7 +261,10 @@ impl StatusStore {
         // A re-report of the state already held keeps the entry it would have
         // replaced, timestamps and all, so the turn is dated from its first
         // report rather than its latest. What it says about right now is kept.
-        if let Some(e) = bucket.get_mut(&entry.key).filter(|e| !should_replace(e, &entry)) {
+        if let Some(e) = bucket
+            .get_mut(&entry.key)
+            .filter(|e| !should_replace(e, &entry))
+        {
             e.reported_at = entry.reported_at;
             e.reporter_pid = entry.reporter_pid;
             e.tool = entry.tool;
@@ -272,7 +283,9 @@ impl StatusStore {
     /// Count a report the agent made under `key`, returning the new count.
     pub fn note_report(&self, project: &str, key: &str) -> u64 {
         let mut revs = self.revs.write().unwrap();
-        let rev = revs.entry((project.to_string(), key.to_string())).or_default();
+        let rev = revs
+            .entry((project.to_string(), key.to_string()))
+            .or_default();
         *rev += 1;
         *rev
     }
@@ -303,7 +316,12 @@ impl StatusStore {
     }
 
     /// [`Self::amend`], under the condition of [`Self::clear_if_unchanged`].
-    pub fn amend_if_unchanged(&self, project: &str, seen: &StatusEntry, change: impl FnOnce(&mut StatusEntry)) -> bool {
+    pub fn amend_if_unchanged(
+        &self,
+        project: &str,
+        seen: &StatusEntry,
+        change: impl FnOnce(&mut StatusEntry),
+    ) -> bool {
         let mut m = self.entries.write().unwrap();
         let Some(e) = m.get_mut(project).and_then(|b| b.get_mut(&seen.key)) else {
             return false;
@@ -322,7 +340,10 @@ impl StatusStore {
         let Some(bucket) = m.get_mut(project) else {
             return false;
         };
-        if !bucket.get(key).is_some_and(|e| e.compact && is_live(&e.value)) {
+        if !bucket
+            .get(key)
+            .is_some_and(|e| e.compact && is_live(&e.value))
+        {
             return false;
         }
         bucket.remove(key);
@@ -351,7 +372,12 @@ impl StatusStore {
 
     /// Replace the observed report with `next`, under the same condition as
     /// [`Self::clear_if_unchanged`]. The turn carries over as with any report.
-    pub fn replace_if_unchanged(&self, project: &str, seen: &StatusEntry, mut next: StatusEntry) -> bool {
+    pub fn replace_if_unchanged(
+        &self,
+        project: &str,
+        seen: &StatusEntry,
+        mut next: StatusEntry,
+    ) -> bool {
         let mut m = self.entries.write().unwrap();
         let Some(bucket) = m.get_mut(project) else {
             return false;
@@ -500,7 +526,8 @@ impl StatusStore {
     /// (a stale Waiting/Done would otherwise outrank a new pane's status).
     pub fn clear_pane(&self, project: &str, pane_id: &str) -> bool {
         self.release_pane(pane_id);
-        let unseen = !pane_id.is_empty() && retain_in(&self.seen, project, |e| e.pane_id == pane_id);
+        let unseen =
+            !pane_id.is_empty() && retain_in(&self.seen, project, |e| e.pane_id == pane_id);
         self.retain_where(project, |e| e.pane_id == pane_id) || unseen
     }
 
@@ -749,7 +776,10 @@ mod tests {
         assert!(s.retire_other_sessions("p", "codex_p-2", "p-2"));
         s.set("p", entry("codex_p-2", STATUS_RUNNING, 0, 200, "p-2"));
         assert_eq!(only(&s, "p").key, "codex_p-2");
-        assert!(!s.retire_other_sessions("p", "claude_code_x", "p-2"), "another agent's stays");
+        assert!(
+            !s.retire_other_sessions("p", "claude_code_x", "p-2"),
+            "another agent's stays"
+        );
     }
 
     #[test]
@@ -760,10 +790,20 @@ mod tests {
         assert!(s.hold_pane("p-1"));
         assert!(s.is_closing("p-1"));
         s.set("p", entry("a", STATUS_DONE, 0, 200, "p-1"));
-        assert_eq!(s.list("p").iter().map(|e| e.key.as_str()).collect::<Vec<_>>(), ["b"]);
+        assert_eq!(
+            s.list("p")
+                .iter()
+                .map(|e| e.key.as_str())
+                .collect::<Vec<_>>(),
+            ["b"]
+        );
 
         assert!(s.release_pane("p-1"));
-        assert_eq!(s.list("p").len(), 2, "undo brings back what it reported meanwhile");
+        assert_eq!(
+            s.list("p").len(),
+            2,
+            "undo brings back what it reported meanwhile"
+        );
 
         s.hold_pane("p-1");
         assert!(s.clear_pane("p", "p-1"));
@@ -823,7 +863,11 @@ mod tests {
         s.set("p", entry("claude_code_b", STATUS_DONE, 0, 1, "p-1"));
         s.set("p", entry("deploy", STATUS_RUNNING, 0, 1, "p-1"));
         s.set("q", entry("codex_x", STATUS_RUNNING, 0, 1, ""));
-        let mut keys: Vec<String> = s.live_agent_entries().into_iter().map(|(_, e)| e.key).collect();
+        let mut keys: Vec<String> = s
+            .live_agent_entries()
+            .into_iter()
+            .map(|(_, e)| e.key)
+            .collect();
         keys.sort();
         assert_eq!(keys, ["claude_code_a", "codex_p-2"]);
         assert_eq!(s.live_agent_entries_on("p", "p-1").len(), 1);
@@ -915,16 +959,23 @@ mod tests {
         assert_eq!(only(&s, "p").turn_elapsed_ms(250), Some(150));
         s.set("p", entry("k", STATUS_DONE, 0, 400, "p-1"));
         assert_eq!(only(&s, "p").turn_elapsed_ms(9_000), Some(300));
-        assert_eq!(entry("k", STATUS_DONE, 0, 400, "p-1").turn_elapsed_ms(900), None);
+        assert_eq!(
+            entry("k", STATUS_DONE, 0, 400, "p-1").turn_elapsed_ms(900),
+            None
+        );
     }
 
     #[test]
     fn a_stored_report_comes_back_dated_into_its_turn() {
         let s = StatusStore::new();
         s.set("p", entry("k", STATUS_RUNNING, 0, 100, "p-1"));
-        let held = s.store("p", entry("k", STATUS_DONE, 0, 400, "p-1")).unwrap();
+        let held = s
+            .store("p", entry("k", STATUS_DONE, 0, 400, "p-1"))
+            .unwrap();
         assert_eq!((held.turn_start, held.ended_at), (100, 400));
-        assert!(s.store("p", entry("k", STATUS_DONE, 0, 450, "p-1")).is_none());
+        assert!(s
+            .store("p", entry("k", STATUS_DONE, 0, 450, "p-1"))
+            .is_none());
     }
 
     #[test]
@@ -954,7 +1005,10 @@ mod tests {
         assert!(s.queue_prompt("p", "k"));
         s.set("p", entry("k", STATUS_WAITING, 0, 200, "p-1"));
         s.set("p", entry("k", STATUS_RUNNING, 0, 300, "p-1"));
-        assert!(s.take_queued_prompt("p", "k"), "the queue survives the turn's pauses");
+        assert!(
+            s.take_queued_prompt("p", "k"),
+            "the queue survives the turn's pauses"
+        );
         assert!(!s.take_queued_prompt("p", "k"));
         s.set("p", entry("k", STATUS_DONE, 0, 400, "p-1"));
         assert!(!s.queue_prompt("p", "k"), "a finished turn queues nothing");
@@ -1022,12 +1076,18 @@ mod tests {
         let s = StatusStore::new();
         s.set("p", entry("claude_code_old", STATUS_RUNNING, 0, 1, "p-1"));
         s.set("p", entry("claude_code_done", STATUS_DONE, 0, 1, "p-1"));
-        s.set("p", entry("claude_code_elsewhere", STATUS_RUNNING, 0, 1, "p-2"));
+        s.set(
+            "p",
+            entry("claude_code_elsewhere", STATUS_RUNNING, 0, 1, "p-2"),
+        );
         s.set("p", entry("codex_p-1", STATUS_RUNNING, 0, 1, "p-1"));
         assert!(s.retire_other_sessions("p", "claude_code_new", "p-1"));
         let mut keys: Vec<String> = s.list("p").into_iter().map(|e| e.key).collect();
         keys.sort();
-        assert_eq!(keys, ["claude_code_done", "claude_code_elsewhere", "codex_p-1"]);
+        assert_eq!(
+            keys,
+            ["claude_code_done", "claude_code_elsewhere", "codex_p-1"]
+        );
     }
 
     #[test]

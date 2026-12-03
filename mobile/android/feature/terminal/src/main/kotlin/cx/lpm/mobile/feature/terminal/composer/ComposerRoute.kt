@@ -19,7 +19,8 @@ internal fun ComposerRoute(
     onPreviewFile: (String) -> Unit,
     modifier: Modifier = Modifier,
     onManageCommands: (() -> Unit)? = null,
-    onSaveAsCommand: ((String) -> Unit)? = null
+    onSaveAsCommand: ((String) -> Unit)? = null,
+    onStop: (() -> Unit)? = null
 ) {
     val duplicates = slots.duplicateSheet
     ComposerHost(
@@ -33,6 +34,7 @@ internal fun ComposerRoute(
             ),
             onPreviewFile = onPreviewFile,
             onHideTerminalKeyboard = onHideTerminalKeyboard,
+            onStop = onStop,
             onManageCommands = onManageCommands,
             onSaveAsCommand = onSaveAsCommand,
             memorySheet = slots.memorySheet,

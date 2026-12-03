@@ -93,11 +93,19 @@ pub struct DigestMap {
     #[serde(rename = "heldSkills", default, skip_serializing_if = "Vec::is_empty")]
     pub held_skills: Vec<String>,
     /// Project skills kept out of Git. None from a peer too old to sync them.
-    #[serde(rename = "keptSkills", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "keptSkills",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub kept_skills: Option<KeptSkills>,
     /// Global skills lpm didn't make that the person shared. None from a peer too
     /// old to sync them, and when this computer's list can't be read.
-    #[serde(rename = "sharedSkills", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "sharedSkills",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub shared_skills: Option<SharedSkills>,
     /// Direct `extends:` refs per project, so the client can compute which
     /// templates a matched project references on either side.
@@ -130,8 +138,8 @@ impl DigestMap {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncItem {
-    pub kind: String,      // "project" | "global" | "template" | "skill" | "kept-skill" | "shared-skill"
-    pub name: String,      // project/template/skill name, global relative path, or <project>/<skill>
+    pub kind: String, // "project" | "global" | "template" | "skill" | "kept-skill" | "shared-skill"
+    pub name: String, // project/template/skill name, global relative path, or <project>/<skill>
     pub direction: String, // "toLocal" | "toRemote"
     pub local_mtime: i64,
     pub remote_mtime: i64,
@@ -284,7 +292,8 @@ fn reconcile_and_attach(dm: &mut DigestMap) {
     let state = crate::syncstate::mutate(|s| {
         let changed = s.reconcile(&present, |key| {
             tombstone_eligible(key)
-                || unit_of(skillsync::KIND, key).is_some_and(|n| skills_read && !held.iter().any(|h| h == n))
+                || unit_of(skillsync::KIND, key)
+                    .is_some_and(|n| skills_read && !held.iter().any(|h| h == n))
                 || unit_of(skillsync_shared::KIND, key)
                     .is_some_and(|n| shared_held.is_some_and(|h| !h.iter().any(|x| x == n)))
         });
@@ -295,16 +304,31 @@ fn reconcile_and_attach(dm: &mut DigestMap) {
     attach(&state, "global", dm.globals.iter_mut());
     attach(&state, "template", dm.templates.iter_mut());
     attach(&state, skillsync::KIND, dm.skills.iter_mut().flatten());
-    attach(&state, skillsync_kept::KIND, dm.kept_skills.iter_mut().flat_map(|kept| &mut kept.skills));
-    attach(&state, skillsync_shared::KIND, dm.shared_skills.iter_mut().flat_map(|shared| &mut shared.skills));
+    attach(
+        &state,
+        skillsync_kept::KIND,
+        dm.kept_skills.iter_mut().flat_map(|kept| &mut kept.skills),
+    );
+    attach(
+        &state,
+        skillsync_shared::KIND,
+        dm.shared_skills
+            .iter_mut()
+            .flat_map(|shared| &mut shared.skills),
+    );
     for (key, it) in &state.items {
         if !it.deleted {
             continue;
         }
-        if let (Some(unit), Some(kept)) = (unit_of(skillsync_kept::KIND, key), dm.kept_skills.as_mut()) {
+        if let (Some(unit), Some(kept)) =
+            (unit_of(skillsync_kept::KIND, key), dm.kept_skills.as_mut())
+        {
             kept.skills.insert(unit.to_string(), tombstone(it));
         }
-        if let (Some(name), Some(shared)) = (unit_of(skillsync_shared::KIND, key), dm.shared_skills.as_mut()) {
+        if let (Some(name), Some(shared)) = (
+            unit_of(skillsync_shared::KIND, key),
+            dm.shared_skills.as_mut(),
+        ) {
             shared.skills.insert(name.to_string(), tombstone(it));
         }
         if let (Some(name), Some(skills)) = (unit_of(skillsync::KIND, key), dm.skills.as_mut()) {
@@ -319,7 +343,11 @@ fn reconcile_and_attach(dm: &mut DigestMap) {
 }
 
 /// Each unit's revision and author, from the sidecar.
-fn attach<'a>(state: &SyncState, kind: &str, digests: impl Iterator<Item = (&'a String, &'a mut ItemDigest)>) {
+fn attach<'a>(
+    state: &SyncState,
+    kind: &str,
+    digests: impl Iterator<Item = (&'a String, &'a mut ItemDigest)>,
+) {
     for (n, d) in digests {
         if let Some(it) = state.items.get(&item_key(kind, n)) {
             d.rev = it.rev;
@@ -329,7 +357,12 @@ fn attach<'a>(state: &SyncState, kind: &str, digests: impl Iterator<Item = (&'a 
 }
 
 fn tombstone(it: &ItemState) -> ItemDigest {
-    ItemDigest { rev: it.rev, device: it.device.clone(), deleted: true, ..Default::default() }
+    ItemDigest {
+        rev: it.rev,
+        device: it.device.clone(),
+        deleted: true,
+        ..Default::default()
+    }
 }
 
 /// The unit of `kind` a sidecar key names: a skill, or a kept skill's
@@ -437,7 +470,9 @@ pub(crate) fn is_folds_unit(kind: &str, name: &str) -> bool {
 /// The backup ahead of applying `units`, as (kind, name). Backups are kept by count
 /// and folding happens all the time, so a sync of nothing else takes none: it would
 /// push out a restore point worth having.
-pub(crate) fn backup_before<'a>(units: impl Iterator<Item = (&'a str, &'a str)>) -> Result<String, String> {
+pub(crate) fn backup_before<'a>(
+    units: impl Iterator<Item = (&'a str, &'a str)>,
+) -> Result<String, String> {
     let mut units = units.peekable();
     if units.peek().is_some() && units.all(|(kind, name)| is_folds_unit(kind, name)) {
         return Ok(String::new());
@@ -563,10 +598,13 @@ fn plan_core(
     // longer syncs (e.g. groups.json); planning them would only fail at apply.
     global_keys.retain(|n| syncable_global(n));
     // An older build refuses a dir it doesn't sync, every run.
-    global_keys
-        .retain(|n| announced_dir_of(n).is_none_or(|d| remote.dirs.iter().any(|r| r == d)));
+    global_keys.retain(|n| announced_dir_of(n).is_none_or(|d| remote.dirs.iter().any(|r| r == d)));
     // An older build refuses these files on sight, every run.
-    let skills = local.skills.as_ref().zip(remote.skills.as_ref()).filter(|_| !legacy);
+    let skills = local
+        .skills
+        .as_ref()
+        .zip(remote.skills.as_ref())
+        .filter(|_| !legacy);
     if skills.is_none() {
         global_keys.retain(|n| !is_layout_file(n));
     }
@@ -604,7 +642,11 @@ fn plan_core(
             }
         }
     }
-    let kept = local.kept_skills.as_ref().zip(remote.kept_skills.as_ref()).filter(|_| !legacy);
+    let kept = local
+        .kept_skills
+        .as_ref()
+        .zip(remote.kept_skills.as_ref())
+        .filter(|_| !legacy);
     if let Some((l, r)) = kept {
         for unit in skillsync_kept::shared_units(l, r) {
             let (kind, ld, rd) = (skillsync_kept::KIND, l.skills.get(unit), r.skills.get(unit));
@@ -613,10 +655,18 @@ fn plan_core(
             }
         }
     }
-    let shared = local.shared_skills.as_ref().zip(remote.shared_skills.as_ref()).filter(|_| !legacy);
+    let shared = local
+        .shared_skills
+        .as_ref()
+        .zip(remote.shared_skills.as_ref())
+        .filter(|_| !legacy);
     if let Some((l, r)) = shared {
         for name in skillsync_shared::units(l, r) {
-            let (kind, ld, rd) = (skillsync_shared::KIND, l.skills.get(name), r.skills.get(name));
+            let (kind, ld, rd) = (
+                skillsync_shared::KIND,
+                l.skills.get(name),
+                r.skills.get(name),
+            );
             if let Some(it) = resolve_pair(kind, name, ld, rd, bases, legacy) {
                 if !skillsync_shared::lands_on_link(l, r, &it) {
                     items.push(it);
@@ -781,7 +831,11 @@ fn resolve_no_base(kind: &str, name: &str, l: &SideInfo, r: &SideInfo, legacy: b
     match (l.deleted, r.deleted) {
         (false, true) => item(kind, name, "toRemote", l.mtime, r.mtime, false, false),
         (true, false) => item(kind, name, "toLocal", l.mtime, r.mtime, false, false),
-        _ if matches!(kind, "project" | skillsync::KIND | skillsync_kept::KIND | skillsync_shared::KIND) && !legacy => {
+        _ if matches!(
+            kind,
+            "project" | skillsync::KIND | skillsync_kept::KIND | skillsync_shared::KIND
+        ) && !legacy =>
+        {
             let (dir, conflict) = match (l.scaffold, r.scaffold) {
                 (true, false) => ("toLocal", false),
                 (false, true) => ("toRemote", false),
@@ -1081,7 +1135,9 @@ pub fn delete_item(kind: &str, name: &str) -> Result<(), String> {
         skillsync::KIND => skillsync::delete(name),
         skillsync_kept::KIND => skillsync_kept::delete(name),
         skillsync_shared::KIND => skillsync_shared::delete(name),
-        other => Err(format!("cannot delete {other}: only global files and skills")),
+        other => Err(format!(
+            "cannot delete {other}: only global files and skills"
+        )),
     }
 }
 
@@ -1644,7 +1700,10 @@ mod tests {
             name: "global.yml".into(),
             ..Default::default()
         };
-        assert!(serde_json::to_value(&plain).unwrap().get("secret").is_none());
+        assert!(serde_json::to_value(&plain)
+            .unwrap()
+            .get("secret")
+            .is_none());
         let with = WireItem {
             secret: Some("123:abc".into()),
             ..plain
@@ -2380,7 +2439,12 @@ mod tests {
 
     fn skill_map(entries: &[(&str, ItemDigest)], held: &[&str]) -> DigestMap {
         DigestMap {
-            skills: Some(entries.iter().map(|(n, d)| (n.to_string(), d.clone())).collect()),
+            skills: Some(
+                entries
+                    .iter()
+                    .map(|(n, d)| (n.to_string(), d.clone()))
+                    .collect(),
+            ),
             held_skills: held.iter().map(|n| n.to_string()).collect(),
             ..Default::default()
         }
@@ -2409,7 +2473,10 @@ mod tests {
             .collect();
         assert_eq!(
             pairs,
-            [("skill", "deploy", "toRemote"), ("skill", "review", "toLocal")]
+            [
+                ("skill", "deploy", "toRemote"),
+                ("skill", "review", "toLocal")
+            ]
         );
     }
 
@@ -2446,7 +2513,10 @@ mod tests {
 
     #[test]
     fn folds_alone_cost_no_backup() {
-        let units = [("global", "skill-layout/folds/web.json"), ("global", "skill-layout/folds/api.json")];
+        let units = [
+            ("global", "skill-layout/folds/web.json"),
+            ("global", "skill-layout/folds/api.json"),
+        ];
         assert_eq!(backup_before(units.into_iter()), Ok(String::new()));
     }
 

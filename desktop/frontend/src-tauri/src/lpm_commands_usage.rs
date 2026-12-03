@@ -40,7 +40,10 @@ impl Runs {
     }
 
     fn recent_at(&self, now: u64) -> u32 {
-        self.recent.iter().filter(|&&at| now.saturating_sub(at) < RECENT_MS).count() as u32
+        self.recent
+            .iter()
+            .filter(|&&at| now.saturating_sub(at) < RECENT_MS)
+            .count() as u32
     }
 }
 
@@ -73,7 +76,10 @@ impl RunLog {
     }
 
     pub(crate) fn record(&mut self, project: &str, scope: Scope, name: &str, now: u64) {
-        self.of_mut(project, scope).entry(name.to_lowercase()).or_default().add(now);
+        self.of_mut(project, scope)
+            .entry(name.to_lowercase())
+            .or_default()
+            .add(now);
     }
 
     pub(crate) fn record_agent(&mut self, project: &str, name: &str, now: u64) {
@@ -86,7 +92,10 @@ impl RunLog {
         let Some(runs) = self.of_mut(project, from.0).remove(&from.1.to_lowercase()) else {
             return;
         };
-        self.of_mut(project, to.0).entry(to.1.to_lowercase()).or_default().merge(runs);
+        self.of_mut(project, to.0)
+            .entry(to.1.to_lowercase())
+            .or_default()
+            .merge(runs);
         self.prune(project);
     }
 
@@ -122,7 +131,15 @@ impl RunLog {
             .flatten()
             .filter_map(|(name, runs)| {
                 let recent_runs = runs.recent_at(now);
-                (recent_runs > 0).then(|| (name.clone(), AgentRuns { recent_runs, last_run_at: runs.last }))
+                (recent_runs > 0).then(|| {
+                    (
+                        name.clone(),
+                        AgentRuns {
+                            recent_runs,
+                            last_run_at: runs.last,
+                        },
+                    )
+                })
             })
             .collect();
     }
@@ -157,7 +174,8 @@ fn update(f: impl FnOnce(&mut RunLog)) {
         .map_err(|e| e.to_string())
         .and_then(|()| serde_json::to_vec(&log).map_err(|e| e.to_string()))
         .and_then(|data| {
-            crate::fsatomic::write(&path(), &data, crate::fsatomic::Mode::Preserve(0o644)).map_err(|e| e.to_string())
+            crate::fsatomic::write(&path(), &data, crate::fsatomic::Mode::Preserve(0o644))
+                .map_err(|e| e.to_string())
         });
     if let Err(e) = written {
         eprintln!("lpm: couldn't save skill runs: {e}");
@@ -165,7 +183,9 @@ fn update(f: impl FnOnce(&mut RunLog)) {
 }
 
 fn now_millis() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
 }
 
 fn owner(project: &str) -> String {

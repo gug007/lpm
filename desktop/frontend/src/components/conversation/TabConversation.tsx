@@ -2,10 +2,11 @@ import { useMemo, useRef } from "react";
 import type { AgentSessionRef } from "../../agentSession";
 import { setAgentTabView } from "../../conversation/agentTabView";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
-import { joinAbs } from "../../path";
+import { joinAbs, relTo } from "../../path";
 import { useComposerStore } from "../../store/composer";
 import { insertComposerText } from "../../store/composerDrafts";
 import { openFileViewer } from "../../store/fileViewer";
+import { sendToTerminal } from "../../store/terminalTargets";
 import { formatQuote } from "../composerQuote";
 import { loadFileIndex } from "../terminal/fileIndex";
 import { filesExist, openPrinted } from "../terminal/pathLinkProvider";
@@ -21,6 +22,8 @@ interface TabConversationProps {
   /** The SSH project's folder, whose host the agent's paths are on. */
   sshRoot: string;
   session: AgentSessionRef;
+  /** A Claude fork that saved nothing yet: the session it branched from. */
+  forkedFrom?: string;
   status: PaneAgentStatus | null;
   visible: boolean;
   /** The focused pane's conversation takes ⌘+ / ⌘− from the hidden terminal. */
@@ -48,6 +51,7 @@ export function TabConversation({
   cwd,
   sshRoot,
   session,
+  forkedFrom,
   status,
   visible,
   focused,
@@ -68,12 +72,17 @@ export function TabConversation({
     };
     return {
       openFile: (path) => openFileViewer({ absPath: joinAbs(cwd, path), line: 0, col: 0, projectRoot: cwd }),
+      openDiff: (path) =>
+        openFileViewer({ absPath: joinAbs(cwd, path), line: 0, col: 0, projectRoot: cwd, diff: true }),
+      relative: (path) => relTo(path, cwd),
       openPath: (path) => void openPrinted(path, cwd, sshRoot),
       isFile: async ({ raw, bare }) =>
         bare
           ? ((await loadFileIndex(cwd))?.byName.has(raw) ?? false)
           : (await filesExist([raw], cwd, sshRoot))[0],
       reviewChanges: () => latest.current.onReviewChanges(latest.current.paneId),
+      send: (text) => sendToTerminal(projectName, terminalId, text),
+      showTerminal,
       quote: (text) => toComposer(formatQuote(text)),
       edit: toComposer,
       fork: canFork ? () => latest.current.onFork(latest.current.paneId, terminalId) : undefined,
@@ -81,15 +90,18 @@ export function TabConversation({
         ? () => latest.current.onForkCopy(latest.current.paneId, terminalId, latest.current.label)
         : undefined,
     };
-  }, [terminalId, historyKey, cwd, sshRoot, canFork, canForkCopy]);
+  }, [terminalId, historyKey, projectName, cwd, sshRoot, canFork, canForkCopy]);
+
+  const { provider, sessionId } = session;
+  const shown = useMemo(() => ({ provider, sessionId, forkedFrom }), [provider, sessionId, forkedFrom]);
 
   return (
     <ConversationView
-      key={`${session.provider}:${session.sessionId}`}
+      key={`${provider}:${sessionId}`}
       terminalId={terminalId}
       seenKey={historyKey}
       projectName={projectName}
-      session={session}
+      session={shown}
       status={status}
       active={visible}
       focused={focused}

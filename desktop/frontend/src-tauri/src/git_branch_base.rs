@@ -34,7 +34,11 @@ pub fn git_branch_base(cwd: String) -> Option<BranchBase> {
             &format!("refs/remotes/{remote}"),
         ])
         .is_some();
-        (if tracked { remote } else { default.clone() }, default, "since")
+        (
+            if tracked { remote } else { default.clone() },
+            default,
+            "since",
+        )
     } else {
         let upstream = git(&[
             "rev-parse",
@@ -62,7 +66,14 @@ mod tests {
 
     fn git(dir: &Path, args: &[&str]) {
         let ok = Command::new("git")
-            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
             .args(args)
             .current_dir(dir)
             .output()
@@ -108,6 +119,9 @@ mod tests {
     #[test]
     fn the_default_branch_without_an_upstream_has_nothing_to_compare() {
         let dir = repo();
-        assert_eq!(git_branch_base(dir.path().to_string_lossy().into_owned()), None);
+        assert_eq!(
+            git_branch_base(dir.path().to_string_lossy().into_owned()),
+            None
+        );
     }
 }

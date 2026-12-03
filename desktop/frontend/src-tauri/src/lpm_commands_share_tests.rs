@@ -13,14 +13,27 @@ fn global() -> Global {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().to_path_buf();
     let (skills, claude) = (root.join(".agents/skills"), root.join(".claude/skills"));
-    let store = LocalFs::new(skills.clone(), claude.clone(), root.join(".lpm")).with_layout(root.join("layout.json"));
-    Global { dir, skills, claude, stores: Stores { global: Box::new(store), project: None } }
+    let store = LocalFs::new(skills.clone(), claude.clone(), root.join(".lpm"))
+        .with_layout(root.join("layout.json"));
+    Global {
+        dir,
+        skills,
+        claude,
+        stores: Stores {
+            global: Box::new(store),
+            project: None,
+        },
+    }
 }
 
 fn theirs(root: &std::path::Path, name: &str) {
     let dir = root.join(name);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("SKILL.md"), format!("---\nname: {name}\ndescription: Theirs\n---\n\nTheirs.\n")).unwrap();
+    std::fs::write(
+        dir.join("SKILL.md"),
+        format!("---\nname: {name}\ndescription: Theirs\n---\n\nTheirs.\n"),
+    )
+    .unwrap();
 }
 
 fn other<'a>(list: &'a LpmCommands, name: &str) -> &'a OtherSkill {

@@ -20,8 +20,7 @@ mod imp {
     #[link(name = "CoreText", kind = "framework")]
     extern "C" {
         fn CTFontManagerCopyAvailableFontFamilyNames() -> CFArrayRef;
-        fn CTFontCreateWithName(name: CFStringRef, size: f64, matrix: *const c_void)
-            -> CTFontRef;
+        fn CTFontCreateWithName(name: CFStringRef, size: f64, matrix: *const c_void) -> CTFontRef;
         fn CTFontGetSymbolicTraits(font: CTFontRef) -> u32;
     }
 

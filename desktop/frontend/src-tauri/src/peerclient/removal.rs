@@ -74,7 +74,10 @@ impl PeerClientHub {
     /// whoever is at this one hears why.
     pub(super) fn drop_revoked_peer(&self, slug: &str) {
         let name = self.peer_alias(slug);
-        if self.drop_peer(slug, "removed on that machine", Tell::Nothing).is_err() {
+        if self
+            .drop_peer(slug, "removed on that machine", Tell::Nothing)
+            .is_err()
+        {
             return;
         }
         if let Some(app) = self.app() {
@@ -293,7 +296,8 @@ mod tests {
         let _guard = peer::TEST_CFG_GUARD
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        let tmp = std::env::temp_dir().join(format!("lpm-removal-{name}-{}.json", std::process::id()));
+        let tmp =
+            std::env::temp_dir().join(format!("lpm-removal-{name}-{}.json", std::process::id()));
         *peer::TEST_CONFIG_PATH.lock().unwrap() = Some(tmp.clone());
         test();
         *peer::TEST_CONFIG_PATH.lock().unwrap() = None;
@@ -323,13 +327,18 @@ mod tests {
             let (port, _) = fake_host(json!({ "t": "error", "error": error }));
             assert!(tell(&reachable(port)).is_ok(), "{error}");
         }
-        let (port, _) = fake_host(json!({ "t": "error", "error": "Allow control is turned off there." }));
+        let (port, _) =
+            fake_host(json!({ "t": "error", "error": "Allow control is turned off there." }));
         assert!(tell(&reachable(port)).is_err());
     }
 
     #[test]
     fn an_unreachable_machine_is_tried_again_later() {
-        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let port = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
         assert!(tell(&reachable(port)).is_err());
     }
 
@@ -357,9 +366,15 @@ mod tests {
 
     #[test]
     fn only_the_revoked_error_ends_a_live_session() {
-        assert!(super::super::is_revoked(r#"{"error":"revoked","t":"error"}"#));
-        assert!(!super::super::is_revoked(r#"{"t":"error","error":"unauthorized"}"#));
-        assert!(!super::super::is_revoked(r#"{"t":"o","id":"x","d":"revoked"}"#));
+        assert!(super::super::is_revoked(
+            r#"{"error":"revoked","t":"error"}"#
+        ));
+        assert!(!super::super::is_revoked(
+            r#"{"t":"error","error":"unauthorized"}"#
+        ));
+        assert!(!super::super::is_revoked(
+            r#"{"t":"o","id":"x","d":"revoked"}"#
+        ));
     }
 
     fn entry(device_id: &str) -> PeerEntry {

@@ -69,7 +69,9 @@ fn install_remote_codex_hooks(ssh: &dyn crate::remoteshell::RemoteShell) -> bool
     // Joined with `/` whatever this machine's separator: the path is the host's.
     let hooks_path = PathBuf::from(format!(
         "{}/hooks.json",
-        String::from_utf8_lossy(&codex_home).trim().trim_end_matches('/')
+        String::from_utf8_lossy(&codex_home)
+            .trim()
+            .trim_end_matches('/')
     ));
     let key = crate::codexfeature::key_for(&String::from_utf8_lossy(&version));
     match merge_codex_config(&String::from_utf8_lossy(&config), &hooks_path, &hooks, key) {
@@ -91,14 +93,21 @@ fn install_codex_hooks_at(codex_dir: &Path) {
     let hooks_path = codex_dir.join("hooks.json");
     let mut hooks = std::fs::read(&hooks_path).unwrap_or_default();
     if let Some(out) = merge_codex_hooks_in(&hooks, &crate::hookform::local()) {
-        if crate::fsatomic::write(&hooks_path, &out, crate::fsatomic::Mode::Preserve(0o644)).is_err() {
+        if crate::fsatomic::write(&hooks_path, &out, crate::fsatomic::Mode::Preserve(0o644))
+            .is_err()
+        {
             return;
         }
         hooks = out;
     }
     let config_path = codex_dir.join("config.toml");
     let content = std::fs::read_to_string(&config_path).unwrap_or_default();
-    if let Some(new) = merge_codex_config(&content, &hooks_path, &hooks, crate::codexfeature::local_key()) {
+    if let Some(new) = merge_codex_config(
+        &content,
+        &hooks_path,
+        &hooks,
+        crate::codexfeature::local_key(),
+    ) {
         let _ = crate::fsatomic::write(
             &config_path,
             new.as_bytes(),
@@ -240,9 +249,18 @@ fn codex_shell_events() -> Vec<(&'static str, Vec<Value>)> {
         ("Stop", vec![codex_entry(&set_done)]),
         ("Interrupt", vec![codex_entry(&clear)]),
         ("SessionEnd", vec![codex_entry(&clear)]),
-        ("PreCompact", vec![codex_entry(&codex_manual_compact_cmd(set_running_frame))]),
-        ("PostCompact", vec![codex_entry(&codex_manual_compact_cmd(clear_frame))]),
-        ("SubagentStart", vec![codex_entry(&codex_child_cmd("start"))]),
+        (
+            "PreCompact",
+            vec![codex_entry(&codex_manual_compact_cmd(set_running_frame))],
+        ),
+        (
+            "PostCompact",
+            vec![codex_entry(&codex_manual_compact_cmd(clear_frame))],
+        ),
+        (
+            "SubagentStart",
+            vec![codex_entry(&codex_child_cmd("start"))],
+        ),
         ("SubagentStop", vec![codex_entry(&codex_child_cmd("stop"))]),
     ]
 }

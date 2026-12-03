@@ -123,11 +123,17 @@ mod tests {
 
     #[test]
     fn keys_name_their_agent() {
-        assert_eq!(AgentKind::of_key("claude_code_9a15513b-e4a3"), Some(AgentKind::Claude));
+        assert_eq!(
+            AgentKind::of_key("claude_code_9a15513b-e4a3"),
+            Some(AgentKind::Claude)
+        );
         assert_eq!(AgentKind::of_key("codex_p-1"), Some(AgentKind::Codex));
         assert_eq!(AgentKind::of_key("gemini_s1"), Some(AgentKind::Gemini));
         assert_eq!(AgentKind::of_key("cursor_p-1"), Some(AgentKind::Cursor));
-        assert_eq!(AgentKind::of_key("opencode_ses_ed12"), Some(AgentKind::OpenCode));
+        assert_eq!(
+            AgentKind::of_key("opencode_ses_ed12"),
+            Some(AgentKind::OpenCode)
+        );
         assert_eq!(AgentKind::of_key("omp_01a12f00-9f7b"), Some(AgentKind::Omp));
         assert_eq!(AgentKind::of_key("build"), None);
         assert_eq!(AgentKind::of_key("claude"), None);
@@ -152,7 +158,10 @@ mod tests {
         for a in AgentKind::ALL {
             for b in AgentKind::ALL.into_iter().filter(|b| *b != a) {
                 assert_ne!(a.id(), b.id());
-                assert!(!a.key_prefix().starts_with(b.key_prefix()), "{a:?} keys read as {b:?}'s");
+                assert!(
+                    !a.key_prefix().starts_with(b.key_prefix()),
+                    "{a:?} keys read as {b:?}'s"
+                );
             }
             assert_eq!(AgentKind::of_key(&format!("{}x", a.key_prefix())), Some(a));
         }

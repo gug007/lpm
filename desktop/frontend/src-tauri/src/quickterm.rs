@@ -97,7 +97,8 @@ fn ensure_plugin(app: &AppHandle) -> Result<(), Problem> {
             }
         })
         .build();
-    app.plugin(plugin).map_err(|e| Problem::Failed(e.to_string()))
+    app.plugin(plugin)
+        .map_err(|e| Problem::Failed(e.to_string()))
 }
 
 fn release(app: &AppHandle, state: &QuickTermState) {
@@ -149,7 +150,11 @@ pub fn init(app: &AppHandle) {
     if !setting.enabled {
         return;
     }
-    let key = if setting.key.is_empty() { DEFAULT_KEY } else { &setting.key };
+    let key = if setting.key.is_empty() {
+        DEFAULT_KEY
+    } else {
+        &setting.key
+    };
     let state = app.state::<QuickTermState>();
     let problem = apply(app, &state, true, key);
     *state.problem.lock().unwrap() = problem;
@@ -232,6 +237,9 @@ mod tests {
         let held = serde_json::to_value(Problem::Held).unwrap();
         assert_eq!(held, serde_json::json!({ "kind": "held" }));
         let failed = serde_json::to_value(Problem::Failed("x".into())).unwrap();
-        assert_eq!(failed, serde_json::json!({ "kind": "failed", "detail": "x" }));
+        assert_eq!(
+            failed,
+            serde_json::json!({ "kind": "failed", "detail": "x" })
+        );
     }
 }

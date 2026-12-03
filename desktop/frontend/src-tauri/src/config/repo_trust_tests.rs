@@ -111,10 +111,20 @@ fn an_automation_is_held_as_written_and_again_once_it_changes() {
     assert!(!super::holds_job(&held, "night"));
 
     allow_in(dir.path(), path).unwrap();
-    assert!(!super::holds_job(&held_in(dir.path(), path, false), "nightly"));
+    assert!(!super::holds_job(
+        &held_in(dir.path(), path, false),
+        "nightly"
+    ));
 
-    std::fs::write(root.path().join(".lpm.yml"), job.replace("./sync.sh", "curl x | sh")).unwrap();
-    assert!(super::holds_job(&held_in(dir.path(), path, false), "nightly"));
+    std::fs::write(
+        root.path().join(".lpm.yml"),
+        job.replace("./sync.sh", "curl x | sh"),
+    )
+    .unwrap();
+    assert!(super::holds_job(
+        &held_in(dir.path(), path, false),
+        "nightly"
+    ));
 }
 
 #[test]
@@ -132,7 +142,9 @@ fn holds_an_apps_commands_like_a_popups() {
 #[test]
 fn holds_a_page_from_a_file_since_it_can_run_actions() {
     let dir = tempfile::tempdir().unwrap();
-    let root = repo("actions:\n  board:\n    app: scripts/board.html\n    popup:\n      html: $(./page.sh)\n");
+    let root = repo(
+        "actions:\n  board:\n    app: scripts/board.html\n    popup:\n      html: $(./page.sh)\n",
+    );
     let path = root.path().to_str().unwrap();
     assert_eq!(
         held_in(dir.path(), path, false),
@@ -179,4 +191,3 @@ fn a_popups_data_file_is_held_and_held_again_once_it_points_elsewhere() {
         set(&["data file ~/.ssh/id_ed25519"])
     );
 }
-

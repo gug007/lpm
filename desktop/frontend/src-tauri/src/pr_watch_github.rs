@@ -146,7 +146,12 @@ pub(crate) fn can_write(cwd: &str, login: &str) -> bool {
 
 fn may_push(json: &str) -> bool {
     let answer: Option<serde_json::Value> = serde_json::from_str(json).ok();
-    answer.is_some_and(|a| matches!(a["permission"].as_str(), Some("admin" | "maintain" | "write")))
+    answer.is_some_and(|a| {
+        matches!(
+            a["permission"].as_str(),
+            Some("admin" | "maintain" | "write")
+        )
+    })
 }
 
 fn is_bot(author: &Option<Author>) -> bool {
@@ -165,7 +170,10 @@ fn login(author: Option<Author>) -> String {
 fn parse_open(json: &str) -> Result<Listing, String> {
     let answer: Answer<Open> = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let me = answer.data.viewer.login;
-    let repo = answer.data.repository.ok_or("GitHub doesn't know this repository")?;
+    let repo = answer
+        .data
+        .repository
+        .ok_or("GitHub doesn't know this repository")?;
     let can_push = matches!(
         repo.viewer_permission.as_deref(),
         Some("ADMIN" | "MAINTAIN" | "WRITE")
@@ -192,7 +200,11 @@ fn parse_open(json: &str) -> Result<Listing, String> {
             updated: p.updated_at,
         })
         .collect();
-    Ok(Listing { me, can_push, pulls })
+    Ok(Listing {
+        me,
+        can_push,
+        pulls,
+    })
 }
 
 fn parse_reviews(json: &str) -> Result<Vec<Review>, String> {

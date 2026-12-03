@@ -77,7 +77,11 @@ fn local_repos() -> HashMap<String, Vec<Checkout>> {
         repos
             .entry(format!("{host}/{path}").to_lowercase())
             .or_default()
-            .push(Checkout { project, family, root });
+            .push(Checkout {
+                project,
+                family,
+                root,
+            });
     }
     repos
 }
@@ -163,7 +167,10 @@ fn poll(
     families: &[String],
     wanted: &PullRequestsWanted,
 ) -> Result<(), String> {
-    let cwd = checkouts.first().map(|c| c.root.as_str()).unwrap_or_default();
+    let cwd = checkouts
+        .first()
+        .map(|c| c.root.as_str())
+        .unwrap_or_default();
     let forge = crate::githost::forge(cwd);
     let source = match &forge {
         Forge::GitHub => Source::GitHub,
@@ -178,7 +185,10 @@ fn poll(
         Source::GitHub => text::Words::GITHUB,
         Source::GitLab(_) => text::Words::GITLAB,
     };
-    let announce = |pull: &Pull, summary: &dyn Fn(&str) -> String, detail: &str, news: &dyn Fn() -> News| {
+    let announce = |pull: &Pull,
+                    summary: &dyn Fn(&str) -> String,
+                    detail: &str,
+                    news: &dyn Fn() -> News| {
         for family in families {
             event_pulls::pull_request(
                 app,
@@ -211,11 +221,20 @@ fn poll(
         for pull in &changes.opened {
             let trusted = match source {
                 _ if pull.mine => true,
-                Source::GitHub => pull.trusted && listing.can_push && writes(pull.bot, &pull.author),
-                Source::GitLab(repo) => crate::pr_watch_gitlab::can_write(cwd, repo, pull.author_id),
+                Source::GitHub => {
+                    pull.trusted && listing.can_push && writes(pull.bot, &pull.author)
+                }
+                Source::GitLab(repo) => {
+                    crate::pr_watch_gitlab::can_write(cwd, repo, pull.author_id)
+                }
             };
             if trusted {
-                announce(pull, &|place| text::opened(&words, pull, place), "", &|| News::Opened);
+                announce(
+                    pull,
+                    &|place| text::opened(&words, pull, place),
+                    "",
+                    &|| News::Opened,
+                );
             }
         }
     }
@@ -248,7 +267,11 @@ fn poll(
                 },
             );
         }
-        let newest = reviews.iter().map(|r| r.at.clone()).max().unwrap_or_default();
+        let newest = reviews
+            .iter()
+            .map(|r| r.at.clone())
+            .max()
+            .unwrap_or_default();
         state.settle([pull.seen().marked(newest.max(since))]);
     }
     Ok(())
@@ -266,7 +289,12 @@ mod tests {
         }
     }
 
-    fn on(checkouts: &[Checkout], family: &str, pull: &Pull, branches: &[(&str, &str)]) -> Option<String> {
+    fn on(
+        checkouts: &[Checkout],
+        family: &str,
+        pull: &Pull,
+        branches: &[(&str, &str)],
+    ) -> Option<String> {
         checkout_on(checkouts, family, pull, |root| {
             branches
                 .iter()
@@ -277,30 +305,63 @@ mod tests {
 
     #[test]
     fn work_goes_to_the_copy_on_the_branch_before_the_original() {
-        let all = [checkout("web", "web"), checkout("web-a1", "web"), checkout("clone", "clone")];
-        let pull = Pull { branch: "feat/x".into(), mine: true, ..Pull::default() };
+        let all = [
+            checkout("web", "web"),
+            checkout("web-a1", "web"),
+            checkout("clone", "clone"),
+        ];
+        let pull = Pull {
+            branch: "feat/x".into(),
+            mine: true,
+            ..Pull::default()
+        };
         assert_eq!(on(&all, "web", &pull, &[("web", "main")]), None);
-        assert_eq!(on(&all, "web", &pull, &[("web", "feat/x")]), Some("web".into()));
         assert_eq!(
-            on(&all, "web", &pull, &[("web", "feat/x"), ("web-a1", "feat/x")]),
+            on(&all, "web", &pull, &[("web", "feat/x")]),
+            Some("web".into())
+        );
+        assert_eq!(
+            on(
+                &all,
+                "web",
+                &pull,
+                &[("web", "feat/x"), ("web-a1", "feat/x")]
+            ),
             Some("web-a1".into())
         );
-        assert_eq!(on(&all, "web", &pull, &[("clone", "feat/x")]), Some("clone".into()));
+        assert_eq!(
+            on(&all, "web", &pull, &[("clone", "feat/x")]),
+            Some("clone".into())
+        );
     }
 
     #[test]
     fn a_forks_branch_is_not_the_one_of_that_name_here() {
         let all = [checkout("web", "web")];
-        let mut pull = Pull { branch: "main".into(), from_fork: true, ..Pull::default() };
+        let mut pull = Pull {
+            branch: "main".into(),
+            from_fork: true,
+            ..Pull::default()
+        };
         assert_eq!(on(&all, "web", &pull, &[("web", "main")]), None);
         pull.mine = true;
-        assert_eq!(on(&all, "web", &pull, &[("web", "main")]), Some("web".into()));
+        assert_eq!(
+            on(&all, "web", &pull, &[("web", "main")]),
+            Some("web".into())
+        );
     }
 
     #[test]
     fn a_repositorys_originals_listen_once_each() {
-        let all = [checkout("web", "web"), checkout("web-a1", "web"), checkout("clone", "clone")];
-        assert_eq!(listeners(&all, &PullRequestsWanted::for_test(&["web"])), vec!["web"]);
+        let all = [
+            checkout("web", "web"),
+            checkout("web-a1", "web"),
+            checkout("clone", "clone"),
+        ];
+        assert_eq!(
+            listeners(&all, &PullRequestsWanted::for_test(&["web"])),
+            vec!["web"]
+        );
         assert!(listeners(&all, &PullRequestsWanted::for_test(&["other"])).is_empty());
     }
 }

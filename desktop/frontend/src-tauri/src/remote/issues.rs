@@ -17,7 +17,9 @@ fn reply(verb: &str, v: &Value) -> Value {
     let project = v["project"].as_str().unwrap_or_default();
     let number = v["number"].as_u64().unwrap_or(0);
     let answer = crate::config::project_root(project).and_then(|(root, _)| match verb {
-        "gitIssue" => crate::issues::read_issue(root, number).map(|issue| json!({ "issue": issue })),
+        "gitIssue" => {
+            crate::issues::read_issue(root, number).map(|issue| json!({ "issue": issue }))
+        }
         _ => crate::issues::open_issues(root, v["fresh"].as_bool())
             .map(|issues| json!({ "issues": issues })),
     });

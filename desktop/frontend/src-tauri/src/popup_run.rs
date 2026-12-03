@@ -77,7 +77,13 @@ mod tests {
     #[test]
     fn prints_whole_output() {
         let tmp = dir();
-        let out = run(None, &tmp.path().to_string_lossy(), "printf 'a\\nb\\n'", 1024).unwrap();
+        let out = run(
+            None,
+            &tmp.path().to_string_lossy(),
+            "printf 'a\\nb\\n'",
+            1024,
+        )
+        .unwrap();
         assert_eq!(out, "a\nb\n");
     }
 
@@ -115,7 +121,9 @@ mod tests {
         let (text, at) = read_file(None, &root, "page.html", 1024, None).unwrap();
         assert_eq!(text, "<p>hi</p>");
         assert!(at.unwrap().ends_with("page.html"));
-        assert!(read_file(None, &root, "page.html", 4, None).unwrap_err().contains("up to"));
+        assert!(read_file(None, &root, "page.html", 4, None)
+            .unwrap_err()
+            .contains("up to"));
         assert_eq!(
             read_file(None, &root, "gone.html", 1024, None).unwrap_err(),
             "Can't find gone.html."
@@ -136,13 +144,28 @@ mod tests {
         let resolved = project.path().canonicalize().unwrap();
         let within = Some(resolved.as_path());
 
-        assert_eq!(read_file(None, &sub, "data.json", 1024, within).unwrap().0, "{}");
-        assert_eq!(read_file(None, &root, "popups/data.json", 1024, within).unwrap().0, "{}");
+        assert_eq!(
+            read_file(None, &sub, "data.json", 1024, within).unwrap().0,
+            "{}"
+        );
+        assert_eq!(
+            read_file(None, &root, "popups/data.json", 1024, within)
+                .unwrap()
+                .0,
+            "{}"
+        );
         let secret_path = secret.to_string_lossy().into_owned();
-        for path in [secret_path.clone(), format!("../../../../../../..{secret_path}"), "link.json".into()] {
+        for path in [
+            secret_path.clone(),
+            format!("../../../../../../..{secret_path}"),
+            "link.json".into(),
+        ] {
             let err = read_file(None, &root, &path, 1024, within).unwrap_err();
             assert!(err.contains("outside the project"), "{path}: {err}");
         }
-        assert_eq!(read_file(None, &root, "link.json", 1024, None).unwrap().0, "key");
+        assert_eq!(
+            read_file(None, &root, "link.json", 1024, None).unwrap().0,
+            "key"
+        );
     }
 }

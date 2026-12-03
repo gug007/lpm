@@ -106,7 +106,10 @@ mod tests {
         let kept = keep_last_good(Some(good(1)), failed);
         assert_eq!(kept.updated_at, 1);
         assert_eq!(kept.data, serde_json::json!({ "total": 1 }));
-        assert_eq!(kept.refresh_error, "The data command exited with 1: rate limited.");
+        assert_eq!(
+            kept.refresh_error,
+            "The data command exited with 1: rate limited."
+        );
     }
 
     #[test]

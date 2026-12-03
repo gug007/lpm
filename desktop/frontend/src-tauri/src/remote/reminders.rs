@@ -54,7 +54,13 @@ pub(super) fn install(hub: &RemoteHub, app: &AppHandle) {
     });
 }
 
-fn alert_payload(server_id: &str, reminder: &LimitReminder, title: &str, body: &str, ts: i64) -> String {
+fn alert_payload(
+    server_id: &str,
+    reminder: &LimitReminder,
+    title: &str,
+    body: &str,
+    ts: i64,
+) -> String {
     json!({
         "serverId": server_id,
         "target": "usage",
@@ -72,7 +78,12 @@ fn key(reminder: &LimitReminder) -> String {
 
 /// The notification for a reminder that fired, to every phone with notifications
 /// on that isn't showing the app right now.
-pub(crate) fn push_limit_reminder(app: &AppHandle, reminder: &LimitReminder, title: &str, body: &str) {
+pub(crate) fn push_limit_reminder(
+    app: &AppHandle,
+    reminder: &LimitReminder,
+    title: &str,
+    body: &str,
+) {
     let Some(hub) = app.try_state::<RemoteHub>() else {
         return;
     };

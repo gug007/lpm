@@ -10,7 +10,9 @@ fn settings_paths() -> Vec<std::path::PathBuf> {
     };
     vec![
         local.join("Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json"),
-        local.join("Packages/Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe/LocalState/settings.json"),
+        local.join(
+            "Packages/Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe/LocalState/settings.json",
+        ),
         local.join("Microsoft/Windows Terminal/settings.json"),
     ]
 }
@@ -69,14 +71,31 @@ pub(super) fn look_from(settings: &Value) -> Option<TerminalLook> {
     let profiles = settings.get("profiles")?;
     let defaults = profiles.get("defaults");
     let default_guid = settings.get("defaultProfile").and_then(Value::as_str);
-    let main = profiles.get("list").and_then(Value::as_array).and_then(|list| {
-        list.iter()
-            .find(|p| default_guid.is_some() && p.get("guid").and_then(Value::as_str) == default_guid)
-    });
-    let pick = |key: &str| main.and_then(|p| p.get(key)).or_else(|| defaults.and_then(|d| d.get(key)));
+    let main = profiles
+        .get("list")
+        .and_then(Value::as_array)
+        .and_then(|list| {
+            list.iter().find(|p| {
+                default_guid.is_some() && p.get("guid").and_then(Value::as_str) == default_guid
+            })
+        });
+    let pick = |key: &str| {
+        main.and_then(|p| p.get(key))
+            .or_else(|| defaults.and_then(|d| d.get(key)))
+    };
     let font = |key: &str, legacy: &str| {
-        main.and_then(|p| p.get("font").and_then(|f| f.get(key)).or_else(|| p.get(legacy)))
-            .or_else(|| defaults.and_then(|d| d.get("font").and_then(|f| f.get(key)).or_else(|| d.get(legacy))))
+        main.and_then(|p| {
+            p.get("font")
+                .and_then(|f| f.get(key))
+                .or_else(|| p.get(legacy))
+        })
+        .or_else(|| {
+            defaults.and_then(|d| {
+                d.get("font")
+                    .and_then(|f| f.get(key))
+                    .or_else(|| d.get(legacy))
+            })
+        })
     };
     let theme = pick("colorScheme").and_then(scheme_name);
     let scheme = theme.as_ref().and_then(|name| {
@@ -105,7 +124,9 @@ pub(super) fn look_from(settings: &Value) -> Option<TerminalLook> {
     });
     Some(TerminalLook {
         app: "Windows Terminal".into(),
-        font_family: font("face", "fontFace").and_then(Value::as_str).map(str::to_string),
+        font_family: font("face", "fontFace")
+            .and_then(Value::as_str)
+            .map(str::to_string),
         font_size: font("size", "fontSize").and_then(Value::as_f64),
         theme_name: theme,
         colors,

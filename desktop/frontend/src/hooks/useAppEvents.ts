@@ -196,6 +196,7 @@ export function useAppEvents(): void {
             agent: req.agent,
             resume: req.resume,
             prompt: req.prompt,
+            typed: req.typed,
           });
       }
     };

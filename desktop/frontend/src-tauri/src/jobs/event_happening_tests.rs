@@ -24,8 +24,16 @@ fn a_job_hears_its_own_project_unless_it_names_others() {
     let agents = resolve(&sched("on: agentFinished\nfrom: [docs]")).unwrap();
     let h = happening(EventKind::AgentFinished, "docs");
     assert!(matches(&agents, "web", &h));
-    assert!(!matches(&agents, "web", &happening(EventKind::AgentFinished, "web")));
-    assert!(!matches(&agents, "web", &happening(EventKind::CiFailed, "docs")));
+    assert!(!matches(
+        &agents,
+        "web",
+        &happening(EventKind::AgentFinished, "web")
+    ));
+    assert!(!matches(
+        &agents,
+        "web",
+        &happening(EventKind::CiFailed, "docs")
+    ));
 }
 
 #[test]
@@ -122,17 +130,39 @@ fn review(once: &str) -> Happening {
 #[test]
 fn a_pull_request_is_narrowed_by_the_branch_it_goes_into() {
     let h = review("a");
-    assert!(matches(&resolve(&sched("on: prReviewed\nbranches: main")).unwrap(), "web", &h));
-    assert!(!matches(&resolve(&sched("on: prReviewed\nbranches: feat/csv")).unwrap(), "web", &h));
-    assert!(!matches(&resolve(&sched("on: prOpened")).unwrap(), "web", &h));
-    assert!(!matches(&resolve(&sched("on: prReviewed")).unwrap(), "api", &h));
+    assert!(matches(
+        &resolve(&sched("on: prReviewed\nbranches: main")).unwrap(),
+        "web",
+        &h
+    ));
+    assert!(!matches(
+        &resolve(&sched("on: prReviewed\nbranches: feat/csv")).unwrap(),
+        "web",
+        &h
+    ));
+    assert!(!matches(
+        &resolve(&sched("on: prOpened")).unwrap(),
+        "web",
+        &h
+    ));
+    assert!(!matches(
+        &resolve(&sched("on: prReviewed")).unwrap(),
+        "api",
+        &h
+    ));
 }
 
 #[test]
 fn each_review_starts_a_job_once_even_on_one_commit() {
     let (first, second) = (review("review:u@1"), review("review:u@2"));
-    assert_ne!(mark(AtMost::Commit, &first, "d"), mark(AtMost::Commit, &second, "d"));
-    assert_eq!(mark(AtMost::Day, &first, "d"), mark(AtMost::Day, &second, "d"));
+    assert_ne!(
+        mark(AtMost::Commit, &first, "d"),
+        mark(AtMost::Commit, &second, "d")
+    );
+    assert_eq!(
+        mark(AtMost::Day, &first, "d"),
+        mark(AtMost::Day, &second, "d")
+    );
 }
 
 #[test]

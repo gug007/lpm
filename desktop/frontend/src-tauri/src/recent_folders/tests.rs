@@ -12,7 +12,10 @@ impl FakeDisk {
     fn new(dirs: &[&str], repos: &[(&str, &str)]) -> Self {
         Self {
             dirs: dirs.iter().map(PathBuf::from).collect(),
-            repos: repos.iter().map(|(a, b)| (PathBuf::from(a), PathBuf::from(b))).collect(),
+            repos: repos
+                .iter()
+                .map(|(a, b)| (PathBuf::from(a), PathBuf::from(b)))
+                .collect(),
         }
     }
 }
@@ -22,15 +25,24 @@ impl Disk for FakeDisk {
         self.dirs.contains(path)
     }
     fn repo_root(&self, dir: &Path, _home: &Path) -> PathBuf {
-        self.repos.get(dir).cloned().unwrap_or_else(|| dir.to_path_buf())
+        self.repos
+            .get(dir)
+            .cloned()
+            .unwrap_or_else(|| dir.to_path_buf())
     }
 }
 
 fn places() -> Places {
     Places {
         home: PathBuf::from("/Users/me"),
-        skipped: vec![PathBuf::from("/tmp"), PathBuf::from("/Users/me/Library/Application Support")],
-        guarded: vec![(PathBuf::from("/Users/me/Documents"), "Documents"), (PathBuf::from("/Volumes"), "an external drive")],
+        skipped: vec![
+            PathBuf::from("/tmp"),
+            PathBuf::from("/Users/me/Library/Application Support"),
+        ],
+        guarded: vec![
+            (PathBuf::from("/Users/me/Documents"), "Documents"),
+            (PathBuf::from("/Volumes"), "an external drive"),
+        ],
     }
 }
 
@@ -90,7 +102,11 @@ fn merge_drops_missing_temp_hidden_and_home_folders() {
             seen("/tmp/scratch", "claude", Some(1)),
             seen("/Users/me/.config/thing", "claude", Some(1)),
             seen("/Users/me/code/app/node_modules/x", "codex", Some(1)),
-            seen("/Users/me/Library/Application Support/Code", "codex", Some(1)),
+            seen(
+                "/Users/me/Library/Application Support/Code",
+                "codex",
+                Some(1),
+            ),
             seen("/Users/me/code/kept", "codex", Some(1)),
         ],
         &places(),
@@ -113,7 +129,10 @@ fn guarded_folders_are_listed_unread_but_never_the_place_itself() {
         &places(),
         &disk,
     ));
-    assert_eq!(paths(&folders), ["/Users/me/Documents/thesis", "/Volumes/Backup/site"]);
+    assert_eq!(
+        paths(&folders),
+        ["/Users/me/Documents/thesis", "/Volumes/Backup/site"]
+    );
     assert_eq!(folders[0].protected_place, Some("Documents"));
     assert_eq!(folders[1].protected_place, Some("an external drive"));
 }
@@ -121,7 +140,10 @@ fn guarded_folders_are_listed_unread_but_never_the_place_itself() {
 #[cfg(unix)]
 #[test]
 fn rank_puts_newest_first_then_more_apps_then_undated() {
-    let disk = FakeDisk::new(&["/Users/me/a", "/Users/me/b", "/Users/me/c", "/Users/me/d"], &[]);
+    let disk = FakeDisk::new(
+        &["/Users/me/a", "/Users/me/b", "/Users/me/c", "/Users/me/d"],
+        &[],
+    );
     let folders = rank(merge(
         vec![
             seen("/Users/me/a", "gemini", None),
@@ -133,7 +155,10 @@ fn rank_puts_newest_first_then_more_apps_then_undated() {
         &places(),
         &disk,
     ));
-    assert_eq!(paths(&folders), ["/Users/me/c", "/Users/me/d", "/Users/me/b", "/Users/me/a"]);
+    assert_eq!(
+        paths(&folders),
+        ["/Users/me/c", "/Users/me/d", "/Users/me/b", "/Users/me/a"]
+    );
 }
 
 #[test]
@@ -155,17 +180,35 @@ fn workspace_json_gives_local_folders_only() {
         workspace_folder(br#"{"folder":"file:///Users/me/My%20App"}"#),
         (!cfg!(windows)).then(|| PathBuf::from("/Users/me/My App"))
     );
-    assert_eq!(workspace_folder(br#"{"folder":"vscode-remote://ssh-remote%2Bbox/srv/app"}"#), None);
-    assert_eq!(workspace_folder(br#"{"workspace":"file:///Users/me/all.code-workspace"}"#), None);
-    assert_eq!(file_uri_path("file:///c%3A/Users/me/app", true), Some(r"c:\Users\me\app".into()));
+    assert_eq!(
+        workspace_folder(br#"{"folder":"vscode-remote://ssh-remote%2Bbox/srv/app"}"#),
+        None
+    );
+    assert_eq!(
+        workspace_folder(br#"{"workspace":"file:///Users/me/all.code-workspace"}"#),
+        None
+    );
+    assert_eq!(
+        file_uri_path("file:///c%3A/Users/me/app", true),
+        Some(r"c:\Users\me\app".into())
+    );
     assert_eq!(file_uri_path("file://server/share/app", false), None);
 }
 
 #[test]
 fn jetbrains_labels_come_from_versioned_folders() {
-    assert_eq!(jetbrains_label("WebStorm2024.3").as_deref(), Some("WebStorm"));
-    assert_eq!(jetbrains_label("IntelliJIdea2025.1").as_deref(), Some("IntelliJ IDEA"));
-    assert_eq!(jetbrains_label("PyCharmCE2024.2").as_deref(), Some("PyCharm"));
+    assert_eq!(
+        jetbrains_label("WebStorm2024.3").as_deref(),
+        Some("WebStorm")
+    );
+    assert_eq!(
+        jetbrains_label("IntelliJIdea2025.1").as_deref(),
+        Some("IntelliJ IDEA")
+    );
+    assert_eq!(
+        jetbrains_label("PyCharmCE2024.2").as_deref(),
+        Some("PyCharm")
+    );
     assert_eq!(jetbrains_label("consentOptions"), None);
 }
 
@@ -197,7 +240,10 @@ fn recent_projects_xml_reads_paths_and_activation_time() {
     assert_eq!(
         recent_projects(xml, Path::new("/Users/me")),
         [
-            (PathBuf::from("/Users/me/WebstormProjects/tokens"), Some(1732000000000)),
+            (
+                PathBuf::from("/Users/me/WebstormProjects/tokens"),
+                Some(1732000000000)
+            ),
             (PathBuf::from("/opt/R&D/app"), Some(1730000000000)),
         ]
     );
@@ -206,7 +252,11 @@ fn recent_projects_xml_reads_paths_and_activation_time() {
 #[test]
 fn object_keys_reads_claude_and_gemini_registries() {
     assert_eq!(
-        object_keys(br#"{"projects":{"/Users/me/a":{},"/Users/me/b":{}}}"#, Some("projects"), |_| true),
+        object_keys(
+            br#"{"projects":{"/Users/me/a":{},"/Users/me/b":{}}}"#,
+            Some("projects"),
+            |_| true
+        ),
         ["/Users/me/a", "/Users/me/b"]
     );
     assert_eq!(
@@ -223,9 +273,18 @@ fn object_keys_reads_claude_and_gemini_registries() {
 #[test]
 fn stack_comes_from_top_level_files() {
     let names = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-    assert_eq!(stack_from_names(&names(&["Cargo.toml", "package.json"])), Some("Rust"));
-    assert_eq!(stack_from_names(&names(&["Gemfile", "package.json"])), Some("Ruby"));
-    assert_eq!(stack_from_names(&names(&["package.json", "README.md"])), Some("Node"));
+    assert_eq!(
+        stack_from_names(&names(&["Cargo.toml", "package.json"])),
+        Some("Rust")
+    );
+    assert_eq!(
+        stack_from_names(&names(&["Gemfile", "package.json"])),
+        Some("Ruby")
+    );
+    assert_eq!(
+        stack_from_names(&names(&["package.json", "README.md"])),
+        Some("Node")
+    );
     assert_eq!(stack_from_names(&names(&["App.xcodeproj"])), Some("Swift"));
     assert_eq!(stack_from_names(&names(&["main.tf"])), Some("Terraform"));
     assert_eq!(stack_from_names(&names(&["notes.md"])), None);

@@ -238,8 +238,12 @@ fn run_due() {
         };
         probe.running = true;
         probe.due = false;
-        let (ssh, dir, script, whole) =
-            (probe.ssh.clone(), probe.dir.clone(), probe.script.clone(), probe.whole);
+        let (ssh, dir, script, whole) = (
+            probe.ssh.clone(),
+            probe.dir.clone(),
+            probe.script.clone(),
+            probe.whole,
+        );
         std::thread::spawn(move || {
             let output = run(ssh.as_ref(), &dir, &script, whole);
             finish(&key, output);

@@ -258,7 +258,8 @@ fn attach_events(app: &AppHandle, project_name: &str, label: &str, win: &tauri::
             // run when the webview is torn down abruptly). Ownership transfers to
             // a remaining presenter (e.g. the main window).
             let realm_id = crate::control::detached_window_id(&name);
-            app.state::<crate::gitwatch::WatchState>().release(&realm_id);
+            app.state::<crate::gitwatch::WatchState>()
+                .release(&realm_id);
             let realm = crate::control::Owner::new("window", realm_id, "");
             for (id, owner) in app
                 .state::<crate::control::ControlState>()

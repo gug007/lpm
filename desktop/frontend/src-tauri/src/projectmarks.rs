@@ -12,14 +12,19 @@ use crate::socketsrv::{parse_options, reply};
 use serde_json::Value;
 use tauri::AppHandle;
 
-const USAGE: &str = "ERROR: usage: set_project_status <project> --status=NAME [--note=X] [--emoji=X] | --clear";
+const USAGE: &str =
+    "ERROR: usage: set_project_status <project> --status=NAME [--note=X] [--emoji=X] | --clear";
 
 pub fn cmd_rename_project(args: &[String], app: &AppHandle) -> String {
     let (positional, options) = parse_options(args);
     let (Some(project), Some(label)) = (positional.first(), options.get("label")) else {
         return "ERROR: usage: rename_project <project> --label=NAME".into();
     };
-    reply(set_project_label(app.clone(), project.clone(), label.clone()))
+    reply(set_project_label(
+        app.clone(),
+        project.clone(),
+        label.clone(),
+    ))
 }
 
 pub fn cmd_set_project_about(args: &[String], app: &AppHandle) -> String {
@@ -63,7 +68,9 @@ fn status_patch(
             .iter()
             .find(|e| e["label"].as_str().is_some_and(|l| folded(l) == name))
     });
-    let label = listed.and_then(|e| e["label"].as_str()).unwrap_or(status.trim());
+    let label = listed
+        .and_then(|e| e["label"].as_str())
+        .unwrap_or(status.trim());
     WorkStatusPatch {
         state: WORK_STATE_CUSTOM.to_string(),
         label: Some(label.to_string()),
@@ -131,7 +138,10 @@ mod tests {
 
     #[test]
     fn a_status_the_menu_lists_keeps_its_own_name_and_emoji() {
-        assert_eq!(patch("needs_decision"), custom("Needs decision", Some("❓"), None));
+        assert_eq!(
+            patch("needs_decision"),
+            custom("Needs decision", Some("❓"), None)
+        );
         assert_eq!(patch("review"), custom("Review", Some("👀"), None));
         assert_eq!(patch("qa").label.as_deref(), Some("QA"));
     }

@@ -70,6 +70,34 @@ class ConversationTurnsTest {
     }
 
     @Test
+    fun `keeps a thought between reads in their run, and out of the turn's count`() {
+        val items = listOf(
+            prompt("p"),
+            tool("k0", "think"),
+            tool("r1", "read"),
+            tool("k1", "think"),
+            tool("r2", "read"),
+            tool("e1", "edit")
+        )
+        val card = rows(items, live = true)[1] as ConversationRow.Steps
+        assertEquals(listOf("k0", "lookups:r1", "e1"), card.steps.map { it.id })
+        val lookups = card.steps[1] as ConversationStep.Lookups
+        assertEquals(listOf("r1", "k1", "r2"), lookups.items.map { it.id })
+        val one = ConversationStep.Lookups(listOf(tool("r1", "read"), tool("k1", "think")))
+        assertEquals(1 to 0, one.reads to one.searches)
+        val lone = listOf(prompt("p"), tool("r1", "read"), tool("k1", "think"), tool("e1", "edit"))
+        assertEquals(
+            listOf("r1", "k1", "e1"),
+            (rows(lone, live = true)[1] as ConversationRow.Steps).steps.map { it.id }
+        )
+        val done = rows(items + text("t", 0))
+        assertEquals(3, (done[1] as ConversationRow.Work).work.steps)
+        val words =
+            listOf(prompt("p"), tool("k0", "think"), text("a"), tool("k1", "think"), text("b"))
+        assertEquals(false, ids(words).contains("work:p"))
+    }
+
+    @Test
     fun `puts neighbouring steps on one card, a subagent on its own`() {
         val items = listOf(
             prompt("p"),
@@ -123,6 +151,47 @@ class ConversationTurnsTest {
     }
 
     @Test
+    fun `carries the steps a finished turn left failed, and counts those put right`() {
+        fun run(id: String, subject: String, state: ConversationTool.State) = ConversationItem(
+            id,
+            Kind.Tool(ConversationTool("run", "Ran", subject, true, "", null, null, "", state))
+        )
+        val failed = ConversationTool.State.Failed
+        val items = listOf(
+            prompt("p"),
+            run("x1", "npm test", failed),
+            run("x2", "npm run lint", failed),
+            run("x3", "npm test", ConversationTool.State.Done),
+            text("t")
+        )
+        val work = (rows(items)[1] as ConversationRow.Work).work
+        assertEquals(listOf("x2"), work.failed.map { it.item.id })
+        assertEquals(1, work.fixed)
+        assertEquals("1 failed", work.failedLabel)
+        assertEquals("1 failed, then passed", work.fixedLabel)
+    }
+
+    @Test
+    fun `keeps a reply written in pieces out of the fold`() {
+        val items = listOf(
+            prompt("p"),
+            text("t0"),
+            tool("e1", "edit"),
+            tool("x1", "run"),
+            text("t1"),
+            text("t2")
+        )
+        val rows = rows(items)
+        assertEquals(listOf("p", "work:p", "t1", "t2"), rows.map { it.id })
+        assertEquals(
+            listOf("t0", "steps:e1"),
+            (rows[1] as ConversationRow.Work).work.rows.map {
+                it.id
+            }
+        )
+    }
+
+    @Test
     fun `folds up to the last step when a turn ended without words, and not a lone step`() {
         val ended = listOf(prompt("p"), tool("e1", "edit"), tool("e2", "edit"), notice("n"))
         assertEquals(listOf("p", "work:p", "n"), ids(ended))
@@ -169,6 +238,25 @@ class ConversationTurnsTest {
         assertEquals(listOf("steps:e1", "d2", "steps:e2"), work.rows.map { it.id })
         assertEquals(todos(2), (work.rows[1] as ConversationRow.Plan).todos)
         assertEquals(2, work.steps)
+    }
+
+    @Test
+    fun `draws no plan once the agent emptied its to-do list`() {
+        val items = listOf(
+            prompt("p"),
+            tool(
+                "d1",
+                "other",
+                todos = listOf(ConversationTodo("Fix", ConversationTodo.State.Done))
+            ),
+            tool("e1", "edit"),
+            tool("d2", "other", todos = emptyList()),
+            tool("e2", "edit")
+        )
+        assertNull(ConversationRow.livePlan(items))
+        val work = (rows(items + text("t"))[1] as ConversationRow.Work).work
+        assertEquals(listOf("steps:e1"), work.rows.map { it.id })
+        assertEquals(2, (work.rows[0] as ConversationRow.Steps).steps.size)
     }
 
     @Test
@@ -252,5 +340,17 @@ class ConversationTurnsTest {
         ).jsonObject
         assertEquals(ConversationAgentRun(), ConversationItem.parse(bare)?.tool?.agent)
         assertTrue(ConversationItem.parse(bare)?.tool?.todos == null)
+    }
+
+    @Test
+    fun `an entry coming in keeps the rows it didn't change`() {
+        val drawn = ConversationDrawnRows()
+        val before = listOf(prompt("p1", 0), text("t1", 1), prompt("p2", 2), tool("e1", "edit"))
+        val first = drawn.keep(rows(before, live = true))
+        val next = drawn.keep(rows(before + tool("e2", "edit"), live = true))
+        assertTrue(first[0] === next[0])
+        assertTrue(first[1] === next[1])
+        assertFalse(first.last() === next.last())
+        assertEquals(rows(before + tool("e2", "edit"), live = true), next)
     }
 }

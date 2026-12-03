@@ -15,9 +15,21 @@ struct AgentConversationView: View {
     let onCompose: (String) -> Void
     /// Shows the terminal, for what can only be answered there.
     let onShowTerminal: () -> Void
+    /// Opens the project's review at a file, by its path in the project.
+    var onReview: (String?) -> Void = { _ in }
+    /// Focuses the tab's composer: told no, the agent waits to hear what to do instead.
+    var onFocusComposer: () -> Void = {}
+    /// Sends a prompt to the tab's agent; false when it couldn't go.
+    var onSend: (String) -> Bool = { _ in false }
+    /// Has Claude Code rewind to before a prompt (`true`: its files too); nil for
+    /// another agent or a Mac that can't. Gives what went wrong.
+    var onRewind: ((ConversationRewind.Plan, Bool) async -> String?)? = nil
     /// Continue the session in a new tab, or a copy of the project; nil where it can't fork.
     var onFork: (() -> Void)? = nil
     var onForkCopy: (() -> Void)? = nil
+    /// Opens a new terminal with a shell block's commands typed, ready to run;
+    /// nil where the Mac can't.
+    var onRunCommand: ((String) -> Void)? = nil
     /// The end of the list is on screen.
     @State private var seesEnd = false
     /// The first entry the last time what came before it was asked for ahead of the reader.
@@ -25,6 +37,9 @@ struct AgentConversationView: View {
     /// The finished turns' work rows opened, by row.
     @State private var opened: Set<String> = []
     @State private var cache = ConversationShownCache()
+    /// The agent's status once it's held for `ConversationPace.wait`; nil while it changes.
+    @State private var settled: Bool?
+    @State private var rewinding: ConversationRewind.Plan?
 
     private var ready: Bool { model.demoMode || model.link.isReady }
     private var scheme: ColorScheme { appearance.colorScheme ?? systemScheme }
@@ -32,15 +47,23 @@ struct AgentConversationView: View {
     var body: some View {
         let list = model.conversations.list(source.terminal)
         let agent = model.agentRow(terminal: source.terminal, project: source.project)
-        // The agent is still at it, so a call without its result is one going on now.
+        // The agent is at work or waiting on an answer. The rows take it with the
+        // entries it goes with (`ConversationPace`).
         let live = agent?.state == .working || agent?.state == .needsYou
         // What came in since the reader last looked starts under a divider.
         let firstNew = model.conversations.seen.firstNew(source.terminal, in: list.items)
-        let shown = cache.shown(list.items, live: live, firstNew: firstNew)
+        let shown = cache.shown(list.items, live: live, settled: settled, firstNew: firstNew)
         let newRow = shown.newRow
         let actions = ConversationRowActions(source: source, links: shown.links,
-                                             onOpenPath: onOpenPath, onCompose: onCompose,
-                                             onFork: onFork, onForkCopy: onForkCopy, opened: $opened)
+                                             onOpenPath: onOpenPath, onReview: onReview, onCompose: onCompose,
+                                             onFork: onFork, onForkCopy: onForkCopy, onRunCommand: onRunCommand,
+                                             opened: $opened,
+                                             agent: agent.map { providerMeta($0.provider).short } ?? "the agent", onSend: onSend,
+                                             onShowTerminal: onShowTerminal,
+                                             onRewind: onRewind != nil && !shown.live
+                                                 ? { rewinding = ConversationRewind.plan(list.items, id: $0.id) } : nil)
+        let last = shown.live ? nil : list.items.last?.id
+        let preview = shown.working ? ConversationEditPreview.previewed(list.items) : nil
         // The question on screen for a waiting agent: the list ends on it.
         let dialog = agent.flatMap { model.agentDialogs.read(terminal: source.terminal, key: $0.id)?.dialog }
         let question = dialog?.id
@@ -62,7 +85,12 @@ struct AgentConversationView: View {
                     ForEach(shown.rows) { row in
                         VStack(alignment: .leading, spacing: 14) {
                             if row.id == newRow { ConversationNewDivider() }
-                            ConversationRowView(row: row, live: live, open: opened.contains(row.id), actions: actions)
+                            // Only the row with the previewed edit is given it, so a new
+                            // one leaves the others as they are.
+                            ConversationRowView(row: row, live: shown.live, open: opened.contains(row.id),
+                                                next: row.id == last, stoppedAfter: shown.stopped[row.id],
+                                                preview: preview.flatMap { row.holds($0) ? $0 : nil },
+                                                actions: actions)
                                 .equatable()
                         }
                         .id(row.id)
@@ -73,7 +101,9 @@ struct AgentConversationView: View {
                     ConversationPendingPrompt(text: prompt.text, queued: prompt.queued)
                 }
                 if awaiting { ConversationAwaiting() }
-                ConversationStatus(source: source, agent: agent, onShowTerminal: onShowTerminal)
+                ConversationStatus(source: source, agent: agent, step: ConversationAsk.waitingStep(list.items),
+                                   activity: WorkingActivity.of(list.items),
+                                   onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
@@ -82,9 +112,17 @@ struct AgentConversationView: View {
             .frame(maxWidth: .infinity)
         }
         .overlay { placeholder(list, live: live) }
+        .modifier(ConversationRewindPrompt(plan: $rewinding, rewind: { await onRewind?($0, $1) ?? nil },
+                                           onCompose: onCompose))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(scheme == .dark ? background : Color(.systemBackground))
         .environment(\.colorScheme, scheme)
+        .task(id: live) {
+            settled = nil
+            try? await Task.sleep(for: ConversationPace.wait)
+            guard !Task.isCancelled else { return }
+            settled = live
+        }
         .onAppear { model.conversations.seen.begin(source.terminal) }
         .onDisappear { model.conversations.seen.end(source.terminal) }
         // Once it's been on screen a moment: passing by on the way to where the screen
@@ -171,7 +209,11 @@ private struct ConversationStatus: View {
     @Environment(AppModel.self) private var model
     let source: AnswerSource
     let agent: ProjectAgentRow?
+    let step: ConversationItem?
+    /// What the agent is at, for the line under its newest entry.
+    var activity: WorkingActivity?
     let onShowTerminal: () -> Void
+    let onFocusComposer: () -> Void
 
     var body: some View {
         if let agent {
@@ -183,41 +225,29 @@ private struct ConversationStatus: View {
         }
     }
 
+    @ViewBuilder
     private func working(_ agent: ProjectAgentRow) -> some View {
-        HStack(spacing: 6) {
-            if let pause = agent.pause {
-                ConversationWorkingMark(provider: agent.provider, turning: false)
+        if let pause = agent.pause {
+            HStack(spacing: 6) {
+                ConversationWorkingMark(provider: agent.provider, breathing: false)
                 Text("\(AgentPause.label) · \(pause.shellsLabel)").agentTone(agent)
-            } else {
-                ConversationWorkingMark(provider: agent.provider)
-                Text(AgentState.working.label).agentTone(agent)
-                if let since = agent.since {
-                    ElapsedText(since: since, until: agent.until).foregroundStyle(.secondary)
-                }
             }
+            .font(.subheadline.weight(.medium))
+            .accessibilityElement(children: .combine)
+        } else {
+            ConversationWorkingLine(agent: agent, activity: activity)
         }
-        .font(.subheadline.weight(.medium))
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
     private func needsYou(_ agent: ProjectAgentRow) -> some View {
         Group {
             if let read = model.agentDialogs.read(terminal: source.terminal, key: agent.id), let dialog = read.dialog {
-                AgentAskCard(read: read, dialog: dialog, open: onShowTerminal)
+                ConversationAskCard(source: source, agent: agent, read: read, dialog: dialog, step: step,
+                                    open: onShowTerminal, onFocusComposer: onFocusComposer)
             } else {
-                HStack(spacing: 8) {
-                    Image(systemName: "bell.fill")
-                    Text(AgentState.needsYou.label)
-                    Spacer(minLength: 8)
-                    Button("Show Terminal", action: onShowTerminal)
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.small)
-                }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.orange)
-                .tint(.orange)
+                ConversationAskHeader(agent: providerMeta(agent.provider).short, asking: false, since: agent.since,
+                                      open: onShowTerminal)
             }
         }
         .task(id: "\(agent.id)|\(agent.since ?? 0)") {

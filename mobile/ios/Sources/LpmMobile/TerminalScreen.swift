@@ -19,6 +19,8 @@ struct TerminalScreen: View {
     @State private var forkingIntoCopy: TerminalInfo?
     // A file path tapped in the terminal, open in the preview sheet.
     @State private var preview: FilePreviewTarget?
+    /// A file a conversation's turn changed, opened in the project's review.
+    @State private var reviewing: ReviewFocus?
     // Top of the navigation stack, so a touch on a screen pushed over it isn't
     // taken as looking at this terminal.
     @State private var onScreen = false
@@ -118,10 +120,21 @@ struct TerminalScreen: View {
                                                   .appendParagraph($0)
                                           },
                                           onShowTerminal: { viewMode = .terminal },
+                                          onReview: { reviewing = ReviewFocus(path: $0) },
+                                          onFocusComposer: {
+                                              model.composerStore(for: term.id, project: term.project, label: term.label)
+                                                  .focusAsked += 1
+                                          },
+                                          onSend: { model.submit(term.id, $0) },
+                                          onRewind: model.canRewind(cli: term.cli)
+                                              ? { await model.rewind(project: term.project, terminal: term.id, plan: $0, code: $1) }
+                                              : nil,
                                           onFork: model.canUseTabMenu && term.canFork
                                               ? { model.forkTerminal(term, onSpawn: openSpawned) } : nil,
                                           onForkCopy: model.canUseTabMenu && term.canForkCopy
-                                              ? { forkingIntoCopy = term } : nil)
+                                              ? { forkingIntoCopy = term } : nil,
+                                          onRunCommand: model.canTypeInNewTerminal
+                                              ? { model.typeInNewTerminal(term.project, $0, onSpawn: openSpawned) } : nil)
                         .id(term.id)
                 }
                 if let keptAnswer {
@@ -208,6 +221,17 @@ struct TerminalScreen: View {
                                 onSpawnedTerminal: openSpawned)
             .navigationDestination(item: $switched) { TerminalScreen(term: $0, project: liveProject).environment(model) }
             .tabMenuConfirmations(forkingIntoCopy: $forkingIntoCopy, closingOthers: .constant(nil))
+            .sheet(item: $reviewing) { focus in
+                NavigationStack {
+                    GitReviewView(project: liveProject, focus: focus.path)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { reviewing = nil }
+                            }
+                        }
+                }
+                .environment(model)
+            }
             .sheet(item: $preview) { target in
                 FilePreviewSheet(target: target, onMention: controlled && ended == nil ? { mention in
                     model.composerStore(for: term.id, project: term.project, label: term.label).appendText(mention + " ")
@@ -296,4 +320,10 @@ struct TerminalScreen: View {
         successor = next
         reopened = !replacedHere
     }
+}
+
+/// A file to open the project's review at; nil opens it on every change.
+struct ReviewFocus: Identifiable {
+    let path: String?
+    var id: String { path ?? "" }
 }

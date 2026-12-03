@@ -115,7 +115,10 @@ mod tests {
     #[test]
     fn closing_paragraph_skips_code_and_tables() {
         let answer = "Here is the fix.\n\n```rust\nfn main() {}\n```\n\n| a | b |\n|---|---|";
-        assert_eq!(closing_paragraph(answer, 200).as_deref(), Some("Here is the fix."));
+        assert_eq!(
+            closing_paragraph(answer, 200).as_deref(),
+            Some("Here is the fix.")
+        );
     }
 
     #[test]
@@ -125,7 +128,10 @@ mod tests {
             closing_paragraph(answer, 200).as_deref(),
             Some("Should I also update the cart badge?")
         );
-        assert_eq!(closing_paragraph("## Summary", 200).as_deref(), Some("Summary"));
+        assert_eq!(
+            closing_paragraph("## Summary", 200).as_deref(),
+            Some("Summary")
+        );
         assert_eq!(closing_paragraph("   \n\n  ", 200), None);
     }
 
@@ -135,7 +141,10 @@ mod tests {
         let cut = closing_paragraph(&long, 40).unwrap();
         assert!(cut.ends_with('…'));
         assert!(cut.chars().count() <= 40);
-        assert!(!cut.contains("wor…"), "cut at a word, not inside one: {cut}");
+        assert!(
+            !cut.contains("wor…"),
+            "cut at a word, not inside one: {cut}"
+        );
     }
 
     fn lines(path: &str, added: u64, removed: u64) -> FileLines {

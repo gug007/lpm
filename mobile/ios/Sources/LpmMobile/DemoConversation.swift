@@ -19,6 +19,17 @@ extension DemoServer {
                                         "items": [[String: Any]](), "more": false, "reqId": o["reqId"] ?? ""]
             self?.pushAfter(0.25, reply)
         }
+        register("rewindAgent") { [weak self] o in
+            guard let self else { return }
+            var reply: [String: Any] = ["t": "rewindAgent", "reqId": o["reqId"] ?? ""]
+            if let error = self.demoRewind(o) {
+                reply["ok"] = false
+                reply["error"] = error
+            } else {
+                reply["ok"] = true
+            }
+            self.pushAfter(1.2, reply)
+        }
         register("conversationDetail") { [weak self] o in
             guard let self else { return }
             let id = o["id"] as? String ?? ""
@@ -41,14 +52,54 @@ extension DemoServer {
         demoConversationAdd(id, ["kind": "prompt", "text": text])
     }
 
+    /// Goes back to before the prompt Claude's list would show, passing `skip`
+    /// later ones that read the same; nil when it did, else why not.
+    private func demoRewind(_ o: [String: Any]) -> String? {
+        let id = o["terminalId"] as? String ?? ""
+        let prompt = (o["prompt"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var skip = o["skip"] as? Int ?? 0
+        let items = world.conversations[id] ?? []
+        for at in items.indices.reversed() where items[at]["kind"] as? String == "prompt" {
+            guard (items[at]["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) == prompt else { continue }
+            if skip > 0 {
+                skip -= 1
+                continue
+            }
+            world.conversations[id] = Array(items[..<at])
+            if world.conversationWatches.contains(id) {
+                push(conversationFrame(id, reset: true, items: world.conversations[id] ?? []))
+            }
+            return nil
+        }
+        return "That prompt isn't in Claude's rewind list."
+    }
+
     func demoConversationText(_ id: String, _ text: String) {
         demoConversationAdd(id, ["kind": "text", "text": text])
     }
 
-    /// What the sample run's step `index` adds, if anything.
+    /// What the sample run's step `index` adds, if anything. A command it was
+    /// running is over by then.
     func demoConversationStep(_ id: String, _ index: Int) {
         guard let step = Self.scriptSteps[index] else { return }
-        demoConversationAdd(id, step.item, name: step.name)
+        finishRunning(id)
+        if let thought = Self.thoughts[index] { demoConversationAdd(id, thought, name: "\(step.name)-thought") }
+        demoConversationAdd(id, Self.runningSteps[index] ?? step.item, name: step.name)
+    }
+
+    /// The command the sample run was running ends as its step says it did, under
+    /// the same id, as the Mac sends an entry that changed.
+    private func finishRunning(_ id: String) {
+        guard var items = world.conversations[id],
+              let at = items.lastIndex(where: { $0["state"] as? String == "running" }),
+              let name = (items[at]["id"] as? String)?.split(separator: "/").last,
+              var item = Self.scriptSteps.values.first(where: { $0.name == name })?.item else { return }
+        item["id"] = items[at]["id"]
+        item["at"] = items[at]["at"]
+        items[at] = item
+        world.conversations[id] = items
+        guard world.conversationWatches.contains(id) else { return }
+        push(conversationFrame(id, reset: false, items: [item]))
     }
 
     private func demoConversationAdd(_ id: String, _ fields: [String: Any], name: String? = nil) {
@@ -102,7 +153,7 @@ extension DemoServer {
         4: ("read-form", tool("read", "Read", "CheckoutForm.tsx", path: "components/CheckoutForm.tsx")),
         5: ("plan", ["kind": "text", "text": "The form validates and charges the card inline. I'll extract that into a new `lib/payments.ts` module, then split the form into a shipping step and a payment step."]),
         6: ("todos", todos(["active", "pending", "pending", "pending"])),
-        7: ("payments", tool("edit", "Created", "payments.ts", path: "lib/payments.ts", note: "86 lines")),
+        7: ("payments", tool("edit", "Created", "payments.ts", path: "lib/payments.ts", added: 86)),
         8: ("form", tool("edit", "Edited", "CheckoutForm.tsx", path: "components/CheckoutForm.tsx", added: 42, removed: 18)),
         9: ("todos-2", todos(["done", "done", "active", "pending"])),
         10: ("page", tool("edit", "Edited", "page.tsx", path: "app/checkout/page.tsx", added: 9, removed: 3)),
@@ -110,6 +161,22 @@ extension DemoServer {
         12: ("readme", tool("edit", "Edited", "README.md", path: "README.md", added: 6, removed: 0)),
         13: ("todos-3", todos(["done", "done", "done", "done"])),
         14: ("done", ["kind": "text", "text": "Done — checkout is now a two-step flow:\n\n- **lib/payments.ts** — payment intent creation and card validation\n- **components/CheckoutForm.tsx** — shipping and payment steps\n- **app/checkout/page.tsx** — wires up the step state\n- **README.md** — documents the new flow\n\nAll 23 tests pass. Want me to update the cart badge to match the new flow?"]),
+    ]
+
+    /// Steps that come in still running, with what they've printed or done so far.
+    private static let runningSteps: [Int: [String: Any]] = [
+        2: ["kind": "tool", "what": "other", "verb": "Running agent", "past": "Ran agent",
+            "subject": "Find where checkout charges the card", "code": false, "state": "running",
+            "agent": ["kind": "Explore", "steps": 4, "now": "Searching /api/charge"]],
+        11: ["kind": "tool", "what": "run", "verb": "Running", "past": "Ran", "subject": "npm test", "code": true, "state": "running",
+             "tail": ["✓ lib/payments.test.ts (12 tests)", "✓ components/CheckoutForm.test.tsx (8 tests)",
+                      "❯ app/checkout/page.test.tsx 2/3"]],
+    ]
+
+    /// What the agent thought before a step, shown just ahead of it.
+    private static let thoughts: [Int: [String: Any]] = [
+        5: ["kind": "tool", "what": "think", "verb": "Thought for 14s", "subject": "", "state": "done",
+            "thinking": "The card is charged inside `handleSubmit`, so splitting the form first would mean moving that code twice. Pull it into `lib/payments.ts`, then split the steps around it."],
     ]
 
     private static func part(_ label: String, _ style: String, _ text: String) -> [String: Any] {

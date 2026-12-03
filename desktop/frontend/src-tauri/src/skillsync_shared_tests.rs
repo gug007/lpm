@@ -1,6 +1,8 @@
 use super::*;
 use crate::lpm_commands::Layout;
-use crate::peersync::{compute_plan_v2, converged_bases, item_key, legacy_view, skipped_skills, DigestMap};
+use crate::peersync::{
+    compute_plan_v2, converged_bases, item_key, legacy_view, skipped_skills, DigestMap,
+};
 use crate::syncstate::BaseState;
 use tempfile::TempDir;
 
@@ -23,7 +25,12 @@ fn place() -> Place {
 }
 
 fn store(p: &Place) -> LocalFs {
-    LocalFs::new(p.skills.clone(), p.claude.clone(), p.dir.path().join(".lpm")).with_layout(p.layout.clone())
+    LocalFs::new(
+        p.skills.clone(),
+        p.claude.clone(),
+        p.dir.path().join(".lpm"),
+    )
+    .with_layout(p.layout.clone())
 }
 
 fn theirs(name: &str, body: &str) -> String {
@@ -74,7 +81,11 @@ fn only_shared_skills_cross_and_every_other_name_is_held() {
 #[test]
 fn a_shared_skill_crosses_whole_and_keeps_its_metadata() {
     let (from, to) = (place(), place());
-    write(&from.skills, "use-spark/SKILL.md", &theirs("use-spark", "build"));
+    write(
+        &from.skills,
+        "use-spark/SKILL.md",
+        &theirs("use-spark", "build"),
+    );
     write(&from.skills, "use-spark/scripts/run.sh", "spark build\n");
     share(&from, &["use-spark"]);
     share(&to, &["use-spark"]);
@@ -83,20 +94,32 @@ fn a_shared_skill_crosses_whole_and_keeps_its_metadata() {
 
     assert_eq!(stored, listed(&from).skills["use-spark"].hash);
     assert_eq!(stored, listed(&to).skills["use-spark"].hash);
-    assert_eq!(std::fs::read_to_string(to.skills.join("use-spark/SKILL.md")).unwrap(), theirs("use-spark", "build"));
+    assert_eq!(
+        std::fs::read_to_string(to.skills.join("use-spark/SKILL.md")).unwrap(),
+        theirs("use-spark", "build")
+    );
     assert!(to.skills.join("use-spark/scripts/run.sh").is_file());
-    assert!(std::fs::symlink_metadata(to.claude.join("use-spark")).is_ok(), "Claude finds it too");
+    assert!(
+        std::fs::symlink_metadata(to.claude.join("use-spark")).is_ok(),
+        "Claude finds it too"
+    );
 }
 
 #[test]
 fn an_update_lands_in_the_folder_the_skill_already_has() {
     let (from, to) = (place(), place());
-    write(&from.claude, "grilling/SKILL.md", &theirs("grilling", "new"));
+    write(
+        &from.claude,
+        "grilling/SKILL.md",
+        &theirs("grilling", "new"),
+    );
     write(&to.claude, "grilling/SKILL.md", &theirs("grilling", "old"));
     share(&from, &["grilling"]);
     share(&to, &["grilling"]);
     apply_in(&store(&to), "grilling", &sent(&from, "grilling")).unwrap();
-    assert!(std::fs::read_to_string(to.claude.join("grilling/SKILL.md")).unwrap().contains("new"));
+    assert!(std::fs::read_to_string(to.claude.join("grilling/SKILL.md"))
+        .unwrap()
+        .contains("new"));
     assert!(!to.skills.join("grilling").exists());
 }
 
@@ -107,7 +130,10 @@ fn an_lpm_skill_of_the_same_name_is_never_written_over() {
     share(&from, &["deploy"]);
     write(&to.skills, "deploy/SKILL.md", &lpms("deploy"));
     assert!(apply_in(&store(&to), "deploy", &sent(&from, "deploy")).is_err());
-    assert_eq!(std::fs::read_to_string(to.skills.join("deploy/SKILL.md")).unwrap(), lpms("deploy"));
+    assert_eq!(
+        std::fs::read_to_string(to.skills.join("deploy/SKILL.md")).unwrap(),
+        lpms("deploy")
+    );
 }
 
 #[test]
@@ -134,13 +160,24 @@ fn a_skill_linked_in_from_a_clone_is_sent_and_never_written() {
 
     share(&to, &["grilling"]);
     apply_in(&store(&to), "grilling", &sent(&from, "grilling")).unwrap();
-    assert!(std::fs::read_to_string(to.skills.join("grilling/SKILL.md")).unwrap().contains("from the clone"));
-    assert!(!std::fs::symlink_metadata(to.skills.join("grilling")).unwrap().file_type().is_symlink());
+    assert!(std::fs::read_to_string(to.skills.join("grilling/SKILL.md"))
+        .unwrap()
+        .contains("from the clone"));
+    assert!(!std::fs::symlink_metadata(to.skills.join("grilling"))
+        .unwrap()
+        .file_type()
+        .is_symlink());
 
-    write(&to.skills, "grilling/SKILL.md", &theirs("grilling", "edited elsewhere"));
+    write(
+        &to.skills,
+        "grilling/SKILL.md",
+        &theirs("grilling", "edited elsewhere"),
+    );
     assert!(apply_in(&store(&from), "grilling", &sent(&to, "grilling")).is_err());
     assert!(delete_in(&store(&from), "grilling").is_err());
-    assert!(std::fs::read_to_string(clone.join("SKILL.md")).unwrap().contains("from the clone"));
+    assert!(std::fs::read_to_string(clone.join("SKILL.md"))
+        .unwrap()
+        .contains("from the clone"));
 }
 
 #[test]
@@ -177,19 +214,39 @@ fn a_backup_holds_shared_copies_but_not_clones_or_private_skills() {
 // ---- what a sync plans -------------------------------------------------------
 
 fn digest(hash: &str, rev: u64, device: &str) -> ItemDigest {
-    ItemDigest { hash: hash.into(), rev, device: device.into(), mtime: 1, ..Default::default() }
+    ItemDigest {
+        hash: hash.into(),
+        rev,
+        device: device.into(),
+        mtime: 1,
+        ..Default::default()
+    }
 }
 
 fn tombstone(rev: u64, device: &str) -> ItemDigest {
-    ItemDigest { rev, device: device.into(), deleted: true, ..Default::default() }
+    ItemDigest {
+        rev,
+        device: device.into(),
+        deleted: true,
+        ..Default::default()
+    }
 }
 
 fn side(skills: &[(&str, ItemDigest)]) -> SharedSkills {
-    SharedSkills { skills: skills.iter().map(|(n, d)| (n.to_string(), d.clone())).collect(), ..Default::default() }
+    SharedSkills {
+        skills: skills
+            .iter()
+            .map(|(n, d)| (n.to_string(), d.clone()))
+            .collect(),
+        ..Default::default()
+    }
 }
 
 fn map(shared: Option<SharedSkills>) -> DigestMap {
-    DigestMap { shared_skills: shared, ..Default::default() }
+    DigestMap {
+        shared_skills: shared,
+        ..Default::default()
+    }
 }
 
 fn plan(local: SharedSkills, remote: SharedSkills) -> Vec<SyncItem> {
@@ -200,12 +257,23 @@ fn plan(local: SharedSkills, remote: SharedSkills) -> Vec<SyncItem> {
 fn a_newly_shared_skill_goes_to_the_other_computer() {
     let items = plan(side(&[("grilling", digest("a", 1, "A"))]), side(&[]));
     assert_eq!(items.len(), 1);
-    assert_eq!((items[0].kind.as_str(), items[0].name.as_str(), items[0].direction.as_str()), (KIND, "grilling", "toRemote"));
+    assert_eq!(
+        (
+            items[0].kind.as_str(),
+            items[0].name.as_str(),
+            items[0].direction.as_str()
+        ),
+        (KIND, "grilling", "toRemote")
+    );
 }
 
 #[test]
 fn a_new_version_from_the_clone_goes_out_but_nothing_comes_back_to_it() {
-    let base = BaseState { rev: 1, digest: "a".into(), deleted: false };
+    let base = BaseState {
+        rev: 1,
+        digest: "a".into(),
+        deleted: false,
+    };
     let bases = BTreeMap::from([(item_key(KIND, "grilling"), base)]);
     let mut clone = side(&[("grilling", digest("b", 2, "A"))]);
     clone.links.push("grilling".into());
@@ -231,7 +299,11 @@ fn a_name_held_on_either_computer_stays_out_both_ways() {
 
 #[test]
 fn a_skill_removed_at_its_source_is_removed_everywhere() {
-    let base = BaseState { rev: 1, digest: "a".into(), deleted: false };
+    let base = BaseState {
+        rev: 1,
+        digest: "a".into(),
+        deleted: false,
+    };
     let bases = BTreeMap::from([(item_key(KIND, "grilling"), base)]);
     let local = map(Some(side(&[("grilling", tombstone(2, "A"))])));
     let remote = map(Some(side(&[("grilling", digest("a", 1, "B"))])));
@@ -244,7 +316,8 @@ fn a_skill_removed_at_its_source_is_removed_everywhere() {
 #[test]
 fn an_older_peer_is_left_out_of_it_entirely() {
     let local = map(Some(side(&[("grilling", digest("a", 1, "A"))])));
-    let older: DigestMap = serde_json::from_str(r#"{"projects":{},"globals":{},"templates":{}}"#).unwrap();
+    let older: DigestMap =
+        serde_json::from_str(r#"{"projects":{},"globals":{},"templates":{}}"#).unwrap();
     assert!(older.shared_skills.is_none());
     assert!(compute_plan_v2(&local, &older, &BTreeMap::new()).is_empty());
     assert!(legacy_view(local).shared_skills.is_none());
@@ -264,5 +337,8 @@ fn a_shared_skill_stopped_by_the_other_computer_is_named() {
     let mut holder = side(&[]);
     holder.held.push("grilling".into());
     let live = side(&[("grilling", digest("a", 1, "A"))]);
-    assert_eq!(skipped_skills(&map(Some(live)), &map(Some(holder))), ["grilling"]);
+    assert_eq!(
+        skipped_skills(&map(Some(live)), &map(Some(holder))),
+        ["grilling"]
+    );
 }

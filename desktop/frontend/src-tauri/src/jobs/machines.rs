@@ -126,7 +126,10 @@ pub(super) fn turn(ahead: &[Ahead]) -> Turn {
         return Turn::Defer;
     }
     let patience = STAND_IN_GRACE * ahead.len() as u64;
-    if ahead.iter().any(|a| matches!(a, Ahead::Away(secs) if *secs < patience)) {
+    if ahead
+        .iter()
+        .any(|a| matches!(a, Ahead::Away(secs) if *secs < patience))
+    {
         return Turn::Wait;
     }
     Turn::Run
@@ -206,7 +209,11 @@ impl Names {
             }
         }
         for p in &cfg.peers {
-            let name = if p.alias.trim().is_empty() { &p.host } else { &p.alias };
+            let name = if p.alias.trim().is_empty() {
+                &p.host
+            } else {
+                &p.alias
+            };
             if !p.host_id.is_empty() && !name.trim().is_empty() {
                 by_id.insert(p.host_id.clone(), name.clone());
             }
@@ -279,7 +286,9 @@ impl Names {
         body: &mut serde_norway::Value,
         existing: Option<&serde_norway::Value>,
     ) {
-        let Some(map) = body.as_mapping_mut() else { return };
+        let Some(map) = body.as_mapping_mut() else {
+            return;
+        };
         let key = serde_norway::Value::from("machines");
         match map.get(&key).cloned() {
             Some(given) => {
@@ -292,7 +301,11 @@ impl Names {
                     _ => Vec::new(),
                 };
                 let mut ids: Vec<String> = Vec::new();
-                for id in entries.iter().map(|e| self.resolve(e)).filter(|e| !e.is_empty()) {
+                for id in entries
+                    .iter()
+                    .map(|e| self.resolve(e))
+                    .filter(|e| !e.is_empty())
+                {
                     if !ids.contains(&id) {
                         ids.push(id);
                     }
@@ -305,7 +318,10 @@ impl Names {
                 if ids.is_empty() {
                     map.shift_remove(&key);
                 } else {
-                    map.insert(key, ids.into_iter().map(serde_norway::Value::from).collect());
+                    map.insert(
+                        key,
+                        ids.into_iter().map(serde_norway::Value::from).collect(),
+                    );
                 }
             }
             None => match existing {
@@ -378,7 +394,12 @@ pub(super) struct Answer {
 fn ask(app: &AppHandle, slug: &str, key: &str, since: u64) -> Option<Answer> {
     let hub = app.try_state::<crate::peerclient::PeerClientHub>()?;
     let value = hub
-        .invoke_within(slug, RUNS_CMD, json!({ "key": key, "since": since }), ASK_TIMEOUT)
+        .invoke_within(
+            slug,
+            RUNS_CMD,
+            json!({ "key": key, "since": since }),
+            ASK_TIMEOUT,
+        )
         .ok()?;
     serde_json::from_value(value).ok()
 }
@@ -399,7 +420,11 @@ pub(crate) fn answer(args: &Value) -> Result<Value, String> {
         .cloned()
         .collect();
     // A live run's start marker isn't a run yet.
-    if running && runs.last().is_some_and(|e| e.result == FOUND_WORK && e.output.is_none()) {
+    if running
+        && runs
+            .last()
+            .is_some_and(|e| e.result == FOUND_WORK && e.output.is_none())
+    {
         runs.pop();
     }
     let answer = Answer {
@@ -462,7 +487,10 @@ fn take_in(app: &AppHandle, key: &str, name: &str, runs: &[HistoryEntry]) {
         .unwrap_or(false);
     if added {
         // Project "" keeps it from reading as a run that just ended.
-        let _ = app.emit("job-status", json!({ "project": "", "jobId": split_key(key).1 }));
+        let _ = app.emit(
+            "job-status",
+            json!({ "project": "", "jobId": split_key(key).1 }),
+        );
     }
 }
 
@@ -526,7 +554,12 @@ pub(super) fn first_on(app: &AppHandle, key: &str, job: &JobResolved) -> bool {
     ahead_of(m, &me, &ids).is_some_and(|ahead| {
         !peers.iter().any(|p| {
             p.up && ahead.contains(&p.id)
-                && takes(p.slug.as_deref().and_then(|slug| ask(app, slug, key, now_secs())).as_ref())
+                && takes(
+                    p.slug
+                        .as_deref()
+                        .and_then(|slug| ask(app, slug, key, now_secs()))
+                        .as_ref(),
+                )
         })
     })
 }
@@ -555,7 +588,12 @@ pub(super) fn decide(
         let state = if !up(id) {
             // One this computer isn't paired with can never be seen, so it
             // can't hold the run up.
-            Ahead::Away(known.iter().find(|o| &o.id == id).map_or(u64::MAX, |o| o.away))
+            Ahead::Away(
+                known
+                    .iter()
+                    .find(|o| &o.id == id)
+                    .map_or(u64::MAX, |o| o.away),
+            )
         } else {
             if takes(asked(&mut answers, &mut ask, id)) {
                 Ahead::Takes
@@ -683,7 +721,10 @@ pub(super) fn pull(app: &AppHandle, jobs: Vec<(String, Machines)>) {
     let due: Vec<(String, Machines)> = {
         let last = pulled().lock().unwrap();
         jobs.into_iter()
-            .filter(|(key, _)| last.get(key).map_or(true, |at| now.saturating_sub(*at) >= PULL_EVERY))
+            .filter(|(key, _)| {
+                last.get(key)
+                    .map_or(true, |at| now.saturating_sub(*at) >= PULL_EVERY)
+            })
             .collect()
     };
     if due.is_empty() || BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {

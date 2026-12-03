@@ -25,7 +25,11 @@ const KINDS: [(EventKind, &str); 5] = [
 
 impl EventKind {
     pub(super) fn name(self) -> &'static str {
-        KINDS.iter().find(|(k, _)| *k == self).map(|(_, n)| *n).unwrap_or("")
+        KINDS
+            .iter()
+            .find(|(k, _)| *k == self)
+            .map(|(_, n)| *n)
+            .unwrap_or("")
     }
 
     pub(super) fn is_pull_request(self) -> bool {
@@ -94,7 +98,10 @@ pub(super) fn resolve(sched: &ScheduleDef) -> Result<EventSpec, String> {
         || sched.pick_days.is_some()
         || !sched.cron.trim().is_empty();
     if timed {
-        return Err("An event says when the job runs on its own — drop at, every, days, cron and manual.".into());
+        return Err(
+            "An event says when the job runs on its own — drop at, every, days, cron and manual."
+                .into(),
+        );
     }
     let spec = EventSpec {
         kind,

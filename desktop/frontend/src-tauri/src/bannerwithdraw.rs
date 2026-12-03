@@ -85,8 +85,12 @@ fn remove_delivered(banners: &[(String, String)]) {
     use objc2::rc::Retained;
     use objc2::{msg_send, ClassType};
     use objc2_foundation::{NSArray, NSUserNotification, NSUserNotificationCenter};
-    let center: Option<Retained<NSUserNotificationCenter>> =
-        unsafe { msg_send![NSUserNotificationCenter::class(), defaultUserNotificationCenter] };
+    let center: Option<Retained<NSUserNotificationCenter>> = unsafe {
+        msg_send![
+            NSUserNotificationCenter::class(),
+            defaultUserNotificationCenter
+        ]
+    };
     let Some(center) = center else {
         return;
     };
@@ -97,7 +101,10 @@ fn remove_delivered(banners: &[(String, String)]) {
     };
     for banner in delivered.iter() {
         let title = banner.title().map(|t| t.to_string()).unwrap_or_default();
-        let body = banner.informativeText().map(|t| t.to_string()).unwrap_or_default();
+        let body = banner
+            .informativeText()
+            .map(|t| t.to_string())
+            .unwrap_or_default();
         if banners.contains(&(title, body)) {
             center.removeDeliveredNotification(&banner);
         }

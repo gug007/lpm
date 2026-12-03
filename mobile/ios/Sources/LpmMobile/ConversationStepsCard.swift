@@ -4,6 +4,8 @@ import SwiftUI
 struct ConversationStepsCard: View {
     let steps: [ConversationStep]
     let live: Bool
+    /// The edit whose diff shows under its line.
+    var preview: String?
     let actions: ConversationRowActions
 
     var body: some View {
@@ -21,12 +23,17 @@ struct ConversationStepsCard: View {
     private func line(_ step: ConversationStep) -> some View {
         switch step {
         case .tool(let item):
-            if let tool = item.tool {
+            if let tool = item.tool, tool.isThought {
+                ConversationThoughtRow(tool: tool)
+            } else if let tool = item.tool {
                 ConversationToolRow(source: actions.source, item: item, tool: tool, live: live,
-                                    onOpenPath: actions.onOpenPath)
+                                    onOpenPath: actions.onOpenPath, onShowTerminal: actions.onShowTerminal,
+                                    previews: item.id == preview, onReview: actions.onReview)
+                    .equatable()
             }
         case .lookups(let items):
             ConversationLookups(source: actions.source, items: items, live: live, onOpenPath: actions.onOpenPath)
+                .equatable()
         }
     }
 }

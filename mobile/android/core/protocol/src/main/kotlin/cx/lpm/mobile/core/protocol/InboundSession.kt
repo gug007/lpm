@@ -66,6 +66,12 @@ internal val sessionParsers = parsers {
             error = o.failure("The Mac couldn't send it.")
         )
     }
+    put("rewindAgent") { o ->
+        Inbound.RewindAgent(
+            reqId = o["reqId"].reqIdString(),
+            error = o.failure("Claude couldn't rewind.")
+        )
+    }
     put("agentDialog") { o -> Inbound.AgentDialog(AgentDialogRead.parse(o)) }
     put("liveActivity") { o -> Inbound.LiveActivity(ok = o.ok) }
     put("stats") { o ->

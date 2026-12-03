@@ -190,8 +190,12 @@ impl Link {
     /// never a reason to send.
     fn joining_chat<'a>(&self, update: &'a Value) -> Option<&'a Value> {
         if let Some(member) = update.get("my_chat_member") {
-            let status = member["new_chat_member"]["status"].as_str().unwrap_or_default();
-            let by_owner = member["from"]["id"].as_i64().is_some_and(|id| self.is_owner(id));
+            let status = member["new_chat_member"]["status"]
+                .as_str()
+                .unwrap_or_default();
+            let by_owner = member["from"]["id"]
+                .as_i64()
+                .is_some_and(|id| self.is_owner(id));
             return (by_owner && !matches!(status, "left" | "kicked"))
                 .then(|| member.get("chat"))
                 .flatten();
@@ -233,7 +237,9 @@ pub fn chat_name(chat: &Value) -> String {
     if !name.is_empty() {
         return name;
     }
-    chat["username"].as_str().map_or_else(|| "your chat".into(), |u| format!("@{u}"))
+    chat["username"]
+        .as_str()
+        .map_or_else(|| "your chat".into(), |u| format!("@{u}"))
 }
 
 /// "Release Notes 🚀" → "release-notes", made unique against `taken`.
@@ -275,7 +281,10 @@ mod tests {
     #[test]
     fn names_a_chat_by_title_then_person() {
         assert_eq!(chat_name(&json!({ "title": "Ops" })), "Ops");
-        assert_eq!(chat_name(&json!({ "first_name": "Ada", "last_name": "L" })), "Ada L");
+        assert_eq!(
+            chat_name(&json!({ "first_name": "Ada", "last_name": "L" })),
+            "Ada L"
+        );
         assert_eq!(chat_name(&json!({ "username": "ada" })), "@ada");
     }
 
@@ -400,7 +409,8 @@ mod tests {
     #[test]
     fn adopts_the_one_chat_an_older_link_file_held() {
         let mut link: Link =
-            serde_json::from_str(r#"{ "bot": "lpm_bot", "chatId": 42, "chat": "Ada Lovelace" }"#).unwrap();
+            serde_json::from_str(r#"{ "bot": "lpm_bot", "chatId": 42, "chat": "Ada Lovelace" }"#)
+                .unwrap();
         link.adopt_single_chat();
         assert_eq!(link.chats.len(), 1);
         assert_eq!(link.chats[0].key, "ada-lovelace");

@@ -55,8 +55,14 @@ mod tests {
             ("pay", "name: pay\nlabel: Payments\n"),
             ("store", "name: store\n"),
         ]);
-        assert_eq!(taken_in(dir.path(), "store", "docs-site"), Some("docs-site".into()));
-        assert_eq!(taken_in(dir.path(), "store", " payments "), Some("pay".into()));
+        assert_eq!(
+            taken_in(dir.path(), "store", "docs-site"),
+            Some("docs-site".into())
+        );
+        assert_eq!(
+            taken_in(dir.path(), "store", " payments "),
+            Some("pay".into())
+        );
         assert_eq!(taken_in(dir.path(), "store", "pay"), None);
         assert_eq!(taken_in(dir.path(), "store", "Storefront"), None);
     }

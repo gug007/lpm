@@ -157,7 +157,11 @@ mod tests {
             (12, 11, "bash"),
             (13, 12, "node"),
         ]);
-        assert!(runs_job(&t, 10, times(&[(10, 1), (11, 2), (12, 3), (13, 4)])));
+        assert!(runs_job(
+            &t,
+            10,
+            times(&[(10, 1), (11, 2), (12, 3), (13, 4)])
+        ));
     }
 
     #[test]
@@ -187,8 +191,9 @@ mod tests {
             (30, 1, "OpenConsole"),
             (40, 97, "node"),
         ];
-        let hosts: HashMap<u32, u32> =
-            [(10, 30), (11, 30), (20, 30), (21, 30), (30, 30), (40, 31)].into_iter().collect();
+        let hosts: HashMap<u32, u32> = [(10, 30), (11, 30), (20, 30), (21, 30), (30, 30), (40, 31)]
+            .into_iter()
+            .collect();
         let host_of = |pid| hosts.get(&pid).copied();
         let shell = |p: &Proc| is_shell(&p.name);
         let busy = table(&rows);

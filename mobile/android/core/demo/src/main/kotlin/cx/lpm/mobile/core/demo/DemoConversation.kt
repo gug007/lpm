@@ -27,6 +27,13 @@ internal fun DemoServer.registerConversationHandlers() {
             )
         )
     }
+    register("rewindAgent") { o ->
+        val reply = mutableMapOf<String, Any?>("t" to "rewindAgent", "reqId" to (o["reqId"] ?: ""))
+        val error = demoRewind(o)
+        reply["ok"] = error == null
+        if (error != null) reply["error"] = error
+        pushAfter(1.2, reply)
+    }
     register("conversationDetail") { o ->
         val id = o.string("id").orEmpty()
         val item = o.string("item").orEmpty()
@@ -53,13 +60,60 @@ internal fun DemoServer.demoConversationPrompt(id: String, text: String) {
     demoConversationAdd(id, mapOf("kind" to "prompt", "text" to prompt))
 }
 
+/**
+ * Goes back to before the prompt Claude's list would show, passing `skip` later ones
+ * that read the same; null when it did, else why not.
+ */
+private fun DemoServer.demoRewind(o: Dict): String? {
+    val id = o.string("terminalId").orEmpty()
+    val prompt = o.string("prompt").orEmpty().trim()
+    var skip = (o["skip"] as? Number)?.toInt() ?: 0
+    val items = world.conversations[id].orEmpty()
+    for (at in items.indices.reversed()) {
+        if (items[at]["kind"] != "prompt" ||
+            (items[at]["text"] as? String)?.trim() != prompt
+        ) {
+            continue
+        }
+        if (skip > 0) {
+            skip--
+            continue
+        }
+        world.conversations[id] = items.take(at).toMutableList()
+        if (id in world.conversationWatches) {
+            push(conversationFrame(id, reset = true, items = world.conversations[id].orEmpty()))
+        }
+        return null
+    }
+    return "That prompt isn't in Claude's rewind list."
+}
+
 internal fun DemoServer.demoConversationText(id: String, text: String) =
     demoConversationAdd(id, mapOf("kind" to "text", "text" to text))
 
-/** What the sample run's step [index] adds, if anything. */
+/** What the sample run's step [index] adds, if anything. A command it was running is over by then. */
 internal fun DemoServer.demoConversationStep(id: String, index: Int) {
     val (name, item) = scriptSteps[index] ?: return
-    demoConversationAdd(id, item, name)
+    finishRunning(id)
+    thoughts[index]?.let { demoConversationAdd(id, it, "$name-thought") }
+    demoConversationAdd(id, runningSteps[index] ?: item, name)
+}
+
+/**
+ * The command the sample run was running ends as its step says it did, under the same
+ * id, as the Mac sends an entry that changed.
+ */
+private fun DemoServer.finishRunning(id: String) {
+    val items = world.conversations[id] ?: return
+    val at = items.indexOfLast { it["state"] == "running" }
+    if (at < 0) return
+    val name = items[at].string("id")?.substringAfterLast("/") ?: return
+    val done = scriptSteps.values.firstOrNull { it.first == name }?.second ?: return
+    val item = done + ("id" to items[at]["id"]) + ("at" to items[at]["at"])
+    items[at] = item
+    if (id in world.conversationWatches) {
+        push(conversationFrame(id, reset = false, items = listOf(item)))
+    }
 }
 
 private fun DemoServer.demoConversationAdd(id: String, fields: Dict, name: String? = null) {
@@ -138,6 +192,48 @@ private const val EXPLORE_REPORT = "The card is charged inline in " +
     "and validation sits in the same handler. Nothing else calls `/api/charge`, and `lib/` " +
     "has no payments module yet."
 
+/** Steps that come in still running, with what they've printed or done so far. */
+private val runningSteps: Map<Int, Dict> = mapOf(
+    2 to mapOf(
+        "kind" to "tool",
+        "what" to "other",
+        "verb" to "Running agent",
+        "past" to "Ran agent",
+        "subject" to "Find where checkout charges the card",
+        "code" to false,
+        "state" to "running",
+        "agent" to mapOf("kind" to "Explore", "steps" to 4, "now" to "Searching /api/charge")
+    ),
+    11 to mapOf(
+        "kind" to "tool",
+        "what" to "run",
+        "verb" to "Running",
+        "past" to "Ran",
+        "subject" to "npm test",
+        "code" to true,
+        "state" to "running",
+        "tail" to listOf(
+            "✓ lib/payments.test.ts (12 tests)",
+            "✓ components/CheckoutForm.test.tsx (8 tests)",
+            "❯ app/checkout/page.test.tsx 2/3"
+        )
+    )
+)
+
+/** What the agent thought before a step, shown just ahead of it. */
+private val thoughts: Map<Int, Dict> = mapOf(
+    5 to mapOf(
+        "kind" to "tool",
+        "what" to "think",
+        "verb" to "Thought for 14s",
+        "subject" to "",
+        "state" to "done",
+        "thinking" to
+            "The card is charged inside `handleSubmit`, so splitting the form first would " +
+            "mean moving that code twice. Pull it into `lib/payments.ts`, then split the steps around it."
+    )
+)
+
 private val scriptSteps: Map<Int, Pair<String, Dict>> = mapOf(
     0 to (
         "ask" to prompt(
@@ -174,7 +270,7 @@ private val scriptSteps: Map<Int, Pair<String, Dict>> = mapOf(
     6 to ("todos" to todos("active", "pending", "pending", "pending")),
     7 to (
         "payments" to
-            tool("edit", "Created", "payments.ts", path = PAYMENTS, note = "86 lines")
+            tool("edit", "Created", "payments.ts", path = PAYMENTS, added = 86)
         ),
     8 to (
         "form" to

@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Copy, Pencil } from "lucide-react";
+import { History, Pencil } from "lucide-react";
 import { copyToClipboard } from "../../copyToClipboard";
 import { clockLabel } from "../../sendLater/time";
 import type { PromptItem } from "../../conversation/types";
 import { ConversationEntryActions } from "./ConversationEntryActions";
 import { ConversationImage } from "./ConversationImage";
-import { BUBBLE, LINK_BUTTON, useConversationScope } from "./conversationScope";
+import { copyAction } from "./copyAction";
+import { BUBBLE, LINK_BUTTON, useConversationScope, useConversationState } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
 
 const FOLD_LINES = 12;
@@ -13,6 +14,8 @@ const FOLD_LINES = 12;
 // What the person asked, on the right, with when they asked it.
 export function ConversationPrompt({ item }: { item: PromptItem }) {
   const { edit } = useConversationScope();
+  const rewind = useConversationState((state) => state.rewind);
+  const rewindHere = rewind && (() => rewind(item));
   const [whole, setWhole] = useState(false);
   const { onContextMenu, menu } = useConversationMenu();
   const long = item.text.split("\n").length > FOLD_LINES || item.text.length > FOLD_LINES * 80;
@@ -34,8 +37,9 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
           <ConversationEntryActions
             className="right-full top-1/2 -translate-y-1/2 pr-1.5"
             actions={[
-              { label: "Copy", icon: Copy, onClick: () => void copyToClipboard(item.text) },
+              copyAction(() => item.text),
               { label: "Edit and resend", icon: Pencil, onClick: () => edit(item.text) },
+              ...(rewindHere ? [{ label: "Rewind to here", icon: History, onClick: rewindHere }] : []),
             ]}
           />
           <p className={long && !whole ? "line-clamp-[12]" : ""}>{item.text}</p>
@@ -54,6 +58,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
       {menu([
         { label: "Copy", onClick: () => void copyToClipboard(item.text) },
         { label: "Edit and resend", onClick: () => edit(item.text) },
+        ...(rewindHere ? [{ label: "Rewind to here", onClick: rewindHere }] : []),
       ])}
     </div>
   );

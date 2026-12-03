@@ -12,9 +12,9 @@ mod reply;
 mod tests;
 
 use instruction::instruction;
-pub(crate) use reply::{checked, place_of};
 #[cfg(test)]
 pub(crate) use reply::read_reply;
+pub(crate) use reply::{checked, place_of};
 
 const PROGRESS_EVENT: &str = "talk-plan-progress";
 
@@ -83,11 +83,21 @@ pub struct TalkCan {
 }
 
 impl TalkCan {
-    pub const ALL: TalkCan = TalkCan { send: true, steps: true, when: true, todo: true };
+    pub const ALL: TalkCan = TalkCan {
+        send: true,
+        steps: true,
+        when: true,
+        todo: true,
+    };
 
     pub fn named(names: &[String]) -> Self {
         let has = |n: &str| names.iter().any(|x| x == n);
-        TalkCan { send: has("send"), steps: has("steps"), when: has("when"), todo: has("todo") }
+        TalkCan {
+            send: has("send"),
+            steps: has("steps"),
+            when: has("when"),
+            todo: has("todo"),
+        }
     }
 }
 
@@ -244,7 +254,10 @@ pub(crate) fn plan(app: &AppHandle, text: &str, ctx: &TalkContext, gen_id: &str)
 }
 
 fn names_of(p: &Value, key: &str) -> Vec<Value> {
-    p.get(key).and_then(Value::as_array).cloned().unwrap_or_default()
+    p.get(key)
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// This machine's own projects, with their services and actions, and the
@@ -265,7 +278,10 @@ pub(crate) fn local_projects(app: &AppHandle) -> (Vec<TalkProject>, Vec<TalkAgen
                 .collect(),
             actions: names_of(p, "actions")
                 .iter()
-                .map(|a| TalkAction { name: string_of(a, "name"), label: string_of(a, "label") })
+                .map(|a| TalkAction {
+                    name: string_of(a, "name"),
+                    label: string_of(a, "label"),
+                })
                 .filter(|a| !a.name.is_empty())
                 .collect(),
         })
@@ -287,7 +303,11 @@ pub(crate) fn saved_todos(app: &AppHandle, can: TalkCan) -> Vec<TalkTodo> {
     app.state::<crate::todos::TodoStore>()
         .waiting()
         .into_iter()
-        .map(|t| TalkTodo { id: t.id, project: t.project, text: t.text })
+        .map(|t| TalkTodo {
+            id: t.id,
+            project: t.project,
+            text: t.text,
+        })
         .collect()
 }
 
@@ -303,7 +323,12 @@ pub(crate) fn open_tabs(app: &AppHandle, projects: &[TalkProject]) -> Vec<TalkTa
                     let agent = t["cli"].as_str().filter(|c| !c.is_empty())?.to_string();
                     let key = t["tabKey"].as_str().filter(|k| !k.is_empty())?.to_string();
                     let label = t["label"].as_str().unwrap_or_default().to_string();
-                    Some(TalkTab { key, project: p.name.clone(), label, agent })
+                    Some(TalkTab {
+                        key,
+                        project: p.name.clone(),
+                        label,
+                        agent,
+                    })
                 })
                 .collect::<Vec<_>>()
         })
@@ -320,8 +345,18 @@ pub fn talk_plan(
     gen_id: String,
 ) -> Value {
     let can = can.map(|names| TalkCan::named(&names)).unwrap_or_default();
-    let tabs = if can.send { open_tabs(&app, &projects) } else { Vec::new() };
+    let tabs = if can.send {
+        open_tabs(&app, &projects)
+    } else {
+        Vec::new()
+    };
     let todos = saved_todos(&app, can);
-    let ctx = TalkContext { projects, agents, tabs, todos, can };
+    let ctx = TalkContext {
+        projects,
+        agents,
+        tabs,
+        todos,
+        can,
+    };
     plan(&app, &text, &ctx, &gen_id)
 }

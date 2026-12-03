@@ -9,8 +9,8 @@
 // written back exactly as it was read.
 use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
 use serde_json::value::RawValue;
-use std::borrow::Cow;
 use serde_json::Value;
+use std::borrow::Cow;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -75,13 +75,20 @@ fn carry_in(file: &Path, source_keys: &[String], copy_name: &str) -> Result<(), 
 /// `text` with the copy marked trusted, or None when the source isn't trusted
 /// there or the copy already is. The copy is a sibling of the source, so its
 /// key is the source's with the last folder swapped, in the same spelling.
-fn with_copy_trusted(text: &str, source_keys: &[String], copy_name: &str) -> Result<Option<String>, String> {
+fn with_copy_trusted(
+    text: &str,
+    source_keys: &[String],
+    copy_name: &str,
+) -> Result<Option<String>, String> {
     let mut top = Ordered::parse(text)?;
     let Some(projects_text) = top.raw("projects") else {
         return Ok(None);
     };
     let mut projects = Ordered::parse(projects_text)?;
-    let Some(source_key) = source_keys.iter().find(|k| projects.raw(k).is_some_and(trusted)) else {
+    let Some(source_key) = source_keys
+        .iter()
+        .find(|k| projects.raw(k).is_some_and(trusted))
+    else {
         return Ok(None);
     };
     let Some(cut) = source_key.rfind(['/', '\\']) else {
@@ -135,12 +142,16 @@ fn write_if_unchanged(file: &Path, meta: &std::fs::Metadata, text: &str) -> Resu
     let stamp = (meta.modified().ok(), meta.len());
     let tmp = file.with_file_name(format!(
         "{}.lpm.{}.tmp",
-        file.file_name().and_then(|n| n.to_str()).unwrap_or(".claude.json"),
+        file.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(".claude.json"),
         std::process::id()
     ));
     std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
     let _ = crate::fsperm::set_mode(&tmp, crate::fsperm::mode(meta));
-    let now = std::fs::metadata(file).ok().map(|m| (m.modified().ok(), m.len()));
+    let now = std::fs::metadata(file)
+        .ok()
+        .map(|m| (m.modified().ok(), m.len()));
     if now != Some(stamp) {
         let _ = std::fs::remove_file(&tmp);
         return Ok(false);

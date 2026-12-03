@@ -441,6 +441,8 @@ final class AppModel {
     var runAfter = RunAfterStore()
     // The Mac's to-dos (`model.todos`).
     var todos = TodosStore()
+    // Prompts waiting on the Mac for their tab's agent to finish (`model.queued`).
+    var queued = QueuedPromptsStore()
     // Site icons for the About links on project rows.
     var linkIcons = LinkIconStore()
     // The other machines saved here, while the list shows them all.
@@ -467,6 +469,8 @@ final class AppModel {
     @ObservationIgnored private var lastSentPushPayload: PushRegistrar.Payload?
     // Notification answers sent over the live socket, waiting on the Mac's word.
     @ObservationIgnored var answerWaiters: [String: CheckedContinuation<String??, Never>] = [:]
+    // Rewinds sent to the Mac, waiting on its word.
+    @ObservationIgnored var rewindWaiters: [String: CheckedContinuation<String??, Never>] = [:]
     @ObservationIgnored let liveActivities = LiveActivityController()
     // Guards the opportunistic host migration in onState against overlapping
     // re-probes while one is already in flight.
@@ -540,6 +544,7 @@ final class AppModel {
         actionPopups.model = self
         runAfter.model = self
         todos.model = self
+        queued.model = self
         linkIcons.model = self
         pushRegistrar.onIdentity = { [weak self] localId, serverId, serverName, platform in
             self?.learnIdentity(of: localId, serverId: serverId, serverName: serverName,
@@ -1524,6 +1529,8 @@ final class AppModel {
         runAfter.model = self
         todos = TodosStore()
         todos.model = self
+        queued = QueuedPromptsStore()
+        queued.model = self
         linkIcons = LinkIconStore()
         linkIcons.model = self
         fileFetches.cancelAll()
@@ -2573,6 +2580,7 @@ final class AppModel {
         conversations.handleConnectionReset()
         runAfter.handleConnectionReset()
         todos.handleConnectionReset()
+        queued.handleConnectionReset()
         linkIcons.handleConnectionReset()
         answerRequests.failAll()
         historyPending = []
@@ -2798,6 +2806,7 @@ final class AppModel {
         wireActionPopups(c)
         wireRunAfter(c)
         wireTodos(c)
+        wireQueued(c)
         wireAbout(c)
     }
 
@@ -2855,6 +2864,7 @@ final class AppModel {
                 self.talk.noteReady(features: c.hostFeatures)
                 self.runAfter.noteReady(features: c.hostFeatures)
                 self.todos.noteReady(features: c.hostFeatures)
+                self.queued.noteReady(features: c.hostFeatures)
                 // Demo Mode has no APNs identity and no relay — skip push registration.
                 if !self.demoMode && !self.isVisit {
                     self.requestPushRegistration()
@@ -2913,6 +2923,9 @@ final class AppModel {
         }
         c.onAnswerAgent = { [weak self] reqId, error in
             self?.noteAnswerAgent(reqId: reqId, error: error)
+        }
+        c.onRewindAgent = { [weak self] reqId, error in
+            self?.rewindWaiters.removeValue(forKey: reqId)?.resume(returning: .some(error))
         }
         c.onApnsToken = { [weak self, weak c] ok in
             guard let self else { return }

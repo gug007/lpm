@@ -104,7 +104,9 @@ data class ComposerState(
     /** What the next prompt asks the agent for instead of a text answer. */
     val answer: AnswerKind? = null,
     /** Prompts sent while the Mac was away, in the order they were sent. */
-    val waiting: List<WaitingPrompt> = emptyList()
+    val waiting: List<WaitingPrompt> = emptyList(),
+    /** Counts the asks to focus the field from elsewhere: the agent was told no. */
+    val focusAsked: Int = 0
 ) {
     val activeTab: ComposerTab get() = tabs.getOrNull(activeIndex) ?: ComposerTab()
     val text: String get() = tabs.getOrNull(activeIndex)?.text.orEmpty()

@@ -129,9 +129,15 @@ fn socket_verbs_name_the_run_and_the_question() {
     let (_, options) = parse_options(&args(&["--run="]));
     assert!(run_token(&options).is_err());
 
-    let (project, job, id, _) =
-        job_question(&args(&["web", "nightly", "--ask=q1"]), "answer_job_question").unwrap();
-    assert_eq!((project.as_str(), job.as_str(), id.as_str()), ("web", "nightly", "q1"));
+    let (project, job, id, _) = job_question(
+        &args(&["web", "nightly", "--ask=q1"]),
+        "answer_job_question",
+    )
+    .unwrap();
+    assert_eq!(
+        (project.as_str(), job.as_str(), id.as_str()),
+        ("web", "nightly", "q1")
+    );
     let (project, ..) = job_question(
         &args(&["nightly", "--ask=q1", "--no-project"]),
         "answer_job_question",

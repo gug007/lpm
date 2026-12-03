@@ -21,7 +21,8 @@ internal fun ConversationStepsCard(
     row: ConversationRow.Steps,
     live: Boolean,
     actions: ConversationActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    preview: String? = null
 ) {
     Column(
         modifier
@@ -33,8 +34,17 @@ internal fun ConversationStepsCard(
             if (index > 0) ConversationHairline()
             key(step.id) {
                 when (step) {
-                    is ConversationStep.Call ->
-                        ConversationToolRow(step.item, step.tool, live, actions)
+                    is ConversationStep.Call -> if (step.tool.isThought) {
+                        ConversationThoughtRow(step.tool)
+                    } else {
+                        ConversationToolRow(
+                            step.item,
+                            step.tool,
+                            live,
+                            actions,
+                            previews = step.item.id == preview
+                        )
+                    }
 
                     is ConversationStep.Lookups -> ConversationLookups(step, live, actions)
                 }

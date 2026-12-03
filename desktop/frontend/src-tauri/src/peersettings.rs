@@ -28,7 +28,10 @@ enum Kind {
     Path,
     /// A font, voice or theme name; `""` clears it too.
     Name,
-    Number { min: f64, max: f64 },
+    Number {
+        min: f64,
+        max: f64,
+    },
     OneOf(&'static [&'static str]),
     /// Hotkey id to key combo.
     Shortcuts,
@@ -54,7 +57,13 @@ const SHARED: &[(&str, Kind)] = &[
     ("checkOrigin", Kind::Flag),
     ("keepFinishedAgents", Kind::Flag),
     ("autoArchiveAgentsAfter", Kind::ArchiveAfter),
-    ("seenAgentsShown", Kind::Number { min: 1.0, max: 10.0 }),
+    (
+        "seenAgentsShown",
+        Kind::Number {
+            min: 1.0,
+            max: 10.0,
+        },
+    ),
     ("showPinnedAgentTabs", Kind::Flag),
     ("autoPull", Kind::OneOf(&["off", "chosen", "all"])),
     (
@@ -87,7 +96,10 @@ const SHARED: &[(&str, Kind)] = &[
     ("aiEffort", Kind::Name),
     ("aiFast", Kind::Flag),
     ("aiOnLimit", Kind::OneOf(&["switch"])),
-    ("aiLimitFallback", Kind::OneOf(&["codex", "gemini", "opencode"])),
+    (
+        "aiLimitFallback",
+        Kind::OneOf(&["codex", "gemini", "opencode"]),
+    ),
     ("autoGenerateCommitMessage", Kind::Flag),
     ("autoGeneratePRDescription", Kind::Flag),
     ("updateChannel", Kind::OneOf(&["stable", "beta"])),
@@ -96,13 +108,22 @@ const SHARED: &[(&str, Kind)] = &[
     ("defaultProjectDirectory", Kind::Path),
     ("systemNotifications", Kind::Flag),
     ("soundNotifications", Kind::Flag),
-    (crate::notifychannels::SETTINGS_KEY, Kind::NotificationChannels),
+    (
+        crate::notifychannels::SETTINGS_KEY,
+        Kind::NotificationChannels,
+    ),
     ("holdToastsWhileTyping", Kind::Flag),
     ("doneSound", Kind::Path),
     ("waitingSound", Kind::Path),
     ("errorSound", Kind::Path),
     ("terminalFontFamily", Kind::Name),
-    ("terminalFontSize", Kind::Number { min: 8.0, max: 24.0 }),
+    (
+        "terminalFontSize",
+        Kind::Number {
+            min: 8.0,
+            max: 24.0,
+        },
+    ),
     ("terminalLineHeight", Kind::Number { min: 1.0, max: 2.0 }),
     ("terminalTheme", Kind::Name),
     ("terminalThemeMode", Kind::OneOf(&["single", "follow"])),
@@ -122,15 +143,30 @@ const SHARED: &[(&str, Kind)] = &[
     ("ttsVoice", Kind::Name),
     ("ttsOpenAiVoice", Kind::Name),
     ("ttsSpeed", Kind::Number { min: 0.5, max: 3.0 }),
-    ("generateApproval", Kind::OneOf(&["each", "project", "always"])),
-    ("generateDailyLimit", Kind::Number { min: 0.0, max: 1000.0 }),
-    ("generateImageModel", Kind::OneOf(&["nano-banana", "nano-banana-pro", "gpt-image"])),
+    (
+        "generateApproval",
+        Kind::OneOf(&["each", "project", "always"]),
+    ),
+    (
+        "generateDailyLimit",
+        Kind::Number {
+            min: 0.0,
+            max: 1000.0,
+        },
+    ),
+    (
+        "generateImageModel",
+        Kind::OneOf(&["nano-banana", "nano-banana-pro", "gpt-image"]),
+    ),
     ("generateVoice", Kind::Name),
     ("generateKeepOutOfGit", Kind::Flag),
     (CLAUDE_LIMITS, Kind::Flag),
     ("usageInSidebar", Kind::Flag),
     ("usageSidebarTools", Kind::Ids(&["claude", "codex"])),
-    ("usageSidebarWindow", Kind::OneOf(&["fiveHour", "weekly", "higher"])),
+    (
+        "usageSidebarWindow",
+        Kind::OneOf(&["fiveHour", "weekly", "higher"]),
+    ),
 ];
 
 /// Claude usage readings, which switching accounts needs. Its forwarder is
@@ -239,7 +275,9 @@ fn checked(key: &str, value: &Value) -> Result<Option<Value>, String> {
             "a map of notification events to channels switched on or off".to_string(),
         ),
         Kind::ArchiveAfter => (
-            value.as_str().is_some_and(crate::status::seen::is_archive_after),
+            value
+                .as_str()
+                .is_some_and(crate::status::seen::is_archive_after),
             "never, or an amount and a unit such as 90m, 8h, 2d or 1w".to_string(),
         ),
         Kind::Ids(choices) => (
@@ -250,7 +288,11 @@ fn checked(key: &str, value: &Value) -> Result<Option<Value>, String> {
             is_fields(value, fields),
             format!(
                 "an object with some of {}",
-                fields.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(", ")
+                fields
+                    .iter()
+                    .map(|(name, _)| *name)
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
         ),
     };
@@ -279,8 +321,7 @@ fn is_shortcuts(value: &Value) -> bool {
 fn is_ids(value: &Value, choices: &[&str]) -> bool {
     value.as_array().is_some_and(|items| {
         items.iter().enumerate().all(|(i, item)| {
-            item.as_str().is_some_and(|s| choices.contains(&s))
-                && !items[..i].contains(item)
+            item.as_str().is_some_and(|s| choices.contains(&s)) && !items[..i].contains(item)
         })
     })
 }
@@ -375,12 +416,16 @@ mod tests {
             &json!({ "defaultProjectDirectory": null, "doubleClickToToggle": true }),
         )
         .unwrap();
-        assert_eq!(settings, json!({ "theme": "dark", "doubleClickToToggle": true }));
+        assert_eq!(
+            settings,
+            json!({ "theme": "dark", "doubleClickToToggle": true })
+        );
     }
 
     #[test]
     fn an_empty_path_or_name_clears_it() {
-        let mut settings = json!({ "defaultProjectDirectory": "/old", "terminalFontFamily": "Menlo" });
+        let mut settings =
+            json!({ "defaultProjectDirectory": "/old", "terminalFontFamily": "Menlo" });
         apply_patch(
             &mut settings,
             &json!({ "defaultProjectDirectory": "", "terminalFontFamily": "" }),
@@ -421,8 +466,11 @@ mod tests {
     #[test]
     fn a_field_that_is_not_shared_changes_nothing() {
         let mut settings = json!({ "windowWidth": 1200 });
-        let err = apply_patch(&mut settings, &json!({ "checkOrigin": false, "windowWidth": 800 }))
-            .unwrap_err();
+        let err = apply_patch(
+            &mut settings,
+            &json!({ "checkOrigin": false, "windowWidth": 800 }),
+        )
+        .unwrap_err();
         assert!(err.contains("windowWidth"));
         assert_eq!(settings, json!({ "windowWidth": 1200 }));
     }
@@ -453,7 +501,10 @@ mod tests {
             json!({ "seenAgentsShown": 0 }),
             json!(["checkOrigin"]),
         ] {
-            assert!(apply_patch(&mut settings, &bad).is_err(), "{bad} was accepted");
+            assert!(
+                apply_patch(&mut settings, &bad).is_err(),
+                "{bad} was accepted"
+            );
         }
         assert_eq!(settings, json!({}));
     }

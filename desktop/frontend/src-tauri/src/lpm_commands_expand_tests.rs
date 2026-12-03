@@ -18,7 +18,10 @@ fn run(body: &str, args: &str) -> Expanded {
 
 #[test]
 fn fills_variables_in_order_with_the_last_taking_the_rest() {
-    let out = run("Fix {{ticket}} for {{who}} on {{branch}}.", "LPM-1 the whole team");
+    let out = run(
+        "Fix {{ticket}} for {{who}} on {{branch}}.",
+        "LPM-1 the whole team",
+    );
     assert_eq!(out.text, "Fix LPM-1 for the whole team on feat/x.");
     assert!(out.missing.is_empty());
 }
@@ -44,7 +47,10 @@ fn arguments_takes_everything() {
 
 #[test]
 fn arguments_with_nowhere_to_go_are_appended() {
-    assert_eq!(run("Write tests.", "for auth").text, "Write tests.\n\nfor auth");
+    assert_eq!(
+        run("Write tests.", "for auth").text,
+        "Write tests.\n\nfor auth"
+    );
     assert_eq!(run("Write tests.", "").text, "Write tests.");
 }
 
@@ -63,7 +69,10 @@ fn an_auto_variable_that_cannot_be_known_is_missing() {
 
 #[test]
 fn hints_name_what_a_run_asks_for() {
-    assert_eq!(argument_hint("Fix {{ticket}} on {{branch}} for {{who}}"), "<ticket> <who>");
+    assert_eq!(
+        argument_hint("Fix {{ticket}} on {{branch}} for {{who}}"),
+        "<ticket> <who>"
+    );
     assert_eq!(argument_hint("Review $ARGUMENTS"), "<arguments>");
     assert_eq!(argument_hint("Plain"), "");
 }
@@ -90,8 +99,14 @@ fn command(name: &str, scope: Scope, body: &str) -> LpmCommand {
 #[test]
 fn the_project_command_wins_over_a_global_one() {
     let list = LpmCommands {
-        global: ScopeList { commands: vec![command("ship", Scope::Global, "global")], ..Default::default() },
-        project: Some(ScopeList { commands: vec![command("Ship", Scope::Project, "project")], ..Default::default() }),
+        global: ScopeList {
+            commands: vec![command("ship", Scope::Global, "global")],
+            ..Default::default()
+        },
+        project: Some(ScopeList {
+            commands: vec![command("Ship", Scope::Project, "project")],
+            ..Default::default()
+        }),
         project_error: None,
         folds: Default::default(),
         agent_runs: Default::default(),
@@ -104,8 +119,14 @@ fn the_project_command_wins_over_a_global_one() {
 #[test]
 fn a_run_is_a_whole_message_starting_with_a_slash() {
     assert_eq!(parse_run("/review"), Some(("review", "")));
-    assert_eq!(parse_run("  /review LPM-1  now \n"), Some(("review", "LPM-1  now")));
-    assert_eq!(parse_run("/review line one\nline two"), Some(("review", "line one\nline two")));
+    assert_eq!(
+        parse_run("  /review LPM-1  now \n"),
+        Some(("review", "LPM-1  now"))
+    );
+    assert_eq!(
+        parse_run("/review line one\nline two"),
+        Some(("review", "line one\nline two"))
+    );
     assert_eq!(parse_run("please /review"), None);
     assert_eq!(parse_run("/ review"), None);
     assert_eq!(parse_run(""), None);
@@ -125,7 +146,10 @@ fn a_missing_value_names_what_to_pass() {
 #[test]
 fn a_missing_automatic_value_has_nothing_to_pass() {
     let c = command("ship", Scope::Project, "Ship {{branch}}");
-    assert_eq!(missing_error(&c, &["branch".to_string()]), "/ship is missing {{branch}}.");
+    assert_eq!(
+        missing_error(&c, &["branch".to_string()]),
+        "/ship is missing {{branch}}."
+    );
 }
 
 fn in_folder(mut c: LpmCommand, folder: &str) -> LpmCommand {
@@ -153,21 +177,31 @@ fn local_stores() -> Stores {
 }
 
 fn local_place() -> ProjectPlace {
-    ProjectPlace { name: "web".into(), root: "/code/web".into(), ssh: None }
+    ProjectPlace {
+        name: "web".into(),
+        root: "/code/web".into(),
+        ssh: None,
+    }
 }
 
 fn ssh_place() -> ProjectPlace {
     ProjectPlace {
         name: "web".into(),
         root: "/srv/web/".into(),
-        ssh: Some(SshSettings { host: "box".into(), ..Default::default() }),
+        ssh: Some(SshSettings {
+            host: "box".into(),
+            ..Default::default()
+        }),
     }
 }
 
 fn ssh_stores(place: &ProjectPlace) -> Stores {
     Stores {
         global: home_store(),
-        project: Some(Box::new(RemoteFs::new(place.ssh.clone().unwrap(), &place.root))),
+        project: Some(Box::new(RemoteFs::new(
+            place.ssh.clone().unwrap(),
+            &place.root,
+        ))),
     }
 }
 
@@ -185,14 +219,23 @@ fn dir_is_the_skill_s_own_folder() {
         joined("/home/me/.agents/skills", "walkthrough"),
     );
     let own = in_folder(command("ship", Scope::Project, ""), "Release");
-    assert_eq!(command_dir(Some(&place), &stores, &own), joined("/code/web/.agents/skills", "ship"));
+    assert_eq!(
+        command_dir(Some(&place), &stores, &own),
+        joined("/code/web/.agents/skills", "ship")
+    );
 }
 
 #[test]
 fn dir_works_with_no_project() {
-    let stores = Stores { project: None, ..local_stores() };
+    let stores = Stores {
+        project: None,
+        ..local_stores()
+    };
     let c = command("walkthrough", Scope::Global, "");
-    assert_eq!(command_dir(None, &stores, &c), joined("/home/me/.agents/skills", "walkthrough"));
+    assert_eq!(
+        command_dir(None, &stores, &c),
+        joined("/home/me/.agents/skills", "walkthrough")
+    );
 }
 
 #[test]
@@ -212,15 +255,34 @@ fn a_global_command_has_no_dir_on_an_ssh_host() {
     let stores = ssh_stores(&place);
     let c = command("walkthrough", Scope::Global, "");
     assert_eq!(command_dir(Some(&place), &stores, &c), None);
-    let out = fill("web", Some(&place), &stores, &LpmCommand { body: "Read {{dir}}/GUIDE.md".into(), ..c }, "");
+    let out = fill(
+        "web",
+        Some(&place),
+        &stores,
+        &LpmCommand {
+            body: "Read {{dir}}/GUIDE.md".into(),
+            ..c
+        },
+        "",
+    );
     assert_eq!(out.text, "Read {{dir}}/GUIDE.md");
     assert_eq!(out.missing, ["dir"]);
 }
 
 #[test]
 fn dir_fills_in_without_taking_an_argument() {
-    let stores = Stores { project: None, ..local_stores() };
-    let c = in_folder(command("kit", Scope::Global, "About {{what}}: read {{dir}}/GUIDE.md"), "kit");
+    let stores = Stores {
+        project: None,
+        ..local_stores()
+    };
+    let c = in_folder(
+        command(
+            "kit",
+            Scope::Global,
+            "About {{what}}: read {{dir}}/GUIDE.md",
+        ),
+        "kit",
+    );
     assert_eq!(argument_hint(&c.body), "<what>");
     let out = fill("", None, &stores, &c, "a short demo");
     let dir = stores.global.location("kit");

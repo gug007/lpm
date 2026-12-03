@@ -51,7 +51,8 @@ export interface UseTerminalsResult {
   focusedPaneId: string | null;
   // Settles once the saved tabs are back; until then `tree` is not the real one.
   restoreSettled: RefObject<Promise<void>>;
-  createTerminal: (background?: boolean, shell?: string) => Promise<void>;
+  // `typed`: a command left at the new shell's prompt, not run.
+  createTerminal: (background?: boolean, shell?: string, typed?: string) => Promise<void>;
   // Undefined when no terminal could start.
   createTerminalWithCmd: (label: string, cmd: string, opts?: TerminalStartOpts) => Promise<StartedTab | undefined>;
   adoptTerminal: (

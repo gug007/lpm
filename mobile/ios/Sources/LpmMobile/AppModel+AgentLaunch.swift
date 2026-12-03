@@ -21,6 +21,17 @@ extension AppModel {
         client?.hostFeatures.contains(LpmClient.agentSessionsFeature) == true && !project.isRemote
     }
 
+    /// The Mac opens a terminal with a command typed at its prompt (`newTerminal`
+    /// with `typed`), for a shell block's Run in Terminal.
+    var canTypeInNewTerminal: Bool {
+        client?.hostFeatures.contains(LpmClient.typedTerminalFeature) == true
+    }
+
+    /// A new terminal with `command` typed at its prompt, for the user to run.
+    func typeInNewTerminal(_ project: String, _ command: String, onSpawn: @escaping (TerminalInfo) -> Void) {
+        spawnTerminal(project, verb: "New tab", onSpawn: onSpawn) { $0.newTerminal(project: project, typed: command) }
+    }
+
     func newTerminal(_ project: String, launch: AgentLaunch, onSpawn: @escaping (TerminalInfo) -> Void) {
         spawnTerminal(project, verb: "New tab", onSpawn: onSpawn) { $0.newTerminal(project: project, launch: launch) }
     }

@@ -55,7 +55,8 @@ impl Rounds {
     }
 
     fn forget(&mut self, key: &str, project: &str, subject: &str) {
-        self.0.remove(&(key.to_string(), project.to_string(), subject.to_string()));
+        self.0
+            .remove(&(key.to_string(), project.to_string(), subject.to_string()));
     }
 
     fn passed(&mut self, project: &str, branch: &str) {

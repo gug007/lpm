@@ -62,6 +62,11 @@ internal fun DemoServer.handleClaudeInput(id: String, d: String) {
     if (echo.isNotEmpty()) emit(id, echo)
 }
 
+/** [text] typed into an agent's tab and sent, as the Mac types a queued prompt. */
+internal fun DemoServer.demoType(id: String, text: String) {
+    handleClaudeInput(id, text.replace("\n", " ") + "\r")
+}
+
 private fun DemoServer.queueClaudeInput(id: String, d: String) {
     val term = demoTerminal(id) ?: return
     var queued = term.queuedInput
@@ -91,7 +96,7 @@ private fun DemoServer.queueClaudeInput(id: String, d: String) {
 
 private fun DemoServer.flushQueuedClaude(id: String) {
     val term = demoTerminal(id) ?: return
-    if (term.queuedInput.isEmpty() && !term.queuedSubmit) return
+    if (term.queuedInput.isEmpty() && !term.queuedSubmit) return deliverQueued(id)
     val queued = term.queuedInput
     val submit = term.queuedSubmit
     updateTerminal(id) {
@@ -167,10 +172,28 @@ internal fun DemoServer.startClaudeScript(id: String) {
     }
 }
 
-private val TODO_1 = checkoutTodos[0]
-private val TODO_2 = checkoutTodos[1]
-private val TODO_3 = checkoutTodos[2]
-private val TODO_4 = checkoutTodos[3]
+/**
+ * Claude's "Update Todos" block for the sample run's list, each line in the state it has
+ * in [states]: done struck through and dim, the one in progress bold.
+ */
+private fun todoLines(vararg states: String): String {
+    val lines = checkoutTodos.zip(states).mapIndexed { i, (text, state) ->
+        val line = when (state) {
+            "done" -> "$DIM☒ $STRIKE$text$RESET"
+            "active" -> "$BOLD☐ $text$RESET"
+            else -> "☐ $text"
+        }
+        when {
+            i > 0 -> "     $line"
+
+            // The first line hangs off the dim result mark, whose dim a done line keeps.
+            state == "done" -> "  $DIM⎿  " + line.removePrefix(DIM)
+
+            else -> "  $DIM⎿$RESET  $line"
+        }
+    }
+    return "$TOOL_DOT ${BOLD}Update Todos$RESET\r\n" + lines.joinToString("") { "$it\r\n" } + "\r\n"
+}
 
 private val claudeScriptSteps: List<Pair<Double, String>> = listOf(
     0.9 to "$DIM> Implement the checkout redesign: split the form into shipping and payment " +
@@ -185,33 +208,21 @@ private val claudeScriptSteps: List<Pair<Double, String>> = listOf(
     11.5 to "$TEXT_DOT The form validates and charges the card inline. I'll extract that into " +
         "a new lib/payments.ts module, then split the form into a shipping step and a " +
         "payment step.\r\n\r\n",
-    13.5 to "$TOOL_DOT ${BOLD}Update Todos$RESET\r\n" +
-        "  $DIM⎿$RESET  $BOLD☐ $TODO_1$RESET\r\n" +
-        "     ☐ $TODO_2\r\n" +
-        "     ☐ $TODO_3\r\n" +
-        "     ☐ $TODO_4\r\n\r\n",
+    13.5 to todoLines("active", "pending", "pending", "pending"),
     16.0 to "$TOOL_DOT ${BOLD}Write$RESET(lib/payments.ts)\r\n" +
         "  $DIM⎿  Created lib/payments.ts with 86 lines$RESET\r\n\r\n",
     19.5 to "$TOOL_DOT ${BOLD}Update$RESET(components/CheckoutForm.tsx)\r\n" +
         "  $DIM⎿  Updated components/CheckoutForm.tsx with 42 additions and 18 removals$RESET\r\n" +
         "     $RED-  const charge = await fetch(\"/api/charge\", …)$RESET\r\n" +
         "     $GREEN+  const intent = await createPaymentIntent(cart)$RESET\r\n\r\n",
-    21.5 to "$TOOL_DOT ${BOLD}Update Todos$RESET\r\n" +
-        "  $DIM⎿  ☒ $STRIKE$TODO_1$RESET\r\n" +
-        "     $DIM☒ $STRIKE$TODO_2$RESET\r\n" +
-        "     $BOLD☐ $TODO_3$RESET\r\n" +
-        "     ☐ $TODO_4\r\n\r\n",
+    21.5 to todoLines("done", "done", "active", "pending"),
     24.5 to "$TOOL_DOT ${BOLD}Update$RESET(app/checkout/page.tsx)\r\n" +
         "  $DIM⎿  Updated app/checkout/page.tsx with 9 additions and 3 removals$RESET\r\n\r\n",
     28.0 to "$TOOL_DOT ${BOLD}Bash$RESET(npm test)\r\n" +
         "  $DIM⎿  3 test files, 23 tests passed (1.2s)$RESET\r\n\r\n",
     31.0 to "$TOOL_DOT ${BOLD}Update$RESET(README.md)\r\n" +
         "  $DIM⎿  Updated README.md with 6 additions$RESET\r\n\r\n",
-    33.0 to "$TOOL_DOT ${BOLD}Update Todos$RESET\r\n" +
-        "  $DIM⎿  ☒ $STRIKE$TODO_1$RESET\r\n" +
-        "     $DIM☒ $STRIKE$TODO_2$RESET\r\n" +
-        "     $DIM☒ $STRIKE$TODO_3$RESET\r\n" +
-        "     $DIM☒ $STRIKE$TODO_4$RESET\r\n\r\n",
+    33.0 to todoLines("done", "done", "done", "done"),
     35.5 to "$TEXT_DOT Done — checkout is now a two-step flow:\r\n\r\n" +
         "  • ${BOLD}lib/payments.ts$RESET — payment intent creation and card validation\r\n" +
         "  • ${BOLD}components/CheckoutForm.tsx$RESET — shipping and payment steps\r\n" +

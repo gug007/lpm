@@ -131,7 +131,11 @@ fn create_in(dir: &Path, base: &str, doc: &str) -> Result<String, String> {
 fn git_facts(root: &str) -> Option<GitFacts> {
     let branch = git_out(root, &["rev-parse", "--abbrev-ref", "HEAD"]).ok()?;
     let (insertions, deletions) = parse_shortstat(
-        &git_out(root, &["--no-optional-locks", "diff", "--shortstat", "HEAD"]).unwrap_or_default(),
+        &git_out(
+            root,
+            &["--no-optional-locks", "diff", "--shortstat", "HEAD"],
+        )
+        .unwrap_or_default(),
     );
     Some(GitFacts {
         branch,

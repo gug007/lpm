@@ -13,15 +13,32 @@ const text = (id: string, minutes?: number): ConversationItem => ({
 const tool = (id: string, what: ToolItem["what"], extra: Partial<ToolItem> = {}): ToolItem => ({
   id, kind: "tool", what, verb: "Read", state: "done", ...extra,
 });
-const kinds = (items: ConversationItem[], live = false) => conversationRows(items, live, now).map((row) => row.id);
+const kinds = (items: ConversationItem[], live = false) => conversationRows(items, live, { now }).map((row) => row.id);
 
 describe("conversationRows", () => {
   it("folds a run of reads and searches, and leaves one on its own", () => {
     const items = [prompt("p"), tool("r1", "read"), tool("s1", "search"), text("t"), tool("r2", "read")];
     expect(kinds(items, true)).toEqual(["p", "steps:r1", "t", "steps:r2"]);
-    const [, first, , second] = conversationRows(items, true, now);
+    const [, first, , second] = conversationRows(items, true, { now });
     expect(first.kind === "steps" && first.steps.map((entry) => entry.id)).toEqual(["lookups:r1"]);
     expect(second.kind === "steps" && second.steps.map((entry) => entry.id)).toEqual(["r2"]);
+  });
+
+  it("keeps a thought between reads in their run, and out of the turn's count", () => {
+    const think = (id: string) => tool(id, "think", { verb: "Thought for 9s" });
+    const items = [prompt("p"), think("k0"), tool("r1", "read"), think("k1"), tool("r2", "read"), tool("e1", "edit")];
+    const [, steps] = conversationRows(items, true, { now });
+    expect(steps.kind === "steps" && steps.steps.map((entry) => entry.id)).toEqual(["k0", "lookups:r1", "e1"]);
+    const lookups = steps.kind === "steps" ? steps.steps[1] : null;
+    expect(lookups?.kind === "lookups" && lookups.calls.map((call) => call.id)).toEqual(["r1", "k1", "r2"]);
+    expect(lookupsLabel([tool("r1", "read"), think("k1")], false)).toBe("Read 1 file");
+    const lone = [prompt("p"), tool("r1", "read"), think("k1"), tool("e1", "edit")];
+    const [, card] = conversationRows(lone, true, { now });
+    expect(card.kind === "steps" && card.steps.map((entry) => entry.id)).toEqual(["r1", "k1", "e1"]);
+    const done = conversationRows([...items, text("t", 0)], false, { now });
+    const work = done[1].kind === "work" ? done[1].work : null;
+    expect(work?.steps).toBe(3);
+    expect(kinds([prompt("p"), think("k0"), text("a"), think("k1"), text("b")])).not.toContain("work:p");
   });
 
   it("puts neighbouring steps on one card, a subagent on its own", () => {
@@ -34,7 +51,7 @@ describe("conversationRows", () => {
       tool("a1", "other", { agent: { kind: "Explore" } }),
       tool("e2", "edit"),
     ];
-    const rows = conversationRows(items, true, now);
+    const rows = conversationRows(items, true, { now });
     expect(rows.map((row) => row.id)).toEqual(["p", "steps:e1", "a1", "steps:e2"]);
     expect(rows[1].kind === "steps" && rows[1].steps.map((entry) => entry.id)).toEqual(["e1", "x1", "lookups:r1"]);
     expect(rows[2].kind).toBe("agent");
@@ -42,7 +59,7 @@ describe("conversationRows", () => {
 
   it("breaks a run where the reader's new entries start", () => {
     const items = [prompt("p"), tool("e1", "edit"), tool("e2", "edit"), tool("e3", "edit")];
-    expect(conversationRows(items, true, now, "e2").map((row) => row.id)).toEqual(["p", "steps:e1", "steps:e2"]);
+    expect(conversationRows(items, true, { now, splitAt: "e2" }).map((row) => row.id)).toEqual(["p", "steps:e1", "steps:e2"]);
   });
 
   it("folds a finished turn's work up to its answer, and leaves the live one open", () => {
@@ -54,12 +71,37 @@ describe("conversationRows", () => {
       text("t", 4),
     ];
     expect(kinds(items, true)).toEqual(["p", "t0", "steps:e1", "t"]);
-    const rows = conversationRows(items, false, now);
+    const rows = conversationRows(items, false, { now });
     expect(rows.map((row) => row.id)).toEqual(["p", "work:p", "t"]);
     const work = rows[1].kind === "work" ? rows[1].work : null;
     expect(work && { ...work, rows: work.rows.map((row) => row.id) }).toEqual({
-      turn: "p", worked: 240, steps: 2, edited: 1, ran: 1, rows: ["t0", "steps:e1"],
+      worked: 240, steps: 2, edited: 1, ran: 1, failed: [], fixed: 0, rows: ["t0", "steps:e1"],
     });
+  });
+
+  it("carries the steps a finished turn left failed, and counts those put right", () => {
+    const items = [
+      prompt("p"),
+      tool("x1", "run", { subject: "npm test", state: "failed" }),
+      tool("x2", "run", { subject: "npm run lint", state: "failed" }),
+      tool("x3", "run", { subject: "npm test" }),
+      text("t"),
+    ];
+    const rows = conversationRows(items, false, { now });
+    const work = rows[1].kind === "work" ? rows[1].work : null;
+    expect(work?.failed).toEqual([items[2]]);
+    expect(work?.fixed).toBe(1);
+  });
+
+  it("keeps a reply written in pieces out of the fold, as one entry", () => {
+    const items = [prompt("p"), text("t0"), tool("e1", "edit"), tool("x1", "run"), text("t1"), text("t2")];
+    const rows = conversationRows(items, false, { now });
+    expect(rows.map((row) => row.id)).toEqual(["p", "work:p", "t2"]);
+    const work = rows[1].kind === "work" ? rows[1].work : null;
+    expect(work?.rows.map((row) => row.id)).toEqual(["t0", "steps:e1"]);
+    expect(rows[2]).toMatchObject({ kind: "item", reply: true, lead: [items[4]] });
+    expect(rowHolds(rows[2], "t1")).toBe(true);
+    expect(kinds(items, true)).toEqual(["p", "t0", "steps:e1", "t1", "t2"]);
   });
 
   it("folds up to the last step when a turn ended without words, and not a lone step", () => {
@@ -70,8 +112,8 @@ describe("conversationRows", () => {
 
   it("leaves the time worked to the work line, and the changed files under the turn", () => {
     const edit = (id: string) => tool(id, "edit", { path: `${id}.ts`, added: 1, at: at(2) });
-    const rows = conversationRows([prompt("p", 0), edit("a"), edit("b"), text("t", 3)], false, now);
-    expect(rows.at(-1)).toMatchObject({ kind: "turnEnd", end: { turn: "p", worked: undefined } });
+    const rows = conversationRows([prompt("p", 0), edit("a"), edit("b"), text("t", 3)], false, { now });
+    expect(rows.at(-1)).toMatchObject({ kind: "turnEnd", end: { worked: undefined } });
   });
 
   it("pins the live turn's newest to-do list, and leaves a finished turn its last", () => {
@@ -80,7 +122,7 @@ describe("conversationRows", () => {
     expect(kinds(items, true)).toEqual(["p", "steps:e1"]);
     expect(livePlan(items)).toEqual(todos(2));
     expect(livePlan([...items, prompt("p2")])).toBeNull();
-    const done = conversationRows([...items, text("t")], false, now);
+    const done = conversationRows([...items, text("t")], false, { now });
     const work = done[1].kind === "work" ? done[1].work : null;
     expect(work?.rows.map((row) => row.id)).toEqual(["steps:e1", "d2", "steps:e2"]);
     expect(work?.steps).toBe(2);
@@ -88,7 +130,7 @@ describe("conversationRows", () => {
 
   it("marks a prompt over an hour after what came before, unless the day changed", () => {
     const items = [prompt("p1", 0), text("t1", 1), prompt("p2", 125), text("t2", 126)];
-    const rows = conversationRows(items, true, now);
+    const rows = conversationRows(items, true, { now });
     expect(rows.map((row) => row.id)).toEqual(["p1", "t1", "turnEnd:p1", "gap:p2", "p2", "t2"]);
     expect(rows[3]).toMatchObject({ hours: 2 });
     expect(kinds([prompt("p1", 0), text("t1", 30), prompt("p2", 80)], true)).not.toContain("gap:p2");
@@ -97,14 +139,14 @@ describe("conversationRows", () => {
   it("ends a finished turn before the next prompt, and the last only once the agent stopped", () => {
     const items = [prompt("p1", 0), text("t1", 3), prompt("p2", 4), text("t2", 5)];
     expect(kinds(items, true)).toEqual(["p1", "t1", "turnEnd:p1", "p2", "t2"]);
-    const rows = conversationRows(items, false, now);
-    expect(rows.at(-1)).toEqual({ kind: "turnEnd", id: "turnEnd:p2", end: { turn: "p2", worked: 60, files: undefined } });
+    const rows = conversationRows(items, false, { now });
+    expect(rows.at(-1)).toEqual({ kind: "turnEnd", id: "turnEnd:p2", end: { worked: 60, files: undefined } });
   });
 
   it("marks a finished turn's last words as its reply, and the live turn's none", () => {
     const items = [prompt("p1"), text("t0"), tool("e1", "edit"), text("t1"), prompt("p2"), text("t2")];
     const replies = (live: boolean) =>
-      conversationRows(items, live, now).flatMap((row) => (row.kind === "item" && row.reply ? [row.id] : []));
+      conversationRows(items, live, { now }).flatMap((row) => (row.kind === "item" && row.reply ? [row.id] : []));
     expect(replies(true)).toEqual(["t1"]);
     expect(replies(false)).toEqual(["t1", "t2"]);
   });
@@ -127,6 +169,13 @@ describe("changedFiles", () => {
     ]);
     expect(changedFiles([edit("a", "a.ts", 1), tool("b", "edit", { path: "b.ts", state: "failed" })])).toBeUndefined();
   });
+
+  it("marks a file the turn made as new, its lines counted as added", () => {
+    const made = tool("m", "edit", { path: "src/New.astro", subject: "New.astro", verb: "Created", added: 8 });
+    expect(changedFiles([made, tool("e", "edit", { path: "a.ts", subject: "a.ts", added: 1 })])?.[0]).toEqual({
+      path: "src/New.astro", name: "New.astro", added: 8, removed: undefined, created: true,
+    });
+  });
 });
 
 describe("workLabel", () => {
@@ -140,7 +189,7 @@ describe("workLabel", () => {
 
 describe("rowHolds", () => {
   it("finds an entry folded into a turn's work", () => {
-    const rows = conversationRows([prompt("p", 0), tool("r1", "read"), tool("e1", "edit"), text("t", 2)], false, now);
+    const rows = conversationRows([prompt("p", 0), tool("r1", "read"), tool("e1", "edit"), text("t", 2)], false, { now });
     expect(rows.find((row) => rowHolds(row, "r1"))?.id).toBe("work:p");
     expect(rows.find((row) => rowHolds(row, "t"))?.id).toBe("t");
   });
@@ -165,10 +214,10 @@ describe("dayLabel", () => {
 describe("sameRow", () => {
   it("matches rows built again from the same entries, and not a changed one", () => {
     const items = [prompt("p", 0), tool("r1", "read"), tool("r2", "read"), text("t", 2)];
-    const before = conversationRows(items, false, now);
-    const again = conversationRows([...items], false, now);
+    const before = conversationRows(items, false, { now });
+    const again = conversationRows([...items], false, { now });
     expect(before.every((row, i) => sameRow(row, again[i]))).toBe(true);
-    const changed = conversationRows([...items.slice(0, 3), text("t", 3)], false, now);
+    const changed = conversationRows([...items.slice(0, 3), text("t", 3)], false, { now });
     expect(sameRow(before[2], changed[2])).toBe(false);
   });
 });

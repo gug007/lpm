@@ -38,10 +38,8 @@ pub(crate) fn split_peer_path(value: &str) -> Option<(&str, &str)> {
 /// A host path written the Windows way: `C:\…`, `C:/…` or `\\server\…`.
 pub(crate) fn is_windows_host_path(path: &str) -> bool {
     let b = path.as_bytes();
-    let drive = b.len() >= 3
-        && b[0].is_ascii_alphabetic()
-        && b[1] == b':'
-        && matches!(b[2], b'\\' | b'/');
+    let drive =
+        b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'\\' | b'/');
     drive || path.starts_with("\\\\")
 }
 
@@ -51,7 +49,9 @@ pub(crate) fn host_file_name(path: &str) -> Option<&str> {
     if is_windows_host_path(path) {
         return path.rsplit(['\\', '/']).next().filter(|n| !n.is_empty());
     }
-    std::path::Path::new(path).file_name().and_then(|n| n.to_str())
+    std::path::Path::new(path)
+        .file_name()
+        .and_then(|n| n.to_str())
 }
 
 /// Host side: one range of a media file for a paired Mac. Only the

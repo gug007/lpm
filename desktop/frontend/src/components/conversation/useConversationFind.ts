@@ -4,6 +4,8 @@ import { matchRanges, setFindHighlights } from "../../conversation/findHighlight
 export interface ConversationFind {
   open: boolean;
   query: string;
+  /** Open with words to look for. */
+  searching: boolean;
   count: number;
   /** The match shown, from 0; -1 with none. */
   current: number;
@@ -21,11 +23,19 @@ function bringIntoView(scroller: HTMLElement, range: Range) {
   scroller.scrollTop += match.top - box.top - box.height / 3;
 }
 
-const firstInView = (scroller: HTMLElement, ranges: Range[]) => {
+// The first match not above the top edge. Matches run down the page in order,
+// so it's found by halves rather than measuring each one.
+function firstInView(scroller: HTMLElement, ranges: Range[]) {
   const top = scroller.getBoundingClientRect().top;
-  const at = ranges.findIndex((range) => range.getBoundingClientRect().bottom >= top);
-  return at === -1 ? ranges.length - 1 : at;
-};
+  let low = 0;
+  let high = ranges.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (ranges[mid].getBoundingClientRect().bottom >= top) high = mid;
+    else low = mid + 1;
+  }
+  return Math.min(low, ranges.length - 1);
+}
 
 // Finding words in what the conversation shows: found again whenever `shown`
 // changes, once it's drawn, the first match from where the reader is.
@@ -36,13 +46,14 @@ export function useConversationFind(scroller: RefObject<HTMLDivElement | null>, 
   const owner = useRef(Symbol("conversation-find"));
   const ranges = useRef<Range[]>([]);
   const current = useRef(-1);
+  const searching = open && query.trim() !== "";
 
   const findAll = useCallback(() => {
     // Found again with every new entry: unchanged, the view isn't drawn twice.
     const report = (count: number, at: number) =>
       setFound((was) => (was.count === count && was.current === at ? was : { count, current: at }));
     const el = scroller.current;
-    const needle = open ? query.trim().toLowerCase() : "";
+    const needle = searching ? query.trim().toLowerCase() : "";
     if (!el || !needle) {
       if (ranges.current.length > 0) setFindHighlights(owner.current, [], null);
       ranges.current = [];
@@ -58,7 +69,7 @@ export function useConversationFind(scroller: RefObject<HTMLDivElement | null>, 
     setFindHighlights(owner.current, matches, matches[at] ?? null);
     if (fresh && at >= 0) bringIntoView(el, matches[at]);
     report(matches.length, at);
-  }, [scroller, open, query]);
+  }, [scroller, searching, query]);
 
   useLayoutEffect(() => findAll(), [findAll]);
 
@@ -68,10 +79,10 @@ export function useConversationFind(scroller: RefObject<HTMLDivElement | null>, 
   useEffect(() => {
     if (foundIn.current === shown) return;
     foundIn.current = shown;
-    if (!open || !query.trim()) return;
+    if (!searching) return;
     const frame = requestAnimationFrame(findAll);
     return () => cancelAnimationFrame(frame);
-  }, [shown, open, query, findAll]);
+  }, [shown, searching, findAll]);
 
   useEffect(() => {
     const mine = owner.current;
@@ -95,6 +106,7 @@ export function useConversationFind(scroller: RefObject<HTMLDivElement | null>, 
   return {
     open,
     query,
+    searching,
     count: found.count,
     current: found.current,
     show: useCallback(() => setOpen(true), []),

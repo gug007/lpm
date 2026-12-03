@@ -37,8 +37,7 @@ impl StatusStore {
             return self.mark_unread(project, &seen);
         }
         let mut m = self.entries.write().unwrap();
-        if m
-            .get(project)
+        if m.get(project)
             .is_some_and(|b| b.contains_key(key) || b.values().any(|e| e.pane_id == pane_id))
         {
             return false;
@@ -55,7 +54,9 @@ impl StatusStore {
             revived: true,
             ..Default::default()
         };
-        m.entry(project.to_string()).or_default().insert(entry.key.clone(), entry);
+        m.entry(project.to_string())
+            .or_default()
+            .insert(entry.key.clone(), entry);
         true
     }
 }
@@ -111,7 +112,10 @@ mod tests {
         let list = store.list("p");
         assert_eq!(list.len(), 1);
         let e = &list[0];
-        assert_eq!((e.key.as_str(), e.value.as_str(), e.pane_id.as_str()), ("claude_code_s1", STATUS_DONE, "t1"));
+        assert_eq!(
+            (e.key.as_str(), e.value.as_str(), e.pane_id.as_str()),
+            ("claude_code_s1", STATUS_DONE, "t1")
+        );
         assert_eq!((e.timestamp, e.ended_at, e.turn_start), (500, 500, 0));
         assert!(e.revived, "announced once already");
     }
@@ -124,7 +128,10 @@ mod tests {
         assert!(store.mark_tab_unread("p", "t1", "claude_code_other", 500));
         let list = store.list("p");
         assert_eq!(list.len(), 1);
-        assert_eq!((list[0].key.as_str(), list[0].timestamp), ("claude_code_s1", 100));
+        assert_eq!(
+            (list[0].key.as_str(), list[0].timestamp),
+            ("claude_code_s1", 100)
+        );
         assert!(store.seen_list("p").is_empty());
     }
 

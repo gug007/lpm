@@ -370,6 +370,9 @@ class LpmClient internal constructor(
         const val AGENT_LAUNCH_FEATURE = "agentLaunch"
         const val AGENT_SESSIONS_FEATURE = "agentSessions"
         const val ACTION_PROMPT_FEATURE = "actionPrompt"
+
+        // `newTerminal` with a command `typed` at the new shell's prompt.
+        const val TYPED_TERMINAL_FEATURE = "terminalTyped"
         const val LIST_DIR_FEATURE = "listDir"
         const val LOCATE_PATH_FEATURE = "locatePath"
 
@@ -395,6 +398,7 @@ class LpmClient internal constructor(
 
         // `answerAgent` from a notification's buttons, and `liveActivity` updates.
         const val ANSWER_AGENT_FEATURE = "answerAgent"
+        const val REWIND_AGENT_FEATURE = "rewindAgent"
         const val LIVE_ACTIVITY_FEATURE = "liveActivity"
 
         // `weeklyRecap`: the desktop's weekly recap card.
@@ -519,6 +523,10 @@ class LpmClient internal constructor(
         // `todos`, `todoAdd`, `todoUpdate`, `todoMove`, `todoRemove`, `todoRun` and the
         // `todos` push.
         const val TODOS_FEATURE = "todos"
+
+        // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
+        // push: prompts sent while an agent works wait on the Mac for it to finish.
+        const val QUEUED_PROMPTS_FEATURE = "queuedPrompts"
 
         // `setProjectAbout` and a duplicate's `abouts`.
         const val PROJECT_ABOUT_FEATURE = "projectAbout"

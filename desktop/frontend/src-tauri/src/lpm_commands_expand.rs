@@ -10,8 +10,8 @@
 // An agent that starts skills itself gets the call rather than the prompt, so it
 // runs as a skill: `native_call` says when it can.
 use crate::lpm_commands::{
-    effective, list_stores, project_place, stores_at, LpmCommand, LpmCommands, ProjectPlace, Scope, ScopeList,
-    Stores,
+    effective, list_stores, project_place, stores_at, LpmCommand, LpmCommands, ProjectPlace, Scope,
+    ScopeList, Stores,
 };
 use serde::Serialize;
 
@@ -54,14 +54,21 @@ fn asked_vars(body: &str) -> Vec<String> {
 /// The variables a run has to be given, as the `<a> <b>` hint shown after
 /// `/name `.
 pub(crate) fn argument_hint(body: &str) -> String {
-    let asks: Vec<String> = asked_vars(body).into_iter().map(|v| format!("<{v}>")).collect();
+    let asks: Vec<String> = asked_vars(body)
+        .into_iter()
+        .map(|v| format!("<{v}>"))
+        .collect();
     if asks.is_empty() && body.contains("$ARGUMENTS") {
         return "<arguments>".into();
     }
     asks.join(" ")
 }
 
-pub(crate) fn expand_body(body: &str, args: &str, auto: &mut dyn FnMut(&str) -> Option<String>) -> Expanded {
+pub(crate) fn expand_body(
+    body: &str,
+    args: &str,
+    auto: &mut dyn FnMut(&str) -> Option<String>,
+) -> Expanded {
     let args = args.trim();
     let asks = asked_vars(body);
     let values = positional(args, asks.len());
@@ -70,7 +77,9 @@ pub(crate) fn expand_body(body: &str, args: &str, auto: &mut dyn FnMut(&str) -> 
         let value = if AUTO_VARS.contains(&var) {
             auto(var)
         } else {
-            asks.iter().position(|a| a == var).and_then(|i| values.get(i).cloned())
+            asks.iter()
+                .position(|a| a == var)
+                .and_then(|i| values.get(i).cloned())
         };
         if value.is_none() && !missing.iter().any(|m| m == var) {
             missing.push(var.to_string());
@@ -129,7 +138,10 @@ fn replace_vars(body: &str, mut value: impl FnMut(&str) -> Option<String>) -> St
 }
 
 fn is_var_name(var: &str) -> bool {
-    !var.is_empty() && var.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    !var.is_empty()
+        && var
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
 /// An SSH project's agent works on its host, where a global skill's files aren't.
@@ -152,13 +164,19 @@ fn native_call(
         "codex" => ('$', command.reach.codex),
         _ => return None,
     };
-    let needs_lpm = variables(&command.body).iter().any(|v| AUTO_VARS.contains(&v.as_str()));
+    let needs_lpm = variables(&command.body)
+        .iter()
+        .any(|v| AUTO_VARS.contains(&v.as_str()));
     let holds_it = |scope: &ScopeList| scope.commands.iter().any(|c| c.name == command.name);
     let in_both = holds_it(&list.global) && list.project.as_ref().is_some_and(holds_it);
     if !reached || needs_lpm || in_both || out_of_agents_way(place, command) {
         return None;
     }
-    Some(format!("{sigil}{} {}", command.name, args.trim()).trim_end().to_string())
+    Some(
+        format!("{sigil}{} {}", command.name, args.trim())
+            .trim_end()
+            .to_string(),
+    )
 }
 
 /// `/name args` in `project`, whose place and lists `dispatch` already resolved,
@@ -176,14 +194,21 @@ pub(crate) fn expand_at(
         .ok_or_else(|| format!("/{name} isn't one of your skills."))?;
     crate::lpm_commands_usage::record(project, command.scope, &command.name);
     let expanded = match cli.and_then(|cli| native_call(&list, place, command, cli, args)) {
-        Some(text) => Expanded { text, missing: Vec::new() },
+        Some(text) => Expanded {
+            text,
+            missing: Vec::new(),
+        },
         None => fill(project, place, stores, command, args),
     };
     Ok((expanded, command.scope))
 }
 
 /// The skill's folder as the agent's computer names it.
-fn command_dir(place: Option<&ProjectPlace>, stores: &Stores, command: &LpmCommand) -> Option<String> {
+fn command_dir(
+    place: Option<&ProjectPlace>,
+    stores: &Stores,
+    command: &LpmCommand,
+) -> Option<String> {
     if out_of_agents_way(place, command) {
         return None;
     }
@@ -201,7 +226,9 @@ fn fill(
     let mut auto = |var: &str| match var {
         "project" => place.map(|_| crate::config::project_display_name(project)),
         "branch" => place
-            .and_then(|p| crate::git::git_out(&p.root, &["symbolic-ref", "--short", "-q", "HEAD"]).ok())
+            .and_then(|p| {
+                crate::git::git_out(&p.root, &["symbolic-ref", "--short", "-q", "HEAD"]).ok()
+            })
             .filter(|b| !b.is_empty()),
         "dir" => command_dir(place, stores, command),
         _ => None,
@@ -232,7 +259,10 @@ fn missing_error(command: &LpmCommand, missing: &[String]) -> String {
 /// `/name args` for one of the user's skills, otherwise the prompt itself,
 /// so the agent's own `/compact` still reaches the agent. A skill's run is
 /// counted, and the list of the skill that ran comes back with the text.
-pub(crate) fn expand_prompt(project: &str, prompt: &str) -> Result<(String, Option<Scope>), String> {
+pub(crate) fn expand_prompt(
+    project: &str,
+    prompt: &str,
+) -> Result<(String, Option<Scope>), String> {
     let Some((name, args)) = parse_run(prompt) else {
         return Ok((prompt.to_string(), None));
     };

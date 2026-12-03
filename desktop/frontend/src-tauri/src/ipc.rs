@@ -9,11 +9,7 @@ pub use uds_windows::{UnixListener, UnixStream};
 
 /// Longest socket path the platform's `sockaddr_un` holds (bytes, NUL excluded).
 #[cfg_attr(target_os = "macos", allow(dead_code))]
-pub const MAX_SOCKET_PATH: usize = if cfg!(target_os = "macos") {
-    103
-} else {
-    107
-};
+pub const MAX_SOCKET_PATH: usize = if cfg!(target_os = "macos") { 103 } else { 107 };
 
 /// The pid of the process that connected `stream`, as the kernel recorded it
 /// at connect time.

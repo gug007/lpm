@@ -58,7 +58,13 @@ fn lpm_sessions() -> Vec<String> {
 
 fn pane_pids(session: &str) -> Vec<i32> {
     let out = crate::osproc::command("tmux")
-        .args(["list-panes", "-t", &format!("={session}:"), "-F", "#{pane_pid}"])
+        .args([
+            "list-panes",
+            "-t",
+            &format!("={session}:"),
+            "-F",
+            "#{pane_pid}",
+        ])
         .output();
     match out {
         Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)

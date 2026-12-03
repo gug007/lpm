@@ -28,7 +28,11 @@ impl Words {
 }
 
 pub(crate) fn opened(words: &Words, pull: &Pull, place: &str) -> String {
-    format!("{} opened {} in {place}", one_line(&pull.author), words.name(pull))
+    format!(
+        "{} opened {} in {place}",
+        one_line(&pull.author),
+        words.name(pull)
+    )
 }
 
 pub(crate) fn reviewed(words: &Words, pull: &Pull, fresh: &[&Review], place: &str) -> String {
@@ -40,7 +44,11 @@ pub(crate) fn reviewed(words: &Words, pull: &Pull, fresh: &[&Review], place: &st
         }
     }
     let asked = fresh.iter().any(|r| r.state == "CHANGES_REQUESTED");
-    let did = if asked { "requested changes on" } else { "commented on" };
+    let did = if asked {
+        "requested changes on"
+    } else {
+        "commented on"
+    };
     let who = match who.as_slice() {
         [] => "Someone".to_string(),
         [one] => one.clone(),
@@ -69,7 +77,11 @@ pub(crate) fn detail(fresh: &[&Review], all: &[&Review]) -> String {
 }
 
 fn list(reviews: &[&Review]) -> String {
-    reviews.iter().map(|r| entry(r)).collect::<Vec<_>>().join("\n")
+    reviews
+        .iter()
+        .map(|r| entry(r))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn entry(review: &Review) -> String {
@@ -143,15 +155,25 @@ mod tests {
             reviewed(&Words::GITHUB, &p, &[&a, &b], "Web"),
             "maria and sam requested changes on pull request #212 (Add CSV export) in Web"
         );
-        assert!(reviewed(&Words::GITHUB, &p, &[&a, &b, &c], "Web").starts_with("maria and 2 others "));
+        assert!(
+            reviewed(&Words::GITHUB, &p, &[&a, &b, &c], "Web").starts_with("maria and 2 others ")
+        );
     }
 
     #[test]
     fn new_reviews_come_first_with_the_lines_they_are_about() {
         let mut a = review("maria", "CHANGES_REQUESTED", "Two things.\r\nBoth small.");
         a.comments = vec![
-            LineComment { path: "src/csv.ts".into(), line: Some(14), body: "Quote names\nwith commas.".into() },
-            LineComment { path: "src/csv.ts".into(), line: None, body: "Outdated\u{3}".into() },
+            LineComment {
+                path: "src/csv.ts".into(),
+                line: Some(14),
+                body: "Quote names\nwith commas.".into(),
+            },
+            LineComment {
+                path: "src/csv.ts".into(),
+                line: None,
+                body: "Outdated\u{3}".into(),
+            },
         ];
         let b = review("sam", "COMMENTED", "Nice");
         assert_eq!(

@@ -89,7 +89,11 @@ fn target(
         _ if ask.project.is_empty() || (wanted.is_empty() && id.is_empty()) => None,
         _ => Some((
             ask.project.clone(),
-            if wanted.is_empty() { id } else { wanted.to_string() },
+            if wanted.is_empty() {
+                id
+            } else {
+                wanted.to_string()
+            },
         )),
     }
 }
@@ -211,7 +215,13 @@ mod tests {
         target(
             ask,
             own,
-            |id| if id == "api-1" { "api-9".into() } else { id.into() },
+            |id| {
+                if id == "api-1" {
+                    "api-9".into()
+                } else {
+                    id.into()
+                }
+            },
             |id| match id {
                 "api-9" => Some("api".into()),
                 "web-2" => Some("web".into()),

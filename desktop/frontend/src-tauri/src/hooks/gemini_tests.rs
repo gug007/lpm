@@ -14,7 +14,10 @@ fn install_starts_settings_keeps_the_users_own_and_is_idempotent() {
     for event in GEMINI_EVENTS {
         let hook = &fresh["hooks"][event][0]["hooks"][0];
         assert_eq!(hook["name"], "lpm", "{event}");
-        assert!(hook["command"].as_str().unwrap().ends_with(MARKER), "{event}");
+        assert!(
+            hook["command"].as_str().unwrap().ends_with(MARKER),
+            "{event}"
+        );
     }
     let user = br#"{"model":{"name":"gemini-3-pro"},"hooks":{"AfterAgent":[{"matcher":"","hooks":[{"type":"command","command":"say done"}]}]}}"#;
     let merged = merge_gemini_hooks(user).unwrap();
@@ -38,7 +41,10 @@ fn settings_it_cannot_parse_are_left_alone() {
 #[test]
 fn hooks_keep_their_stderr_from_gemini() {
     for event in GEMINI_EVENTS {
-        assert!(gemini_cmd(event).starts_with("exec 2>/dev/null; "), "{event}");
+        assert!(
+            gemini_cmd(event).starts_with("exec 2>/dev/null; "),
+            "{event}"
+        );
     }
 }
 
@@ -57,7 +63,9 @@ fn windows_runs_the_cli_through_powershell() {
 fn events_report_under_the_session_like_the_cli_does() {
     let v = installed(b"");
     let run = |event: &str| {
-        let cmd = v["hooks"][event][0]["hooks"][0]["command"].as_str().unwrap();
+        let cmd = v["hooks"][event][0]["hooks"][0]["command"]
+            .as_str()
+            .unwrap();
         let payload = format!(
             r#"{{"session_id":"s1","transcript_path":"/t","cwd":"/c","hook_event_name":"{event}","timestamp":"2026-10-12T00:00:00Z","tool_input":{{"session_id":"x"}}}}"#
         );
@@ -67,7 +75,11 @@ fn events_report_under_the_session_like_the_cli_does() {
     for event in ["BeforeAgent", "BeforeTool", "AfterTool"] {
         assert!(run(event).starts_with(running), "{event}");
     }
-    assert!(run("Notification").starts_with("set_status 'proj' gemini_s1 Waiting --icon=bell --color=#f59e0b --pane=pane-1 "));
-    assert!(run("AfterAgent").starts_with("set_status 'proj' gemini_s1 Done --icon=checkmark --color=#4ade80 --pane=pane-1 "));
+    assert!(run("Notification").starts_with(
+        "set_status 'proj' gemini_s1 Waiting --icon=bell --color=#f59e0b --pane=pane-1 "
+    ));
+    assert!(run("AfterAgent").starts_with(
+        "set_status 'proj' gemini_s1 Done --icon=checkmark --color=#4ade80 --pane=pane-1 "
+    ));
     assert!(run("SessionEnd").starts_with("clear_status 'proj' gemini_s1 --live --reporter-pid="));
 }

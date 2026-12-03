@@ -152,6 +152,7 @@ internal fun ComposerPill(
         ComposerField(
             input = input,
             placeholder = state.answerKind?.let { stringResource(it.placeholder) }
+                ?: stringResource(R.string.composer_queue_placeholder).takeIf { state.queue.queues }
                 ?: look.placeholder,
             argumentHint = state.slashArgumentHint,
             enabled = look.enabled && !state.composer.transforming,

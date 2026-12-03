@@ -14,7 +14,10 @@ data class ConversationItem(val id: String, val kind: Kind, val at: Long? = null
         data class Prompt(val text: String, val images: Int) : Kind
         data class Text(val text: String) : Kind
         data class Tool(val tool: ConversationTool) : Kind
-        data class Notice(val text: String) : Kind
+        data class Notice(
+            val text: String,
+            val notice: ConversationNoticeKind? = ConversationNoticeKind.of(null, text)
+        ) : Kind
     }
 
     val tool: ConversationTool? get() = (kind as? Kind.Tool)?.tool
@@ -29,7 +32,7 @@ data class ConversationItem(val id: String, val kind: Kind, val at: Long? = null
                 "prompt" -> Kind.Prompt(text, o.int("images") ?: 0)
                 "text" -> Kind.Text(text)
                 "tool" -> Kind.Tool(ConversationTool.parse(o))
-                "notice" -> Kind.Notice(text)
+                "notice" -> Kind.Notice(text, ConversationNoticeKind.of(o.string("notice"), text))
                 else -> return null
             }
             return ConversationItem(id, kind, o.numberLong("at"))
@@ -53,7 +56,13 @@ data class ConversationTool(
     /** On a to-do update: the whole list after it. */
     val todos: List<ConversationTodo>? = null,
     /** On a subagent's call. */
-    val agent: ConversationAgentRun? = null
+    val agent: ConversationAgentRun? = null,
+    /** On a command still running: the last lines it printed. */
+    val tail: List<String>? = null,
+    /** On a thought ("Thought for 31s"): its words, when the transcript kept them. */
+    val thinking: String = "",
+    /** While it runs: what [verb] becomes once it's over ("Ran"). */
+    val past: String = ""
 ) {
     enum class State { Running, Done, Failed }
 
@@ -61,6 +70,8 @@ data class ConversationTool(
 
     /** Reading or searching: a run of these folds into one line. */
     val isLookup: Boolean get() = isRead || what == "search"
+
+    val isThought: Boolean get() = what == "think"
 
     companion object {
         fun parse(o: JsonObject): ConversationTool = ConversationTool(
@@ -80,7 +91,10 @@ data class ConversationTool(
             todos = (o["todos"] as? JsonArray)?.mapNotNull {
                 (it as? JsonObject)?.let(ConversationTodo::parse)
             },
-            agent = o.obj("agent")?.let(ConversationAgentRun::parse)
+            agent = o.obj("agent")?.let(ConversationAgentRun::parse),
+            tail = o.strings("tail"),
+            thinking = o.string("thinking").orEmpty(),
+            past = o.string("past").orEmpty()
         )
     }
 }
@@ -103,20 +117,24 @@ data class ConversationTodo(val text: String, val state: State) {
 
 /**
  * A subagent's run: its [kind] ("Explore"), and once it's back how many seconds it
- * [took], how many [steps] it took, and the start of its [report] as Markdown.
+ * [took], how many [steps] it took, and the start of its [report] as Markdown. While it
+ * works, the [steps] it has taken so far and the newest of them.
  */
 data class ConversationAgentRun(
     val kind: String = "",
     val took: Double? = null,
     val steps: Int? = null,
-    val report: String = ""
+    val report: String = "",
+    /** While it works: the newest step it has taken ("Searching retry"). */
+    val now: String = ""
 ) {
     companion object {
         fun parse(o: JsonObject): ConversationAgentRun = ConversationAgentRun(
             kind = o.string("kind").orEmpty(),
             took = o.number("took"),
             steps = o.numberLong("steps")?.toInt(),
-            report = o.string("report").orEmpty()
+            report = o.string("report").orEmpty(),
+            now = o.string("now").orEmpty()
         )
     }
 }

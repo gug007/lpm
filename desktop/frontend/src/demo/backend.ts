@@ -2,6 +2,7 @@ import { actionCommands } from "./commands/actions";
 import { archiveCommands } from "./commands/archive";
 import { cloneCommands } from "./commands/clone";
 import { conversationCommands } from "./commands/conversation";
+import { sendLaterCommands } from "./commands/sendLater";
 import { copyCommands } from "./commands/copies";
 import { diskSpaceCommands } from "./commands/diskSpace";
 import { fileCommands } from "./commands/files";
@@ -42,6 +43,7 @@ export const HANDLERS: CommandMap = {
   ...serviceCommands,
   ...terminalCommands,
   ...conversationCommands,
+  ...sendLaterCommands,
   ...statusCommands,
   ...gitCommands,
   ...issueCommands,

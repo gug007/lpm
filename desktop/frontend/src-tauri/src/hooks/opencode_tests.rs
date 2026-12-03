@@ -1,7 +1,7 @@
 use super::*;
+use crate::hooks::plugin::tests::assert_hooks_for_every_state;
 #[cfg(unix)]
 use crate::hooks::plugin::tests::{frames_by_state, reported};
-use crate::hooks::plugin::tests::assert_hooks_for_every_state;
 #[cfg(unix)]
 use serde_json::{json, Value};
 
@@ -15,8 +15,14 @@ fn the_plugins_run_a_hook_for_every_state() {
 #[test]
 fn the_terminal_plugin_sits_in_a_folder_beside_the_server_plugin() {
     let dir = std::path::Path::new("oc");
-    assert_eq!(SERVER.path_in(dir), dir.join("plugins").join("lpm-status.js"));
-    assert_eq!(TUI.path_in(dir), dir.join("plugins").join("lpm-status").join("tui.js"));
+    assert_eq!(
+        SERVER.path_in(dir),
+        dir.join("plugins").join("lpm-status.js")
+    );
+    assert_eq!(
+        TUI.path_in(dir),
+        dir.join("plugins").join("lpm-status").join("tui.js")
+    );
 }
 
 #[cfg(unix)]
@@ -43,7 +49,10 @@ fn status(sid: &str, kind: &str) -> Value {
 
 #[cfg(unix)]
 fn idle(sid: &str) -> [Value; 2] {
-    [status(sid, "idle"), json!({ "type": "session.idle", "properties": { "sessionID": sid } })]
+    [
+        status(sid, "idle"),
+        json!({ "type": "session.idle", "properties": { "sessionID": sid } }),
+    ]
 }
 
 #[cfg(unix)]
@@ -84,26 +93,48 @@ fn the_plugin_follows_opencode_turns() {
         events
     };
     let cases: Vec<(&str, Vec<Value>, &[&str])> = vec![
-        ("finished", turn(vec![status("r", "busy")]), &["running r", "done r"]),
+        (
+            "finished",
+            turn(vec![status("r", "busy")]),
+            &["running r", "done r"],
+        ),
         (
             "approved",
-            turn(vec![asked("permission", "r", "p1"), replied("r", "p1", "once"), status("r", "busy")]),
+            turn(vec![
+                asked("permission", "r", "p1"),
+                replied("r", "p1", "once"),
+                status("r", "busy"),
+            ]),
             &["running r", "waiting r", "running r", "done r"],
         ),
         (
             "rejected",
-            turn(vec![asked("permission", "r", "p1"), replied("r", "p1", "reject")]),
+            turn(vec![
+                asked("permission", "r", "p1"),
+                replied("r", "p1", "reject"),
+            ]),
             &["running r", "waiting r", "clear r"],
         ),
         (
             "interrupted",
-            [turn(vec![error("r", "MessageAbortedError")]), idle("r").to_vec()].concat(),
+            [
+                turn(vec![error("r", "MessageAbortedError")]),
+                idle("r").to_vec(),
+            ]
+            .concat(),
             &["running r", "clear r"],
         ),
-        ("failed", turn(vec![error("r", "APIError")]), &["running r", "error r"]),
+        (
+            "failed",
+            turn(vec![error("r", "APIError")]),
+            &["running r", "error r"],
+        ),
         (
             "compacted after overflowing",
-            turn(vec![error("r", "ContextOverflowError"), status("r", "busy")]),
+            turn(vec![
+                error("r", "ContextOverflowError"),
+                status("r", "busy"),
+            ]),
             &["running r", "done r"],
         ),
         (
@@ -139,7 +170,9 @@ fn the_plugin_follows_opencode_turns() {
         ),
     ];
     for (case, events, expected) in cases {
-        let Some(states) = reported(&SERVER, HARNESS, events) else { return };
+        let Some(states) = reported(&SERVER, HARNESS, events) else {
+            return;
+        };
         assert_eq!(states, expected, "{case}");
     }
 }
@@ -185,22 +218,37 @@ fn shows(sid: &str) -> Value {
 
 #[cfg(unix)]
 fn execution(sid: &str, how: &str) -> Value {
-    event(&format!("session.execution.{how}"), json!({ "sessionID": sid }))
+    event(
+        &format!("session.execution.{how}"),
+        json!({ "sessionID": sid }),
+    )
 }
 
 #[cfg(unix)]
 fn permission(sid: &str, id: &str, reply: &str) -> [Value; 2] {
     [
-        event("permission.asked", json!({ "id": id, "sessionID": sid, "action": "shell" })),
-        event("permission.replied", json!({ "sessionID": sid, "requestID": id, "reply": reply })),
+        event(
+            "permission.asked",
+            json!({ "id": id, "sessionID": sid, "action": "shell" }),
+        ),
+        event(
+            "permission.replied",
+            json!({ "sessionID": sid, "requestID": id, "reply": reply }),
+        ),
     ]
 }
 
 #[cfg(unix)]
 fn question(sid: &str, id: &str, outcome: &str) -> [Value; 2] {
     [
-        event("form.created", json!({ "form": { "id": id, "sessionID": sid, "title": "Questions" } })),
-        event(&format!("form.{outcome}"), json!({ "id": id, "sessionID": sid })),
+        event(
+            "form.created",
+            json!({ "form": { "id": id, "sessionID": sid, "title": "Questions" } }),
+        ),
+        event(
+            &format!("form.{outcome}"),
+            json!({ "id": id, "sessionID": sid }),
+        ),
     ]
 }
 
@@ -217,7 +265,12 @@ fn the_terminal_plugin_follows_opencode_2_turns_started_in_it() {
         ];
         [start.to_vec(), rest].concat()
     };
-    let interrupted = |reason| event("session.execution.interrupted", json!({ "sessionID": "r", "reason": reason }));
+    let interrupted = |reason| {
+        event(
+            "session.execution.interrupted",
+            json!({ "sessionID": "r", "reason": reason }),
+        )
+    };
     let succeeded = || execution("r", "succeeded");
     let [ask1, reply1] = permission("r", "p1", "once");
     let [ask2, reply2] = permission("r", "p2", "always");
@@ -227,7 +280,11 @@ fn the_terminal_plugin_follows_opencode_2_turns_started_in_it() {
     let [dismissed_form, dismissed] = question("r", "f1", "cancelled");
     let [child_asks, child_approved] = permission("c", "p1", "once");
     let cases: Vec<(&str, Vec<Value>, &[&str])> = vec![
-        ("finished", turn(vec![succeeded()]), &["running r", "done r"]),
+        (
+            "finished",
+            turn(vec![succeeded()]),
+            &["running r", "done r"],
+        ),
         (
             "approved",
             turn(vec![approve, approved, succeeded()]),
@@ -238,10 +295,17 @@ fn the_terminal_plugin_follows_opencode_2_turns_started_in_it() {
             turn(vec![reject, rejected, interrupted("shutdown")]),
             &["running r", "waiting r", "running r", "clear r"],
         ),
-        ("interrupted", turn(vec![interrupted("user")]), &["running r", "clear r"]),
+        (
+            "interrupted",
+            turn(vec![interrupted("user")]),
+            &["running r", "clear r"],
+        ),
         (
             "failed",
-            turn(vec![event("session.execution.failed", json!({ "sessionID": "r", "error": {} }))]),
+            turn(vec![event(
+                "session.execution.failed",
+                json!({ "sessionID": "r", "error": {} }),
+            )]),
             &["running r", "error r"],
         ),
         (
@@ -262,7 +326,10 @@ fn the_terminal_plugin_follows_opencode_2_turns_started_in_it() {
         (
             "sub-agent asks",
             turn(vec![
-                event("session.created", json!({ "sessionID": "c", "parentID": "r" })),
+                event(
+                    "session.created",
+                    json!({ "sessionID": "c", "parentID": "r" }),
+                ),
                 execution("c", "started"),
                 child_asks,
                 child_approved,
@@ -281,10 +348,16 @@ fn the_terminal_plugin_follows_opencode_2_turns_started_in_it() {
             turn(vec![event("session.deleted", json!({ "sessionID": "r" }))]),
             &["running r", "clear r"],
         ),
-        ("terminal closed mid-turn", turn(vec![]), &["running r", "clear r"]),
+        (
+            "terminal closed mid-turn",
+            turn(vec![]),
+            &["running r", "clear r"],
+        ),
     ];
     for (case, events, expected) in cases {
-        let Some(states) = reported(&TUI, TUI_HARNESS, events) else { return };
+        let Some(states) = reported(&TUI, TUI_HARNESS, events) else {
+            return;
+        };
         assert_eq!(states, expected, "{case}");
     }
 }

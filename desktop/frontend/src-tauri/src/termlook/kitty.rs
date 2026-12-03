@@ -18,7 +18,12 @@ fn config_path() -> Option<PathBuf> {
 }
 
 /// Every `key value` line, an `include`'s lines where it sits.
-pub(super) fn lines(text: &str, dir: &Path, load: &dyn Fn(&Path) -> Option<String>, depth: usize) -> Vec<(String, String)> {
+pub(super) fn lines(
+    text: &str,
+    dir: &Path,
+    load: &dyn Fn(&Path) -> Option<String>,
+    depth: usize,
+) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for line in text.lines().map(str::trim) {
         if line.is_empty() || line.starts_with('#') {
@@ -39,7 +44,13 @@ pub(super) fn lines(text: &str, dir: &Path, load: &dyn Fn(&Path) -> Option<Strin
 }
 
 pub(super) fn look_from(pairs: &[(String, String)]) -> TerminalLook {
-    let last = |key: &str| pairs.iter().rev().find(|(k, _)| k == key).map(|(_, v)| v.clone());
+    let last = |key: &str| {
+        pairs
+            .iter()
+            .rev()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+    };
     let mut palette = Palette::default();
     for (key, value) in pairs {
         match key.as_str() {
@@ -48,7 +59,10 @@ pub(super) fn look_from(pairs: &[(String, String)]) -> TerminalLook {
             "cursor" => palette.cursor = hex(value).or(palette.cursor.take()),
             "selection_background" => palette.selection = hex(value).or(palette.selection.take()),
             _ => {
-                if let Some(n) = key.strip_prefix("color").and_then(|n| n.parse::<usize>().ok()) {
+                if let Some(n) = key
+                    .strip_prefix("color")
+                    .and_then(|n| n.parse::<usize>().ok())
+                {
                     if n < 16 {
                         palette.ansi[n] = hex(value).or(palette.ansi[n].take());
                     }
@@ -80,7 +94,12 @@ mod tests {
     fn reads_the_config_and_the_theme_it_includes() {
         let conf = "font_family      Fira Code\nfont_size 14.0\ninclude current-theme.conf\ncolor1 #ff0000\n";
         let theme = "background #282a36\nforeground #f8f8f2\ncolor1 #aa0000\ncolor9 #ff6e6e\nselection_background #44475a\n";
-        let pairs = lines(conf, Path::new("/k"), &|p| (p == Path::new("/k/current-theme.conf")).then(|| theme.to_string()), 0);
+        let pairs = lines(
+            conf,
+            Path::new("/k"),
+            &|p| (p == Path::new("/k/current-theme.conf")).then(|| theme.to_string()),
+            0,
+        );
         let look = look_from(&pairs);
         assert_eq!(look.font_family.as_deref(), Some("Fira Code"));
         assert_eq!(look.font_size, Some(14.0));

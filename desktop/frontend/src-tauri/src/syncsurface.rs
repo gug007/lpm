@@ -353,7 +353,14 @@ mod tests {
         let sync: Vec<&str> = sync_global_dirs().collect();
         assert_eq!(
             sync,
-            vec!["generator-icons", "zdotdir", "memory", "skill-layout", "scripts", "keys"]
+            vec![
+                "generator-icons",
+                "zdotdir",
+                "memory",
+                "skill-layout",
+                "scripts",
+                "keys"
+            ]
         );
         let export: Vec<&str> = export_global_dirs().collect();
         assert_eq!(export, vec!["zdotdir", "scripts"]);

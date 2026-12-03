@@ -85,14 +85,18 @@ fn buttons(keyboard: &Value) -> Vec<Vec<(String, String)>> {
 }
 
 fn from_user(link: &Link, who: &Value, chat: i64) -> bool {
-    who["id"].as_i64().is_some_and(|id| link.is_owner(id)) && link.chats.iter().any(|c| c.chat_id == chat)
+    who["id"].as_i64().is_some_and(|id| link.is_owner(id))
+        && link.chats.iter().any(|c| c.chat_id == chat)
 }
 
 /// Whether a tap may answer `entry`: from the user, in a chat still linked, on
 /// the message as lpm posted it. Telegram leaves out a message too old to
 /// show, so neither its text nor its buttons can be checked: refused.
 fn trusted_tap(link: &Link, entry: &Entry, tap: &Value) -> Result<(), &'static str> {
-    if !tap["from"]["id"].as_i64().is_some_and(|id| link.is_owner(id)) {
+    if !tap["from"]["id"]
+        .as_i64()
+        .is_some_and(|id| link.is_owner(id))
+    {
         return Err("Only the person lpm writes to can answer this.");
     }
     if !link.chats.iter().any(|c| c.chat_id == entry.chat) {
@@ -182,12 +186,22 @@ fn tapped(app: &AppHandle, token: &str, tap: &Value) -> Seen {
         return Seen::Handled;
     }
     let Some(ask) = crate::jobs::ask::current(&entry.project, &entry.job, &entry.ask) else {
-        notice(token, tap_id, "This question isn't waiting any more.", false);
+        notice(
+            token,
+            tap_id,
+            "This question isn't waiting any more.",
+            false,
+        );
         reconcile(token, Some((&entry.project, &entry.job)));
         return Seen::Handled;
     };
     if !ask.is_open() {
-        notice(token, tap_id, &telegramask::status_text(&ask, entry.private), false);
+        notice(
+            token,
+            tap_id,
+            &telegramask::status_text(&ask, entry.private),
+            false,
+        );
         reconcile(token, Some((&entry.project, &entry.job)));
         return Seen::Handled;
     }
@@ -214,7 +228,12 @@ fn tapped(app: &AppHandle, token: &str, tap: &Value) -> Seen {
             prompt(token, &entry, &ask.questions[0]);
             notice(token, tap_id, "", false);
         }
-        Outcome::Ignore => notice(token, tap_id, &telegramask::status_text(&ask, entry.private), false),
+        Outcome::Ignore => notice(
+            token,
+            tap_id,
+            &telegramask::status_text(&ask, entry.private),
+            false,
+        ),
         outcome => match submit(app, &entry, outcome) {
             Ok(done) => {
                 notice(token, tap_id, done, false);
@@ -270,18 +289,29 @@ fn replied(app: &AppHandle, token: &str, message: &Value) -> Seen {
     };
     let link = Link::load();
     let user = from_user(&link, &message["from"], chat);
-    let Some(entry) = telegramasks::with(|r| r.entries.iter().find(|e| e.holds(chat, reply_to)).cloned()) else {
+    let Some(entry) =
+        telegramasks::with(|r| r.entries.iter().find(|e| e.holds(chat, reply_to)).cloned())
+    else {
         let to_our_bot = to["from"]["is_bot"].as_bool() == Some(true)
             && link.bot.is_some()
             && to["from"]["username"].as_str() == link.bot.as_deref();
-        return if user && to_our_bot { Seen::Foreign } else { Seen::Other };
+        return if user && to_our_bot {
+            Seen::Foreign
+        } else {
+            Seen::Other
+        };
     };
     if !user {
         return Seen::Handled;
     }
     let posted = entry.message(reply_to).map_or("", |p| p.text.as_str());
     if !posted.is_empty() && to["text"].as_str() != Some(posted) {
-        say(token, chat, id, "That message changed after lpm posted it. Answer in lpm or lpm Link.");
+        say(
+            token,
+            chat,
+            id,
+            "That message changed after lpm posted it. Answer in lpm or lpm Link.",
+        );
         return Seen::Handled;
     }
     let ask = crate::jobs::ask::current(&entry.project, &entry.job, &entry.ask);
@@ -320,7 +350,11 @@ fn set_buttons(token: &str, chat: i64, message: i64, keyboard: &Value) -> Edit {
     match api(&c, token, "editMessageReplyMarkup", &body) {
         Ok(_) => Edit::Done,
         Err(e) if e.text.contains("not modified") => Edit::Done,
-        Err(e) if e.code == Some(403) || e.text.contains("not found") || e.text.contains("can't be edited") => {
+        Err(e)
+            if e.code == Some(403)
+                || e.text.contains("not found")
+                || e.text.contains("can't be edited") =>
+        {
             Edit::Gone
         }
         Err(_) => Edit::Failed,

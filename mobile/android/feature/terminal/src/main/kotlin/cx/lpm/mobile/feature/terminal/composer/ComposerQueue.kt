@@ -1,0 +1,107 @@
+package cx.lpm.mobile.feature.terminal.composer
+
+import cx.lpm.mobile.core.data.projects.ProjectsState
+import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.queued.QueuedPromptsState
+import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
+import cx.lpm.mobile.core.data.terminals.TerminalsState
+import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.QueuedPrompt
+import cx.lpm.mobile.core.model.agentRow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+
+/** The tab's queued prompts, and whether a prompt sent now joins them; [label] names the tab. */
+data class ComposerQueueState(
+    val prompts: List<QueuedPrompt> = emptyList(),
+    val queues: Boolean = false,
+    val label: String = ""
+)
+
+/**
+ * Prompts sent while the tab's agent works (iOS `QueuedPromptsView` and the
+ * composer's `queues`): they wait on the Mac for it to finish, in a tray above the
+ * field that can put one back in the field, take it off, or send it into the turn
+ * now. A prompt the Mac wouldn't queue goes back in the field, with [onRefused].
+ */
+internal class ComposerQueue(
+    private val queued: QueuedPromptsStore?,
+    private val projects: ProjectsStore?,
+    private val terminals: TerminalsStore?,
+    private val store: ComposerStore?,
+    private val target: ComposerTarget,
+    scope: CoroutineScope,
+    private val onRefused: (String) -> Unit
+) {
+    init {
+        queued?.let { q ->
+            scope.launch {
+                q.refused.filter { it.terminal == target.termId }.collect {
+                    takeBack(it.text)
+                    onRefused(it.error)
+                }
+            }
+        }
+    }
+
+    val state: Flow<ComposerQueueState> = combine(
+        queued?.state ?: flowOf(QueuedPromptsState()),
+        projects?.state ?: flowOf(null),
+        terminals?.state ?: flowOf(null)
+    ) { q, p, t -> stateOf(q, p, t) }
+
+    /** True when a prompt sent now waits for the agent instead. */
+    fun queues(): Boolean = stateOf(
+        queued?.state?.value ?: QueuedPromptsState(),
+        projects?.state?.value,
+        terminals?.state?.value
+    )
+        .queues
+
+    fun queue(text: String) {
+        queued?.queue(target.project, target.termId, text)
+    }
+
+    fun edit(prompt: QueuedPrompt) {
+        queued?.remove(prompt)
+        takeBack(prompt.text)
+    }
+
+    fun remove(prompt: QueuedPrompt) {
+        queued?.remove(prompt)
+    }
+
+    fun sendNow(prompt: QueuedPrompt) {
+        queued?.sendNow(prompt)
+    }
+
+    /** Words back in the field, in a tab of their own when it holds a draft. */
+    private fun takeBack(text: String) {
+        val store = store ?: return
+        if (store.current.text.isNotBlank()) store.newTab()
+        store.setText(text)
+    }
+
+    private fun stateOf(
+        q: QueuedPromptsState,
+        p: ProjectsState?,
+        t: TerminalsState?
+    ): ComposerQueueState {
+        val terminal = t?.terminals?.get(target.project)?.firstOrNull { it.id == target.termId }
+        val project = p?.project(target.project)
+        val working = project != null &&
+            agentRow(project, target.termId, System.currentTimeMillis())?.state ==
+            AgentState.Working
+        return ComposerQueueState(
+            prompts = q.items(target.project, terminal?.tabKey ?: target.termId),
+            queues =
+                target.terminalTools && q.available && !terminal?.cli.isNullOrEmpty() && working,
+            label = terminal?.label ?: target.label
+        )
+    }
+}

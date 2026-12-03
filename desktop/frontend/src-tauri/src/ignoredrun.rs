@@ -199,8 +199,7 @@ impl<'a> Side<'a> {
         match self {
             Side::Here(root) => crate::ignoredwrite::undo(batch, root),
             Side::There(remote) => {
-                let mut reply =
-                    remote.ask(WALK_TIMEOUT, "Undo", json!({ "batch": batch }))?;
+                let mut reply = remote.ask(WALK_TIMEOUT, "Undo", json!({ "batch": batch }))?;
                 serde_json::from_value(reply["paths"].take()).map_err(|e| e.to_string())
             }
         }

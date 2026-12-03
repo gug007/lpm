@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
 import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
@@ -50,6 +51,7 @@ class ComposerLpmCommandsTest {
                 SessionStore.Factory(::ServiceLogsStore),
                 SessionStore.Factory(::GitStore),
                 SessionStore.Factory(::GitExtrasStore),
+                SessionStore.Factory(::QueuedPromptsStore),
                 SessionStore.Factory(::LpmCommandsStore)
             )
         )

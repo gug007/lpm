@@ -8,9 +8,9 @@
 use crate::ipc::UnixStream;
 use crate::sessionproto::{read_line, write_line, Request, Response};
 use std::io::{BufReader, BufWriter};
+use std::time::Duration;
 #[cfg(not(test))]
 use std::time::Instant;
-use std::time::Duration;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 /// Long enough for a pane batch to spawn (each is a shell start), short enough
@@ -171,6 +171,9 @@ mod tests {
         assert_eq!(check_socket_length(Path::new(&fits)), Ok(()));
         let over = format!("{fits}a");
         let err = check_socket_length(Path::new(&over)).unwrap_err();
-        assert!(err.contains(&format!("{} bytes", MAX_SOCKET_PATH + 1)), "{err}");
+        assert!(
+            err.contains(&format!("{} bytes", MAX_SOCKET_PATH + 1)),
+            "{err}"
+        );
     }
 }

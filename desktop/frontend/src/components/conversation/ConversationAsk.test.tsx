@@ -1,0 +1,90 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentDialog } from "../../agentDialog";
+import { ConversationAsk } from "./ConversationAsk";
+import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
+
+const screen = vi.hoisted(() => ({
+  dialog: null as AgentDialog | null,
+  answer: vi.fn(async () => "sent" as const),
+}));
+vi.mock("../../agentDialogScreen", () => ({
+  useAgentDialog: () => screen.dialog,
+  answerAgentDialog: screen.answer,
+}));
+vi.mock("../../../bridge/commands", () => ({ AgentConversationDetail: vi.fn() }));
+vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
+vi.mock("../../notifications/toast", () => ({ toast: { error: vi.fn() } }));
+vi.mock("../../store/composerDrafts", () => ({ focusComposer: vi.fn() }));
+
+let container: HTMLDivElement;
+let root: Root;
+const showTerminal = vi.fn();
+const scope = { projectName: "storefront", session: { provider: "claude", sessionId: "s" } } as ConversationScope;
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  screen.answer.mockClear();
+  showTerminal.mockClear();
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+function show(dialog: AgentDialog | null, since: number | null = Date.now() - 65_000) {
+  screen.dialog = dialog;
+  act(() =>
+    root.render(
+      <ConversationScopeContext.Provider value={scope}>
+        <ConversationAsk terminalId="t" agent="Claude" since={since} onShowTerminal={showTerminal} />
+      </ConversationScopeContext.Provider>,
+    ),
+  );
+}
+
+const question: AgentDialog = {
+  question: "Show Apple Pay only where the browser supports it?",
+  details: [],
+  options: [
+    { key: "1", label: "Yes, hide it elsewhere (Recommended)", description: "Checks ApplePaySession first", selected: true, typed: false },
+    { key: "2", label: "Show it everywhere", description: "", selected: false, typed: false },
+    { key: "3", label: "Type something.", description: "", selected: false, typed: true },
+  ],
+};
+
+const buttons = () => [...container.querySelectorAll("button")];
+
+describe("ConversationAsk", () => {
+  it("says who asks and for how long, over the question and its answers", () => {
+    show(question);
+    expect(container.textContent).toContain("Claude is asking");
+    expect(container.textContent).toContain("waiting 1m");
+    expect(container.querySelector("section")?.getAttribute("aria-label")).toBe("Claude's question");
+    const [, first, second, third] = buttons();
+    expect(first.textContent).toBe("1Yes, hide it elsewhereRecommendedChecks ApplePaySession first");
+    expect(second.textContent).toBe("2Show it everywhere");
+    expect(third.textContent).toBe("3Something elseType it in the terminal");
+  });
+
+  it("answers with the option's key, and opens the terminal for one typed there", async () => {
+    show(question);
+    await act(async () => buttons()[3].click());
+    expect(screen.answer).toHaveBeenCalledWith("t", question, question.options[2]);
+    expect(showTerminal).toHaveBeenCalled();
+    expect(container.textContent).toBe("Sent");
+  });
+
+  it("points to the terminal when there is no question to read", () => {
+    show(null, null);
+    expect(container.textContent).toBe("Claude needs youAnswer in terminal");
+    act(() => buttons()[0].click());
+    expect(showTerminal).toHaveBeenCalled();
+  });
+});

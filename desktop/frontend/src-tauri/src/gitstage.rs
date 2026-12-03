@@ -15,22 +15,31 @@ pub(crate) struct Removals(Vec<String>);
 impl Removals {
     /// Read before the stage is cleared.
     pub(crate) fn staged(cwd: &str) -> Self {
-        let deleted = listed(cwd, &["diff", "--cached", "--name-only", "-z", "--diff-filter=D"]);
+        let deleted = listed(
+            cwd,
+            &["diff", "--cached", "--name-only", "-z", "--diff-filter=D"],
+        );
         Self(deleted.into_iter().filter(|p| on_disk(cwd, p)).collect())
     }
 
     /// Stages `files`, a picked removal as the removal it was.
     pub(crate) fn add(&self, cwd: &str, files: &[String]) -> Result<(), String> {
-        let (gone, changed): (Vec<&str>, Vec<&str>) =
-            files.iter().map(String::as_str).partition(|f| self.0.iter().any(|r| r == f));
+        let (gone, changed): (Vec<&str>, Vec<&str>) = files
+            .iter()
+            .map(String::as_str)
+            .partition(|f| self.0.iter().any(|r| r == f));
         add(cwd, &changed)?;
         unindex(cwd, &gone)
     }
 
     /// Puts back the removals that weren't picked, once the commit is made.
     pub(crate) fn keep(&self, cwd: &str, files: &[String]) {
-        let left: Vec<&str> =
-            self.0.iter().map(String::as_str).filter(|r| !files.iter().any(|f| f == r)).collect();
+        let left: Vec<&str> = self
+            .0
+            .iter()
+            .map(String::as_str)
+            .filter(|r| !files.iter().any(|f| f == r))
+            .collect();
         let _ = unindex(cwd, &left);
     }
 }
@@ -39,8 +48,9 @@ fn add(cwd: &str, files: &[&str]) -> Result<(), String> {
     if files.is_empty() {
         return Ok(());
     }
-    let tracked: HashSet<String> =
-        listed(cwd, &path_args(&["ls-files", "-z"], files)).into_iter().collect();
+    let tracked: HashSet<String> = listed(cwd, &path_args(&["ls-files", "-z"], files))
+        .into_iter()
+        .collect();
     let (known, new): (Vec<&str>, Vec<&str>) = files.iter().partition(|f| tracked.contains(**f));
     // `-u` takes a tracked file whatever the ignore rules say of its folder.
     if !known.is_empty() {
@@ -56,11 +66,18 @@ fn unindex(cwd: &str, paths: &[&str]) -> Result<(), String> {
     if paths.is_empty() {
         return Ok(());
     }
-    git_out(cwd, &path_args(&["rm", "-q", "--cached", "--ignore-unmatch"], paths)).map(|_| ())
+    git_out(
+        cwd,
+        &path_args(&["rm", "-q", "--cached", "--ignore-unmatch"], paths),
+    )
+    .map(|_| ())
 }
 
 fn listed(cwd: &str, args: &[&str]) -> Vec<String> {
-    git_command(cwd, args, &[]).output().map(|o| nul_separated(&o.stdout)).unwrap_or_default()
+    git_command(cwd, args, &[])
+        .output()
+        .map(|o| nul_separated(&o.stdout))
+        .unwrap_or_default()
 }
 
 fn on_disk(cwd: &str, path: &str) -> bool {

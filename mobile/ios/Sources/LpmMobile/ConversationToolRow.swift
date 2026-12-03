@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// One thing the agent did, on a line of a steps card that opens to what it was
-/// given and what came back.
-struct ConversationToolRow: View {
+/// given and what came back. Equatable, so a call that changed leaves the card's
+/// other lines as they are.
+struct ConversationToolRow: View, Equatable {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     let source: AnswerSource
@@ -12,8 +13,35 @@ struct ConversationToolRow: View {
     /// Inside an opened run of reads and searches, which is the line around it.
     var nested = false
     let onOpenPath: (String) -> Void
+    var onShowTerminal: () -> Void = {}
+    /// It's the newest edit in the turn the agent is on: its diff shows under it.
+    var previews = false
+    var onReview: (String?) -> Void = { _ in }
+
+    /// A command the agent is still running, timed and followed under its line.
+    private var command: Bool { live && tool.state == .running && tool.what == "run" }
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.item == b.item && a.tool == b.tool && a.live == b.live && a.previews == b.previews
+            && a.nested == b.nested && a.source == b.source
+    }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            stepLine
+            if command {
+                ConversationStepTail(lines: tool.tail ?? [], onShowTerminal: onShowTerminal)
+                    .padding(.leading, nested ? 14 : 24)
+                    .padding(.trailing, nested ? 0 : 10)
+                    .padding(.bottom, 8)
+            }
+        }
+        .contextMenu {
+            ConversationStepMenu(source: source, item: item, tool: tool, spoken: spoken, onOpenPath: onOpenPath)
+        }
+    }
+
+    private var stepLine: some View {
         ConversationStepLine(state: tool.state, running: tool.state == .running && live, spoken: spoken,
                              nested: nested, opens: tool.state == .failed) { expanded in
             words
@@ -26,25 +54,36 @@ struct ConversationToolRow: View {
                     .monospacedDigit()
                     .layoutPriority(1)
             }
+            if command, let at = item.at {
+                Spacer(minLength: 6)
+                ConversationStepClock(since: at)
+                    .layoutPriority(1)
+            }
         } detail: {
             ConversationToolDetail(detail: model.conversations.detail(source, item),
                                    path: tool.path, onOpenPath: onOpenPath)
                 // Once more when the call ends: it has more to show then.
                 .task(id: tool.state) { await model.conversations.loadDetail(source, item) }
-        }
-        .contextMenu {
-            ConversationStepMenu(source: source, item: item, tool: tool, spoken: spoken, onOpenPath: onOpenPath)
+        } folded: {
+            if previews {
+                ConversationEditPreview(source: source, item: item, path: tool.path, onReview: onReview)
+            }
         }
     }
 
+    /// Left running by an agent no longer at it.
+    private var stopped: Bool { !live && tool.state == .running }
+    private var verb: String { stopped && !tool.past.isEmpty ? tool.past : tool.verb }
+    private var note: String { stopped ? [tool.note, "stopped"].filter { !$0.isEmpty }.joined(separator: " · ") : tool.note }
+
     private var words: Text {
-        var text = Text(tool.verb).foregroundStyle(.secondary)
+        var text = Text(verb).foregroundStyle(.secondary)
         if !tool.subject.isEmpty {
             text = text + Text(" ") + Text(tool.subject)
                 .font(tool.code ? .system(.subheadline, design: .monospaced) : .subheadline)
         }
-        if !tool.note.isEmpty {
-            text = text + Text(" · \(tool.note)")
+        if !note.isEmpty {
+            text = text + Text(" · \(note)")
                 .foregroundStyle(tool.state == .failed ? Color.red : Color.secondary)
         }
         return text.font(.subheadline)
@@ -54,7 +93,7 @@ struct ConversationToolRow: View {
         let changes = tool.added.flatMap { added in
             tool.removed.map { "\(added) added, \($0) removed" }
         }
-        return [tool.subject.isEmpty ? tool.verb : "\(tool.verb) \(tool.subject)", tool.note.isEmpty ? nil : tool.note,
+        return [tool.subject.isEmpty ? verb : "\(verb) \(tool.subject)", note.isEmpty ? nil : note,
                 changes]
             .compactMap { $0 }
             .joined(separator: ", ")
@@ -62,26 +101,32 @@ struct ConversationToolRow: View {
 }
 
 /// A run of reads and searches on one line, opening to each of them.
-struct ConversationLookups: View {
+struct ConversationLookups: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
     let source: AnswerSource
     let items: [ConversationItem]
     let live: Bool
     let onOpenPath: (String) -> Void
 
+    static func == (a: Self, b: Self) -> Bool { a.items == b.items && a.live == b.live && a.source == b.source }
+
     private var failed: Bool { items.contains { $0.tool?.state == .failed } }
-    private var running: Bool { live && items.last?.tool?.state == .running }
+    private var lastRunning: Bool { items.last { $0.tool?.isThought == false }?.tool?.state == .running }
+    private var running: Bool { live && lastRunning }
     private var label: String { lookupsLabel(items, live: live) }
 
     var body: some View {
-        ConversationStepLine(state: failed ? .failed : .done, running: running, spoken: label) { _ in
+        ConversationStepLine(state: failed ? .failed : lastRunning ? .running : .done, running: running,
+                             spoken: label) { _ in
             Text(label)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
         } detail: {
             ForEach(items) { item in
-                if let tool = item.tool {
+                if let tool = item.tool, tool.isThought {
+                    ConversationThoughtRow(tool: tool, nested: true)
+                } else if let tool = item.tool {
                     ConversationToolRow(source: source, item: item, tool: tool, live: live, nested: true,
                                         onOpenPath: onOpenPath)
                 }
@@ -92,7 +137,7 @@ struct ConversationLookups: View {
 
 /// A line of a steps card that opens to more below it, tinted red when it failed,
 /// or a call inside an opened line.
-private struct ConversationStepLine<Line: View, Detail: View>: View {
+private struct ConversationStepLine<Line: View, Detail: View, Folded: View>: View {
     let state: ConversationTool.State
     let running: Bool
     let spoken: String
@@ -101,13 +146,15 @@ private struct ConversationStepLine<Line: View, Detail: View>: View {
     var opens = false
     @ViewBuilder let line: (_ expanded: Bool) -> Line
     @ViewBuilder let detail: () -> Detail
+    /// What shows under the line while it's shut.
+    @ViewBuilder var folded: () -> Folded
     @State private var expanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { expanded.toggle() } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    ConversationDot(state: state, running: running)
+                    ConversationMark(state: state, running: running)
                     line(expanded)
                     Spacer(minLength: 4)
                     ConversationChevron(expanded: expanded)
@@ -116,9 +163,9 @@ private struct ConversationStepLine<Line: View, Detail: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(spoken)
+            .accessibilityLabel("\(ConversationMark.tone(state: state, running: running).word), \(spoken)")
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-            if expanded { detail() }
+            if expanded { detail() } else { folded() }
         }
         .padding(.horizontal, nested ? 0 : 10)
         .padding(.vertical, nested ? 2 : 7)
@@ -130,27 +177,11 @@ private struct ConversationStepLine<Line: View, Detail: View>: View {
     }
 }
 
-/// How a call went: the desktop's blue while it runs, then green or red.
-struct ConversationDot: View {
-    let state: ConversationTool.State
-    let running: Bool
-
-    private var color: Color {
-        if running { return .blue }
-        switch state {
-        case .failed: return .red
-        case .done: return .green
-        // Left without its result by an agent no longer at it.
-        case .running: return .secondary
-        }
-    }
-
-    var body: some View {
-        Image(systemName: "circle.fill")
-            .font(.system(size: 7))
-            .foregroundStyle(color)
-            .symbolEffect(.pulse, isActive: running)
-            .accessibilityHidden(true)
+extension ConversationStepLine where Folded == EmptyView {
+    init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false, opens: Bool = false,
+         @ViewBuilder line: @escaping (_ expanded: Bool) -> Line, @ViewBuilder detail: @escaping () -> Detail) {
+        self.init(state: state, running: running, spoken: spoken, nested: nested, opens: opens, line: line,
+                  detail: detail, folded: { EmptyView() })
     }
 }
 
@@ -176,7 +207,7 @@ struct ConversationToolDetail: View {
         VStack(alignment: .leading, spacing: 8) {
             switch detail {
             case .loading, nil:
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).waitIn()
             case .failed(let error):
                 Text(error).font(.footnote).foregroundStyle(.red)
             case .parts(let parts):

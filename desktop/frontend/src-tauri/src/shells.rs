@@ -243,8 +243,7 @@ pub(crate) fn for_terminal(project: &str, requested: Option<&str>) -> Option<She
 }
 
 fn is_ssh_project(project: &str) -> bool {
-    !project.is_empty()
-        && crate::config::project_root(project).is_ok_and(|(_, remote)| remote)
+    !project.is_empty() && crate::config::project_root(project).is_ok_and(|(_, remote)| remote)
 }
 
 /// The shells a plain terminal can open in on this machine, and the id of the
@@ -284,11 +283,29 @@ mod tests {
     fn finds_a_shell_by_id_or_by_the_name_a_config_uses() {
         let shells = [
             shell("/bin/zsh", "zsh", "/bin/zsh", true),
-            shell("/opt/homebrew/bin/fish", "fish", "/opt/homebrew/bin/fish", false),
-            shell("git-bash", "Git Bash", r"C:\Program Files\Git\bin\bash.exe", false),
-            shell("wsl:Ubuntu", "WSL · Ubuntu", r"C:\Windows\System32\wsl.exe", false),
+            shell(
+                "/opt/homebrew/bin/fish",
+                "fish",
+                "/opt/homebrew/bin/fish",
+                false,
+            ),
+            shell(
+                "git-bash",
+                "Git Bash",
+                r"C:\Program Files\Git\bin\bash.exe",
+                false,
+            ),
+            shell(
+                "wsl:Ubuntu",
+                "WSL · Ubuntu",
+                r"C:\Windows\System32\wsl.exe",
+                false,
+            ),
         ];
-        assert_eq!(find(&shells, "/opt/homebrew/bin/fish").unwrap().label, "fish");
+        assert_eq!(
+            find(&shells, "/opt/homebrew/bin/fish").unwrap().label,
+            "fish"
+        );
         assert_eq!(find(&shells, "fish").unwrap().id, "/opt/homebrew/bin/fish");
         assert_eq!(find(&shells, "WSL:ubuntu").unwrap().id, "wsl:Ubuntu");
         assert_eq!(find(&shells, "wsl").unwrap().id, "wsl:Ubuntu");
@@ -300,7 +317,10 @@ mod tests {
     #[test]
     fn reads_the_shell_a_project_file_names() {
         let shell = |yaml: &str| terminal_shell_of(&serde_norway::from_str(yaml).unwrap());
-        assert_eq!(shell("name: app\nterminal:\n  shell: pwsh\n").as_deref(), Some("pwsh"));
+        assert_eq!(
+            shell("name: app\nterminal:\n  shell: pwsh\n").as_deref(),
+            Some("pwsh")
+        );
         assert_eq!(shell("name: app\nterminal:\n  shell: '  '\n"), None);
         assert_eq!(shell("name: app\nterminal: fish\n"), None);
         assert_eq!(shell("name: app\n"), None);
@@ -313,11 +333,8 @@ mod tests {
         let make = |name: &str| {
             let path = dir.path().join(name);
             std::fs::write(&path, "").unwrap();
-            std::fs::set_permissions(
-                &path,
-                std::os::unix::fs::PermissionsExt::from_mode(0o755),
-            )
-            .unwrap();
+            std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+                .unwrap();
             path
         };
         let zsh = make("zsh");
@@ -331,7 +348,8 @@ mod tests {
             vec![zsh.clone(), fish.clone(), tmux, plain, link, fish.clone()].into_iter(),
             &zsh,
         );
-        let labels: Vec<(&str, bool)> = shells.iter().map(|s| (s.label.as_str(), s.login)).collect();
+        let labels: Vec<(&str, bool)> =
+            shells.iter().map(|s| (s.label.as_str(), s.login)).collect();
         assert_eq!(labels, vec![("zsh", true), ("fish", false)]);
         assert_eq!(shells[1].args, vec!["-l"]);
     }

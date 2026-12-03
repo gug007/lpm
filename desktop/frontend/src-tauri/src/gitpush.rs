@@ -15,7 +15,10 @@ pub fn git_push_rebasing(cwd: String, flags: Vec<String>) -> Result<bool, String
     };
     // Detached HEAD (e.g. an interactive rebase stopped mid-way) isn't ours to rebase.
     let branch = git_out(&cwd, &["symbolic-ref", "--short", "HEAD"]).map_err(|_| rejected)?;
-    if let Err(e) = pull_out(&cwd, &["pull", "--rebase", "--autostash", "origin", &branch]) {
+    if let Err(e) = pull_out(
+        &cwd,
+        &["pull", "--rebase", "--autostash", "origin", &branch],
+    ) {
         let conflicts = git_merge_conflicts(cwd.clone());
         let _ = git_out(&cwd, &["rebase", "--abort"]);
         if conflicts.is_empty() {
@@ -68,7 +71,11 @@ mod tests {
         commit(&mine, "shared.txt", "base\n");
         git_out(&mine, &["push", "-q", "-u", "origin", "main"]).unwrap();
         let theirs = clone("theirs");
-        Repos { _dir: dir, mine, theirs }
+        Repos {
+            _dir: dir,
+            mine,
+            theirs,
+        }
     }
 
     fn commit(repo: &str, file: &str, body: &str) {
@@ -195,8 +202,12 @@ mod tests {
         assert!(is_behind_rejection(
             " ! [rejected]        HEAD -> main (fetch first)\nerror: failed to push some refs"
         ));
-        assert!(is_behind_rejection(" ! [rejected]        HEAD -> main (non-fast-forward)"));
-        assert!(!is_behind_rejection(" ! [rejected]        HEAD -> main (stale info)"));
+        assert!(is_behind_rejection(
+            " ! [rejected]        HEAD -> main (non-fast-forward)"
+        ));
+        assert!(!is_behind_rejection(
+            " ! [rejected]        HEAD -> main (stale info)"
+        ));
         assert!(!is_behind_rejection(
             " ! [remote rejected] HEAD -> main (protected branch hook declined)"
         ));

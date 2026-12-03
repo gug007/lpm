@@ -25,9 +25,15 @@ fn numbers(pulls: &[Pull]) -> Vec<u64> {
 #[test]
 fn the_first_look_only_takes_stock() {
     let mut state = RepoState::default();
-    assert_eq!(state.take_in(&listing(&[pull(1, "1", "5")])), Changes::default());
+    assert_eq!(
+        state.take_in(&listing(&[pull(1, "1", "5")])),
+        Changes::default()
+    );
     assert_eq!(state.mark(1), "5");
-    assert_eq!(state.take_in(&listing(&[pull(1, "1", "5")])), Changes::default());
+    assert_eq!(
+        state.take_in(&listing(&[pull(1, "1", "5")])),
+        Changes::default()
+    );
 }
 
 #[test]
@@ -59,10 +65,16 @@ fn a_draft_is_opened_when_its_ready() {
     let mut draft = pull(1, "1", "1");
     draft.draft = true;
     draft.mine = false;
-    assert_eq!(state.take_in(&listing(std::slice::from_ref(&draft))), Changes::default());
+    assert_eq!(
+        state.take_in(&listing(std::slice::from_ref(&draft))),
+        Changes::default()
+    );
     draft.draft = false;
     draft.updated = "2".into();
-    assert_eq!(numbers(&state.take_in(&listing(std::slice::from_ref(&draft))).opened), vec![1]);
+    assert_eq!(
+        numbers(&state.take_in(&listing(std::slice::from_ref(&draft))).opened),
+        vec![1]
+    );
     assert_eq!(state.take_in(&listing(&[draft])), Changes::default());
 }
 

@@ -7,7 +7,10 @@ fn todo(status: TodoStatus) -> Todo {
 }
 
 fn to(status: TodoStatus) -> TodoChange {
-    TodoChange { status: Some(status), ..TodoChange::default() }
+    TodoChange {
+        status: Some(status),
+        ..TodoChange::default()
+    }
 }
 
 #[test]
@@ -28,11 +31,21 @@ fn an_empty_or_huge_todo_is_refused() {
 #[test]
 fn running_stamps_its_start_and_keeps_its_tab_until_done() {
     let mut t = todo(TodoStatus::Todo);
-    let change = TodoChange { tab: Some("t-3".into()), agent: Some("claude".into()), ..to(TodoStatus::Running) };
+    let change = TodoChange {
+        tab: Some("t-3".into()),
+        agent: Some("claude".into()),
+        ..to(TodoStatus::Running)
+    };
     apply(&mut t, change, 10).unwrap();
-    assert_eq!((t.status, t.run_at, t.tab.as_str()), (TodoStatus::Running, 10, "t-3"));
+    assert_eq!(
+        (t.status, t.run_at, t.tab.as_str()),
+        (TodoStatus::Running, 10, "t-3")
+    );
     apply(&mut t, to(TodoStatus::Review), 20).unwrap();
-    assert_eq!((t.status, t.run_at, t.tab.as_str()), (TodoStatus::Review, 10, "t-3"));
+    assert_eq!(
+        (t.status, t.run_at, t.tab.as_str()),
+        (TodoStatus::Review, 10, "t-3")
+    );
     assert_eq!(t.agent, "claude");
     apply(&mut t, to(TodoStatus::Done), 30).unwrap();
     assert_eq!(t.tab, "");
@@ -51,7 +64,15 @@ fn done_stamps_when_and_undoing_it_clears_that() {
 fn an_inbox_todo_cant_run_until_it_has_a_project() {
     let mut t = new_todo("a".into(), "", "Try Postgres 18", 1).unwrap();
     assert!(apply(&mut t, to(TodoStatus::Running), 2).is_err());
-    apply(&mut t, TodoChange { project: Some("api".into()), ..TodoChange::default() }, 3).unwrap();
+    apply(
+        &mut t,
+        TodoChange {
+            project: Some("api".into()),
+            ..TodoChange::default()
+        },
+        3,
+    )
+    .unwrap();
     apply(&mut t, to(TodoStatus::Running), 4).unwrap();
     assert_eq!(t.status, TodoStatus::Running);
 }
@@ -59,7 +80,10 @@ fn an_inbox_todo_cant_run_until_it_has_a_project() {
 #[test]
 fn an_edit_cant_empty_the_text() {
     let mut t = todo(TodoStatus::Todo);
-    let change = TodoChange { text: Some("  ".into()), ..TodoChange::default() };
+    let change = TodoChange {
+        text: Some("  ".into()),
+        ..TodoChange::default()
+    };
     assert!(apply(&mut t, change, 2).is_err());
     assert_eq!(t.text, "Fix the webhook");
 }
@@ -112,7 +136,17 @@ fn a_new_todo_lands_below_up_next_and_a_short_list_gains_it_at_the_end() {
 #[test]
 fn a_new_todo_keeps_its_own_projects_up_next_too() {
     let mut items = Vec::new();
-    for (i, (project, id)) in [("q", "q1"), ("q", "q2"), ("q", "q3"), ("p", "p1"), ("p", "p2"), ("p", "p3")].iter().enumerate() {
+    for (i, (project, id)) in [
+        ("q", "q1"),
+        ("q", "q2"),
+        ("q", "q3"),
+        ("p", "p1"),
+        ("p", "p2"),
+        ("p", "p3"),
+    ]
+    .iter()
+    .enumerate()
+    {
         place_new(&mut items, waiting(project, id, i as i64));
     }
     let before = order(&items);
@@ -123,7 +157,11 @@ fn a_new_todo_keeps_its_own_projects_up_next_too() {
 
 #[test]
 fn moving_puts_it_before_or_after_another_or_at_the_end() {
-    let mut items = vec![waiting("p", "a", 3), waiting("p", "b", 2), waiting("p", "c", 1)];
+    let mut items = vec![
+        waiting("p", "a", 3),
+        waiting("p", "b", 2),
+        waiting("p", "c", 1),
+    ];
     move_todo(&mut items, "c", Some("a"), None).unwrap();
     assert_eq!(order(&items), ["c", "a", "b"]);
     move_todo(&mut items, "c", None, Some("b")).unwrap();
@@ -136,7 +174,11 @@ fn moving_puts_it_before_or_after_another_or_at_the_end() {
 
 #[test]
 fn a_run_that_comes_back_keeps_its_place() {
-    let mut items = vec![waiting("p", "a", 3), waiting("p", "b", 2), waiting("p", "c", 1)];
+    let mut items = vec![
+        waiting("p", "a", 3),
+        waiting("p", "b", 2),
+        waiting("p", "c", 1),
+    ];
     move_todo(&mut items, "a", None, None).unwrap();
     apply(&mut items[1], to(TodoStatus::Running), 5).unwrap();
     assert_eq!(order(&items), ["c", "a"]);

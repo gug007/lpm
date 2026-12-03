@@ -780,7 +780,13 @@ mod tests {
             doc: serde_norway::from_str(original).unwrap(),
             changed: false,
         }];
-        save_service_in(&mut layers, "api2", &json!({ "cmd": "run", "port": 4402 }), None).unwrap();
+        save_service_in(
+            &mut layers,
+            "api2",
+            &json!({ "cmd": "run", "port": 4402 }),
+            None,
+        )
+        .unwrap();
 
         let err = flush_layers(&layers).unwrap_err();
 

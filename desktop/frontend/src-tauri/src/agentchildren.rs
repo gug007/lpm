@@ -87,7 +87,12 @@ pub fn forget(project: &str, key: &str) {
 /// again after its own shell finished, a teammate a message woke: the tab
 /// reads finished, or nothing, while that work runs. `pane` is the tab the
 /// report came from, for a session showing nothing at all.
-pub fn resumed_work(store: &StatusStore, project: &str, key: &str, pane: Option<&str>) -> Option<StatusEntry> {
+pub fn resumed_work(
+    store: &StatusStore,
+    project: &str,
+    key: &str,
+    pane: Option<&str>,
+) -> Option<StatusEntry> {
     if AgentKind::of_key(key) != Some(AgentKind::Claude) {
         return None;
     }
@@ -127,7 +132,10 @@ mod tests {
         assert!(quiet_since("c1", "codex_p-1").is_none());
         stopped("c1", "codex_p-1", "a2");
         assert!(!busy("c1", "codex_p-1"));
-        assert!(quiet_since("c1", "codex_p-1").is_some(), "the hand-back starts now");
+        assert!(
+            quiet_since("c1", "codex_p-1").is_some(),
+            "the hand-back starts now"
+        );
         stopped("c1", "codex_p-1", "a9");
         started("c1", "codex_p-1", "a3");
         assert!(quiet_since("c1", "codex_p-1").is_none());
@@ -173,18 +181,31 @@ mod tests {
         let store = StatusStore::new();
         store.set("c4", entry("claude_code_s1", STATUS_DONE));
         let resumed = resumed_work(&store, "c4", "claude_code_s1", None).expect("work shown");
-        assert_eq!((resumed.value.as_str(), resumed.pane_id.as_str()), (STATUS_RUNNING, "p-1"));
+        assert_eq!(
+            (resumed.value.as_str(), resumed.pane_id.as_str()),
+            (STATUS_RUNNING, "p-1")
+        );
 
         store.set("c4", entry("claude_code_s1", STATUS_RUNNING));
-        assert!(resumed_work(&store, "c4", "claude_code_s1", None).is_none(), "already working");
-        assert!(resumed_work(&store, "c4", "codex_p-1", Some("p-1")).is_none(), "Claude only");
+        assert!(
+            resumed_work(&store, "c4", "claude_code_s1", None).is_none(),
+            "already working"
+        );
+        assert!(
+            resumed_work(&store, "c4", "codex_p-1", Some("p-1")).is_none(),
+            "Claude only"
+        );
     }
 
     #[test]
     fn a_sub_agent_working_in_a_quiet_tab_shows_there() {
         let store = StatusStore::new();
-        let resumed = resumed_work(&store, "c5", "claude_code_s1", Some("p-3")).expect("work shown");
+        let resumed =
+            resumed_work(&store, "c5", "claude_code_s1", Some("p-3")).expect("work shown");
         assert_eq!(resumed.pane_id, "p-3");
-        assert!(resumed_work(&store, "c5", "claude_code_s2", None).is_none(), "no tab to show it on");
+        assert!(
+            resumed_work(&store, "c5", "claude_code_s2", None).is_none(),
+            "no tab to show it on"
+        );
     }
 }

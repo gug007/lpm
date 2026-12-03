@@ -34,10 +34,18 @@ enum Op {
         members: Vec<String>,
         before: Option<String>,
     },
-    Rename { id: String, name: String },
-    Fold { id: String, collapsed: bool },
+    Rename {
+        id: String,
+        name: String,
+    },
+    Fold {
+        id: String,
+        collapsed: bool,
+    },
     /// Drop the folder; its projects take its slot.
-    Ungroup { id: String },
+    Ungroup {
+        id: String,
+    },
     /// Put a project into `folder` before its member `before`, or at the top
     /// level before the token `before` — a project or a "group:<id>". Either way
     /// a missing `before` means last.
@@ -48,7 +56,9 @@ enum Op {
     },
     /// The copies of one project in their new order. They have no slot in the
     /// layout; they sort under their parent by where projectOrder lists them.
-    Copies { order: Vec<String> },
+    Copies {
+        order: Vec<String>,
+    },
 }
 
 fn fresh_id() -> String {
@@ -75,7 +85,8 @@ pub(crate) fn layout() -> Value {
 /// Apply one op, persist it the way the host's own sidebar would, and answer
 /// with the layout it left behind.
 pub(crate) fn edit(app: &AppHandle, args: &Value) -> Result<Value, String> {
-    let op: Op = serde_json::from_value(args.clone()).map_err(|e| format!("bad folder edit: {e}"))?;
+    let op: Op =
+        serde_json::from_value(args.clone()).map_err(|e| format!("bad folder edit: {e}"))?;
     if let Op::Copies { order } = &op {
         let current = project_order();
         config::merge_settings(json!({ "projectOrder": reorder_copies(&current, order) }))?;
@@ -99,7 +110,11 @@ fn project_order() -> Vec<String> {
     config::load_settings()
         .get("projectOrder")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -231,7 +246,11 @@ fn reorder_copies(current: &[String], copies: &[String]) -> Vec<String> {
         .iter()
         .position(|n| copies.contains(n))
         .unwrap_or(current.len());
-    let mut out: Vec<String> = current.iter().filter(|n| !copies.contains(n)).cloned().collect();
+    let mut out: Vec<String> = current
+        .iter()
+        .filter(|n| !copies.contains(n))
+        .cloned()
+        .collect();
     let at = current[..at].iter().filter(|n| !copies.contains(n)).count();
     out.splice(at..at, copies.iter().cloned());
     out
@@ -268,7 +287,10 @@ mod tests {
             json!({ "op": "create", "name": " Work ", "members": ["api", "gone"], "before": "api" }),
         );
         assert_eq!(order, vec![json!("web"), json!("group:new"), json!("cli")]);
-        assert_eq!(groups, vec![json!({ "id": "new", "name": "Work", "members": ["api"] })]);
+        assert_eq!(
+            groups,
+            vec![json!({ "id": "new", "name": "Work", "members": ["api"] })]
+        );
     }
 
     #[test]
@@ -285,7 +307,10 @@ mod tests {
             json!([{ "id": "a", "name": "Old", "collapsed": true, "members": [] }]),
             json!({ "op": "rename", "id": "a", "name": "New" }),
         );
-        assert_eq!(groups[0], json!({ "id": "a", "name": "New", "collapsed": true, "members": [] }));
+        assert_eq!(
+            groups[0],
+            json!({ "id": "a", "name": "New", "collapsed": true, "members": [] })
+        );
     }
 
     #[test]
@@ -307,7 +332,10 @@ mod tests {
             json!([{ "id": "a", "name": "A", "members": ["api", "db"] }]),
             json!({ "op": "ungroup", "id": "a" }),
         );
-        assert_eq!(order, vec![json!("web"), json!("api"), json!("db"), json!("cli")]);
+        assert_eq!(
+            order,
+            vec![json!("web"), json!("api"), json!("db"), json!("cli")]
+        );
         assert!(groups.is_empty());
     }
 
@@ -330,7 +358,10 @@ mod tests {
             groups,
             json!({ "op": "move", "item": "api", "folder": null, "before": "web" }),
         );
-        assert_eq!(order, vec![json!("api"), json!("web"), json!("group:a"), json!("cli")]);
+        assert_eq!(
+            order,
+            vec![json!("api"), json!("web"), json!("group:a"), json!("cli")]
+        );
         assert_eq!(groups[0]["members"], json!([]));
 
         let (order, _) = run(
@@ -359,19 +390,44 @@ mod tests {
             assert!(apply(&mut order, &mut groups, op, &known).is_err());
         };
         let one = json!([{ "id": "a", "name": "A", "members": [] }]);
-        refuse(&["web"], json!([]), json!({ "op": "move", "item": "gone-1" }));
-        refuse(&["web"], json!([]), json!({ "op": "move", "item": "web", "folder": "nope" }));
-        refuse(&["group:a"], one.clone(), json!({ "op": "move", "item": "group:a", "folder": "a" }));
-        refuse(&["group:a"], one.clone(), json!({ "op": "rename", "id": "a", "name": "  " }));
+        refuse(
+            &["web"],
+            json!([]),
+            json!({ "op": "move", "item": "gone-1" }),
+        );
+        refuse(
+            &["web"],
+            json!([]),
+            json!({ "op": "move", "item": "web", "folder": "nope" }),
+        );
+        refuse(
+            &["group:a"],
+            one.clone(),
+            json!({ "op": "move", "item": "group:a", "folder": "a" }),
+        );
+        refuse(
+            &["group:a"],
+            one.clone(),
+            json!({ "op": "rename", "id": "a", "name": "  " }),
+        );
         refuse(&[], json!([]), json!({ "op": "ungroup", "id": "a" }));
-        refuse(&[], json!([]), json!({ "op": "fold", "id": "a", "collapsed": true }));
+        refuse(
+            &[],
+            json!([]),
+            json!({ "op": "fold", "id": "a", "collapsed": true }),
+        );
     }
 
     #[test]
     fn copies_keep_their_place_in_the_project_order() {
-        let order: Vec<String> = ["web", "api", "api-1", "api-2", "cli"].map(String::from).into();
+        let order: Vec<String> = ["web", "api", "api-1", "api-2", "cli"]
+            .map(String::from)
+            .into();
         let copies: Vec<String> = ["api-2", "api-1"].map(String::from).into();
-        assert_eq!(reorder_copies(&order, &copies), ["web", "api", "api-2", "api-1", "cli"]);
+        assert_eq!(
+            reorder_copies(&order, &copies),
+            ["web", "api", "api-2", "api-1", "cli"]
+        );
         // A copy the order never listed still lands next to its siblings.
         let copies: Vec<String> = ["api-3", "api-1", "api-2"].map(String::from).into();
         assert_eq!(
@@ -379,13 +435,21 @@ mod tests {
             ["web", "api", "api-3", "api-1", "api-2", "cli"]
         );
         let copies: Vec<String> = ["x-1"].map(String::from).into();
-        assert_eq!(reorder_copies(&order, &copies).last().map(String::as_str), Some("x-1"));
+        assert_eq!(
+            reorder_copies(&order, &copies).last().map(String::as_str),
+            Some("x-1")
+        );
     }
 
     #[test]
     fn the_wire_shape_parses() {
         let op: Op = serde_json::from_value(json!({ "op": "copies", "order": ["a-1"] })).unwrap();
-        assert_eq!(op, Op::Copies { order: vec!["a-1".into()] });
+        assert_eq!(
+            op,
+            Op::Copies {
+                order: vec!["a-1".into()]
+            }
+        );
         assert!(serde_json::from_value::<Op>(json!({ "op": "explode" })).is_err());
     }
 }

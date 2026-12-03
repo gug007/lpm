@@ -18,7 +18,12 @@ vi.mock("../terminal/fileIndex", () => ({
   },
 }));
 vi.mock("../../conversation/useConversationFeed", () => ({
-  useConversationFeed: () => ({ list: seen.list, loadingEarlier: false, loadEarlier: () => {} }),
+  useConversationFeed: (_project: string, _session: unknown, pace: { live: boolean }) => ({
+    list: seen.list,
+    live: pace.live,
+    loadingEarlier: false,
+    loadEarlier: () => {},
+  }),
 }));
 vi.mock("./ConversationMarkdown", async (original) => {
   const { ConversationMarkdown } = await original<typeof import("./ConversationMarkdown")>();
@@ -107,11 +112,27 @@ describe("ConversationView", () => {
   });
 
   it("draws again only the last turn when the agent starts or stops", async () => {
-    await settle(() => draw({ status: working }));
-    expect(seen.answers).toBeGreaterThan(0);
+    const next: ConversationItem = { id: "p-next", at: Date.UTC(2026, 11, 1, 12), kind: "prompt", text: "And the tests" };
+    await settle(() => {
+      seen.list = { ...seen.list, items: [...seen.list.items, next] };
+      draw({ status: working });
+    });
     expect(seen.answers).toBeLessThan(TURNS / 2);
     expect(seen.lookups).toBeLessThan(TURNS / 2);
     await settle(() => draw({ status: null }));
     expect(seen.answers).toBeLessThan(TURNS / 2);
+  });
+
+  it("keeps the turn the agent finished folded until its next prompt is read", async () => {
+    const folds = () => [...container.querySelectorAll("button")].filter((b) => b.textContent?.startsWith("Worked")).length;
+    expect(folds()).toBe(TURNS);
+    await settle(() => draw({ status: working }));
+    expect(folds()).toBe(TURNS);
+    expect(seen.answers).toBe(0);
+    await settle(() => {
+      seen.list = { ...seen.list, items: [...seen.list.items, { id: "r-more", kind: "tool", what: "read", verb: "Read", subject: "c.ts", state: "done" }] };
+      draw({ status: working });
+    });
+    expect(folds()).toBe(TURNS - 1);
   });
 });

@@ -82,6 +82,9 @@ final class ConversationStore {
     /// Opened tool calls by "terminal/entry/state": a call that finishes has more
     /// to show than it did.
     private(set) var details: [String: ConversationDetail] = [:]
+    /// Each call's parts as last read, by "terminal/entry": a call that moves on shows
+    /// these until what it has now is read, rather than loading again.
+    private var held: [String: [ConversationPart]] = [:]
     /// The terminals on screen, each with how many screens show it.
     @ObservationIgnored private var watched: [String: (source: AnswerSource, screens: Int)] = [:]
     @ObservationIgnored private let pages = MacRequests<ConversationPage>(timeout: .seconds(20))
@@ -145,7 +148,11 @@ final class ConversationStore {
     }
 
     func detail(_ source: AnswerSource, _ item: ConversationItem) -> ConversationDetail? {
-        details[key(source, item)]
+        let found = details[key(source, item)]
+        switch found {
+        case .loading, nil: return held["\(source.terminal)/\(item.id)"].map { .parts($0) } ?? found
+        case .parts, .failed: return found
+        }
     }
 
     func loadDetail(_ source: AnswerSource, _ item: ConversationItem) async {
@@ -160,6 +167,7 @@ final class ConversationStore {
                                                         item: item.id, reqId: reqId)
             }
             details[key] = .parts(loaded)
+            held["\(source.terminal)/\(item.id)"] = loaded
         } catch {
             details[key] = .failed(error.localizedDescription)
         }

@@ -12,8 +12,8 @@
 // Git overwrites ignored files.
 use crate::config;
 use crate::lpm_commands::{
-    copy_tree, is_link_to_skill, link_dir, project_files, project_place, project_store, stores_at, CommandFs,
-    LocalFs, LpmCommands, ProjectPlace, Snapshot, Stores,
+    copy_tree, is_link_to_skill, link_dir, project_files, project_place, project_store, stores_at,
+    CommandFs, LocalFs, LpmCommands, ProjectPlace, Snapshot, Stores,
 };
 use crate::lpm_commands_git::{self as git, CLAUDE_ROOT, SHARED_ROOT};
 use crate::lpm_commands_local::missing_is_fine;
@@ -29,7 +29,9 @@ const RULES_MARK: &str = "# lpm: skills shared from the original project";
 static SHARING: Mutex<()> = Mutex::new(());
 
 fn local_place(project: &str) -> Option<ProjectPlace> {
-    project_place(project).ok()?.filter(|p| p.ssh.is_none() && Path::new(&p.root).is_dir())
+    project_place(project)
+        .ok()?
+        .filter(|p| p.ssh.is_none() && Path::new(&p.root).is_dir())
 }
 
 /// None for an original.
@@ -67,7 +69,11 @@ fn rules_in(text: &str) -> BTreeSet<String> {
 
 /// Lines above the mark aren't lpm's and stay.
 fn with_rules(text: &str, names: &BTreeSet<String>) -> String {
-    let above: String = text.lines().take_while(|line| *line != RULES_MARK).map(|line| format!("{line}\n")).collect();
+    let above: String = text
+        .lines()
+        .take_while(|line| *line != RULES_MARK)
+        .map(|line| format!("{line}\n"))
+        .collect();
     if names.is_empty() {
         return above;
     }
@@ -90,7 +96,12 @@ fn write_rules(dir: &Path, names: &BTreeSet<String>) -> Result<(), String> {
         return missing_is_fine(std::fs::remove_file(&path));
     }
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    crate::fsatomic::write(&path, next.as_bytes(), crate::fsatomic::Mode::Preserve(0o644)).map_err(|e| e.to_string())
+    crate::fsatomic::write(
+        &path,
+        next.as_bytes(),
+        crate::fsatomic::Mode::Preserve(0o644),
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Skills with a file in the checkout's index, which Git brings and updates itself.
@@ -104,19 +115,27 @@ fn held_by_git(root: &Path) -> HashSet<String> {
 }
 
 fn same_tree(a: &Path, b: &Path) -> bool {
-    let (Ok(meta_a), Ok(meta_b)) = (std::fs::symlink_metadata(a), std::fs::symlink_metadata(b)) else {
+    let (Ok(meta_a), Ok(meta_b)) = (std::fs::symlink_metadata(a), std::fs::symlink_metadata(b))
+    else {
         return false;
     };
     if meta_a.is_file() && meta_b.is_file() {
         return meta_a.len() == meta_b.len() && std::fs::read(a).ok() == std::fs::read(b).ok();
     }
     let names = |dir: &Path| -> BTreeSet<_> {
-        std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name()).collect()
+        std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect()
     };
     meta_a.is_dir()
         && meta_b.is_dir()
         && names(a) == names(b)
-        && names(a).iter().all(|name| same_tree(&a.join(name), &b.join(name)))
+        && names(a)
+            .iter()
+            .all(|name| same_tree(&a.join(name), &b.join(name)))
 }
 
 fn remove_entry(path: &Path) -> Result<(), String> {
@@ -136,7 +155,8 @@ fn is_our_link(place: &Path, original: &Path, name: &str) -> bool {
     let Ok(target) = std::fs::read_link(place) else {
         return false;
     };
-    target.starts_with(original) || (!place.exists() && is_link_to_skill(&target.to_string_lossy(), name))
+    target.starts_with(original)
+        || (!place.exists() && is_link_to_skill(&target.to_string_lossy(), name))
 }
 
 /// Windows refuses links without Developer Mode, so a shared skill can be a copy
@@ -157,7 +177,11 @@ fn move_tree(from: &Path, to: &Path) -> Result<(), String> {
         return remove_entry(from);
     }
     remove_entry(to)?;
-    Err(format!("couldn't move {} to {}", from.display(), to.display()))
+    Err(format!(
+        "couldn't move {} to {}",
+        from.display(),
+        to.display()
+    ))
 }
 
 /// A skill only this checkout has goes to the original, with its rule if Git is to
@@ -165,15 +189,28 @@ fn move_tree(from: &Path, to: &Path) -> Result<(), String> {
 fn adopt(original: &Path, root: &Path, name: &str) -> Result<(), String> {
     let own = project_store(root);
     let to = project_store(original);
-    if own.snapshot()?.files.iter().any(|f| f.name == name && f.git.kept_out) {
+    if own
+        .snapshot()?
+        .files
+        .iter()
+        .any(|f| f.name == name && f.git.kept_out)
+    {
         git::keep_landing(&to, name)?;
     }
-    move_tree(Path::new(&own.location(name)), Path::new(&to.location(name)))?;
+    move_tree(
+        Path::new(&own.location(name)),
+        Path::new(&to.location(name)),
+    )?;
     own.unlink_claude(name)?;
     to.link_claude(name)
 }
 
-fn adopt_own(original: &Path, root: &Path, held: &HashSet<String>, shared: &BTreeSet<String>) -> Result<(), String> {
+fn adopt_own(
+    original: &Path,
+    root: &Path,
+    held: &HashSet<String>,
+    shared: &BTreeSet<String>,
+) -> Result<(), String> {
     let own = project_files(root);
     let theirs = project_files(original);
     for file in own.snapshot()?.files {
@@ -200,7 +237,13 @@ fn can_share(own: &LocalFs, original: &Path, target: &Path, name: &str, was_shar
     }
 }
 
-fn share(own: &LocalFs, root: &Path, target: &Path, name: &str, was_shared: bool) -> Result<(), String> {
+fn share(
+    own: &LocalFs,
+    root: &Path,
+    target: &Path,
+    name: &str,
+    was_shared: bool,
+) -> Result<(), String> {
     let place = root.join(SHARED_ROOT).join(name);
     let linked = std::fs::read_link(&place).is_ok_and(|t| t == target);
     if !linked {
@@ -250,14 +293,23 @@ fn sync_checkout(original: &Path, root: &Path) -> Result<(), String> {
             shared.insert(name);
         }
     }
-    for name in was_shared.iter().filter(|name| !shared.contains(*name) && !held.contains(*name)) {
+    for name in was_shared
+        .iter()
+        .filter(|name| !shared.contains(*name) && !held.contains(*name))
+    {
         withdraw(&own, original, root, name)?;
     }
     for dir in [SHARED_ROOT, CLAUDE_ROOT] {
         write_rules(&root.join(dir), &shared)?;
     }
     shared.iter().try_for_each(|name| {
-        share(&own, root, &PathBuf::from(from.location(name)), name, was_shared.contains(name))
+        share(
+            &own,
+            root,
+            &PathBuf::from(from.location(name)),
+            name,
+            was_shared.contains(name),
+        )
     })
 }
 
@@ -309,11 +361,18 @@ pub(crate) fn show_original_git(project: &str, lists: &mut LpmCommands) {
     if names.is_empty() {
         return;
     }
-    let Some(snap) = original_of(project).and_then(|o| project_store(Path::new(&o.root)).snapshot().ok()) else {
+    let Some(snap) =
+        original_of(project).and_then(|o| project_store(Path::new(&o.root)).snapshot().ok())
+    else {
         return;
     };
     for command in list.commands.iter_mut().filter(|c| names.contains(&c.name)) {
-        let git = snap.files.iter().find(|f| f.name == command.name).map(|f| f.git).unwrap_or_default();
+        let git = snap
+            .files
+            .iter()
+            .find(|f| f.name == command.name)
+            .map(|f| f.git)
+            .unwrap_or_default();
         command.kept_out_of_git = git.kept_out;
         command.tracked = git.tracked;
         command.awaiting_commit = git.awaiting_commit;

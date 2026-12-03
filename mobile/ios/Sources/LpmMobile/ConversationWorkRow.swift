@@ -14,13 +14,19 @@ struct ConversationWorkRow: View {
         work.worked.map { "Worked \(formatDuration(Int($0.rounded())))" } ?? "Worked"
     }
     private var label: String { workLabel(steps: work.steps, edited: work.edited, ran: work.ran) }
+    private var line: Text {
+        let muted = [label, work.fixedLabel].compactMap { $0 }.joined(separator: ", ")
+        let line = Text(worked).foregroundStyle(.secondary) + Text(" · \(muted)").foregroundStyle(.tertiary)
+        guard let failed = work.failedLabel else { return line }
+        return line + Text(", ").foregroundStyle(.tertiary) + Text(failed).foregroundStyle(.red)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Button(action: toggle) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    ConversationDot(state: .done, running: false)
-                    (Text(worked).foregroundStyle(.secondary) + Text(" · \(label)").foregroundStyle(.tertiary))
+                    ConversationMark(state: work.failed.isEmpty ? .done : .failed, running: false)
+                    line
                         .font(.subheadline)
                         .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     Spacer(minLength: 4)
@@ -33,7 +39,8 @@ struct ConversationWorkRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(worked), \(label)")
+            .accessibilityLabel([worked, label, work.fixedLabel, work.failedLabel].compactMap { $0 }
+                .joined(separator: ", "))
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             if expanded {
                 VStack(alignment: .leading, spacing: 14) {
@@ -46,6 +53,10 @@ struct ConversationWorkRow: View {
                     Rectangle().fill(Color.primary.opacity(0.09)).frame(width: 1).accessibilityHidden(true)
                 }
                 .padding(.leading, 6)
+            } else if !work.failed.isEmpty {
+                // A step still failed shows while the turn is shut, so a failure
+                // never folds into a clean-looking turn.
+                ConversationRowView(row: .steps(work.failed.map { .tool($0) }), live: live, actions: actions)
             }
         }
     }

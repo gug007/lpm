@@ -39,7 +39,10 @@ fn unix_ipv4_ifaces() -> Vec<(Ipv4Addr, i32)> {
         if !entry.ifa_addr.is_null()
             && unsafe { (*entry.ifa_addr).sa_family } as i32 == libc::AF_INET
         {
-            out.push((unsafe { sockaddr_ipv4(entry.ifa_addr) }, entry.ifa_flags as i32));
+            out.push((
+                unsafe { sockaddr_ipv4(entry.ifa_addr) },
+                entry.ifa_flags as i32,
+            ));
         }
     });
     out

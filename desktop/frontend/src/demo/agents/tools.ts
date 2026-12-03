@@ -1,3 +1,4 @@
+import { duration } from "../ansi";
 import type { AgentStep } from "../seed/types";
 
 export type ToolStep = Extract<AgentStep, { kind: "tool" }>;
@@ -56,7 +57,7 @@ export function claudeTool(step: ToolStep): ClaudeTool {
     return {
       name: agent.kind ?? "Task",
       arg,
-      result: `Done (${plural(agent.steps ?? 0, "tool use")} · ${agent.took ?? 0}s)`,
+      result: `Done (${plural(agent.steps ?? 0, "tool use")} · ${duration((agent.took ?? 0) * 1000)})`,
     };
   }
   switch (label) {

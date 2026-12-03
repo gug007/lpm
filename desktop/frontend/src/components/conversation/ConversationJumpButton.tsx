@@ -1,5 +1,6 @@
 import { ArrowDown, BellRing } from "lucide-react";
 import { useAgentDialog } from "../../agentDialogScreen";
+import { AGENT_STATE_LABEL } from "../../agentStatus";
 
 const PILL =
   "absolute bottom-3 left-1/2 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] shadow-lg";
@@ -27,7 +28,7 @@ export function ConversationJumpButton({
     return (
       <button type="button" onClick={onClick} className={`${PILL} ${WAITING}`}>
         <BellRing size={13} aria-hidden="true" className="shrink-0 text-[var(--accent-amber-text)]" />
-        <span className="shrink-0">Needs you</span>
+        <span className="shrink-0">{AGENT_STATE_LABEL["needs-you"]}</span>
         {question && <span className="min-w-0 truncate font-normal text-[var(--text-secondary)]">· {question}</span>}
       </button>
     );

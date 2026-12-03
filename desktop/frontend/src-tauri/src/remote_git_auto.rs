@@ -7,13 +7,13 @@
 // drops its socket long before they finish. So the Mac owns the run end to
 // end, keeps the latest state per project, and broadcasts every change to all
 // paired phones; a phone that reconnects asks `gitAutoState` to catch up.
+use crate::aigen_limit::{Ai, Retry};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex, OnceLock};
-use crate::aigen_limit::{Ai, Retry};
 use tauri::AppHandle;
 
 const PENDING: &str = "pending";
@@ -334,7 +334,10 @@ impl Tracker {
     /// One AI generation with the desktop's saved pick. One that stops at a
     /// limit is tried once more as the settings say; one that still fails
     /// leaves its stop on the run and its sentence as the error.
-    fn generate(&self, f: impl Fn(String, &Ai) -> Result<String, String>) -> Result<String, String> {
+    fn generate(
+        &self,
+        f: impl Fn(String, &Ai) -> Result<String, String>,
+    ) -> Result<String, String> {
         let ai = Ai::saved();
         let first = self.generate_once(None, |id| f(id, &ai));
         let Err(e) = &first else { return first };

@@ -5,8 +5,9 @@
 //! at work here under the phone's push key and sends it through the push relay.
 //! The snapshot that finds nothing left at work ends it.
 use super::{
-    answer, clear_push_token, dialog, load_config, make_push_device, on_screen_devices, post_relay, relay_client,
-    relay_envelope, scoped_devices, seal_push, Delivery, PushDevice, RemoteHub, PUSH_PLATFORM_FCM,
+    answer, clear_push_token, dialog, load_config, make_push_device, on_screen_devices, post_relay,
+    relay_client, relay_envelope, scoped_devices, seal_push, Delivery, PushDevice, RemoteHub,
+    PUSH_PLATFORM_FCM,
 };
 use crate::remotestore::Device;
 use crate::status::{
@@ -293,7 +294,11 @@ fn dismiss_at(snap: &Value) -> i64 {
 fn relay_body(dev: &PushDevice, blob: String, dismiss_at: Option<i64>, urgent: bool) -> String {
     let mut body = relay_envelope(dev, blob);
     body["type"] = json!("liveactivity");
-    body["event"] = json!(if dismiss_at.is_some() { "end" } else { "update" });
+    body["event"] = json!(if dismiss_at.is_some() {
+        "end"
+    } else {
+        "update"
+    });
     body["urgent"] = json!(urgent);
     if let Some(at) = dismiss_at {
         body["dismissAt"] = json!(at);

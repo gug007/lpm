@@ -39,7 +39,8 @@ fn what_a_job_reacted_to_is_saved_and_an_older_state_still_reads() {
     let mut st = crate::jobs::JobState::default();
     assert!(!serde_json::to_string(&st).unwrap().contains("pastEvents"));
     st.past_events = vec!["commit:a".into(), "day:2026-11-24".into()];
-    let back: crate::jobs::JobState = serde_json::from_str(&serde_json::to_string(&st).unwrap()).unwrap();
+    let back: crate::jobs::JobState =
+        serde_json::from_str(&serde_json::to_string(&st).unwrap()).unwrap();
     assert_eq!(back.past_events, st.past_events);
 
     let old: crate::jobs::JobState =

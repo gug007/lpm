@@ -27,7 +27,8 @@ fn read_to_string(path: &std::path::Path) -> Result<String, String> {
 }
 
 fn validate_yaml(content: &str) -> Result<(), String> {
-    serde_norway::from_str::<serde_norway::Value>(content).map_err(|e| format!("invalid YAML: {e}"))?;
+    serde_norway::from_str::<serde_norway::Value>(content)
+        .map_err(|e| format!("invalid YAML: {e}"))?;
     Ok(())
 }
 
@@ -319,8 +320,7 @@ mod tests {
         std::fs::write(&path, original).unwrap();
         let clash = format!("{original}  api:\n    cmd: b\n    port: 3000\n");
 
-        let error =
-            apply_file_at_revision(&path, &content_revision(original), &clash).unwrap_err();
+        let error = apply_file_at_revision(&path, &content_revision(original), &clash).unwrap_err();
 
         assert!(error.contains("3000 is also web's port"), "{error}");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), original);

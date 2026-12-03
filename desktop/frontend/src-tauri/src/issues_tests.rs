@@ -52,13 +52,18 @@ fn the_prompt_names_the_issue_first() {
     assert!(text.prompt.starts_with(
         "Work on issue #431: Retry failed webhooks\nhttps://github.com/o/r/issues/431\n\nStripe"
     ));
-    assert_eq!(text_of(&discussion("")).prompt, "Work on issue #7: T\nhttps://x/7");
+    assert_eq!(
+        text_of(&discussion("")).prompt,
+        "Work on issue #7: T\nhttps://x/7"
+    );
 }
 
 #[test]
 fn a_long_issue_is_cut_and_says_how_to_read_the_rest() {
     let text = text_of(&discussion(&"x".repeat(PROMPT_CHARS * 2)));
-    assert!(text.prompt.ends_with("…\n\nRead the rest with `gh issue view 7 --comments`."));
+    assert!(text
+        .prompt
+        .ends_with("…\n\nRead the rest with `gh issue view 7 --comments`."));
     assert!(text.prompt.chars().count() < PROMPT_CHARS + 80);
 
     let lines = "line\n".repeat(MENTION_LINES + 5);

@@ -9,8 +9,8 @@ enum ConversationRow: Identifiable, Equatable {
     case steps([ConversationStep])
     /// A subagent's call, on a card of its own.
     case agent(ConversationItem)
-    /// The to-do list a to-do update left.
-    case plan(ConversationItem, [ConversationTodo])
+    /// The to-do list a to-do update left, by the update's id.
+    case plan(id: String, todos: [ConversationTodo])
     /// A finished turn's work, behind one line.
     case work(ConversationWork)
     /// Where a day starts, above the entry `first`.
@@ -21,7 +21,8 @@ enum ConversationRow: Identifiable, Equatable {
 
     var id: String {
         switch self {
-        case .item(let item), .agent(let item), .plan(let item, _): return item.id
+        case .item(let item), .agent(let item): return item.id
+        case .plan(let id, _): return id
         case .steps(let steps): return "steps:" + (steps.first?.firstCall?.id ?? "")
         case .work(let work): return "work:" + work.turn
         case .day(_, let first): return "day:" + first
@@ -33,7 +34,8 @@ enum ConversationRow: Identifiable, Equatable {
     /// Whether entry `id` is in this row, folded away or not.
     func holds(_ id: String) -> Bool {
         switch self {
-        case .item(let item), .agent(let item), .plan(let item, _): return item.id == id
+        case .item(let item), .agent(let item): return item.id == id
+        case .plan(let plan, _): return plan == id
         case .steps(let steps): return steps.contains { $0.calls.contains { $0.id == id } }
         case .work(let work): return work.rows.contains { $0.holds(id) }
         case .day, .gap, .turnEnd: return false
@@ -74,6 +76,15 @@ struct ConversationWork: Equatable {
     /// Commands run.
     let ran: Int
     let rows: [ConversationRow]
+    /// Calls still failed when the turn ended, shown without opening it.
+    var failed: [ConversationItem] = []
+    /// Failed calls a later run of the same step put right.
+    var fixed = 0
+
+    /// "1 failed", while a call is.
+    var failedLabel: String? { failed.isEmpty ? nil : "\(failed.count) failed" }
+    /// "1 failed, then passed": failures a later run of the same step put right.
+    var fixedLabel: String? { fixed == 0 ? nil : "\(fixed) failed, then passed" }
 }
 
 /// "14 steps, edited 3 files, ran 4 commands".
@@ -95,7 +106,7 @@ func gapLabel(hours: Int) -> String {
 /// "Read 3 files", "Searched twice", "Read 2 files, searched once" — or what the
 /// last call is at while the agent is still going.
 func lookupsLabel(_ items: [ConversationItem], live: Bool) -> String {
-    let calls = items.compactMap(\.tool)
+    let calls = items.compactMap(\.tool).filter(\.isLookup)
     if live, let last = calls.last, last.state == .running {
         return last.what == "read" ? "Reading…" : "Searching…"
     }
@@ -107,7 +118,7 @@ func lookupsLabel(_ items: [ConversationItem], live: Bool) -> String {
     return searches == 0 ? read : "\(read), searched \(times)"
 }
 
-private func conversationCount(_ n: Int, _ one: String, _ many: String) -> String {
+func conversationCount(_ n: Int, _ one: String, _ many: String) -> String {
     "\(n.formatted()) \(n == 1 ? one : many)"
 }
 
@@ -117,7 +128,7 @@ extension ConversationItem {
     var preview: String {
         let words: String
         switch kind {
-        case .prompt(let text, _), .notice(let text): words = Self.firstLine(text)
+        case .prompt(let text, _), .notice(let text, _): words = Self.firstLine(text)
         case .text(let text): words = MarkdownText.plainText(Self.firstLine(text))
         case .tool(let tool): words = tool.subject.isEmpty ? tool.verb : "\(tool.verb) \(tool.subject)"
         }

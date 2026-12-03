@@ -14,6 +14,8 @@
     <string name="ui_git_status_conflicted">Merge conflict</string>
     <string name="ui_agent_ask_option">Option %1$s: %2$s</string>
     <string name="ui_agent_ask_sent">Sent</string>
+    <string name="ui_agent_ask_recommended">Recommended</string>
+    <string name="ui_agent_ask_type_in_terminal">Type it in the terminal</string>
     <string name="ui_dictate">Dictate</string>
     <string name="ui_dictation_stop">Stop and insert</string>
     <string name="ui_dictation_transcribing">Transcribing…</string>

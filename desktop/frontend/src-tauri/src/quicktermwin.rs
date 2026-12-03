@@ -95,7 +95,12 @@ fn place(app: &AppHandle, win: &WebviewWindow) {
         return;
     };
     let area = monitor.work_area();
-    let (x, y, w, h) = frame(area.position.x, area.position.y, area.size.width, area.size.height);
+    let (x, y, w, h) = frame(
+        area.position.x,
+        area.position.y,
+        area.size.width,
+        area.size.height,
+    );
     let _ = win.set_size(PhysicalSize::new(w, h));
     let _ = win.set_position(PhysicalPosition::new(x, y));
 }

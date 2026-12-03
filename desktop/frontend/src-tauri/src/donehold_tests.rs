@@ -76,7 +76,11 @@ fn no_clock_turns_a_pause_into_a_finish() {
     assert_eq!(verdict(&hours_in), Verdict::Hold);
     assert!(hours_in.paused());
     assert!(hours_in.notice_due());
-    assert!(!Observed { why, ..observed(NOTICE_MS - 1) }.notice_due());
+    assert!(!Observed {
+        why,
+        ..observed(NOTICE_MS - 1)
+    }
+    .notice_due());
     let sub_agents = Observed {
         children: true,
         why,
@@ -190,9 +194,21 @@ fn a_hold_for_a_shell_alone_is_a_pause() {
         waits: true,
         ..Default::default()
     };
-    assert!(Observed { why, ..observed(60_000) }.paused());
-    assert!(!Observed { why, ..observed(40) }.paused());
-    assert!(Observed { why, ..observed(NOTICE_MS * 4) }.paused());
+    assert!(Observed {
+        why,
+        ..observed(60_000)
+    }
+    .paused());
+    assert!(!Observed {
+        why,
+        ..observed(40)
+    }
+    .paused());
+    assert!(Observed {
+        why,
+        ..observed(NOTICE_MS * 4)
+    }
+    .paused());
     let sub_agents = Observed {
         children: true,
         why,

@@ -39,7 +39,10 @@ fn install() {
 
 fn uninstall() -> Result<(), String> {
     let settings = strip_hooks_json_at(&claude_settings_path());
-    for path in account_settings_copies().into_iter().chain(profile_settings()) {
+    for path in account_settings_copies()
+        .into_iter()
+        .chain(profile_settings())
+    {
         let _ = strip_hooks_json_at(&path);
     }
     settings
@@ -139,7 +142,9 @@ fn reset_claude_hooks_at(path: &Path) -> Result<(), String> {
             serde_json::from_slice::<Value>(&data)
                 .map_err(|e| format!("invalid JSON in Claude settings: {e}"))?;
         }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound && path.parent().is_some_and(Path::is_dir) => {}
+        Err(e)
+            if e.kind() == std::io::ErrorKind::NotFound
+                && path.parent().is_some_and(Path::is_dir) => {}
         Err(e) => return Err(format!("cannot read Claude settings: {e}")),
     }
     install_claude_hooks_at(path)
@@ -237,32 +242,65 @@ pub(super) fn merge_claude_hooks_in(data: &[u8], form: &HookForm) -> Option<Vec<
     let set_resume = claude_resume_cmd();
 
     append_hook(hooks, "SessionStart", claude_hook(&set_resume, ""));
-    append_hook(hooks, "UserPromptSubmit", claude_hook(&claude_prompt_cmd(), ""));
+    append_hook(
+        hooks,
+        "UserPromptSubmit",
+        claude_hook(&claude_prompt_cmd(), ""),
+    );
     append_hook(hooks, "PreToolUse", claude_hook(&set_tool, ""));
     // Answering a dialog fires no hook of its own; a tool that ran or failed
     // after it is the first sign the agent is back at work (agentturn.rs covers
     // the answer itself). A sub-agent's says so for its own question only.
     append_hook(hooks, "PostToolUse", claude_hook(&claude_work_cmd(), ""));
-    append_hook(hooks, "PostToolUseFailure", claude_hook(&claude_work_cmd(), ""));
+    append_hook(
+        hooks,
+        "PostToolUseFailure",
+        claude_hook(&claude_work_cmd(), ""),
+    );
     // PermissionRequest fires as the dialog opens; the permission_prompt
     // Notification only after it has sat unanswered for 6 s.
-    append_hook(hooks, "PermissionRequest", claude_hook(&claude_ask_cmd(false), ""));
+    append_hook(
+        hooks,
+        "PermissionRequest",
+        claude_hook(&claude_ask_cmd(false), ""),
+    );
     // An MCP dialog's spinner keeps animating while it waits, so only its own
     // ElicitationResult may end this Waiting (agentturn.rs).
     append_hook(hooks, "Elicitation", claude_hook(&claude_ask_cmd(true), ""));
-    append_hook(hooks, "ElicitationResult", claude_hook(&claude_work_cmd(), ""));
-    append_hook(hooks, "Notification", claude_hook(&set_waiting, CLAUDE_ASKS));
+    append_hook(
+        hooks,
+        "ElicitationResult",
+        claude_hook(&claude_work_cmd(), ""),
+    );
+    append_hook(
+        hooks,
+        "Notification",
+        claude_hook(&set_waiting, CLAUDE_ASKS),
+    );
     // A /compact is model work started without a prompt; compaction inside a
     // turn (matcher "auto") is already covered by the turn's own reports. Its
     // end takes back only the Running it started itself.
     let set_compacting = claude_main_thread_cmd("set_status '$pq' claude_code_${sid:-$LPM_PANE_ID} Running --icon=bolt --color=#4C8DFF --pane=$LPM_PANE_ID --compact");
-    let clear_compacted = claude_sid_cmd("clear_status '$pq' claude_code_${sid:-$LPM_PANE_ID} --live --compact");
+    let clear_compacted =
+        claude_sid_cmd("clear_status '$pq' claude_code_${sid:-$LPM_PANE_ID} --live --compact");
     append_hook(hooks, "PreCompact", claude_hook(&set_compacting, "manual"));
-    append_hook(hooks, "PostCompact", claude_hook(&clear_compacted, "manual"));
+    append_hook(
+        hooks,
+        "PostCompact",
+        claude_hook(&clear_compacted, "manual"),
+    );
     append_hook(hooks, "Stop", claude_hook(&claude_stop_cmd(), ""));
     append_hook(hooks, "StopFailure", claude_hook(&set_error, ""));
-    append_hook(hooks, "SubagentStart", claude_hook(&claude_child_cmd("start"), ""));
-    append_hook(hooks, "SubagentStop", claude_hook(&claude_child_cmd("stop"), ""));
+    append_hook(
+        hooks,
+        "SubagentStart",
+        claude_hook(&claude_child_cmd("start"), ""),
+    );
+    append_hook(
+        hooks,
+        "SubagentStop",
+        claude_hook(&claude_child_cmd("stop"), ""),
+    );
     append_hook(hooks, "SessionEnd", claude_hook(&clear, ""));
 
     changed_json(&settings, &original)
@@ -430,7 +468,9 @@ fn claude_ask_cmd(held: bool) -> String {
 /// finish waits for the last of them (agentchildren.rs). Claude's own side
 /// agents (a title, a summary) report no type and are left out.
 fn claude_child_cmd(phase: &str) -> String {
-    let frame = format!("agent_child '$pq' claude_code_${{sid:-$LPM_PANE_ID}} $a {phase} --pane=$LPM_PANE_ID");
+    let frame = format!(
+        "agent_child '$pq' claude_code_${{sid:-$LPM_PANE_ID}} $a {phase} --pane=$LPM_PANE_ID"
+    );
     claude_sub_agent_cmd(
         r#"t=$(printf '%s' "$q" | sed -n 's/.*"agent_type"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'); [ -n "$a" ] && [ -n "$t" ] || exit 0;"#,
         &frame,

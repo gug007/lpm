@@ -3,12 +3,26 @@ import SwiftUI
 /// Under an agent waiting on a choice: what it asks, read off its terminal, with
 /// the agent's own options to answer from the list — the desktop sidebar's card
 /// (SidebarAgentAsk.tsx), in its amber.
+///
+/// In a conversation the card shows the step the agent waits on whole, as the
+/// desktop's ConversationAsk does: `title` says what it wants, `counts` what its
+/// edit adds and removes, and `step` draws its command or diff in place of the
+/// dialog's details, which otherwise show whole when `clampDetails` is off. Its
+/// `header` says who asks and for how long, over a plain card whose answers read as
+/// the conversation words them (ConversationAsk.optionText).
 struct AgentAskCard: View {
     @Environment(AppModel.self) private var model
     let read: AgentDialogRead
     let dialog: AgentDialog
     /// Opens the agent's tab: a typed option is answered there.
     let open: () -> Void
+    var header: AnyView? = nil
+    var title: String? = nil
+    var counts: (added: Int, removed: Int)? = nil
+    var clampDetails = true
+    var step: AnyView? = nil
+    /// After an option is sent on its way.
+    var onPicked: ((AgentDialogOption) -> Void)? = nil
     /// Details shown in full; the rest stop at three lines. For a command prompt
     /// the last detail is the command itself.
     @State private var expanded: Set<Int> = []
@@ -18,20 +32,35 @@ struct AgentAskCard: View {
     private var answered: Bool { store.isAnswered(read) }
     private var error: String? { store.errors[read.terminalId] }
     private var busy: Bool { picking != nil || answered }
+    private var inConversation: Bool { header != nil }
+    private var corner: CGFloat { inConversation ? 14 : 12 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !dialog.question.isEmpty {
-                Text(dialog.question)
-                    .font(.subheadline.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: inConversation ? 10 : 8) {
+            if let header { header }
+            let heading = title ?? dialog.question
+            if !heading.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(heading)
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let counts {
+                        DiffStat(added: counts.added, removed: counts.removed)
+                            .font(.caption)
+                            .monospacedDigit()
+                    }
+                }
             }
-            ForEach(Array(dialog.details.enumerated()), id: \.offset) { index, detail in
-                Text(detail)
-                    .font(.footnote.monospaced())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(expanded.contains(index) ? nil : 3)
-                    .onTapGesture { expanded.formSymmetricDifference([index]) }
+            if let step {
+                step
+            } else {
+                ForEach(Array(dialog.details.enumerated()), id: \.offset) { index, detail in
+                    Text(detail)
+                        .font(.footnote.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(!clampDetails || expanded.contains(index) ? nil : 3)
+                        .onTapGesture { expanded.formSymmetricDifference([index]) }
+                }
             }
             ForEach(dialog.options) { option in
                 optionButton(option)
@@ -47,36 +76,46 @@ struct AgentAskCard: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(10)
+        .padding(inConversation ? 12 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(inConversation ? Color.primary.opacity(0.04) : Color.orange.opacity(0.08),
+                    in: RoundedRectangle(cornerRadius: corner, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.orange.opacity(0.3))
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .strokeBorder(Color.orange.opacity(inConversation ? 0.32 : 0.3))
         }
         .accessibilityElement(children: .contain)
         .onChange(of: dialog.id) { _, _ in expanded = [] }
     }
 
     private func optionButton(_ option: AgentDialogOption) -> some View {
-        Button {
+        let words = inConversation ? ConversationAsk.optionText(option) : (label: option.label, recommended: false)
+        let meaning = inConversation && option.typed && option.description.isEmpty
+            ? "Type it in the terminal" : option.description
+        return Button {
             store.pick(option, of: read)
             if option.typed { open() }
+            onPicked?(option)
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(option.key)
-                    .font(.caption.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(.orange)
-                    .frame(minWidth: 22, minHeight: 22)
-                    .background(Color.orange.opacity(0.15), in: Circle())
+                keyCap(option.key)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(option.label)
-                        .font(.subheadline)
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !option.description.isEmpty {
-                        Text(option.description)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(words.label)
+                            .font(inConversation ? .subheadline.weight(.medium) : .subheadline)
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if words.recommended {
+                            Text("Recommended")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.green)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Color.green.opacity(0.14), in: Capsule())
+                        }
+                    }
+                    if !meaning.isEmpty {
+                        Text(meaning)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -86,7 +125,7 @@ struct AgentAskCard: View {
                 if picking == option.key {
                     ProgressView().controlSize(.small)
                 } else if option.typed {
-                    Image(systemName: "keyboard")
+                    Image(systemName: inConversation ? "apple.terminal" : "keyboard")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -94,14 +133,42 @@ struct AgentAskCard: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground),
+            .background(inConversation ? Color.primary.opacity(0.025) : Color(.secondarySystemGroupedBackground),
                         in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                if inConversation {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.12))
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(busy)
         .opacity(busy && picking != option.key ? 0.5 : 1)
-        .accessibilityLabel("Option \(option.key): \(option.label)")
+        .accessibilityLabel("Option \(option.key): \(words.label)")
+        .accessibilityValue(words.recommended ? "Recommended" : "")
         .accessibilityHint(option.typed ? "Opens the tab to type an answer" : "Sends this answer to the agent")
+    }
+
+    /// The number that picks an option: in the sidebar's amber, or in a conversation
+    /// plain, as the desktop card draws it.
+    @ViewBuilder
+    private func keyCap(_ key: String) -> some View {
+        if inConversation {
+            Text(key)
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 20, minHeight: 20)
+                .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+        } else {
+            Text(key)
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(.orange)
+                .frame(minWidth: 22, minHeight: 22)
+                .background(Color.orange.opacity(0.15), in: Circle())
+        }
     }
 }

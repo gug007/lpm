@@ -2,28 +2,36 @@ import { useState } from "react";
 import { Bot } from "lucide-react";
 import { count } from "../../count";
 import { capitalized } from "../../generate";
+import { useNow } from "../../hooks/useNow";
 import { formatDuration } from "../../jobsFormat";
 import { plainText } from "../../conversation/plainText";
 import type { ToolItem } from "../../conversation/types";
-import { ConversationDot, dotTone } from "./ConversationDot";
+import { ConversationMark, markTone } from "./ConversationMark";
 import { ConversationStepDetail } from "./ConversationStepDetail";
-import { LINK_BUTTON, SURFACE, useConversationState } from "./conversationScope";
+import { LINK_BUTTON, MONO, SURFACE, useConversationState } from "./conversationScope";
 
 const kindLabel = (kind?: string) => (kind ? `${capitalized(kind)} agent` : "Agent");
 
 // A subagent the agent sent off, on a card of its own: what it was asked, how
-// long it took, and the start of what it found.
+// long it took, and the start of what it found. While it works, how long it has
+// been at it, its steps so far and the newest of them, where the agent says.
 export function ConversationAgent({ item }: { item: ToolItem }) {
-  const { live } = useConversationState();
+  const live = useConversationState((state) => state.live);
+  const revealed = useConversationState((state) => state.revealed);
   const [open, setOpen] = useState(false);
   const run = item.agent ?? {};
-  const tone = dotTone(item.state, live);
+  const tone = markTone(item.state, live);
   const failed = item.state === "failed";
-  const meta = [
-    kindLabel(run.kind),
-    tone === "running" ? "Running" : run.took !== undefined && formatDuration(run.took),
-    run.steps !== undefined && count(run.steps, "step", "steps"),
-  ].filter(Boolean);
+  const now = useNow(tone === "running" && item.at !== undefined, 1000);
+  const time =
+    tone === "running"
+      ? item.at !== undefined
+        ? formatDuration(Math.max(0, Math.floor((now - item.at) / 1000)))
+        : "Running"
+      : tone === "stopped"
+        ? "Stopped"
+        : run.took !== undefined && formatDuration(run.took);
+  const meta = [kindLabel(run.kind), time, run.steps !== undefined && count(run.steps, "step", "steps")].filter(Boolean);
   const report = run.report ? plainText(run.report) : "";
   return (
     <div
@@ -36,14 +44,19 @@ export function ConversationAgent({ item }: { item: ToolItem }) {
         <span className="min-w-0 flex-1 truncate font-semibold text-[var(--text-primary)]">{item.subject || item.verb}</span>
       </div>
       <p className="flex min-w-0 items-center gap-1.5 text-xs text-[var(--text-muted)]">
-        <ConversationDot tone={tone} />
+        <ConversationMark tone={tone} />
         <span className="min-w-0">
           {meta.join(" · ")}
           {item.note && <span className={failed ? "text-[var(--accent-red-text)]" : ""}> · {item.note}</span>}
         </span>
       </p>
+      {tone === "running" && run.now && (
+        <p className={`min-w-0 truncate text-[var(--text-secondary)] ${MONO}`}>{run.now}</p>
+      )}
       {report && (
-        <p className="line-clamp-3 select-text text-[13px] leading-[1.5] text-[var(--text-secondary)]">{report}</p>
+        <p className={`${revealed ? "" : "line-clamp-3"} select-text text-[13px] leading-[1.5] text-[var(--text-secondary)]`}>
+          {report}
+        </p>
       )}
       <button type="button" onClick={() => setOpen((was) => !was)} className={`self-start ${LINK_BUTTON}`}>
         {`${open ? "Hide" : "Show"} ${report ? "the full report" : "details"}`}

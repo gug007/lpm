@@ -29,6 +29,7 @@ final class DemoServer {
         registerTabMenuHandlers()
         registerAnswersHandlers()
         registerConversationHandlers()
+        registerQueuedHandlers()
         registerGitHandlers()
         registerGitDiscardHandlers()
         registerMergeConflictHandlers()

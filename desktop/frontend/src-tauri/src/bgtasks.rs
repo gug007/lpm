@@ -158,7 +158,13 @@ pub fn take_unnoticed(project: &str, key: &str) -> Option<Vec<String>> {
     for (id, _) in &shells.waited {
         new |= shells.noticed.insert(id.clone());
     }
-    new.then(|| shells.waited.iter().map(|(_, label)| label.clone()).collect())
+    new.then(|| {
+        shells
+            .waited
+            .iter()
+            .map(|(_, label)| label.clone())
+            .collect()
+    })
 }
 
 /// Every shell seen running so far keeps no later Done back. The user marked

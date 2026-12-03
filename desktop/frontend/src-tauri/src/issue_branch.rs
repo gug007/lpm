@@ -58,7 +58,11 @@ pub(crate) fn free(repo: &Path, name: &str) -> String {
 
 pub(crate) fn link(repo: &Path, branch: &str, number: u64) -> Result<(), String> {
     let key = format!("branch.{branch}.{KEY}");
-    git_out(&repo.to_string_lossy(), &["config", &key, &number.to_string()]).map(|_| ())
+    git_out(
+        &repo.to_string_lossy(),
+        &["config", &key, &number.to_string()],
+    )
+    .map(|_| ())
 }
 
 /// The issue the checkout's branch was started from.

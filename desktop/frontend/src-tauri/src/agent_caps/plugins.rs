@@ -53,7 +53,10 @@ fn plugin_enabled(settings: Option<&Value>, name: &str) -> bool {
 
 fn claude_plugins(home: &Path, out: &mut AgentCapabilities) {
     for (name, install_path, on) in installed_plugins(home) {
-        let marketplace = name.split_once('@').map(|(_, m)| m.to_string()).unwrap_or_default();
+        let marketplace = name
+            .split_once('@')
+            .map(|(_, m)| m.to_string())
+            .unwrap_or_default();
         let mut cap = AgentCapability::new("claude", KIND_PLUGIN, "user", &name);
         cap.path = install_path.to_string_lossy().into_owned();
         cap.enabled = on;
@@ -106,13 +109,16 @@ fn claude_hooks(home: &Path, root: Option<&Path>, out: &mut AgentCapabilities) {
             let lpm_owned = matchers.to_string().contains("lpm-hook");
             let mut cap = AgentCapability::new("claude", KIND_HOOK, scope, event);
             cap.path = path.to_string_lossy().into_owned();
-            cap.detail = if lpm_owned { "installed by lpm".into() } else { String::new() };
+            cap.detail = if lpm_owned {
+                "installed by lpm".into()
+            } else {
+                String::new()
+            };
             cap.description = format!("{count} matcher{}", if count == 1 { "" } else { "s" });
             out.items.push(cap);
         }
     }
 }
-
 
 pub fn scan(home: &Path, root: Option<&Path>, out: &mut AgentCapabilities) {
     claude_plugins(home, out);
@@ -143,7 +149,10 @@ mod tests {
     #[test]
     fn missing_settings_disables_rather_than_panicking() {
         assert!(!plugin_enabled(None, "figma@official"));
-        assert!(!plugin_enabled(Some(&serde_json::json!({})), "figma@official"));
+        assert!(!plugin_enabled(
+            Some(&serde_json::json!({})),
+            "figma@official"
+        ));
     }
 
     #[test]
@@ -163,5 +172,4 @@ mod tests {
         let noise = serde_json::json!({ "$schema": "https://example/schema.json", "version": 2 });
         assert!(from_plugin_json(&noise, "/p/.mcp.json").is_empty());
     }
-
 }

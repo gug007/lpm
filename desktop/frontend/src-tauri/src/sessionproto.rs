@@ -35,7 +35,10 @@ pub enum Request {
     /// walks listening pids up to these.
     AllPanes,
     /// Rendered scrollback for a pane: `history` lines of it, plus the screen.
-    Capture { pane: String, history: usize },
+    Capture {
+        pane: String,
+        history: usize,
+    },
     /// Replace a session: tear down any session of this name (reaping its
     /// process trees) and open one pane per spec.
     Start {
@@ -49,14 +52,24 @@ pub enum Request {
     },
     /// Type a line into a pane's shell (the text, then Enter). A pane whose
     /// shell has exited gets a new shell, under a new id, to run it.
-    Send { pane: String, text: String },
+    Send {
+        pane: String,
+        text: String,
+    },
     /// SIGINT the pane's foreground job, then clear its screen and scrollback.
     /// The shell stays, so the service can be started again in place.
-    Interrupt { pane: String },
-    KillPane { pane: String },
+    Interrupt {
+        pane: String,
+    },
+    KillPane {
+        pane: String,
+    },
     /// Tear down a session. `wait` reaps the process trees before replying, so
     /// a restart can't race a still-bound port.
-    KillSession { session: String, wait: bool },
+    KillSession {
+        session: String,
+        wait: bool,
+    },
     /// Tear every session down and retire the daemon. Uninstall, and moving
     /// services onto a newer build — stopping the app must never end the work
     /// it started.

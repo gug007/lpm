@@ -34,6 +34,7 @@ import cx.lpm.mobile.core.data.push.PushRegistrar
 import cx.lpm.mobile.core.data.push.PushStore
 import cx.lpm.mobile.core.data.push.ResolvedPush
 import cx.lpm.mobile.core.data.push.WaitingHeadsUp
+import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
 import cx.lpm.mobile.core.data.runafter.RunAfterStore
 import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.MacSession
@@ -133,6 +134,7 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::TalkStore),
             SessionStore.Factory(::RunAfterStore),
             SessionStore.Factory(::TodosStore),
+            SessionStore.Factory(::QueuedPromptsStore),
             SessionStore.Factory(::LinkIconStore)
         )
     )

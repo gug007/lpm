@@ -17,6 +17,7 @@ interface FileViewerModalProps {
   choices?: string[];
   layout?: FileViewerLayout;
   overDialog?: boolean;
+  diff?: boolean;
   // Set when the host can swap in another file, which steps through a folder's
   // images.
   onNavigate?: (absPath: string) => void;
@@ -54,6 +55,7 @@ export function FileViewerModal({
   choices,
   layout,
   overDialog,
+  diff,
   onNavigate,
   onClose,
 }: FileViewerModalProps) {
@@ -97,6 +99,7 @@ export function FileViewerModal({
           col={col}
           projectRoot={projectRoot}
           onHost={onHost}
+          diff={diff}
           editing={editing}
           onEditingChange={setEditing}
           layout={layout}

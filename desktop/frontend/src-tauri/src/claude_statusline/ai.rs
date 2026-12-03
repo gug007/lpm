@@ -75,7 +75,11 @@ pub(super) fn extract_base_script(code: &str) -> String {
 
 /// The current status line to use as the base for an AI edit, resolved from the
 /// same selection the preview uses. None when there is nothing to build on.
-pub(super) fn ai_base_for_selection_at(selection: &Value, dir: &Path, settings_path: &Path) -> Option<String> {
+pub(super) fn ai_base_for_selection_at(
+    selection: &Value,
+    dir: &Path,
+    settings_path: &Path,
+) -> Option<String> {
     match resolve_preview_code(selection, dir, settings_path)
         .ok()
         .flatten()

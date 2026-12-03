@@ -115,7 +115,9 @@ fn concerns(key: Key, entry: &StatusEntry) -> bool {
 /// while its finish is held for background work: Esc interrupts nothing there.
 /// Ctrl+C can — it stops the background agents, when it doesn't copy.
 fn idle_key(key: Key, project: &str, entry: &StatusEntry) -> bool {
-    key == Key::Interrupt && entry.value == crate::status::STATUS_RUNNING && crate::donehold::idle(project, &entry.key)
+    key == Key::Interrupt
+        && entry.value == crate::status::STATUS_RUNNING
+        && crate::donehold::idle(project, &entry.key)
 }
 
 struct Watch {
@@ -390,7 +392,11 @@ fn sweep(app: &AppHandle) -> bool {
     for (project, entry) in store.live_agent_entries() {
         let sess = crate::pty::session(&ptys, &entry.pane_id);
         let claude = AgentKind::of_key(&entry.key) == Some(AgentKind::Claude);
-        if claude && sess.as_deref().is_some_and(|s| now - s.last_output().max(entry.reported_at) >= CHILDREN_SILENCE_MS) {
+        if claude
+            && sess.as_deref().is_some_and(|s| {
+                now - s.last_output().max(entry.reported_at) >= CHILDREN_SILENCE_MS
+            })
+        {
             crate::agentchildren::forget(&project, &entry.key);
         }
         let waiting_on_work = crate::agentchildren::busy(&project, &entry.key)
@@ -472,11 +478,17 @@ mod tests {
             value: STATUS_RUNNING.into(),
             ..Default::default()
         };
-        let shell = crate::donehold::Why { waits: true, drawing: false };
+        let shell = crate::donehold::Why {
+            waits: true,
+            drawing: false,
+        };
         crate::donehold::hold_for_test(project, key, shell);
         assert!(stops_agents(true, project, &running));
         crate::donehold::cancel(project, key);
-        assert!(!stops_agents(true, project, &running), "a working turn is interrupted");
+        assert!(
+            !stops_agents(true, project, &running),
+            "a working turn is interrupted"
+        );
     }
 
     #[test]
@@ -501,7 +513,10 @@ mod tests {
     }
 
     fn every(from: i64, gap: i64, to: i64) -> Vec<i64> {
-        (0..).map(|i| from + i * gap).take_while(|at| *at <= to).collect()
+        (0..)
+            .map(|i| from + i * gap)
+            .take_while(|at| *at <= to)
+            .collect()
     }
 
     // wl-w8b: a click in the pane during a Bash approval read as an answer, and
@@ -511,12 +526,24 @@ mod tests {
         let since = 1_000;
         let now = since + WINDOW_MS;
         let blink = every(since + 60, 604, now);
-        assert!(outcome(since, *blink.last().unwrap(), &blink, true, now).is_none(), "a blink");
+        assert!(
+            outcome(since, *blink.last().unwrap(), &blink, true, now).is_none(),
+            "a blink"
+        );
         let spinner = every(since + 60, 400, now);
         let drew = *spinner.last().unwrap();
-        assert!(matches!(outcome(since, drew, &spinner, true, now), Some(Outcome::Resumed)));
-        assert!(matches!(outcome(since, since + 100, &[], true, since + 2_100), Some(Outcome::Ended)));
-        assert!(matches!(outcome(since, since + 29_900, &blink, true, since + GIVE_UP_MS), Some(Outcome::Unsure)));
+        assert!(matches!(
+            outcome(since, drew, &spinner, true, now),
+            Some(Outcome::Resumed)
+        ));
+        assert!(matches!(
+            outcome(since, since + 100, &[], true, since + 2_100),
+            Some(Outcome::Ended)
+        ));
+        assert!(matches!(
+            outcome(since, since + 29_900, &blink, true, since + GIVE_UP_MS),
+            Some(Outcome::Unsure)
+        ));
     }
 
     // wl-w9b: Enter on a background sub-agent's dialog, after which only the
@@ -526,7 +553,10 @@ mod tests {
         let since = 1_000;
         let now = since + WINDOW_MS;
         let footer = every(since + 970, 1_000, now);
-        assert!(matches!(outcome(since, *footer.last().unwrap(), &footer, false, now), Some(Outcome::Resumed)));
+        assert!(matches!(
+            outcome(since, *footer.last().unwrap(), &footer, false, now),
+            Some(Outcome::Resumed)
+        ));
     }
 
     // Text selected in Claude and copied with ⌘C, which reaches it as Ctrl+C:
@@ -535,14 +565,32 @@ mod tests {
     #[test]
     fn a_ctrl_c_that_only_copied_leaves_the_footer_drawing() {
         let since = 1_000;
-        let footer = [100, 300, 1_200, 1_300, 2_200, 2_300, 3_200, 3_300, 4_100].map(|at| since + at);
+        let footer =
+            [100, 300, 1_200, 1_300, 2_200, 2_300, 3_200, 3_300, 4_100].map(|at| since + at);
         for now in (since..=since + WINDOW_MS).step_by(50) {
-            let drew = footer.iter().copied().filter(|at| *at <= now).max().unwrap_or(since);
-            assert!(!matches!(outcome(since, drew, &footer, false, now), Some(Outcome::Ended)), "at {now}");
+            let drew = footer
+                .iter()
+                .copied()
+                .filter(|at| *at <= now)
+                .max()
+                .unwrap_or(since);
+            assert!(
+                !matches!(
+                    outcome(since, drew, &footer, false, now),
+                    Some(Outcome::Ended)
+                ),
+                "at {now}"
+            );
         }
-        assert!(matches!(outcome(since, since + 4_100, &footer, false, since + 4_100), Some(Outcome::Resumed)));
+        assert!(matches!(
+            outcome(since, since + 4_100, &footer, false, since + 4_100),
+            Some(Outcome::Resumed)
+        ));
         // One that stopped the agent: the footer redrawn without it, then nothing.
-        assert!(matches!(outcome(since, since + 800, &[], false, since + 800 + QUIET_MS), Some(Outcome::Ended)));
+        assert!(matches!(
+            outcome(since, since + 800, &[], false, since + 800 + QUIET_MS),
+            Some(Outcome::Ended)
+        ));
     }
 
     #[test]
@@ -561,7 +609,10 @@ mod tests {
             reported_at: 50_000,
             ..Default::default()
         };
-        assert!(!silent(&running, 10_000, 70_000, || false), "it reported 20 s ago");
+        assert!(
+            !silent(&running, 10_000, 70_000, || false),
+            "it reported 20 s ago"
+        );
         assert!(silent(&running, 10_000, 80_000, || false));
         let tool = StatusEntry {
             tool: true,
@@ -582,15 +633,29 @@ mod tests {
             ..Default::default()
         };
         assert!(!silent(&running, 10_000, 90_000, || true));
-        assert!(!silent(&running, 10_000, 50_000 + TOOL_SILENCE_MS - 1, || true));
-        assert!(silent(&running, 10_000, 50_000 + TOOL_SILENCE_MS, || true), "capped like a tool call");
-        assert!(silent(&running, 10_000, 90_000, || false), "a turn that ended goes quiet");
+        assert!(!silent(
+            &running,
+            10_000,
+            50_000 + TOOL_SILENCE_MS - 1,
+            || true
+        ));
+        assert!(
+            silent(&running, 10_000, 50_000 + TOOL_SILENCE_MS, || true),
+            "capped like a tool call"
+        );
+        assert!(
+            silent(&running, 10_000, 90_000, || false),
+            "a turn that ended goes quiet"
+        );
         let mut asked = false;
         assert!(!silent(&running, 10_000, 60_000, || {
             asked = true;
             true
         }));
-        assert!(!asked, "the transcript is read only once the pane has gone quiet");
+        assert!(
+            !asked,
+            "the transcript is read only once the pane has gone quiet"
+        );
     }
 
     #[test]

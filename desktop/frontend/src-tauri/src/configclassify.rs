@@ -157,7 +157,10 @@ pub(crate) fn fold_event(root: &Path, ev: &notify::Event) -> Dirty {
 pub(crate) fn touches_skills(roots: &[PathBuf], ev: &notify::Event) -> bool {
     !crate::watchfilter::is_read_only(ev)
         && ev.paths.iter().any(|p| {
-            let junk = p.file_name().and_then(|n| n.to_str()).is_some_and(is_os_junk);
+            let junk = p
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(is_os_junk);
             !junk && roots.iter().any(|root| p.starts_with(root))
         })
 }
@@ -183,9 +186,18 @@ mod tests {
 
     #[test]
     fn a_skill_layout_is_a_skills_change() {
-        assert_eq!(classify(&lpm(), &at("skill-layout/web.json")), Some(Category::Skills));
-        assert_eq!(classify(&lpm(), &at("skill-layout/folds/web.json")), Some(Category::SkillFolds));
-        let d = fold_event(&lpm(), &event(EventKind::Create(CreateKind::File), "skill-layout/web.json"));
+        assert_eq!(
+            classify(&lpm(), &at("skill-layout/web.json")),
+            Some(Category::Skills)
+        );
+        assert_eq!(
+            classify(&lpm(), &at("skill-layout/folds/web.json")),
+            Some(Category::SkillFolds)
+        );
+        let d = fold_event(
+            &lpm(),
+            &event(EventKind::Create(CreateKind::File), "skill-layout/web.json"),
+        );
         assert!(d.skills && !d.projects);
     }
 
@@ -214,9 +226,15 @@ mod tests {
         };
         let base = digest(r#"{"sidebarOrder":["api"],"theme":"dark"}"#);
         assert_eq!(base, digest(r#"{"sidebarOrder":["api"],"theme":"light"}"#));
-        assert_ne!(base, digest(r#"{"sidebarOrder":["api"],"pinnedProjects":["api"]}"#));
+        assert_ne!(
+            base,
+            digest(r#"{"sidebarOrder":["api"],"pinnedProjects":["api"]}"#)
+        );
         assert_ne!(base, digest(r#"{"sidebarOrder":["web","api"]}"#));
-        assert_ne!(base, digest(r#"{"sidebarOrder":["api"],"archivedProjects":{"web":1}}"#));
+        assert_ne!(
+            base,
+            digest(r#"{"sidebarOrder":["api"],"archivedProjects":{"web":1}}"#)
+        );
     }
 
     /// The bug: the callback read settings.json, the read was an open, the open

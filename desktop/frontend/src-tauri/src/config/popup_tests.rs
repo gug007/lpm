@@ -44,7 +44,10 @@ fn a_map_reads_its_format_and_settings() {
 
 #[test]
 fn data_written_in_the_config_arrives_as_json() {
-    let def = parse(&yaml("html: page.html\ndata:\n  total: 3\n  names: [a, b]\n")).unwrap();
+    let def = parse(&yaml(
+        "html: page.html\ndata:\n  total: 3\n  names: [a, b]\n",
+    ))
+    .unwrap();
     assert_eq!(
         def.data,
         PopupData::Inline(serde_json::json!({ "total": 3, "names": ["a", "b"] }))
@@ -84,8 +87,14 @@ fn a_size_is_held_to_what_fits_and_a_bad_one_keeps_the_default() {
 fn cache_keeps_a_result_for_its_time_or_thirty_seconds() {
     let def = parse(&yaml("html: a.html\ncache: 1m\n")).unwrap();
     assert_eq!(def.cache, 60);
-    assert_eq!(parse(&yaml("html: a.html\ncache: 1\n")).unwrap().cache, MIN_CACHE_SECS);
-    assert_eq!(parse(&yaml("html: a.html\ncache: soon\n")).unwrap().cache, DEFAULT_CACHE_SECS);
+    assert_eq!(
+        parse(&yaml("html: a.html\ncache: 1\n")).unwrap().cache,
+        MIN_CACHE_SECS
+    );
+    assert_eq!(
+        parse(&yaml("html: a.html\ncache: soon\n")).unwrap().cache,
+        DEFAULT_CACHE_SECS
+    );
     assert_eq!(parse(&yaml("a.html")).unwrap().cache, DEFAULT_CACHE_SECS);
 }
 
@@ -106,7 +115,8 @@ fn the_button_learns_the_popups_size_and_problem_but_not_its_commands() {
         "stars:\n  cmd: gh repo view --web\n  popup:\n    html: popups/stars.html\n    data: $(./stars.sh)\n    size: 380x200\n",
     )
     .unwrap();
-    let info = super::super::action_to_info("stars", "stars", &actions["stars"].clone().into_full());
+    let info =
+        super::super::action_to_info("stars", "stars", &actions["stars"].clone().into_full());
     let json = serde_json::to_value(info).unwrap();
     assert_eq!(
         json["popup"],
@@ -127,7 +137,8 @@ fn a_broken_popup_keeps_its_action() {
 }
 
 fn info_of(actions: &str, name: &str) -> serde_json::Value {
-    let actions: BTreeMap<String, super::super::ActionDef> = serde_norway::from_str(actions).unwrap();
+    let actions: BTreeMap<String, super::super::ActionDef> =
+        serde_norway::from_str(actions).unwrap();
     let info = super::super::action_to_info(name, name, &actions[name].clone().into_full());
     serde_json::to_value(info).unwrap()
 }
@@ -139,7 +150,10 @@ fn an_app_makes_its_action_one_that_opens_a_tab() {
         "stars",
     );
     assert_eq!(json["type"], "app");
-    assert_eq!(json["app"], serde_json::json!({ "format": "html", "title": "GitHub stars" }));
+    assert_eq!(
+        json["app"],
+        serde_json::json!({ "format": "html", "title": "GitHub stars" })
+    );
     assert!(json.get("popup").is_none());
 }
 
@@ -149,9 +163,16 @@ fn an_app_can_be_the_popups_page() {
     for app in ["  app: true\n", "  type: app\n"] {
         let json = info_of(&format!("stars:\n{app}{popup}"), "stars");
         assert_eq!(json["type"], "app", "{app}");
-        assert_eq!(json["app"], serde_json::json!({ "format": "html", "title": "Stars" }), "{app}");
+        assert_eq!(
+            json["app"],
+            serde_json::json!({ "format": "html", "title": "Stars" }),
+            "{app}"
+        );
     }
-    let plain = info_of(&format!("stars:\n  cmd: open .\n  app: false\n{popup}"), "stars");
+    let plain = info_of(
+        &format!("stars:\n  cmd: open .\n  app: false\n{popup}"),
+        "stars",
+    );
     assert_eq!(plain["type"], "");
     assert!(plain.get("app").is_none());
 }
@@ -159,7 +180,13 @@ fn an_app_can_be_the_popups_page() {
 #[test]
 fn an_app_with_no_page_says_what_it_needs() {
     let json = info_of("stars:\n  type: app\n", "stars");
-    assert!(json["app"]["problem"].as_str().unwrap().contains("needs a page"), "{json}");
+    assert!(
+        json["app"]["problem"]
+            .as_str()
+            .unwrap()
+            .contains("needs a page"),
+        "{json}"
+    );
     let broken = info_of("stars:\n  app:\n    title: Stars\n", "stars");
     let problem = broken["app"]["problem"].as_str().unwrap();
     assert!(problem.starts_with("This mini app's config"), "{problem}");
@@ -172,9 +199,18 @@ fn a_tab_shows_the_app_or_else_the_popups_page() {
     let page = |kind, app: Option<&AppDef>, popup: Option<&PopupDef>| {
         app_page(kind, app, popup).map(|def| def.source)
     };
-    assert_eq!(page("", Some(&app), Some(&popup)).as_deref(), Some("apps/stars.html"));
-    assert_eq!(page("", Some(&AppDef::Popup), Some(&popup)).as_deref(), Some("popups/stars.html"));
-    assert_eq!(page("", None, Some(&popup)).as_deref(), Some("popups/stars.html"));
+    assert_eq!(
+        page("", Some(&app), Some(&popup)).as_deref(),
+        Some("apps/stars.html")
+    );
+    assert_eq!(
+        page("", Some(&AppDef::Popup), Some(&popup)).as_deref(),
+        Some("popups/stars.html")
+    );
+    assert_eq!(
+        page("", None, Some(&popup)).as_deref(),
+        Some("popups/stars.html")
+    );
     assert_eq!(page("", None, None), None);
 }
 
@@ -196,7 +232,10 @@ fn only_the_repos_own_layer_marks_its_popups_as_the_repos() {
     let repo = super::super::build_repo_layer(&y);
     let mine = super::super::build_layer(&y);
     let popup_of = |map: &BTreeMap<String, super::super::ActionFull>, name: &str| {
-        super::super::lookup_action(map, name).unwrap().popup.unwrap()
+        super::super::lookup_action(map, name)
+            .unwrap()
+            .popup
+            .unwrap()
     };
     assert!(popup_of(&repo, "stars").repo);
     assert!(popup_of(&repo, "stars:week").repo);

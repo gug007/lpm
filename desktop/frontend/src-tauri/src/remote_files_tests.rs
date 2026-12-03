@@ -37,7 +37,10 @@ fn a_typed_path_is_answered_with_where_it_leads() {
     };
     assert!(locate_reply("shop", "/var/log/app.log", Ok(outside))["rel"].is_null());
     let failed = locate_reply("shop", "/x", Err("no such project".into()));
-    assert_eq!((&failed["ok"], &failed["error"]), (&json!(false), &json!("no such project")));
+    assert_eq!(
+        (&failed["ok"], &failed["error"]),
+        (&json!(false), &json!("no such project"))
+    );
 }
 
 #[test]
@@ -50,7 +53,10 @@ fn a_folder_outside_the_project_is_listed_by_its_absolute_path() {
     let rows = outside_rows(&root, &other.path().to_string_lossy()).unwrap();
     let names: Vec<&str> = rows.iter().filter_map(|r| r["name"].as_str()).collect();
     assert_eq!(names, ["sub", "notes 2.md", "notes 10.md"]);
-    assert_eq!(rows[0], json!({ "name": "sub", "dir": true, "ignored": false }));
+    assert_eq!(
+        rows[0],
+        json!({ "name": "sub", "dir": true, "ignored": false })
+    );
 
     // Trimmed to a project folder of that name, it isn't there.
     assert!(project_rows(&root, &other.path().to_string_lossy()).is_err());

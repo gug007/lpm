@@ -3,8 +3,12 @@
 //! (agent_conversation_commands.rs). Each tick reads what the agent appended
 //! and makes a frame of what changed: the newest entries at first, then only
 //! the entries that changed or are new.
-use crate::agent_conversation::{locate, Item, Polled, Reader, Transcript};
+use crate::agent_conversation::{locate, Body, Item, Polled, Reader, ToolState, Transcript, What};
+use crate::agent_conversation_fork as fork;
+use crate::agent_conversation_rewound as rewound;
+use crate::agent_conversation_subagent::{any_running, Subagents};
 use crate::agent_conversation_whole::with_whole;
+use crate::agent_session_titles::AgentProvider;
 use crate::remote_answers::AgentSession;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -32,6 +36,8 @@ pub(crate) struct Feed {
     limit: usize,
     session: Option<AgentSession>,
     reader: Option<Reader>,
+    /// The reader stands in for a fork that saved nothing yet, up to this time.
+    until: Option<i64>,
     looked: Option<Instant>,
     error: Option<String>,
     /// The entry the list starts at, so a reader that holds more never grows it
@@ -40,6 +46,9 @@ pub(crate) struct Feed {
     sent: Option<Sent>,
     /// Something was read since the last frame went out.
     dirty: bool,
+    /// Rewinds seen, from agent_conversation_rewound.
+    rewinds: u64,
+    subagents: Subagents,
 }
 
 impl Feed {
@@ -50,17 +59,28 @@ impl Feed {
             limit,
             session: None,
             reader: None,
+            until: None,
             looked: None,
             error: None,
             first: None,
             sent: None,
             dirty: true,
+            rewinds: rewound::rewinds(),
+            subagents: Subagents::default(),
         }
     }
 
     pub(crate) fn read(&mut self, session: Option<AgentSession>) {
         if session != self.session {
             self.session = session;
+            self.close();
+        }
+        let rewinds = rewound::rewinds();
+        if rewinds != self.rewinds {
+            self.rewinds = rewinds;
+            self.dirty = true;
+        }
+        if self.forked_saved() {
             self.close();
         }
         match self.reader.as_mut().map(Reader::poll) {
@@ -72,10 +92,30 @@ impl Feed {
             }
             None => self.open(),
         }
+        // What a running command prints and a subagent does aren't in the
+        // transcript: they're read again.
+        let live = |r: &Reader| running(r.items()).is_some() || any_running(r.items());
+        if self.reader.as_ref().is_some_and(live) {
+            self.dirty = true;
+        }
+    }
+
+    /// The fork stood in for has sent its first prompt, which saved its own
+    /// transcript to read from now on.
+    fn forked_saved(&mut self) -> bool {
+        let Some(session) = self.session.as_ref().filter(|_| self.until.is_some()) else {
+            return false;
+        };
+        if self.looked.is_some_and(|at| at.elapsed() < LOOK_AGAIN) {
+            return false;
+        }
+        self.looked = Some(Instant::now());
+        matches!(transcript(&self.project, session), Ok(Some(_)))
     }
 
     fn close(&mut self) {
         self.reader = None;
+        self.until = None;
         self.looked = None;
         self.first = None;
         self.error = None;
@@ -91,13 +131,16 @@ impl Feed {
         }
         self.looked = Some(Instant::now());
         self.dirty = true;
-        let opened = transcript(&self.project, session).and_then(|found| {
-            let reader = found.map(|transcript| Reader::open(transcript, self.limit));
+        let opened = fork::find(&self.project, session).and_then(|found| {
+            let reader = found.map(|found| {
+                Reader::open(found.transcript, self.limit).map(|reader| (reader, found.until))
+            });
             reader.transpose().map_err(|e| e.to_string())
         });
         match opened {
             Ok(reader) => {
-                self.reader = reader;
+                (self.reader, self.until) =
+                    reader.map_or((None, None), |(r, until)| (Some(r), until));
                 self.error = None;
             }
             Err(e) => self.error = Some(e),
@@ -109,13 +152,27 @@ impl Feed {
         let Some(reader) = &self.reader else {
             return (Vec::new(), false);
         };
-        let items = reader.items();
+        let mut items = rewound::kept(self.session.as_ref(), reader.items());
+        if let Some(until) = self.until {
+            items = fork::before(items, until);
+        }
         let known = self.first.as_ref();
         let start = known
             .and_then(|first| items.iter().position(|item| item.id == *first))
             .unwrap_or_else(|| newest(items, self.limit, FRAME_BUDGET));
         self.first = items.get(start).map(|item| item.id.clone());
-        (items[start..].to_vec(), start > 0 || reader.partial())
+        let mut kept = items[start..].to_vec();
+        let transcript = reader.transcript();
+        if transcript.provider == AgentProvider::Claude {
+            if let Some(at) = running(&kept) {
+                let tail = crate::agent_command_tail::tail(&transcript.path, kept[at].at);
+                if let Body::Tool(call) = &mut kept[at].body {
+                    call.tail = tail;
+                }
+            }
+            self.subagents.fill(&transcript.path, &mut kept);
+        }
+        (kept, start > 0 || reader.partial())
     }
 
     pub(crate) fn sent(&mut self, sent: Sent) {
@@ -199,6 +256,20 @@ fn changes(sent: &Sent, now: &Sent) -> Option<Vec<Item>> {
     )
 }
 
+/// The command the agent is running in its newest turn.
+fn running(items: &[Item]) -> Option<usize> {
+    for (at, item) in items.iter().enumerate().rev() {
+        match &item.body {
+            Body::Prompt { .. } => return None,
+            Body::Tool(call) if call.what == What::Run && call.state == ToolState::Running => {
+                return Some(at)
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Where the newest `limit` entries start, fewer when they'd go over `budget`.
 fn newest(items: &[Item], limit: usize, budget: usize) -> usize {
     let mut used = 0;
@@ -226,10 +297,12 @@ fn transcript(project: &str, session: &AgentSession) -> Result<Option<Transcript
     locate(project, &session.provider, &session.session_id)
 }
 
-/// The session's transcript, or `gone` when there's none to read.
+/// The session's transcript, or what stands in for it, or `gone` when there's
+/// none to read.
 fn found(project: &str, session: Option<AgentSession>, gone: &str) -> Result<Transcript, String> {
     let session = session.ok_or_else(|| gone.to_string())?;
-    transcript(project, &session)?.ok_or_else(|| gone.to_string())
+    let found = fork::find(project, &session)?.ok_or_else(|| gone.to_string())?;
+    Ok(found.transcript)
 }
 
 /// The entries before `before`, oldest first.

@@ -73,37 +73,20 @@ internal fun ConversationDayDivider(day: LocalDate, modifier: Modifier = Modifie
             )
         }
     }
-    ConversationRule(
-        label = label,
-        rule = 0.18f,
-        weight = FontWeight.SemiBold,
-        muted = false,
-        modifier = modifier.semantics { heading() }
-    )
+    ConversationRule(label, faint = false, modifier = modifier.semantics { heading() })
 }
 
 /** Above a prompt sent over an hour after what came before it: "2 hours later". */
 @Composable
 internal fun ConversationGapDivider(label: String, modifier: Modifier = Modifier) {
-    ConversationRule(
-        label = label,
-        rule = 0.09f,
-        weight = FontWeight.Medium,
-        muted = true,
-        modifier = modifier
-    )
+    ConversationRule(label, faint = true, modifier = modifier)
 }
 
-/** A label centred on a rule across the list; [rule] its share of the text colour. */
+/** A label centred on a rule across the list: a day's, or [faint], a gap's. */
 @Composable
-private fun ConversationRule(
-    label: String,
-    rule: Float,
-    weight: FontWeight,
-    muted: Boolean,
-    modifier: Modifier = Modifier
-) {
+private fun ConversationRule(label: String, faint: Boolean, modifier: Modifier = Modifier) {
     val colors = LpmTheme.colors
+    val rule = colors.label.copy(alpha = if (faint) 0.09f else 0.18f)
     Row(
         modifier
             .fillMaxWidth()
@@ -112,19 +95,18 @@ private fun ConversationRule(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.weight(1f).height(1.dp).background(colors.label.copy(alpha = rule)))
+        Box(Modifier.weight(1f).height(1.dp).background(rule))
         Text(
             text = label,
-            style = LpmTheme.typography.caption2.copy(fontWeight = weight),
-            color = if (muted) colors.tertiaryLabel else colors.secondaryLabel,
+            style = LpmTheme.typography.caption2.copy(
+                fontWeight = if (faint) FontWeight.Medium else FontWeight.SemiBold
+            ),
+            color = if (faint) colors.tertiaryLabel else colors.secondaryLabel,
             maxLines = 1
         )
-        Box(Modifier.weight(1f).height(1.dp).background(colors.label.copy(alpha = rule)))
+        Box(Modifier.weight(1f).height(1.dp).background(rule))
     }
 }
-
-/** The text of the notice the agent's context was compacted with. */
-internal const val COMPACTED_NOTICE = "Conversation compacted"
 
 /** The agent's context was compacted: it goes on from a summary of what's above. */
 @Composable

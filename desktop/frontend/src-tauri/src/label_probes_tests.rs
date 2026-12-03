@@ -12,9 +12,7 @@ fn first_line_skips_blank_lines_and_colors() {
 #[test]
 fn first_line_drops_what_a_login_shell_prints_before_the_command() {
     assert_eq!(
-        first_line(
-            "\u{1b}]1337;RemoteHost=u@mac.local\u{7}\u{1b}]1337;CurrentDir=/x\u{7}154\n"
-        ),
+        first_line("\u{1b}]1337;RemoteHost=u@mac.local\u{7}\u{1b}]1337;CurrentDir=/x\u{7}154\n"),
         "154"
     );
     assert_eq!(
@@ -120,7 +118,14 @@ fn hovering_refreshes_the_action_and_its_menu_unless_it_just_ran() {
         ("rel:patch", "echo h2"),
         ("relx", "echo h3"),
     ] {
-        read(("hp", action), None, "/tmp/h".into(), script.into(), every, false);
+        read(
+            ("hp", action),
+            None,
+            "/tmp/h".into(),
+            script.into(),
+            every,
+            false,
+        );
     }
     let keys = [
         "\n/tmp/h\necho h1",
@@ -156,7 +161,14 @@ fn a_change_reruns_the_commands_but_defers_one_that_just_ran() {
         ("todos:open", "echo c2"),
         ("other", "echo c3"),
     ] {
-        read(("cp", action), None, "/tmp/c".into(), script.into(), every, false);
+        read(
+            ("cp", action),
+            None,
+            "/tmp/c".into(),
+            script.into(),
+            every,
+            false,
+        );
     }
     let keys = [
         "\n/tmp/c\necho c1",
@@ -193,10 +205,19 @@ fn a_change_reruns_the_commands_but_defers_one_that_just_ran() {
 
 #[test]
 fn markup_keeps_every_line_from_the_first_tag() {
-    assert_eq!(markup("Restored session\n<svg>\n<rect/></svg>\n"), "<svg>\n<rect/></svg>");
-    assert_eq!(markup("<?xml version=\"1.0\"?>\n<svg></svg>"), "<svg></svg>");
+    assert_eq!(
+        markup("Restored session\n<svg>\n<rect/></svg>\n"),
+        "<svg>\n<rect/></svg>"
+    );
+    assert_eq!(
+        markup("<?xml version=\"1.0\"?>\n<svg></svg>"),
+        "<svg></svg>"
+    );
     assert_eq!(markup("loaded <3 plugins\n<svg></svg>"), "<svg></svg>");
     assert_eq!(markup("<div>149</div>"), "");
     assert_eq!(markup("no markup here"), "");
-    assert_eq!(markup(&format!("<svg>{}</svg>", "x".repeat(MAX_MARKUP))), "");
+    assert_eq!(
+        markup(&format!("<svg>{}</svg>", "x".repeat(MAX_MARKUP))),
+        ""
+    );
 }

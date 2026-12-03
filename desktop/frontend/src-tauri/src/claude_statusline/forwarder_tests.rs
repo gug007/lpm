@@ -40,7 +40,8 @@ fn statusline_forwarder_uses_portable_chain_over_staged_message() {
 
 #[test]
 fn statusline_install_preserves_and_chains_user_command() {
-    let body = br#"{"model":"opus","statusLine":{"type":"command","command":"my-line.sh","padding":2}}"#;
+    let body =
+        br#"{"model":"opus","statusLine":{"type":"command","command":"my-line.sh","padding":2}}"#;
     let out = install_statusline(body).expect("install changes settings");
     let v: Value = serde_json::from_slice(&out).unwrap();
     assert_eq!(v["model"], "opus", "siblings preserved");

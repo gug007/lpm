@@ -88,7 +88,11 @@ pub(crate) struct Ask {
     /// What the user wrote instead, when they answered with a plain reply.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reply: Option<String>,
-    #[serde(rename = "answeredAt", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "answeredAt",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub answered_at: Option<u64>,
     /// Nobody answered in time, and the asker's defaults stood in.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -255,9 +259,7 @@ pub(crate) fn parse_request(v: &Value) -> Result<Request, String> {
     let timeout_secs = match v.get("timeout") {
         None | Some(Value::Null) => None,
         Some(t) => {
-            let secs = t
-                .as_u64()
-                .ok_or("The timeout is a number of seconds.")?;
+            let secs = t.as_u64().ok_or("The timeout is a number of seconds.")?;
             if secs < MIN_TIMEOUT_SECS {
                 return Err("Wait at least a minute for an answer.".into());
             }
@@ -281,7 +283,9 @@ fn text_field(raw: &Value, key: &str, max: usize) -> Result<Option<String>, Stri
             if s.is_empty() {
                 Ok(None)
             } else if s.chars().count() > max {
-                Err(format!("\"{key}\" is too long — keep it under {max} characters."))
+                Err(format!(
+                    "\"{key}\" is too long — keep it under {max} characters."
+                ))
             } else {
                 Ok(Some(s.replace("\r\n", "\n")))
             }
@@ -315,8 +319,8 @@ fn parse_choice(raw: &Value) -> Result<Choice, String> {
 }
 
 fn parse_question(raw: &Value, index: usize) -> Result<Question, String> {
-    let text = text_field(raw, "text", MAX_QUESTION_CHARS)?
-        .ok_or("Every question needs its text.")?;
+    let text =
+        text_field(raw, "text", MAX_QUESTION_CHARS)?.ok_or("Every question needs its text.")?;
     let options = match raw.get("options") {
         None | Some(Value::Null) => Vec::new(),
         Some(Value::Array(items)) => items.iter().map(parse_choice).collect::<Result<_, _>>()?,
@@ -349,7 +353,8 @@ fn parse_question(raw: &Value, index: usize) -> Result<Question, String> {
         CONFIRM | TEXT if !q.options.is_empty() => {
             return Err(format!(
                 "Only a choice question has options — \"{}\" is a {} question.",
-                q.headline(), q.kind
+                q.headline(),
+                q.kind
             ))
         }
         CHOICE => {
@@ -461,7 +466,9 @@ pub(crate) fn normalize_one(q: &Question, v: &Value) -> Result<Option<Value>, St
             if out.len() > 1 && !q.multiple {
                 return Err(format!("Pick one option for \"{}\".", q.headline()));
             }
-            Ok(Some(Value::Array(out.into_iter().map(Value::String).collect())))
+            Ok(Some(Value::Array(
+                out.into_iter().map(Value::String).collect(),
+            )))
         }
         _ => {
             let s = match v {

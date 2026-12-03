@@ -140,7 +140,11 @@ pub fn serve_peer(app: &AppHandle, conn_id: u64, cmd: &str, args: &Value) -> Res
 /// End the watches of a paired Mac that disconnected.
 pub fn drop_conn(app: &AppHandle, conn_id: u64) {
     let state = app.state::<WatchState>();
-    state.inner.lock().unwrap().release_all(&peer_prefix(conn_id));
+    state
+        .inner
+        .lock()
+        .unwrap()
+        .release_all(&peer_prefix(conn_id));
 }
 
 fn peer_prefix(conn_id: u64) -> String {
@@ -159,7 +163,8 @@ mod tests {
     fn viewers_of_one_project_share_its_watch_until_the_last_leaves() {
         let mut w = Watches::default();
         w.set("main", "/repo".into(), idle).unwrap();
-        w.set("peer:1:main", "/repo".into(), |_| panic!("spawned twice")).unwrap();
+        w.set("peer:1:main", "/repo".into(), |_| panic!("spawned twice"))
+            .unwrap();
         w.release("main");
         assert!(w.active.contains_key("/repo"));
         w.release("peer:1:main");

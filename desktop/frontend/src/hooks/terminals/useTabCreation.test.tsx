@@ -41,6 +41,7 @@ let root: Root;
 let core: ReturnType<typeof useTreeCore>;
 let tabs: ReturnType<typeof useTabCreation>;
 const scheduleCmdInject = vi.fn();
+const scheduleTypedInject = vi.fn();
 const onCountRef = { current: undefined };
 const restoreSettled = { current: Promise.resolve() };
 
@@ -55,6 +56,7 @@ function Harness() {
     forward: vi.fn(),
     scheduleCmdInject,
     scheduleSeedInject: vi.fn(),
+    scheduleTypedInject,
   });
   return null;
 }
@@ -155,6 +157,15 @@ describe("useTabCreation", () => {
 
     expect(toast.error).toHaveBeenCalledWith("Claude: no such directory");
     expect(tabStrip()).toEqual([]);
+  });
+
+  it("leaves a typed command at a new terminal's prompt, and none on a plain one", async () => {
+    bridge.StartTerminal.mockResolvedValueOnce("t-typed").mockResolvedValueOnce("t-plain");
+
+    await act(() => tabs.createTerminal(false, undefined, "npm test"));
+    await act(() => tabs.createTerminal());
+
+    expect(scheduleTypedInject.mock.calls).toEqual([["t-typed", "npm test"]]);
   });
 
   it("sends a Windows machine without Git Bash to Git for Windows", async () => {

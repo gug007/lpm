@@ -426,9 +426,7 @@ pub fn write_file_if_unchanged(
         }
     }
     let current = match std::fs::read(&path) {
-        Ok(bytes) => {
-            String::from_utf8(bytes).map_err(|_| not_utf8(std::path::Path::new(&path)))?
-        }
+        Ok(bytes) => String::from_utf8(bytes).map_err(|_| not_utf8(std::path::Path::new(&path)))?,
         // A freshly-created file the caller loaded as empty may not be on disk
         // yet; treat a missing file as an empty baseline.
         Err(ref e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),

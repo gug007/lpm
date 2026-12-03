@@ -18,11 +18,16 @@ pub fn move_terminal(app: AppHandle, id: String, to: String) -> Result<String, S
         }
     }
     let from = crate::pty::move_to_project(&app.state::<crate::pty::PtyState>(), &id, &to)?;
-    let folder = crate::config::spawn_info(&from).map(|info| info.root).unwrap_or_default();
+    let folder = crate::config::spawn_info(&from)
+        .map(|info| info.root)
+        .unwrap_or_default();
     if from == to {
         return Ok(folder);
     }
-    if app.state::<Arc<StatusStore>>().move_pane_project(&id, &from, &to) {
+    if app
+        .state::<Arc<StatusStore>>()
+        .move_pane_project(&id, &from, &to)
+    {
         let _ = app.emit("status-changed", &from);
         let _ = app.emit("status-changed", &to);
     }

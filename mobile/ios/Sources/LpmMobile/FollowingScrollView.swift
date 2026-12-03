@@ -67,6 +67,14 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     }
                     placedFirst = first
                     nearStart(frame, moved: old.map { $0.minY != frame.minY } ?? false)
+                    // An entry that grows once it's drawn (a diff loading, a step opened)
+                    // keeps the end in view while the reader is at it.
+                    if let old, frame.height > old.height, frame.minY == old.minY, follows, heading == nil {
+                        DispatchQueue.main.async {
+                            guard follows, heading == nil else { return }
+                            withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(followBottomID, anchor: .bottom) }
+                        }
+                    }
                     // Turning the phone reflows the content and moves it too.
                     guard let old, frame.minY != old.minY, frame.width == old.width,
                           viewportHeight > 0 else { return }
@@ -75,7 +83,9 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                         if end { heading = nil }
                         return
                     }
-                    atEnd = end
+                    // Only the reader going back up leaves the end: the screen getting
+                    // taller or shorter moves the content too.
+                    if end { atEnd = true } else if frame.minY > old.minY { atEnd = false }
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in

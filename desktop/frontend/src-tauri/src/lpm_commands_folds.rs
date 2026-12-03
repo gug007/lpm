@@ -55,7 +55,8 @@ fn path_of(layout: &Path) -> Option<PathBuf> {
 
 /// Whether a path inside lpm's folder is one of these files.
 pub(crate) fn is_folds_file(rel: impl AsRef<Path>) -> bool {
-    rel.as_ref().starts_with(Path::new(LAYOUT_DIR).join(FOLDS_DIR))
+    rel.as_ref()
+        .starts_with(Path::new(LAYOUT_DIR).join(FOLDS_DIR))
 }
 
 fn read(layout: Option<&Path>) -> ListFolds {
@@ -74,7 +75,10 @@ pub(crate) fn of(stores: &Stores) -> SkillFolds {
 }
 
 /// A list with no layout keeps nothing, which folding doesn't have to complain about.
-pub(crate) fn update(layout: Option<&Path>, edit: &mut dyn FnMut(&mut ListFolds)) -> Result<(), String> {
+pub(crate) fn update(
+    layout: Option<&Path>,
+    edit: &mut dyn FnMut(&mut ListFolds),
+) -> Result<(), String> {
     let Some(path) = layout.and_then(path_of) else {
         return Ok(());
     };

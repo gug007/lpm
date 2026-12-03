@@ -1,11 +1,19 @@
 import type { MouseEvent } from "react";
-import type { LucideIcon } from "lucide-react";
+import { Check, X, type LucideIcon } from "lucide-react";
+import { useConfirmFlashFor } from "../../hooks/useConfirmFlash";
 import { Tooltip } from "../ui/Tooltip";
+
+// A failure stays up longer than a success: it's the one worth reading.
+const FAILED_MS = 2500;
+const POP = "motion-safe:animate-[confirm-pop_160ms_cubic-bezier(0.2,0.9,0.3,1.3)]";
 
 export interface EntryAction {
   label: string;
   icon: LucideIcon;
-  onClick: (e: MouseEvent) => void;
+  /** With `confirm`, a promise of whether it worked: the button then answers in place. */
+  onClick: (e: MouseEvent) => void | Promise<boolean>;
+  /** What the button says for a moment after it's used: a check and `done`, or a cross and `failed`. */
+  confirm?: { done: string; failed: string };
   /** Its menu is open: the button keeps its tooltip down, and the card stays up. */
   expanded?: boolean;
 }
@@ -22,28 +30,51 @@ export function ConversationEntryActions({
   className: string;
   inline?: boolean;
 }) {
-  const buttons = actions.map(({ label, icon: Icon, onClick, expanded }) => (
-    <Tooltip key={label} content={label} side="top">
-      <button
-        type="button"
-        aria-label={label}
-        aria-haspopup={expanded === undefined ? undefined : "menu"}
-        aria-expanded={expanded}
-        onClick={onClick}
-        className={`flex h-6 w-6 items-center justify-center rounded-md hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] ${expanded ? "bg-[var(--bg-hover)] text-[var(--text-primary)]" : inline ? "text-[var(--text-muted)]" : "text-[var(--text-secondary)]"}`}
-      >
-        <Icon size={13} aria-hidden="true" />
-      </button>
-    </Tooltip>
-  ));
+  const [flashed, flash] = useConfirmFlashFor<{ label: string; ok: boolean; said: string }>();
+  const buttons = actions.map(({ label, icon: Icon, onClick, expanded, confirm }) => {
+    const answer = flashed?.label === label ? flashed : null;
+    const Shown = !answer ? Icon : answer.ok ? Check : X;
+    const tone = !answer
+      ? `hover:text-[var(--text-primary)] ${expanded ? "bg-[var(--bg-hover)] text-[var(--text-primary)]" : inline ? "text-[var(--text-muted)]" : "text-[var(--text-secondary)]"}`
+      : answer.ok
+        ? "text-[var(--accent-green-text)]"
+        : "text-[var(--accent-red-text)]";
+    return (
+      // Under a reply the tooltip opens below the row, off the words it copies.
+      <Tooltip key={label} content={answer?.said ?? label} side={inline ? "bottom" : "top"}>
+        <button
+          type="button"
+          aria-label={label}
+          aria-haspopup={expanded === undefined ? undefined : "menu"}
+          aria-expanded={expanded}
+          onClick={(e) => {
+            const done = onClick(e);
+            if (!confirm || !(done instanceof Promise)) return;
+            void done.then((ok) =>
+              flash({ label, ok, said: ok ? confirm.done : confirm.failed }, ok ? undefined : FAILED_MS),
+            );
+          }}
+          className={`flex h-6 w-6 items-center justify-center rounded-md hover:bg-[var(--bg-hover)] ${tone}`}
+        >
+          <Shown size={13} aria-hidden="true" className={answer ? POP : undefined} />
+        </button>
+      </Tooltip>
+    );
+  });
+  const status = (
+    <span role="status" className="sr-only">
+      {flashed?.said}
+    </span>
+  );
   if (inline) {
     return (
       <div data-find-skip className={`flex items-center gap-0.5 ${className}`}>
         {buttons}
+        {status}
       </div>
     );
   }
-  const shown = actions.some((a) => a.expanded)
+  const shown = actions.some((a) => a.expanded) || flashed
     ? "opacity-100"
     : "pointer-events-none opacity-0 group-focus-within/entry:pointer-events-auto group-focus-within/entry:opacity-100 group-hover/entry:pointer-events-auto group-hover/entry:opacity-100";
   return (
@@ -51,6 +82,7 @@ export function ConversationEntryActions({
       <div className="flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] p-0.5 shadow-sm">
         {buttons}
       </div>
+      {status}
     </div>
   );
 }

@@ -35,7 +35,10 @@ fn session_in_log(raw: &str) -> Option<String> {
 fn terminal_flags(model: &str, effort: &str, job: Option<&JobResolved>) -> String {
     let full_access = matches!(
         job.map(|j| &j.run),
-        Some(RunTarget::Prompt { full_access: true, .. })
+        Some(RunTarget::Prompt {
+            full_access: true,
+            ..
+        })
     );
     claude_terminal_flags(model, effort, full_access)
 }
@@ -134,7 +137,9 @@ mod tests {
 
     #[test]
     fn a_session_that_is_not_a_plain_token_never_reaches_the_command() {
-        let init = |id: &str| format!("{{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"{id}\"}}\n");
+        let init = |id: &str| {
+            format!("{{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"{id}\"}}\n")
+        };
         let log = init("x; rm -rf ~") + &init("abc-1");
         assert_eq!(session_in_log(&log).as_deref(), Some("abc-1"));
     }
@@ -174,7 +179,10 @@ mod tests {
     fn the_tab_carries_the_run_on_instead_of_waiting_idle() {
         let task = resume_task("app", "abc-1", "", "Sentry triage", "");
         assert_eq!(task["prompt"], CARRY_ON);
-        assert_eq!(task["resumeCmd"], "claude --resume abc-1", "a restored tab doesn't send it again");
+        assert_eq!(
+            task["resumeCmd"], "claude --resume abc-1",
+            "a restored tab doesn't send it again"
+        );
     }
 
     #[test]

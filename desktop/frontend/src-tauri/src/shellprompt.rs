@@ -43,11 +43,7 @@ fn console_jobs<'a>(
 }
 
 /// Whether nothing but shells runs on the terminal's console.
-pub fn at_prompt(
-    table: &[Proc],
-    shell: u32,
-    host_of: impl Fn(u32) -> Option<u32>,
-) -> Option<bool> {
+pub fn at_prompt(table: &[Proc], shell: u32, host_of: impl Fn(u32) -> Option<u32>) -> Option<bool> {
     console_jobs(table, shell, &host_of).map(|jobs| jobs.is_empty())
 }
 
@@ -61,11 +57,17 @@ pub fn foreground(
     born: impl Fn(u32) -> Option<u64>,
 ) -> u32 {
     let walked = crate::procwin::foreground(table, shell, &born);
-    if table.iter().any(|p| p.pid == walked && !runs_commands(&p.name)) {
+    if table
+        .iter()
+        .any(|p| p.pid == walked && !runs_commands(&p.name))
+    {
         return walked;
     }
     console_jobs(table, shell, &host_of)
-        .and_then(|jobs| jobs.into_iter().max_by_key(|p| (born(p.pid).unwrap_or(0), p.pid)))
+        .and_then(|jobs| {
+            jobs.into_iter()
+                .max_by_key(|p| (born(p.pid).unwrap_or(0), p.pid))
+        })
         .map_or(walked, |job| job.pid)
 }
 
@@ -80,7 +82,12 @@ pub fn at_prompt_now(shell: u32) -> Option<bool> {
 #[cfg(windows)]
 pub fn foreground_now(shell: u32) -> u32 {
     let table = crate::procwin::snapshot();
-    foreground(&table, shell, crate::procwin::console_host, crate::procwin::created)
+    foreground(
+        &table,
+        shell,
+        crate::procwin::console_host,
+        crate::procwin::created,
+    )
 }
 
 #[cfg(test)]
@@ -92,9 +99,17 @@ mod tests {
     fn told(rows: &[(u32, u32, &str, u32)], shell: u32) -> Option<bool> {
         let table: Vec<Proc> = rows
             .iter()
-            .map(|&(pid, ppid, name, _)| Proc { pid, ppid, name: name.to_string() })
+            .map(|&(pid, ppid, name, _)| Proc {
+                pid,
+                ppid,
+                name: name.to_string(),
+            })
             .collect();
-        let hosts: HashMap<u32, u32> = rows.iter().map(|r| (r.0, r.3)).filter(|r| r.1 > 0).collect();
+        let hosts: HashMap<u32, u32> = rows
+            .iter()
+            .map(|r| (r.0, r.3))
+            .filter(|r| r.1 > 0)
+            .collect();
         at_prompt(&table, shell, |pid| hosts.get(&pid).copied())
     }
 
@@ -102,15 +117,31 @@ mod tests {
     fn in_front(rows: &[(u32, u32, &str, u32)], shell: u32) -> u32 {
         let table: Vec<Proc> = rows
             .iter()
-            .map(|&(pid, ppid, name, _)| Proc { pid, ppid, name: name.to_string() })
+            .map(|&(pid, ppid, name, _)| Proc {
+                pid,
+                ppid,
+                name: name.to_string(),
+            })
             .collect();
-        let hosts: HashMap<u32, u32> = rows.iter().map(|r| (r.0, r.3)).filter(|r| r.1 > 0).collect();
-        foreground(&table, shell, |pid| hosts.get(&pid).copied(), |pid| Some(pid as u64))
+        let hosts: HashMap<u32, u32> = rows
+            .iter()
+            .map(|r| (r.0, r.3))
+            .filter(|r| r.1 > 0)
+            .collect();
+        foreground(
+            &table,
+            shell,
+            |pid| hosts.get(&pid).copied(),
+            |pid| Some(pid as u64),
+        )
     }
 
     /// lpm starts Git's bin\bash.exe, which runs the real bash as its child.
-    const GIT_BASH: [(u32, u32, &str, u32); 3] =
-        [(10, 1, "bash", 30), (11, 10, "bash", 30), (30, 1, "OpenConsole", 0)];
+    const GIT_BASH: [(u32, u32, &str, u32); 3] = [
+        (10, 1, "bash", 30),
+        (11, 10, "bash", 30),
+        (30, 1, "OpenConsole", 0),
+    ];
 
     #[test]
     fn git_bash_with_nothing_running_is_at_its_prompt() {
@@ -158,7 +189,11 @@ mod tests {
     #[test]
     fn an_npm_installed_agent_is_what_runs_in_front() {
         let mut rows = GIT_BASH.to_vec();
-        rows.extend([(20, 99, "sh", 30), (21, 98, "node", 30), (40, 1, "node", 31)]);
+        rows.extend([
+            (20, 99, "sh", 30),
+            (21, 98, "node", 30),
+            (40, 1, "node", 31),
+        ]);
         assert_eq!(in_front(&rows, 10), 21);
     }
 
@@ -202,15 +237,29 @@ mod tests {
         };
         let pane = Pane::open("shellprompt".into(), &spec).unwrap();
         let shell = pane.pid as u32;
-        assert!(until(&|| pane.capture(50).contains("$ ")), "no prompt: {}", pane.capture(50));
+        assert!(
+            until(&|| pane.capture(50).contains("$ ")),
+            "no prompt: {}",
+            pane.capture(50)
+        );
         assert!(until(&|| at_prompt_now(shell) == Some(true)), "idle");
         pane.send("./shim").unwrap();
-        assert!(until(&|| pane.capture(50).contains("127.0.0.1")), "the shim didn't run");
+        assert!(
+            until(&|| pane.capture(50).contains("127.0.0.1")),
+            "the shim didn't run"
+        );
         assert_eq!(at_prompt_now(shell), Some(false), "running");
         let front = foreground_now(shell);
         let table = crate::procwin::snapshot();
-        let name = table.iter().find(|p| p.pid == front).map(|p| p.name.clone());
-        assert!(name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case("ping")), "in front: {name:?}");
+        let name = table
+            .iter()
+            .find(|p| p.pid == front)
+            .map(|p| p.name.clone());
+        assert!(
+            name.as_deref()
+                .is_some_and(|n| n.eq_ignore_ascii_case("ping")),
+            "in front: {name:?}"
+        );
         pane.type_ctrl_c().unwrap();
         assert!(until(&|| at_prompt_now(shell) == Some(true)), "stopped");
         pane.close();

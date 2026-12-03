@@ -10,9 +10,18 @@ fn a_lock_older_than_folder_hashes_reads_as_empty() {
 
 #[test]
 fn a_skill_path_names_its_folder() {
-    let entry = |path: &str| LockEntry { skill_path: Some(path.into()), ..LockEntry::default() };
-    assert_eq!(entry("skills/grilling/SKILL.md").folder(), "skills/grilling");
-    assert_eq!(entry("skills\\grilling\\skill.md").folder(), "skills/grilling");
+    let entry = |path: &str| LockEntry {
+        skill_path: Some(path.into()),
+        ..LockEntry::default()
+    };
+    assert_eq!(
+        entry("skills/grilling/SKILL.md").folder(),
+        "skills/grilling"
+    );
+    assert_eq!(
+        entry("skills\\grilling\\skill.md").folder(),
+        "skills/grilling"
+    );
     assert_eq!(entry("SKILL.md").folder(), "");
     assert_eq!(entry("skills/grilling/").folder(), "skills/grilling");
 }
@@ -55,7 +64,14 @@ mod clones {
 
     fn git(dir: &Path, args: &[&str]) {
         let ok = Command::new("git")
-            .args(["-c", "user.email=t@example.com", "-c", "user.name=t", "-c", "init.defaultBranch=main"])
+            .args([
+                "-c",
+                "user.email=t@example.com",
+                "-c",
+                "user.name=t",
+                "-c",
+                "init.defaultBranch=main",
+            ])
             .args(args)
             .current_dir(dir)
             .output()
@@ -79,15 +95,39 @@ mod clones {
         let (upstream, clone) = (tmp.path().join("upstream"), tmp.path().join("code/skills"));
         std::fs::create_dir_all(&upstream).unwrap();
         git(&upstream, &["init", "-q"]);
-        commit(&upstream, "skills/lpm-test-grill/SKILL.md", "---\nname: lpm-test-grill\ndescription: d\n---\n\nv1\n");
-        git(tmp.path(), &["clone", "-q", upstream.to_str().unwrap(), clone.to_str().unwrap()]);
+        commit(
+            &upstream,
+            "skills/lpm-test-grill/SKILL.md",
+            "---\nname: lpm-test-grill\ndescription: d\n---\n\nv1\n",
+        );
+        git(
+            tmp.path(),
+            &[
+                "clone",
+                "-q",
+                upstream.to_str().unwrap(),
+                clone.to_str().unwrap(),
+            ],
+        );
 
         let claude = tmp.path().join(".claude/skills");
         std::fs::create_dir_all(&claude).unwrap();
-        std::os::unix::fs::symlink(clone.join("skills/lpm-test-grill"), claude.join("lpm-test-grill")).unwrap();
-        let fs = LocalFs::new(tmp.path().join(".agents/skills"), claude, tmp.path().join(".lpm"));
+        std::os::unix::fs::symlink(
+            clone.join("skills/lpm-test-grill"),
+            claude.join("lpm-test-grill"),
+        )
+        .unwrap();
+        let fs = LocalFs::new(
+            tmp.path().join(".agents/skills"),
+            claude,
+            tmp.path().join(".lpm"),
+        );
         let found = found(&fs, &fs.snapshot().unwrap());
-        let Some(Found { origin: Origin::Git { top, rel }, .. }) = found.iter().find(|f| f.name == "lpm-test-grill") else {
+        let Some(Found {
+            origin: Origin::Git { top, rel },
+            ..
+        }) = found.iter().find(|f| f.name == "lpm-test-grill")
+        else {
             panic!("no clone found: {found:?}");
         };
         assert_eq!(top, &std::fs::canonicalize(&clone).unwrap());
@@ -96,9 +136,12 @@ mod clones {
         commit(&upstream, "README.md", "elsewhere\n");
         git(&clone, &["fetch", "-q"]);
         assert_eq!(commits_behind(top, rel), Ok(0));
-        commit(&upstream, "skills/lpm-test-grill/SKILL.md", "---\nname: lpm-test-grill\ndescription: d\n---\n\nv2\n");
+        commit(
+            &upstream,
+            "skills/lpm-test-grill/SKILL.md",
+            "---\nname: lpm-test-grill\ndescription: d\n---\n\nv2\n",
+        );
         git(&clone, &["fetch", "-q"]);
         assert_eq!(commits_behind(top, rel), Ok(1));
     }
 }
-

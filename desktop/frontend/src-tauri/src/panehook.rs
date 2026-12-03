@@ -161,6 +161,11 @@ mod tests {
             .output()
             .unwrap();
         assert_eq!(reported(&out.stdout), vec![4], "{out:?}");
-        assert!(String::from_utf8_lossy(&out.stdout).trim_end().ends_with('0'), "{out:?}");
+        assert!(
+            String::from_utf8_lossy(&out.stdout)
+                .trim_end()
+                .ends_with('0'),
+            "{out:?}"
+        );
     }
 }

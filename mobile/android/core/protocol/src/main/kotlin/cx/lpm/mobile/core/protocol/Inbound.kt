@@ -426,6 +426,9 @@ sealed interface Inbound {
     data class PushToken(val ok: Boolean) : Inbound
     data class AnswerAgent(val reqId: String, val error: String?) : Inbound
 
+    // How a rewind to before a prompt went; `error` is a sentence to show.
+    data class RewindAgent(val reqId: String, val error: String?) : Inbound
+
     // The dialog a waiting agent's terminal shows, if any.
     data class AgentDialog(val read: AgentDialogRead) : Inbound
     data class LiveActivity(val ok: Boolean) : Inbound

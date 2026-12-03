@@ -1,0 +1,105 @@
+import SwiftUI
+
+/// What happened to the conversation itself. A failed request is a card that says
+/// the turn stopped; a stop is a quiet line; after a compaction the agent no longer
+/// sees what's above, which a band says. Under the last entry, with the agent idle,
+/// each offers the next step.
+struct ConversationNoticeView: View {
+    /// What the agent is told to pick up where it left off.
+    static let carryOn = "continue"
+
+    let text: String
+    let kind: ConversationNoticeKind?
+    /// How long the stopped turn ran, in seconds.
+    let after: Int?
+    /// It's the last entry and the agent is idle.
+    let next: Bool
+    let actions: ConversationRowActions
+    @State private var notSent = false
+
+    var body: some View {
+        switch kind {
+        case .compacted?: ConversationCompacted()
+        case .error?: failed
+        case .interrupted?: stopped
+        case nil:
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 2)
+        }
+    }
+
+    private var failed: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("The request failed and the turn stopped", systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline.weight(.semibold))
+                .labelStyle(ColoredIconLabel(color: .red))
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+            if next {
+                HStack(spacing: 12) {
+                    Button("Try Again", action: carryOn)
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.small)
+                    Button("Show Terminal", action: actions.onShowTerminal)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.top, 4)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.red.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(alignment: .leading) {
+            Rectangle().fill(Color.red).frame(width: 2).accessibilityHidden(true)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .alert("Couldn't send it", isPresented: $notSent) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Try from the terminal.")
+        }
+    }
+
+    private var stopped: some View {
+        HStack(spacing: 8) {
+            Text("You stopped \(actions.agent)" + (after.map { " after \(formatDuration($0))" } ?? ""))
+                .foregroundStyle(.secondary)
+            if next {
+                Button("Continue", action: carryOn)
+                    .fontWeight(.semibold)
+            }
+        }
+        .font(.footnote)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 2)
+        .alert("Couldn't send it", isPresented: $notSent) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Try from the terminal.")
+        }
+    }
+
+    private func carryOn() {
+        if !actions.onSend(Self.carryOn) { notSent = true }
+    }
+}
+
+private struct ColoredIconLabel: LabelStyle {
+    let color: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon.foregroundStyle(color).accessibilityHidden(true)
+            configuration.title
+        }
+    }
+}

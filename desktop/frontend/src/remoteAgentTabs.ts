@@ -32,6 +32,8 @@ export interface RemoteTabRequest {
   resume?: RemoteResume;
   // The first prompt for the agent a phone's action run opens.
   prompt?: string;
+  // A command typed into a new plain terminal and left there to run by hand.
+  typed?: string;
   // Asked for at this Mac: put the project and its new tab on screen.
   focus?: boolean;
 }

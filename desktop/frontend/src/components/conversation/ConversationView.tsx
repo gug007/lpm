@@ -1,14 +1,21 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { AgentSessionRef } from "../../agentSession";
-import { useConversationFindRequests } from "../../conversation/find";
+import { providerMeta } from "../../agentStatus";
+import { workingActivity } from "../../conversation/activity";
+import { waitingStep } from "../../conversation/ask";
+import { stoppedAfter } from "../../conversation/notices";
+import { previewedEdit } from "../../conversation/preview";
 import { entryLabel } from "../../conversation/plainText";
 import { conversationRows, livePlan, rowHolds } from "../../conversation/rows";
 import { firstNew, seenEntry } from "../../conversation/seen";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
+import type { PromptItem } from "../../conversation/types";
 import { usePendingPrompts } from "../../conversation/usePendingPrompts";
 import { useContentZoom } from "../../hooks/useContentZoom";
+import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
+import { blockingDialogOpen } from "../ui/blockingDialog";
 import { EmptyState } from "../ui/EmptyState";
 import { ConversationAsk } from "./ConversationAsk";
 import { ConversationAwaiting } from "./ConversationAwaiting";
@@ -18,12 +25,13 @@ import { ConversationKeys } from "./ConversationKeys";
 import { ConversationNewDivider } from "./ConversationNewDivider";
 import { ConversationPendingPrompt } from "./ConversationPendingPrompt";
 import { ConversationPlan } from "./ConversationPlan";
+import { ConversationRewind } from "./ConversationRewind";
 import { ConversationRowView } from "./ConversationRowView";
 import { ConversationSkeleton } from "./ConversationSkeleton";
+import { ConversationStateProvider } from "./ConversationStateProvider";
 import { ConversationWorking } from "./ConversationWorking";
 import {
   ConversationScopeContext,
-  ConversationStateContext,
   PILL_BUTTON,
   type ConversationActions,
   type ConversationScope,
@@ -69,24 +77,31 @@ export function ConversationView({
 }: ConversationViewProps) {
   const { provider, sessionId } = session;
   const live = status?.state === "working" || status?.state === "needs-you";
-  const { list, loadingEarlier, loadEarlier } = useConversationFeed(projectName, session, { active, live });
+  const feed = useConversationFeed(projectName, session, { active, live });
+  const { list, loadingEarlier, loadEarlier } = feed;
   const [seenAtOpen] = useState(() => seenEntry(seenKey));
   const [newestAtOpen, setNewestAtOpen] = useState<string | undefined>();
   if (list.loaded && newestAtOpen === undefined) setNewestAtOpen(list.items[list.items.length - 1]?.id ?? "");
   const firstNewId = firstNew(list.items, seenAtOpen, newestAtOpen);
+  const last = list.items[list.items.length - 1];
+  // The status turns live a moment before the transcript has the new prompt.
+  // Until something is added, the turn the agent finished stays finished, rather
+  // than opening up and folding again.
+  const [endedOn, setEndedOn] = useState<string>();
+  if (!feed.live && last && endedOn !== last.id) setEndedOn(last.id);
+  const working = feed.live && last?.id !== endedOn;
   const rows = useMemo(
-    () => conversationRows(list.items, live, Date.now(), firstNewId),
-    [list.items, live, firstNewId],
+    () => conversationRows(list.items, working, { splitAt: firstNewId }),
+    [list.items, working, firstNewId],
   );
   const newRow = useMemo(
     () => (firstNewId ? rows.find((row) => rowHolds(row, firstNewId))?.id : undefined),
     [rows, firstNewId],
   );
-  const plan = useMemo(() => (live ? livePlan(list.items) : null), [live, list.items]);
+  const plan = useMemo(() => (working ? livePlan(list.items) : null), [working, list.items]);
   const pending = usePendingPrompts(terminalId, list, live);
   // Grey lines where the answer will land, from the moment a prompt goes in
   // until the agent writes something back.
-  const last = list.items[list.items.length - 1];
   const awaiting =
     !status?.pause &&
     (pending.some((prompt) => !prompt.queued) ||
@@ -135,22 +150,39 @@ export function ConversationView({
     shownPending.current = pending.length;
   }, [pending.length, jumpToEnd]);
   const find = useConversationFind(scroller, rows);
-  const revealed = find.open && find.query.trim() !== "";
-  const asked = useConversationFindRequests((s) => s.asked[terminalId] ?? 0);
-  const [answeredAsk, setAnsweredAsk] = useState(asked);
-  if (asked !== answeredAsk) {
-    setAnsweredAsk(asked);
-    if (active && list.loaded) find.show();
-  }
+  const revealed = find.searching;
+  // ⌘F finds in the conversation, not in the terminal under it. Each press lands
+  // in the field again.
+  const [findFocus, setFindFocus] = useState(0);
+  useKeyboardShortcut(
+    { key: "f", meta: true, shift: false, whileTyping: false },
+    (event) => {
+      if (blockingDialogOpen()) return;
+      event.stopPropagation();
+      find.show();
+      setFindFocus((n) => n + 1);
+    },
+    active && focused,
+    true,
+  );
   const scope = useMemo<ConversationScope>(
     () => ({ ...actions, projectName, session: { provider, sessionId } }),
     [actions, projectName, provider, sessionId],
   );
-  const state = useMemo<ConversationState>(() => ({ live, revealed }), [live, revealed]);
+  const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
+  const newest = last?.id;
+  const activity = useMemo(() => workingActivity(list.items), [list.items]);
+  const [rewinding, setRewinding] = useState<PromptItem | null>(null);
+  const rewind = provider === "claude" && !feed.live ? setRewinding : undefined;
+  const preview = useMemo(() => (working ? previewedEdit(list.items) : undefined), [working, list.items]);
+  const state = useMemo<ConversationState>(
+    () => ({ live: feed.live, revealed, newest, stopped, rewind, preview }),
+    [feed.live, revealed, newest, stopped, rewind, preview],
+  );
 
   return (
     <ConversationScopeContext.Provider value={scope}>
-      <ConversationStateContext.Provider value={state}>
+      <ConversationStateProvider value={state}>
         <section
           ref={shell}
           aria-label="Chat"
@@ -201,8 +233,18 @@ export function ConversationView({
                 ))}
                 {awaiting && <ConversationAwaiting />}
                 {plan && <ConversationPlan todos={plan} />}
-                {status?.state === "working" && <ConversationWorking status={status} agent={provider} />}
-                {status?.state === "needs-you" && <ConversationAsk terminalId={terminalId} onShowTerminal={onShowTerminal} />}
+                {status?.state === "working" && (
+                  <ConversationWorking status={status} agent={provider} activity={activity} />
+                )}
+                {status?.state === "needs-you" && (
+                  <ConversationAsk
+                    terminalId={terminalId}
+                    agent={providerMeta(provider).short}
+                    since={status.since}
+                    step={waitingStep(list.items)}
+                    onShowTerminal={onShowTerminal}
+                  />
+                )}
                 {list.error && <p className="text-xs text-[var(--accent-red-text)]">{list.error}</p>}
               </div>
             )}
@@ -210,7 +252,7 @@ export function ConversationView({
           {find.open && (
             <ConversationFindBar
               find={find}
-              focusKey={asked}
+              focusKey={findFocus}
               more={list.more}
               loadingEarlier={loadingEarlier}
               onEarlier={showEarlier}
@@ -219,14 +261,20 @@ export function ConversationView({
           {!scroll.atEnd && (
             <ConversationJumpButton
               count={scroll.newCount}
-              latest={scroll.newCount > 0 && last ? entryLabel(last) : undefined}
+              latest={last && entryLabel(last)}
               terminalId={terminalId}
               needsYou={status?.state === "needs-you"}
               onClick={scroll.jumpToEnd}
             />
           )}
         </section>
-      </ConversationStateContext.Provider>
+        <ConversationRewind
+          terminalId={terminalId}
+          item={rewinding}
+          items={list.items}
+          onClose={() => setRewinding(null)}
+        />
+      </ConversationStateProvider>
     </ConversationScopeContext.Provider>
   );
 }

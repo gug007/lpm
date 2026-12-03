@@ -119,8 +119,10 @@ impl Record {
                 return;
             }
         }
-        self.entries
-            .retain(|e| e.closed_at.is_none_or(|closed| now.saturating_sub(closed) < KEEP_CLOSED_SECS));
+        self.entries.retain(|e| {
+            e.closed_at
+                .is_none_or(|closed| now.saturating_sub(closed) < KEEP_CLOSED_SECS)
+        });
     }
 }
 
@@ -222,7 +224,11 @@ mod tests {
     #[test]
     fn keeps_an_open_question_and_a_closed_one_for_a_day() {
         let day = KEEP_CLOSED_SECS;
-        let mut r = record(vec![entry("open", None), entry("recent", Some(10 * day)), entry("old", Some(day))]);
+        let mut r = record(vec![
+            entry("open", None),
+            entry("recent", Some(10 * day)),
+            entry("old", Some(day)),
+        ]);
         r.prune(Some(Some("lpm_bot")), 10 * day + 60);
         let left: Vec<&str> = r.entries.iter().map(|e| e.ask.as_str()).collect();
         assert_eq!(left, ["open", "recent"]);
@@ -234,7 +240,13 @@ mod tests {
         r.prune(None, 0);
         assert_eq!(r.entries.len(), 1);
         r.prune(Some(Some("other_bot")), 0);
-        assert_eq!(r, Record { bot: Some("other_bot".into()), ..Record::default() });
+        assert_eq!(
+            r,
+            Record {
+                bot: Some("other_bot".into()),
+                ..Record::default()
+            }
+        );
         let mut r = record(vec![entry("a1", None)]);
         r.prune(Some(None), 0);
         assert!(r.entries.is_empty());

@@ -32,12 +32,42 @@ struct Field {
     names_from: u32,
 }
 
-const MINUTE: Field = Field { name: "minute", min: 0, max: 59, names: &[], names_from: 0 };
-const HOUR: Field = Field { name: "hour", min: 0, max: 23, names: &[], names_from: 0 };
-const DOM: Field = Field { name: "day of month", min: 1, max: 31, names: &[], names_from: 0 };
-const MONTH: Field = Field { name: "month", min: 1, max: 12, names: &MONTH_NAMES, names_from: 1 };
+const MINUTE: Field = Field {
+    name: "minute",
+    min: 0,
+    max: 59,
+    names: &[],
+    names_from: 0,
+};
+const HOUR: Field = Field {
+    name: "hour",
+    min: 0,
+    max: 23,
+    names: &[],
+    names_from: 0,
+};
+const DOM: Field = Field {
+    name: "day of month",
+    min: 1,
+    max: 31,
+    names: &[],
+    names_from: 0,
+};
+const MONTH: Field = Field {
+    name: "month",
+    min: 1,
+    max: 12,
+    names: &MONTH_NAMES,
+    names_from: 1,
+};
 // 7 is Sunday too; it's folded onto 0 once parsed.
-const DOW: Field = Field { name: "day of week", min: 0, max: 7, names: &DAY_NAMES, names_from: 0 };
+const DOW: Field = Field {
+    name: "day of week",
+    min: 0,
+    max: 7,
+    names: &DAY_NAMES,
+    names_from: 0,
+};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct CronSpec {
@@ -103,7 +133,10 @@ fn field(text: &str, f: &Field) -> Result<u64, String> {
         let (range, step) = match item.split_once('/') {
             Some((range, step)) => {
                 let step = step.parse::<u32>().ok().filter(|n| *n > 0).ok_or_else(|| {
-                    format!("“{item}” needs a whole step above 0 in the {} field.", f.name)
+                    format!(
+                        "“{item}” needs a whole step above 0 in the {} field.",
+                        f.name
+                    )
                 })?;
                 (range, Some(step))
             }
@@ -138,7 +171,10 @@ fn value(text: &str, f: &Field) -> Result<u32, String> {
         },
     };
     if n < f.min || n > f.max {
-        return Err(format!("The {} field takes {}–{}, not {n}.", f.name, f.min, f.max));
+        return Err(format!(
+            "The {} field takes {}–{}, not {n}.",
+            f.name, f.min, f.max
+        ));
     }
     Ok(n)
 }
@@ -178,7 +214,11 @@ impl CronSpec {
     /// hour, and across the top of the hour when two hours in a row are on.
     fn min_gap_minutes(&self) -> u32 {
         let minutes: Vec<u32> = (0..60).filter(|m| has(self.minutes, *m)).collect();
-        let mut gap = minutes.windows(2).map(|w| w[1] - w[0]).min().unwrap_or(u32::MAX);
+        let mut gap = minutes
+            .windows(2)
+            .map(|w| w[1] - w[0])
+            .min()
+            .unwrap_or(u32::MAX);
         let back_to_back = (0..24).any(|h| has(self.hours, h) && has(self.hours, (h + 1) % 24));
         if let (true, Some(first), Some(last)) = (back_to_back, minutes.first(), minutes.last()) {
             gap = gap.min(60 - last + first);
@@ -189,7 +229,11 @@ impl CronSpec {
     fn day_points(&self, d: NaiveDate) -> Vec<i64> {
         let mut points: Vec<i64> = (0..24)
             .filter(|h| has(self.hours, *h))
-            .flat_map(|h| (0..60).filter(|m| has(self.minutes, *m)).map(move |m| h * 60 + m))
+            .flat_map(|h| {
+                (0..60)
+                    .filter(|m| has(self.minutes, *m))
+                    .map(move |m| h * 60 + m)
+            })
             .filter_map(|at| crate::jobs::local_epoch(d, at))
             .collect();
         points.sort_unstable();
@@ -203,7 +247,9 @@ impl CronSpec {
             .single()
             .map(|t| t.date_naive());
         (0..SEARCH_DAYS)
-            .filter_map(move |i| today?.checked_add_signed(Duration::days(if forward { i } else { -i })))
+            .filter_map(move |i| {
+                today?.checked_add_signed(Duration::days(if forward { i } else { -i }))
+            })
             .filter(|d| self.day_matches(*d))
     }
 
@@ -255,10 +301,14 @@ mod tests {
     fn refuses_lines_that_are_malformed_too_frequent_or_impossible() {
         assert!(parse("0 9 * *", GAP).unwrap_err().contains("five fields"));
         assert!(parse("60 9 * * *", GAP).unwrap_err().contains("0–59"));
-        assert!(parse("0 17-9 * * *", GAP).unwrap_err().contains("backwards"));
+        assert!(parse("0 17-9 * * *", GAP)
+            .unwrap_err()
+            .contains("backwards"));
         assert!(parse("*/0 * * * *", GAP).unwrap_err().contains("step"));
         assert!(parse("0 9 * * funday", GAP).unwrap_err().contains("funday"));
-        assert!(parse("* * * * *", GAP).unwrap_err().contains("every 5 minutes"));
+        assert!(parse("* * * * *", GAP)
+            .unwrap_err()
+            .contains("every 5 minutes"));
         assert!(parse("58,2 * * * *", GAP).is_err());
         assert!(parse("*/5 * * * *", GAP).is_ok());
         assert!(parse("58,2 9 * * *", GAP).is_ok());
@@ -272,9 +322,15 @@ mod tests {
         let s = parse("0 18 * * 5", GAP).unwrap();
         let noon = at(2026, 7, 10, 12, 0);
         assert_eq!(s.next_after(noon), Some(at(2026, 7, 10, 18, 0)));
-        assert_eq!(s.next_after(at(2026, 7, 10, 18, 0)), Some(at(2026, 7, 17, 18, 0)));
+        assert_eq!(
+            s.next_after(at(2026, 7, 10, 18, 0)),
+            Some(at(2026, 7, 17, 18, 0))
+        );
         assert_eq!(s.last_at_or_before(noon), Some(at(2026, 7, 3, 18, 0)));
-        assert_eq!(s.last_at_or_before(at(2026, 7, 10, 18, 0)), Some(at(2026, 7, 10, 18, 0)));
+        assert_eq!(
+            s.last_at_or_before(at(2026, 7, 10, 18, 0)),
+            Some(at(2026, 7, 10, 18, 0))
+        );
     }
 
     #[test]
@@ -293,6 +349,9 @@ mod tests {
     #[test]
     fn reaches_a_leap_day_years_away() {
         let s = parse("0 0 29 2 *", GAP).unwrap();
-        assert_eq!(s.next_after(at(2026, 7, 1, 0, 0)), Some(at(2028, 2, 29, 0, 0)));
+        assert_eq!(
+            s.next_after(at(2026, 7, 1, 0, 0)),
+            Some(at(2028, 2, 29, 0, 0))
+        );
     }
 }

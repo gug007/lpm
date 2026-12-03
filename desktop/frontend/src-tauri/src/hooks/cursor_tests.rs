@@ -14,12 +14,18 @@ fn install_starts_hooks_json_keeps_the_users_own_and_is_idempotent() {
     assert_eq!(fresh["version"], 1);
     for event in CURSOR_EVENTS {
         let command = fresh["hooks"][event][0]["command"].as_str().unwrap();
-        assert!(command.starts_with("sh -c '") && command.ends_with(&format!("{MARKER}'")), "{event}");
+        assert!(
+            command.starts_with("sh -c '") && command.ends_with(&format!("{MARKER}'")),
+            "{event}"
+        );
     }
     let user = br#"{"version":1,"hooks":{"stop":[{"command":"./audit.sh","loop_limit":3}],"beforeShellExecution":[{"command":"./guard.sh"}]}}"#;
     let merged = merge_cursor_hooks(user).unwrap();
     let v: Value = serde_json::from_slice(&merged).unwrap();
-    assert_eq!(v["hooks"]["stop"][0], json!({ "command": "./audit.sh", "loop_limit": 3 }));
+    assert_eq!(
+        v["hooks"]["stop"][0],
+        json!({ "command": "./audit.sh", "loop_limit": 3 })
+    );
     assert_eq!(v["hooks"]["stop"].as_array().unwrap().len(), 2);
     assert_eq!(merge_cursor_hooks(&merged), None);
     let stripped: Value = serde_json::from_slice(&strip_hooks_json(&merged).unwrap()).unwrap();
@@ -63,14 +69,22 @@ fn stop_payload(status: &str) -> String {
 fn a_turn_runs_and_ends_the_way_its_stop_says() {
     let prompt = r#"{"conversation_id":"c1","generation_id":"g1","prompt":"hi","hook_event_name":"beforeSubmitPrompt"}"#;
     let running = "set_status 'proj' cursor_pane-1 Running --icon=bolt --color=#8B5CF6 --pane=pane-1 --reporter-pid=";
-    assert!(run_as_cursor("beforeSubmitPrompt", prompt).unwrap().starts_with(running));
-    assert!(run_as_cursor("postToolUse", prompt).unwrap().starts_with(running));
+    assert!(run_as_cursor("beforeSubmitPrompt", prompt)
+        .unwrap()
+        .starts_with(running));
+    assert!(run_as_cursor("postToolUse", prompt)
+        .unwrap()
+        .starts_with(running));
     assert!(run_as_cursor("stop", &stop_payload("completed"))
         .unwrap()
-        .starts_with("set_status 'proj' cursor_pane-1 Done --icon=checkmark --color=#4ade80 --pane=pane-1 "));
+        .starts_with(
+            "set_status 'proj' cursor_pane-1 Done --icon=checkmark --color=#4ade80 --pane=pane-1 "
+        ));
     assert!(run_as_cursor("stop", &stop_payload("error"))
         .unwrap()
-        .starts_with("set_status 'proj' cursor_pane-1 Error --icon=warning --color=#ef4444 --pane=pane-1 "));
+        .starts_with(
+            "set_status 'proj' cursor_pane-1 Error --icon=warning --color=#ef4444 --pane=pane-1 "
+        ));
     assert!(run_as_cursor("stop", &stop_payload("aborted"))
         .unwrap()
         .starts_with("clear_status 'proj' cursor_pane-1 --live --reporter-pid="));
@@ -98,5 +112,7 @@ fn the_payload_is_data_never_shell() {
 fn a_payload_on_stdin_works_too() {
     let v = installed(b"");
     let cmd = v["hooks"]["stop"][0]["command"].as_str().unwrap();
-    assert!(run_codex_hook(cmd, &stop_payload("completed")).unwrap().contains(" cursor_pane-1 Done "));
+    assert!(run_codex_hook(cmd, &stop_payload("completed"))
+        .unwrap()
+        .contains(" cursor_pane-1 Done "));
 }

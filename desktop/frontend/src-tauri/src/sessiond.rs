@@ -279,7 +279,13 @@ fn done(result: Result<(), String>) -> Response {
 fn handle(request: Request) -> Response {
     match request {
         Request::Sessions => {
-            let names = registry().lock().unwrap().sessions.keys().cloned().collect();
+            let names = registry()
+                .lock()
+                .unwrap()
+                .sessions
+                .keys()
+                .cloned()
+                .collect();
             Response {
                 sessions: Some(names),
                 ..Response::ok()
@@ -290,11 +296,14 @@ fn handle(request: Request) -> Response {
             ..Response::ok()
         },
         Request::AllPanes => {
-            let sessions: Vec<String> = registry().lock().unwrap().sessions.keys().cloned().collect();
-            let panes = sessions
-                .iter()
-                .flat_map(|s| pane_infos(s, false))
+            let sessions: Vec<String> = registry()
+                .lock()
+                .unwrap()
+                .sessions
+                .keys()
+                .cloned()
                 .collect();
+            let panes = sessions.iter().flat_map(|s| pane_infos(s, false)).collect();
             Response {
                 panes: Some(panes),
                 ..Response::ok()
@@ -365,7 +374,15 @@ fn handle(request: Request) -> Response {
         }
         Request::Version => Response {
             version: Some(crate::updates::current_version()),
-            sessions: Some(registry().lock().unwrap().sessions.keys().cloned().collect()),
+            sessions: Some(
+                registry()
+                    .lock()
+                    .unwrap()
+                    .sessions
+                    .keys()
+                    .cloned()
+                    .collect(),
+            ),
             ..Response::ok()
         },
     }

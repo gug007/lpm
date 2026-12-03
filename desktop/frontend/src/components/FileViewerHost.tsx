@@ -33,6 +33,7 @@ export function FileViewerHost() {
       onHost={current?.onHost}
       choices={current?.choices}
       overDialog={current?.overDialog}
+      diff={current?.diff}
       layout={{
         mode,
         dockWidth: dock.width,

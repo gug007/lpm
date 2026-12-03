@@ -41,6 +41,8 @@ interface FileViewerProps {
   col: number;
   projectRoot: string;
   onHost?: boolean;
+  // Open on the diff where there is one.
+  diff?: boolean;
   editing: boolean;
   onEditingChange: (editing: boolean) => void;
   // Minimize and dock are offered only when the host lays the viewer out.
@@ -58,6 +60,7 @@ export function FileViewer({
   col,
   projectRoot,
   onHost,
+  diff,
   editing,
   onEditingChange,
   layout,
@@ -78,6 +81,7 @@ export function FileViewer({
     hasDiff: file.original !== null,
     deleted: file.deleted,
     ready: !file.loading,
+    diff,
   });
 
   const showImage = file.kind === "image" && (!svg || (!editing && textView.view === "preview"));

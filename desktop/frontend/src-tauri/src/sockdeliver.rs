@@ -162,7 +162,12 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_socket_search_survives_zsh_with_nothing_to_find() {
-        if std::process::Command::new("zsh").arg("-c").arg("true").status().is_err() {
+        if std::process::Command::new("zsh")
+            .arg("-c")
+            .arg("true")
+            .status()
+            .is_err()
+        {
             return;
         }
         let home = tempfile::tempdir().unwrap();
@@ -173,7 +178,11 @@ mod tests {
             .env_remove("TMUX")
             .output()
             .unwrap();
-        assert!(status.status.success(), "{}", String::from_utf8_lossy(&status.stderr));
+        assert!(
+            status.status.success(),
+            "{}",
+            String::from_utf8_lossy(&status.stderr)
+        );
     }
 
     #[test]
@@ -186,7 +195,11 @@ mod tests {
         // Each fallback is reached only when the prior one fails; the spool last.
         let spool = g.find(".spool").expect("spool fallback");
         assert!(pl < spool);
-        assert_eq!(g.matches("||").count(), 4, "three fallbacks, and the spool's size read");
+        assert_eq!(
+            g.matches("||").count(),
+            4,
+            "three fallbacks, and the spool's size read"
+        );
     }
 
     #[test]

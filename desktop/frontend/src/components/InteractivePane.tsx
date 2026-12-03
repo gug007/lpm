@@ -473,8 +473,15 @@ function formatPastedPaths(paths: string[]): string {
 // xterm's paste() emits CSI ?2004h bracketed-paste markers when the running
 // app enabled them — writing to the PTY directly would skip those, leaving
 // the receiver unable to distinguish a paste from typed input.
+// False while the tab has no terminal drawn to paste into.
+export function pasteIntoTerminal(terminalId: string, text: string): boolean {
+  const term = interactiveSessions.get(terminalId)?.term;
+  term?.paste(text);
+  return term !== undefined;
+}
+
 function pasteToTerminal(terminalId: string, text: string): void {
-  interactiveSessions.get(terminalId)?.term.paste(text);
+  pasteIntoTerminal(terminalId, text);
 }
 
 // Send client-local files to the Mac a peer pane runs on and paste the paths it

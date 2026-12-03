@@ -843,8 +843,7 @@ fn preview_current_renders_prior_line_and_empty_when_none() {
         r#"{"type":"command","command":"printf 'hi %s' \"$(cat | jq -r .model.display_name)\""}"#,
     )
     .unwrap();
-    let out =
-        preview_claude_statusline_at(&json!({"kind":"current"}), &sldir, &settings).unwrap();
+    let out = preview_claude_statusline_at(&json!({"kind":"current"}), &sldir, &settings).unwrap();
     assert!(
         out.contains("Opus 4.8"),
         "previews the user's own line: {out:?}"
@@ -854,12 +853,9 @@ fn preview_current_renders_prior_line_and_empty_when_none() {
 #[test]
 fn preview_meters_returns_ansi() {
     let (_td, settings, sldir) = slt_dirs();
-    let out = preview_claude_statusline_at(
-        &json!({"kind":"template","id":"meters"}),
-        &sldir,
-        &settings,
-    )
-    .unwrap();
+    let out =
+        preview_claude_statusline_at(&json!({"kind":"template","id":"meters"}), &sldir, &settings)
+            .unwrap();
     assert!(
         out.contains("Opus 4.8") && out.contains("34%"),
         "renders fields: {out:?}"

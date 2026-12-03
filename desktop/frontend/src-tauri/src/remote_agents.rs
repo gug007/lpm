@@ -19,6 +19,8 @@ pub const LAUNCH_FEATURE: &str = "agentLaunch";
 pub const SESSIONS_FEATURE: &str = "agentSessions";
 /// The phone may send `runAction` with a `prompt` for the agent the action opens.
 pub const ACTION_PROMPT_FEATURE: &str = "actionPrompt";
+/// The phone may send `newTerminal` with a command `typed` at the new prompt.
+pub const TYPED_FEATURE: &str = "terminalTyped";
 
 /// The desktop picker's page size.
 const DEFAULT_LIMIT: u64 = 40;
@@ -38,7 +40,11 @@ fn resumable() -> &'static Mutex<HashMap<String, String>> {
 pub fn note_tabs(labels: &[Value]) {
     let mut tabs = resumable().lock().unwrap();
     for item in labels {
-        let Some(id) = item.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
+        let Some(id) = item
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+        else {
             continue;
         };
         match item
@@ -87,7 +93,10 @@ pub(crate) fn agent_labels() -> Vec<(String, String)> {
         .into_iter()
         .flatten()
         .filter_map(|a| {
-            let id = a.get("id").and_then(Value::as_str).filter(|s| !s.is_empty())?;
+            let id = a
+                .get("id")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())?;
             let label = a.get("label").and_then(Value::as_str).unwrap_or(id);
             Some((id.to_string(), label.to_string()))
         })
@@ -119,6 +128,22 @@ pub fn launch_request(v: &Value) -> Option<Value> {
         "effort": text(v, "effort"),
         "prompt": v.get("prompt").and_then(Value::as_str).unwrap_or_default(),
     }))
+}
+
+/// What a `newTerminal` asks the main window for: a tab starting an agent, or a
+/// plain terminal with the command it names typed at its prompt, not run.
+pub fn new_terminal_request(project: &str, v: &Value) -> Value {
+    let mut req = json!({ "project": project });
+    if let Some(agent) = launch_request(v) {
+        req["agent"] = agent;
+    } else if let Some(typed) = v
+        .get("typed")
+        .and_then(Value::as_str)
+        .filter(|typed| !typed.trim().is_empty())
+    {
+        req["typed"] = json!(typed);
+    }
+    req
 }
 
 /// The conversation a `resumeSession` names; None when it names none.

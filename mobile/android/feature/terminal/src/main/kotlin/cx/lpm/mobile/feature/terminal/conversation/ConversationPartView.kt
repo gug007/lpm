@@ -48,11 +48,12 @@ internal const val FOLDED_OUTPUT_LINES = 24
 internal fun ConversationPartView(
     part: ConversationPart,
     ext: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fold: Int = FOLDED_OUTPUT_LINES
 ) {
     var full by rememberSaveable { mutableStateOf(false) }
     val lines = remember(part.text) { part.text.split("\n") }
-    val folds = part.style != ConversationPart.Style.Markdown && lines.size > FOLDED_OUTPUT_LINES
+    val folds = part.style != ConversationPart.Style.Markdown && lines.size > fold
     val diff = if (part.style == ConversationPart.Style.Diff) {
         rememberParsedDiff(part.text, ext)?.takeIf { it.blocks.isNotEmpty() }
     } else {
@@ -69,17 +70,17 @@ internal fun ConversationPartView(
         when (part.style) {
             ConversationPart.Style.Markdown -> MarkdownText(part.text)
 
-            ConversationPart.Style.Code -> CodeBlock(lines, folds)
+            ConversationPart.Style.Code -> CodeBlock(lines, fold.takeIf { folds })
 
             ConversationPart.Style.Diff -> if (diff != null) {
                 ConversationDiffView(
                     parsed = diff,
                     modifier = Modifier.fade(folds),
-                    limit = FOLDED_OUTPUT_LINES.takeIf { folds }
+                    limit = fold.takeIf { folds }
                 )
             } else {
                 // Until it's parsed, and for one without hunks.
-                CodeBlock(lines, folds)
+                CodeBlock(lines, fold.takeIf { folds })
             }
         }
         if (folds) {
@@ -106,10 +107,11 @@ private fun rememberParsedDiff(text: String, ext: String): ParsedDiff? {
 }
 
 @Composable
-private fun CodeBlock(lines: List<String>, folds: Boolean) {
+private fun CodeBlock(lines: List<String>, fold: Int?) {
     val colors = LpmTheme.colors
-    val shown = remember(lines, folds) {
-        (if (folds) lines.take(FOLDED_OUTPUT_LINES) else lines).joinToString("\n")
+    val folds = fold != null
+    val shown = remember(lines, fold) {
+        (if (fold != null) lines.take(fold) else lines).joinToString("\n")
     }
     SelectionContainer {
         Text(

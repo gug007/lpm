@@ -16,7 +16,9 @@ fn config_paths() -> Vec<PathBuf> {
 fn theme_dirs() -> Vec<PathBuf> {
     let mut dirs = vec![xdg_config().join("ghostty/themes")];
     if cfg!(target_os = "macos") {
-        dirs.push(PathBuf::from("/Applications/Ghostty.app/Contents/Resources/ghostty/themes"));
+        dirs.push(PathBuf::from(
+            "/Applications/Ghostty.app/Contents/Resources/ghostty/themes",
+        ));
     } else {
         dirs.push(PathBuf::from("/usr/share/ghostty/themes"));
         dirs.push(PathBuf::from("/usr/local/share/ghostty/themes"));
@@ -68,7 +70,12 @@ pub(super) fn apply_colors(palette: &mut Palette, pairs: &[(String, String)]) {
 
 pub(super) fn look_from(config: &str, theme_file: impl Fn(&str) -> Option<String>) -> TerminalLook {
     let config = pairs(config);
-    let value = |key: &str| config.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
+    let value = |key: &str| {
+        config
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+    };
     let theme = value("theme").map(|v| theme_name(&v));
     let mut palette = Palette::default();
     if let Some(text) = theme.as_deref().and_then(&theme_file) {

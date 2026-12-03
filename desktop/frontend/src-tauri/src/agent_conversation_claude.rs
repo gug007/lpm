@@ -6,8 +6,9 @@
 //! leaves the abandoned exchange in the file, so a prompt whose parent comes
 //! before another prompt takes everything after that parent away.
 use crate::agent_conversation::{
-    capped, flag, str_of, Body, Item, ToolState, PROMPT_CHARS, TEXT_CHARS,
+    capped, flag, str_of, Body, Item, NoticeKind, ToolState, PROMPT_CHARS, TEXT_CHARS,
 };
+use crate::agent_conversation_thought as thought;
 use crate::agent_conversation_todos::TodoList;
 use crate::agent_conversation_tools as tools;
 use crate::agent_last_answer::{is_injected, SYNTHETIC_MODEL};
@@ -30,6 +31,12 @@ pub(crate) struct ClaudeParser {
     /// A prompt went back to before what was read, so what it took away isn't known.
     lost: bool,
     todos: TodoList,
+    /// When the record before the one being read was written: a thought took
+    /// from then until it was written.
+    last_at: Option<i64>,
+    /// When a thought left out as too short began: one straight after it goes on
+    /// from there.
+    quiet: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -64,18 +71,20 @@ impl ClaudeParser {
             return;
         }
         self.read += 1;
+        let quiet = self.quiet.take();
         match str_of(&record, "type") {
             "user" => self.user(&record),
-            "assistant" => self.assistant(&record),
+            "assistant" => self.assistant(&record, quiet),
             "attachment" => self.attachment(&record),
             "system" if str_of(&record, "subtype") == "compact_boundary" => {
-                self.notice(&record, "Conversation compacted");
+                self.notice(&record, NoticeKind::Compacted, "Conversation compacted");
             }
             _ => {}
         }
         if let Some(uuid) = record.get("uuid").and_then(Value::as_str) {
             self.mark(uuid.to_string());
         }
+        self.last_at = timestamp_millis(&record).or(self.last_at);
     }
 
     /// A record that shows nothing can still be what the next prompt follows.
@@ -113,7 +122,7 @@ impl ClaudeParser {
         };
         if said.text.starts_with(INTERRUPTED) {
             self.stop_running();
-            self.notice(record, "Interrupted");
+            self.notice(record, NoticeKind::Interrupted, "Interrupted");
             return;
         }
         self.drop_abandoned(record);
@@ -140,7 +149,7 @@ impl ClaudeParser {
         }
     }
 
-    fn assistant(&mut self, record: &Value) {
+    fn assistant(&mut self, record: &Value, quiet: Option<i64>) {
         let Some(message) = record.get("message") else {
             return;
         };
@@ -151,23 +160,39 @@ impl ClaudeParser {
         if str_of(message, "model") == SYNTHETIC_MODEL {
             if flag(record, "isApiErrorMessage") {
                 let text = blocks.iter().find_map(|b| b.get("text")?.as_str());
-                self.notice(record, text.unwrap_or("The request failed"));
+                self.notice(
+                    record,
+                    NoticeKind::Error,
+                    text.unwrap_or("The request failed"),
+                );
             }
             return;
         }
         let uuid = str_of(record, "uuid");
+        let id = |n: usize| {
+            if n == 0 {
+                uuid.to_string()
+            } else {
+                format!("{uuid}:{n}")
+            }
+        };
         for (n, block) in blocks.iter().enumerate() {
             match str_of(block, "type") {
                 "text" => {
                     let text = str_of(block, "text").trim();
                     if !text.is_empty() {
-                        let id = if n == 0 {
-                            uuid.to_string()
-                        } else {
-                            format!("{uuid}:{n}")
-                        };
                         let text = capped(text, TEXT_CHARS);
-                        self.push(record, id, Body::Text { text });
+                        self.push(record, id(n), Body::Text { text });
+                    }
+                }
+                // Written once the thought is over; redacted, it keeps no words.
+                "thinking" | "redacted_thinking" => {
+                    let at = timestamp_millis(record);
+                    let from = quiet.or(self.last_at);
+                    let took = thought::between(from, at);
+                    let text = str_of(block, "thinking");
+                    if !thought::push(&mut self.items, id(n), at, took, text) {
+                        self.quiet = from;
                     }
                 }
                 "tool_use" => {
@@ -241,10 +266,10 @@ impl ClaudeParser {
         self.push(record, id, body);
     }
 
-    fn notice(&mut self, record: &Value, text: &str) {
+    fn notice(&mut self, record: &Value, notice: NoticeKind, text: &str) {
         let id = str_of(record, "uuid").to_string();
         let text = capped(text.lines().next().unwrap_or_default().trim(), 300);
-        self.push(record, id, Body::Notice { text });
+        self.push(record, id, Body::Notice { text, notice });
     }
 
     /// An entry of `record`, at the time it was written: a call's result comes

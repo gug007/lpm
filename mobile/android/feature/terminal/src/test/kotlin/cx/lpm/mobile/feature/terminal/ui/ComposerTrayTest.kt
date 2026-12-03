@@ -65,6 +65,7 @@ class ComposerTrayTest {
                         onDismissWarning = { events += "dismiss-warning" },
                         onDismissCommandNotice = { events += "dismiss-command" },
                         onDismissIssueError = { events += "dismiss-issue" },
+                        onDismissQueueError = { events += "dismiss-queue" },
                         onDismissRewriteError = { events += "dismiss-rewrite" },
                         onDismissUploadError = { events += "dismiss-upload" },
                         onDismissRestore = { events += "dismiss-restore" },
@@ -131,6 +132,13 @@ class ComposerTrayTest {
         notices(ComposerUiState(issueError = "There's no issue #9 in this repository."))
         compose.onNodeWithText("There's no issue #9 in this repository.").performClick()
         assertEquals(listOf("dismiss-issue"), events)
+    }
+
+    @Test
+    fun `a prompt the Mac wouldn't queue says why`() {
+        notices(ComposerUiState(queueError = "That tab isn't open on the Mac any more."))
+        compose.onNodeWithText("That tab isn't open on the Mac any more.").performClick()
+        assertEquals(listOf("dismiss-queue"), events)
     }
 
     @Test
