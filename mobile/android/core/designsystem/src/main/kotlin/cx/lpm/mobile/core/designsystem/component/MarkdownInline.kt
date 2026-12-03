@@ -16,7 +16,7 @@ import androidx.compose.ui.text.withStyle
  * escapes — as iOS's inline-only `AttributedString(markdown:)` reads it. Whitespace is
  * kept as written. [code] paints code spans, which carry no font of their own; [link]
  * styles links. [named] makes a code or strong span a link, for the spans whose text
- * it has one for.
+ * it has one for, and has the first say on where a link goes.
  */
 fun markdownInline(
     text: String,
@@ -106,7 +106,10 @@ private class InlineParser(
         return close + width
     }
 
-    /** `[text](url)`, tappable; anything else starting with `[` is text. */
+    /**
+     * `[text](url)`, tappable, opening what [named] makes of the url when it makes
+     * something of it; anything else starting with `[` is text.
+     */
     private fun linkAt(s: String, start: Int): Int {
         val textEnd = s.indexOf(']', start + 1)
         val urlEnd = if (textEnd >= 0 && s.getOrNull(textEnd + 1) == '(') {
@@ -119,7 +122,9 @@ private class InlineParser(
             return start + 1
         }
         val url = s.substring(textEnd + 2, urlEnd).trim()
-        val index = out.pushLink(LinkAnnotation.Url(url, TextLinkStyles(link)))
+        val index = out.pushLink(
+            named?.invoke(url) ?: LinkAnnotation.Url(url, TextLinkStyles(link))
+        )
         parse(s.substring(start + 1, textEnd))
         out.pop(index)
         return urlEnd + 1

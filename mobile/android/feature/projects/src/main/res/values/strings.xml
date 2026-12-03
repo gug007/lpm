@@ -232,7 +232,7 @@
     <string name="menu_actions">Actions</string>
     <string name="menu_view">View</string>
     <string name="menu_view_terminal">Terminal</string>
-    <string name="menu_view_conversation">Conversation</string>
+    <string name="menu_view_conversation">Chat</string>
     <string name="menu_view_appearance">Appearance</string>
     <string name="menu_find_in_terminal">Find in Terminal</string>
     <string name="menu_stop">Stop</string>
@@ -327,9 +327,6 @@
     <string name="tab_continue_in">Continue In</string>
     <string name="tab_move_to_note">It keeps running in this project\'s folder</string>
     <string name="tab_close_others">Close Other Tabs</string>
-    <string name="tab_fork_copy_title">Fork into a Copy</string>
-    <string name="tab_fork_copy_message">Create a copy of this project and continue the “%1$s” conversation there. The original keeps running here.</string>
-    <string name="tab_fork_copy_confirm">Create Copy</string>
     <plurals name="tab_close_others_title">
         <item quantity="one">Close %1$d Other Tab?</item>
         <item quantity="other">Close %1$d Other Tabs?</item>

@@ -22,10 +22,13 @@ import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.accountMove
 import cx.lpm.mobile.core.data.terminals.canSwitchTabAccounts
+import cx.lpm.mobile.core.data.terminals.canUseTabMenu
 import cx.lpm.mobile.core.data.terminals.closeTerminal
 import cx.lpm.mobile.core.data.terminals.continueInAgent
 import cx.lpm.mobile.core.data.terminals.continueTargets
 import cx.lpm.mobile.core.data.terminals.dismissLimitStop
+import cx.lpm.mobile.core.data.terminals.forkTerminal
+import cx.lpm.mobile.core.data.terminals.forkTerminalIntoCopy
 import cx.lpm.mobile.core.data.terminals.limitStop
 import cx.lpm.mobile.core.data.terminals.movedTab
 import cx.lpm.mobile.core.data.terminals.restoredTab
@@ -296,6 +299,8 @@ class TerminalViewModel @AssistedInject constructor(
             canSwitchAccount =
                 terminals?.canSwitchTabAccounts == true && terminal?.canSwitchAccount == true,
             continueAgents = terminal?.let { terminals?.continueTargets(it) }.orEmpty(),
+            canFork = terminals?.canUseTabMenu == true && terminal?.canFork == true,
+            canForkCopy = terminals?.canUseTabMenu == true && terminal?.canForkCopy == true,
             offersConversation = session?.offersConversation(t, project, id) == true,
             connectionReady = s.isReady,
             saved = own.saved?.takeIf { s.away },
@@ -393,6 +398,18 @@ class TerminalViewModel @AssistedInject constructor(
     fun continueInAgent(agent: HandoffAgent, onSpawn: (TerminalInfo) -> Unit) {
         val terminal = uiState.value.terminal ?: return
         terminals?.continueInAgent(terminal, agent, onSpawn)
+    }
+
+    /** Continue the tab's conversation in a new tab beside it, then hand that tab on. */
+    fun fork(onSpawn: (TerminalInfo) -> Unit) {
+        val terminal = uiState.value.terminal ?: return
+        terminals?.forkTerminal(terminal, onSpawn)
+    }
+
+    /** Continue the tab's conversation in a fresh copy of the project. */
+    fun forkIntoCopy() {
+        val terminal = uiState.value.terminal ?: return
+        terminals?.forkTerminalIntoCopy(terminal)
     }
 
     fun dismissLimitStop() {

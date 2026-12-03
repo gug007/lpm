@@ -59,7 +59,12 @@ private fun Working(agent: ProjectAgentRow, modifier: Modifier = Modifier) {
     val style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.Medium)
     val pause = agent.pause
     val since = agent.since
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ConversationWorkingMark(agent.provider, turning = pause == null)
         AgentToneText(
             text = if (pause != null) {
                 "${AgentPause.LABEL} · ${pause.shellsLabel}"

@@ -92,7 +92,7 @@ class ProjectMenuItemsTest {
         compose.onNodeWithText("View").assertExists()
         compose.onNodeWithText("Terminal").assertExists()
         compose.onNodeWithText("Appearance").assertDoesNotExist()
-        compose.onNodeWithText("Conversation").performClick()
+        compose.onNodeWithText("Chat").performClick()
         assertEquals(listOf("conversation"), events)
     }
 
@@ -128,7 +128,7 @@ class ProjectMenuItemsTest {
     fun aTabWithoutAConversationHasNoView() {
         show(ProjectMenuUiState())
         compose.onNodeWithText("View").assertDoesNotExist()
-        compose.onNodeWithText("Conversation").assertDoesNotExist()
+        compose.onNodeWithText("Chat").assertDoesNotExist()
     }
 
     @Test

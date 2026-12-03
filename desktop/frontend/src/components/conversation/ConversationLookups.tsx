@@ -4,11 +4,11 @@ import type { ToolItem } from "../../conversation/types";
 import { ConversationDot, type DotTone } from "./ConversationDot";
 import { ConversationFoldRow } from "./ConversationFoldRow";
 import { ConversationStep } from "./ConversationStep";
-import { SURFACE, useConversationScope } from "./conversationScope";
+import { useConversationState } from "./conversationScope";
 
 // A run of reads and searches as one line: "Read 3 files, searched twice".
 export function ConversationLookups({ calls }: { calls: ToolItem[] }) {
-  const { live } = useConversationScope();
+  const { live } = useConversationState();
   const [open, setOpen] = useState(false);
   const last = calls[calls.length - 1];
   const tone: DotTone = calls.some((call) => call.state === "failed")
@@ -17,7 +17,7 @@ export function ConversationLookups({ calls }: { calls: ToolItem[] }) {
       ? "running"
       : "done";
   return (
-    <div className={`rounded-lg ${SURFACE}`}>
+    <div>
       <ConversationFoldRow open={open} onToggle={() => setOpen((was) => !was)}>
         <ConversationDot tone={tone} />
         <span className="text-[var(--text-secondary)]">{lookupsLabel(calls, live)}</span>
@@ -25,7 +25,7 @@ export function ConversationLookups({ calls }: { calls: ToolItem[] }) {
       {open && (
         <div className="pb-1 pl-3">
           {calls.map((call) => (
-            <ConversationStep key={call.id} item={call} boxed={false} />
+            <ConversationStep key={call.id} item={call} />
           ))}
         </div>
       )}

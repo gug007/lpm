@@ -1,0 +1,117 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ConversationList } from "../../conversation/list";
+import type { ConversationItem } from "../../conversation/types";
+import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
+
+const seen = vi.hoisted(() => ({ answers: 0, lookups: 0, list: null as unknown as ConversationList }));
+
+vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: () => {}, EventsOn: () => () => {} }));
+vi.mock("../../highlight", () => ({ ensureLang: async () => false, tokenizeLines: async () => [] }));
+vi.mock("../../agentDialogScreen", () => ({ useAgentDialog: () => null }));
+vi.mock("../terminal/fileIndex", () => ({
+  loadFileIndex: async () => {
+    seen.lookups++;
+    return { byName: new Set(["FileViewer.tsx"]) };
+  },
+}));
+vi.mock("../../conversation/useConversationFeed", () => ({
+  useConversationFeed: () => ({ list: seen.list, loadingEarlier: false, loadEarlier: () => {} }),
+}));
+vi.mock("./ConversationMarkdown", async (original) => {
+  const { ConversationMarkdown } = await original<typeof import("./ConversationMarkdown")>();
+  return {
+    ConversationMarkdown: (props: { text: string }) => {
+      seen.answers++;
+      return ConversationMarkdown(props);
+    },
+  };
+});
+
+import { TabConversation } from "./TabConversation";
+
+const TURNS = 12;
+
+function conversation(): ConversationItem[] {
+  const items: ConversationItem[] = [];
+  let at = Date.UTC(2026, 11, 1, 9);
+  for (let t = 0; t < TURNS; t++) {
+    items.push({ id: `p${t}`, at: (at += 60_000), kind: "prompt", text: `Fix the viewer ${t}` });
+    items.push({ id: `r${t}`, at: (at += 500), kind: "tool", what: "read", verb: "Read", subject: "a.ts", state: "done" });
+    items.push({ id: `e${t}`, at: (at += 500), kind: "tool", what: "edit", verb: "Edited", subject: "b.ts", state: "done" });
+    items.push({ id: `a${t}`, at: (at += 500), kind: "text", text: `Changed **FileViewer.tsx** in turn ${t}.` });
+  }
+  return items;
+}
+
+const working: PaneAgentStatus = { state: "working", since: Date.UTC(2026, 11, 1, 12) };
+
+let container: HTMLDivElement;
+let root: Root;
+
+function draw(props: { status?: PaneAgentStatus | null; label?: string } = {}) {
+  root.render(
+    <TabConversation
+      paneId="pane"
+      terminalId="term"
+      historyKey="tab"
+      projectName="app"
+      cwd="/app"
+      sshRoot=""
+      session={{ provider: "claude", sessionId: "s" }}
+      status={props.status ?? null}
+      visible
+      focused
+      onReviewChanges={() => {}}
+      label={props.label ?? "Claude"}
+      canFork
+      canForkCopy
+      onFork={() => {}}
+      onForkCopy={() => {}}
+    />,
+  );
+}
+
+async function settle(change: () => void) {
+  seen.answers = 0;
+  seen.lookups = 0;
+  await act(async () => {
+    change();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+beforeEach(async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  seen.list = { items: conversation(), more: false, loaded: true };
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await settle(() => draw());
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+describe("ConversationView", () => {
+  it("leaves the answers alone when the pane draws again with new callbacks or a new label", async () => {
+    await settle(() => draw());
+    expect(seen.answers).toBe(0);
+    await settle(() => draw({ label: "Claude · viewer fix" }));
+    expect(seen.answers).toBe(0);
+    expect(seen.lookups).toBe(0);
+  });
+
+  it("draws again only the last turn when the agent starts or stops", async () => {
+    await settle(() => draw({ status: working }));
+    expect(seen.answers).toBeGreaterThan(0);
+    expect(seen.answers).toBeLessThan(TURNS / 2);
+    expect(seen.lookups).toBeLessThan(TURNS / 2);
+    await settle(() => draw({ status: null }));
+    expect(seen.answers).toBeLessThan(TURNS / 2);
+  });
+});

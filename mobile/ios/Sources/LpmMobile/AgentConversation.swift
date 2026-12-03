@@ -61,6 +61,10 @@ struct ConversationTool: Equatable {
     let removed: Int?
     let note: String
     let state: State
+    /// On a to-do update: the whole list after it.
+    let todos: [ConversationTodo]?
+    /// On a subagent's call.
+    let agent: ConversationAgentRun?
 
     /// Reading or searching: a run of these folds into one line.
     var isLookup: Bool { what == "read" || what == "search" }
@@ -75,6 +79,42 @@ struct ConversationTool: Equatable {
         removed = o["removed"] as? Int
         note = o["note"] as? String ?? ""
         state = State(rawValue: o["state"] as? String ?? "") ?? .done
+        todos = (o["todos"] as? [Any]).map { $0.compactMap { ($0 as? [String: Any]).map(ConversationTodo.init) } }
+        agent = (o["agent"] as? [String: Any]).map(ConversationAgentRun.init)
+    }
+}
+
+/// One line of an agent's to-do list.
+struct ConversationTodo: Equatable {
+    enum State: String { case pending, active, done }
+
+    let text: String
+    let state: State
+
+    init(text: String, state: State) {
+        self.text = text
+        self.state = state
+    }
+
+    init(_ o: [String: Any]) {
+        text = o["text"] as? String ?? ""
+        state = State(rawValue: o["state"] as? String ?? "") ?? .pending
+    }
+}
+
+/// A subagent's run: its kind ("Explore"), and once it's back, how long it took,
+/// how many steps it took, and the start of its report as markdown.
+struct ConversationAgentRun: Equatable {
+    let kind: String
+    let took: TimeInterval?
+    let steps: Int?
+    let report: String
+
+    init(_ o: [String: Any]) {
+        kind = o["kind"] as? String ?? ""
+        took = (o["took"] as? NSNumber)?.doubleValue
+        steps = (o["steps"] as? NSNumber)?.intValue
+        report = o["report"] as? String ?? ""
     }
 }
 
@@ -91,48 +131,6 @@ struct ConversationPart: Equatable {
         style = Style(rawValue: o["style"] as? String ?? "") ?? .code
         text = o["text"] as? String ?? ""
     }
-}
-
-/// The conversation as it's drawn: each entry its own row, but for a run of reads
-/// and searches, which is one; a day's start; and what a finished turn came to.
-enum ConversationRow: Identifiable, Equatable {
-    case item(ConversationItem)
-    case lookups([ConversationItem])
-    /// Where a day starts, above the entry `first`.
-    case day(Date, first: String)
-    case turnEnd(ConversationTurnEnd)
-
-    var id: String {
-        switch self {
-        case .item(let item): return item.id
-        case .lookups(let items): return "lookups:" + (items.first?.id ?? "")
-        case .day(_, let first): return "day:" + first
-        case .turnEnd(let end): return "turnEnd:" + end.turn
-        }
-    }
-
-    var items: [ConversationItem] {
-        switch self {
-        case .item(let item): return [item]
-        case .lookups(let items): return items
-        case .day, .turnEnd: return []
-        }
-    }
-}
-
-/// "Read 3 files", "Searched twice", "Read 2 files, searched once" — or what the
-/// last call is at while the agent is still going.
-func lookupsLabel(_ items: [ConversationItem], live: Bool) -> String {
-    let calls = items.compactMap(\.tool)
-    if live, let last = calls.last, last.state == .running {
-        return last.what == "read" ? "Reading…" : "Searching…"
-    }
-    let reads = calls.filter { $0.what == "read" }.count
-    let searches = calls.count - reads
-    let times = searches == 1 ? "once" : searches == 2 ? "twice" : "\(searches) times"
-    if reads == 0 { return "Searched \(times)" }
-    let read = reads == 1 ? "Read 1 file" : "Read \(reads) files"
-    return searches == 0 ? read : "\(read), searched \(times)"
 }
 
 /// What the Mac pushes of a watched conversation.

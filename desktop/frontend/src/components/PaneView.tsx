@@ -1061,10 +1061,17 @@ function PaneViewImpl(props: PaneViewProps) {
                       historyKey={t.historyKey ?? t.id}
                       projectName={projectName}
                       cwd={interactiveCwd}
+                      sshRoot={sshRoot}
                       session={composerSession}
                       status={composerStatus}
                       visible={visible}
+                      focused={focused}
                       onReviewChanges={onReviewChanges}
+                      label={terminalDisplayLabel(t)}
+                      canFork={composerForkable}
+                      canForkCopy={composerForkable && canForkIntoCopy}
+                      onFork={onForkTerminal}
+                      onForkCopy={onForkTerminalIntoCopy}
                     />
                   )}
                   {t.historyKey && <ClaudeSwitchOverlay tabKey={t.historyKey} />}

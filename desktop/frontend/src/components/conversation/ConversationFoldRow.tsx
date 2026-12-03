@@ -20,7 +20,7 @@ export function ConversationFoldRow({
       aria-expanded={open}
       onClick={onToggle}
       onContextMenu={onContextMenu}
-      className={`flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-3 text-left text-[13px] ${ROW_HOVER}`}
+      className={`flex h-8 w-full min-w-0 items-center gap-2 px-3 text-left text-[13px] ${ROW_HOVER}`}
     >
       {children}
       <ChevronRight

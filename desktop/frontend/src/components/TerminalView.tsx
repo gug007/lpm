@@ -29,6 +29,7 @@ import { useShallow } from "zustand/react/shallow";
 import { listenForTerminalCommands, useTerminalCommands } from "../store/terminalCommands";
 import { terminalStripLabel } from "../tabCommand";
 import { scanMemoryInvocation } from "../terminalMemory";
+import { notePromptSent } from "../conversation/pending";
 import { PaneLayout } from "./PaneLayout";
 import { TerminalTabDnd } from "./TerminalTabDnd";
 import { BulkDuplicateDialog, type DuplicatePromptSeed } from "./BulkDuplicateDialog";
@@ -45,6 +46,7 @@ import {
 } from "./terminal/utilityTabToggle";
 import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { AGENT_TAB_VIEW_CHORD, conversationSessionOf, toggleAgentTabView } from "../conversation/agentTabView";
+import { useConversationFindRequests } from "../conversation/find";
 import { usePaneNavKeys } from "../hooks/usePaneNavKeys";
 import { useServicePorts } from "../hooks/useServicePorts";
 import { linkedPorts, movedFromPort } from "../servicePorts";
@@ -227,12 +229,14 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   const noteMemoryRef = useRef<(terminalId: string, session: string | null) => void>(() => {});
 
   // Light up the composer's memory indicator for whatever session a prompt hands
-  // the agent. Every route into a terminal passes through here or
-  // `submitInputToTerminal`, so an invocation seeded by an action or an
-  // automation marks its tab exactly like one the user typed.
-  const noteMemoryFromInput = useCallback((id: string, payload: string | string[]) => {
+  // the agent, and show the prompt in the tab's conversation until the agent
+  // writes it down. Every route into a terminal passes through here, so an
+  // invocation seeded by an action or an automation marks its tab exactly like
+  // one the user typed.
+  const noteInputSent = useCallback((id: string, payload: string | string[]) => {
     const found = scanMemoryInvocation(payload);
     if (found) noteMemoryRef.current(id, found.session);
+    notePromptSent(id, payload);
   }, []);
 
   // Deliver a seeded prompt (e.g. a duplicate's initial agent task) through the
@@ -244,10 +248,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       // Marked regardless of the return: a false result here sends the caller
       // (useCmdInject) down its raw-write fallback, which delivers the prompt
       // anyway.
-      noteMemoryFromInput(id, payload);
+      noteInputSent(id, payload);
       return terminalHandles.current.get(id)?.submitInput(payload) ?? false;
     },
-    [noteMemoryFromInput],
+    [noteInputSent],
   );
   // Skip the first visibility-effect run so we don't double-start log
   // streaming (the log-streaming setup effect already starts it on mount).
@@ -685,6 +689,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     },
     [openFilesInPane],
   );
+  const reviewChangesInPane = useCallback((paneId: string) => showFilesView(paneId, "changes"), [showFilesView]);
+  const showFilesInPane = useCallback((paneId: string) => showFilesView(paneId, "files"), [showFilesView]);
 
   // Sidebar menu entry: focus the memory tab wherever it lives in the layout,
   // or add one to the focused pane.
@@ -1045,6 +1051,13 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       if (matched.key === "f") {
         const pane = getFocusedPane();
         if (!pane) return;
+        const conversation =
+          useSettingsStore.getState().agentTabView === "conversation" &&
+          conversationSessionOf(activeTab, projectName, sessionsReachable);
+        if (activeTab && conversation) {
+          useConversationFindRequests.getState().ask(activeTab.id);
+          return;
+        }
         setSearchPaneId(pane.id);
         setSearchFocusRequest((n) => n + 1);
         setFilterMode(getSettings().searchFilterMode ?? false);
@@ -1128,10 +1141,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       }
       // Only a delivered prompt counts here — unlike the seeded path there is no
       // fallback write, so a rejected send never reached the agent.
-      if (ok) noteMemoryFromInput(terminalId, input);
+      if (ok) noteInputSent(terminalId, input);
       return ok;
     },
-    [noteMemoryFromInput],
+    [noteInputSent],
   );
 
   const focusTerminalInput = useCallback((terminalId: string) => {
@@ -1144,10 +1157,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   const submitPromptFromElsewhere = useCallback(
     (terminalId: string, input: string | string[]): boolean => {
       const ok = terminalHandles.current.get(terminalId)?.submitInput(input) ?? false;
-      if (ok) noteMemoryFromInput(terminalId, input);
+      if (ok) noteInputSent(terminalId, input);
       return ok;
     },
-    [noteMemoryFromInput],
+    [noteInputSent],
   );
 
   // Declared here, below the submit it publishes: the effect's dependency list is
@@ -1388,12 +1401,12 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             newTabPaneId={newTab.newTabPaneId}
             onNewTabHandled={newTab.clearPaneRequest}
             onAddBrowser={addBrowserToPane}
-            onReviewChanges={(paneId) => showFilesView(paneId, "changes")}
+            onReviewChanges={reviewChangesInPane}
             onAddToolkit={openToolkitInPane}
             onAddAutomations={hasAutomations ? openAutomationsInPane : undefined}
             onAddCommands={openCommandsInPane}
             onAddTodos={openTodosInPane}
-            onAddFiles={(paneId) => showFilesView(paneId, "files")}
+            onAddFiles={showFilesInPane}
             onResumeSession={onResumeSession}
             onCloseTerminal={closeTerminal}
             onCloseOtherTerminals={closeOtherTerminals}

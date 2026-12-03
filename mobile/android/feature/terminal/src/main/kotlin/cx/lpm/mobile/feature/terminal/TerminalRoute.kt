@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.navigation.CommandEditorKey
@@ -28,6 +29,7 @@ import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.ManageCommandsKey
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.TerminalKey
+import cx.lpm.mobile.core.ui.ForkIntoCopyDialog
 import cx.lpm.mobile.core.web.FindStep
 import cx.lpm.mobile.core.web.TerminalWebController
 import cx.lpm.mobile.core.web.rememberTerminalWebController
@@ -89,6 +91,10 @@ internal fun TerminalRoute(
         val scope = rememberCoroutineScope()
         val haptics = LocalHapticFeedback.current
         val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val openSpawned = { spawned: TerminalInfo ->
+            viewModel.claimSpawned(spawned)
+            navigator.navigate(TerminalKey(spawned.project, spawned.id, key.session))
+        }
         DisposableEffect(controller) {
             viewModel.openScreen(controller, controller.hooks(scope))
             onDispose { viewModel.closeScreen(controller) }
@@ -169,11 +175,9 @@ internal fun TerminalRoute(
                             onPick = viewModel::setViewMode
                         )
                             .takeIf { state.offersView },
-                        onFind.takeIf { state.showsComposer && !state.showsConversation }
-                    ) { spawned ->
-                        viewModel.claimSpawned(spawned)
-                        navigator.navigate(TerminalKey(spawned.project, spawned.id, key.session))
-                    }
+                        onFind.takeIf { state.showsComposer && !state.showsConversation },
+                        openSpawned
+                    )
                 },
                 connectionBanner = { slots.connectionBanner(key.session, state.kept?.lastSeen) },
                 findBar = {
@@ -210,24 +214,37 @@ internal fun TerminalRoute(
                             agents = state.continueAgents,
                             onContinueIn = { agent ->
                                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                viewModel.continueInAgent(agent) { spawned ->
-                                    viewModel.claimSpawned(spawned)
-                                    navigator.navigate(
-                                        TerminalKey(spawned.project, spawned.id, key.session)
-                                    )
-                                }
+                                viewModel.continueInAgent(agent, openSpawned)
                             }
                         )
                     }
                 },
                 conversation = {
+                    var forkingIntoCopy by remember { mutableStateOf(false) }
                     ConversationTheme(state.conversationAppearance) {
                         ConversationRoute(
                             target = ConversationTarget(terminal.id, terminal.project, key.session),
                             background = state.look.theme.backgroundColor,
                             onOpenPath = { path -> openPaths(listOf(path), 0) },
                             onCompose = viewModel::compose,
-                            onShowTerminal = { viewModel.setViewMode(TerminalViewMode.Terminal) }
+                            onShowTerminal = { viewModel.setViewMode(TerminalViewMode.Terminal) },
+                            onFork = if (state.canFork) {
+                                { viewModel.fork(openSpawned) }
+                            } else {
+                                null
+                            },
+                            onForkCopy = if (state.canForkCopy) {
+                                { forkingIntoCopy = true }
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                    if (forkingIntoCopy) {
+                        ForkIntoCopyDialog(
+                            title = terminal.title,
+                            onFork = viewModel::forkIntoCopy,
+                            onDismiss = { forkingIntoCopy = false }
                         )
                     }
                 },

@@ -7,6 +7,15 @@ const END_SLACK = 40;
 // Reading it this long marks it read.
 const SEEN_AFTER_MS = 600;
 
+// Where a row starts in the scroller. The rows' column carries the reader zoom,
+// and engines disagree on how a zoomed element reports its offset, so the row is
+// placed by its share of the column, both measured the same way.
+function rowTop(el: HTMLElement, row: HTMLElement): number {
+  const column = row.parentElement;
+  if (!column || column.offsetHeight === 0) return row.offsetTop;
+  return ((row.offsetTop - column.offsetTop) / column.offsetHeight) * el.scrollHeight;
+}
+
 export interface ConversationScroll {
   atEnd: boolean;
   /** Entries that came in since the reader scrolled up. */
@@ -28,6 +37,7 @@ export function useConversationScroll(
   openAt: string | undefined,
   follow: unknown,
   onScreen: boolean,
+  zoom: number,
 ): ConversationScroll {
   const [atEnd, setAtEnd] = useState(true);
   const [leftAt, setLeftAt] = useState<string | null>(null);
@@ -49,7 +59,7 @@ export function useConversationScroll(
     placed.current = true;
     const divider = openAt ? el.querySelector<HTMLElement>(`[data-row="${CSS.escape(openAt)}"]`) : null;
     if (divider) {
-      el.scrollTop = Math.max(0, divider.offsetTop - 12);
+      el.scrollTop = Math.max(0, rowTop(el, divider) - 12);
       following.current = el.scrollHeight - el.scrollTop - el.clientHeight < END_SLACK;
     } else {
       toEnd();
@@ -75,6 +85,18 @@ export function useConversationScroll(
     }
     if (placed.current && following.current) toEnd();
   }, [scroller, items, follow, firstId, lastPrompt, toEnd]);
+
+  // A new zoom keeps the reader where they were: at the end, or the same share
+  // of the way down.
+  const shownZoom = useRef(zoom);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const was = shownZoom.current;
+    shownZoom.current = zoom;
+    if (!el || was === zoom || !placed.current) return;
+    if (following.current) toEnd();
+    else el.scrollTop *= zoom / was;
+  }, [scroller, zoom, toEnd]);
 
   useEffect(() => {
     if (!onScreen || !atEnd || !lastId) return;

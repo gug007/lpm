@@ -1,0 +1,28 @@
+import type { ConversationItem } from "./types";
+
+// Markdown as the words it reads as, on one line.
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const LABEL_CHARS = 40;
+
+// An entry in a few words: a prompt or answer's start, a step's line.
+export function entryLabel(item: ConversationItem): string {
+  const text =
+    item.kind === "tool"
+      ? [item.verb, item.subject].filter(Boolean).join(" ")
+      : item.kind === "text"
+        ? plainText(item.text)
+        : item.text.replace(/\s+/g, " ").trim();
+  return text.length > LABEL_CHARS ? `${text.slice(0, LABEL_CHARS).trimEnd()}…` : text;
+}

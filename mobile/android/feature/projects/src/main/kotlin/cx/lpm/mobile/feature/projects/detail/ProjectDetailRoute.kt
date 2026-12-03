@@ -31,6 +31,7 @@ import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.core.navigation.YamlConfigKey
+import cx.lpm.mobile.core.ui.ForkIntoCopyDialog
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R
 import cx.lpm.mobile.feature.projects.ci.GitChecksSheetHost
@@ -182,7 +183,7 @@ fun ProjectDetailRoute(
     }
     forkingIntoCopy?.let { term ->
         ForkIntoCopyDialog(
-            term = term,
+            title = term.title,
             onFork = { viewModel.forkIntoCopy(term) },
             onDismiss = { forkingIntoCopy = null }
         )
@@ -256,20 +257,6 @@ fun ProjectDetailRoute(
         alerts = alerts,
         onDismissError = viewModel::dismissError,
         onDismissNotice = viewModel::dismissNotice
-    )
-}
-
-/** Fork into Copy asks first, as the desktop does. */
-@Composable
-private fun ForkIntoCopyDialog(term: TerminalInfo, onFork: () -> Unit, onDismiss: () -> Unit) {
-    LpmConfirmationDialog(
-        title = stringResource(R.string.tab_fork_copy_title),
-        message = stringResource(R.string.tab_fork_copy_message, term.title),
-        buttons = listOf(
-            AlertButton(stringResource(R.string.tab_fork_copy_confirm), onClick = onFork),
-            AlertButton(stringResource(R.string.cancel), AlertRole.Cancel)
-        ),
-        onDismissRequest = onDismiss
     )
 }
 

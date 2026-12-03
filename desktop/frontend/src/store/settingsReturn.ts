@@ -2,17 +2,29 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import type { View } from "./app";
 
-// Every view that isn't Settings or one of the pages it opens, by name.
+type SettingsPageView =
+  | "settings"
+  | "global-config"
+  | "claude-statusline"
+  | "codex-statusline"
+  | "commit-instructions"
+  | "pr-instructions"
+  | "branch-instructions"
+  | "template";
+
+// Every view that isn't Settings or one of the pages it opens, by name. A new
+// view must land here or in SettingsPageView, or it would draw under Settings.
 const APP_VIEWS: Partial<Record<View, string>> = {
   projects: "Projects",
   terminals: "Terminals",
   stats: "Stats",
   ports: "Ports",
   archive: "Archive",
+  gallery: "Gallery",
   todos: "To-dos",
   scheduled: "Automations",
   shared: "Shared tab",
-};
+} satisfies Record<Exclude<View, SettingsPageView>, string>;
 
 export function isSettingsView(view: View): boolean {
   return !(view in APP_VIEWS);

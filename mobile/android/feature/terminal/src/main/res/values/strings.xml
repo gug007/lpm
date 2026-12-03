@@ -59,6 +59,8 @@
     <string name="conversation_copy_markdown">Copy as Markdown</string>
     <string name="conversation_quote">Quote in Reply</string>
     <string name="conversation_share">Share</string>
+    <string name="conversation_fork">Fork Session</string>
+    <string name="conversation_fork_copy">Fork into Copy</string>
     <string name="conversation_edit_resend">Edit and Resend</string>
     <string name="conversation_copy_command">Copy Command</string>
     <string name="conversation_copy_output">Copy Output</string>
@@ -71,6 +73,23 @@
     <string name="conversation_previous_match">Previous Match</string>
     <string name="conversation_next_match">Next Match</string>
     <string name="conversation_image">Image %1$d</string>
+    <string name="conversation_compacted">Context compacted.</string>
+    <string name="conversation_compacted_detail">The agent now works from a summary of everything above.</string>
+    <string name="conversation_worked_untimed">Worked</string>
+    <string name="conversation_plan">Plan</string>
+    <string name="conversation_plan_done" tools:ignore="PluralsCandidate">%1$d of %2$d done</string>
+    <string name="conversation_plan_spoken" tools:ignore="PluralsCandidate">Plan, %1$d of %2$d done</string>
+    <string name="conversation_todo_done">Done</string>
+    <string name="conversation_todo_active">In progress</string>
+    <string name="conversation_todo_pending">To do</string>
+    <string name="conversation_agent">Agent</string>
+    <string name="conversation_agent_kind">%1$s agent</string>
+    <string name="conversation_agent_running">Running</string>
+    <string name="conversation_show_report">Show the full report</string>
+    <string name="conversation_hide_report">Hide the full report</string>
+    <string name="conversation_show_details">Show details</string>
+    <string name="conversation_hide_details">Hide details</string>
+    <string name="conversation_loading">Loading the conversation</string>
     <plurals name="conversation_new_count">
         <item quantity="one">%1$d new</item>
         <item quantity="other">%1$d new</item>
@@ -82,6 +101,10 @@
     <plurals name="conversation_read">
         <item quantity="one">Read %d file</item>
         <item quantity="other">Read %d files</item>
+    </plurals>
+    <plurals name="conversation_agent_steps">
+        <item quantity="one">%1$s step</item>
+        <item quantity="other">%1$s steps</item>
     </plurals>
     <plurals name="conversation_images">
         <item quantity="one">%d image</item>

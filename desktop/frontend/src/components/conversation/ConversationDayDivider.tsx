@@ -1,8 +1,7 @@
 import { dayLabel } from "../../conversation/rows";
+import { ConversationRule } from "./ConversationRule";
 
 // Where a day starts: "Today", "Yesterday", or the date.
 export function ConversationDayDivider({ day }: { day: number }) {
-  return (
-    <h3 className="py-0.5 text-center text-[11px] font-semibold text-[var(--text-muted)]">{dayLabel(day)}</h3>
-  );
+  return <ConversationRule label={dayLabel(day)} />;
 }

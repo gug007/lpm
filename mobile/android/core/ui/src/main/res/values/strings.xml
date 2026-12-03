@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_cancel">Cancel</string>
+    <string name="ui_fork_copy_title">Fork into a Copy</string>
+    <string name="ui_fork_copy_message">Create a copy of this project and continue the “%1$s” conversation there. The original keeps running here.</string>
+    <string name="ui_fork_copy_confirm">Create Copy</string>
     <string name="ui_action_error_title">An action couldn\'t be loaded</string>
     <string name="ui_action_errors_title">Some actions couldn\'t be loaded</string>
     <string name="ui_git_status_added">Added</string>

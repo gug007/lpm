@@ -1,0 +1,75 @@
+import { isImagePath, unquotePastedPath } from "../composerValue";
+import { isRootedPath } from "../path";
+import type { ConversationItem } from "./types";
+
+// A prompt sent to a tab that its conversation doesn't hold yet, as lpm Link
+// shows one it sent.
+export interface PendingPrompt {
+  id: string;
+  text: string;
+  /** Epoch ms. */
+  at: number;
+  /** Sent while the agent was busy with a turn: it takes it when it gets to it. */
+  queued: boolean;
+}
+
+type Listener = (text: string) => void;
+const listeners = new Map<string, Set<Listener>>();
+
+function isAttachedImage(part: string): boolean {
+  const trimmed = part.trim();
+  const path = unquotePastedPath(trimmed).replace(/^'(.*)'$/s, "$1");
+  return isImagePath(path) && isRootedPath(path) && (path !== trimmed || !/\s/.test(path));
+}
+
+// What a prompt delivered to a terminal reads as: the image paths it carried
+// drop out, since the agent lifts them into attachments.
+export function sentText(input: string | string[]): string {
+  const parts = typeof input === "string" ? [input] : input.filter((part) => !isAttachedImage(part));
+  return parts.join("").replace(/[ \t]{2,}/g, " ").trim();
+}
+
+// Every route a prompt takes into a terminal calls this, for the conversation
+// views showing that terminal.
+export function notePromptSent(terminalId: string, input: string | string[]): void {
+  const set = listeners.get(terminalId);
+  if (!set?.size) return;
+  const text = sentText(input);
+  if (!text) return;
+  for (const listener of set) listener(text);
+}
+
+export function onPromptSent(terminalId: string, listener: Listener): () => void {
+  let set = listeners.get(terminalId);
+  if (!set) listeners.set(terminalId, (set = new Set()));
+  set.add(listener);
+  return () => {
+    set.delete(listener);
+    if (!set.size) listeners.delete(terminalId);
+  };
+}
+
+const words = (text: string) => text.replace(/\s+/g, " ").trim();
+
+// The prompts still on their way once the list holds `items`. `known` is the
+// newest entry the last look saw: null when the list was empty, undefined when
+// it was never read. Each prompt after it takes the pending one with its words,
+// else the oldest, as an agent takes them in order; with nothing to go from,
+// only the words count.
+export function settlePending(
+  pending: PendingPrompt[],
+  items: ConversationItem[],
+  known: string | null | undefined,
+): PendingPrompt[] {
+  if (pending.length === 0) return pending;
+  const anchor = typeof known === "string" ? items.findIndex((item) => item.id === known) : -1;
+  const inOrder = known === null || anchor !== -1;
+  const left = [...pending];
+  for (const item of inOrder ? items.slice(anchor + 1) : items) {
+    if (item.kind !== "prompt" || left.length === 0) continue;
+    let match = left.findIndex((prompt) => words(prompt.text) === words(item.text));
+    if (match === -1 && inOrder) match = 0;
+    if (match !== -1) left.splice(match, 1);
+  }
+  return left.length === pending.length ? pending : left;
+}

@@ -3,7 +3,7 @@
 //! model traffic beside it; only a rollout from before those records is read
 //! from the traffic itself.
 use crate::agent_conversation::{
-    capped, list, str_of, Body, Item, ToolCall, ToolState, What, PROMPT_CHARS, TEXT_CHARS,
+    capped, list, str_of, AgentRun, Body, Item, ToolCall, ToolState, What, PROMPT_CHARS, TEXT_CHARS,
 };
 use crate::agent_conversation_outcome::test_summary;
 use crate::agent_conversation_tools::{files, lines, one_line, short_command};
@@ -107,7 +107,8 @@ impl CodexParser {
                     .rsplit('/')
                     .next()
                     .unwrap_or_default();
-                let call = ToolCall::new(What::Other, "Started agent", agent);
+                let mut call = ToolCall::new(What::Other, "Started agent", agent);
+                call.agent = Some(AgentRun::default());
                 self.push(id, at, Body::Tool(call));
             }
             "ContextCompaction" => self.push(id, at, notice("Conversation compacted")),

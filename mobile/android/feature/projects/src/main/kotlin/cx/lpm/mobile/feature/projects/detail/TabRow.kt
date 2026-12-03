@@ -38,14 +38,10 @@ import cx.lpm.mobile.core.designsystem.component.SwipeAction
 import cx.lpm.mobile.core.designsystem.component.SwipeActionsBox
 import cx.lpm.mobile.core.designsystem.component.listSeparator
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.ui.AgentToneText
 import cx.lpm.mobile.core.ui.EmojiLabel
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
-
-/** The tab's name as its row shows it, led by the tab's emoji. */
-val TerminalInfo.title: String get() = if (emoji.isEmpty()) label else "$emoji $label"
 
 /**
  * The long press's items beyond Pin / Rename / Close, each null when the Mac or the

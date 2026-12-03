@@ -23,6 +23,7 @@ import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.agentRow
+import cx.lpm.mobile.core.model.livePlan
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.ask
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** The terminal whose conversation is shown. */
@@ -65,6 +67,7 @@ class ConversationViewModel @AssistedInject constructor(
             combine(
                 combine(conversations.state, conversations.seen.visits, ::shown)
                     .distinctUntilChanged(),
+                conversations.state.map(::fetched).distinctUntilChanged(),
                 projects.state,
                 dialogs.state,
                 session.state,
@@ -75,6 +78,7 @@ class ConversationViewModel @AssistedInject constructor(
                     SharingStarted.WhileSubscribed(5_000),
                     build(
                         shown(conversations.state.value, conversations.seen.visits.value),
+                        fetched(conversations.state.value),
                         projects.state.value,
                         dialogs.state.value,
                         session.state.value
@@ -82,17 +86,18 @@ class ConversationViewModel @AssistedInject constructor(
                 )
         }
 
-    /** This tab's conversation; its rows are folded again only when it changes. */
-    private data class Shown(
-        val list: ConversationList,
-        val details: Map<String, ConversationDetail>,
-        val images: Map<String, ConversationImage>,
-        val visit: ConversationSeen.Visit?
-    ) {
-        private val finished by lazy { ConversationRow.rows(list.items) }
-        private val going by lazy { ConversationRow.rows(list.items, live = true) }
-        val links by lazy { ConversationFileLinks(list.items) }
+    /**
+     * This tab's conversation; its rows are folded again only when it changes, not
+     * when a call's detail or an image comes in.
+     */
+    private data class Shown(val list: ConversationList, val visit: ConversationSeen.Visit?) {
         val firstNew by lazy { visit?.firstNew(list.items) }
+        private val finished by lazy { ConversationRow.rows(list.items, splitAt = firstNew) }
+        private val going by lazy {
+            ConversationRow.rows(list.items, live = true, splitAt = firstNew)
+        }
+        val links by lazy { ConversationFileLinks(list.items) }
+        val plan by lazy { ConversationRow.livePlan(list.items) }
 
         fun rows(live: Boolean): List<ConversationRow> = if (live) going else finished
     }
@@ -102,13 +107,21 @@ class ConversationViewModel @AssistedInject constructor(
         visits: Map<String, ConversationSeen.Visit>
     ) = Shown(
         list = conversations.lists[target.terminal] ?: ConversationList(),
-        details = conversations.details,
-        images = conversations.images,
         visit = visits[target.terminal]
     )
 
+    /** What rows asked the Mac for: opened calls and prompts' images. */
+    private data class Fetched(
+        val details: Map<String, ConversationDetail>,
+        val images: Map<String, ConversationImage>
+    )
+
+    private fun fetched(conversations: ConversationState) =
+        Fetched(conversations.details, conversations.images)
+
     private fun build(
         shown: Shown,
+        fetched: Fetched,
         projects: ProjectsState,
         dialogs: AgentDialogState,
         session: SessionState
@@ -119,9 +132,7 @@ class ConversationViewModel @AssistedInject constructor(
             ?.let { dialogs.ask(target.terminal, it.id) }
         val live = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou
         val rows = shown.rows(live)
-        val newRow = shown.firstNew?.let { id ->
-            rows.firstOrNull { row -> row.items.any { it.id == id } }?.id
-        }
+        val newRow = shown.firstNew?.let { id -> rows.firstOrNull { it.holds(id) }?.id }
         return ConversationUiState(
             items = list.items,
             rows = rows,
@@ -130,11 +141,12 @@ class ConversationViewModel @AssistedInject constructor(
             loaded = list.loaded,
             error = list.error,
             sending = list.sending,
-            details = shown.details,
-            images = shown.images,
+            details = fetched.details,
+            images = fetched.images,
             showsImages = conversations?.showsImages == true,
             links = shown.links,
             newRow = newRow,
+            plan = if (live) shown.plan else null,
             agent = agent,
             ask = ask,
             connected = !session.away

@@ -1,5 +1,6 @@
 import {
   createContext,
+  Fragment,
   memo,
   useContext,
   useEffect,
@@ -7,7 +8,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import { ensureLang, tokenizeLines, type Token } from "../highlight";
@@ -16,7 +17,12 @@ interface MessageMarkdownProps {
   /** 1-based source line being read aloud, tinted while it plays. */
   speakingLine?: number | null;
   text: string;
+  /** In place of the chat's own, for a view that renders some elements its way. */
+  components?: Components;
+  remarkPlugins?: Options["remarkPlugins"];
 }
+
+const REMARK_PLUGINS = [remarkGfm];
 
 const URL_RE = /(https?:\/\/[^\s<>"'`]+)/g;
 
@@ -25,10 +31,10 @@ function openExternal(e: MouseEvent<HTMLAnchorElement>, url: string) {
   BrowserOpenURL(url);
 }
 
-function renderWithLinks(text: string): ReactNode {
-  if (!text.includes("http")) return text;
+export function renderWithLinks(text: string, plain: (text: string) => ReactNode = (t) => t): ReactNode {
+  if (!text.includes("http")) return plain(text);
   const parts = text.split(URL_RE);
-  if (parts.length === 1) return text;
+  if (parts.length === 1) return plain(text);
   return parts.map((part, i) =>
     i % 2 === 1 ? (
       <a
@@ -41,7 +47,7 @@ function renderWithLinks(text: string): ReactNode {
         {part}
       </a>
     ) : (
-      part
+      <Fragment key={i}>{plain(part)}</Fragment>
     ),
   );
 }
@@ -78,11 +84,13 @@ function speakingClass(node: unknown): string {
 export const MessageMarkdown = memo(function MessageMarkdown({
   text,
   speakingLine = null,
+  components = markdownComponents,
+  remarkPlugins = REMARK_PLUGINS,
 }: MessageMarkdownProps) {
   return (
     <div className="markdown-body select-text text-sm text-[var(--text-primary)]">
       <SpeakingLineContext.Provider value={speakingLine}>
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+        <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>
           {text}
         </ReactMarkdown>
       </SpeakingLineContext.Provider>
@@ -90,16 +98,18 @@ export const MessageMarkdown = memo(function MessageMarkdown({
   );
 });
 
+export const INLINE_CODE_CLASS =
+  "select-text rounded bg-[var(--bg-hover)] px-1 py-0.5 font-mono text-[12px] text-[var(--text-primary)]";
+
+export const isInlineCode = (raw: string, className: string | undefined) =>
+  !/\n/.test(raw) && !(className ?? "").startsWith("language-");
+
 export const markdownComponents: Components = {
   code({ className, children, ...rest }) {
     const raw = String(children ?? "");
-    const inline = !/\n/.test(raw) && !(className ?? "").startsWith("language-");
-    if (inline) {
+    if (isInlineCode(raw, className)) {
       return (
-        <code
-          className="select-text rounded bg-[var(--bg-hover)] px-1 py-0.5 font-mono text-[12px] text-[var(--text-primary)]"
-          {...rest}
-        >
+        <code className={INLINE_CODE_CLASS} {...rest}>
           {renderWithLinks(raw)}
         </code>
       );

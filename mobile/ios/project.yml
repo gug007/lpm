@@ -23,7 +23,9 @@ targets:
     platform: iOS
     # A shared scheme, so run.sh/deploy.sh don't depend on Xcode autocreating one
     # (it won't once its per-user state has suppressed autocreation).
-    scheme: {}
+    scheme:
+      testTargets:
+        - LpmMobileTests
     sources:
       - Assets.xcassets
       - Sources/LpmMobile
@@ -150,6 +152,25 @@ targets:
         # pins each machine's certificate (TOFU) in the trust delegate.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+
+  # Unit tests of the app's logic, hosted by the app:
+  #   xcodebuild test -scheme LpmMobile -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
+  LpmMobileTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests/LpmMobileTests
+    dependencies:
+      - target: LpmMobile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cx.lpm.mobile.tests
+        GENERATE_INFOPLIST_FILE: YES
+        # The app imports the built-in Tailscale module, so its tests see it too.
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/../../tailnet/ios/include
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
 
   # Notification service extension: decrypts a push payload on-device and rewrites
   # the notification with the real project/terminal/status. Its bundle id must be

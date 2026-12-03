@@ -12,6 +12,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
+import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.component.markdownPlainText
@@ -20,7 +21,7 @@ import cx.lpm.mobile.feature.terminal.R
 
 /**
  * What the agent said, with the files it names opening and a long-press menu to copy,
- * quote or share it.
+ * quote or share it, or fork the session.
  */
 @Composable
 internal fun ConversationAnswer(
@@ -28,7 +29,9 @@ internal fun ConversationAnswer(
     links: ConversationFileLinks,
     onOpenPath: (String) -> Unit,
     onCompose: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onFork: (() -> Unit)? = null,
+    onForkCopy: (() -> Unit)? = null
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val copy = rememberCopy()
@@ -62,6 +65,21 @@ internal fun ConversationAnswer(
                 onClick = { context.shareText(markdownPlainText(text)) },
                 icon = painterResource(DesignR.drawable.ic_ios_share)
             )
+            if (onFork != null || onForkCopy != null) ContextMenuDivider()
+            onFork?.let {
+                ContextMenuItem(
+                    title = stringResource(R.string.conversation_fork),
+                    onClick = it,
+                    icon = painterResource(DesignR.drawable.ic_fork_right)
+                )
+            }
+            onForkCopy?.let {
+                ContextMenuItem(
+                    title = stringResource(R.string.conversation_fork_copy),
+                    onClick = it,
+                    icon = painterResource(DesignR.drawable.ic_library_add)
+                )
+            }
         }
     }
 }

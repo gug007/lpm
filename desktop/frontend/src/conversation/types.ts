@@ -26,6 +26,22 @@ export interface NoticeItem extends Entry {
   text: string;
 }
 
+export type TodoState = "pending" | "active" | "done";
+
+export interface Todo {
+  text: string;
+  state: TodoState;
+}
+
+// A subagent's run: its kind ("Explore"), and once it's back, how long it
+// took in seconds, how many steps it took, and the start of its report.
+export interface AgentRun {
+  kind?: string;
+  took?: number;
+  steps?: number;
+  report?: string;
+}
+
 export interface ToolItem extends Entry {
   kind: "tool";
   what: ToolWhat;
@@ -37,6 +53,10 @@ export interface ToolItem extends Entry {
   removed?: number;
   note?: string;
   state: ToolState;
+  /** On a to-do update: the whole list after it. */
+  todos?: Todo[];
+  /** On a subagent's call. */
+  agent?: AgentRun;
 }
 
 export type ConversationItem = PromptItem | TextItem | NoticeItem | ToolItem;
@@ -73,8 +93,4 @@ export interface ConversationPicture {
   ok: boolean;
   mime: string;
   data: string;
-}
-
-export function isLookup(item: ConversationItem): item is ToolItem {
-  return item.kind === "tool" && (item.what === "read" || item.what === "search");
 }

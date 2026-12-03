@@ -4,12 +4,13 @@
 
 import type { AICLI, ActionAppInfo, ActionPopupInfo, PrCheck, ProfileInfo } from "../../types";
 import type { OtherSkill, SkillSource } from "../../lpmCommands";
+import type { AgentRun, Todo } from "../../conversation/types";
 
 export type AgentKind = AICLI;
 
 export type AgentStep =
   | { kind: "thinking" }
-  | { kind: "tool"; label: string; arg: string; result: string }
+  | { kind: "tool"; label: string; arg: string; result: string; todos?: Todo[]; agent?: AgentRun }
   | { kind: "text"; text: string; style?: "default" | "muted" };
 
 // A proposal an agent left on the table; answering yes carries it out.

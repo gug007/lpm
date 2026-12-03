@@ -47,7 +47,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
  * [speakingBlock] is the block being read aloud, washed in the tint. A long press
  * selects text unless [selectable] is off (where the press opens a menu instead).
  * [spanLink] names where a code or bold span goes, for the spans that go somewhere,
- * and [onSpanLink] takes a tap there. [onLongPress] takes a held press, which then
+ * and where a link to the same place goes, and [onSpanLink] takes a tap there. [onLongPress] takes a held press, which then
  * doesn't open a link under it.
  */
 @Composable

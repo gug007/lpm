@@ -89,3 +89,38 @@ describe("ContextMenuShell anchor", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe("ContextMenuShell bounds", () => {
+  beforeEach(() => {
+    const own = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute("data-context-menu") ? new DOMRect(0, 0, 160, 100) : own.call(this);
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const renderIn = (placement: { anchor: HTMLElement } | { x: number; y: number }) =>
+    act(() => {
+      root.render(
+        <ContextMenuShell {...placement} bounds={scroller} onClose={onClose}>
+          <button type="button">Copy</button>
+        </ContextMenuShell>,
+      );
+    });
+
+  it("opens above its anchor when there's no room below inside the bounds", () => {
+    anchorTop = 420;
+    renderIn({ anchor });
+    expect(menu()!.style.top).toBe("316px");
+  });
+
+  it("opens below its anchor when there's room", () => {
+    renderIn({ anchor });
+    expect(menu()!.style.top).toBe("332px");
+  });
+
+  it("keeps a menu at the pointer inside the bounds", () => {
+    renderIn({ x: 420, y: 450 });
+    expect(menu()!.style.top).toBe("392px");
+  });
+});

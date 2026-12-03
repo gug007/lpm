@@ -12,7 +12,7 @@ export const MATCH_DECORATIONS = {
 };
 
 // The search add-on's default highlight limit; it stops counting there too.
-const FIND_RESULT_LIMIT = 1000;
+export const FIND_RESULT_LIMIT = 1000;
 
 export type FindDirection = "next" | "prev";
 

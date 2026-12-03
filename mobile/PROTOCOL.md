@@ -1143,12 +1143,34 @@ predates it). And one of:
   known exit code. A call has "denied", "stopped" or "in the background" instead when
   that is what happened. A call still `running` in a
   conversation whose agent isn't working was never finished: draw it as ended.
+  A to-do update (Claude Code's TodoWrite, TaskCreate, TaskUpdate) carries
+  `"todos": [{ "text": "…", "state": "pending"|"active"|"done" }…]`, the whole list
+  as that call left it. A subagent's call (Claude Code's Agent and Task, Codex's
+  started agents) carries `"agent": { "kind"?: "Explore", "took"?: N, "steps"?: N,
+  "report"?: "…" }`: what kind of agent it is, and once it's back how many seconds it
+  took, how many steps it took, and the start of its report as markdown (about 600
+  characters). A Mac that predates them leaves both out.
 - `"kind": "notice"`, `"text"` — what happened to the conversation itself
   ("Interrupted", "Conversation compacted", an API error).
 
-A run of two or more neighbouring `"read"` and `"search"` calls folds into one line —
-"Read 3 files", "Searched twice", "Read 2 files, searched once" — that opens to the
-calls; a run still going says "Reading…" or "Searching…" through its last call.
+The list draws as the desktop's Conversation view does (`src/conversation/rows.ts`):
+
+- Neighbouring calls share one card, a line each with a hairline between. In it, a
+  run of two or more neighbouring `"read"` and `"search"` calls folds into one line —
+  "Read 3 files", "Searched twice", "Read 2 files, searched once" — that opens to the
+  calls; a run still going says "Reading…" or "Searching…" through its last call.
+- A call with `agent` is a card of its own: its subject, "Explore agent · 3m 5s ·
+  31 steps", and the first lines of its report.
+- A call with `todos` never draws as a line. A finished turn shows its last one as
+  a checklist where it happened; the turn the agent is working on shows its newest
+  under the list, above the working line, until the turn ends.
+- A finished turn (one with a prompt after it, or the last once the agent isn't
+  working) folds its work behind one line, "Worked 4m 12s · 14 steps, edited 3
+  files, ran 4 commands", that opens to it: everything from after its prompt to its
+  last `"text"`, or to its last call when it has none, when that holds a call and
+  more than one entry. The time worked is then left off the turn's end.
+- A day divider where the date changes, and a gap ("2 hours later") above a prompt
+  sent over an hour after the entry before it on the same day.
 
 **ConversationPart**: `{ "label"?: "Command", "style": "code"\|"diff"\|"markdown", "text": "…" }`.
 Text over about 6,000 characters is cut with `…`: an output keeps its end, everything

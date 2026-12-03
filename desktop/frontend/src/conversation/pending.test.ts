@@ -1,0 +1,73 @@
+import { describe, expect, it, vi } from "vitest";
+import { notePromptSent, onPromptSent, sentText, settlePending, type PendingPrompt } from "./pending";
+import type { ConversationItem } from "./types";
+
+const prompt = (id: string, text = id): ConversationItem => ({ id, kind: "prompt", text });
+const reply = (id: string): ConversationItem => ({ id, kind: "text", text: id });
+const sent = (text: string): PendingPrompt => ({ id: `p:${text}`, text, at: 0, queued: false });
+const texts = (pending: PendingPrompt[]) => pending.map((p) => p.text);
+
+describe("sentText", () => {
+  it("keeps a typed prompt as it is, trimmed", () => {
+    expect(sentText("  fix the build \n")).toBe("fix the build");
+  });
+
+  it("drops the image paths a prompt carried", () => {
+    expect(sentText(["look at this ", " /tmp/shot.png ", " and fix it"])).toBe("look at this and fix it");
+    expect(sentText(["see ", ' "/Users/me/My Shots/a b.png" '])).toBe("see");
+  });
+
+  it("keeps prose that only names an image", () => {
+    expect(sentText(["rename logo.png to icon.png", " /tmp/a.png "])).toBe("rename logo.png to icon.png");
+  });
+});
+
+describe("settlePending", () => {
+  it("takes the oldest for each prompt after the newest entry seen", () => {
+    const pending = [sent("one"), sent("two")];
+    const items = [reply("a"), prompt("b", "1")];
+    expect(texts(settlePending(pending, items, "a"))).toEqual(["two"]);
+  });
+
+  it("takes the one with the same words before the oldest", () => {
+    const pending = [sent("/model"), sent("fix   it")];
+    const items = [reply("a"), prompt("b", "fix it")];
+    expect(texts(settlePending(pending, items, "a"))).toEqual(["/model"]);
+  });
+
+  it("counts every prompt in a list that was empty", () => {
+    expect(settlePending([sent("start")], [prompt("a", "start, with images")], null)).toEqual([]);
+  });
+
+  it("goes by words alone when the list was never read", () => {
+    const pending = [sent("start")];
+    expect(settlePending(pending, [prompt("old", "earlier")], undefined)).toBe(pending);
+    expect(settlePending(pending, [prompt("a", "start")], undefined)).toEqual([]);
+  });
+
+  it("goes by words alone when the entry seen is gone", () => {
+    const pending = [sent("next")];
+    expect(settlePending(pending, [prompt("x", "other")], "gone")).toBe(pending);
+  });
+
+  it("leaves pending prompts when only the agent wrote", () => {
+    const pending = [sent("next")];
+    expect(settlePending(pending, [prompt("a"), reply("b")], "a")).toBe(pending);
+  });
+});
+
+describe("notePromptSent", () => {
+  it("reaches only the views on that terminal, and only with words", () => {
+    const here = vi.fn();
+    const there = vi.fn();
+    const stop = onPromptSent("t1", here);
+    onPromptSent("t2", there)();
+    notePromptSent("t1", "go");
+    notePromptSent("t1", ["/tmp/only.png"]);
+    notePromptSent("t2", "go");
+    stop();
+    notePromptSent("t1", "again");
+    expect(here.mock.calls).toEqual([["go"]]);
+    expect(there).not.toHaveBeenCalled();
+  });
+});

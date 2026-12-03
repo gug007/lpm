@@ -12,7 +12,7 @@ enum TerminalViewMode: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .terminal: return "Terminal"
-        case .conversation: return "Conversation"
+        case .conversation: return "Chat"
         }
     }
 

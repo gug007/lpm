@@ -1,0 +1,256 @@
+package cx.lpm.mobile.core.model
+
+import cx.lpm.mobile.core.model.ConversationItem.Kind
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The desktop's `rows.test.ts`, case for case. */
+class ConversationTurnsTest {
+    private val zone = ZoneId.of("America/New_York")
+    private val today = LocalDate.of(2026, 12, 2)
+    private val now = today.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+
+    private fun at(minutes: Int) = now + minutes * 60_000L
+
+    private fun prompt(id: String, minutes: Int? = null) =
+        ConversationItem(id, Kind.Prompt(id, 0), minutes?.let(::at))
+
+    private fun text(id: String, minutes: Int? = null) =
+        ConversationItem(id, Kind.Text(id), minutes?.let(::at))
+
+    private fun notice(id: String) = ConversationItem(id, Kind.Notice("Interrupted"))
+
+    private fun tool(
+        id: String,
+        what: String,
+        path: String = "",
+        minutes: Int? = null,
+        todos: List<ConversationTodo>? = null,
+        agent: ConversationAgentRun? = null
+    ) = ConversationItem(
+        id,
+        Kind.Tool(
+            ConversationTool(
+                what, "Read", "", false, path, null, null, "",
+                ConversationTool.State.Done, todos, agent
+            )
+        ),
+        minutes?.let(::at)
+    )
+
+    private fun rows(
+        items: List<ConversationItem>,
+        live: Boolean = false,
+        splitAt: String? = null
+    ) = ConversationRow.rows(items, live, zone, today, splitAt)
+
+    private fun ids(items: List<ConversationItem>, live: Boolean = false) =
+        rows(items, live).map { it.id }
+
+    @Test
+    fun `folds a run of reads and searches, and leaves one on its own`() {
+        val items = listOf(
+            prompt("p"),
+            tool("r1", "read"),
+            tool("s1", "search"),
+            text("t"),
+            tool("r2", "read")
+        )
+        assertEquals(listOf("p", "steps:r1", "t", "steps:r2"), ids(items, live = true))
+        val all = rows(items, live = true)
+        assertEquals(listOf("lookups:r1"), (all[1] as ConversationRow.Steps).steps.map { it.id })
+        assertEquals(listOf("r2"), (all[3] as ConversationRow.Steps).steps.map { it.id })
+    }
+
+    @Test
+    fun `puts neighbouring steps on one card, a subagent on its own`() {
+        val items = listOf(
+            prompt("p"),
+            tool("e1", "edit"),
+            tool("x1", "run"),
+            tool("r1", "read"),
+            tool("r2", "read"),
+            tool("a1", "other", agent = ConversationAgentRun(kind = "Explore")),
+            tool("e2", "edit")
+        )
+        val rows = rows(items, live = true)
+        assertEquals(listOf("p", "steps:e1", "a1", "steps:e2"), rows.map { it.id })
+        assertEquals(
+            listOf("e1", "x1", "lookups:r1"),
+            (rows[1] as ConversationRow.Steps).steps.map { it.id }
+        )
+        assertEquals("Explore", (rows[2] as ConversationRow.Agent).run.kind)
+    }
+
+    @Test
+    fun `breaks a run where the reader's new entries start`() {
+        val items = listOf(
+            prompt("p"),
+            tool("e1", "edit"),
+            tool("e2", "edit"),
+            tool("e3", "edit")
+        )
+        assertEquals(
+            listOf("p", "steps:e1", "steps:e2"),
+            rows(items, live = true, splitAt = "e2").map { it.id }
+        )
+    }
+
+    @Test
+    fun `folds a finished turn's work up to its answer, and leaves the live one open`() {
+        val items = listOf(
+            prompt("p", 0),
+            text("t0", 1),
+            tool("e1", "edit", path = "a.ts", minutes = 2),
+            tool("x1", "run", minutes = 3),
+            text("t", 4)
+        )
+        assertEquals(listOf("p", "t0", "steps:e1", "t"), ids(items, live = true))
+        val rows = rows(items)
+        assertEquals(listOf("p", "work:p", "t"), rows.map { it.id })
+        val work = (rows[1] as ConversationRow.Work).work
+        assertEquals("p", work.turn)
+        assertEquals(240.0, work.worked)
+        assertEquals(Triple(2, 1, 1), Triple(work.steps, work.edited, work.ran))
+        assertEquals(listOf("t0", "steps:e1"), work.rows.map { it.id })
+    }
+
+    @Test
+    fun `folds up to the last step when a turn ended without words, and not a lone step`() {
+        val ended = listOf(prompt("p"), tool("e1", "edit"), tool("e2", "edit"), notice("n"))
+        assertEquals(listOf("p", "work:p", "n"), ids(ended))
+        assertEquals(
+            listOf("p", "steps:e1", "t"),
+            ids(listOf(prompt("p"), tool("e1", "edit"), text("t")))
+        )
+    }
+
+    @Test
+    fun `leaves the time worked to the work line, and the changed files under the turn`() {
+        fun edit(id: String) = ConversationItem(
+            id,
+            Kind.Tool(
+                ConversationTool(
+                    "edit", "Edited", "", false, "$id.ts", 1, null, "",
+                    ConversationTool.State.Done
+                )
+            ),
+            at(2)
+        )
+        val rows = rows(listOf(prompt("p", 0), edit("a"), edit("b"), text("t", 3)))
+        val end = (rows.last() as ConversationRow.TurnEnd).end
+        assertEquals("p", end.turn)
+        assertNull(end.worked)
+        assertEquals(2, end.changes?.files?.size)
+    }
+
+    @Test
+    fun `pins the live turn's newest to-do list, and leaves a finished turn its last`() {
+        fun todos(n: Int) = listOf(ConversationTodo("step $n", ConversationTodo.State.Active))
+        val items = listOf(
+            prompt("p"),
+            tool("d1", "other", todos = todos(1)),
+            tool("e1", "edit"),
+            tool("d2", "other", todos = todos(2)),
+            tool("e2", "edit")
+        )
+        assertEquals(listOf("p", "steps:e1"), ids(items, live = true))
+        assertEquals(todos(2), ConversationRow.livePlan(items))
+        assertNull(ConversationRow.livePlan(items + prompt("p2")))
+        val done = rows(items + text("t"))
+        val work = (done[1] as ConversationRow.Work).work
+        assertEquals(listOf("steps:e1", "d2", "steps:e2"), work.rows.map { it.id })
+        assertEquals(todos(2), (work.rows[1] as ConversationRow.Plan).todos)
+        assertEquals(2, work.steps)
+    }
+
+    @Test
+    fun `marks a prompt over an hour after what came before, unless the day changed`() {
+        val items = listOf(prompt("p1", 0), text("t1", 1), prompt("p2", 125), text("t2", 126))
+        val rows = rows(items, live = true)
+        assertEquals(
+            listOf("p1", "t1", "turnEnd:p1", "gap:p2", "p2", "t2"),
+            rows.map { it.id }
+        )
+        assertEquals(2, (rows[3] as ConversationRow.Gap).hours)
+        assertFalse(
+            "gap:p2" in ids(listOf(prompt("p1", 0), text("t1", 30), prompt("p2", 80)), live = true)
+        )
+        // Overnight is a new day, not a gap.
+        assertEquals(
+            listOf("p1", "t1", "turnEnd:p1", "day:p2", "p2"),
+            ids(listOf(prompt("p1", 0), text("t1", 1), prompt("p2", 24 * 60)), live = true)
+        )
+    }
+
+    @Test
+    fun `ends a finished turn before the next prompt, and the last only once the agent stopped`() {
+        val items = listOf(prompt("p1", 0), text("t1", 3), prompt("p2", 4), text("t2", 5))
+        assertEquals(listOf("p1", "t1", "turnEnd:p1", "p2", "t2"), ids(items, live = true))
+        assertEquals(
+            ConversationRow.TurnEnd(ConversationTurnEnd("p2", 60.0, null)),
+            rows(items).last()
+        )
+    }
+
+    @Test
+    fun `adds a day divider where the date changes, and the first only when it isn't today`() {
+        assertEquals(listOf("p", "t"), ids(listOf(prompt("p", 0), text("t", 1)), live = true))
+        assertEquals(
+            listOf("day:p", "p", "day:t", "t"),
+            ids(listOf(prompt("p", -24 * 60), text("t", 1)), live = true)
+        )
+    }
+
+    @Test
+    fun `counts steps, files and commands, leaving out what's none`() {
+        fun label(steps: Int, edited: Int, ran: Int) =
+            ConversationTurnWork("p", null, steps, edited, ran, emptyList()).label
+        assertEquals("14 steps, edited 3 files, ran 4 commands", label(14, 3, 4))
+        assertEquals("1 step, edited 1 file", label(1, 1, 0))
+        assertEquals("An hour later", ConversationRow.Gap(1, "p").label)
+        assertEquals("3 hours later", ConversationRow.Gap(3, "p").label)
+    }
+
+    @Test
+    fun `finds an entry folded into a turn's work`() {
+        val rows = rows(
+            listOf(prompt("p", 0), tool("r1", "read"), tool("e1", "edit"), text("t", 2))
+        )
+        assertEquals("work:p", rows.first { it.holds("r1") }.id)
+        assertEquals("t", rows.first { it.holds("t") }.id)
+    }
+
+    @Test
+    fun `a to-do list and a subagent's run read leniently`() {
+        val o = Json.parseToJsonElement(
+            """{"id":"c","kind":"tool","what":"other","verb":"Updated","state":"done",
+                "todos":[{"text":"Plan","state":"done"},{"text":"Build","state":"active"},
+                         {"text":"Ship","state":"later"},{"state":"pending"}],
+                "agent":{"kind":"Explore","took":185.5,"steps":31,"report":"**Found** it"}}"""
+        ).jsonObject
+        val tool = checkNotNull(ConversationItem.parse(o)?.tool)
+        assertEquals(
+            listOf(
+                ConversationTodo("Plan", ConversationTodo.State.Done),
+                ConversationTodo("Build", ConversationTodo.State.Active),
+                ConversationTodo("Ship", ConversationTodo.State.Pending),
+                ConversationTodo("", ConversationTodo.State.Pending)
+            ),
+            tool.todos
+        )
+        assertEquals(ConversationAgentRun("Explore", 185.5, 31, "**Found** it"), tool.agent)
+        val bare = Json.parseToJsonElement(
+            """{"id":"d","kind":"tool","what":"other","agent":{}}"""
+        ).jsonObject
+        assertEquals(ConversationAgentRun(), ConversationItem.parse(bare)?.tool?.agent)
+        assertTrue(ConversationItem.parse(bare)?.tool?.todos == null)
+    }
+}

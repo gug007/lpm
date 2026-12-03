@@ -1,6 +1,6 @@
 package cx.lpm.mobile.core.model
 
-import java.time.LocalDate
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -49,7 +49,11 @@ data class ConversationTool(
     val added: Int?,
     val removed: Int?,
     val note: String,
-    val state: State
+    val state: State,
+    /** On a to-do update: the whole list after it. */
+    val todos: List<ConversationTodo>? = null,
+    /** On a subagent's call. */
+    val agent: ConversationAgentRun? = null
 ) {
     enum class State { Running, Done, Failed }
 
@@ -72,7 +76,47 @@ data class ConversationTool(
                 "running" -> State.Running
                 "failed" -> State.Failed
                 else -> State.Done
+            },
+            todos = (o["todos"] as? JsonArray)?.mapNotNull {
+                (it as? JsonObject)?.let(ConversationTodo::parse)
+            },
+            agent = o.obj("agent")?.let(ConversationAgentRun::parse)
+        )
+    }
+}
+
+/** One line of an agent's to-do list, as an update left it. */
+data class ConversationTodo(val text: String, val state: State) {
+    enum class State { Pending, Active, Done }
+
+    companion object {
+        fun parse(o: JsonObject): ConversationTodo = ConversationTodo(
+            text = o.string("text").orEmpty(),
+            state = when (o.string("state")) {
+                "active" -> State.Active
+                "done" -> State.Done
+                else -> State.Pending
             }
+        )
+    }
+}
+
+/**
+ * A subagent's run: its [kind] ("Explore"), and once it's back how many seconds it
+ * [took], how many [steps] it took, and the start of its [report] as Markdown.
+ */
+data class ConversationAgentRun(
+    val kind: String = "",
+    val took: Double? = null,
+    val steps: Int? = null,
+    val report: String = ""
+) {
+    companion object {
+        fun parse(o: JsonObject): ConversationAgentRun = ConversationAgentRun(
+            kind = o.string("kind").orEmpty(),
+            took = o.number("took"),
+            steps = o.numberLong("steps")?.toInt(),
+            report = o.string("report").orEmpty()
         )
     }
 }
@@ -92,48 +136,6 @@ data class ConversationPart(val label: String, val style: Style, val text: Strin
             text = o.string("text").orEmpty()
         )
     }
-}
-
-/**
- * The conversation as it's drawn: each entry its own row, but for a run of reads and
- * searches, which is one; a day's start; and what a finished turn came to.
- */
-sealed interface ConversationRow {
-    val id: String
-
-    /** The entries the row shows. */
-    val items: List<ConversationItem>
-
-    data class Entry(val item: ConversationItem) : ConversationRow {
-        override val id: String get() = item.id
-        override val items: List<ConversationItem> get() = listOf(item)
-    }
-
-    data class Lookups(override val items: List<ConversationItem>) : ConversationRow {
-        override val id: String get() = "lookups:" + items.first().id
-
-        private val calls: List<ConversationTool> get() = items.mapNotNull { it.tool }
-        val reads: Int get() = calls.count { it.isRead }
-        val searches: Int get() = calls.count { !it.isRead }
-        val failed: Boolean get() = calls.any { it.state == ConversationTool.State.Failed }
-
-        /** The last call, while it has no result yet. */
-        val running: ConversationTool?
-            get() = calls.lastOrNull()?.takeIf { it.state == ConversationTool.State.Running }
-    }
-
-    /** Where a day starts, above the entry [first]. */
-    data class Day(val day: LocalDate, val first: String) : ConversationRow {
-        override val id: String get() = "day:$first"
-        override val items: List<ConversationItem> get() = emptyList()
-    }
-
-    data class TurnEnd(val end: ConversationTurnEnd) : ConversationRow {
-        override val id: String get() = "turnEnd:" + end.turn
-        override val items: List<ConversationItem> get() = emptyList()
-    }
-
-    companion object
 }
 
 /** What the Mac pushes of a watched conversation. */

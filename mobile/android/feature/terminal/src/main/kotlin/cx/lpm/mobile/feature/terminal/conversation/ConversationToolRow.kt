@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,8 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,15 +38,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.data.conversation.ConversationDetail
-import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.ContextMenu
-import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.designsystem.theme.isLargeText
 import cx.lpm.mobile.core.model.ConversationItem
-import cx.lpm.mobile.core.model.ConversationRow
+import cx.lpm.mobile.core.model.ConversationStep
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.core.ui.pulseAlpha
@@ -56,8 +51,9 @@ import cx.lpm.mobile.feature.terminal.R
 private const val LARGE_TEXT_LINES = 3
 
 /**
- * One thing the agent did, on a line that opens to what it was given and what came
- * back. [nested] inside an opened run of reads and searches, which is the box around it.
+ * One thing the agent did, on a line of a steps card that opens to what it was given
+ * and what came back. [nested] inside an opened run of reads and searches, which is the
+ * line around it.
  */
 @Composable
 internal fun ConversationToolRow(
@@ -81,9 +77,10 @@ internal fun ConversationToolRow(
     if (expanded) LaunchedEffect(item.id, tool.state) { actions.onLoadDetail(item) }
     StepBox(
         nested = nested,
+        failed = failed,
         modifier = modifier,
         menu = {
-            ToolMenu(
+            ConversationStepMenu(
                 expanded = menuOpen,
                 onDismiss = { menuOpen = false },
                 tool = tool,
@@ -98,7 +95,7 @@ internal fun ConversationToolRow(
             spoken = spoken,
             onClick = { expanded = !expanded },
             onLongClick = { menuOpen = true },
-            dot = { StepDot(tool.state, running = live && tool.isRunning) }
+            dot = { ConversationDot(tool.state, running = live && tool.isRunning) }
         ) {
             Text(
                 text = words(tool),
@@ -119,57 +116,10 @@ internal fun ConversationToolRow(
     }
 }
 
-/** A step's long-press menu: its words, its command, what came back, its file. */
-@Composable
-private fun ToolMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    tool: ConversationTool,
-    spoken: String,
-    detail: ConversationDetail?,
-    onOpenPath: (String) -> Unit
-) {
-    val copy = rememberCopy()
-    ContextMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        ContextMenuItem(
-            title = stringResource(R.string.conversation_copy),
-            onClick = { copy(spoken) },
-            icon = painterResource(DesignR.drawable.ic_content_copy)
-        )
-        if (tool.what == "run" && tool.subject.isNotEmpty()) {
-            ContextMenuItem(
-                title = stringResource(R.string.conversation_copy_command),
-                onClick = { copy(tool.subject) },
-                icon = painterResource(DesignR.drawable.ic_terminal)
-            )
-        }
-        val parts = (detail as? ConversationDetail.Parts)?.parts.orEmpty()
-        if (parts.size > 1) {
-            ContextMenuItem(
-                title = stringResource(R.string.conversation_copy_output),
-                onClick = { copy(parts.last().text) },
-                icon = painterResource(DesignR.drawable.ic_format_align_left)
-            )
-        }
-        if (tool.path.isNotEmpty()) {
-            ContextMenuItem(
-                title = stringResource(R.string.conversation_copy_path),
-                onClick = { copy(tool.path) },
-                icon = painterResource(DesignR.drawable.ic_link)
-            )
-            ContextMenuItem(
-                title = stringResource(R.string.conversation_open_file),
-                onClick = { onOpenPath(tool.path) },
-                icon = painterResource(DesignR.drawable.ic_description)
-            )
-        }
-    }
-}
-
 /** A run of reads and searches on one line, opening to each of them. */
 @Composable
 internal fun ConversationLookups(
-    run: ConversationRow.Lookups,
+    run: ConversationStep.Lookups,
     live: Boolean,
     actions: ConversationActions,
     modifier: Modifier = Modifier
@@ -177,14 +127,14 @@ internal fun ConversationLookups(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val running = run.running.takeIf { live }
     val label = lookupsLabel(run, running)
-    StepBox(nested = false, modifier = modifier) {
+    StepBox(nested = false, failed = false, modifier = modifier) {
         StepLine(
             expanded = expanded,
             spoken = label,
             onClick = { expanded = !expanded },
             onLongClick = null,
             dot = {
-                StepDot(
+                ConversationDot(
                     if (run.failed) ConversationTool.State.Failed else ConversationTool.State.Done,
                     running = running != null
                 )
@@ -207,23 +157,23 @@ internal fun ConversationLookups(
     }
 }
 
-private val ConversationTool.isRunning: Boolean get() = state == ConversationTool.State.Running
+internal val ConversationTool.isRunning: Boolean get() = state == ConversationTool.State.Running
 
+/** A line of a steps card, tinted red when its call failed, or a call inside an opened line. */
 @Composable
 private fun StepBox(
     nested: Boolean,
+    failed: Boolean,
     modifier: Modifier = Modifier,
     menu: @Composable () -> Unit = {},
     content: @Composable () -> Unit
 ) {
+    val tint = if (failed && !nested) LpmTheme.colors.red.copy(alpha = 0.06f) else Color.Transparent
     Box(modifier) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(
-                    LpmTheme.colors.label.copy(alpha = if (nested) 0f else 0.05f),
-                    RoundedCornerShape(10.dp)
-                )
+                .background(tint)
                 .padding(
                     horizontal = if (nested) 0.dp else 10.dp,
                     vertical = if (nested) 2.dp else 7.dp
@@ -277,7 +227,7 @@ private fun StepLine(
 
 /** How a call went: the desktop's blue while it runs, then green or red. */
 @Composable
-private fun StepDot(state: ConversationTool.State, running: Boolean) {
+internal fun ConversationDot(state: ConversationTool.State, running: Boolean) {
     val colors = LpmTheme.colors
     val color = when {
         running -> colors.blue
@@ -335,7 +285,7 @@ private fun spoken(tool: ConversationTool): String {
 
 /** "Read 3 files", "Searched twice", "Read 2 files, searched once". */
 @Composable
-private fun lookupsLabel(run: ConversationRow.Lookups, running: ConversationTool?): String {
+private fun lookupsLabel(run: ConversationStep.Lookups, running: ConversationTool?): String {
     if (running != null) {
         return stringResource(
             if (running.isRead) R.string.conversation_reading else R.string.conversation_searching

@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationRow
+import cx.lpm.mobile.core.model.ConversationStep
 import cx.lpm.mobile.feature.terminal.R
 
 /**
@@ -29,9 +30,17 @@ internal fun ConversationRowView(
     modifier: Modifier = Modifier
 ) {
     when (row) {
-        is ConversationRow.Lookups -> ConversationLookups(row, live, actions, modifier)
+        is ConversationRow.Steps -> ConversationStepsCard(row, live, actions, modifier)
+
+        is ConversationRow.Agent -> ConversationAgentCard(row, live, actions, modifier)
+
+        is ConversationRow.Plan -> ConversationPlanCard(row.todos, modifier)
+
+        is ConversationRow.Work -> ConversationWorkRow(row, live, actions, modifier)
 
         is ConversationRow.Day -> ConversationDayDivider(row.day, modifier)
+
+        is ConversationRow.Gap -> ConversationGapDivider(row.label, modifier)
 
         is ConversationRow.TurnEnd -> ConversationTurnEndView(row.end, actions.onOpenPath, modifier)
 
@@ -50,17 +59,28 @@ internal fun ConversationRowView(
                 links = actions.links,
                 onOpenPath = actions.onOpenPath,
                 onCompose = actions.onCompose,
-                modifier = modifier
+                modifier = modifier,
+                onFork = actions.onFork,
+                onForkCopy = actions.onForkCopy
             )
 
-            is Kind.Tool -> ConversationToolRow(row.item, kind.tool, live, actions, modifier)
+            is Kind.Notice -> if (kind.text == COMPACTED_NOTICE) {
+                ConversationCompacted(modifier)
+            } else {
+                Text(
+                    text = kind.text,
+                    modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    style = LpmTheme.typography.footnote,
+                    color = LpmTheme.colors.secondaryLabel,
+                    textAlign = TextAlign.Center
+                )
+            }
 
-            is Kind.Notice -> Text(
-                text = kind.text,
-                modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
-                style = LpmTheme.typography.footnote,
-                color = LpmTheme.colors.secondaryLabel,
-                textAlign = TextAlign.Center
+            is Kind.Tool -> ConversationStepsCard(
+                ConversationRow.Steps(listOf(ConversationStep.Call(row.item, kind.tool))),
+                live,
+                actions,
+                modifier
             )
         }
     }

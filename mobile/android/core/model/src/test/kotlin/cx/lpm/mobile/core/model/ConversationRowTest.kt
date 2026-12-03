@@ -66,8 +66,10 @@ class ConversationRowTest {
                 text("b")
             )
         )
-        assertEquals(listOf("a", "lookups:r1", "e1", "r3", "b"), rows.map { it.id })
-        val run = rows[1] as ConversationRow.Lookups
+        assertEquals(listOf("a", "steps:r1", "b"), rows.map { it.id })
+        val steps = (rows[1] as ConversationRow.Steps).steps
+        assertEquals(listOf("lookups:r1", "e1", "r3"), steps.map { it.id })
+        val run = steps[0] as ConversationStep.Lookups
         assertEquals(2, run.reads)
         assertEquals(1, run.searches)
         assertNull(run.running)
@@ -75,12 +77,13 @@ class ConversationRowTest {
 
     @Test
     fun `a run going on says what its last call is at`() {
-        val run = rows(
+        val row = rows(
             listOf(
                 call("r1", "read", ConversationTool.State.Failed),
                 call("r2", "read", ConversationTool.State.Running)
             )
-        ).single() as ConversationRow.Lookups
+        ).single() as ConversationRow.Steps
+        val run = row.steps.single() as ConversationStep.Lookups
         assertEquals("r2", run.running?.subject)
         assertTrue(run.failed)
     }
@@ -100,19 +103,21 @@ class ConversationRowTest {
             )
         )
         assertEquals(
-            listOf("p1", "e1", "e2", "e3", "e4", "t1", "turnEnd:p1", "p2", "t2", "turnEnd:p2"),
+            listOf("p1", "work:p1", "t1", "turnEnd:p1", "p2", "t2", "turnEnd:p2"),
             rows.map { it.id }
         )
-        val first = (rows[6] as ConversationRow.TurnEnd).end
-        assertEquals(134.0, first.worked)
+        // The work line says how long it took.
+        assertEquals(134.0, (rows[1] as ConversationRow.Work).work.worked)
+        val first = (rows[3] as ConversationRow.TurnEnd).end
+        assertNull(first.worked)
         val changes = checkNotNull(first.changes)
         assertEquals(listOf("page.tsx", "pay.ts"), changes.files.map { it.name })
         assertEquals(ConversationChanges.File("app/page.tsx", "page.tsx", 10, 3), changes.files[0])
         assertEquals(ConversationChanges.File("lib/pay.ts", "pay.ts", 0, 0), changes.files[1])
         assertEquals(10 to 3, changes.added to changes.removed)
         // One edit's line already says it all.
-        assertNull((rows[9] as ConversationRow.TurnEnd).end.changes)
-        assertEquals(30.0, (rows[9] as ConversationRow.TurnEnd).end.worked)
+        assertNull((rows[6] as ConversationRow.TurnEnd).end.changes)
+        assertEquals(30.0, (rows[6] as ConversationRow.TurnEnd).end.worked)
     }
 
     @Test
@@ -126,7 +131,7 @@ class ConversationRowTest {
     fun `a turn with nothing to tell has no end`() {
         // No times, one edit; and a moment's work under a second.
         assertEquals(
-            listOf("p", "e"),
+            listOf("p", "steps:e"),
             rows(listOf(prompt("p"), edit("e", "a.ts", 1, 1))).map { it.id }
         )
         assertEquals(
@@ -135,7 +140,7 @@ class ConversationRowTest {
         )
         // Entries before the first prompt aren't a turn.
         assertEquals(
-            listOf("t", "e1", "e2"),
+            listOf("t", "steps:e1"),
             rows(listOf(text("t"), edit("e1", "a.ts", 1, 1), edit("e2", "b.ts", 1, 1)))
                 .map { it.id }
         )
@@ -154,7 +159,7 @@ class ConversationRowTest {
             ),
             live = true
         )
-        assertEquals(listOf("day:p1", "p1", "lookups:r1", "day:t1", "t1", "t2"), rows.map { it.id })
+        assertEquals(listOf("day:p1", "p1", "steps:r1", "day:t1", "t1", "t2"), rows.map { it.id })
         assertEquals(yesterday, (rows[0] as ConversationRow.Day).day)
         assertEquals(
             listOf("t"),
@@ -179,6 +184,23 @@ class ConversationRowTest {
         // Two files share the name, so it opens neither.
         assertNull(links.path("page.tsx"))
         assertNull(links.path("other.ts"))
+    }
+
+    @Test
+    fun `answers name any path in a folder, as the terminal does`() {
+        val links = ConversationFileLinks(emptyList())
+        assertEquals(
+            "/Users/me/stories/krepysh_hy.mp3",
+            links.path("/Users/me/stories/krepysh_hy.mp3")
+        )
+        assertEquals("~/notes/todo.md", links.path("~/notes/todo.md:12"))
+        assertEquals("src/app/page.tsx", links.path("src/app/page.tsx#L4C2"))
+        assertEquals("./a.ts", links.path("./a.ts"))
+        assertEquals("/Users/me/app/a.ts", links.path("file:///Users/me/app/a.ts"))
+        // A bare name needs a step that touched it, and a page is the browser's.
+        assertNull(links.path("a.ts"))
+        assertNull(links.path("https://example.com/a.ts"))
+        assertNull(links.path("/usr/bin/env node a.js"))
     }
 
     @Test

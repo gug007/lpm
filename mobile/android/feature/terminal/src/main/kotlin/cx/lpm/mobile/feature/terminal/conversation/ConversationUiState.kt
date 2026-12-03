@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRow
+import cx.lpm.mobile.core.model.ConversationTodo
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.ui.AgentAsk
 
@@ -35,6 +36,8 @@ data class ConversationUiState(
      * divider goes above it, and the screen opens there.
      */
     val newRow: String? = null,
+    /** The to-do list the turn going on last left, pinned under the list. */
+    val plan: List<ConversationTodo>? = null,
     /** The tab's agent, when it's up to something. */
     val agent: ProjectAgentRow? = null,
     /** The question a waiting agent asks, once the Mac has read one. */
@@ -45,6 +48,20 @@ data class ConversationUiState(
 
     /** The agent is still at it, so a call without its result is one going on now. */
     val live: Boolean get() = working || agent?.state == AgentState.NeedsYou
+
+    /**
+     * Grey lines where the answer will land, from the moment a prompt goes in until the
+     * agent writes something back.
+     */
+    val awaiting: Boolean
+        get() = agent?.pause == null &&
+            (
+                sending.any { !it.queued } ||
+                    (
+                        loaded && sending.isEmpty() && working &&
+                            (items.lastOrNull()?.isPrompt ?: true)
+                        )
+                )
 
     val isEmpty: Boolean get() = rows.isEmpty() && sending.isEmpty()
 }

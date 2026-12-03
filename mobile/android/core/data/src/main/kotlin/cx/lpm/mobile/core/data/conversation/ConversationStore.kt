@@ -223,7 +223,9 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     fun noteSent(terminal: String, text: String) {
         val project = watched[terminal]?.project ?: return
         val prompt = text.trim().takeIf { it.isNotEmpty() } ?: return
-        val pending = PendingPrompt(UUID.randomUUID().toString(), prompt)
+        val busy = isWorking(project, terminal) &&
+            state.value.lists[terminal]?.items?.isNotEmpty() == true
+        val pending = PendingPrompt(UUID.randomUUID().toString(), prompt, queued = busy)
         edit(terminal) { it.copy(sending = it.sending + pending) }
         session.scope.launch {
             do {

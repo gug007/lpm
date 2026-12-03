@@ -1,8 +1,10 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.ConversationAgentRun
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationPart
+import cx.lpm.mobile.core.model.ConversationTodo
 import cx.lpm.mobile.core.model.ConversationTool
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -67,6 +69,34 @@ class ConversationFrameTest {
             ),
             update.items
         )
+    }
+
+    @Test
+    fun aCallCarriesItsToDoListOrItsSubagent() {
+        val items = decode<ConversationPush>(
+            """{"t":"conversation","id":"p-1","ok":true,"items":[
+                {"id":"d","kind":"tool","what":"other","verb":"Updated","subject":"the plan",
+                 "state":"done","todos":[{"text":"Read","state":"done"},
+                 {"text":"Fix","state":"active"},{"text":"Ship","state":"soon"}]},
+                {"id":"a","kind":"tool","what":"other","verb":"Ran","subject":"Find the bug",
+                 "state":"running","agent":{"kind":"Explore"}},
+                {"id":"b","kind":"tool","what":"other","verb":"Ran","subject":"Review",
+                 "state":"done","agent":{"took":185,"steps":31,"report":"All **good**"}}]}"""
+        ).update.items
+        assertEquals(
+            listOf(
+                ConversationTodo("Read", ConversationTodo.State.Done),
+                ConversationTodo("Fix", ConversationTodo.State.Active),
+                ConversationTodo("Ship", ConversationTodo.State.Pending)
+            ),
+            items[0].tool?.todos
+        )
+        assertEquals(ConversationAgentRun(kind = "Explore"), items[1].tool?.agent)
+        assertEquals(
+            ConversationAgentRun(took = 185.0, steps = 31, report = "All **good**"),
+            items[2].tool?.agent
+        )
+        assertNull(items[1].tool?.todos)
     }
 
     @Test

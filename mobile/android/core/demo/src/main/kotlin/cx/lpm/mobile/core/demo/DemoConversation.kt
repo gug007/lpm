@@ -113,6 +113,31 @@ private const val PAGE = "app/checkout/page.tsx"
 private const val FORM = "components/CheckoutForm.tsx"
 private const val PAYMENTS = "lib/payments.ts"
 
+/** The sample run's to-do list, in the order it works through it. */
+internal val checkoutTodos = listOf(
+    "Extract the payment logic into lib/payments.ts",
+    "Split the form into shipping and payment steps",
+    "Wire the step state into the checkout page",
+    "Run the tests and document the flow"
+)
+
+/** The sample run's to-do list, each line in the state it has in [states]. */
+private fun todos(vararg states: String): Dict = mapOf(
+    "kind" to "tool",
+    "what" to "other",
+    "verb" to "Updated the to-do list",
+    "subject" to "",
+    "state" to "done",
+    "todos" to checkoutTodos.zip(states).map { (text, state) ->
+        mapOf("text" to text, "state" to state)
+    }
+)
+
+private const val EXPLORE_REPORT = "The card is charged inline in " +
+    "`components/CheckoutForm.tsx` (`handleSubmit`, line 38) through `POST /api/charge`, " +
+    "and validation sits in the same handler. Nothing else calls `/api/charge`, and `lib/` " +
+    "has no payments module yet."
+
 private val scriptSteps: Map<Int, Pair<String, Dict>> = mapOf(
     0 to (
         "ask" to prompt(
@@ -121,30 +146,49 @@ private val scriptSteps: Map<Int, Pair<String, Dict>> = mapOf(
         )
         ),
     1 to ("look" to said("I'll look at the current checkout implementation first.")),
-    2 to ("read-page" to tool("read", "Read", "page.tsx", path = PAGE)),
-    3 to ("read-form" to tool("read", "Read", "CheckoutForm.tsx", path = FORM)),
-    4 to (
+    2 to (
+        "explore" to mapOf(
+            "kind" to "tool",
+            "what" to "other",
+            "verb" to "Ran agent",
+            "subject" to "Find where checkout charges the card",
+            "code" to false,
+            "state" to "done",
+            "agent" to mapOf(
+                "kind" to "Explore",
+                "took" to 41,
+                "steps" to 9,
+                "report" to EXPLORE_REPORT
+            )
+        )
+        ),
+    3 to ("read-page" to tool("read", "Read", "page.tsx", path = PAGE)),
+    4 to ("read-form" to tool("read", "Read", "CheckoutForm.tsx", path = FORM)),
+    5 to (
         "plan" to said(
             "The form validates and charges the card inline. I'll extract that into a new " +
                 "`lib/payments.ts` module, then split the form into a shipping step and a " +
                 "payment step."
         )
         ),
-    5 to (
+    6 to ("todos" to todos("active", "pending", "pending", "pending")),
+    7 to (
         "payments" to
             tool("edit", "Created", "payments.ts", path = PAYMENTS, note = "86 lines")
         ),
-    6 to (
+    8 to (
         "form" to
             tool("edit", "Edited", "CheckoutForm.tsx", path = FORM, added = 42, removed = 18)
         ),
-    7 to ("page" to tool("edit", "Edited", "page.tsx", path = PAGE, added = 9, removed = 3)),
-    8 to ("test" to tool("run", "Ran", "npm test", note = "23 passed")),
-    9 to (
+    9 to ("todos-2" to todos("done", "done", "active", "pending")),
+    10 to ("page" to tool("edit", "Edited", "page.tsx", path = PAGE, added = 9, removed = 3)),
+    11 to ("test" to tool("run", "Ran", "npm test", note = "23 passed")),
+    12 to (
         "readme" to
             tool("edit", "Edited", "README.md", path = "README.md", added = 6, removed = 0)
         ),
-    10 to (
+    13 to ("todos-3" to todos("done", "done", "done", "done")),
+    14 to (
         "done" to said(
             "Done — checkout is now a two-step flow:\n\n" +
                 "- **lib/payments.ts** — payment intent creation and card validation\n" +
@@ -163,6 +207,15 @@ private fun part(label: String, style: String, text: String): Dict = buildMap {
 }
 
 private val stepParts: Map<String, List<Dict>> = mapOf(
+    "explore" to listOf(
+        part(
+            "Task",
+            "markdown",
+            "Find where the checkout form charges the card and validates it, and whether " +
+                "anything else calls the charge endpoint."
+        ),
+        part("Output", "markdown", EXPLORE_REPORT)
+    ),
     "read-page" to listOf(part("File", "code", PAGE)),
     "read-form" to listOf(part("File", "code", FORM)),
     "payments" to listOf(

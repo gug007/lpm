@@ -19,7 +19,7 @@ tags: [demo, terminal, conversation]
 - extendedWaitUntil:
     visible: "Find in Terminal"
     timeout: 5000
-- assertNotVisible: "Conversation"
+- assertNotVisible: "Chat"
 - tapOn:
     point: "50%,90%"
 - runFlow: subflows/back.yaml
@@ -32,23 +32,30 @@ tags: [demo, terminal, conversation]
     timeout: 10000
 - tapOn: "More"
 - extendedWaitUntil:
-    visible: "Conversation"
+    visible: "Chat"
     timeout: 5000
 - assertVisible: "View"
 - takeScreenshot: 1-menu
-- tapOn: "Conversation"
+- tapOn: "Chat"
 - extendedWaitUntil:
     visible: "Implement the checkout redesign.*"
     timeout: 10000
 - extendedWaitUntil:
     visible: "Read 2 files.*"
     timeout: 15000
+# A subagent's call is a card of its own, and the agent's to-do list is pinned under
+# the list while it works through it.
+- assertVisible: "Find where checkout charges the card"
+- extendedWaitUntil:
+    visible: ".*of 4 done"
+    timeout: 20000
 - extendedWaitUntil:
     visible: "Edited README.md.*"
     timeout: 60000
 - extendedWaitUntil:
     visible: "Update the cart badge to match.*"
     timeout: 60000
+- assertVisible: ".*4 of 4 done"
 - takeScreenshot: 2-conversation
 - scrollUntilVisible:
     element: "Ran npm test.*"
@@ -76,14 +83,21 @@ tags: [demo, terminal, conversation]
     visible: "Good call.*"
     timeout: 8000
 - takeScreenshot: 4-sent
-# The turn the prompt ended closes with how long it took and the files it changed.
+# The turn the prompt ended folds its work behind one line, which opens to it, and
+# closes with the files it changed.
 - scrollUntilVisible:
     element: "4 files changed.*"
     direction: UP
 - assertVisible: "Worked.*"
+- tapOn: "Worked.*"
+- scrollUntilVisible:
+    element: "Find where checkout charges the card"
+    direction: UP
+- assertVisible: "Explore agent.*"
+- takeScreenshot: 5-work
 - tapOn: "More"
 - extendedWaitUntil:
-    visible: "Conversation"
+    visible: "Chat"
     timeout: 5000
 - tapOn: "Terminal"
 - extendedWaitUntil:

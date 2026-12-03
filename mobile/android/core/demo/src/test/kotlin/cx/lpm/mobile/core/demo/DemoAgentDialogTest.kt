@@ -16,7 +16,7 @@ class DemoAgentDialogTest {
     /** The Claude tab runs its sample turn and ends waiting on the cart badge question. */
     private fun DemoHarness.waiting(): Dict {
         send("sub", "id" to TERMINAL)
-        advance(37.0)
+        advance(37.5)
         clear()
         return dialog()
     }

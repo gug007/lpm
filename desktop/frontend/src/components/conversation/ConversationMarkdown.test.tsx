@@ -1,0 +1,104 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import type { ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AnswerPath } from "./answerPaths";
+import { ConversationAnswer } from "./ConversationAnswer";
+import { ConversationMarkdown } from "./ConversationMarkdown";
+import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
+
+vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: vi.fn() }));
+
+let container: HTMLDivElement;
+let root: Root;
+const openPath = vi.fn<(path: AnswerPath) => void>();
+const files = new Set<string>();
+
+const scope: ConversationScope = {
+  openFile: vi.fn(),
+  openPath,
+  isFile: async ({ raw }) => files.has(raw),
+  reviewChanges: vi.fn(),
+  quote: vi.fn(),
+  edit: vi.fn(),
+  projectName: "app",
+  session: { provider: "claude", sessionId: "s" },
+};
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  openPath.mockClear();
+  files.clear();
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+async function render(node: ReactNode) {
+  await act(async () =>
+    root.render(<ConversationScopeContext.Provider value={scope}>{node}</ConversationScopeContext.Provider>),
+  );
+}
+
+const show = (text: string) => render(<ConversationMarkdown text={text} />);
+
+const links = () => [...container.querySelectorAll("a")].map((a) => a.textContent);
+
+function click(text: string) {
+  const link = [...container.querySelectorAll("a")].find((a) => a.textContent === text);
+  if (!link) throw new Error(`no link ${text}`);
+  act(() => link.click());
+}
+
+describe("ConversationMarkdown", () => {
+  it("opens a path in a code span", async () => {
+    await show("The story is in `/Users/me/stories/krepysh_hy.mp3`.");
+    click("/Users/me/stories/krepysh_hy.mp3");
+    expect(openPath).toHaveBeenCalledWith({ raw: "/Users/me/stories/krepysh_hy.mp3", line: 0, col: 0, bare: false });
+  });
+
+  it("opens paths in prose and bold, with their line", async () => {
+    await show("Fixed src/app/page.tsx:42 and **~/notes/todo.md**.");
+    expect(links()).toEqual(["src/app/page.tsx:42", "~/notes/todo.md"]);
+    click("src/app/page.tsx:42");
+    expect(openPath).toHaveBeenCalledWith({ raw: "src/app/page.tsx", line: 42, col: 0, bare: false });
+  });
+
+  it("opens a link to a file instead of browsing to it", async () => {
+    await show("See [page.tsx](/Users/me/app/src/page.tsx:9).");
+    click("page.tsx");
+    expect(openPath).toHaveBeenCalledWith({ raw: "/Users/me/app/src/page.tsx", line: 9, col: 0, bare: false });
+  });
+
+  it("links a bare name only when the project has the file", async () => {
+    files.add("FileViewer.tsx");
+    await show("Changed `FileViewer.tsx` on Node.js.");
+    expect(links()).toEqual(["FileViewer.tsx"]);
+  });
+
+  it("links a span with spaces as one path once it's a file", async () => {
+    files.add("~/Library/Application Support/Code/settings.json");
+    await show("`~/Library/Application Support/Code/settings.json` and `/usr/bin/env python3 run.py`");
+    expect(links()).toEqual(["~/Library/Application Support/Code/settings.json"]);
+  });
+
+  it("keeps a URL in a code span a web link", async () => {
+    await show("`https://example.com/a/b.js`");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("https://example.com/a/b.js");
+    expect(openPath).not.toHaveBeenCalled();
+  });
+});
+
+describe("ConversationAnswer", () => {
+  it("opens a path in the turn's reply", async () => {
+    await render(<ConversationAnswer text="**Audio:** `/Users/me/stories/bibo_hy.mp3`" reply />);
+    click("/Users/me/stories/bibo_hy.mp3");
+    expect(openPath).toHaveBeenCalledWith({ raw: "/Users/me/stories/bibo_hy.mp3", line: 0, col: 0, bare: false });
+  });
+});

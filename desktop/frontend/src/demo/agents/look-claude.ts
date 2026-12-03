@@ -1,4 +1,5 @@
 import { BOLD, RESET, band, duration, fg, hang, inline, truncate, type Span } from "../ansi";
+import type { Todo } from "../../conversation/types";
 import { BRAND, CLAUDE_STARS, settledVerb, workingVerb } from "./brand";
 import { dot, promptRows, type Composer, type Look, type LookContext } from "./look";
 import type { Palette } from "./theme";
@@ -8,6 +9,17 @@ const ORANGE = "#d97757";
 const LOGO = [" ▐▛███▜▌", "▝▜█████▛▘", "  ▘▘ ▝▝"];
 
 const code = (p: Palette) => fg(p.pick("#b1b9f9", "#5769f7"));
+
+// Claude Code's to-do list after an update: done ones struck through, the one
+// it's on in bold.
+function todoLines(todos: Todo[], p: Palette, cols: number): string[] {
+  const STRIKE = "\x1b[9m";
+  return todos.flatMap((todo, i) => {
+    const style = todo.state === "done" ? `${fg(p.muted)}${STRIKE}` : todo.state === "active" ? BOLD : "";
+    const box = todo.state === "done" ? "☒" : "☐";
+    return hang(`  ${fg(p.muted)}${i === 0 ? "⎿" : " "}${RESET}  `, 5, [{ text: `${box} ${todo.text}`, style }], cols);
+  });
+}
 
 // Claude Code bolds the counts inside a `⎿` result line.
 function emphasize(result: string, p: Palette): Span[] {
@@ -68,6 +80,13 @@ export const claudeLook: Look = {
           if (!step.text.trim()) return [];
           const tone = step.style === "muted" ? fg(p.muted) : "";
           return ["", ...hang(`${tone}⏺${RESET} `, 2, inline(step.text, tone, code(p)), c.cols)];
+        }
+        if (step.todos) {
+          return [
+            "",
+            ...hang(`${fg(p.green)}⏺${RESET} `, 2, [{ text: "Update Todos", style: BOLD }], c.cols),
+            ...todoLines(step.todos, p, c.cols),
+          ];
         }
         const tool = claudeTool(step);
         return [

@@ -13,6 +13,9 @@ type ContextMenuShellProps = {
   // for a panel that belongs to a whole row.
   side?: "bottom" | "top" | "right";
   minWidth?: number;
+  // The box the menu stays inside, when that's less than the window: a pane
+  // whose surface would clip it.
+  bounds?: HTMLElement | null;
   // The control that opened the menu (the anchor, unless given). Pressing it is
   // not an outside click, so its own click can close the menu again.
   trigger?: HTMLElement | null;
@@ -49,6 +52,7 @@ export function ContextMenuShell({
   side = "bottom",
   anchor,
   minWidth = 160,
+  bounds,
   trigger,
   onClose,
   children,
@@ -89,6 +93,11 @@ export function ContextMenuShell({
     const el = ref.current;
     if (!el) return;
     const { width, height } = el.getBoundingClientRect();
+    const box = bounds?.getBoundingClientRect();
+    const minX = Math.max(0, box?.left ?? 0) + VIEWPORT_MARGIN;
+    const maxX = Math.min(window.innerWidth, box?.right ?? Infinity) - VIEWPORT_MARGIN;
+    const minY = Math.max(0, box?.top ?? 0) + VIEWPORT_MARGIN;
+    const maxY = Math.min(window.innerHeight, box?.bottom ?? Infinity) - VIEWPORT_MARGIN;
     let px: number, py: number;
     if (anchor) {
       const r = anchor.getBoundingClientRect();
@@ -97,18 +106,23 @@ export function ContextMenuShell({
         py = r.top;
       } else {
         px = align === "end" ? r.right : r.left;
-        py = side === "top" ? r.top - ANCHOR_GAP - height : r.bottom + ANCHOR_GAP;
+        const above = r.top - ANCHOR_GAP - height;
+        const below = r.bottom + ANCHOR_GAP;
+        // Opens on the other side when its own has no room, rather than
+        // being pushed back over the control that opened it.
+        if (side === "top") py = above < minY && below + height <= maxY ? below : above;
+        else py = below + height > maxY && above >= minY ? above : below;
       }
     } else {
       px = x;
       py = y;
     }
     const anchored = align === "end" && side !== "right" ? px - width : px;
-    const left = Math.max(VIEWPORT_MARGIN, Math.min(anchored, window.innerWidth - width - VIEWPORT_MARGIN));
-    const top = Math.max(VIEWPORT_MARGIN, Math.min(py, window.innerHeight - height - VIEWPORT_MARGIN));
+    const left = Math.max(minX, Math.min(anchored, maxX - width));
+    const top = Math.max(minY, Math.min(py, maxY - height));
     setPos((prev) => (prev.left === left && prev.top === top ? prev : { left, top }));
   };
-  useLayoutEffect(place, [x, y, align, side, anchor]);
+  useLayoutEffect(place, [x, y, align, side, anchor, bounds]);
   // A menu whose content grows after it opens (an answer arriving, a form
   // unfolding) is placed again, so it stays on screen.
   useLayoutEffect(() => {
@@ -117,7 +131,7 @@ export function ContextMenuShell({
     const observer = new ResizeObserver(() => place());
     observer.observe(el);
     return () => observer.disconnect();
-  }, [x, y, align, side, anchor]);
+  }, [x, y, align, side, anchor, bounds]);
 
   // Capture-phase: scrolls inside a container don't bubble to the window.
   useEventListener(

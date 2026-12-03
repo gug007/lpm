@@ -95,9 +95,9 @@ class DemoTerminalsTest {
         assertEquals("Running", demo.agentStatus())
 
         demo.clear()
-        demo.advance(37.0)
+        demo.advance(37.5)
         val output = demo.pushed.filter { it.t == "o" }
-        assertEquals(12, output.size)
+        assertEquals(16, output.size)
         assertEquals(900L, output.first().at)
         assertTrue(output.last().frame.string("d")!!.startsWith("\u001B[?2004h"))
         assertEquals("Waiting", demo.agentStatus())

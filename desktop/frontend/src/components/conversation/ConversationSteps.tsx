@@ -1,0 +1,19 @@
+import type { StepEntry } from "../../conversation/rows";
+import { ConversationLookups } from "./ConversationLookups";
+import { ConversationStep } from "./ConversationStep";
+import { HAIRLINE_DIVIDE, SURFACE } from "./conversationScope";
+
+// A run of neighbouring steps on one card, a line each.
+export function ConversationSteps({ steps }: { steps: StepEntry[] }) {
+  return (
+    <div className={`divide-y overflow-hidden rounded-lg ${HAIRLINE_DIVIDE} ${SURFACE}`}>
+      {steps.map((entry) =>
+        entry.kind === "tool" ? (
+          <ConversationStep key={entry.id} item={entry.item} />
+        ) : (
+          <ConversationLookups key={entry.id} calls={entry.calls} />
+        ),
+      )}
+    </div>
+  );
+}

@@ -17,6 +17,9 @@ internal class ConversationActions(
     /** Puts text in the tab's composer: a quote to answer, a prompt to send again. */
     val onCompose: (String) -> Unit = {},
     val onShowTerminal: () -> Unit = {},
+    /** Continue the session in a new tab, or a copy of the project; null where it can't fork. */
+    val onFork: (() -> Unit)? = null,
+    val onForkCopy: (() -> Unit)? = null,
     val onPick: (AgentDialogOption) -> Unit = {},
     /** The files the steps touched, for the names answers give them. */
     val links: ConversationFileLinks = ConversationFileLinks(emptyList()),

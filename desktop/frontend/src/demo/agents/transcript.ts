@@ -52,7 +52,9 @@ export function demoConversation(sessionId: string): ConversationItem[] {
 }
 
 function toolLine(step: ToolStep): Omit<ToolItem, "id" | "at"> {
-  const { label, arg, result } = step;
+  const { label, arg, result, todos, agent } = step;
+  if (todos) return { kind: "tool", state: "done", what: "other", verb: "Updated the to-do list", subject: "", todos };
+  if (agent) return { kind: "tool", state: "done", what: "other", verb: "Ran agent", subject: arg, agent };
   const diff = DIFF.exec(result);
   const counts = diff ? { added: Number(diff[1]), removed: Number(diff[2] ?? 0) } : {};
   const line = { kind: "tool" as const, state: "done" as const, code: true };
@@ -80,6 +82,21 @@ function toolLine(step: ToolStep): Omit<ToolItem, "id" | "at"> {
 export function demoStepParts(sessionId: string, item: string): ConversationPart[] | null {
   const step = sessions.get(sessionId)?.steps.get(item);
   if (!step) return null;
+  if (step.agent) {
+    return [
+      { label: "Task", style: "markdown", text: step.result },
+      { label: "Output", style: "markdown", text: step.agent.report ?? "" },
+    ];
+  }
+  if (step.todos) {
+    return [
+      {
+        label: "To-dos",
+        style: "markdown",
+        text: step.todos.map((todo) => `- [${todo.state === "done" ? "x" : " "}] ${todo.text}`).join("\n"),
+      },
+    ];
+  }
   if (step.label === "Bash") {
     return [
       { label: "Command", style: "code", text: step.arg },

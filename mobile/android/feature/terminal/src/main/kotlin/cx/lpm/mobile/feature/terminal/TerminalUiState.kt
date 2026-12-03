@@ -38,6 +38,9 @@ data class TerminalUiState(
     val canSwitchAccount: Boolean = false,
     /** The agents the Mac can continue the tab's conversation in (`continueInAgent`). */
     val continueAgents: List<HandoffAgent> = emptyList(),
+    /** The Mac can fork the tab's session into a new tab, or into a copy of the project. */
+    val canFork: Boolean = false,
+    val canForkCopy: Boolean = false,
     /** The Mac lists the tab's conversation, so the screen can show that instead. */
     val offersConversation: Boolean = false,
     val viewMode: TerminalViewMode = TerminalViewMode.Terminal,

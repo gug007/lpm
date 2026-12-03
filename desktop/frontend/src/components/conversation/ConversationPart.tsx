@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { hunkLabel, parseDiffRows } from "../diffRows";
 import type { ConversationPart as Part } from "../../conversation/types";
-import { MessageMarkdown } from "../MessageMarkdown";
 import { CODE_FILL, PILL_BUTTON } from "./conversationScope";
+import { ConversationMarkdown } from "./ConversationMarkdown";
 
 const FOLD_LINES = 24;
 
@@ -33,7 +33,7 @@ export function ConversationPart({ part }: { part: Part }) {
     <div className="flex min-w-0 flex-col gap-1">
       {part.label && <span className="text-[11px] font-semibold text-[var(--text-muted)]">{part.label}</span>}
       {part.style === "markdown" ? (
-        <MessageMarkdown text={part.text} />
+        <ConversationMarkdown text={part.text} />
       ) : (
         <div className={`relative overflow-hidden rounded-md ${CODE_FILL}`}>
           {part.style === "diff" ? (

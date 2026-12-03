@@ -15,8 +15,16 @@ struct AgentConversationView: View {
     let onCompose: (String) -> Void
     /// Shows the terminal, for what can only be answered there.
     let onShowTerminal: () -> Void
+    /// Continue the session in a new tab, or a copy of the project; nil where it can't fork.
+    var onFork: (() -> Void)? = nil
+    var onForkCopy: (() -> Void)? = nil
     /// The end of the list is on screen.
     @State private var seesEnd = false
+    /// The first entry the last time what came before it was asked for ahead of the reader.
+    @State private var askedBefore: String?
+    /// The finished turns' work rows opened, by row.
+    @State private var opened: Set<String> = []
+    @State private var cache = ConversationShownCache()
 
     private var ready: Bool { model.demoMode || model.link.isReady }
     private var scheme: ColorScheme { appearance.colorScheme ?? systemScheme }
@@ -26,42 +34,54 @@ struct AgentConversationView: View {
         let agent = model.agentRow(terminal: source.terminal, project: source.project)
         // The agent is still at it, so a call without its result is one going on now.
         let live = agent?.state == .working || agent?.state == .needsYou
-        let rows = ConversationRow.rows(list.items, live: live)
         // What came in since the reader last looked starts under a divider.
         let firstNew = model.conversations.seen.firstNew(source.terminal, in: list.items)
-        let newRow = firstNew.flatMap { id in rows.first { $0.items.contains { $0.id == id } }?.id }
-        let actions = ConversationRowActions(source: source, links: ConversationFileLinks(list.items),
-                                             onOpenPath: onOpenPath, onCompose: onCompose)
+        let shown = cache.shown(list.items, live: live, firstNew: firstNew)
+        let newRow = shown.newRow
+        let actions = ConversationRowActions(source: source, links: shown.links,
+                                             onOpenPath: onOpenPath, onCompose: onCompose,
+                                             onFork: onFork, onForkCopy: onForkCopy, opened: $opened)
         // The question on screen for a waiting agent: the list ends on it.
-        let question = agent.flatMap { model.agentDialogs.read(terminal: source.terminal, key: $0.id)?.dialog?.id }
-        ScrollViewReader { proxy in
-            FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
-                                returnToEnd: !list.sending.isEmpty, entries: list.items.map(\.id), start: newRow,
-                                onSeesEnd: { seesEnd = $0 }) {
-                VStack(alignment: .leading, spacing: 14) {
-                    LazyVStack(alignment: .leading, spacing: 14) {
-                        if list.more { earlier(list, above: rows.first?.id, proxy) }
-                        ForEach(rows) { row in
-                            VStack(alignment: .leading, spacing: 14) {
-                                if row.id == newRow { ConversationNewDivider() }
-                                ConversationRowView(row: row, live: live, actions: actions)
-                            }
-                            .id(row.id)
+        let dialog = agent.flatMap { model.agentDialogs.read(terminal: source.terminal, key: $0.id)?.dialog }
+        let question = dialog?.id
+        let note: JumpNote? = agent?.state == .needsYou
+            ? .needsYou(question: dialog.flatMap { $0.question.isEmpty ? nil : $0.question })
+            : shown.newest.map { .newest($0) }
+        // Grey lines where the answer will land, from the moment a prompt goes in until
+        // the agent writes something back.
+        let awaiting = agent?.pause == nil
+            && (list.sending.contains { !$0.queued }
+                || (list.loaded && list.sending.isEmpty && agent?.state == .working
+                    && (list.items.last?.isPrompt ?? true)))
+        FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
+                            returnToEnd: !list.sending.isEmpty, entries: shown.entries, note: note,
+                            start: newRow, onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
+            VStack(alignment: .leading, spacing: 14) {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    if list.more { earlier(list) }
+                    ForEach(shown.rows) { row in
+                        VStack(alignment: .leading, spacing: 14) {
+                            if row.id == newRow { ConversationNewDivider() }
+                            ConversationRowView(row: row, live: live, open: opened.contains(row.id), actions: actions)
+                                .equatable()
                         }
+                        .id(row.id)
                     }
-                    ForEach(list.sending) { prompt in
-                        ConversationPendingPrompt(text: prompt.text, queued: agent?.state == .working)
-                    }
-                    ConversationStatus(source: source, agent: agent, onShowTerminal: onShowTerminal)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                // A line a reader takes in at once, on an iPad or a phone on its side.
-                .frame(maxWidth: 680)
-                .frame(maxWidth: .infinity)
+                if let plan = shown.plan { ConversationPlanCard(todos: plan) }
+                ForEach(list.sending) { prompt in
+                    ConversationPendingPrompt(text: prompt.text, queued: prompt.queued)
+                }
+                if awaiting { ConversationAwaiting() }
+                ConversationStatus(source: source, agent: agent, onShowTerminal: onShowTerminal)
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            // A line a reader takes in at once, on an iPad or a phone on its side.
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
         }
-        .overlay { placeholder(list) }
+        .overlay { placeholder(list, live: live) }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(scheme == .dark ? background : Color(.systemBackground))
         .environment(\.colorScheme, scheme)
@@ -82,14 +102,19 @@ struct AgentConversationView: View {
         }
     }
 
-    private func earlier(_ list: ConversationList, above first: ConversationRow.ID?,
-                         _ proxy: ScrollViewProxy) -> some View {
+    /// Before the reader gets to the start, once for each first entry: after a
+    /// failure, Show Earlier asks again.
+    private func loadEarlierAhead() {
+        let list = model.conversations.list(source.terminal)
+        guard ready, list.more, !list.loadingEarlier, let first = list.items.first?.id,
+              askedBefore != first else { return }
+        askedBefore = first
+        Task { await model.conversations.loadEarlier(source) }
+    }
+
+    private func earlier(_ list: ConversationList) -> some View {
         Button {
-            Task {
-                await model.conversations.loadEarlier(source)
-                // What was at the top stays there, with the older entries above it.
-                if let first { proxy.scrollTo(first, anchor: .top) }
-            }
+            Task { await model.conversations.loadEarlier(source) }
         } label: {
             HStack(spacing: 8) {
                 if list.loadingEarlier { ProgressView().controlSize(.small) }
@@ -105,16 +130,19 @@ struct AgentConversationView: View {
     }
 
     @ViewBuilder
-    private func placeholder(_ list: ConversationList) -> some View {
+    private func placeholder(_ list: ConversationList, live: Bool) -> some View {
         if list.items.isEmpty, list.sending.isEmpty {
             if let error = list.error {
                 ContentUnavailableView("Couldn't Load the Conversation", systemImage: "exclamationmark.triangle",
                                        description: Text(error))
             } else if list.loaded {
-                ContentUnavailableView("No Conversation Yet", systemImage: "text.bubble",
-                                       description: Text("What you ask and what the agent answers shows up here."))
+                // An agent at work shows that instead, under where its answer will land.
+                if !live {
+                    ContentUnavailableView("No Conversation Yet", systemImage: "text.bubble",
+                                           description: Text("What you ask and what the agent answers shows up here."))
+                }
             } else if ready {
-                ProgressView()
+                ConversationLoading()
             }
         }
     }
@@ -158,8 +186,10 @@ private struct ConversationStatus: View {
     private func working(_ agent: ProjectAgentRow) -> some View {
         HStack(spacing: 6) {
             if let pause = agent.pause {
+                ConversationWorkingMark(provider: agent.provider, turning: false)
                 Text("\(AgentPause.label) · \(pause.shellsLabel)").agentTone(agent)
             } else {
+                ConversationWorkingMark(provider: agent.provider)
                 Text(AgentState.working.label).agentTone(agent)
                 if let since = agent.since {
                     ElapsedText(since: since, until: agent.until).foregroundStyle(.secondary)

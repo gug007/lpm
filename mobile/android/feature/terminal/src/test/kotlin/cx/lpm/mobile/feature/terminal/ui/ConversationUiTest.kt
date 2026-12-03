@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTouchInput
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationItem.Kind
@@ -22,6 +23,7 @@ import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.ConversationTool.State
+import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.feature.terminal.ControlHandoffBar
 import cx.lpm.mobile.feature.terminal.conversation.ConversationActions
@@ -99,7 +101,8 @@ class ConversationUiTest {
                 tool("e2", "edit", "Edited", "b.ts", "/p/b.ts", 3 to 0, at = now + 134_000)
             )
         )
-        compose.onNodeWithText("Worked 2m 14s").assertExists()
+        compose.onNodeWithContentDescription("Worked 2m 14s, 2 steps, edited 2 files")
+            .assertExists()
         compose.onNodeWithContentDescription("2 files changed, 5 added, 1 removed").assertExists()
         compose.onNodeWithContentDescription("b.ts, 3 added, 0 removed").performClick()
         assertEquals(listOf("open /p/b.ts"), events)
@@ -184,10 +187,34 @@ class ConversationUiTest {
     }
 
     @Test
-    fun `earlier entries are asked for`() {
+    fun `an agent just started shows it at work, not an empty conversation`() {
+        val agent = ProjectAgentRow(
+            id = "claude_t1",
+            state = AgentState.Working,
+            title = "Claude",
+            provider = "claude",
+            terminalId = "t1",
+            since = null,
+            until = null
+        )
+        show(ConversationUiState(loaded = true, agent = agent))
+        compose.onNodeWithText("No Conversation Yet").assertDoesNotExist()
+        compose.onNodeWithText("Working").assertExists()
+    }
+
+    @Test
+    fun `a prompt sent mid-turn says it's queued`() {
+        show(items().copy(sending = listOf(PendingPrompt("s1", "next", queued = true))))
+        compose.onNodeWithText("Queued").assertExists()
+    }
+
+    @Test
+    fun `earlier entries are asked for before the reader gets there, and from the button`() {
         show(items(ConversationItem("b", Kind.Text("hi"))).copy(more = true))
-        compose.onNodeWithText("Show Earlier").performClick()
+        compose.waitForIdle()
         assertEquals(listOf("earlier"), events)
+        compose.onNodeWithText("Show Earlier").performClick()
+        assertEquals(listOf("earlier", "earlier"), events)
     }
 
     @Test

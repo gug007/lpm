@@ -1,0 +1,208 @@
+import XCTest
+@testable import LpmMobile
+
+/// The desktop's src/conversation/rows.test.ts, on the phone's rows.
+final class ConversationRowsTests: XCTestCase {
+    private let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: 12))!
+
+    private func at(_ minutes: Double) -> Double { now.timeIntervalSince1970 * 1000 + minutes * 60_000 }
+
+    private func entry(_ fields: [String: Any], _ minutes: Double?) -> ConversationItem {
+        var fields = fields
+        if let minutes { fields["at"] = at(minutes) }
+        return ConversationItem(fields)!
+    }
+
+    private func prompt(_ id: String, _ minutes: Double? = nil) -> ConversationItem {
+        entry(["id": id, "kind": "prompt", "text": id], minutes)
+    }
+
+    private func text(_ id: String, _ minutes: Double? = nil) -> ConversationItem {
+        entry(["id": id, "kind": "text", "text": id], minutes)
+    }
+
+    private func notice(_ id: String, _ words: String) -> ConversationItem {
+        entry(["id": id, "kind": "notice", "text": words], nil)
+    }
+
+    private func tool(_ id: String, _ what: String, _ extra: [String: Any] = [:]) -> ConversationItem {
+        let fields: [String: Any] = ["id": id, "kind": "tool", "what": what, "verb": "Read", "state": "done"]
+        return entry(fields.merging(extra) { $1 }, nil)
+    }
+
+    private func rows(_ items: [ConversationItem], live: Bool = false, splitAt: String? = nil) -> [ConversationRow] {
+        ConversationRow.rows(items, live: live, now: now, splitAt: splitAt)
+    }
+
+    private func ids(_ items: [ConversationItem], live: Bool = false) -> [String] {
+        rows(items, live: live).map(\.id)
+    }
+
+    private func steps(_ row: ConversationRow) -> [String]? {
+        if case .steps(let steps) = row { return steps.map(\.id) }
+        return nil
+    }
+
+    private func work(_ row: ConversationRow) -> ConversationWork? {
+        if case .work(let work) = row { return work }
+        return nil
+    }
+
+    private func todos(_ n: Int) -> [[String: Any]] { [["text": "step \(n)", "state": "active"]] }
+
+    func testFoldsARunOfReadsAndSearchesAndLeavesOneOnItsOwn() {
+        let items = [prompt("p"), tool("r1", "read"), tool("s1", "search"), text("t"), tool("r2", "read")]
+        XCTAssertEqual(ids(items, live: true), ["p", "steps:r1", "t", "steps:r2"])
+        let drawn = rows(items, live: true)
+        XCTAssertEqual(steps(drawn[1]), ["lookups:r1"])
+        XCTAssertEqual(steps(drawn[3]), ["r2"])
+    }
+
+    func testPutsNeighbouringStepsOnOneCardASubagentOnItsOwn() {
+        let items = [
+            prompt("p"), tool("e1", "edit"), tool("x1", "run"), tool("r1", "read"), tool("r2", "read"),
+            tool("a1", "other", ["agent": ["kind": "Explore"]]), tool("e2", "edit"),
+        ]
+        let drawn = rows(items, live: true)
+        XCTAssertEqual(drawn.map(\.id), ["p", "steps:e1", "a1", "steps:e2"])
+        XCTAssertEqual(steps(drawn[1]), ["e1", "x1", "lookups:r1"])
+        guard case .agent = drawn[2] else { return XCTFail("a subagent's card") }
+    }
+
+    func testBreaksARunWhereTheReadersNewEntriesStart() {
+        let items = [prompt("p"), tool("e1", "edit"), tool("e2", "edit"), tool("e3", "edit")]
+        XCTAssertEqual(rows(items, live: true, splitAt: "e2").map(\.id), ["p", "steps:e1", "steps:e2"])
+    }
+
+    func testFoldsAFinishedTurnsWorkUpToItsAnswerAndLeavesTheLiveOneOpen() {
+        let items = [
+            prompt("p", 0), text("t0", 1), tool("e1", "edit", ["path": "a.ts", "at": at(2)]),
+            tool("x1", "run", ["at": at(3)]), text("t", 4),
+        ]
+        XCTAssertEqual(ids(items, live: true), ["p", "t0", "steps:e1", "t"])
+        let drawn = rows(items)
+        XCTAssertEqual(drawn.map(\.id), ["p", "work:p", "t"])
+        let folded = work(drawn[1])
+        XCTAssertEqual(folded?.turn, "p")
+        XCTAssertEqual(folded?.worked, 240)
+        XCTAssertEqual(folded?.steps, 2)
+        XCTAssertEqual(folded?.edited, 1)
+        XCTAssertEqual(folded?.ran, 1)
+        XCTAssertEqual(folded?.rows.map(\.id), ["t0", "steps:e1"])
+    }
+
+    func testFoldsUpToTheLastStepWhenATurnEndedWithoutWordsAndNotALoneStep() {
+        let ended = [prompt("p"), tool("e1", "edit"), tool("e2", "edit"), notice("n", "Interrupted")]
+        XCTAssertEqual(ids(ended), ["p", "work:p", "n"])
+        XCTAssertEqual(ids([prompt("p"), tool("e1", "edit"), text("t")]), ["p", "steps:e1", "t"])
+    }
+
+    func testLeavesTheTimeWorkedToTheWorkLineAndTheChangedFilesUnderTheTurn() {
+        let edit = { (id: String) in self.tool(id, "edit", ["path": "\(id).ts", "added": 1, "at": self.at(2)]) }
+        let drawn = rows([prompt("p", 0), edit("a"), edit("b"), text("t", 3)])
+        guard case .turnEnd(let end) = drawn.last else { return XCTFail("the turn's end") }
+        XCTAssertEqual(end.turn, "p")
+        XCTAssertNil(end.worked)
+        XCTAssertEqual(end.changes?.files.count, 2)
+    }
+
+    func testPinsTheLiveTurnsNewestToDoListAndLeavesAFinishedTurnItsLast() {
+        let items = [
+            prompt("p"), tool("d1", "other", ["todos": todos(1)]), tool("e1", "edit"),
+            tool("d2", "other", ["todos": todos(2)]), tool("e2", "edit"),
+        ]
+        XCTAssertEqual(ids(items, live: true), ["p", "steps:e1"])
+        XCTAssertEqual(livePlan(items), [ConversationTodo(text: "step 2", state: .active)])
+        XCTAssertNil(livePlan(items + [prompt("p2")]))
+        let done = rows(items + [text("t")])
+        XCTAssertEqual(work(done[1])?.rows.map(\.id), ["steps:e1", "d2", "steps:e2"])
+        XCTAssertEqual(work(done[1])?.steps, 2)
+    }
+
+    func testMarksAPromptOverAnHourAfterWhatCameBeforeUnlessTheDayChanged() {
+        let items = [prompt("p1", 0), text("t1", 1), prompt("p2", 125), text("t2", 126)]
+        let drawn = rows(items, live: true)
+        XCTAssertEqual(drawn.map(\.id), ["p1", "t1", "turnEnd:p1", "gap:p2", "p2", "t2"])
+        XCTAssertEqual(drawn[3], .gap(hours: 2, first: "p2"))
+        XCTAssertFalse(ids([prompt("p1", 0), text("t1", 30), prompt("p2", 80)], live: true).contains("gap:p2"))
+    }
+
+    func testEndsAFinishedTurnBeforeTheNextPromptAndTheLastOnlyOnceTheAgentStopped() {
+        let items = [prompt("p1", 0), text("t1", 3), prompt("p2", 4), text("t2", 5)]
+        XCTAssertEqual(ids(items, live: true), ["p1", "t1", "turnEnd:p1", "p2", "t2"])
+        XCTAssertEqual(rows(items).last, .turnEnd(ConversationTurnEnd(turn: "p2", worked: 60, changes: nil)))
+    }
+
+    func testAddsADayDividerWhereTheDateChangesAndTheFirstOnlyWhenItIsntToday() {
+        XCTAssertEqual(ids([prompt("p", 0), text("t", 1)], live: true), ["p", "t"])
+        XCTAssertEqual(ids([prompt("p", -24 * 60), text("t", 1)], live: true), ["day:p", "p", "day:t", "t"])
+    }
+
+    func testAddsUpMoreThanOneEditByFile() {
+        let edit = { (id: String, path: String, added: Int?, removed: Int?) -> ConversationItem in
+            var extra: [String: Any] = ["path": path, "subject": (path as NSString).lastPathComponent]
+            if let added { extra["added"] = added }
+            if let removed { extra["removed"] = removed }
+            return self.tool(id, "edit", extra)
+        }
+        XCTAssertNil(ConversationChanges([edit("a", "src/a.ts", 2, 1)][...]))
+        let changes = ConversationChanges([edit("a", "src/a.ts", 2, 1), edit("b", "src/a.ts", 3, nil),
+                                           edit("c", "b.ts", nil, nil)][...])
+        XCTAssertEqual(changes?.files, [
+            .init(path: "src/a.ts", name: "a.ts", added: 5, removed: 1),
+            .init(path: "b.ts", name: "b.ts", added: nil, removed: nil),
+        ])
+        let failed = tool("b", "edit", ["path": "b.ts", "state": "failed"])
+        XCTAssertNil(ConversationChanges([edit("a", "a.ts", 1, nil), failed][...]))
+    }
+
+    func testCountsStepsFilesAndCommandsLeavingOutWhatsNone() {
+        XCTAssertEqual(workLabel(steps: 14, edited: 3, ran: 4), "14 steps, edited 3 files, ran 4 commands")
+        XCTAssertEqual(workLabel(steps: 1, edited: 1, ran: 0), "1 step, edited 1 file")
+        XCTAssertEqual(gapLabel(hours: 1), "An hour later")
+        XCTAssertEqual(gapLabel(hours: 3), "3 hours later")
+    }
+
+    func testFindsAnEntryFoldedIntoATurnsWork() {
+        let drawn = rows([prompt("p", 0), tool("r1", "read"), tool("e1", "edit"), text("t", 2)])
+        XCTAssertEqual(drawn.first { $0.holds("r1") }?.id, "work:p")
+        XCTAssertEqual(drawn.first { $0.holds("t") }?.id, "t")
+    }
+
+    func testCountsReadsAndSearches() {
+        XCTAssertEqual(lookupsLabel([tool("a", "read"), tool("b", "read")], live: false), "Read 2 files")
+        XCTAssertEqual(lookupsLabel([tool("a", "search"), tool("b", "search")], live: false), "Searched twice")
+        XCTAssertEqual(lookupsLabel([tool("a", "read"), tool("b", "search")], live: false),
+                       "Read 1 file, searched once")
+        XCTAssertEqual(lookupsLabel([tool("a", "read"), tool("b", "search", ["state": "running"])], live: true),
+                       "Searching…")
+    }
+
+    func testMatchesRowsBuiltAgainFromTheSameEntriesAndNotAChangedOne() {
+        let items = [prompt("p", 0), tool("r1", "read"), tool("r2", "read"), text("t", 2)]
+        XCTAssertEqual(rows(items), rows(items))
+        let changed = rows(Array(items.prefix(3)) + [text("t", 3)])
+        XCTAssertNotEqual(rows(items)[2], changed[2])
+    }
+
+    func testReadsToDosAndSubagentsLeniently() {
+        let plan = tool("d", "other", ["todos": [["text": "a", "state": "done"], ["text": "b", "state": "later"]]])
+        XCTAssertEqual(plan.tool?.todos, [ConversationTodo(text: "a", state: .done),
+                                          ConversationTodo(text: "b", state: .pending)])
+        let run = tool("a", "other", ["agent": ["kind": "Explore", "took": 185, "steps": 31, "report": "**Found** it"]])
+        XCTAssertEqual(run.tool?.agent?.kind, "Explore")
+        XCTAssertEqual(run.tool?.agent?.took, 185)
+        XCTAssertEqual(run.tool?.agent?.steps, 31)
+        XCTAssertNil(tool("e", "edit").tool?.agent)
+        XCTAssertNil(tool("e", "edit").tool?.todos)
+    }
+
+    func testPreviewsTheNewestEntryInAFewWords() {
+        XCTAssertEqual(text("t").preview, "t")
+        XCTAssertEqual(entry(["id": "a", "kind": "text", "text": "\n**Done** now\nmore"], nil).preview, "Done now")
+        XCTAssertEqual(tool("r", "read", ["subject": "page.tsx"]).preview, "Read page.tsx")
+        let long = entry(["id": "p", "kind": "prompt", "text": String(repeating: "word ", count: 20)], nil).preview
+        XCTAssertEqual(long.count, 40)
+        XCTAssertTrue(long.hasSuffix("…"))
+    }
+}

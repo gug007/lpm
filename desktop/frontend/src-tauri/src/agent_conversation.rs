@@ -78,6 +78,40 @@ pub(crate) struct ToolCall {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) note: String,
     pub(crate) state: ToolState,
+    /// On a to-do update: the whole list as it left it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) todos: Option<Vec<Todo>>,
+    /// On a subagent's call.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) agent: Option<AgentRun>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub(crate) struct Todo {
+    pub(crate) text: String,
+    pub(crate) state: TodoState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum TodoState {
+    Pending,
+    Active,
+    Done,
+}
+
+/// A subagent's run: its kind, and once it's back, how long it took in seconds,
+/// how many steps it took and the start of its report.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub(crate) struct AgentRun {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) took: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) steps: Option<u64>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) report: String,
 }
 
 impl ToolCall {
@@ -93,6 +127,8 @@ impl ToolCall {
             removed: None,
             note: String::new(),
             state: ToolState::Done,
+            todos: None,
+            agent: None,
         }
     }
 
@@ -263,6 +299,10 @@ impl Reader {
 
     pub(crate) fn items(&self) -> &[Item] {
         self.parser.items()
+    }
+
+    pub(crate) fn transcript(&self) -> &Transcript {
+        &self.transcript
     }
 
     fn lost(&self) -> bool {

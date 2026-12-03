@@ -167,35 +167,57 @@ internal fun DemoServer.startClaudeScript(id: String) {
     }
 }
 
+private val TODO_1 = checkoutTodos[0]
+private val TODO_2 = checkoutTodos[1]
+private val TODO_3 = checkoutTodos[2]
+private val TODO_4 = checkoutTodos[3]
+
 private val claudeScriptSteps: List<Pair<Double, String>> = listOf(
     0.9 to "$DIM> Implement the checkout redesign: split the form into shipping and payment " +
         "steps, and move the payment logic into lib/payments.ts$RESET\r\n\r\n",
     2.6 to "$TEXT_DOT I'll look at the current checkout implementation first.\r\n\r\n",
-    4.8 to "$TOOL_DOT ${BOLD}Read$RESET(app/checkout/page.tsx)\r\n" +
+    5.0 to "$TOOL_DOT ${BOLD}Explore$RESET(Find where checkout charges the card)\r\n" +
+        "  $DIM⎿  Done (9 tool uses · 41s)$RESET\r\n\r\n",
+    7.0 to "$TOOL_DOT ${BOLD}Read$RESET(app/checkout/page.tsx)\r\n" +
         "  $DIM⎿  Read 148 lines$RESET\r\n\r\n",
-    7.2 to "$TOOL_DOT ${BOLD}Read$RESET(components/CheckoutForm.tsx)\r\n" +
+    9.0 to "$TOOL_DOT ${BOLD}Read$RESET(components/CheckoutForm.tsx)\r\n" +
         "  $DIM⎿  Read 214 lines$RESET\r\n\r\n",
-    10.5 to "$TEXT_DOT The form validates and charges the card inline. I'll extract that into " +
+    11.5 to "$TEXT_DOT The form validates and charges the card inline. I'll extract that into " +
         "a new lib/payments.ts module, then split the form into a shipping step and a " +
         "payment step.\r\n\r\n",
-    14.0 to "$TOOL_DOT ${BOLD}Write$RESET(lib/payments.ts)\r\n" +
+    13.5 to "$TOOL_DOT ${BOLD}Update Todos$RESET\r\n" +
+        "  $DIM⎿$RESET  $BOLD☐ $TODO_1$RESET\r\n" +
+        "     ☐ $TODO_2\r\n" +
+        "     ☐ $TODO_3\r\n" +
+        "     ☐ $TODO_4\r\n\r\n",
+    16.0 to "$TOOL_DOT ${BOLD}Write$RESET(lib/payments.ts)\r\n" +
         "  $DIM⎿  Created lib/payments.ts with 86 lines$RESET\r\n\r\n",
-    18.5 to "$TOOL_DOT ${BOLD}Update$RESET(components/CheckoutForm.tsx)\r\n" +
+    19.5 to "$TOOL_DOT ${BOLD}Update$RESET(components/CheckoutForm.tsx)\r\n" +
         "  $DIM⎿  Updated components/CheckoutForm.tsx with 42 additions and 18 removals$RESET\r\n" +
         "     $RED-  const charge = await fetch(\"/api/charge\", …)$RESET\r\n" +
         "     $GREEN+  const intent = await createPaymentIntent(cart)$RESET\r\n\r\n",
-    23.0 to "$TOOL_DOT ${BOLD}Update$RESET(app/checkout/page.tsx)\r\n" +
+    21.5 to "$TOOL_DOT ${BOLD}Update Todos$RESET\r\n" +
+        "  $DIM⎿  ☒ $STRIKE$TODO_1$RESET\r\n" +
+        "     $DIM☒ $STRIKE$TODO_2$RESET\r\n" +
+        "     $BOLD☐ $TODO_3$RESET\r\n" +
+        "     ☐ $TODO_4\r\n\r\n",
+    24.5 to "$TOOL_DOT ${BOLD}Update$RESET(app/checkout/page.tsx)\r\n" +
         "  $DIM⎿  Updated app/checkout/page.tsx with 9 additions and 3 removals$RESET\r\n\r\n",
-    27.5 to "$TOOL_DOT ${BOLD}Bash$RESET(npm test)\r\n" +
+    28.0 to "$TOOL_DOT ${BOLD}Bash$RESET(npm test)\r\n" +
         "  $DIM⎿  3 test files, 23 tests passed (1.2s)$RESET\r\n\r\n",
     31.0 to "$TOOL_DOT ${BOLD}Update$RESET(README.md)\r\n" +
         "  $DIM⎿  Updated README.md with 6 additions$RESET\r\n\r\n",
-    35.0 to "$TEXT_DOT Done — checkout is now a two-step flow:\r\n\r\n" +
+    33.0 to "$TOOL_DOT ${BOLD}Update Todos$RESET\r\n" +
+        "  $DIM⎿  ☒ $STRIKE$TODO_1$RESET\r\n" +
+        "     $DIM☒ $STRIKE$TODO_2$RESET\r\n" +
+        "     $DIM☒ $STRIKE$TODO_3$RESET\r\n" +
+        "     $DIM☒ $STRIKE$TODO_4$RESET\r\n\r\n",
+    35.5 to "$TEXT_DOT Done — checkout is now a two-step flow:\r\n\r\n" +
         "  • ${BOLD}lib/payments.ts$RESET — payment intent creation and card validation\r\n" +
         "  • ${BOLD}components/CheckoutForm.tsx$RESET — shipping and payment steps\r\n" +
         "  • ${BOLD}app/checkout/page.tsx$RESET — wires up the step state\r\n" +
         "  • ${BOLD}README.md$RESET — documents the new flow\r\n\r\n" +
         "  All 23 tests pass. Want me to update the cart badge to match the new flow?\r\n\r\n",
-    37.0 to "\u001B[?2004h$DIM────────────────────────────────────$RESET\r\n" +
+    37.5 to "\u001B[?2004h$DIM────────────────────────────────────$RESET\r\n" +
         "$BOLD>$RESET "
 )

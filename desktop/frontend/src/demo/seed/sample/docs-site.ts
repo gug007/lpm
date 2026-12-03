@@ -11,6 +11,31 @@ const TASK_CLAUDE: AgentTask = {
   prompt: "Regenerate the API reference docs from the current routes",
   steps: [
     { kind: "thinking" },
+    {
+      kind: "tool",
+      label: "Task",
+      arg: "Find every route the API serves",
+      result: "List every route under src/pages/api, what each takes and returns, and which of them the docs already cover.",
+      agent: {
+        kind: "Explore",
+        took: 23,
+        steps: 6,
+        report:
+          "The API serves four routes under `src/pages/api`: `auth/token.ts`, `webhooks/index.ts`, `projects/[id].ts` and `health.ts`. Only `authentication.mdx` documents any of them, and it still describes query-string tokens. Webhooks have no page.",
+      },
+    },
+    {
+      kind: "tool",
+      label: "TodoWrite",
+      arg: "",
+      result: "",
+      todos: [
+        { text: "Update the authentication page for header auth", state: "active" },
+        { text: "Add a webhooks page", state: "pending" },
+        { text: "Share one endpoint component across the pages", state: "pending" },
+        { text: "Link the new pages from the docs index", state: "pending" },
+      ],
+    },
     { kind: "tool", label: "Glob", arg: "src/pages/api/**/*.ts", result: "4 routes" },
     {
       kind: "tool",
@@ -19,10 +44,34 @@ const TASK_CLAUDE: AgentTask = {
       result: "12 lines",
     },
     { kind: "tool", label: "Edit", arg: "src/content/docs/api/authentication.mdx", result: "+6 -2" },
+    {
+      kind: "tool",
+      label: "TodoWrite",
+      arg: "",
+      result: "",
+      todos: [
+        { text: "Update the authentication page for header auth", state: "done" },
+        { text: "Add a webhooks page", state: "active" },
+        { text: "Share one endpoint component across the pages", state: "pending" },
+        { text: "Link the new pages from the docs index", state: "pending" },
+      ],
+    },
     { kind: "tool", label: "Write", arg: "src/content/docs/api/webhooks.mdx", result: "+8" },
     { kind: "tool", label: "Write", arg: "src/components/ApiEndpoint.astro", result: "+8" },
     { kind: "tool", label: "Edit", arg: "src/content/docs/index.mdx", result: "+1" },
     { kind: "tool", label: "Edit", arg: "astro.config.mjs", result: "+1" },
+    {
+      kind: "tool",
+      label: "TodoWrite",
+      arg: "",
+      result: "",
+      todos: [
+        { text: "Update the authentication page for header auth", state: "done" },
+        { text: "Add a webhooks page", state: "done" },
+        { text: "Share one endpoint component across the pages", state: "done" },
+        { text: "Link the new pages from the docs index", state: "done" },
+      ],
+    },
     {
       kind: "text",
       text: "Regenerated the API reference from the current routes — authentication now documents header auth, webhooks gets its own page, and both render through a shared ApiEndpoint component.",

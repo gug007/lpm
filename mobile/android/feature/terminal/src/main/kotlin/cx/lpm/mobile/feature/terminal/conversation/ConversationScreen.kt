@@ -47,6 +47,7 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.feature.terminal.R
 import kotlinx.coroutines.delay
@@ -57,7 +58,7 @@ import kotlinx.coroutines.launch
 /** The widest a conversation's lines get: what a reader takes in at once, with its margins. */
 private val MAX_WIDTH = 680.dp
 private val SIDE_MARGIN = 16.dp
-private val ROW_GAP = 14.dp
+internal val ROW_GAP = 14.dp
 private val END_MARKER = 1.dp
 
 /**
@@ -84,7 +85,16 @@ internal fun ConversationScreen(
             .pointerInput(Unit) { detectTapGestures {} }
     ) {
         if (state.isEmpty) {
-            Placeholder(state, Modifier.align(Alignment.Center))
+            if (state.error == null && !state.loaded && state.connected) {
+                ConversationLoading(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = SIDE_MARGIN, vertical = ROW_GAP)
+                        .readable()
+                )
+            } else {
+                Placeholder(state, Modifier.align(Alignment.Center))
+            }
         }
         Rows(state, actions, onReadUpTo)
     }
@@ -158,6 +168,30 @@ private fun Rows(
             list.animateScrollToItem(0)
         }
     }
+    // What came before is asked for while about three screens of rows are still above
+    // the reader, so a fast scroll back doesn't wait at the start for it. Once for each
+    // first entry: after a failure, Show Earlier asks again.
+    val canLoadEarlier by rememberUpdatedState(
+        state.more && !state.loadingEarlier && state.connected
+    )
+    val firstEntry by rememberUpdatedState(state.items.firstOrNull()?.id)
+    val loadEarlier by rememberUpdatedState(actions.onLoadEarlier)
+    LaunchedEffect(list) {
+        var asked: String? = null
+        snapshotFlow {
+            val shown = list.layoutInfo.visibleItemsInfo
+            val top = shown.lastOrNull()?.index
+            val near = top != null &&
+                list.layoutInfo.totalItemsCount - 1 - top <=
+                maxOf(AHEAD_ROWS, shown.size * AHEAD_SCREENS)
+            (near && canLoadEarlier) to firstEntry
+        }.collect { (near, first) ->
+            if (near && first != null && first != asked) {
+                asked = first
+                loadEarlier()
+            }
+        }
+    }
     // Once the end has been on screen a moment: passing by on the way to where the
     // screen opens isn't reading it.
     val seesEnd by remember(follow) { derivedStateOf { follow.seesEnd } }
@@ -184,14 +218,20 @@ private fun Rows(
                     ConversationStatus(agent, state.ask, actions, Modifier.readable())
                 }
             }
+            if (state.awaiting) {
+                item(key = "awaiting") { ConversationAwaiting(Modifier.readable()) }
+            }
             items(state.sending.asReversed(), key = { "sending:${it.id}" }) {
                 ConversationPendingPrompt(
                     it.text,
-                    queued = state.working,
+                    queued = it.queued,
                     modifier = Modifier.readable()
                 )
             }
-            items(state.rows.asReversed(), key = { it.id }) { row ->
+            state.plan?.let { todos ->
+                item(key = "plan") { ConversationPlanCard(todos, Modifier.readable()) }
+            }
+            items(state.rows.asReversed(), key = { it.id }, contentType = { it::class }) { row ->
                 Column(Modifier.readable(), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
                     if (row.id == state.newRow) ConversationNewDivider()
                     ConversationRowView(row, live = state.live, actions = actions)
@@ -207,12 +247,16 @@ private fun Rows(
             visible = !follow.atEnd && follow.heading == null,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 10.dp),
+                .padding(start = 24.dp, end = 24.dp, bottom = 10.dp),
             enter = fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.85f),
             exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.85f)
         ) {
+            val count = unseen(state.items, follow.leftAt)
             JumpToEndButton(
-                count = unseen(state.items, follow.leftAt),
+                count = count,
+                newest = state.items.lastOrNull()?.takeIf { count > 0 }?.preview(),
+                needsYou = state.agent?.state == AgentState.NeedsYou,
+                question = state.ask?.read?.dialog?.question,
                 onClick = { scope.launch { follow.toEnd() } }
             )
         }
@@ -220,14 +264,20 @@ private fun Rows(
 }
 
 private const val SEEN_AFTER_MS = 600L
+private const val AHEAD_SCREENS = 3
+private const val AHEAD_ROWS = 8
 
 /** A line a reader takes in at once, on a tablet or a phone on its side. */
 private fun Modifier.readable(): Modifier =
     widthIn(max = MAX_WIDTH - SIDE_MARGIN * 2).fillMaxWidth()
 
-/** The list index of the newest row: after the end, the status and what's sending. */
+/**
+ * The list index of the newest row: after the end, the status, the lines awaiting an
+ * answer, what's sending and the plan pinned above it.
+ */
 private fun firstRowIndex(state: ConversationUiState): Int =
-    1 + (if (state.agent != null) 1 else 0) + state.sending.size
+    1 + (if (state.agent != null) 1 else 0) + (if (state.awaiting) 1 else 0) +
+        state.sending.size + (if (state.plan != null) 1 else 0)
 
 /** How many entries came in since the reader left the end. */
 private fun unseen(items: List<ConversationItem>, leftAt: String?): Int {
@@ -267,14 +317,15 @@ private fun Placeholder(state: ConversationUiState, modifier: Modifier = Modifie
             description = { PlaceholderText(error) }
         )
 
+        // An agent at work shows that instead, under where its answer will land.
+        state.loaded && state.live -> Unit
+
         state.loaded -> EmptyState(
             title = stringResource(R.string.conversation_empty),
             icon = painterResource(DesignR.drawable.ic_chat_bubble),
             modifier = modifier,
             description = { PlaceholderText(stringResource(R.string.conversation_empty_detail)) }
         )
-
-        state.connected -> ActivityIndicator(modifier)
     }
 }
 

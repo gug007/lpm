@@ -61,8 +61,11 @@ data class ConversationList(
     }
 }
 
-/** A prompt on its way to the agent. */
-data class PendingPrompt(val id: String, val text: String)
+/**
+ * A prompt on its way to the agent. [queued]: sent while the agent was busy with a turn,
+ * so it takes it when it gets to it.
+ */
+data class PendingPrompt(val id: String, val text: String, val queued: Boolean = false)
 
 /** What a tool call's opened line shows. */
 sealed interface ConversationDetail {

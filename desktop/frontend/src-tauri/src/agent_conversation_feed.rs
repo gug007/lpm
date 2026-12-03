@@ -4,6 +4,7 @@
 //! and makes a frame of what changed: the newest entries at first, then only
 //! the entries that changed or are new.
 use crate::agent_conversation::{locate, Item, Polled, Reader, Transcript};
+use crate::agent_conversation_whole::with_whole;
 use crate::remote_answers::AgentSession;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -240,14 +241,16 @@ pub(crate) fn page(
 ) -> Result<Value, String> {
     let gone = || "The conversation has moved on. Open it again.".to_string();
     let transcript = found(project, session, &gone())?;
-    let reader = Reader::open_whole(transcript).map_err(|e| e.to_string())?;
-    let items = reader.items();
-    let end = items
-        .iter()
-        .position(|item| item.id == before)
-        .ok_or_else(gone)?;
-    let start = newest(&items[..end], limit, FRAME_BUDGET);
-    Ok(json!({ "ok": true, "items": items[start..end], "more": start > 0 }))
+    with_whole(transcript, |reader| {
+        let items = reader.items();
+        let end = items
+            .iter()
+            .position(|item| item.id == before)
+            .ok_or_else(gone)?;
+        let start = newest(&items[..end], limit, FRAME_BUDGET);
+        Ok(json!({ "ok": true, "items": items[start..end], "more": start > 0 }))
+    })
+    .map_err(|e| e.to_string())?
 }
 
 pub(crate) fn detail(

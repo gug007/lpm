@@ -51,7 +51,14 @@ function claudeWrite(path: string, result: string): string {
 }
 
 export function claudeTool(step: ToolStep): ClaudeTool {
-  const { label, arg, result } = step;
+  const { label, arg, result, agent } = step;
+  if (agent) {
+    return {
+      name: agent.kind ?? "Task",
+      arg,
+      result: `Done (${plural(agent.steps ?? 0, "tool use")} · ${agent.took ?? 0}s)`,
+    };
+  }
   switch (label) {
     case "Read":
       return { name: "Read", arg, result: COUNT.test(result) ? `Read ${result}` : result };

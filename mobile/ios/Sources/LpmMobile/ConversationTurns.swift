@@ -48,56 +48,163 @@ struct ConversationChanges: Equatable {
 }
 
 extension ConversationRow {
-    /// The rows for `items`, oldest first. The last turn counts as finished only once
-    /// the agent isn't `live`.
-    static func rows(_ items: [ConversationItem], live: Bool = false) -> [ConversationRow] {
+    /// A prompt this long after what came before is a new sitting.
+    static let gapAfter: TimeInterval = 3600
+
+    /// The rows for `items`, oldest first:
+    /// - neighbouring steps share one card, reads and searches among them folding
+    ///   into one line, and a subagent gets a card of its own;
+    /// - a finished turn's work, from its prompt to its answer, folds behind one
+    ///   line, and the turn ends with the files it changed;
+    /// - to-do updates draw as the list they leave: a finished turn's last one where
+    ///   it happened, while the live turn's newest is pinned under the list (`livePlan`);
+    /// - a day divider where the date changes, and a gap where a prompt comes over
+    ///   an hour after what came before.
+    /// The last turn counts as finished only once the agent isn't `live`. A run of
+    /// steps breaks at `splitAt`, so the reader's "New" divider can go between two.
+    static func rows(_ items: [ConversationItem], live: Bool = false, now: Date = .now,
+                     splitAt: String? = nil, calendar: Calendar = .current) -> [ConversationRow] {
         var rows: [ConversationRow] = []
-        var run: [ConversationItem] = []
-        var turn = items.startIndex
-        var lastDay: Date?
-        let calendar = Calendar.current
-        func flush() {
-            if run.count > 1 { rows.append(.lookups(run)) } else { rows += run.map(ConversationRow.item) }
-            run = []
-        }
-        func close(_ end: Int) {
-            if let finished = turnEnd(items[turn..<end]) { rows.append(.turnEnd(finished)) }
-        }
-        for (index, item) in items.enumerated() {
-            if item.isPrompt, index > turn {
-                flush()
-                close(index)
-                turn = index
-            }
-            if let at = item.at {
-                let day = calendar.startOfDay(for: at)
-                // The first day shown only when it isn't today.
-                if day != lastDay, lastDay != nil || !calendar.isDateInToday(at) {
-                    flush()
-                    rows.append(.day(day, first: item.id))
+        var drawer = RowDrawer(calendar: calendar, today: calendar.startOfDay(for: now), splitAt: splitAt)
+        let starts = items.indices.filter { $0 == 0 || items[$0].isPrompt }
+        var lastAt: Date?
+        for (n, start) in starts.enumerated() {
+            let turn = Array(items[start..<(n + 1 < starts.count ? starts[n + 1] : items.count)])
+            let finished = n < starts.count - 1 || !live
+            let prompt = turn[0].isPrompt ? turn[0] : nil
+            if let prompt, let at = prompt.at, let lastAt {
+                let away = at.timeIntervalSince(lastAt)
+                if away >= gapAfter, calendar.isDate(at, inSameDayAs: lastAt) {
+                    rows.append(.gap(hours: Int(away / 3600), first: prompt.id))
                 }
-                lastDay = day
             }
-            if item.tool?.isLookup == true {
-                run.append(item)
+            let plan = finished ? turn.last(where: \.isPlan)?.id : nil
+            let fold = prompt != nil && finished ? foldOf(turn) : nil
+            if let prompt, let fold {
+                let work = turn[1..<fold]
+                rows += drawer.draw(turn[0..<1], plan: plan)
+                let inner = drawer.draw(work, plan: plan)
+                let worked = workedOf(turn[...])
+                rows.append(.work(ConversationWork(turn: prompt.id, worked: worked, tally: work, rows: inner)))
+                rows += drawer.draw(turn[fold...], plan: plan)
             } else {
-                flush()
-                rows.append(.item(item))
+                rows += drawer.draw(turn[...], plan: plan)
             }
+            if finished, let end = turnEnd(turn[...], folded: fold != nil) { rows.append(.turnEnd(end)) }
+            lastAt = turn.last { $0.at != nil }?.at ?? lastAt
         }
-        flush()
-        if !live { close(items.endIndex) }
         return rows
     }
 
-    private static func turnEnd(_ items: ArraySlice<ConversationItem>) -> ConversationTurnEnd? {
-        guard let prompt = items.first, prompt.isPrompt, items.count > 1 else { return nil }
-        let worked = prompt.at.flatMap { start in
-            items.last?.at.map { $0.timeIntervalSince(start) }
-        }.flatMap { $0 >= 1 ? $0 : nil }
-        let changes = ConversationChanges(items)
+    /// Where a finished turn's answer starts: its work runs from the prompt to its
+    /// last words, or to its last step when it ended without any. Only work with a
+    /// step in it, and more than one entry, folds.
+    private static func foldOf(_ turn: [ConversationItem]) -> Int? {
+        let answer = turn.indices.last { $0 > 0 && turn[$0].isText }
+        let end = answer ?? (turn.lastIndex { $0.tool != nil }.map { $0 + 1 } ?? 0)
+        guard end > 1 else { return nil }
+        let work = turn[1..<end]
+        return work.count > 1 && work.contains { $0.tool != nil } ? end : nil
+    }
+
+    private static func workedOf(_ turn: ArraySlice<ConversationItem>) -> TimeInterval? {
+        guard let start = turn.first?.at, let end = turn.last?.at else { return nil }
+        let span = end.timeIntervalSince(start)
+        return span >= 1 ? span : nil
+    }
+
+    private static func turnEnd(_ turn: ArraySlice<ConversationItem>, folded: Bool) -> ConversationTurnEnd? {
+        guard let prompt = turn.first, prompt.isPrompt, turn.count > 1 else { return nil }
+        let worked = folded ? nil : workedOf(turn)
+        let changes = ConversationChanges(turn)
         guard worked != nil || changes != nil else { return nil }
         return ConversationTurnEnd(turn: prompt.id, worked: worked, changes: changes)
     }
 }
 
+/// The to-do list the live turn last left, pinned under the list while the agent
+/// works on it.
+func livePlan(_ items: [ConversationItem]) -> [ConversationTodo]? {
+    for item in items.reversed() {
+        if item.isPrompt { return nil }
+        if let todos = item.tool?.todos { return todos }
+    }
+    return nil
+}
+
+extension ConversationWork {
+    init(turn: String, worked: TimeInterval?, tally work: ArraySlice<ConversationItem>, rows: [ConversationRow]) {
+        let calls = work.compactMap(\.tool).filter { $0.todos == nil }
+        let edited = Set(calls.filter { $0.what == "edit" && $0.state == .done && !$0.path.isEmpty }.map(\.path))
+        self.init(turn: turn, worked: worked, steps: calls.count, edited: edited.count,
+                  ran: calls.filter { $0.what == "run" }.count, rows: rows)
+    }
+}
+
+private extension ConversationItem {
+    var isText: Bool {
+        if case .text = kind { return true }
+        return false
+    }
+
+    var isPlan: Bool { tool?.todos != nil }
+}
+
+/// Draws a turn's parts in order, keeping where the last day started.
+private struct RowDrawer {
+    let calendar: Calendar
+    let today: Date
+    let splitAt: String?
+    var lastDay: Date?
+
+    /// Where a day starts: the first one only when it isn't today.
+    private mutating func dayStarting(at item: ConversationItem) -> Date? {
+        guard let at = item.at else { return nil }
+        let day = calendar.startOfDay(for: at)
+        let starts = day != lastDay && (lastDay != nil || day != today)
+        lastDay = day
+        return starts ? day : nil
+    }
+
+    mutating func draw(_ part: ArraySlice<ConversationItem>, plan: String?) -> [ConversationRow] {
+        var rows: [ConversationRow] = []
+        var run: [ConversationStep] = []
+        var lookups: [ConversationItem] = []
+        func settle() {
+            if lookups.count > 1 { run.append(.lookups(lookups)) } else { run += lookups.map(ConversationStep.tool) }
+            lookups = []
+        }
+        func flush() {
+            settle()
+            if !run.isEmpty { rows.append(.steps(run)) }
+            run = []
+        }
+        for item in part {
+            if item.id == splitAt { flush() }
+            if let day = dayStarting(at: item) {
+                flush()
+                rows.append(.day(day, first: item.id))
+            }
+            guard let tool = item.tool else {
+                flush()
+                rows.append(.item(item))
+                continue
+            }
+            if let todos = tool.todos {
+                guard item.id == plan else { continue }
+                flush()
+                rows.append(.plan(item, todos))
+            } else if tool.agent != nil {
+                flush()
+                rows.append(.agent(item))
+            } else if tool.isLookup {
+                lookups.append(item)
+            } else {
+                settle()
+                run.append(.tool(item))
+            }
+        }
+        flush()
+        return rows
+    }
+}

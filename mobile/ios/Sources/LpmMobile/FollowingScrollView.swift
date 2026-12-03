@@ -3,6 +3,9 @@ import SwiftUI
 private let followBottomID = "following-bottom"
 // How far above the end still counts as reading it: a couple of lines.
 private let followSlack: CGFloat = 40
+// What came before is asked for while this many screens are still above the
+// reader, so a fast scroll back doesn't wait at the start for it.
+private let aheadScreens: CGFloat = 3
 
 /// A vertical scroll view over live output that keeps the newest line in view
 /// while the reader is at the end, and leaves them where they are once they
@@ -16,11 +19,16 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     /// What's listed, oldest first. Given, a button back to the end shows while the
     /// reader is away from it, with how many of these came in since they left.
     var entries: [String]?
+    /// What the button back to the end says beyond how many came in.
+    var note: JumpNote?
     /// A view to open on rather than the end, put at the top. One less than a
     /// screen from the end leaves the end in view.
     var start: String?
     /// Whether the end is on screen, each time that changes.
     var onSeesEnd: ((Bool) -> Void)?
+    /// Given, it's called while the reader nears the start of `entries`, or all of it
+    /// fits, and entries put in before the first keep the reader where they are.
+    var onNearStart: (() -> Void)?
     @ViewBuilder let content: () -> Content
 
     @State private var atEnd = true
@@ -34,6 +42,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     @State private var leftAt: String?
     /// On the way to the end or to `start`: passing by isn't the reader moving.
     @State private var heading: Heading?
+    /// The first entry when the content was last placed.
+    @State private var placedFirst: String?
 
     private enum Heading { case end, start }
 
@@ -51,6 +61,12 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     let old = placed
                     placed = frame
                     defer { settle() }
+                    let first = entries?.first
+                    if onNearStart != nil, first != placedFirst, placedFirst != nil, let old, !follows {
+                        keepPlace(endAt: old.maxY, proxy)
+                    }
+                    placedFirst = first
+                    nearStart(frame, moved: old.map { $0.minY != frame.minY } ?? false)
                     // Turning the phone reflows the content and moves it too.
                     guard let old, frame.minY != old.minY, frame.width == old.width,
                           viewportHeight > 0 else { return }
@@ -69,7 +85,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
             }
             .overlay(alignment: .bottom) {
                 if entries != nil, !atEnd, heading == nil {
-                    JumpToEndButton(count: unseen) { toEnd(proxy) }
+                    JumpToEndButton(count: unseen, note: note) { toEnd(proxy) }
+                        .padding(.horizontal, 24)
                         .padding(.bottom, 10)
                         .transition(.opacity.combined(with: .scale(scale: 0.85)))
                 }
@@ -103,6 +120,21 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
 
     private func nearEnd(_ frame: CGRect) -> Bool {
         viewportHeight > 0 && frame.maxY - viewportHeight <= followSlack
+    }
+
+    private func nearStart(_ frame: CGRect, moved: Bool) {
+        guard let onNearStart, heading == nil, viewportHeight > 0 else { return }
+        if frame.height <= viewportHeight || (moved && frame.minY > -viewportHeight * aheadScreens) {
+            onNearStart()
+        }
+    }
+
+    /// Puts the end back `endAt` down from the top of the screen, as it was before
+    /// entries went in above. The end marker is a point tall, so the anchor that lines
+    /// it up there is that distance over the screen's height less the marker's.
+    private func keepPlace(endAt: CGFloat, _ proxy: ScrollViewProxy) {
+        guard viewportHeight > 1 else { return }
+        proxy.scrollTo(followBottomID, anchor: UnitPoint(x: 0.5, y: (endAt - 1) / (viewportHeight - 1)))
     }
 
     private func settle() {

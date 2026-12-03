@@ -8,6 +8,7 @@
 use crate::agent_conversation::{
     capped, flag, str_of, Body, Item, ToolState, PROMPT_CHARS, TEXT_CHARS,
 };
+use crate::agent_conversation_todos::TodoList;
 use crate::agent_conversation_tools as tools;
 use crate::agent_last_answer::{is_injected, SYNTHETIC_MODEL};
 use crate::agent_usage::timestamp_millis;
@@ -28,6 +29,7 @@ pub(crate) struct ClaudeParser {
     prompts: Vec<usize>,
     /// A prompt went back to before what was read, so what it took away isn't known.
     lost: bool,
+    todos: TodoList,
 }
 
 #[derive(Deserialize)]
@@ -171,9 +173,11 @@ impl ClaudeParser {
                 "tool_use" => {
                     let id = str_of(block, "id").to_string();
                     let input = block.get("input").unwrap_or(&Value::Null);
-                    let Some(mut call) = tools::started(str_of(block, "name"), input) else {
+                    let name = str_of(block, "name");
+                    let Some(mut call) = tools::started(name, input) else {
                         continue;
                     };
+                    self.todos.started(name, &id, input, &mut call);
                     call.state = ToolState::Running;
                     self.calls.insert(id.clone(), self.items.len());
                     self.push(record, id, Body::Tool(call));
@@ -185,6 +189,7 @@ impl ClaudeParser {
 
     /// A call's result: how it ended, and what it changed.
     fn settle(&mut self, result: &Value, detail: Option<&Value>) {
+        self.todos.settled(str_of(result, "tool_use_id"), detail);
         let Some(at) = self.calls.get(str_of(result, "tool_use_id")) else {
             return;
         };

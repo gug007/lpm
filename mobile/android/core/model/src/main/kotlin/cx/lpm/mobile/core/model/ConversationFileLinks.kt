@@ -3,7 +3,7 @@ package cx.lpm.mobile.core.model
 /**
  * The files a conversation's steps touched, by every name an answer may give them:
  * "page.tsx", "app/checkout/page.tsx" or the whole path. A name two files share
- * opens neither.
+ * opens neither. Any other path in a folder opens too, as it would from the terminal.
  */
 class ConversationFileLinks(items: List<ConversationItem>) {
     private val paths: Map<String, String>
@@ -24,13 +24,13 @@ class ConversationFileLinks(items: List<ConversationItem>) {
         this.paths = paths
     }
 
-    /** The file a name in an answer stands for, when it's one of the files. */
+    /**
+     * The file a name in an answer stands for, when it's one of the files or a path.
+     * A Markdown link's target is read the same way.
+     */
     fun path(name: String): String? {
-        var key = name.trim { it == ' ' || it == '\t' }
-        if (key.startsWith("./")) key = key.drop(2)
-        // A line, and a column, after the name.
-        key = key.replace(LINE_SUFFIX, "")
-        return paths[key]
+        val written = name.trim(' ', '\t').removePrefix("file://").replace(POSITION, "")
+        return paths[written.removePrefix("./")] ?: written.takeIf(PATH_SHAPE::matches)
     }
 
     override fun equals(other: Any?): Boolean =
@@ -39,6 +39,13 @@ class ConversationFileLinks(items: List<ConversationItem>) {
     override fun hashCode(): Int = paths.hashCode()
 
     private companion object {
-        val LINE_SUFFIX = Regex(""":\d+(:\d+)?$""")
+        /** A line, and a column, after a name: `:12:3` or `#L12C3`. */
+        val POSITION = Regex(""":\d+(:\d+)?$|#L\d+(C\d+)?(-L?\d+)?$""")
+
+        /**
+         * A file in a folder by the terminal's rules (pathtap.js): `/abs/a.ts`, `~/a.md`,
+         * `./a.ts` or `src/a.ts`, ending in an extension.
+         */
+        val PATH_SHAPE = Regex("""(~/|\.{1,2}/|/|[\w.\-][\w.@+\-]*/)[\w.@+\-/]*\.[A-Za-z]\w{0,9}""")
     }
 }

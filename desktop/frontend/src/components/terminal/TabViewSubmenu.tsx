@@ -22,7 +22,7 @@ export function TabViewSubmenu({ onClose }: { onClose: () => void }) {
           onClick={() => pick("terminal")}
         />
         <ContextMenuItem
-          label="Conversation"
+          label="Chat"
           icon={tick(view === "conversation")}
           checked={view === "conversation"}
           shortcut={agentTabViewChordLabel()}

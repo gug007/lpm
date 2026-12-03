@@ -5,7 +5,7 @@ import { Tooltip } from "../ui/Tooltip";
 
 const SIDES: { view: AgentTabView; label: string; icon: typeof SquareTerminal }[] = [
   { view: "terminal", label: "Terminal", icon: SquareTerminal },
-  { view: "conversation", label: "Conversation", icon: MessageSquare },
+  { view: "conversation", label: "Chat", icon: MessageSquare },
 ];
 
 // Right of a Claude Code or Codex tab's strip: its terminal or its

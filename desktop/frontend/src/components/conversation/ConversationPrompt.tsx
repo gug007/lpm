@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { Copy, Pencil } from "lucide-react";
 import { copyToClipboard } from "../../copyToClipboard";
 import { clockLabel } from "../../sendLater/time";
 import type { PromptItem } from "../../conversation/types";
+import { ConversationEntryActions } from "./ConversationEntryActions";
 import { ConversationImage } from "./ConversationImage";
 import { BUBBLE, LINK_BUTTON, useConversationScope } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
@@ -27,8 +29,15 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
       {item.text && (
         <div
           onContextMenu={onContextMenu}
-          className={`max-w-full select-text whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2 text-sm leading-[1.45] text-[var(--text-primary)] ${BUBBLE}`}
+          className={`group/entry relative max-w-full select-text whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2 text-sm leading-[1.45] text-[var(--text-primary)] ${BUBBLE}`}
         >
+          <ConversationEntryActions
+            className="right-full top-1/2 -translate-y-1/2 pr-1.5"
+            actions={[
+              { label: "Copy", icon: Copy, onClick: () => void copyToClipboard(item.text) },
+              { label: "Edit and resend", icon: Pencil, onClick: () => edit(item.text) },
+            ]}
+          />
           <p className={long && !whole ? "line-clamp-[12]" : ""}>{item.text}</p>
           {long && (
             <button

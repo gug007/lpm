@@ -80,18 +80,36 @@ extension DemoServer {
         return item
     }
 
+    /// The sample run's to-do list, as its terminal and its conversation both show it.
+    static let checkoutTodos = ["Extract the payment logic into lib/payments.ts", "Split the form into shipping and payment steps",
+                                "Wire the step state into the checkout page", "Run the tests and document the flow"]
+
+    /// The sample run's to-do list, each line in the state it has in `states`.
+    private static func todos(_ states: [String]) -> [String: Any] {
+        ["kind": "tool", "what": "other", "verb": "Updated the to-do list", "subject": "", "state": "done",
+         "todos": zip(checkoutTodos, states).map { ["text": $0, "state": $1] }]
+    }
+
+    private static let exploreReport = "The card is charged inline in `components/CheckoutForm.tsx` (`handleSubmit`, line 38) through `POST /api/charge`, and validation sits in the same handler. Nothing else calls `/api/charge`, and `lib/` has no payments module yet."
+
     private static let scriptSteps: [Int: (name: String, item: [String: Any])] = [
         0: ("ask", ["kind": "prompt", "text": "Implement the checkout redesign: split the form into shipping and payment steps, and move the payment logic into lib/payments.ts"]),
         1: ("look", ["kind": "text", "text": "I'll look at the current checkout implementation first."]),
-        2: ("read-page", tool("read", "Read", "page.tsx", path: "app/checkout/page.tsx")),
-        3: ("read-form", tool("read", "Read", "CheckoutForm.tsx", path: "components/CheckoutForm.tsx")),
-        4: ("plan", ["kind": "text", "text": "The form validates and charges the card inline. I'll extract that into a new `lib/payments.ts` module, then split the form into a shipping step and a payment step."]),
-        5: ("payments", tool("edit", "Created", "payments.ts", path: "lib/payments.ts", note: "86 lines")),
-        6: ("form", tool("edit", "Edited", "CheckoutForm.tsx", path: "components/CheckoutForm.tsx", added: 42, removed: 18)),
-        7: ("page", tool("edit", "Edited", "page.tsx", path: "app/checkout/page.tsx", added: 9, removed: 3)),
-        8: ("test", tool("run", "Ran", "npm test", note: "23 passed")),
-        9: ("readme", tool("edit", "Edited", "README.md", path: "README.md", added: 6, removed: 0)),
-        10: ("done", ["kind": "text", "text": "Done — checkout is now a two-step flow:\n\n- **lib/payments.ts** — payment intent creation and card validation\n- **components/CheckoutForm.tsx** — shipping and payment steps\n- **app/checkout/page.tsx** — wires up the step state\n- **README.md** — documents the new flow\n\nAll 23 tests pass. Want me to update the cart badge to match the new flow?"]),
+        2: ("explore", ["kind": "tool", "what": "other", "verb": "Ran agent", "subject": "Find where checkout charges the card",
+                        "code": false, "state": "done",
+                        "agent": ["kind": "Explore", "took": 41, "steps": 9, "report": exploreReport]]),
+        3: ("read-page", tool("read", "Read", "page.tsx", path: "app/checkout/page.tsx")),
+        4: ("read-form", tool("read", "Read", "CheckoutForm.tsx", path: "components/CheckoutForm.tsx")),
+        5: ("plan", ["kind": "text", "text": "The form validates and charges the card inline. I'll extract that into a new `lib/payments.ts` module, then split the form into a shipping step and a payment step."]),
+        6: ("todos", todos(["active", "pending", "pending", "pending"])),
+        7: ("payments", tool("edit", "Created", "payments.ts", path: "lib/payments.ts", note: "86 lines")),
+        8: ("form", tool("edit", "Edited", "CheckoutForm.tsx", path: "components/CheckoutForm.tsx", added: 42, removed: 18)),
+        9: ("todos-2", todos(["done", "done", "active", "pending"])),
+        10: ("page", tool("edit", "Edited", "page.tsx", path: "app/checkout/page.tsx", added: 9, removed: 3)),
+        11: ("test", tool("run", "Ran", "npm test", note: "23 passed")),
+        12: ("readme", tool("edit", "Edited", "README.md", path: "README.md", added: 6, removed: 0)),
+        13: ("todos-3", todos(["done", "done", "done", "done"])),
+        14: ("done", ["kind": "text", "text": "Done — checkout is now a two-step flow:\n\n- **lib/payments.ts** — payment intent creation and card validation\n- **components/CheckoutForm.tsx** — shipping and payment steps\n- **app/checkout/page.tsx** — wires up the step state\n- **README.md** — documents the new flow\n\nAll 23 tests pass. Want me to update the cart badge to match the new flow?"]),
     ]
 
     private static func part(_ label: String, _ style: String, _ text: String) -> [String: Any] {
@@ -101,6 +119,8 @@ extension DemoServer {
     }
 
     private static let stepParts: [String: [[String: Any]]] = [
+        "explore": [part("Task", "markdown", "Find where the checkout form charges the card and validates it, and whether anything else calls the charge endpoint."),
+                    part("Output", "markdown", exploreReport)],
         "read-page": [part("File", "code", "app/checkout/page.tsx")],
         "read-form": [part("File", "code", "components/CheckoutForm.tsx")],
         "payments": [part("File", "code", "lib/payments.ts"),

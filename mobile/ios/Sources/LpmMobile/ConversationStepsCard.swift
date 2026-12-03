@@ -1,0 +1,42 @@
+import SwiftUI
+
+/// The card neighbouring steps share, a line each with a hairline between.
+struct ConversationStepsCard: View {
+    let steps: [ConversationStep]
+    let live: Bool
+    let actions: ConversationRowActions
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+                if index > 0 { ConversationHairline() }
+                line(step)
+            }
+        }
+        .background(Color.primary.opacity(0.05))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func line(_ step: ConversationStep) -> some View {
+        switch step {
+        case .tool(let item):
+            if let tool = item.tool {
+                ConversationToolRow(source: actions.source, item: item, tool: tool, live: live,
+                                    onOpenPath: actions.onOpenPath)
+            }
+        case .lookups(let items):
+            ConversationLookups(source: actions.source, items: items, live: live, onOpenPath: actions.onOpenPath)
+        }
+    }
+}
+
+/// The rule between a card's lines.
+struct ConversationHairline: View {
+    var body: some View {
+        Rectangle()
+            .fill(Color.primary.opacity(0.09))
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+}

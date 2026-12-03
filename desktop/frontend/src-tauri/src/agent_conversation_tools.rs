@@ -1,6 +1,8 @@
 //! How Claude Code's tool calls read as lines: "Reading page.tsx" while one runs,
 //! "Read page.tsx" once it's done, with what it changed.
-use crate::agent_conversation::{base_name, capped, flag, list, str_of, ToolCall, ToolState, What};
+use crate::agent_conversation::{
+    base_name, capped, flag, list, str_of, AgentRun, ToolCall, ToolState, What,
+};
 use crate::agent_conversation_outcome::test_summary;
 use crate::agent_sessions::content_text;
 use serde_json::Value;
@@ -9,6 +11,7 @@ use serde_json::Value;
 const SHORT_COMMAND: usize = 48;
 const SUBJECT_CHARS: usize = 120;
 const DENIED: &str = "The user doesn't want to proceed";
+const REPORT_CHARS: usize = 600;
 
 /// The call as it starts. `None` for plumbing nobody reads a conversation for.
 pub(crate) fn started(name: &str, input: &Value) -> Option<ToolCall> {
@@ -40,7 +43,13 @@ pub(crate) fn started(name: &str, input: &Value) -> Option<ToolCall> {
         }
         "Agent" | "Task" => {
             let task = one_line(field("description"));
-            ToolCall::new(What::Other, "Running agent", task).then("Ran agent")
+            let mut call = ToolCall::new(What::Other, "Running agent", task).then("Ran agent");
+            let kind = field("subagent_type").to_string();
+            call.agent = Some(AgentRun {
+                kind,
+                ..AgentRun::default()
+            });
+            call
         }
         "Skill" => {
             let skill = field("skill").trim_start_matches('/');
@@ -93,6 +102,9 @@ pub(crate) fn finished(call: &mut ToolCall, result: &Value, detail: Option<&Valu
     if let Some(detail) = detail {
         described(call, detail);
     }
+    if let Some(run) = call.agent.as_mut() {
+        back(run, result, detail);
+    }
     if call.note.is_empty() {
         call.note = tests.unwrap_or_default();
     }
@@ -120,6 +132,43 @@ fn described(call: &mut ToolCall, detail: &Value) {
             .collect::<Vec<_>>()
             .join(", ");
     }
+}
+
+/// What a subagent came back with. One started in the background isn't back yet.
+fn back(run: &mut AgentRun, result: &Value, detail: Option<&Value>) {
+    let detail = detail.unwrap_or(&Value::Null);
+    if flag(detail, "isAsync") {
+        return;
+    }
+    if run.kind.is_empty() {
+        run.kind = str_of(detail, "agentType").to_string();
+    }
+    run.took = detail
+        .get("totalDurationMs")
+        .and_then(Value::as_u64)
+        .map(|ms| (ms + 500) / 1000);
+    run.steps = detail.get("totalToolUseCount").and_then(Value::as_u64);
+    let handed = detail
+        .get("handbackReport")
+        .map(|report| str_of(report, "text"));
+    let text = match handed.filter(|text| !text.trim().is_empty()) {
+        Some(text) => text.to_string(),
+        None => detail
+            .get("content")
+            .and_then(|content| content_text(content, "\n\n"))
+            .unwrap_or_else(|| result_text(result)),
+    };
+    run.report = report_of(&text);
+}
+
+/// The report without what Claude Code adds under it for the agent's own use.
+fn report_of(text: &str) -> String {
+    let end = ["\nagentId:", "<usage>"]
+        .iter()
+        .filter_map(|mark| text.find(mark))
+        .min()
+        .unwrap_or(text.len());
+    capped(text[..end].trim(), REPORT_CHARS)
 }
 
 /// The call of a turn that ended without its result.

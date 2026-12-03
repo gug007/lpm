@@ -37,6 +37,9 @@ data class TerminalInfo(
     // to another Claude account gives it; the id from an older server.
     val tabKey: String = id
 ) {
+    /** The tab's name as its row shows it, led by the tab's emoji. */
+    val title: String get() = if (emoji.isEmpty()) label else "$emoji $label"
+
     companion object {
         fun parse(o: JsonObject): TerminalInfo = TerminalInfo(
             id = o.string("id").orEmpty(),

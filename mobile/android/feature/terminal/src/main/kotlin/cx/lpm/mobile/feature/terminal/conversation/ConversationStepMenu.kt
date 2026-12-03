@@ -1,0 +1,58 @@
+package cx.lpm.mobile.feature.terminal.conversation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import cx.lpm.mobile.core.data.conversation.ConversationDetail
+import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.ContextMenu
+import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
+import cx.lpm.mobile.core.model.ConversationTool
+import cx.lpm.mobile.feature.terminal.R
+
+/** A step's long-press menu: its words, its command, what came back, its file. */
+@Composable
+internal fun ConversationStepMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    tool: ConversationTool,
+    spoken: String,
+    detail: ConversationDetail?,
+    onOpenPath: (String) -> Unit
+) {
+    val copy = rememberCopy()
+    ContextMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        ContextMenuItem(
+            title = stringResource(R.string.conversation_copy),
+            onClick = { copy(spoken) },
+            icon = painterResource(DesignR.drawable.ic_content_copy)
+        )
+        if (tool.what == "run" && tool.subject.isNotEmpty()) {
+            ContextMenuItem(
+                title = stringResource(R.string.conversation_copy_command),
+                onClick = { copy(tool.subject) },
+                icon = painterResource(DesignR.drawable.ic_terminal)
+            )
+        }
+        val parts = (detail as? ConversationDetail.Parts)?.parts.orEmpty()
+        if (parts.size > 1) {
+            ContextMenuItem(
+                title = stringResource(R.string.conversation_copy_output),
+                onClick = { copy(parts.last().text) },
+                icon = painterResource(DesignR.drawable.ic_format_align_left)
+            )
+        }
+        if (tool.path.isNotEmpty()) {
+            ContextMenuItem(
+                title = stringResource(R.string.conversation_copy_path),
+                onClick = { copy(tool.path) },
+                icon = painterResource(DesignR.drawable.ic_link)
+            )
+            ContextMenuItem(
+                title = stringResource(R.string.conversation_open_file),
+                onClick = { onOpenPath(tool.path) },
+                icon = painterResource(DesignR.drawable.ic_description)
+            )
+        }
+    }
+}

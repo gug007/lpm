@@ -51,6 +51,8 @@ struct ConversationList: Equatable {
 struct PendingPrompt: Identifiable, Equatable {
     let id = UUID()
     let text: String
+    /// Sent while the agent was busy with a turn: it takes it when it gets to it.
+    let queued: Bool
 }
 
 /// An image attached to a prompt, as the phone has it.
@@ -211,7 +213,8 @@ final class ConversationStore {
     func noteSent(_ terminal: String, _ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let source = watched[terminal]?.source, !text.isEmpty else { return }
-        let prompt = PendingPrompt(text: text)
+        let busy = model?.isAgentWorking(source) == true && !(lists[terminal]?.items.isEmpty ?? true)
+        let prompt = PendingPrompt(text: text, queued: busy)
         lists[terminal, default: ConversationList()].sending.append(prompt)
         Task { [weak self] in
             repeat {

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One thing the agent did, on a line that opens to what it was given and what
-/// came back.
+/// One thing the agent did, on a line of a steps card that opens to what it was
+/// given and what came back.
 struct ConversationToolRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -9,13 +9,13 @@ struct ConversationToolRow: View {
     let item: ConversationItem
     let tool: ConversationTool
     let live: Bool
-    /// Inside an opened run of reads and searches, which is the box around it.
+    /// Inside an opened run of reads and searches, which is the line around it.
     var nested = false
     let onOpenPath: (String) -> Void
 
     var body: some View {
-        ConversationStepBox(state: tool.state, running: tool.state == .running && live, spoken: spoken,
-                            nested: nested, opens: tool.state == .failed) { expanded in
+        ConversationStepLine(state: tool.state, running: tool.state == .running && live, spoken: spoken,
+                             nested: nested, opens: tool.state == .failed) { expanded in
             words
                 // At the largest sizes one line holds only a few letters.
                 .lineLimit(expanded ? nil : typeSize.isAccessibilitySize ? 3 : 1)
@@ -74,7 +74,7 @@ struct ConversationLookups: View {
     private var label: String { lookupsLabel(items, live: live) }
 
     var body: some View {
-        ConversationStepBox(state: failed ? .failed : .done, running: running, spoken: label) { _ in
+        ConversationStepLine(state: failed ? .failed : .done, running: running, spoken: label) { _ in
             Text(label)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -90,8 +90,9 @@ struct ConversationLookups: View {
     }
 }
 
-/// A line that opens to more below it, in a box unless it's inside another's.
-private struct ConversationStepBox<Line: View, Detail: View>: View {
+/// A line of a steps card that opens to more below it, tinted red when it failed,
+/// or a call inside an opened line.
+private struct ConversationStepLine<Line: View, Detail: View>: View {
     let state: ConversationTool.State
     let running: Bool
     let spoken: String
@@ -121,7 +122,8 @@ private struct ConversationStepBox<Line: View, Detail: View>: View {
         }
         .padding(.horizontal, nested ? 0 : 10)
         .padding(.vertical, nested ? 2 : 7)
-        .background(Color.primary.opacity(nested ? 0 : 0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(nested || state != .failed ? Color.clear : Color.red.opacity(0.06))
         .onChange(of: opens, initial: true) { _, now in
             if now { expanded = true }
         }
@@ -129,7 +131,7 @@ private struct ConversationStepBox<Line: View, Detail: View>: View {
 }
 
 /// How a call went: the desktop's blue while it runs, then green or red.
-private struct ConversationDot: View {
+struct ConversationDot: View {
     let state: ConversationTool.State
     let running: Bool
 
@@ -152,7 +154,7 @@ private struct ConversationDot: View {
     }
 }
 
-private struct ConversationChevron: View {
+struct ConversationChevron: View {
     let expanded: Bool
 
     var body: some View {
@@ -165,7 +167,7 @@ private struct ConversationChevron: View {
 }
 
 /// What an opened call shows: what it was given, what came back, and its file.
-private struct ConversationToolDetail: View {
+struct ConversationToolDetail: View {
     let detail: ConversationDetail?
     let path: String
     let onOpenPath: (String) -> Void

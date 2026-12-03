@@ -15,6 +15,8 @@ struct TerminalScreen: View {
     @State private var hasContent = false
     // A terminal spawned by running an action from this screen — pushed on top.
     @State private var switched: TerminalInfo?
+    // A fork into a copy of the project, waiting to be confirmed.
+    @State private var forkingIntoCopy: TerminalInfo?
     // A file path tapped in the terminal, open in the preview sheet.
     @State private var preview: FilePreviewTarget?
     // Top of the navigation stack, so a touch on a screen pushed over it isn't
@@ -115,7 +117,11 @@ struct TerminalScreen: View {
                                               model.composerStore(for: term.id, project: term.project, label: term.label)
                                                   .appendParagraph($0)
                                           },
-                                          onShowTerminal: { viewMode = .terminal })
+                                          onShowTerminal: { viewMode = .terminal },
+                                          onFork: model.canUseTabMenu && term.canFork
+                                              ? { model.forkTerminal(term, onSpawn: openSpawned) } : nil,
+                                          onForkCopy: model.canUseTabMenu && term.canForkCopy
+                                              ? { forkingIntoCopy = term } : nil)
                         .id(term.id)
                 }
                 if let keptAnswer {
@@ -199,14 +205,9 @@ struct TerminalScreen: View {
             .projectMenuToolbar(project: liveProject, terminal: term,
                                 onFind: controlled && ended == nil && conversation == nil ? { find.open() } : nil,
                                 viewMode: source != nil || (kept?.screen != nil && kept?.answer != nil) ? $viewMode : nil,
-                                onSpawnedTerminal: { t in
-                // The new terminal is owned by the desktop that opened it; claim it
-                // for this phone before pushing so the pushed screen renders live
-                // instead of a "take control" placeholder.
-                model.claimControl(t.id)
-                switched = t
-            })
+                                onSpawnedTerminal: openSpawned)
             .navigationDestination(item: $switched) { TerminalScreen(term: $0, project: liveProject).environment(model) }
+            .tabMenuConfirmations(forkingIntoCopy: $forkingIntoCopy, closingOthers: .constant(nil))
             .sheet(item: $preview) { target in
                 FilePreviewSheet(target: target, onMention: controlled && ended == nil ? { mention in
                     model.composerStore(for: term.id, project: term.project, label: term.label).appendText(mention + " ")
@@ -264,6 +265,14 @@ struct TerminalScreen: View {
             .toolbarBackground(theme.backgroundColor, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+
+    // The new terminal is owned by the desktop that opened it; claim it for this
+    // phone before pushing so the pushed screen renders live instead of a "take
+    // control" placeholder.
+    private func openSpawned(_ t: TerminalInfo) {
+        model.claimControl(t.id)
+        switched = t
     }
 
     private func openPaths(_ paths: [String], line: Int = 0, in term: TerminalInfo) {

@@ -219,6 +219,15 @@
   --accent-amber-text: color-mix(in srgb, var(--accent-amber) 70%, var(--terminal-fg));
 }
 
+::highlight(conversation-find) {
+  background-color: color-mix(in srgb, var(--accent-amber) 35%, transparent);
+}
+
+::highlight(conversation-find-current) {
+  background-color: var(--accent-amber);
+  color: #1a1a1a;
+}
+
 body {
   margin: 0;
   font-family:

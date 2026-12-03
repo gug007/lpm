@@ -36,8 +36,8 @@ import { openInDefaultApp } from "./openInDefaultApp";
 // not of the path. The Rust side expands `~/` to the user's home before
 // stat/read/write. Kept in step with the phone's copy in mobile/shared/web/pathtap.js.
 const SEG = String.raw`(?:[\w.@+-]|\[{1,2}[\w.-]+\]{1,2}|\([\w.-]+\))`;
-const POSITION = String.raw`(?::(\d+)(?::(\d+))?|\((\d+)(?:,\s?(\d+))?\)|#L(\d+)(?:C(\d+))?(?:-L?\d+)?)?`;
-const PATH_RE = new RegExp(
+export const POSITION = String.raw`(?::(\d+)(?::(\d+))?|\((\d+)(?:,\s?(\d+))?\)|#L(\d+)(?:C(\d+))?(?:-L?\d+)?)?`;
+export const PATH_RE = new RegExp(
   String.raw`(?<![\w./~-])(?<!:(?=[\d/]))(?:file:\/\/(?=\/))?` +
     String.raw`((?:~\/|\.{1,2}\/|\/|(?![@+])${SEG}+\/)(?:${SEG}|\/)*\.[a-zA-Z]\w{0,9})(?![\w/])` +
     POSITION,
@@ -49,7 +49,7 @@ const PATH_RE = new RegExp(
 // (`src\a.ts`), with the same positions. Git Bash's `/c/x/a.ts` is a POSIX
 // path to PATH_RE and is mapped to its drive when opened.
 const WIN_SEG = String.raw`(?:[\w.@+~-]|\[{1,2}[\w.-]+\]{1,2}|\([\w.-]+\))`;
-const WIN_PATH_RE = new RegExp(
+export const WIN_PATH_RE = new RegExp(
   String.raw`(?<![\w./\\~-])(?:file:\/\/\/(?=[A-Za-z]:))?` +
     String.raw`((?:[A-Za-z]:[\\/]|\\\\${WIN_SEG}+\\${WIN_SEG}+\\|(?![@+])${WIN_SEG}+\\)(?:${WIN_SEG}|[\\/])*\.[a-zA-Z]\w{0,9})(?![\w/\\])` +
     POSITION,
@@ -59,7 +59,7 @@ const WIN_PATH_RE = new RegExp(
 // A bare file name (`FileViewer.tsx`, `.env.local`), with the same positions.
 // It links only when the project has a file by that name, so prose like
 // `Node.js` or `e.g.` stays plain.
-const NAME_RE = new RegExp(
+export const NAME_RE = new RegExp(
   String.raw`(?<![\w./~@+:-])(\.?[\w@+-][\w.@+-]*\.[a-zA-Z]\w{0,9})(?![\w/@+-])` + POSITION,
   "g",
 );
@@ -106,7 +106,7 @@ const MAX_SPACED_CHARS = 400;
 const MAX_SPACED_CANDIDATES = 8;
 
 // POSITION's six groups: line and col for each of its three forms.
-function position(g: (string | undefined)[]): { line: number; col: number } {
+export function position(g: (string | undefined)[]): { line: number; col: number } {
   const num = (s: string | undefined) => (s ? Number.parseInt(s, 10) : 0);
   return { line: num(g[0] ?? g[2] ?? g[4]), col: num(g[1] ?? g[3] ?? g[5]) };
 }
@@ -118,6 +118,9 @@ export interface PathMatch {
   col: number;
   range: IBufferRange;
 }
+
+// What a click needs of a path: as printed, and where in the file.
+export type PrintedPath = Pick<PathMatch, "raw" | "line" | "col">;
 
 function rangeOf(win: LineWindow, startIdx: number, lastIdx: number): IBufferRange {
   return {
@@ -248,7 +251,7 @@ export function resolvePrinted(
   return joinAbs(cwd, local, windows);
 }
 
-async function filesExist(paths: string[], cwd: string, sshRoot: string): Promise<boolean[]> {
+export async function filesExist(paths: string[], cwd: string, sshRoot: string): Promise<boolean[]> {
   if (sshRoot) return hostFilesExist(sshRoot, paths.map((raw) => joinAbs(cwd, raw, false)));
   const mounts = await msysMounts();
   return Promise.all(paths.map((raw) => fileExists(resolvePrinted(cwd, raw, isWindows, mounts))));
@@ -285,7 +288,7 @@ async function projectFiles(cwd: string, sshRoot: string, raw: string): Promise<
   return fresh && fresh !== cached ? candidatesFor(fresh, printed) : [];
 }
 
-async function openMatch(m: PathMatch, cwd: string, sshRoot: string): Promise<void> {
+export async function openPrinted(m: PrintedPath, cwd: string, sshRoot: string): Promise<void> {
   const files = (await projectFiles(cwd, sshRoot, m.raw)).map((rel) => joinAbs(cwd, rel));
   if (sshRoot) {
     await openHostPath(sshRoot, joinAbs(cwd, m.raw, false), files, m);
@@ -328,7 +331,7 @@ export function registerPathLinkProvider(
       const link = (m: PathMatch): ILink => ({
         range: m.range,
         text: m.text,
-        activate: () => void openMatch(m, cwd, sshRoot),
+        activate: () => void openPrinted(m, cwd, sshRoot),
       });
       // Tilde and absolute matches don't need a cwd; relative ones do — drop
       // them when we have nothing to resolve against.
