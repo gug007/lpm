@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { toast } from "./notifications/toast";
 import { GitAutoPull, GitAutoPullUndo, SetAutoPull } from "../bridge/commands";
 import { autoPullState, autoPullTarget, commitsText, normalizeAutoPullMode, wantsAutoPull } from "./autoPull";
+import { groupAnnounced, groupCommits, groupMove, pullKey, type AutoPullGroup } from "./autoPullGroups";
 import { AutoPullRows } from "./components/AutoPullRows";
 import { displayNameForProjectName } from "./components/ProjectNameDisplay";
 import { recheckOrigin, showOriginDone } from "./originActions";
@@ -25,6 +26,8 @@ export interface Announced {
   root: string;
   project: string;
   name: string;
+  /** The project this is a copy of, by its shown name. */
+  copyOf?: string;
   pulled: AutoPulled;
 }
 
@@ -34,12 +37,17 @@ const TOAST_ID = "auto-pull";
 const RESULT_ID = "auto-pull-result";
 const TOAST_MS = 10_000;
 const SETTLE_MS = 1_500;
+// Long enough for the next round of fetches to bring the last copies along.
+const QUIET_MS = 15 * 60_000;
 
 // Roots not to try again until origin or the branch moves: a pull git refused,
 // or one the user just undid.
 const heldAt = new Map<string, { key: string; reason: "failed" | "undone" }>();
+// What the toast lists while it's up.
 let announced: Announced[] = [];
-let announcedTimer: ReturnType<typeof setTimeout> | undefined;
+// The pulls a toast told of once it closed, by commit: more copies reaching
+// that commit stay quiet instead of bringing the toast back.
+const told = new Map<string, number>();
 let sweeping = false;
 
 const attemptKey = (root: string) => {
@@ -49,6 +57,11 @@ const attemptKey = (root: string) => {
 
 function nameOf(project: ProjectInfo): string {
   return displayNameForProjectName(project.name, useAppStore.getState().projects);
+}
+
+function copyOf(project: ProjectInfo): string | undefined {
+  const { parentName } = project;
+  return parentName ? displayNameForProjectName(parentName, useAppStore.getState().projects) : undefined;
 }
 
 export function autoPullProject(root: string): ProjectInfo | undefined {
@@ -83,7 +96,7 @@ export async function maybeAutoPull(root: string): Promise<void> {
   useOriginStatus.getState().setRunning(root, false);
   if (outcome?.kind !== "pulled") return;
   showOriginDone(root, `Pulled ${outcome.count}`);
-  announce({ root, project: project.name, name: nameOf(project), pulled: outcome });
+  announce({ root, project: project.name, name: nameOf(project), copyOf: copyOf(project), pulled: outcome });
 }
 
 // Why a project that auto pull is on for still has commits to pull.
@@ -111,12 +124,17 @@ export function autoPullSoon(): void {
 }
 
 function announce(item: Announced): void {
+  const now = Date.now();
+  for (const [key, at] of told) if (now - at >= QUIET_MS) told.delete(key);
+  if (told.has(pullKey(item.pulled))) return;
   announced = [...announced.filter((a) => a.root !== item.root), item];
-  clearTimeout(announcedTimer);
-  announcedTimer = setTimeout(() => {
-    announced = [];
-  }, TOAST_MS);
   showAnnounced();
+}
+
+function closed(): void {
+  const now = Date.now();
+  for (const item of announced) told.set(pullKey(item.pulled), now);
+  announced = [];
 }
 
 export function openAutoPullSettings(): void {
@@ -125,39 +143,45 @@ export function openAutoPullSettings(): void {
   setView("settings");
 }
 
-// The pulls of the last few seconds as one toast: a single pull says what came
-// in; several list each project with its own Undo.
+// The pulls since the toast opened, in one toast that stays up while more come
+// in. Copies that came to the same commit share a line: one line says what came
+// in, several list each with its own Undo.
 function showAnnounced(): void {
   const items = announced;
   if (items.length === 0) {
     toast.dismiss(TOAST_ID);
     return;
   }
-  if (items.length === 1) {
-    const [item] = items;
-    const { pulled } = item;
-    toast.success(`Pulled ${commitsText(pulled.count)} into ${item.name}`, {
+  const groups = groupAnnounced(items);
+  if (groups.length === 1) {
+    const [group] = groups;
+    toast.success(`Pulled ${groupCommits(group).text} into ${group.name}`, {
       id: TOAST_ID,
-      description: `${pulled.branch} · ${pulled.from} → ${pulled.to}`,
+      description: `${group.items[0].pulled.branch} · ${groupMove(group)}`,
       duration: TOAST_MS,
       event: "autoPull",
-      action: { label: "Undo", onClick: () => void undoAutoPull(item.root, item.project, item.name) },
+      action: { label: items.length > 1 ? "Undo all" : "Undo", onClick: () => void undoGroup(group) },
+      onClose: closed,
     });
     return;
   }
-  const commits = items.reduce((sum, i) => sum + i.pulled.count, 0);
+  const commits = groups.reduce((sum, g) => sum + groupCommits(g).most, 0);
   toast.success(`Pulled ${items.length} projects`, {
     id: TOAST_ID,
     description: `${commitsText(commits)} from origin`,
     duration: TOAST_MS,
     event: "autoPull",
-    content: createElement(AutoPullRows, {
-      rows: items,
-      onUndo: (item) => void undoAutoPull(item.root, item.project, item.name),
-    }),
+    content: createElement(AutoPullRows, { groups, onUndo: (group) => void undoGroup(group) }),
     action: { label: "Undo all", onClick: () => void undoAll(items) },
     cancel: { label: "Auto pull settings", onClick: openAutoPullSettings },
+    onClose: closed,
   });
+}
+
+function undoGroup({ items }: AutoPullGroup): Promise<void> {
+  if (items.length > 1) return undoAll(items);
+  const [item] = items;
+  return undoAutoPull(item.root, item.project, item.name);
 }
 
 async function undoOne(root: string): Promise<AutoPulled> {

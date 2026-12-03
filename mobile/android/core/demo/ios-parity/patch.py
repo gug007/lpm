@@ -18,7 +18,7 @@ for path in glob.glob(os.path.join(sys.argv[1], 'Demo*.swift')):
     if path.endswith('DemoNotes.swift'):
         s = s.replace('import UIKit\n', '')
         s = s[:s.index('/// The attached "screenshot"')] + (
-            'private func demoSummaryCardPNG() -> Data {\n'
+            'func demoSummaryCardPNG() -> Data {\n'
             '    try! Data(contentsOf: URL(fileURLWithPath: ProcessInfo.processInfo.environment["DEMO_PNG"]!))\n'
             '}\n')
     if path.endswith('DemoActionPopup.swift'):

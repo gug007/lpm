@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.firstNew
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionState
 import cx.lpm.mobile.core.model.AgentDialogOption
@@ -23,6 +24,7 @@ import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationNotices
 import cx.lpm.mobile.core.model.ConversationPace
 import cx.lpm.mobile.core.model.ConversationPreview
+import cx.lpm.mobile.core.model.ConversationPromptAhead
 import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ProjectAgentRow
@@ -65,8 +67,16 @@ class ConversationViewModel @AssistedInject constructor(
     private val dialogs = session?.store<AgentDialogStore>()
     private val projects = session?.store<ProjectsStore>()
 
+    /** The pictures and videos' stills answers name, fetched as their rows show. */
+    internal val media = ConversationMediaPictures(
+        session?.stores?.filterIsInstance<MacFileBytes>()?.firstOrNull(),
+        viewModelScope,
+        target.project
+    )
+
     // Before uiState, which builds its first state as the model is made.
     private val pace = ConversationPace()
+    private val promptAhead = ConversationPromptAhead()
     private val drawnRows = ConversationDrawnRows()
 
     /** The agent's status once it's held for [ConversationPace.WAIT_MS]; null while it changes. */
@@ -173,6 +183,7 @@ class ConversationViewModel @AssistedInject constructor(
             paced = pace.live,
             agent = agent,
             ask = ask,
+            ahead = promptAhead.read(list.items, list.loaded, agent),
             connected = !session.away
         )
     }

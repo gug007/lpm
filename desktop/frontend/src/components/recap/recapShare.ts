@@ -1,5 +1,6 @@
-import { CopyPngImage, SavePngImage, SharePngImage } from "../../../bridge/commands";
+import { SavePngImage, SharePngImage } from "../../../bridge/commands";
 import { BrowserOpenURL } from "../../../bridge/runtime";
+import { blobBase64, copyPng } from "../../copyPng";
 import { toWindowPoints } from "../../interfaceZoom";
 import type { RecapTheme } from "./recapCardTheme";
 import { recapImage } from "./recapImage";
@@ -13,36 +14,16 @@ const COMPOSE: Record<RecapNetwork, (caption: string) => string> = {
     `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(caption)}`,
 };
 
-function base64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
-    reader.onerror = () => reject(reader.error ?? new Error("Could not read the image"));
-    reader.readAsDataURL(blob);
-  });
-}
-
 const fileName = (view: RecapView) => `${view.title} ${view.range}`;
 
-/** Copies the card as a PNG. The clipboard write starts before the image is
- *  drawn so it stays tied to the click; a webview that refuses it hands the
- *  image to the backend instead. */
-export async function copyRecapImage(view: RecapView, theme: RecapTheme): Promise<void> {
-  const image = recapImage(view, theme);
-  if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
-      return;
-    } catch {
-      // Refused: fall through to the backend.
-    }
-  }
-  await CopyPngImage(await base64(await image));
+/** Copies the card as a PNG. */
+export function copyRecapImage(view: RecapView, theme: RecapTheme): Promise<void> {
+  return copyPng(recapImage(view, theme));
 }
 
 /** Saves the card to Downloads; returns where. */
 export async function saveRecapImage(view: RecapView, theme: RecapTheme): Promise<string> {
-  return SavePngImage(await base64(await recapImage(view, theme)), fileName(view));
+  return SavePngImage(await blobBase64(await recapImage(view, theme)), fileName(view));
 }
 
 /** Hands the card to the system share sheet, pointing from `from`. */
@@ -52,7 +33,7 @@ export async function shareRecapImage(
   from: DOMRect,
 ): Promise<void> {
   const anchor = toWindowPoints({ x: from.x, y: from.y, width: from.width, height: from.height });
-  await SharePngImage(await base64(await recapImage(view, theme)), fileName(view), anchor);
+  await SharePngImage(await blobBase64(await recapImage(view, theme)), fileName(view), anchor);
 }
 
 /** Opens a new post with the caption. The networks' share links take text,

@@ -6,8 +6,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties.StateDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -181,7 +183,8 @@ class ConversationCardsTest {
         }
         compose.onNodeWithText("Run in Terminal").performClick()
         assertEquals(listOf("npm test"), ran)
-        compose.onNodeWithContentDescription("Copy").assertExists()
+        // The block's own, and the reply's under it.
+        compose.onAllNodesWithContentDescription("Copy").assertCountEquals(2)
     }
 
     @Test

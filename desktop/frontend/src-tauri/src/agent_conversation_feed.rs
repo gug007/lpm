@@ -5,6 +5,7 @@
 //! the entries that changed or are new.
 use crate::agent_conversation::{locate, Body, Item, Polled, Reader, ToolState, Transcript, What};
 use crate::agent_conversation_fork as fork;
+use crate::agent_conversation_media::Found;
 use crate::agent_conversation_rewound as rewound;
 use crate::agent_conversation_subagent::{any_running, Subagents};
 use crate::agent_conversation_whole::with_whole;
@@ -49,12 +50,14 @@ pub(crate) struct Feed {
     /// Rewinds seen, from agent_conversation_rewound.
     rewinds: u64,
     subagents: Subagents,
+    media: Found,
 }
 
 impl Feed {
     pub(crate) fn new(id: String, project: String, limit: usize) -> Self {
         Self {
             id,
+            media: Found::new(&project),
             project,
             limit,
             session: None,
@@ -172,6 +175,7 @@ impl Feed {
             }
             self.subagents.fill(&transcript.path, &mut kept);
         }
+        self.media.fill(&mut kept);
         (kept, start > 0 || reader.partial())
     }
 
@@ -321,7 +325,9 @@ pub(crate) fn page(
             .position(|item| item.id == before)
             .ok_or_else(gone)?;
         let start = newest(&items[..end], limit, FRAME_BUDGET);
-        Ok(json!({ "ok": true, "items": items[start..end], "more": start > 0 }))
+        let mut shown = items[start..end].to_vec();
+        Found::new(project).fill(&mut shown);
+        Ok(json!({ "ok": true, "items": shown, "more": start > 0 }))
     })
     .map_err(|e| e.to_string())?
 }

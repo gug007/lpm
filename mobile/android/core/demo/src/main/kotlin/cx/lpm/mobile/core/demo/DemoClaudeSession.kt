@@ -228,7 +228,9 @@ private val claudeScriptSteps: List<Pair<Double, String>> = listOf(
         "  • ${BOLD}components/CheckoutForm.tsx$RESET — shipping and payment steps\r\n" +
         "  • ${BOLD}app/checkout/page.tsx$RESET — wires up the step state\r\n" +
         "  • ${BOLD}README.md$RESET — documents the new flow\r\n\r\n" +
-        "  All 23 tests pass. Want me to update the cart badge to match the new flow?\r\n\r\n",
+        "  All 23 tests pass. The order summary at the mobile breakpoint:\r\n" +
+        "  screenshots/summary-card.png\r\n\r\n" +
+        "  Want me to update the cart badge to match the new flow?\r\n\r\n",
     37.5 to "\u001B[?2004h$DIM────────────────────────────────────$RESET\r\n" +
         "$BOLD>$RESET "
 )

@@ -4,6 +4,11 @@ export function bringIntoView(scroller: HTMLElement, range: Range, smooth = fals
   const at = range.getBoundingClientRect();
   const box = scroller.getBoundingClientRect();
   if (at.top >= box.top + 48 && at.bottom <= box.bottom - 48) return false;
-  scroller.scrollBy({ top: at.top - box.top - box.height / 3, behavior: smooth ? "smooth" : "auto" });
+  const by = at.top - box.top - box.height / 3;
+  // More than a screen away it's gone to at once: the conversation draws the
+  // rows on the way as they come, and each one coming out its own height would
+  // stop a glide short.
+  const glide = smooth && Math.abs(by) <= box.height;
+  scroller.scrollBy({ top: by, behavior: glide ? "smooth" : "auto" });
   return true;
 }

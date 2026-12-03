@@ -75,8 +75,10 @@ enum ConversationDetail: Equatable {
 /// going back to it shows what was there.
 @Observable @MainActor
 final class ConversationStore {
-    @ObservationIgnored weak var model: AppModel?
+    @ObservationIgnored weak var model: AppModel? { didSet { media.model = model } }
     private var client: LpmClient? { model?.client }
+    /// The pictures and videos answers name.
+    let media = ConversationMediaStore()
 
     private(set) var lists: [String: ConversationList] = [:]
     /// Opened tool calls by "terminal/entry/state": a call that finishes has more

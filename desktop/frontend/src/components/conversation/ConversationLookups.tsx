@@ -8,9 +8,9 @@ import { ConversationThought } from "./ConversationThought";
 import { useConversationState, useFold } from "./conversationScope";
 
 // A run of reads and searches as one line: "Read 3 files, searched twice".
-export const ConversationLookups = memo(function ConversationLookups({ calls }: { calls: ToolItem[] }) {
+export const ConversationLookups = memo(function ConversationLookups({ id, calls }: { id: string; calls: ToolItem[] }) {
   const live = useConversationState((state) => state.live);
-  const [open, toggle] = useFold();
+  const [open, toggle] = useFold(id);
   const last = calls.findLast((call) => call.what !== "think") ?? calls[0];
   const tone: MarkTone = calls.some((call) => call.state === "failed")
     ? "failed"

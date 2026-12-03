@@ -45,6 +45,9 @@ export interface ToastOptions {
   /** Rows of its own under the text, for toasts that list several things. */
   content?: ReactNode;
   event?: NotificationEvent;
+  /** Once the toast is gone: closed, timed out or dismissed, or not shown at
+   *  all because its news is turned off in the app. */
+  onClose?: () => void;
 }
 
 export interface ToastModel {
@@ -63,6 +66,7 @@ export interface ToastModel {
   cancel?: ToastAction;
   retry?: () => void;
   event?: NotificationEvent;
+  onClose?: () => void;
   count: number;
   duration: number;
   shownAt: number;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { GalleryChapter } from "../../gallery/galleryModel";
+import { chapterAt, type GalleryChapter } from "../../gallery/galleryModel";
 import { formatDuration } from "../mediaPreview";
 import { DETAILS_HEADING } from "./galleryStyles";
 
@@ -8,9 +8,6 @@ interface GalleryChaptersProps {
   // The playing video; null until it's on screen.
   video: HTMLVideoElement | null;
 }
-
-const chapterAt = (chapters: GalleryChapter[], time: number) =>
-  chapters.reduce((at, c, i) => (c.at <= time ? i : at), 0);
 
 // Follows the video itself, so only a change of chapter redraws anything.
 export function GalleryChapters({ chapters, video }: GalleryChaptersProps) {

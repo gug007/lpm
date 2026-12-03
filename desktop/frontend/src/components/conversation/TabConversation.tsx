@@ -75,6 +75,7 @@ export function TabConversation({
       openDiff: (path) =>
         openFileViewer({ absPath: joinAbs(cwd, path), line: 0, col: 0, projectRoot: cwd, diff: true }),
       relative: (path) => relTo(path, cwd),
+      resolve: (path) => joinAbs(cwd, path),
       openPath: (path) => void openPrinted(path, cwd, sshRoot),
       isFile: async ({ raw, bare }) =>
         bare

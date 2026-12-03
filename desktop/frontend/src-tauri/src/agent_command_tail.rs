@@ -79,7 +79,12 @@ fn last_lines(text: &str) -> Vec<String> {
     let lines: Vec<String> = text
         .lines()
         .map(|line| line.trim_end_matches('\r'))
-        .map(|line| line.rsplit('\r').next().unwrap_or_default().replace('\t', "  "))
+        .map(|line| {
+            line.rsplit('\r')
+                .next()
+                .unwrap_or_default()
+                .replace('\t', "  ")
+        })
         .map(|line| crate::action_exec::strip_ansi_keeping(&line, |c| !c.is_control()))
         .map(|line| line.trim_end().to_string())
         .filter(|line| !line.trim().is_empty())

@@ -160,8 +160,16 @@ extension DemoServer {
         11: ("test", tool("run", "Ran", "npm test", note: "23 passed")),
         12: ("readme", tool("edit", "Edited", "README.md", path: "README.md", added: 6, removed: 0)),
         13: ("todos-3", todos(["done", "done", "done", "done"])),
-        14: ("done", ["kind": "text", "text": "Done — checkout is now a two-step flow:\n\n- **lib/payments.ts** — payment intent creation and card validation\n- **components/CheckoutForm.tsx** — shipping and payment steps\n- **app/checkout/page.tsx** — wires up the step state\n- **README.md** — documents the new flow\n\nAll 23 tests pass. Want me to update the cart badge to match the new flow?"]),
+        14: ("done", ["kind": "text", "text": "Done — checkout is now a two-step flow:\n\n- **lib/payments.ts** — payment intent creation and card validation\n- **components/CheckoutForm.tsx** — shipping and payment steps\n- **app/checkout/page.tsx** — wires up the step state\n- **README.md** — documents the new flow\n\nAll 23 tests pass. The order summary at the mobile breakpoint: `screenshots/summary-card.png`\n\nWant me to update the cart badge to match the new flow?",
+                      "media": [summaryCardShot]]),
     ]
+
+    /// Where the sample run's screenshot is on the demo Mac; `fileChunk` answers it
+    /// with the summary-card picture (mobile/shared/demo).
+    static let summaryCardPath = "/Users/demo/dev/storefront/screenshots/summary-card.png"
+
+    private static let summaryCardShot: [String: Any] = ["path": summaryCardPath, "kind": "image",
+                                                         "width": 1260, "height": 900]
 
     /// Steps that come in still running, with what they've printed or done so far.
     private static let runningSteps: [Int: [String: Any]] = [

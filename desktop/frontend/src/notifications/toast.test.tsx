@@ -80,6 +80,21 @@ describe("toast", () => {
     expect(findLiveToast(id)).toBeUndefined();
   });
 
+  it("tells its owner once a toast is gone, however it went", () => {
+    const onClose = vi.fn();
+    toast.success("Pulled 3 commits into web", { id: "pull", onClose });
+    toast.success("Pulled 3 commits into web and 1 copy", { id: "pull", onClose });
+    expect(onClose).not.toHaveBeenCalled();
+
+    toast.dismiss("pull");
+    toast.success("Pulled 2 commits into api", { id: "api", onClose });
+    presented().at(-1)!.onAutoClose?.({ id: "api" });
+    settings.current = { notificationChannels: { autoPull: { inApp: false } } };
+    toast.success("Pulled 1 commit into web", { event: "autoPull", onClose });
+
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
   it("shows news again under an id that was just closed, whenever the old toast's close lands", () => {
     toast.loading("Creating 3 copies of web", { id: "copies" });
     toast.dismiss("copies");

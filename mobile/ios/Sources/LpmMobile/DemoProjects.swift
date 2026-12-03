@@ -139,7 +139,8 @@ extension DemoServer {
         register("fileChunk") { [weak self] o in
             guard let self, let project = o["project"] as? String,
                   let path = o["path"] as? String else { return }
-            let bytes = Data(self.demoFileContent(project: project, path: path).utf8)
+            let bytes = path == Self.summaryCardPath ? demoSummaryCardPNG()
+                : Data(self.demoFileContent(project: project, path: path).utf8)
             let offset = min((o["offset"] as? NSNumber)?.intValue ?? 0, bytes.count)
             let length = (o["length"] as? NSNumber)?.intValue ?? bytes.count
             // Every sample file is the project's; a path that names its own place isn't.

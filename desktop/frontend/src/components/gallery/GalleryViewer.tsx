@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useEventListener } from "../../hooks/useEventListener";
+import { useViewerArrows } from "../../hooks/useViewerArrows";
 import { itemLabel, type GalleryItem } from "../../gallery/galleryModel";
-import { arrowStep } from "../../keys";
 import { basename } from "../../path";
 import { mentionTarget } from "../files/mentionInAgent";
 import { useMediaPreview } from "../mediaPreview";
@@ -15,8 +14,6 @@ import { GalleryStage } from "./GalleryStage";
 // The viewer is dark whatever the theme, like a photo app's.
 const BUTTON =
   "flex items-center justify-center rounded-md bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-white/10";
-
-const TYPING = new Set(["INPUT", "TEXTAREA", "VIDEO"]);
 
 interface GalleryViewerProps {
   items: GalleryItem[];
@@ -42,21 +39,7 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
     const next = items[index + by];
     if (next) onPick(next.path);
   };
-  // Capture phase, ahead of the terminal's own keys. A focused video keeps its
-  // arrows for seeking.
-  useEventListener(
-    "keydown",
-    (e) => {
-      const by = arrowStep(e);
-      if (!by || (e.target instanceof HTMLElement && TYPING.has(e.target.tagName))) return;
-      e.preventDefault();
-      e.stopPropagation();
-      step(by);
-    },
-    window,
-    item !== null,
-    true,
-  );
+  useViewerArrows(step, item !== null);
 
   if (!item) return null;
 

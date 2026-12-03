@@ -81,6 +81,7 @@ internal fun ConversationRoute(
     val details by rememberUpdatedState(state.details)
     val held by rememberUpdatedState(state.held)
     val images by rememberUpdatedState(state.images)
+    val pictures = viewModel.media.pictures.collectAsStateWithLifecycle()
     val ask by rememberUpdatedState(state.ask)
     val (links, showsImages) = state.links to state.showsImages
     val rewind = rememberConversationRewind(viewModel, onCompose)
@@ -138,6 +139,8 @@ internal fun ConversationRoute(
             showsImages = showsImages,
             image = { item, index -> viewModel.image(images, item, index) },
             onLoadImage = viewModel::loadImage,
+            picture = { path -> pictures.value[path] },
+            onLoadPicture = viewModel.media::load,
             reading = reading
         )
     }

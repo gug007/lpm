@@ -1165,7 +1165,16 @@ predates it). And one of:
 
 - `"kind": "prompt"`, `"text"`, `"images"?: N` — what the person asked, as they typed
   it (a slash command as `/name args`); `images` counts what was pasted with it.
-- `"kind": "text"`, `"text"` — what the agent said, as markdown.
+- `"kind": "text"`, `"text"`, `"media"?: [{ "path", "kind": "image"\|"video", "made"?: true,
+  "width"?: N, "height"?: N, "duration"?: N, "poster"? }…]` — what the agent said, as
+  markdown, and the pictures and videos it names that are files on the Mac, in the order it
+  names them (at most 8): a path on a line of its own or in a sentence, absolute, `~/…` or
+  relative to the project. `made` marks what lpm made — an image `lpm generate` saved, or a
+  video — which shows above the words; anything else (a screenshot the agent took) shows
+  small under them. `width` and `height` are an image's pixels, `duration` a video's
+  seconds, `poster` the still explaincast keeps beside its video. The phone fetches each
+  file, and the poster, with `fileChunk`. Left out when it names none, and by a Mac that
+  predates it.
 - `"kind": "tool"`, `"what": "read"\|"search"\|"edit"\|"run"\|"other"\|"think"`, `"verb"`,
   `"past"?`, `"subject"?`, `"code"?: true`, `"path"?`, `"added"?: N`, `"removed"?: N`,
   `"note"?`, `"state": "running"\|"done"\|"failed"` — one thing the agent did, worded by the Mac

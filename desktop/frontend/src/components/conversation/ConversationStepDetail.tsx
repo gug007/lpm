@@ -20,7 +20,7 @@ export function ConversationStepDetail({ item }: { item: ToolItem }) {
       ) : parts.length === 0 && !item.path ? (
         <p className="text-xs text-[var(--text-muted)]">Nothing more to show.</p>
       ) : (
-        parts.map((part, i) => <ConversationPart key={i} part={part} />)
+        parts.map((part, i) => <ConversationPart key={i} id={`${item.id}:${i}`} part={part} />)
       )}
       {item.path && (
         <div>

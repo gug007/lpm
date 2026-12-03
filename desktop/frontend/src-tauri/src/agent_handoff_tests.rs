@@ -20,7 +20,13 @@ fn prompt(id: &str, text: &str) -> Item {
 }
 
 fn answer(id: &str, text: &str) -> Item {
-    item(id, Body::Text { text: text.into() })
+    item(
+        id,
+        Body::Text {
+            text: text.into(),
+            media: Vec::new(),
+        },
+    )
 }
 
 fn edit(id: &str, path: &str, added: usize, removed: usize) -> Item {

@@ -16,7 +16,7 @@ export function ConversationSteps({ steps }: { steps: StepEntry[] }) {
             <ConversationStep key={entry.id} item={entry.item} />
           )
         ) : (
-          <ConversationLookups key={entry.id} calls={entry.calls} />
+          <ConversationLookups key={entry.id} id={entry.id} calls={entry.calls} />
         ),
       )}
     </div>

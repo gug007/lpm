@@ -5,7 +5,10 @@ fn item(id: &str, text: &str) -> Item {
     Item {
         id: id.into(),
         at: None,
-        body: Body::Text { text: text.into() },
+        body: Body::Text {
+            text: text.into(),
+            media: Vec::new(),
+        },
     }
 }
 

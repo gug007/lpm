@@ -11,8 +11,8 @@ import { HAIRLINE, SURFACE, useFold } from "./conversationScope";
 // to; it opens to the steps and words between the prompt and the answer. A
 // step still failed when the turn ended shows under the line while it's shut,
 // so a failure never folds into a clean-looking turn.
-export function ConversationWork({ work, children }: { work: TurnWork; children: ReactNode }) {
-  const [shown, toggle] = useFold();
+export function ConversationWork({ id, work, children }: { id: string; work: TurnWork; children: ReactNode }) {
+  const [shown, toggle] = useFold(id);
   const failed = failedLabel(work);
   const failedSteps = useMemo<StepEntry[]>(
     () => work.failed.map((item) => ({ kind: "tool", id: item.id, item })),

@@ -261,7 +261,7 @@ private fun DemoServer.seedNoteImage(): DemoWorld.NoteAttachmentRec {
  * The attached "screenshot": a checkout summary card. iOS draws it in process with UIKit;
  * a JVM module can't draw text, so the same card ships pre-rendered at 3x.
  */
-private fun summaryCardPng(): ByteArray =
+internal fun summaryCardPng(): ByteArray =
     // An absolute path, so it still resolves once R8 has renamed this package.
     DemoServer::class.java.getResourceAsStream("/summary-card.png")
         ?.use { it.readBytes() }

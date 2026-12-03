@@ -15,6 +15,7 @@ mod agent_conversation_detail;
 mod agent_conversation_feed;
 mod agent_conversation_fork;
 mod agent_conversation_image;
+mod agent_conversation_media;
 mod agent_conversation_outcome;
 mod agent_conversation_proposal;
 mod agent_conversation_rewound;
@@ -210,6 +211,7 @@ mod ignoredstep;
 mod ignoredsync;
 mod ignoredwrite;
 mod image_share;
+mod image_size;
 #[cfg(windows)]
 mod installchoices;
 mod interface_size;

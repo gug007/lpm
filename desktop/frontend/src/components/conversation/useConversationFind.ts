@@ -2,6 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { bringIntoView } from "../../conversation/bringIntoView";
 import { matchRanges, setFindHighlights } from "../../conversation/findHighlights";
 
+export interface FindPlace {
+  /** The row `y` down the screen stays there through what find reshapes. */
+  hold(y?: number): void;
+  letGo(): void;
+}
+
 export interface ConversationFind {
   open: boolean;
   query: string;
@@ -32,7 +38,14 @@ function firstInView(scroller: HTMLElement, ranges: Range[]) {
 
 // Finding words in what the conversation shows: found again whenever `shown`
 // changes, once it's drawn, the first match from where the reader is.
-export function useConversationFind(scroller: RefObject<HTMLDivElement | null>, shown: unknown): ConversationFind {
+// `place` keeps the reader's row where it is as find opening and shutting
+// reshapes the conversation: the match they're on when it shuts. Going to a
+// match lets it go.
+export function useConversationFind(
+  scroller: RefObject<HTMLDivElement | null>,
+  shown: unknown,
+  place: FindPlace,
+): ConversationFind {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState({ count: 0, current: -1 });
@@ -60,9 +73,12 @@ export function useConversationFind(scroller: RefObject<HTMLDivElement | null>, 
     ranges.current = matches;
     current.current = at;
     setFindHighlights(owner.current, matches, matches[at] ?? null);
-    if (fresh && at >= 0) bringIntoView(el, matches[at]);
+    if (fresh && at >= 0) {
+      place.letGo();
+      bringIntoView(el, matches[at]);
+    }
     report(matches.length, at);
-  }, [scroller, searching, query]);
+  }, [scroller, searching, query, place]);
 
   useLayoutEffect(() => findAll(), [findAll]);
 
@@ -90,10 +106,11 @@ export function useConversationFind(scroller: RefObject<HTMLDivElement | null>, 
       const at = (current.current + by + n) % n;
       current.current = at;
       setFindHighlights(owner.current, ranges.current, ranges.current[at]);
+      place.letGo();
       bringIntoView(el, ranges.current[at]);
       setFound({ count: n, current: at });
     },
-    [scroller],
+    [scroller, place],
   );
 
   return {
@@ -102,11 +119,18 @@ export function useConversationFind(scroller: RefObject<HTMLDivElement | null>, 
     searching,
     count: found.count,
     current: found.current,
-    show: useCallback(() => setOpen(true), []),
+    show: useCallback(() => {
+      place.hold();
+      setOpen(true);
+    }, [place]),
     close: useCallback(() => {
+      const el = scroller.current;
+      const match = ranges.current[current.current]?.getBoundingClientRect();
+      const box = el?.getBoundingClientRect();
+      place.hold(match && box && match.bottom > box.top && match.top < box.bottom ? match.top - box.top : undefined);
       setOpen(false);
-      scroller.current?.focus({ preventScroll: true });
-    }, [scroller]),
+      el?.focus({ preventScroll: true });
+    }, [scroller, place]),
     search: useCallback((next: string) => {
       current.current = -1;
       setQuery(next);

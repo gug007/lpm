@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationItem.Kind
+import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationStep
 import cx.lpm.mobile.feature.terminal.R
@@ -53,6 +54,8 @@ internal fun ConversationRowView(
             onOpenPath = actions.onOpenPath,
             onCompose = actions.onCompose,
             modifier = modifier,
+            media = ConversationMedia.placed(row.lead + row.item),
+            actions = actions,
             reply = true,
             onFork = actions.onFork,
             onForkCopy = actions.onForkCopy,
@@ -77,6 +80,8 @@ internal fun ConversationRowView(
                 onOpenPath = actions.onOpenPath,
                 onCompose = actions.onCompose,
                 modifier = modifier,
+                media = ConversationMedia.placed(listOf(row.item)),
+                actions = actions,
                 onFork = actions.onFork,
                 onForkCopy = actions.onForkCopy,
                 onRunCommand = actions.onRunCommand

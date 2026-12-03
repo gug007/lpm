@@ -91,7 +91,9 @@ impl CodexParser {
             }
             "McpToolCall" => {
                 let tool = str_of(item, "tool");
-                let mut call = ToolCall::new(What::Other, "Using", tool).code().then("Used");
+                let mut call = ToolCall::new(What::Other, "Using", tool)
+                    .code()
+                    .then("Used");
                 call.note = str_of(item, "server").replace('_', " ");
                 settle(&mut call, item);
                 self.push(id, at, Body::Tool(call));
@@ -145,6 +147,7 @@ impl CodexParser {
             },
             "assistant" if !text.trim().is_empty() => Body::Text {
                 text: capped(text.trim(), TEXT_CHARS),
+                media: Vec::new(),
             },
             _ => return,
         };
@@ -162,7 +165,14 @@ impl CodexParser {
         let text = text.trim();
         if !text.is_empty() {
             let text = capped(text, TEXT_CHARS);
-            self.push(id, at, Body::Text { text });
+            self.push(
+                id,
+                at,
+                Body::Text {
+                    text,
+                    media: Vec::new(),
+                },
+            );
         }
     }
 

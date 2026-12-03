@@ -4,9 +4,14 @@ type GalleryKind = "image" | "video";
 export type GalleryKindFilter = "all" | GalleryKind;
 
 export interface GalleryChapter {
+  /** Seconds into the video. */
   at: number;
   title: string;
 }
+
+// Which chapter `seconds` is in.
+export const chapterAt = (chapters: { at: number }[], seconds: number) =>
+  chapters.reduce((at, c, i) => (c.at <= seconds ? i : at), 0);
 
 // One image or video an agent made. `at` is in unix seconds; `project` is
 // empty for a video no request from lpm explains.

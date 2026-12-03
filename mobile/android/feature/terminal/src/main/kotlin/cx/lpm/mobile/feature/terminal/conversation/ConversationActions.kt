@@ -44,6 +44,9 @@ internal class ConversationActions(
     /** A prompt's image [index], as fetched so far. */
     val image: (item: String, index: Int) -> ConversationImage? = { _, _ -> null },
     val onLoadImage: (item: String, index: Int) -> Unit = { _, _ -> },
+    /** A picture an answer names, or a video's still, by its path on the Mac, as fetched so far. */
+    val picture: (path: String) -> ConversationMediaPicture? = { null },
+    val onLoadPicture: (path: String) -> Unit = {},
     /** Reads a reply aloud, by its row's id; null where the app doesn't. */
     val reading: (@Composable (row: String, markdown: String) -> MessageReading)? = null
 )

@@ -29,7 +29,7 @@ const VIDEO_EXT: &[&str] = &["mp4", "m4v", "mov", "webm", "mkv", "avi", "ogv"];
 const AUDIO_EXT: &[&str] = &[
     "mp3", "m4a", "aac", "wav", "flac", "ogg", "oga", "opus", "weba", "caf", "aif", "aiff",
 ];
-const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "avif"];
+pub(crate) const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "avif"];
 const CAPTION_EXT: &[&str] = &["vtt"];
 
 pub fn handle<R: Runtime>(

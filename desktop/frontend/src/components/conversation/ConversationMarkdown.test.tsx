@@ -20,6 +20,7 @@ const scope: ConversationScope = {
   openFile: vi.fn(),
   openDiff: vi.fn(),
   relative: (path) => path,
+  resolve: (path) => path,
   openPath,
   isFile: async ({ raw }) => files.has(raw),
   reviewChanges: vi.fn(),

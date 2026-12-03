@@ -1,0 +1,304 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
+import { holdsAnswer } from "../../conversation/answerText";
+import type { ConversationRow } from "../../conversation/rows";
+import { useTTSStore } from "../../store/tts";
+import { ConversationNewDivider } from "./ConversationNewDivider";
+import { ConversationRowView } from "./ConversationRowView";
+import { COLUMN } from "./conversationScope";
+import { useHeldPlace } from "./useHeldPlace";
+import { useHeldRows, type HeldEnd } from "./useHeldRows";
+
+/**
+ * Moves the reader through the rows, drawn or not. Through the list rather than
+ * the scroller, so rows it measures on the way keep the reader where they land.
+ */
+export interface ConversationRowsPlace {
+  /** Row `id` at the top, with a little room above it. False when there's none. */
+  toRow(id: string): boolean;
+  toEnd(): void;
+  /**
+   * At `offset` at once, the way the list makes its own corrections rather than
+   * a move it waits to see land: rows measured right after it keep the reader
+   * where they are.
+   */
+  toOffset(offset: number): void;
+  /** The row `y` down the screen stays there while what's drawn reshapes (`useHeldPlace`). */
+  hold(y?: number): void;
+  letGo(): void;
+}
+
+interface ConversationRowsProps {
+  scroller: RefObject<HTMLDivElement | null>;
+  rows: ConversationRow[];
+  /** The row the reader's "New" divider is on. */
+  newRow?: string;
+  zoom: number;
+  /** Every row drawn, for find to look through them all. */
+  all: boolean;
+  /** Above the rows and below them, in the column. */
+  header: ReactNode;
+  footer: ReactNode;
+  /** Between the header and the rows while there are earlier entries to load. */
+  earlier: ReactNode;
+  place: RefObject<ConversationRowsPlace | null>;
+  /** The rows got taller or shorter. */
+  onResize: () => void;
+}
+
+// How tall a row is taken to be before it's drawn, at no zoom. A row drawn
+// once keeps its own height for when it comes back.
+const GUESS: Record<ConversationRow["kind"], number> = {
+  item: 96,
+  steps: 44,
+  agent: 72,
+  plan: 120,
+  work: 46,
+  day: 34,
+  gap: 34,
+  turnEnd: 40,
+};
+// Rows drawn past each edge of the screen, so a scroll lands on drawn ones.
+const OVERSCAN = 6;
+// Room above a row brought to the top.
+const ABOVE_ROW = 12;
+
+// A conversation's rows, with only those near the screen drawn: a long
+// conversation costs what's in view rather than all it holds. Rows that must
+// stay stay drawn: the answer being read aloud, the rows the reader's selection
+// runs over and the one holding focus, and all of them while find looks.
+export function ConversationRows({
+  scroller,
+  rows,
+  newRow,
+  zoom,
+  all,
+  header,
+  footer,
+  earlier,
+  place,
+  onResize,
+}: ConversationRowsProps) {
+  const top = useRef<HTMLDivElement>(null);
+  const before = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement | null>(null);
+  // Each row's height at no zoom, from before the last zoom: what it's taken
+  // to be until it's measured at this one.
+  const remembered = useRef(new Map<string, number>());
+  const [topHeight, setTopHeight] = useState(0);
+  const [earlierHeight, setEarlierHeight] = useState(0);
+  // Taken from what's drawn now rather than when it was measured: the last
+  // earlier entries arrive together with "Show earlier" going, and the list
+  // keeps the reader's row in place only if it knows of both in that one go.
+  const margin = topHeight + (earlier ? earlierHeight : 0);
+  const [initialRect] = useState(() =>
+    scroller.current ? { width: scroller.current.clientWidth, height: scroller.current.clientHeight } : undefined,
+  );
+
+  const reading = useTTSStore((s) => (s.status === "idle" ? null : s.source));
+  const held = useHeldRows(list);
+  const indexOf = useMemo(() => new Map(rows.map((row, i) => [row.id, i])), [rows]);
+  const kept = useMemo(() => {
+    const keep = new Set<number>();
+    if (reading) rows.forEach((row, i) => holdsAnswer(row, reading) && keep.add(i));
+    const at = (end: HeldEnd) => (end === "first" ? 0 : end === "last" ? rows.length - 1 : indexOf.get(end.row));
+    for (const [from, to] of held) {
+      const a = at(from);
+      const b = at(to);
+      if (a === undefined || b === undefined) continue;
+      for (let i = Math.min(a, b); i <= Math.max(a, b); i++) keep.add(i);
+    }
+    return [...keep].sort((a, b) => a - b);
+  }, [rows, reading, held, indexOf]);
+
+  const rangeExtractor = useCallback(
+    (range: Range) => {
+      if (all) return Array.from({ length: range.count }, (_, i) => i);
+      const shown = defaultRangeExtractor(range);
+      if (kept.length === 0) return shown;
+      return [...new Set([...shown, ...kept.filter((i) => i < range.count)])].sort((a, b) => a - b);
+    },
+    [all, kept],
+  );
+  // Fixed between zooms: the list takes a row's first measure against it, to
+  // keep what's on screen in place when a row above comes out another height.
+  const estimateSize = useCallback(
+    (i: number) => (remembered.current.get(rows[i].id) ?? GUESS[rows[i].kind]) * zoom,
+    [rows, zoom],
+  );
+  const getItemKey = useCallback((i: number) => rows[i].id, [rows]);
+  const resized = useRef(onResize);
+  useLayoutEffect(() => {
+    resized.current = onResize;
+  });
+  const total = useRef(0);
+  const putBack = useRef(() => {});
+  const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
+    count: rows.length,
+    getScrollElement: () => scroller.current,
+    estimateSize,
+    getItemKey,
+    rangeExtractor,
+    overscan: OVERSCAN,
+    scrollPaddingStart: ABOVE_ROW,
+    scrollMargin: margin,
+    // Earlier entries going in above leave the row on screen where it was, and
+    // a row that grows while the end is in view keeps the end there.
+    anchorTo: "end",
+    initialRect,
+    initialOffset: () => scroller.current?.scrollTop ?? 0,
+    // Rows move without React drawing them again; `top`, not a transform, so a
+    // row makes no containing block for what it holds.
+    directDomUpdates: true,
+    directDomUpdatesMode: "position",
+    onChange: (v) => {
+      putBack.current();
+      const size = v.getTotalSize();
+      if (size === total.current) return;
+      total.current = size;
+      resized.current();
+    },
+  });
+
+  // A row out of sight above the screen that comes out another height moves
+  // the scroll with it whichever way the reader is going, so what's on screen
+  // stays put: rows find drew with their folds open shrink back unseen.
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange ??= (item, _delta, v) => {
+    const offset = v.scrollOffset ?? 0;
+    return v.itemSizeCache.has(item.key) ? item.end <= offset : item.start < offset;
+  };
+  const heldPlace = useHeldPlace(scroller, list, virtualizer);
+  putBack.current = heldPlace.keep;
+  // The rows sit under the column's top; how far is read from the page.
+  useLayoutEffect(() => {
+    const head = top.current;
+    const more = before.current;
+    if (!head || !more) return;
+    const read = () => {
+      putBack.current();
+      setTopHeight(head.offsetHeight);
+      setEarlierHeight(more.offsetHeight);
+    };
+    read();
+    const sizes = new ResizeObserver(read);
+    sizes.observe(head);
+    sizes.observe(more);
+    return () => sizes.disconnect();
+  }, []);
+
+  // The row the reader was brought to, until they move themselves.
+  const aim = useRef<string | null>(null);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const own = () => (aim.current = null);
+    const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    for (const name of events) el.addEventListener(name, own, { passive: true });
+    return () => {
+      for (const name of events) el.removeEventListener(name, own);
+    };
+  }, [scroller]);
+
+  // A new zoom resizes every row, drawn or not: each is taken to be as tall as
+  // it was, zoomed, until it's measured again.
+  const shownZoom = useRef(zoom);
+  useLayoutEffect(() => {
+    const was = shownZoom.current;
+    if (was === zoom) return;
+    shownZoom.current = zoom;
+    for (const [key, size] of virtualizer.itemSizeCache) remembered.current.set(String(key), size / was);
+    virtualizer.measure();
+  }, [zoom, virtualizer]);
+
+  const moves: ConversationRowsPlace = {
+    toRow: (id) => {
+      const i = indexOf.get(id);
+      heldPlace.letGo();
+      aim.current = i === undefined ? null : id;
+      if (i === undefined) return false;
+      virtualizer.scrollToIndex(i, { align: "start" });
+      return true;
+    },
+    // With no rows the list has no end of its own: what's below them is.
+    toEnd: () => {
+      const el = scroller.current;
+      aim.current = null;
+      heldPlace.letGo();
+      if (rows.length > 0) virtualizer.scrollToEnd();
+      else if (el) el.scrollTop = el.scrollHeight;
+    },
+    toOffset: (offset) => {
+      const el = scroller.current;
+      aim.current = null;
+      heldPlace.letGo();
+      virtualizer.cancelScroll();
+      if (!el) return;
+      el.scrollTop = offset;
+      virtualizer.scrollOffset = el.scrollTop;
+    },
+    hold: heldPlace.hold,
+    letGo: heldPlace.letGo,
+  };
+  useLayoutEffect(() => {
+    place.current = moves;
+  });
+  // Earlier entries going in move every row's index, and a move still on its
+  // way would end on another row: it's aimed again, or stops where the list
+  // holds the reader.
+  const shownFirst = useRef(rows[0]?.id);
+  useLayoutEffect(() => {
+    if (rows[0]?.id === shownFirst.current) return;
+    shownFirst.current = rows[0]?.id;
+    if (aim.current === null || !moves.toRow(aim.current)) virtualizer.cancelScroll();
+  });
+  // Opens on the "New" divider when there is one, else at the end: once the
+  // list has the scroller, which takes its own place to start from.
+  useLayoutEffect(() => {
+    if (newRow === undefined || !moves.toRow(newRow)) moves.toEnd();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useLayoutEffect(
+    () => () => {
+      place.current = null;
+    },
+    [place],
+  );
+
+  const container = useCallback(
+    (el: HTMLDivElement | null) => {
+      list.current = el;
+      virtualizer.containerRef(el);
+    },
+    [virtualizer],
+  );
+
+  return (
+    <>
+      <div ref={top}>{header}</div>
+      <div ref={before}>{earlier}</div>
+      <div ref={container} data-rows className="relative">
+        {virtualizer.getVirtualItems().map((item) => {
+          const row = rows[item.index];
+          return (
+            <div
+              key={item.key}
+              ref={virtualizer.measureElement}
+              data-index={item.index}
+              data-row={row.id}
+              className="absolute left-0 w-full"
+            >
+              <div
+                className={`${COLUMN} flex flex-col gap-2.5 ${item.index > 0 ? "pt-2.5" : ""}`}
+                style={{ zoom }}
+              >
+                {row.id === newRow && <ConversationNewDivider />}
+                <ConversationRowView row={row} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {footer}
+    </>
+  );
+}

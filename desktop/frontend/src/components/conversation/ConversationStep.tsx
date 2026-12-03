@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from "react";
+import { memo } from "react";
 import { copyToClipboard } from "../../copyToClipboard";
 import type { ToolItem } from "../../conversation/types";
 import { LineCounts } from "../LineCounts";
@@ -11,6 +11,7 @@ import { ConversationStepDetail } from "./ConversationStepDetail";
 import { ConversationStepTail } from "./ConversationStepTail";
 import { FAILED_TINT, MONO, useConversationScope, useConversationState } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
+import { useKept } from "./useKept";
 
 function stepText(item: ToolItem): string {
   return [item.verb, item.subject, item.note && `· ${item.note}`].filter(Boolean).join(" ");
@@ -27,11 +28,9 @@ export const ConversationStep = memo(function ConversationStep({ item }: { item:
   const running = tone === "running" && item.what === "run";
   const verb = tone === "stopped" ? (item.past ?? item.verb) : item.verb;
   const note = tone === "stopped" ? [item.note, "stopped"].filter(Boolean).join(" · ") : item.note;
-  const [open, setOpen] = useState(failed);
+  // Kept apart once it failed, so a step that fails opens again.
+  const [open, setOpen] = useKept(`step:${item.id}${failed ? ":failed" : ""}`, failed);
   const { onContextMenu, menu } = useConversationMenu();
-  useEffect(() => {
-    if (failed) setOpen(true);
-  }, [failed]);
 
   const copy = (text: string) => void copyToClipboard(text);
   const menuItems: ConversationMenuItem[] = [{ label: "Copy", onClick: () => copy(stepText(item)) }];
@@ -42,7 +41,7 @@ export const ConversationStep = memo(function ConversationStep({ item }: { item:
   }
   return (
     <div className={failed ? FAILED_TINT : undefined}>
-      <ConversationFoldRow open={open} onToggle={() => setOpen((was) => !was)} onContextMenu={onContextMenu}>
+      <ConversationFoldRow open={open} onToggle={() => setOpen(!open)} onContextMenu={onContextMenu}>
         <ConversationMark tone={tone} />
         <span className="shrink-0 text-[var(--text-secondary)]">{verb}</span>
         {item.subject && (

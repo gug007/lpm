@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Bot } from "lucide-react";
 import { count } from "../../count";
 import { capitalized } from "../../generate";
@@ -9,6 +8,7 @@ import type { ToolItem } from "../../conversation/types";
 import { ConversationMark, markTone } from "./ConversationMark";
 import { ConversationStepDetail } from "./ConversationStepDetail";
 import { LINK_BUTTON, MONO, SURFACE, useConversationState } from "./conversationScope";
+import { useKept } from "./useKept";
 
 const kindLabel = (kind?: string) => (kind ? `${capitalized(kind)} agent` : "Agent");
 
@@ -18,7 +18,7 @@ const kindLabel = (kind?: string) => (kind ? `${capitalized(kind)} agent` : "Age
 export function ConversationAgent({ item }: { item: ToolItem }) {
   const live = useConversationState((state) => state.live);
   const revealed = useConversationState((state) => state.revealed);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKept(`agent:${item.id}`);
   const run = item.agent ?? {};
   const tone = markTone(item.state, live);
   const failed = item.state === "failed";
@@ -58,7 +58,7 @@ export function ConversationAgent({ item }: { item: ToolItem }) {
           {report}
         </p>
       )}
-      <button type="button" onClick={() => setOpen((was) => !was)} className={`self-start ${LINK_BUTTON}`}>
+      <button type="button" onClick={() => setOpen(!open)} className={`self-start ${LINK_BUTTON}`}>
         {`${open ? "Hide" : "Show"} ${report ? "the full report" : "details"}`}
       </button>
       {open && (

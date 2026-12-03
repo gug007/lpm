@@ -107,6 +107,13 @@
     <string name="conversation_previous_match">Previous Match</string>
     <string name="conversation_next_match">Next Match</string>
     <string name="conversation_image">Image %1$d</string>
+    <string name="conversation_media_full_screen">%1$s, full screen</string>
+    <string name="conversation_media_play">Play %1$s</string>
+    <string name="conversation_media_gone">Moved or deleted</string>
+    <plurals name="conversation_media_images">
+        <item quantity="one">An image</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
     <string name="conversation_compacted">Context compacted.</string>
     <string name="conversation_compacted_detail">The agent now works from a summary of everything above.</string>
     <string name="conversation_worked_untimed">Worked</string>

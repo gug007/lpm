@@ -364,7 +364,7 @@ private func noteSnippet(_ text: String, term: String) -> String {
 
 /// The attached "screenshot": a checkout summary card, the same file the Android demo
 /// ships (mobile/shared/demo), so both apps describe an identical attachment.
-private func demoSummaryCardPNG() -> Data {
+func demoSummaryCardPNG() -> Data {
     guard let url = Bundle.main.url(forResource: "summary-card", withExtension: "png", subdirectory: "demo"),
           let data = try? Data(contentsOf: url) else { return Data() }
     return data

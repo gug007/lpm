@@ -1,0 +1,44 @@
+# A picture an agent's reply names shows in the conversation: the sample run ends
+# naming a screenshot of the summary card, which shows small under its words,
+# fetched from the Mac in its own shape. A tap opens it in the file preview.
+appId: cx.lpm.mobile
+name: 207-reply-media
+tags: [demo, terminal, conversation, files]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
+- tapOn: "Chat"
+- extendedWaitUntil:
+    visible: "Implement the checkout redesign.*"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "summary-card.png, full screen"
+    timeout: 90000
+- scrollUntilVisible:
+    element: "summary-card.png, full screen"
+    direction: UP
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-reply-screenshot
+- tapOn: "summary-card.png, full screen"
+- extendedWaitUntil:
+    visible: "Copy Path"
+    timeout: 10000
+# Quick Look draws the picture a moment after the sheet is up.
+- extendedWaitUntil:
+    visible: "Quick Look draws first"
+    timeout: 4000
+    optional: true
+- takeScreenshot: 2-screenshot-open
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "summary-card.png, full screen"
+    timeout: 5000

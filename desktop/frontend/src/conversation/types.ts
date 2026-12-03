@@ -1,6 +1,8 @@
 // What the Mac reads out of a Claude Code or Codex transcript
 // (agent_conversation.rs): the same entries lpm Link's Conversation view shows.
 
+import type { GalleryChapter } from "../gallery/galleryModel";
+
 export type ToolWhat = "read" | "search" | "edit" | "run" | "other" | "think";
 export type ToolState = "running" | "done" | "failed";
 
@@ -16,9 +18,24 @@ export interface PromptItem extends Entry {
   images?: number;
 }
 
+// A picture or video the reply names that is a file (agent_conversation_media.rs).
+export interface ReplyMedia {
+  path: string;
+  kind: "image" | "video";
+  /** lpm made it, so it shows as the reply rather than small under its words. */
+  made?: boolean;
+  width?: number;
+  height?: number;
+  /** A video's length in seconds. */
+  duration?: number;
+  poster?: string;
+  chapters?: GalleryChapter[];
+}
+
 export interface TextItem extends Entry {
   kind: "text";
   text: string;
+  media?: ReplyMedia[];
 }
 
 export type NoticeKind = "error" | "interrupted" | "compacted";

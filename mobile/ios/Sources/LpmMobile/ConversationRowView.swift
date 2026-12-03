@@ -83,19 +83,21 @@ struct ConversationRowView: View, Equatable {
                                    onCompose: actions.onCompose,
                                    onRewind: actions.onRewind.map { rewind in { rewind(item) } })
             case .text(let text):
-                answer(text, reply: false)
+                answer(text, reply: false, media: ConversationMedia.placed([item]))
             case .tool:
                 ConversationStepsCard(steps: [.tool(item)], live: live, actions: actions)
             case .notice(let text, let kind):
                 ConversationNoticeView(text: text, kind: kind, after: stoppedAfter, next: next, actions: actions)
             }
         case .reply(let item, let lead):
-            answer((lead + [item]).compactMap(\.answer).joined(separator: "\n\n"), reply: true)
+            answer((lead + [item]).compactMap(\.answer).joined(separator: "\n\n"), reply: true,
+                   media: ConversationMedia.placed(lead + [item]))
         }
     }
 
-    private func answer(_ text: String, reply: Bool) -> some View {
-        ConversationAnswer(text: text, links: actions.links, reply: reply,
+    private func answer(_ text: String, reply: Bool,
+                        media: (made: [ConversationMedia], named: [ConversationMedia])) -> some View {
+        ConversationAnswer(text: text, links: actions.links, reply: reply, project: actions.source.project, media: media,
                            reading: reply ? ConversationReading(id: "\(actions.source.terminal):\(row.id)",
                                                                 title: actions.agentName,
                                                                 subtitle: actions.source.project) : nil,

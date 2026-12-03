@@ -6,7 +6,10 @@ fn item(id: &str, at: Option<i64>) -> Item {
     Item {
         id: id.into(),
         at,
-        body: Body::Text { text: id.into() },
+        body: Body::Text {
+            text: id.into(),
+            media: Vec::new(),
+        },
     }
 }
 

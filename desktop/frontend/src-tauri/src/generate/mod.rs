@@ -141,7 +141,7 @@ fn run(
     let path = settle_extension(&plan.out, &mime, plan.kind);
     save(&path, &bytes, &plan, &prefs)?;
 
-    let dims = models::png_size(&bytes);
+    let dims = crate::image_size::size_of(&bytes);
     let record = ledger::Record {
         at: ledger::now(),
         kind: plan.kind.word().into(),

@@ -62,7 +62,7 @@ impl Conversation {
                         last_prompt = Some(at);
                     }
                 }
-                Body::Text { text } => answer = Some(text.trim()),
+                Body::Text { text, .. } => answer = Some(text.trim()),
                 Body::Tool(call) if call.what == What::Edit && !call.path.is_empty() => {
                     let path = relative_to(root, &call.path);
                     let (added, removed) = (call.added.unwrap_or(0), call.removed.unwrap_or(0));

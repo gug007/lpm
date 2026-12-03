@@ -136,8 +136,8 @@ data class MacKeepAwake(
         }
 
         /** "4:32" or "1:29:58", rounded up so it reads 0:01 until the very end. */
-        fun clock(seconds: Double): String {
-            val total = max(0, ceil(seconds).toInt())
+        fun clock(seconds: Double, round: (Double) -> Double = ::ceil): String {
+            val total = max(0, round(seconds).toInt())
             val h = total / 3600
             val m = (total % 3600) / 60
             val s = total % 60

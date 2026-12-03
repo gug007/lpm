@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationList } from "../../conversation/list";
 import type { ConversationItem } from "../../conversation/types";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
@@ -35,6 +35,7 @@ vi.mock("./ConversationMarkdown", async (original) => {
   };
 });
 
+import { fakeLayout } from "./fakeLayout";
 import { TabConversation } from "./TabConversation";
 
 const TURNS = 12;
@@ -55,6 +56,11 @@ const working: PaneAgentStatus = { state: "working", since: Date.UTC(2026, 11, 1
 
 let container: HTMLDivElement;
 let root: Root;
+
+// A screen tall enough for every row to be drawn.
+let unlay: () => void;
+beforeAll(() => (unlay = fakeLayout({ viewport: 10_000, row: 40 })));
+afterAll(() => unlay());
 
 function draw(props: { status?: PaneAgentStatus | null; label?: string } = {}) {
   root.render(
@@ -134,5 +140,34 @@ describe("ConversationView", () => {
       draw({ status: working });
     });
     expect(folds()).toBe(TURNS - 1);
+  });
+
+  it("keeps a prompt the transcript has before the status does waiting on its answer", async () => {
+    const asked: PaneAgentStatus = { state: "needs-you", since: Date.UTC(2026, 11, 1, 11) };
+    const awaiting = () => container.querySelector('[class*="animate-pulse"]') !== null;
+    const needsYou = () => container.textContent?.includes("needs you") ?? false;
+    await settle(() => draw({ status: asked }));
+    expect(needsYou()).toBe(true);
+    expect(awaiting()).toBe(false);
+    const next: ConversationItem = { id: "p-next", at: Date.UTC(2026, 11, 1, 12), kind: "prompt", text: "Yes, go ahead" };
+    await settle(() => {
+      seen.list = { ...seen.list, items: [...seen.list.items, next] };
+      draw({ status: asked });
+    });
+    expect(awaiting()).toBe(true);
+    expect(needsYou()).toBe(false);
+    await settle(() => draw({ status: working }));
+    expect(awaiting()).toBe(true);
+    await settle(() => draw({ status: { state: "done", since: working.since, until: Date.UTC(2026, 11, 1, 12, 1) } }));
+    expect(awaiting()).toBe(false);
+  });
+
+  it("leaves a prompt it opened on unanswered", async () => {
+    const next: ConversationItem = { id: "p-next", at: Date.UTC(2026, 11, 1, 12), kind: "prompt", text: "And the tests" };
+    act(() => root.unmount());
+    seen.list = { ...seen.list, items: [...seen.list.items, next] };
+    root = createRoot(container);
+    await settle(() => draw({ status: { state: "done", since: null, until: Date.UTC(2026, 11, 1, 11) } }));
+    expect(container.querySelector('[class*="animate-pulse"]')).toBeNull();
   });
 });

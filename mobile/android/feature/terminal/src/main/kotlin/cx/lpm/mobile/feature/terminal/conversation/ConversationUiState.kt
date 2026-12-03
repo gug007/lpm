@@ -53,12 +53,17 @@ data class ConversationUiState(
     val paced: Boolean = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou,
     /** The question a waiting agent asks, once the Mac has read one. */
     val ask: AgentAsk? = null,
+    /** The newest entry is a prompt the agent's status hasn't caught up with ([ConversationPromptAhead]). */
+    val ahead: Boolean = false,
     val connected: Boolean = true
 ) {
     val working: Boolean get() = agent?.state == AgentState.Working
 
     /** The agent is still at it, by its status now; the rows go by [paced]. */
     val live: Boolean get() = working || agent?.state == AgentState.NeedsYou
+
+    /** Waiting on the reader, unless a prompt that answers it is already in. */
+    val needsYou: Boolean get() = agent?.state == AgentState.NeedsYou && !ahead
 
     /**
      * Grey lines where the answer will land, from the moment a prompt goes in until the
@@ -69,7 +74,7 @@ data class ConversationUiState(
             (
                 sending.any { !it.queued } ||
                     (
-                        loaded && sending.isEmpty() && working &&
+                        loaded && sending.isEmpty() && (working || ahead) &&
                             (items.lastOrNull()?.isPrompt ?: true)
                         )
                 )

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  chapterAt,
   freshItems,
   gallerySections,
   itemAspect,
@@ -131,5 +132,14 @@ describe("freshItems", () => {
       item({ path: "/old.png", at: 100 }),
     ];
     expect(freshItems(known, items, 1000).map((i) => i.path)).toEqual(["/c.png", "/b.png"]);
+  });
+});
+
+describe("chapterAt", () => {
+  it("finds the chapter a time is in", () => {
+    const chapters = [{ at: 0 }, { at: 12 }, { at: 40 }];
+    expect(chapterAt(chapters, 0)).toBe(0);
+    expect(chapterAt(chapters, 12)).toBe(1);
+    expect(chapterAt(chapters, 61)).toBe(2);
   });
 });

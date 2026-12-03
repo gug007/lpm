@@ -1,15 +1,16 @@
-import { memo, useState } from "react";
+import { memo } from "react";
 import { Brain } from "lucide-react";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationFoldRow } from "./ConversationFoldRow";
 import { ConversationMarkdown } from "./ConversationMarkdown";
+import { useKept } from "./useKept";
 
 const LINE = "flex h-8 w-full min-w-0 items-center gap-2 px-3 text-[13px]";
 
 // What the agent thought before it acted, quieter than its steps: "Thought for
 // 31s", opening to the words when the transcript kept them.
 export const ConversationThought = memo(function ConversationThought({ item }: { item: ToolItem }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKept(`thought:${item.id}`);
   const line = (
     <>
       {/* As wide as a step's dot, so the words line up with theirs. */}
@@ -22,7 +23,7 @@ export const ConversationThought = memo(function ConversationThought({ item }: {
   if (!item.thinking) return <div className={LINE}>{line}</div>;
   return (
     <div>
-      <ConversationFoldRow open={open} onToggle={() => setOpen((was) => !was)}>
+      <ConversationFoldRow open={open} onToggle={() => setOpen(!open)}>
         {line}
       </ConversationFoldRow>
       {open && (

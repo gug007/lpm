@@ -2,7 +2,7 @@
 //! whose files are still there, and the videos explaincast made.
 mod mp4;
 mod requests;
-mod videos;
+pub(crate) mod videos;
 
 use crate::generate::ledger::{self, Record};
 use serde::Serialize;
@@ -20,7 +20,7 @@ pub(crate) fn announce(app: &AppHandle) {
     let _ = app.emit(CHANGED_EVENT, ());
 }
 
-#[derive(Serialize, Debug, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct Chapter {
     pub at: u32,
     pub title: String,

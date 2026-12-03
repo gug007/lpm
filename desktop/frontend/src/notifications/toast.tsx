@@ -49,6 +49,7 @@ function buildModel(kind: ToastKind, message: ReactNode, options: ToastOptions):
     cancel: options.cancel,
     retry: options.retry,
     event: options.event,
+    onClose: options.onClose,
     count: 1,
     duration: durationFor(kind, options.duration),
     shownAt: Date.now(),
@@ -68,9 +69,17 @@ function asRepeat(model: ToastModel): ToastModel {
 }
 
 function forget(id: ToastId) {
+  const model = findLiveToast(id) ?? held.find((m) => m.id === id);
   keys.delete(id);
   useLiveToasts.getState().drop(id);
   held = held.filter((m) => m.id !== id);
+  model?.onClose?.();
+}
+
+function dropHeld() {
+  const waiting = held;
+  held = [];
+  waiting.forEach((m) => m.onClose?.());
 }
 
 function present(model: ToastModel) {
@@ -100,7 +109,10 @@ function show(kind: ToastKind, message: ReactNode, options: ToastOptions = {}): 
   const built = buildModel(kind, message, options);
   const model = options.id === undefined ? asRepeat(built) : built;
 
-  if (!allowsChannel(model.event, "inApp")) return model.id;
+  if (!allowsChannel(model.event, "inApp")) {
+    model.onClose?.();
+    return model.id;
+  }
   const updating = findLiveToast(model.id) !== undefined;
   if (!updating && kind !== "loading" && holdsToasts()) {
     held = [...held.filter((m) => m.id !== model.id), model];
@@ -119,7 +131,7 @@ whenToastsReleased(() => {
 function dismiss(id?: ToastId): void {
   if (id === undefined) {
     [...keys.keys()].forEach(dismiss);
-    held = [];
+    dropHeld();
     sonner.dismiss();
     return;
   }
@@ -155,6 +167,6 @@ export const toast = Object.assign((message: ReactNode, options?: ToastOptions) 
 
 /** Closes every card this module shows, leaving hand-built toasts be. */
 export function dismissCards(): void {
-  held = [];
+  dropHeld();
   [...keys.keys()].forEach(dismiss);
 }

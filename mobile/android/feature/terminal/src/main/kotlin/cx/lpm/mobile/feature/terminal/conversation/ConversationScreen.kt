@@ -48,7 +48,6 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.WorkingActivity
@@ -239,14 +238,16 @@ private fun Rows(
             state.agent?.let { agent ->
                 item(key = "status") {
                     val step = remember(state.items) { ConversationAsk.waitingStep(state.items) }
-                    ConversationStatus(
-                        agent,
-                        state.ask,
-                        step,
-                        actions,
-                        Modifier.readable(),
-                        activity = remember(state.items) { WorkingActivity.of(state.items) }
-                    )
+                    if (!state.ahead) {
+                        ConversationStatus(
+                            agent,
+                            state.ask,
+                            step,
+                            actions,
+                            Modifier.readable(),
+                            activity = remember(state.items) { WorkingActivity.of(state.items) }
+                        )
+                    }
                 }
             }
             if (state.awaiting) {
@@ -295,7 +296,7 @@ private fun Rows(
             JumpToEndButton(
                 count = count,
                 newest = state.items.lastOrNull()?.takeIf { count > 0 }?.preview(),
-                needsYou = state.agent?.state == AgentState.NeedsYou,
+                needsYou = state.needsYou,
                 question = state.ask?.read?.dialog?.question,
                 onClick = { scope.launch { follow.toEnd() } }
             )

@@ -37,6 +37,7 @@ struct AgentConversationView: View {
     /// The finished turns' work rows opened, by row.
     @State private var opened: Set<String> = []
     @State private var cache = ConversationShownCache()
+    @State private var promptAhead = ConversationPromptAhead()
     /// The agent's status once it's held for `ConversationPace.wait`; nil while it changes.
     @State private var settled: Bool?
     @State private var rewinding: ConversationRewind.Plan?
@@ -70,14 +71,15 @@ struct AgentConversationView: View {
         // The question on screen for a waiting agent: the list ends on it.
         let dialog = agent.flatMap { model.agentDialogs.read(terminal: source.terminal, key: $0.id)?.dialog }
         let question = dialog?.id
-        let note: JumpNote? = agent?.state == .needsYou
+        let ahead = promptAhead.read(list.items, loaded: list.loaded, agent: agent)
+        let note: JumpNote? = agent?.state == .needsYou && !ahead
             ? .needsYou(question: dialog.flatMap { $0.question.isEmpty ? nil : $0.question })
             : shown.newest.map { .newest($0) }
         // Grey lines where the answer will land, from the moment a prompt goes in until
         // the agent writes something back.
         let awaiting = agent?.pause == nil
             && (list.sending.contains { !$0.queued }
-                || (list.loaded && list.sending.isEmpty && agent?.state == .working
+                || (list.loaded && list.sending.isEmpty && (agent?.state == .working || ahead)
                     && (list.items.last?.isPrompt ?? true)))
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
                             returnToEnd: !list.sending.isEmpty, entries: shown.entries, note: note,
@@ -104,7 +106,7 @@ struct AgentConversationView: View {
                     ConversationPendingPrompt(text: prompt.text, queued: prompt.queued)
                 }
                 if awaiting { ConversationAwaiting() }
-                ConversationStatus(source: source, agent: agent, step: ConversationAsk.waitingStep(list.items),
+                ConversationStatus(source: source, agent: ahead ? nil : agent, step: ConversationAsk.waitingStep(list.items),
                                    activity: WorkingActivity.of(list.items),
                                    onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer)
             }

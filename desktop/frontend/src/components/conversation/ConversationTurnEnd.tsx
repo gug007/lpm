@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Clock, GitCompare } from "lucide-react";
 import { formatDuration } from "../../jobsFormat";
 import { count } from "../../count";
@@ -6,13 +5,14 @@ import { filesTotal, type TurnEnd } from "../../conversation/rows";
 import { LineCounts } from "../LineCounts";
 import { ConversationChangedFile } from "./ConversationChangedFile";
 import { LINK_BUTTON, PILL_BUTTON, SURFACE, useConversationScope } from "./conversationScope";
+import { useKept } from "./useKept";
 
 const FOLD_FILES = 5;
 
 // Under a finished turn: how long the agent worked, and the files it changed.
-export function ConversationTurnEnd({ end }: { end: TurnEnd }) {
+export function ConversationTurnEnd({ id, end }: { id: string; end: TurnEnd }) {
   const { reviewChanges } = useConversationScope();
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useKept(id);
   const files = end.files ?? [];
   const shown = all ? files : files.slice(0, FOLD_FILES);
   return (
@@ -48,7 +48,7 @@ export function ConversationTurnEnd({ end }: { end: TurnEnd }) {
             {files.length > FOLD_FILES && (
               <button
                 type="button"
-                onClick={() => setAll((was) => !was)}
+                onClick={() => setAll(!all)}
                 className={LINK_BUTTON}
               >
                 {all ? "Show less" : `Show all ${files.length} files`}

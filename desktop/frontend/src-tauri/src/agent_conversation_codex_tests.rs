@@ -63,7 +63,7 @@ fn a_turn_reads_as_prompt_work_and_answer() {
         .iter()
         .map(|item| match &item.body {
             Body::Prompt { text, .. } => format!("> {text}"),
-            Body::Text { text } => text.clone(),
+            Body::Text { text, .. } => text.clone(),
             other => format!("{other:?}"),
         })
         .collect();

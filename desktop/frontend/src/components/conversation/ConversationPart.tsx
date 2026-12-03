@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { hunkLabel, parseDiffRows } from "../diffRows";
 import type { ConversationPart as Part } from "../../conversation/types";
 import { CODE_FILL, PILL_BUTTON } from "./conversationScope";
 import { ConversationMarkdown } from "./ConversationMarkdown";
+import { useKept } from "./useKept";
 
 const FOLD_LINES = 24;
 
@@ -23,9 +23,10 @@ const GUTTER_TONE = {
 const SIGN = { add: "+", del: "−", ctx: " " } as const;
 
 // One piece of what a step was given or returned: words, code or output, or a
-// diff. Long code folds to its first lines until asked for whole.
-export function ConversationPart({ part }: { part: Part }) {
-  const [whole, setWhole] = useState(false);
+// diff. Long code folds to its first lines until asked for whole, which is kept
+// as `id` when there is one.
+export function ConversationPart({ id, part }: { id?: string; part: Part }) {
+  const [whole, setWhole] = useKept(id && `part:${id}`);
   const lines = part.text.replace(/\n+$/, "").split("\n");
   const folds = part.style !== "markdown" && lines.length > FOLD_LINES && !whole;
   const shown = folds ? lines.slice(0, FOLD_LINES) : lines;

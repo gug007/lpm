@@ -91,8 +91,8 @@ struct MacKeepAwake: Equatable {
     }
 
     /// "4:32" or "1:29:58", rounded up so it reads 0:01 until the very end.
-    static func clock(_ seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds.rounded(.up)))
+    static func clock(_ seconds: TimeInterval, rounding: FloatingPointRoundingRule = .up) -> String {
+        let total = max(0, Int(seconds.rounded(rounding)))
         let h = total / 3600, m = (total % 3600) / 60, s = total % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }

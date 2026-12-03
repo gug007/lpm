@@ -163,6 +163,15 @@ private fun prompt(text: String): Dict = mapOf("kind" to "prompt", "text" to tex
 
 private fun said(text: String): Dict = mapOf("kind" to "text", "text" to text)
 
+/**
+ * Where the sample run's screenshot is on the demo Mac; `fileChunk` answers it with
+ * the summary-card picture (mobile/shared/demo).
+ */
+internal const val SUMMARY_CARD_PATH = "/Users/demo/dev/storefront/screenshots/summary-card.png"
+
+private val SUMMARY_CARD_SHOT: Dict =
+    mapOf("path" to SUMMARY_CARD_PATH, "kind" to "image", "width" to 1260, "height" to 900)
+
 private const val PAGE = "app/checkout/page.tsx"
 private const val FORM = "components/CheckoutForm.tsx"
 private const val PAYMENTS = "lib/payments.ts"
@@ -291,8 +300,10 @@ private val scriptSteps: Map<Int, Pair<String, Dict>> = mapOf(
                 "- **components/CheckoutForm.tsx** — shipping and payment steps\n" +
                 "- **app/checkout/page.tsx** — wires up the step state\n" +
                 "- **README.md** — documents the new flow\n\n" +
-                "All 23 tests pass. Want me to update the cart badge to match the new flow?"
-        )
+                "All 23 tests pass. The order summary at the mobile breakpoint: " +
+                "`screenshots/summary-card.png`\n\n" +
+                "Want me to update the cart badge to match the new flow?"
+        ) + mapOf("media" to listOf(SUMMARY_CARD_SHOT))
         )
 )
 

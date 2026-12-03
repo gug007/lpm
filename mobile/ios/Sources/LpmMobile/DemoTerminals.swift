@@ -764,7 +764,7 @@ extension DemoServer {
             (28.0, "\(toolDot) \(bold)Bash\(reset)(npm test)\r\n  \(dim)⎿  3 test files, 23 tests passed (1.2s)\(reset)\r\n\r\n"),
             (31.0, "\(toolDot) \(bold)Update\(reset)(README.md)\r\n  \(dim)⎿  Updated README.md with 6 additions\(reset)\r\n\r\n"),
             (33.0, todoLines(["done", "done", "done", "done"])),
-            (35.5, "\(textDot) Done — checkout is now a two-step flow:\r\n\r\n  • \(bold)lib/payments.ts\(reset) — payment intent creation and card validation\r\n  • \(bold)components/CheckoutForm.tsx\(reset) — shipping and payment steps\r\n  • \(bold)app/checkout/page.tsx\(reset) — wires up the step state\r\n  • \(bold)README.md\(reset) — documents the new flow\r\n\r\n  All 23 tests pass. Want me to update the cart badge to match the new flow?\r\n\r\n"),
+            (35.5, "\(textDot) Done — checkout is now a two-step flow:\r\n\r\n  • \(bold)lib/payments.ts\(reset) — payment intent creation and card validation\r\n  • \(bold)components/CheckoutForm.tsx\(reset) — shipping and payment steps\r\n  • \(bold)app/checkout/page.tsx\(reset) — wires up the step state\r\n  • \(bold)README.md\(reset) — documents the new flow\r\n\r\n  All 23 tests pass. The order summary at the mobile breakpoint:\r\n  screenshots/summary-card.png\r\n\r\n  Want me to update the cart badge to match the new flow?\r\n\r\n"),
             (37.5, "\u{1B}[?2004h\(dim)────────────────────────────────────\(reset)\r\n\(bold)>\(reset) "),
         ]
     }

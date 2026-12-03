@@ -182,7 +182,14 @@ impl ClaudeParser {
                     let text = str_of(block, "text").trim();
                     if !text.is_empty() {
                         let text = capped(text, TEXT_CHARS);
-                        self.push(record, id(n), Body::Text { text });
+                        self.push(
+                            record,
+                            id(n),
+                            Body::Text {
+                                text,
+                                media: Vec::new(),
+                            },
+                        );
                     }
                 }
                 // Written once the thought is over; redacted, it keeps no words.

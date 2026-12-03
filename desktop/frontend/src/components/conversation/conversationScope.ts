@@ -1,9 +1,10 @@
-import { createContext, useContext, useState, type RefObject } from "react";
+import { createContext, useContext, type RefObject } from "react";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { AgentSessionRef } from "../../agentSession";
 import type { PromptItem } from "../../conversation/types";
 import type { AnswerPath } from "./answerPaths";
+import { useKept } from "./useKept";
 
 // What a row can do outside the conversation: open a file, review the
 // changes, hand text to the tab's composer, or fork the session.
@@ -13,6 +14,8 @@ export interface ConversationActions {
   openDiff: (path: string) => void;
   /** A path as it reads from the project's folder. */
   relative: (path: string) => string;
+  /** A path the agent wrote, as this window reaches it on the agent's computer. */
+  resolve: (path: string) => string;
   /** A path the agent wrote, opened as a click on it in the terminal would. */
   openPath: (path: AnswerPath) => void;
   /** Whether a path only the project or the disk can vouch for is a file. */
@@ -73,16 +76,18 @@ export function useConversationState<T>(select: (state: ConversationState) => T)
   return useStore(useContext(ConversationStateContext), select);
 }
 
-// Whether a fold shows what it holds, and the toggle for it: open while find
-// looks through the conversation, so a match is never folded away.
-export function useFold(): [boolean, () => void] {
+// Whether the fold kept as `key` shows what it holds, and the toggle for it:
+// open while find looks through the conversation, so a match is never folded away.
+export function useFold(key: string): [boolean, () => void] {
   const revealed = useConversationState((state) => state.revealed);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKept(key);
   const shown = open || revealed;
   return [shown, () => setOpen(!shown)];
 }
 
 // Soft fills of the text colour, so a surface reads on any theme.
+/** The conversation's column: as wide as a reader takes in, centered. */
+export const COLUMN = "mx-auto w-full max-w-[760px] px-8";
 export const SURFACE = "bg-[color-mix(in_srgb,var(--text-primary)_5%,transparent)]";
 export const BUBBLE = "bg-[color-mix(in_srgb,var(--text-primary)_10%,transparent)]";
 export const ROW_HOVER = "hover:bg-[color-mix(in_srgb,var(--text-primary)_4%,transparent)]";

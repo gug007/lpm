@@ -165,6 +165,56 @@ describe("maybeAutoPull", () => {
   });
 });
 
+describe("the pulled toast", () => {
+  const COPIES = ["/p/web-2", "/p/web-3"];
+  const last = () => mocks.toastSuccess.mock.calls.at(-1)!;
+
+  beforeEach(() => {
+    mocks.projects = [
+      project(),
+      ...COPIES.map((root) => project({ name: root.slice(3), root, parentName: "web" })),
+      project({ name: "api", root: "/p/api" }),
+    ];
+    for (const root of [...COPIES, "/p/api"]) useOriginStatus.getState().setStatus(root, status());
+  });
+
+  it("folds copies that came to the same commit into one line", async () => {
+    for (const root of [ROOT, ...COPIES]) await maybeAutoPull(root);
+    const [title, options] = last();
+    expect(title).toBe("Pulled 3 commits into web and 2 copies");
+    expect(options.description).toBe("main · a1b2c3d → 9f8e7d6");
+    expect(options.action.label).toBe("Undo all");
+  });
+
+  it("lists each pull once, with the commits counted once per pull", async () => {
+    for (const root of [ROOT, ...COPIES]) await maybeAutoPull(root);
+    mocks.pull.mockResolvedValue({ ...PULLED, count: 2, from: "5e5e5e5", to: "0a3526b" });
+    await maybeAutoPull("/p/api");
+    const [title, options] = last();
+    expect(title).toBe("Pulled 4 projects");
+    expect(options.description).toBe("5 commits from origin");
+    expect(options.content.props.groups.map((g: { name: string }) => g.name)).toEqual(["web and 2 copies", "api"]);
+  });
+
+  it("stays closed while more copies come to the commit it told of", async () => {
+    await maybeAutoPull(ROOT);
+    last()[1].onClose();
+    for (const root of COPIES) await maybeAutoPull(root);
+    expect(mocks.toastSuccess).toHaveBeenCalledTimes(1);
+    expect(mocks.done).toHaveBeenCalledWith("/p/web-3", "Pulled 3");
+  });
+
+  it("opens again with only what came after it closed", async () => {
+    await maybeAutoPull(ROOT);
+    last()[1].onClose();
+    mocks.pull.mockResolvedValue({ ...PULLED, count: 2, from: "5e5e5e5", to: "0a3526b" });
+    await maybeAutoPull("/p/api");
+    const [title, options] = last();
+    expect(title).toBe("Pulled 2 commits into api");
+    expect(options.content).toBeUndefined();
+  });
+});
+
 describe("undoAutoPull", () => {
   it("takes the pull back and holds off until origin moves", async () => {
     mocks.undo.mockResolvedValue(PULLED);

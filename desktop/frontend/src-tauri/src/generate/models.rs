@@ -231,16 +231,6 @@ pub(crate) fn image_mime(path: &Path) -> Option<&'static str> {
     }
 }
 
-/// Width and height from a PNG's header.
-pub(crate) fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
-    if bytes.len() < 24 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" {
-        return None;
-    }
-    let w = u32::from_be_bytes(bytes[16..20].try_into().ok()?);
-    let h = u32::from_be_bytes(bytes[20..24].try_into().ok()?);
-    Some((w, h))
-}
-
 /// The folder a repository starts at, or `cwd` outside one.
 pub(crate) fn project_folder(cwd: &Path) -> PathBuf {
     cwd.ancestors()
@@ -335,15 +325,6 @@ mod tests {
             "a-giraffe-flying-a-one-seat"
         );
         assert_eq!(slug("¡¿", "image"), "image");
-    }
-
-    #[test]
-    fn png_dimensions_come_from_the_header() {
-        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
-        png.extend_from_slice(&1344u32.to_be_bytes());
-        png.extend_from_slice(&768u32.to_be_bytes());
-        assert_eq!(png_size(&png), Some((1344, 768)));
-        assert_eq!(png_size(b"GIF89a"), None);
     }
 
     #[cfg(unix)]

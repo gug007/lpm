@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { History, Pencil } from "lucide-react";
 import { copyToClipboard } from "../../copyToClipboard";
 import { clockLabel } from "../../sendLater/time";
@@ -8,6 +7,7 @@ import { ConversationImage } from "./ConversationImage";
 import { copyAction } from "./copyAction";
 import { BUBBLE, LINK_BUTTON, useConversationScope, useConversationState } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
+import { useKept } from "./useKept";
 
 const FOLD_LINES = 12;
 
@@ -16,7 +16,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
   const { edit } = useConversationScope();
   const rewind = useConversationState((state) => state.rewind);
   const rewindHere = rewind && (() => rewind(item));
-  const [whole, setWhole] = useState(false);
+  const [whole, setWhole] = useKept(`prompt:${item.id}`);
   const { onContextMenu, menu } = useConversationMenu();
   const long = item.text.split("\n").length > FOLD_LINES || item.text.length > FOLD_LINES * 80;
   const images = Array.from({ length: item.images ?? 0 }, (_, i) => i);
@@ -46,7 +46,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
           {long && (
             <button
               type="button"
-              onClick={() => setWhole((was) => !was)}
+              onClick={() => setWhole(!whole)}
               className={`mt-1 ${LINK_BUTTON}`}
             >
               {whole ? "Show less" : "Show more"}

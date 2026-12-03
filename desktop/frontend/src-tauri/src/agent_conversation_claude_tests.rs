@@ -50,7 +50,7 @@ fn shown(items: &[Item]) -> Vec<String> {
         .map(|item| match &item.body {
             Body::Prompt { text, images: 0 } => format!("> {text}"),
             Body::Prompt { text, images } => format!("> {text} [{images}]"),
-            Body::Text { text } => text.clone(),
+            Body::Text { text, .. } => text.clone(),
             Body::Tool(call) => format!("* {} {}", call.verb, call.subject),
             Body::Notice { text, .. } => format!("- {text}"),
         })
@@ -161,12 +161,18 @@ fn a_call_is_running_until_its_result() {
     let items = parse(std::slice::from_ref(&started));
     assert_eq!(only_call(&items).verb, "Running");
     assert_eq!(only_call(&items).state, ToolState::Running);
-    assert_eq!(serde_json::to_value(only_call(&items)).unwrap()["past"], "Ran");
+    assert_eq!(
+        serde_json::to_value(only_call(&items)).unwrap()["past"],
+        "Ran"
+    );
 
     let items = parse(&[started, result("t", "ok", json!({"stdout": "ok"}))]);
     assert_eq!(only_call(&items).verb, "Ran");
     assert_eq!(only_call(&items).state, ToolState::Done);
-    assert!(serde_json::to_value(only_call(&items)).unwrap().get("past").is_none());
+    assert!(serde_json::to_value(only_call(&items))
+        .unwrap()
+        .get("past")
+        .is_none());
 }
 
 #[test]

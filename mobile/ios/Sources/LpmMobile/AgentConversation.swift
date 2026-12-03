@@ -15,6 +15,8 @@ struct ConversationItem: Identifiable, Equatable {
     let kind: Kind
     /// When the agent wrote it, from Macs that say.
     let at: Date?
+    /// On an answer: the pictures and videos it names that are files on the Mac.
+    let media: [ConversationMedia]
 
     var tool: ConversationTool? {
         if case .tool(let tool) = kind { return tool }
@@ -35,6 +37,7 @@ struct ConversationItem: Identifiable, Equatable {
         guard let id = o["id"] as? String, !id.isEmpty else { return nil }
         self.id = id
         at = (o["at"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+        media = (o["media"] as? [[String: Any]] ?? []).compactMap(ConversationMedia.init)
         let text = o["text"] as? String ?? ""
         switch o["kind"] as? String {
         case "prompt": kind = .prompt(text: text, images: o["images"] as? Int ?? 0)
@@ -43,6 +46,50 @@ struct ConversationItem: Identifiable, Equatable {
         case "notice": kind = .notice(text, ConversationNoticeKind(o["notice"] as? String, text: text))
         default: return nil
         }
+    }
+}
+
+/// A picture or video an answer names (PROTOCOL.md, An agent's conversation),
+/// fetched off the Mac with `fileChunk` as it shows.
+struct ConversationMedia: Equatable, Identifiable {
+    enum Kind: String { case image, video }
+
+    let path: String
+    let kind: Kind
+    /// lpm made it, so it shows above the answer's words rather than small under them.
+    let made: Bool
+    let width: Int?
+    let height: Int?
+    /// A video's length, in seconds.
+    let duration: Double?
+    let poster: String?
+
+    var id: String { path }
+    var name: String { (path as NSString).lastPathComponent }
+    /// Width over height; nil until the Mac says.
+    var aspect: CGFloat? {
+        guard let width, let height, width > 0, height > 0 else { return nil }
+        return CGFloat(width) / CGFloat(height)
+    }
+
+    init?(_ o: [String: Any]) {
+        guard let path = o["path"] as? String, !path.isEmpty,
+              let kind = Kind(rawValue: o["kind"] as? String ?? "") else { return nil }
+        self.path = path
+        self.kind = kind
+        made = o["made"] as? Bool ?? false
+        width = (o["width"] as? NSNumber)?.intValue
+        height = (o["height"] as? NSNumber)?.intValue
+        duration = (o["duration"] as? NSNumber)?.doubleValue
+        poster = o["poster"] as? String
+    }
+
+    /// What an answer in pieces shows: lpm's work above the words, the rest under
+    /// them, each file once.
+    static func placed(_ items: [ConversationItem]) -> (made: [ConversationMedia], named: [ConversationMedia]) {
+        var seen = Set<String>()
+        let all = items.flatMap(\.media).filter { seen.insert($0.path).inserted }
+        return (all.filter(\.made), all.filter { !$0.made })
     }
 }
 

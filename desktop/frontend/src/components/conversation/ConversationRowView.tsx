@@ -17,7 +17,7 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
     case "gap":
       return <ConversationRule label={gapLabel(row.hours)} faint />;
     case "turnEnd":
-      return <ConversationTurnEnd end={row.end} />;
+      return <ConversationTurnEnd id={row.id} end={row.end} />;
     case "steps":
       return <ConversationSteps steps={row.steps} />;
     case "agent":
@@ -26,7 +26,7 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
       return <ConversationPlan todos={row.todos} />;
     case "work":
       return (
-        <ConversationWork work={row.work}>
+        <ConversationWork id={row.id} work={row.work}>
           {row.work.rows.map((inner) => (
             <ConversationRowView key={inner.id} row={inner} />
           ))}
@@ -36,7 +36,14 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
       const { item } = row;
       if (item.kind === "prompt") return <ConversationPrompt item={item} />;
       if (item.kind === "text") {
-        return <ConversationAnswer text={item.text} lead={row.lead?.map((piece) => piece.text)} reply={row.reply} />;
+        return (
+          <ConversationAnswer
+            text={item.text}
+            lead={row.lead?.map((piece) => piece.text)}
+            reply={row.reply}
+            media={[...(row.lead ?? []), item].flatMap((piece) => piece.media ?? [])}
+          />
+        );
       }
       return <ConversationNotice item={item} />;
     }

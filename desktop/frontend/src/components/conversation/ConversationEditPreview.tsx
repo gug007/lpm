@@ -1,8 +1,8 @@
-import { useState } from "react";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationPart } from "./ConversationPart";
 import { LINK_BUTTON, useConversationScope } from "./conversationScope";
 import { useStepParts } from "./useStepParts";
+import { useKept } from "./useKept";
 
 const PREVIEW_LINES = 6;
 
@@ -11,7 +11,7 @@ const PREVIEW_LINES = 6;
 export function ConversationEditPreview({ item }: { item: ToolItem }) {
   const { openDiff } = useConversationScope();
   const { parts } = useStepParts(item);
-  const [whole, setWhole] = useState(false);
+  const [whole, setWhole] = useKept(`preview:${item.id}`);
   const part = parts?.find((p) => p.style === "diff") ?? parts?.find((p) => p.label === "Contents");
   if (!part) return null;
   const lines = part.text.replace(/\n+$/, "").split("\n");
@@ -19,7 +19,7 @@ export function ConversationEditPreview({ item }: { item: ToolItem }) {
   const text = folds ? lines.slice(0, PREVIEW_LINES).join("\n") : part.text;
   return (
     <div className="flex min-w-0 flex-col gap-1.5 px-3 pb-3 pt-0.5">
-      <ConversationPart part={{ style: part.style, text }} />
+      <ConversationPart id={`preview:${item.id}`} part={{ style: part.style, text }} />
       <div className="flex items-center gap-3">
         {folds && (
           <button type="button" onClick={() => setWhole(true)} className={LINK_BUTTON}>

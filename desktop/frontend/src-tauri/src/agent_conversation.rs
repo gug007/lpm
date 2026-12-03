@@ -44,9 +44,12 @@ pub(crate) enum Body {
         #[serde(skip_serializing_if = "is_zero")]
         images: usize,
     },
-    /// What the agent said, as the markdown it wrote.
+    /// What the agent said, as the markdown it wrote, and the pictures and
+    /// videos it names (agent_conversation_media.rs).
     Text {
         text: String,
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        media: Vec<crate::agent_conversation_media::Media>,
     },
     Tool(ToolCall),
     /// What happened to the conversation itself: interrupted, compacted, or a
@@ -209,7 +212,7 @@ fn is_zero(n: &usize) -> bool {
     *n == 0
 }
 
-fn is_false(b: &bool) -> bool {
+pub(crate) fn is_false(b: &bool) -> bool {
     !*b
 }
 

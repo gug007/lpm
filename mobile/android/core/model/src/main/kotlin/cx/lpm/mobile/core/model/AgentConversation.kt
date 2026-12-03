@@ -9,7 +9,13 @@ import kotlinx.serialization.json.JsonObject
  * the entry changes: a tool call that finishes. [at] is when the agent wrote it, in
  * Unix milliseconds, from Macs that say.
  */
-data class ConversationItem(val id: String, val kind: Kind, val at: Long? = null) {
+data class ConversationItem(
+    val id: String,
+    val kind: Kind,
+    val at: Long? = null,
+    /** On an answer: the pictures and videos it names that are files on the Mac. */
+    val media: List<ConversationMedia> = emptyList()
+) {
     sealed interface Kind {
         data class Prompt(val text: String, val images: Int) : Kind
         data class Text(val text: String) : Kind
@@ -35,7 +41,8 @@ data class ConversationItem(val id: String, val kind: Kind, val at: Long? = null
                 "notice" -> Kind.Notice(text, ConversationNoticeKind.of(o.string("notice"), text))
                 else -> return null
             }
-            return ConversationItem(id, kind, o.numberLong("at"))
+            val media = o.objects("media").orEmpty().mapNotNull(ConversationMedia::parse)
+            return ConversationItem(id, kind, o.numberLong("at"), media)
         }
     }
 }

@@ -59,10 +59,7 @@ fn video(dir: &Path) -> Option<(i64, GalleryItem)> {
         .and_then(|v| v.get("title")?.as_str().map(str::to_string))
         .filter(|t| !t.trim().is_empty())
         .unwrap_or_else(|| slug.to_string());
-    let beside = |name: String| {
-        let path = dir.join(name);
-        path.is_file().then(|| path.to_string_lossy().into_owned())
-    };
+    let extras = extras(&mp4);
     let item = GalleryItem {
         kind: "video",
         path: mp4.to_string_lossy().into_owned(),
@@ -70,15 +67,36 @@ fn video(dir: &Path) -> Option<(i64, GalleryItem)> {
         title,
         model: "explaincast".into(),
         bytes: meta.len(),
-        duration: super::mp4::duration_secs(&mp4),
-        poster: beside("thumbnail.jpg".into()),
-        captions: beside(format!("{slug}.vtt")),
-        chapters: std::fs::read_to_string(dir.join("chapters.txt"))
-            .map(|text| chapters(&text))
-            .unwrap_or_default(),
+        duration: extras.duration,
+        poster: extras.poster,
+        captions: file_in(dir, &format!("{slug}.vtt")),
+        chapters: extras.chapters,
         ..GalleryItem::default()
     };
     Some((begun, item))
+}
+
+/// What explaincast keeps with a video, wherever its MP4 is.
+pub(crate) struct Extras {
+    pub(crate) duration: Option<f64>,
+    pub(crate) poster: Option<String>,
+    pub(crate) chapters: Vec<Chapter>,
+}
+
+pub(crate) fn extras(mp4: &Path) -> Extras {
+    let dir = mp4.parent().unwrap_or(Path::new(""));
+    Extras {
+        duration: super::mp4::duration_secs(mp4),
+        poster: file_in(dir, "thumbnail.jpg"),
+        chapters: std::fs::read_to_string(dir.join("chapters.txt"))
+            .map(|text| chapters(&text))
+            .unwrap_or_default(),
+    }
+}
+
+fn file_in(dir: &Path, name: &str) -> Option<String> {
+    let path = dir.join(name);
+    path.is_file().then(|| path.to_string_lossy().into_owned())
 }
 
 fn secs(time: SystemTime) -> i64 {

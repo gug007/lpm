@@ -12,6 +12,7 @@ import { firstNew, seenEntry } from "../../conversation/seen";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
 import type { PromptItem } from "../../conversation/types";
 import { usePendingPrompts } from "../../conversation/usePendingPrompts";
+import { usePromptAhead } from "../../conversation/usePromptAhead";
 import { useContentZoom } from "../../hooks/useContentZoom";
 import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
@@ -23,15 +24,15 @@ import { ConversationFindBar } from "./ConversationFindBar";
 import { ConversationBackToReading } from "./ConversationBackToReading";
 import { ConversationJumpButton } from "./ConversationJumpButton";
 import { ConversationKeys } from "./ConversationKeys";
-import { ConversationNewDivider } from "./ConversationNewDivider";
 import { ConversationPendingPrompt } from "./ConversationPendingPrompt";
 import { ConversationPlan } from "./ConversationPlan";
 import { ConversationRewind } from "./ConversationRewind";
-import { ConversationRowView } from "./ConversationRowView";
+import { ConversationRows, type ConversationRowsPlace } from "./ConversationRows";
 import { ConversationSkeleton } from "./ConversationSkeleton";
 import { ConversationStateProvider } from "./ConversationStateProvider";
 import { ConversationWorking } from "./ConversationWorking";
 import {
+  COLUMN,
   ConversationScopeContext,
   PILL_BUTTON,
   type ConversationActions,
@@ -41,6 +42,7 @@ import {
 import { useConversationFind } from "./useConversationFind";
 import { useConversationScroll } from "./useConversationScroll";
 import { useEarlierNearTop } from "./useEarlierNearTop";
+import { ConversationKeptContext } from "./useKept";
 
 interface ConversationViewProps {
   /** The live terminal, whose screen holds the agent's question. */
@@ -58,7 +60,6 @@ interface ConversationViewProps {
   onShowTerminal: () => void;
 }
 
-const COLUMN = "mx-auto w-full max-w-[760px] px-8";
 const PLACEHOLDER = "flex h-full items-center justify-center";
 const ZOOM_KEY = "lpm.conversation-zoom";
 
@@ -101,12 +102,13 @@ export function ConversationView({
   );
   const plan = useMemo(() => (working ? livePlan(list.items) : null), [working, list.items]);
   const pending = usePendingPrompts(terminalId, list, live);
+  const ahead = usePromptAhead(last, status, newestAtOpen);
   // Grey lines where the answer will land, from the moment a prompt goes in
   // until the agent writes something back.
   const awaiting =
     !status?.pause &&
     (pending.some((prompt) => !prompt.queued) ||
-      (pending.length === 0 && status?.state === "working" && (!last || last.kind === "prompt")));
+      (pending.length === 0 && (status?.state === "working" || ahead) && (!last || last.kind === "prompt")));
 
   const scroller = useRef<HTMLDivElement>(null);
   const zoom = useContentZoom(active && focused, ZOOM_KEY);
@@ -118,6 +120,8 @@ export function ConversationView({
     },
     [surfaceRef],
   );
+  const rowsPlace = useRef<ConversationRowsPlace | null>(null);
+  const [kept] = useState(() => new Map<string, boolean>());
   const shell = useRef<HTMLElement>(null);
   // The terminal underneath is hidden while this shows, so the focus it held
   // comes here, where keys scroll the conversation.
@@ -133,24 +137,24 @@ export function ConversationView({
     seenKey,
     list.items,
     list.loaded,
-    newRow,
     `${status?.state}:${pending.length}:${awaiting}`,
     active,
     zoom.zoom,
+    rowsPlace,
   );
   const { jumpToEnd } = scroll;
-  const showEarlier = () => {
-    scroll.holdPlace();
-    loadEarlier();
-  };
-  useEarlierNearTop(scroller, list.items[0]?.id, active && list.loaded && list.more && !loadingEarlier, showEarlier);
+  useEarlierNearTop(scroller, list.items[0]?.id, active && list.loaded && list.more && !loadingEarlier, loadEarlier);
   const shownPending = useRef(0);
   // A prompt just sent brings the reader back to the end, to watch it land.
   useLayoutEffect(() => {
     if (pending.length > shownPending.current) jumpToEnd();
     shownPending.current = pending.length;
   }, [pending.length, jumpToEnd]);
-  const find = useConversationFind(scroller, rows);
+  const findPlace = useMemo(
+    () => ({ hold: (y?: number) => rowsPlace.current?.hold(y), letGo: () => rowsPlace.current?.letGo() }),
+    [],
+  );
+  const find = useConversationFind(scroller, rows, findPlace);
   const revealed = find.searching;
   // ⌘F finds in the conversation, not in the terminal under it. Each press lands
   // in the field again.
@@ -180,9 +184,13 @@ export function ConversationView({
     () => ({ live: feed.live, revealed, newest, stopped, rewind, preview }),
     [feed.live, revealed, newest, stopped, rewind, preview],
   );
+  const busy = status?.state === "working";
+  const needsYou = status?.state === "needs-you" && !ahead;
+  const tailShown = pending.length > 0 || awaiting || Boolean(plan) || busy || needsYou || Boolean(list.error);
 
   return (
     <ConversationScopeContext.Provider value={scope}>
+      <ConversationKeptContext.Provider value={kept}>
       <ConversationStateProvider value={state}>
         <section
           ref={shell}
@@ -211,43 +219,54 @@ export function ConversationView({
                 <ConversationKeys agent={provider} />
               </div>
             ) : (
-              <div className={`${COLUMN} flex flex-col gap-2.5 pb-6 ${find.open ? "pt-12" : "pt-4"}`} style={{ zoom: zoom.zoom }}>
-                {list.more && (
-                  <button
-                    type="button"
-                    disabled={loadingEarlier}
-                    onClick={showEarlier}
-                    className={`self-center ${PILL_BUTTON}`}
+              <ConversationRows
+                scroller={scroller}
+                rows={rows}
+                newRow={newRow}
+                zoom={zoom.zoom}
+                all={find.searching}
+                place={rowsPlace}
+                onResize={scroll.onRowsResize}
+                header={<div className={`${COLUMN} ${find.open ? "pt-12" : "pt-4"}`} style={{ zoom: zoom.zoom }} />}
+                earlier={
+                  list.more && (
+                    <div className={`${COLUMN} flex flex-col pb-2.5`} style={{ zoom: zoom.zoom }}>
+                      <button
+                        type="button"
+                        disabled={loadingEarlier}
+                        onClick={loadEarlier}
+                        className={`self-center ${PILL_BUTTON}`}
+                      >
+                        {loadingEarlier && <Loader2 size={12} className="animate-spin" />}
+                        Show earlier
+                      </button>
+                    </div>
+                  )
+                }
+                footer={
+                  <div
+                    className={`${COLUMN} flex flex-col gap-2.5 pb-6 ${tailShown && rows.length > 0 ? "pt-2.5" : ""}`}
+                    style={{ zoom: zoom.zoom }}
                   >
-                    {loadingEarlier && <Loader2 size={12} className="animate-spin" />}
-                    Show earlier
-                  </button>
-                )}
-                {rows.map((row) => (
-                  <div key={row.id} data-row={row.id} className="flex flex-col gap-2.5">
-                    {row.id === newRow && <ConversationNewDivider />}
-                    <ConversationRowView row={row} />
+                    {pending.map((prompt) => (
+                      <ConversationPendingPrompt key={prompt.id} prompt={prompt} />
+                    ))}
+                    {awaiting && <ConversationAwaiting />}
+                    {plan && <ConversationPlan todos={plan} />}
+                    {status && busy && <ConversationWorking status={status} agent={provider} activity={activity} />}
+                    {status && needsYou && (
+                      <ConversationAsk
+                        terminalId={terminalId}
+                        agent={providerMeta(provider).short}
+                        since={status.since}
+                        step={waitingStep(list.items)}
+                        onShowTerminal={onShowTerminal}
+                      />
+                    )}
+                    {list.error && <p className="text-xs text-[var(--accent-red-text)]">{list.error}</p>}
                   </div>
-                ))}
-                {pending.map((prompt) => (
-                  <ConversationPendingPrompt key={prompt.id} prompt={prompt} />
-                ))}
-                {awaiting && <ConversationAwaiting />}
-                {plan && <ConversationPlan todos={plan} />}
-                {status?.state === "working" && (
-                  <ConversationWorking status={status} agent={provider} activity={activity} />
-                )}
-                {status?.state === "needs-you" && (
-                  <ConversationAsk
-                    terminalId={terminalId}
-                    agent={providerMeta(provider).short}
-                    since={status.since}
-                    step={waitingStep(list.items)}
-                    onShowTerminal={onShowTerminal}
-                  />
-                )}
-                {list.error && <p className="text-xs text-[var(--accent-red-text)]">{list.error}</p>}
-              </div>
+                }
+              />
             )}
           </div>
           {find.open && (
@@ -256,7 +275,7 @@ export function ConversationView({
               focusKey={findFocus}
               more={list.more}
               loadingEarlier={loadingEarlier}
-              onEarlier={showEarlier}
+              onEarlier={loadEarlier}
             />
           )}
           <ConversationBackToReading scroller={scroller} lower={find.open} />
@@ -265,7 +284,7 @@ export function ConversationView({
               count={scroll.newCount}
               latest={last && entryLabel(last)}
               terminalId={terminalId}
-              needsYou={status?.state === "needs-you"}
+              needsYou={needsYou}
               onClick={scroll.jumpToEnd}
             />
           )}
@@ -277,6 +296,7 @@ export function ConversationView({
           onClose={() => setRewinding(null)}
         />
       </ConversationStateProvider>
+      </ConversationKeptContext.Provider>
     </ConversationScopeContext.Provider>
   );
 }
