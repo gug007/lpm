@@ -56,9 +56,9 @@ const label = (text: string) => document.querySelector<HTMLElement>(`[aria-label
 const order = () => [...container.querySelectorAll("figcaption, p")].map((el) => el.textContent);
 
 describe("a reply's pictures and videos", () => {
-  it("shows what lpm made above the words, named and in its own shape", () => {
+  it("shows what lpm made under the words, named and in its own shape", () => {
     show([hero]);
-    expect(order()).toEqual(["hero.png", "Here it is."]);
+    expect(order()).toEqual(["Here it is.", "hero.png"]);
     expect(label("hero.png, full window")!.style.aspectRatio).toMatch(/^1\.5/);
     expect(container.querySelector("img")!.getAttribute("src")).toBe(`lpm-media://localhost/${encodeURIComponent("/p/hero.png")}`);
   });
@@ -66,7 +66,7 @@ describe("a reply's pictures and videos", () => {
   it("puts several in a grid and a screenshot it names under the words", () => {
     const other: ReplyMedia = { path: "/p/two.png", kind: "image", made: true };
     show([hero, other], [{ path: "/p/shot.png", kind: "image" }]);
-    expect(order()).toEqual(["2 images", "Here it is."]);
+    expect(order()).toEqual(["Here it is.", "2 images"]);
     expect(label("shot.png, full window")).not.toBeNull();
   });
 

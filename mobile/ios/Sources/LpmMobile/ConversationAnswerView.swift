@@ -9,8 +9,8 @@ struct ConversationReading: Equatable {
 }
 
 /// What the agent said, its words selectable a range at a time and the files it
-/// names opening. What lpm made for it shows above the words, other pictures it
-/// names under them. A turn's reply keeps its actions under it, and marks the
+/// names opening. What lpm made for it shows large under the words, other
+/// pictures it names small after that. A turn's reply keeps its actions under it, and marks the
 /// sentence and word it's read aloud at. Equatable, so the Markdown isn't parsed
 /// again each time another entry changes.
 struct ConversationAnswer: View, Equatable {
@@ -38,16 +38,16 @@ struct ConversationAnswer: View, Equatable {
     var body: some View {
         let read = isRead
         VStack(alignment: .leading, spacing: 6) {
-            if !media.made.isEmpty {
-                ConversationMediaMade(project: project, media: media.made, onOpen: onOpenPath)
-                    .padding(.bottom, 10)
-            }
             SelectableMarkdownText(text, link: links.url, run: onRunCommand, mark: read ? model.speech.mark : nil)
                 .environment(\.openURL, OpenURLAction { url in
                     guard let path = links.path(of: url) else { return .systemAction }
                     onOpenPath(path)
                     return .handled
                 })
+            if !media.made.isEmpty {
+                ConversationMediaMade(project: project, media: media.made, onOpen: onOpenPath)
+                    .padding(.top, 8)
+            }
             if !media.named.isEmpty {
                 ConversationMediaShots(project: project, media: media.named, onOpen: onOpenPath)
                     .padding(.top, 8)

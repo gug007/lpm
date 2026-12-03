@@ -56,7 +56,7 @@ struct ConversationMedia: Equatable, Identifiable {
 
     let path: String
     let kind: Kind
-    /// lpm made it, so it shows above the answer's words rather than small under them.
+    /// lpm made it, so it shows large under the answer's words rather than small.
     let made: Bool
     let width: Int?
     let height: Int?
@@ -84,8 +84,8 @@ struct ConversationMedia: Equatable, Identifiable {
         poster = o["poster"] as? String
     }
 
-    /// What an answer in pieces shows: lpm's work above the words, the rest under
-    /// them, each file once.
+    /// What an answer in pieces shows: lpm's work large under the words, the rest
+    /// small, each file once.
     static func placed(_ items: [ConversationItem]) -> (made: [ConversationMedia], named: [ConversationMedia]) {
         var seen = Set<String>()
         let all = items.flatMap(\.media).filter { seen.insert($0.path).inserted }

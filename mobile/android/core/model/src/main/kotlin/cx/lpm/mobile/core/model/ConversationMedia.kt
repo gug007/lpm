@@ -4,8 +4,8 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * A picture or video an answer names (PROTOCOL.md, An agent's conversation), fetched
- * off the Mac with `fileChunk` as it shows. [made]: lpm made it, so it shows above
- * the answer's words rather than small under them. [duration] is a video's length in
+ * off the Mac with `fileChunk` as it shows. [made]: lpm made it, so it shows large
+ * under the answer's words rather than small. [duration] is a video's length in
  * seconds; [poster] the still explaincast keeps beside it.
  */
 data class ConversationMedia(
@@ -48,7 +48,7 @@ data class ConversationMedia(
             )
         }
 
-        /** What an answer in pieces shows: lpm's work above the words, the rest under them, each file once. */
+        /** What an answer in pieces shows: lpm's work large under the words, the rest small, each file once. */
         fun placed(items: List<ConversationItem>): Placed {
             val all = items.flatMap { it.media }.distinctBy { it.path }
             val (made, named) = all.partition { it.made }

@@ -1,8 +1,8 @@
 import type { ReplyMedia } from "./types";
 
 // What a reply shows of the files its pieces name, each once and read from
-// where this window reaches them: what lpm made goes above its words, the rest
-// (a screenshot the agent took) small under them.
+// where this window reaches them: what lpm made shows large under its words, the
+// rest (a screenshot the agent took) small after it.
 export function replyMedia(
   media: ReplyMedia[],
   resolve: (path: string) => string,

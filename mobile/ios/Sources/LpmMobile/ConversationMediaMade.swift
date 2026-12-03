@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What lpm made for an answer, above its words: each video, then the image alone
+/// What lpm made for an answer, under its words: each video, then the image alone
 /// at its own shape or several in a grid, as on the Mac. A tap opens the file.
 struct ConversationMediaMade: View {
     let project: String

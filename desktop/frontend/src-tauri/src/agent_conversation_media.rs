@@ -29,8 +29,8 @@ pub(crate) enum Kind {
 pub(crate) struct Media {
     pub(crate) path: String,
     pub(crate) kind: Kind,
-    /// lpm made it: an image `lpm generate` saved, or a video. It shows as the
-    /// reply; anything else shows small under the words.
+    /// lpm made it: an image `lpm generate` saved, or a video. It shows large
+    /// under the reply's words; anything else shows small.
     #[serde(skip_serializing_if = "is_false")]
     pub(crate) made: bool,
     #[serde(skip_serializing_if = "Option::is_none")]

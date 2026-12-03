@@ -13,8 +13,8 @@ import cx.lpm.mobile.core.model.ConversationMedia
 
 /**
  * What the agent said, its words selectable a range at a time and the files it names
- * opening. What lpm made for it shows above the words, other pictures it names under
- * them ([media], loaded through [actions]). A turn's [reply] keeps its actions under
+ * opening. What lpm made for it shows large under the words, other pictures it names
+ * small after that ([media], loaded through [actions]). A turn's [reply] keeps its actions under
  * it, and with [reading] marks the sentence and word it's read aloud at.
  */
 @Composable
@@ -33,9 +33,6 @@ internal fun ConversationAnswer(
     reading: MessageReading? = null
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (media.made.isNotEmpty()) {
-            ConversationMediaMade(media.made, actions, Modifier.padding(bottom = 10.dp))
-        }
         MarkdownText(
             text = text,
             spanLink = links::path,
@@ -43,6 +40,9 @@ internal fun ConversationAnswer(
             run = onRunCommand,
             spoken = reading?.mark
         )
+        if (media.made.isNotEmpty()) {
+            ConversationMediaMade(media.made, actions, Modifier.padding(top = 8.dp))
+        }
         if (media.named.isNotEmpty()) {
             ConversationMediaShots(media.named, actions, Modifier.padding(top = 8.dp))
         }

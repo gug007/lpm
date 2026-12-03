@@ -20,7 +20,7 @@ import { useReadAloud } from "./useReadAloud";
 // actions under it, and a reply written in pieces shows its `lead` first, its
 // actions taking it whole; the words before it show them while hovered. Their
 // ⋯ menu holds what the buttons don't; a right-click menu holds everything.
-// What lpm made for it shows above its words, other pictures it names under them.
+// What lpm made for it shows large under its words, other pictures it names small after that.
 export function ConversationAnswer({
   text,
   lead,
@@ -54,11 +54,11 @@ export function ConversationAnswer({
       }}
       className="group/entry relative min-w-0 leading-[1.55] text-[var(--text-primary)]"
     >
-      {made.length > 0 && <MediaMade media={made} src={src} onOpen={open} />}
       <div ref={shown} className={lead ? "flex flex-col gap-2.5" : undefined}>
         {lead?.map((piece, i) => <ConversationMarkdown key={i} text={piece} />)}
         <ConversationMarkdown text={text} />
       </div>
+      {made.length > 0 && <MediaMade media={made} src={src} onOpen={open} />}
       {named.length > 0 && <MediaShots media={named} src={src} onOpen={(i) => open(made.length + i)} />}
       {viewer}
       <ConversationEntryActions
