@@ -303,7 +303,14 @@ class ComposerViewModel @AssistedInject constructor(
         return sendComposed(onSend)
     }
 
-    private fun sendComposed(onSend: ((String) -> Unit)?): Boolean {
+    /** Hold the active tab on the Mac until the agent at work is done. */
+    fun sendWhenDone(): Boolean {
+        if (lpmCommands.expanding || dictation.state.value.isActive(dictationOwner)) return false
+        if (!queue.canQueue()) return false
+        return sendComposed(onSend = null, whenDone = true)
+    }
+
+    private fun sendComposed(onSend: ((String) -> Unit)?, whenDone: Boolean = false): Boolean {
         pushInput(input.text.toString())
         return when (val state = store?.current?.sendState ?: SendState.Empty) {
             SendState.Empty -> uiState.value.videoIdle && sendVideo(VideoSubject.Default, onSend)
@@ -313,11 +320,11 @@ class ComposerViewModel @AssistedInject constructor(
                 false
             }
 
-            is SendState.Ready -> deliver(answers.outgoing(state.body), onSend)
+            is SendState.Ready -> deliver(answers.outgoing(state.body), onSend, whenDone)
 
             is SendState.DroppedFailures -> {
                 warning.value = R.string.composer_dropped_failures
-                deliver(answers.outgoing(state.body), onSend)
+                deliver(answers.outgoing(state.body), onSend, whenDone)
             }
         }
     }
@@ -334,11 +341,15 @@ class ComposerViewModel @AssistedInject constructor(
     private fun slashRows() = terminals?.state?.value.slashRows(target)
 
     /**
-     * Sent while the agent works, the prompt waits on the Mac for it to finish; sent
-     * while the Mac is away, it waits above the composer instead.
+     * With [whenDone], the prompt waits on the Mac for the agent at work to finish;
+     * sent while the Mac is away, it waits above the composer instead.
      */
-    private fun deliver(body: String, onSend: ((String) -> Unit)?): Boolean {
-        if (!dispatch(body, onSend)) return false
+    private fun deliver(
+        body: String,
+        onSend: ((String) -> Unit)?,
+        whenDone: Boolean = false
+    ): Boolean {
+        if (!dispatch(body, onSend, whenDone)) return false
         store?.afterSend()
         answers.turnOff()
         historyPicks.dismiss()
@@ -350,9 +361,13 @@ class ComposerViewModel @AssistedInject constructor(
     fun sendReply(text: String): Boolean = dispatch(text, onSend = null)
 
     /** Sends a prompt, or has it wait on the Mac or the phone; false when it can't go. */
-    private fun dispatch(body: String, onSend: ((String) -> Unit)?): Boolean {
+    private fun dispatch(
+        body: String,
+        onSend: ((String) -> Unit)?,
+        whenDone: Boolean = false
+    ): Boolean {
         when {
-            onSend == null && queue.queues() -> queue.queue(body)
+            whenDone -> queue.queue(body)
 
             sendNow(body, onSend) -> noteSent(body)
 

@@ -21,7 +21,7 @@ data class ConversationReplyMeta(val turn: ConversationTurnStats?, val at: Long?
         val effort = turn?.effort.orEmpty()
         if (effort.isNotEmpty()) add(effortName(provider, model, effort, options))
         val output = turn?.tokens?.outputTokens ?: 0
-        if (output > 0) add("${tokenCount(output)} tokens")
+        if (output > 0) add(tokensLabel(output))
         val cost = turn?.let { cost(provider, it) }
         if (cost != null && cost > 0) add(formatCost(cost))
         at?.let { add(clock(it)) }

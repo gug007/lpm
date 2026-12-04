@@ -1,6 +1,6 @@
-# A prompt sent while the tab's agent works waits for it to finish, in a tray above
-# the composer: Edit puts it back in the field, and once the agent is done the
-# prompt goes in and leaves the tray.
+# Send when done (Send's long-press menu, while the tab's agent works) holds a
+# prompt for the agent to finish, in a tray above the composer: Edit puts it back
+# in the field, and once the agent is done the prompt goes in and leaves the tray.
 appId: cx.lpm.mobile
 name: 206-queued-prompts
 tags: [demo, terminal, composer]
@@ -15,11 +15,14 @@ tags: [demo, terminal, composer]
 - extendedWaitUntil:
     visible: "Send"
     timeout: 10000
-- tapOn: "Send"
+- longPressOn: "Send"
+- extendedWaitUntil:
+    visible: "Send when done"
+    timeout: 5000
+- tapOn: "Send when done"
 - extendedWaitUntil:
     visible: "1 queued for when .* is done"
     timeout: 5000
-- assertVisible: "Queue a message.*"
 - assertVisible: "Send now"
 - takeScreenshot: 1-queued
 - tapOn: "Edit"
@@ -28,7 +31,11 @@ tags: [demo, terminal, composer]
     timeout: 5000
 - assertVisible: "Add Apple Pay.*"
 - takeScreenshot: 2-back-in-the-field
-- tapOn: "Send"
+- longPressOn: "Send"
+- extendedWaitUntil:
+    visible: "Send when done"
+    timeout: 5000
+- tapOn: "Send when done"
 - extendedWaitUntil:
     visible: "1 queued for when .* is done"
     timeout: 5000

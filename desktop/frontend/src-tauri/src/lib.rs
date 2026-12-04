@@ -236,8 +236,8 @@ mod keepawake_hold;
 mod keepawake_lid;
 mod keepawake_model;
 mod keepawake_session;
-#[cfg(any(target_os = "linux", test))]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod kokoro_python;
+#[cfg(unix)]
 mod kokoro_venv;
 mod label_git;
 mod label_probes;

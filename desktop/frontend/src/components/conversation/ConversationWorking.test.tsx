@@ -38,4 +38,17 @@ describe("ConversationWorking", () => {
     expect(delays).toEqual([...delays].sort((a, b) => a - b));
     expect(delays[1]).toBeGreaterThan(delays[0]);
   });
+
+  it("says what the turn has written so far, as the terminal does, once there's a count", () => {
+    const draw = (tokens?: number) =>
+      act(() =>
+        root.render(
+          <ConversationWorking status={{ state: "working", since: null }} agent="claude" activity={null} tokens={tokens} />,
+        ),
+      );
+    draw(7140);
+    expect(container.textContent).toMatch(/Working.*· ↓ 7\.1k tokens$/);
+    draw(undefined);
+    expect(container.textContent).not.toContain("tokens");
+  });
 });

@@ -7,8 +7,6 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
     let running: Bool
     let spoken: String
     var nested = false
-    /// Opens itself when this turns true: a step that failed shows why.
-    var opens = false
     @ViewBuilder let line: (_ expanded: Bool) -> Line
     /// What ends the line, before its chevron.
     @ViewBuilder let trailing: () -> Trailing
@@ -35,34 +33,31 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             if expanded { detail() } else { folded() }
         }
-        .onChange(of: opens, initial: true) { _, now in
-            if now { expanded = true }
-        }
     }
 }
 
 extension ConversationStepLine where Trailing == EmptyView {
-    init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false, opens: Bool = false,
+    init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false,
          @ViewBuilder line: @escaping (_ expanded: Bool) -> Line, @ViewBuilder detail: @escaping () -> Detail,
          @ViewBuilder folded: @escaping () -> Folded) {
-        self.init(state: state, running: running, spoken: spoken, nested: nested, opens: opens, line: line,
+        self.init(state: state, running: running, spoken: spoken, nested: nested, line: line,
                   trailing: { EmptyView() }, detail: detail, folded: folded)
     }
 }
 
 extension ConversationStepLine where Folded == EmptyView {
-    init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false, opens: Bool = false,
+    init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false,
          @ViewBuilder line: @escaping (_ expanded: Bool) -> Line, @ViewBuilder trailing: @escaping () -> Trailing,
          @ViewBuilder detail: @escaping () -> Detail) {
-        self.init(state: state, running: running, spoken: spoken, nested: nested, opens: opens, line: line,
+        self.init(state: state, running: running, spoken: spoken, nested: nested, line: line,
                   trailing: trailing, detail: detail, folded: { EmptyView() })
     }
 }
 
 extension ConversationStepLine where Trailing == EmptyView, Folded == EmptyView {
-    init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false, opens: Bool = false,
+    init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false,
          @ViewBuilder line: @escaping (_ expanded: Bool) -> Line, @ViewBuilder detail: @escaping () -> Detail) {
-        self.init(state: state, running: running, spoken: spoken, nested: nested, opens: opens, line: line,
+        self.init(state: state, running: running, spoken: spoken, nested: nested, line: line,
                   trailing: { EmptyView() }, detail: detail, folded: { EmptyView() })
     }
 }

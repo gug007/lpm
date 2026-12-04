@@ -90,9 +90,9 @@ struct TerminalComposer: View {
         model.terminals[project]?.first { $0.id == termId }?.cli ?? ""
     }
     private var memoryAvailable: Bool { terminalTools && !sshProject }
-    /// While the agent works, a prompt waits on the Mac for it to finish; the
-    /// tray's Send now still puts it into the turn.
-    private var queues: Bool { onSend == nil && terminalTools && model.promptQueues(termId, project: project) }
+    /// While the agent works, Send's menu can have a prompt wait on the Mac for it
+    /// to finish; Send itself puts it into the turn, as the terminal does.
+    private var canQueue: Bool { onSend == nil && terminalTools && model.promptQueues(termId, project: project) }
     private var queuedHere: [QueuedPrompt] {
         let tab = model.terminals[project]?.first { $0.id == termId }?.tabKey ?? termId
         return model.queued.items(project: project, tabKey: tab)
@@ -814,7 +814,7 @@ struct TerminalComposer: View {
                     .padding(.vertical, 8)
                     .allowsHitTesting(false)
             }
-            TextField(answerKind?.placeholder ?? (queues ? "Queue a message…" : placeholder),
+            TextField(answerKind?.placeholder ?? placeholder,
                       text: store.textBinding, axis: .vertical)
                 .font(.body)
                 .lineLimit(1...(isFull ? fullLineLimit : 5))
@@ -870,6 +870,11 @@ struct TerminalComposer: View {
     }
 
     @ViewBuilder private func sendMenuItems(_ answerKind: AnswerKind?) -> some View {
+        if canQueue {
+            Button { sendComposed(whenDone: true) } label: { Label("Send when done", systemImage: "text.badge.plus") }
+                .disabled(!canSend)
+        }
+
         Button {
             let text = store.text.trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty {
@@ -958,17 +963,17 @@ struct TerminalComposer: View {
         focused = true
     }
 
-    private func sendComposed() {
+    private func sendComposed(whenDone: Bool = false) {
         switch sendState {
         case .empty:
             if videoIdle { sendVideo(VideoSubject.defaultSubject) }
         case .pending:
             toast = ComposerToast(text: "Still uploading an attachment — try again in a moment.")
         case .ready(let body):
-            deliver(outgoing(body))
+            deliver(outgoing(body), whenDone: whenDone)
         case .droppedFailures(let body):
             toast = ComposerToast(text: "Some attachments failed to upload and were left out.")
-            deliver(outgoing(body))
+            deliver(outgoing(body), whenDone: whenDone)
         }
     }
 
@@ -980,8 +985,8 @@ struct TerminalComposer: View {
 
     /// Deliver a composed body and reset the active tab (closing it if others
     /// exist). Sent while the Mac is away, it waits above the composer instead.
-    private func deliver(_ body: String) {
-        guard dispatch(body) else { return }
+    private func deliver(_ body: String, whenDone: Bool = false) {
+        guard dispatch(body, whenDone: whenDone) else { return }
         store.afterSend()
         store.answer = nil
         dictation.noteSent()
@@ -1000,8 +1005,8 @@ struct TerminalComposer: View {
     }
 
     /// Sends a prompt, or has it wait on the Mac or the phone; false when it can't go.
-    private func dispatch(_ body: String) -> Bool {
-        if queues {
+    private func dispatch(_ body: String, whenDone: Bool = false) -> Bool {
+        if whenDone {
             model.queued.queue(project: project, terminal: termId, text: body)
         } else if sendNow(body) {
             store.noteSent(body, label: label)

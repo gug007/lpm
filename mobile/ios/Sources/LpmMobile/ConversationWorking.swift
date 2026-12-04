@@ -14,13 +14,21 @@ struct WorkingActivity: Equatable {
         if tool.isThought { return WorkingActivity(verb: "Thinking") }
         return WorkingActivity(verb: tool.verb, subject: tool.subject, code: tool.code)
     }
+
+    /// What the live turn has written so far, as the terminal's "↓ 7.1k tokens"
+    /// counts it: kept on the entry that opened the turn, nil until then.
+    static func tokens(_ items: [ConversationItem]) -> Int? {
+        guard let written = items.last(where: \.opensTurn)?.turn?.tokens?.outputTokens, written > 0 else { return nil }
+        return written
+    }
 }
 
-/// The agent at work under its newest entry: what it's at and for how long, as the
-/// desktop shows it (ConversationWorking.tsx).
+/// The agent at work under its newest entry: what it's at, for how long and what it
+/// has written so far, as the desktop shows it (ConversationWorking.tsx).
 struct ConversationWorkingLine: View {
     let agent: ProjectAgentRow
     let activity: WorkingActivity?
+    var tokens: Int?
 
     var body: some View {
         HStack(spacing: 6) {
@@ -38,6 +46,15 @@ struct ConversationWorkingLine: View {
                 HStack(spacing: 0) {
                     Text("· ").accessibilityHidden(true)
                     ElapsedText(since: since, until: agent.until)
+                }
+                .foregroundStyle(.secondary)
+                .fixedSize()
+                .layoutPriority(1)
+            }
+            if let tokens {
+                HStack(spacing: 0) {
+                    Text("· ↓ ").accessibilityHidden(true)
+                    Text(tokensLabel(tokens)).monospacedDigit()
                 }
                 .foregroundStyle(.secondary)
                 .fixedSize()

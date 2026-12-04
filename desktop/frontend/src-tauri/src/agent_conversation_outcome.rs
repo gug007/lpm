@@ -109,7 +109,7 @@ fn count(part: &str) -> Option<(usize, &str)> {
 }
 
 /// Without the escapes that color a terminal's text.
-fn plain(line: &str) -> Cow<'_, str> {
+pub(crate) fn plain(line: &str) -> Cow<'_, str> {
     if !line.contains('\u{1b}') {
         return Cow::Borrowed(line);
     }

@@ -1,4 +1,5 @@
 import { waitingStep } from "./ask";
+import { opensTurn } from "./teammates";
 import type { ConversationItem } from "./types";
 
 export interface WorkingActivity {
@@ -17,4 +18,11 @@ export function workingActivity(items: ConversationItem[]): WorkingActivity | nu
   if (!step) return null;
   if (step.what === "think") return { verb: "Thinking" };
   return { verb: step.verb, subject: step.subject, code: step.code };
+}
+
+/** What the live turn has written so far, as the terminal's "↓ 7.1k tokens"
+ *  counts it: kept on the entry that opened the turn, and undefined until then. */
+export function turnTokens(items: ConversationItem[]): number | undefined {
+  const opened = items.findLast(opensTurn);
+  return opened?.turn?.tokens?.outputTokens || undefined;
 }

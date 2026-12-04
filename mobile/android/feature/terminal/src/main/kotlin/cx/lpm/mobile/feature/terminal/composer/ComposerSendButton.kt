@@ -32,7 +32,8 @@ import cx.lpm.mobile.feature.terminal.R
 private val DuplicateCopies = 2..10
 
 /**
- * Send, with a long-press menu: save the prompt as a draft, or run it in several
+ * Send, with a long-press menu: hold the prompt until the agent at work is done
+ * ([onQueue]), save it as a draft, or run it in several
  * duplicates of the project at once (this terminal being the first copy). A prompt
  * that asks for an [answer] other than text goes out on that answer's mark in the
  * answer accent. With [videoSubjects], video is on and nothing is typed: Send asks
@@ -50,7 +51,8 @@ internal fun ComposerSendButton(
     onTerminal: Boolean = true,
     answer: AnswerKind? = null,
     videoSubjects: VideoSubjects? = null,
-    onVideo: (VideoSubject) -> Unit = {}
+    onVideo: (VideoSubject) -> Unit = {},
+    onQueue: (() -> Unit)? = null
 ) {
     var open by remember { mutableStateOf(false) }
     val colors = LpmTheme.colors
@@ -117,6 +119,14 @@ internal fun ComposerSendButton(
                     )
                 }
             } else {
+                if (onQueue != null) {
+                    ContextMenuItem(
+                        title = stringResource(R.string.composer_send_when_done),
+                        icon = painterResource(DesignR.drawable.ic_playlist_add),
+                        onClick = onQueue,
+                        enabled = canSend
+                    )
+                }
                 ContextMenuItem(
                     title = stringResource(R.string.composer_save_draft),
                     icon = painterResource(DesignR.drawable.ic_move_to_inbox),

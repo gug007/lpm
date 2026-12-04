@@ -142,10 +142,6 @@ export function useComposerSendLater({
     [takeInput, copy.queued],
   );
 
-  // A prompt sent while the agent works: held in the tray above the input,
-  // which says so, until the agent finishes.
-  const queue = useCallback(() => takeInput((prompt, placed) => queueWhenDone(prompt, null, placed)), [takeInput]);
-
   return {
     picker,
     openForPrompt,
@@ -153,7 +149,6 @@ export function useComposerSendLater({
     close,
     pick,
     sendWhenDone,
-    queue,
     whenDoneHint: copy.hint,
     draftsOpen: draftsOpen && shown,
     closeDrafts,

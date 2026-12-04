@@ -96,6 +96,8 @@ export interface ToolItem extends Entry {
   agent?: AgentRun;
   /** On a command still running: the last lines it printed. */
   tail?: string[];
+  /** On a command still running whose subject is what the agent said it's for: the command, on one line. */
+  command?: string;
   /** On a thought ("Thought for 31s"): its words, when the transcript kept them. */
   thinking?: string;
 }

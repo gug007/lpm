@@ -76,6 +76,26 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertFalse(ids([prompt("p"), think("k0"), text("a"), think("k1"), text("b")]).contains("work:p"))
     }
 
+    func testFoldsCommandsRunOneAfterAnotherOnceOverTheRunningOneOnItsOwnLine() {
+        let run = { (id: String, extra: [String: Any]) in self.tool(id, "run", ["verb": "Ran"].merging(extra) { $1 }) }
+        let think = tool("k1", "think", ["verb": "Thought for 20s"])
+        let items = [prompt("p"), run("x1", [:]), run("x2", ["state": "failed"]), think, run("x3", [:]),
+                     run("x4", ["verb": "Running", "state": "running"])]
+        let drawn = rows(items, live: true)
+        XCTAssertEqual(steps(drawn[1]), ["commands:x1", "x4"])
+        if case .steps(let steps) = drawn[1], case .commands(let calls) = steps[0] {
+            XCTAssertEqual(calls.map(\.id), ["x1", "x2", "k1", "x3"])
+            XCTAssertEqual(commandsLabel(calls), "Ran 3 commands")
+        } else {
+            XCTFail("no commands")
+        }
+        let lone = rows([prompt("p"), run("x1", [:]), think, tool("r1", "read")], live: true)
+        XCTAssertEqual(steps(lone[1]), ["x1", "k1", "r1"])
+        let split = rows([prompt("p"), run("x1", [:]), run("x2", [:]), run("x3", [:]), run("x4", [:])], live: true,
+                         splitAt: "x3")
+        XCTAssertEqual(split.map(steps), [nil, ["commands:x1"], ["commands:x3"]])
+    }
+
     func testPutsNeighbouringStepsOnOneCardASubagentOnItsOwn() {
         let items = [
             prompt("p"), tool("e1", "edit"), tool("x1", "run"), tool("r1", "read"), tool("r2", "read"),

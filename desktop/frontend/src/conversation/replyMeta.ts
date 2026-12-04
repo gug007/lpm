@@ -32,6 +32,9 @@ export function tokenCount(n: number): string {
   return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
+// "18.4k tokens".
+export const tokensLabel = (n: number) => `${tokenCount(n)} tokens`;
+
 export type MetaProvider = "claude" | "codex";
 
 function modelOf(provider: MetaProvider, model: string): string {
@@ -63,7 +66,7 @@ export function metaParts(provider: MetaProvider, meta: ReplyMeta): MetaPart[] {
   if (turn.model) parts.push({ text: modelOf(provider, turn.model), title: turn.model });
   if (turn.effort) parts.push({ text: effortOf(provider, turn.model ?? "", turn.effort), title: "Reasoning level" });
   if (turn.tokens && turn.tokens.outputTokens > 0) {
-    parts.push({ text: `${tokenCount(turn.tokens.outputTokens)} tokens`, title: tokensTitle(turn.tokens) });
+    parts.push({ text: tokensLabel(turn.tokens.outputTokens), title: tokensTitle(turn.tokens) });
   }
   const cost = turnCost(provider, turn);
   if (cost !== undefined && cost > 0) {

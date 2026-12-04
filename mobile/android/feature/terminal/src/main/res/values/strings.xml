@@ -148,6 +148,14 @@
         <item quantity="one">Read %d file</item>
         <item quantity="other">Read %d files</item>
     </plurals>
+    <plurals name="conversation_ran">
+        <item quantity="one">Ran %d command</item>
+        <item quantity="other">Ran %d commands</item>
+    </plurals>
+    <plurals name="conversation_failed">
+        <item quantity="one">%d failed</item>
+        <item quantity="other">%d failed</item>
+    </plurals>
     <plurals name="conversation_agent_steps">
         <item quantity="one">%1$s step</item>
         <item quantity="other">%1$s steps</item>
@@ -218,7 +226,7 @@
 
     <!-- Composer -->
     <string name="composer_placeholder">Message</string>
-    <string name="composer_queue_placeholder">Queue a message…</string>
+    <string name="composer_send_when_done">Send when done</string>
     <plurals name="composer_queued_header">
         <item quantity="one">%1$d queued for when %2$s is done</item>
         <item quantity="other">%1$d queued for when %2$s is done</item>

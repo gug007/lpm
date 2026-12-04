@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import type { WorkingActivity } from "../../conversation/activity";
+import { tokensLabel } from "../../conversation/replyMeta";
 import { formatDuration } from "../../jobsFormat";
 import { PAUSED_LABEL, PAUSED_TONE, shellsLabel } from "../../agentPause";
 import type { AgentSessionProvider } from "../../agentSession";
@@ -12,18 +13,20 @@ import { MONO } from "./conversationScope";
 const WAVE_START_S = 0.65;
 const WAVE_STEP_S = 0.06;
 
-// The agent at work under its newest entry: what it's at ("Reading page.tsx")
-// and for how long. Its mark breathes while it works, a wave runs through the
-// verb's letters each time the mark reaches full size, and both stand still
-// while it's paused.
+// The agent at work under its newest entry: what it's at ("Reading page.tsx"),
+// for how long and what it has written so far, as the terminal's line says.
+// Its mark breathes while it works, a wave runs through the verb's letters each
+// time the mark reaches full size, and both stand still while it's paused.
 export function ConversationWorking({
   status,
   agent,
   activity,
+  tokens,
 }: {
   status: PaneAgentStatus;
   agent: AgentSessionProvider;
   activity: WorkingActivity | null;
+  tokens?: number;
 }) {
   const now = useNow(status.since !== null, 1000);
   const elapsed = status.since !== null ? formatDuration(Math.floor((now - status.since) / 1000)) : null;
@@ -75,6 +78,12 @@ export function ConversationWorking({
         <span className="shrink-0 tabular-nums text-[var(--text-muted)]">
           <span aria-hidden="true">· </span>
           {elapsed}
+        </span>
+      )}
+      {tokens !== undefined && (
+        <span className="shrink-0 tabular-nums text-[var(--text-muted)]">
+          <span aria-hidden="true">· ↓ </span>
+          {tokensLabel(tokens)}
         </span>
       )}
     </p>

@@ -5,11 +5,11 @@ import { createContext, useCallback, useContext, useState } from "react";
 // drawn, so a row scrolled away and back is drawn anew and reads it from here.
 export const ConversationKeptContext = createContext<Map<string, boolean> | null>(null);
 
-// An open-or-shut kept under `key`, starting `initial` until the reader picks;
-// held by the component alone where there's no conversation or no key.
-export function useKept(key: string | undefined, initial = false): [boolean, (open: boolean) => void] {
+// An open-or-shut kept under `key`, shut until the reader picks; held by the
+// component alone where there's no conversation or no key.
+export function useKept(key: string | undefined): [boolean, (open: boolean) => void] {
   const kept = useContext(ConversationKeptContext);
-  const read = () => (key === undefined ? undefined : kept?.get(key)) ?? initial;
+  const read = () => (key === undefined ? undefined : kept?.get(key)) ?? false;
   const [held, setHeld] = useState(() => ({ key, open: read() }));
   if (held.key !== key) setHeld({ key, open: read() });
   const set = useCallback(

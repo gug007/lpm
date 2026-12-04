@@ -1,44 +1,52 @@
-// Kokoro on Linux lives in its own Python virtual environment in the lpm
-// directory. Distributions mark the system Python as externally managed (PEP
-// 668), so `pip3 install` into it is refused, and pip itself is often missing.
+// Kokoro on macOS and Linux lives in its own Python virtual environment in the
+// lpm directory. Homebrew's Python and the distributions' mark themselves
+// externally managed (PEP 668), so `pip3 install` into them is refused, and
+// pip itself is often missing on Linux.
 
+use crate::kokoro_python;
+use std::ops::RangeInclusive;
 use std::path::PathBuf;
-use std::process::{Command, Output};
+use std::process::Output;
+
+/// The Pythons Kokoro's releases install on: 3.10 to 3.12 for the current
+/// ones, 3.9 for the last that still took it. Past 3.12 its pinned packages
+/// have nothing to install.
+const SUPPORTED: RangeInclusive<(u32, u32)> = (3, 9)..=(3, 12);
 
 fn venv_dir() -> PathBuf {
     crate::config::lpm_dir().join("kokoro")
 }
 
-fn venv_python() -> PathBuf {
+pub fn venv_python() -> PathBuf {
     venv_dir().join("bin").join("python3")
 }
 
-/// The interpreter that has Kokoro: the environment's once it exists, the
-/// system one otherwise (a Kokoro the user installed there themselves).
-pub fn python() -> Command {
-    let venv = venv_python();
-    if venv.is_file() {
-        crate::osproc::command(venv)
-    } else {
-        crate::osproc::command("python3")
-    }
-}
-
 pub fn install() -> Result<(), String> {
-    if !venv_python().is_file() {
+    let python = venv_python();
+    // A copy whose base Python was removed since has a python3 that no longer runs.
+    if !kokoro_python::runs(&python, "") {
         let dir = venv_dir();
-        let out = crate::osproc::command("python3")
+        let _ = std::fs::remove_dir_all(&dir);
+        let pythons: Vec<_> = kokoro_python::on_path()
+            .into_iter()
+            .map(|p| {
+                let version = kokoro_python::version(&p);
+                (p, version)
+            })
+            .collect();
+        let base = pick_base(&pythons).ok_or_else(no_python)?;
+        let out = crate::osproc::command(&base)
             .arg("-m")
             .arg("venv")
             .arg(&dir)
             .output()
-            .map_err(|e| python_missing(&e))?;
+            .map_err(|e| format!("start {}: {e}", base.display()))?;
         if !out.status.success() {
             let _ = std::fs::remove_dir_all(&dir);
             return Err(venv_failed(&combined(&out)));
         }
     }
-    let out = crate::osproc::command(venv_python())
+    let out = crate::osproc::command(&python)
         .args([
             "-m",
             "pip",
@@ -67,11 +75,23 @@ pub fn uninstall() -> Result<(), String> {
     }
 }
 
-fn python_missing(err: &std::io::Error) -> String {
-    if err.kind() == std::io::ErrorKind::NotFound {
-        "Kokoro needs Python 3. Install python3 and python3-venv with your package manager, then try again.".into()
+/// The newest Python Kokoro supports, the earliest on PATH among equals; with
+/// none, the first one, and pip says what's missing.
+fn pick_base(pythons: &[(PathBuf, Option<(u32, u32)>)]) -> Option<PathBuf> {
+    pythons
+        .iter()
+        .filter_map(|(p, v)| Some((p, (*v)?)))
+        .filter(|(_, v)| SUPPORTED.contains(v))
+        .min_by_key(|(_, v)| std::cmp::Reverse(*v))
+        .map(|(p, _)| p.clone())
+        .or_else(|| pythons.first().map(|(p, _)| p.clone()))
+}
+
+fn no_python() -> String {
+    if cfg!(target_os = "macos") {
+        "Kokoro needs Python 3. Install it (brew install python@3.12), then try again.".into()
     } else {
-        format!("start python3: {err}")
+        "Kokoro needs Python 3. Install python3 and python3-venv with your package manager, then try again.".into()
     }
 }
 
@@ -94,9 +114,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_missing_python_says_what_to_install() {
-        let err = std::io::Error::from(std::io::ErrorKind::NotFound);
-        assert!(python_missing(&err).contains("python3-venv"));
+    fn no_python_says_what_to_install() {
+        let want = if cfg!(target_os = "macos") { "python@3.12" } else { "python3-venv" };
+        assert!(no_python().contains(want));
     }
 
     #[test]
@@ -105,5 +125,34 @@ mod tests {
         assert!(venv_failed(ubuntu).contains("sudo apt install python3-venv"));
         assert!(venv_failed("Error: [Errno 13] Permission denied")
             .starts_with("python3 -m venv failed"));
+    }
+
+    fn py(path: &str, version: Option<(u32, u32)>) -> (PathBuf, Option<(u32, u32)>) {
+        (PathBuf::from(path), version)
+    }
+
+    #[test]
+    fn the_base_is_the_newest_python_kokoro_supports() {
+        let homebrew_only = [
+            py("/opt/homebrew/bin/python3", Some((3, 15))),
+            py("/opt/homebrew/bin/python3.13", Some((3, 13))),
+            py("/usr/bin/python3", Some((3, 9))),
+        ];
+        assert_eq!(pick_base(&homebrew_only), Some("/usr/bin/python3".into()));
+
+        let with_312 = [
+            py("/opt/homebrew/bin/python3", Some((3, 15))),
+            py("/opt/homebrew/bin/python3.12", Some((3, 12))),
+            py("/usr/local/bin/python3.12", Some((3, 12))),
+            py("/usr/bin/python3", Some((3, 9))),
+        ];
+        assert_eq!(pick_base(&with_312), Some("/opt/homebrew/bin/python3.12".into()));
+    }
+
+    #[test]
+    fn with_no_supported_python_the_first_one_is_tried() {
+        let pythons = [py("/usr/bin/python3", Some((3, 13))), py("/broken/python3", None)];
+        assert_eq!(pick_base(&pythons), Some("/usr/bin/python3".into()));
+        assert_eq!(pick_base(&[]), None);
     }
 }

@@ -76,6 +76,47 @@ class ConversationRowTest {
     }
 
     @Test
+    fun `commands run one after another fold once over, the running one on its own line`() {
+        val failed = ConversationTool.State.Failed
+        val running = ConversationTool.State.Running
+        val items = listOf(
+            prompt("p"),
+            call("x1", "run"),
+            call("x2", "run", failed),
+            call("k1", "think"),
+            call("x3", "run"),
+            call("x4", "run", running)
+        )
+        val steps = (rows(items, live = true)[1] as ConversationRow.Steps).steps
+        assertEquals(listOf("commands:x1", "x4"), steps.map { it.id })
+        val run = steps[0] as ConversationStep.Commands
+        assertEquals(listOf("x1", "x2", "k1", "x3"), run.items.map { it.id })
+        assertEquals(3, run.ran)
+        val lone =
+            rows(
+                listOf(prompt("p"), call("x1", "run"), call("k1", "think"), call("r1", "read")),
+                true
+            )
+        assertEquals(
+            listOf("x1", "k1", "r1"),
+            (lone[1] as ConversationRow.Steps).steps.map {
+                it.id
+            }
+        )
+        val split = ConversationRow.rows(
+            listOf(prompt("p")) + listOf("x1", "x2", "x3", "x4").map { call(it, "run") },
+            live = true,
+            zone = zone,
+            today = today,
+            splitAt = "x3"
+        )
+        assertEquals(
+            listOf(listOf("commands:x1"), listOf("commands:x3")),
+            split.drop(1).map { row -> (row as ConversationRow.Steps).steps.map { it.id } }
+        )
+    }
+
+    @Test
     fun `a run going on says what its last call is at`() {
         val row = rows(
             listOf(
@@ -85,7 +126,6 @@ class ConversationRowTest {
         ).single() as ConversationRow.Steps
         val run = row.steps.single() as ConversationStep.Lookups
         assertEquals("r2", run.running?.subject)
-        assertTrue(run.failed)
     }
 
     @Test

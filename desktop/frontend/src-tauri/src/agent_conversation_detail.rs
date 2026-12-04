@@ -2,7 +2,7 @@
 //! the list itself carries only the line.
 use crate::agent_conversation::{capped, flag, list, str_of, Transcript};
 use crate::agent_conversation_claude::tool_results;
-use crate::agent_conversation_codex::{item_id, output, script};
+use crate::agent_conversation_codex::{error, item_id, output, script};
 use crate::agent_conversation_proposal::proposed;
 use crate::agent_conversation_tools::{result_text, subagent_report};
 use crate::agent_session_titles::AgentProvider;
@@ -251,7 +251,7 @@ fn codex_parts(item: &Value, nth: usize) -> Vec<Part> {
             let result = item.get("result").unwrap_or(&Value::Null);
             let text = match result_text(result) {
                 text if !text.is_empty() => text,
-                _ => str_of(item, "error").to_string(),
+                _ => error(item).to_string(),
             };
             parts.extend(ending_part("Output", Style::Code, &text));
         }

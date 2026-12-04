@@ -56,8 +56,9 @@ extension ConversationRow {
 
     /// The rows for `items`, oldest first:
     /// - neighbouring steps share one card, reads and searches among them folding
-    ///   into one line, and a subagent gets a card of its own, or a line on one
-    ///   card with the others sent off with it;
+    ///   into one line, and commands too once they're over, the way the terminal
+    ///   shows them, while a subagent gets a card of its own, or a line on one card
+    ///   with the others sent off with it;
     /// - a finished turn's work, from its prompt to its answer, folds behind one
     ///   line, its neighbouring edits as one, and the turn ends with the files it
     ///   changed;
@@ -161,6 +162,29 @@ private extension ConversationItem {
     var isPlan: Bool { tool?.todos != nil }
 }
 
+/// The run of calls drawn as one line once it holds more than one that a thought
+/// doesn't join: reads and searches, commands that are over (one still running keeps
+/// its own line, with its clock and what it prints), or a finished turn's edits.
+private enum Batch {
+    case lookups, commands, edits
+
+    /// A thought between reads or commands stays in their run rather than breaking it up.
+    static func of(_ tool: ConversationTool, open: Batch?, work: Bool) -> Batch? {
+        if tool.isLookup { return .lookups }
+        if tool.isCommand { return .commands }
+        if work, tool.what == "edit", tool.state == .done { return .edits }
+        return tool.isThought && open != .edits ? open : nil
+    }
+
+    func step(_ items: [ConversationItem]) -> ConversationStep {
+        switch self {
+        case .lookups: .lookups(items)
+        case .commands: .commands(items)
+        case .edits: .edits(items)
+        }
+    }
+}
+
 /// Draws a turn's parts in order, keeping where the last day started.
 private struct RowDrawer {
     let calendar: Calendar
@@ -184,19 +208,17 @@ private struct RowDrawer {
         let last = reply?.last
         let lead = reply?.dropLast() ?? []
         var run: [ConversationStep] = []
-        var lookups: [ConversationItem] = []
-        var edits: [ConversationItem] = []
+        var batch: (kind: Batch, items: [ConversationItem])?
         // The subagents sent off since an entry of any other kind.
         var agents: [ConversationItem] = []
         func settle() {
-            if lookups.filter({ $0.tool?.isLookup == true }).count > 1 {
-                run.append(.lookups(lookups))
+            guard let (kind, items) = batch else { return }
+            if items.lazy.filter({ $0.tool?.isThought == false }).count > 1 {
+                run.append(kind.step(items))
             } else {
-                run += lookups.map(ConversationStep.tool)
+                run += items.map(ConversationStep.tool)
             }
-            if edits.count > 1 { run.append(.edits(edits)) } else { run += edits.map(ConversationStep.tool) }
-            lookups = []
-            edits = []
+            batch = nil
         }
         func flush() {
             settle()
@@ -230,16 +252,15 @@ private struct RowDrawer {
                 agents = sentWith + [item]
                 if !sentWith.isEmpty { rows.removeLast() }
                 rows.append(agents.count > 1 ? .agents(agents) : .agent(item))
-            } else if tool.isLookup || (tool.isThought && !lookups.isEmpty) {
-                // A thought between reads stays in their run rather than breaking it up.
-                if !edits.isEmpty { settle() }
-                lookups.append(item)
-            } else if work, tool.what == "edit", tool.state == .done {
-                if !lookups.isEmpty { settle() }
-                edits.append(item)
             } else {
-                settle()
-                run.append(.tool(item))
+                let kind = Batch.of(tool, open: batch?.kind, work: work)
+                if kind != batch?.kind { settle() }
+                if let kind {
+                    if batch == nil { batch = (kind, []) }
+                    batch?.items.append(item)
+                } else {
+                    run.append(.tool(item))
+                }
             }
         }
         flush()

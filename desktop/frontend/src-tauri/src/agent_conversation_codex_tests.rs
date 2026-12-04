@@ -167,6 +167,15 @@ fn other_items_read_as_lines() {
         ),
         ("Used", "get_issue", "linear")
     );
+    let failed = call(item(
+        "m2",
+        json!({"type": "McpToolCall", "server": "linear", "tool": "get_issue", "status": "failed",
+               "error": {"message": "tool call failed\nissue LIN-9 not found"}}),
+    ));
+    assert_eq!(
+        (failed.state, failed.note.as_str()),
+        (ToolState::Failed, "issue LIN-9 not found")
+    );
     let search = call(item(
         "w",
         json!({"type": "Extension", "kind": "web.search", "query": "tauri 2", "action": {"type": "search"}}),
@@ -295,7 +304,8 @@ fn a_command_says_how_its_tests_went() {
     assert_eq!(tested("completed", 0, "  23 passing (40ms)\n"), "23 passed");
     let failed = "test result: FAILED. 21 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n";
     assert_eq!(tested("failed", 101, failed), "2 failed, 21 passed");
-    assert_eq!(tested("failed", 1, "boom\n"), "exit 1");
+    assert_eq!(tested("failed", 1, "boom\n"), "exit 1 · boom");
+    assert_eq!(tested("failed", 1, ""), "exit 1");
     assert_eq!(tested("completed", 0, "built\n"), "");
 }
 

@@ -18,7 +18,7 @@ function stepText(item: ToolItem): string {
 }
 
 // One thing the agent did, on one line of its card; a click opens what it was
-// given and what came back. A failed call opens itself.
+// given and what came back. A failed call stays shut: its note says why.
 export const ConversationStep = memo(function ConversationStep({ item }: { item: ToolItem }) {
   const { openFile } = useConversationScope();
   const live = useConversationState((state) => state.live);
@@ -28,8 +28,7 @@ export const ConversationStep = memo(function ConversationStep({ item }: { item:
   const running = tone === "running" && item.what === "run";
   const verb = tone === "stopped" ? (item.past ?? item.verb) : item.verb;
   const note = tone === "stopped" ? [item.note, "stopped"].filter(Boolean).join(" · ") : item.note;
-  // Kept apart once it failed, so a step that fails opens again.
-  const [open, setOpen] = useKept(`step:${item.id}${failed ? ":failed" : ""}`, failed);
+  const [open, setOpen] = useKept(`step:${item.id}`);
   const { onContextMenu, menu } = useConversationMenu();
 
   const copy = (text: string) => void copyToClipboard(text);
@@ -59,7 +58,7 @@ export const ConversationStep = memo(function ConversationStep({ item }: { item:
         )}
         {running && item.at !== undefined && <ConversationStepClock since={item.at} />}
       </ConversationFoldRow>
-      {running && <ConversationStepTail lines={item.tail ?? []} />}
+      {running && <ConversationStepTail command={item.command} lines={item.tail ?? []} />}
       {open ? <ConversationStepDetail item={item} /> : previewed && <ConversationEditPreview item={item} />}
       {menu(menuItems)}
     </div>

@@ -79,6 +79,9 @@ struct ConversationMeter: Equatable {
     }
 }
 
+/// "18k tokens".
+func tokensLabel(_ n: Int) -> String { "\(tokenCount(n)) tokens" }
+
 /// "950", "1.8k", "61k", "1.2M".
 func tokenCount(_ n: Int) -> String {
     if n < 1000 { return "\(n)" }

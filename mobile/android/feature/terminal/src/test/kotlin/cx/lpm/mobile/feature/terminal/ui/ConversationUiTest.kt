@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,7 +23,9 @@ import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.ConversationTool.State
+import cx.lpm.mobile.core.model.ConversationTurnStats
 import cx.lpm.mobile.core.model.ProjectAgentRow
+import cx.lpm.mobile.core.model.UsageTokens
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.feature.terminal.conversation.ConversationActions
 import cx.lpm.mobile.feature.terminal.conversation.ConversationScreen
@@ -71,6 +75,16 @@ class ConversationUiTest {
         loaded = true
     )
 
+    private val working = ProjectAgentRow(
+        id = "claude_t1",
+        state = AgentState.Working,
+        title = "Claude",
+        provider = "claude",
+        terminalId = "t1",
+        since = null,
+        until = null
+    )
+
     private fun tool(
         id: String,
         what: String,
@@ -79,12 +93,16 @@ class ConversationUiTest {
         path: String = "",
         changes: Pair<Int, Int>? = null,
         state: State = State.Done,
-        at: Long? = null
+        at: Long? = null,
+        code: Boolean = true,
+        note: String = "",
+        command: String = ""
     ) = ConversationItem(
         id,
         Kind.Tool(
             ConversationTool(
-                what, verb, subject, true, path, changes?.first, changes?.second, "", state
+                what, verb, subject, code, path, changes?.first, changes?.second, note, state,
+                command = command
             )
         ),
         at
@@ -159,8 +177,31 @@ class ConversationUiTest {
     }
 
     @Test
-    fun `a step that failed opens to why`() {
-        show(items(tool("x", "run", "Ran", "npm test", state = State.Failed)))
+    fun `a running command said in words shows the command under it`() {
+        val items = listOf(
+            tool(
+                "x", "run", "Running", "Count characters in X draft posts",
+                state = State.Running, code = false, command = "python3 count_chars.py x-drafts.md"
+            )
+        )
+        show(
+            ConversationUiState(
+                items = items,
+                rows = ConversationRow.rows(items, live = true),
+                loaded = true,
+                paced = true
+            )
+        )
+        compose.onNodeWithText("⎿ $ python3 count_chars.py x-drafts.md").assertExists()
+        compose.onAllNodesWithText("Open in Terminal").assertCountEquals(1)
+    }
+
+    @Test
+    fun `a step that failed stays one line, saying why, until it's tapped`() {
+        show(items(tool("x", "run", "Ran", "npm test", state = State.Failed, note = "exit 1 · boom")))
+        compose.onNodeWithText("all good").assertDoesNotExist()
+        assertEquals(emptyList<String>(), events)
+        compose.onNodeWithContentDescription("Failed, Ran npm test, exit 1 · boom").performClick()
         compose.onNodeWithText("all good").assertExists()
         assertEquals(listOf("detail x"), events)
     }
@@ -231,35 +272,29 @@ class ConversationUiTest {
 
     @Test
     fun `an agent just started shows it at work, not an empty conversation`() {
-        val agent = ProjectAgentRow(
-            id = "claude_t1",
-            state = AgentState.Working,
-            title = "Claude",
-            provider = "claude",
-            terminalId = "t1",
-            since = null,
-            until = null
-        )
-        show(ConversationUiState(loaded = true, agent = agent))
+        show(ConversationUiState(loaded = true, agent = working))
         compose.onNodeWithText("No Conversation Yet").assertDoesNotExist()
         compose.onNodeWithText("Working").assertExists()
     }
 
     @Test
     fun `the working line names the step under way`() {
-        val agent = ProjectAgentRow(
-            id = "claude_t1",
-            state = AgentState.Working,
-            title = "Claude",
-            provider = "claude",
-            terminalId = "t1",
-            since = null,
-            until = null
-        )
         val running = tool("r", "run", "Running", "npm test", state = State.Running)
-        show(items(ConversationItem("p", Kind.Prompt("ship it", 0)), running).copy(agent = agent))
+        show(items(ConversationItem("p", Kind.Prompt("ship it", 0)), running).copy(agent = working))
         compose.onNodeWithText("Running").assertExists()
         compose.onNodeWithText("Working").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the working line says what the turn has written so far`() {
+        val written = UsageTokens(0, 0, 0, 0, 0, 7140, 0, 7140)
+        val prompt = ConversationItem(
+            "p",
+            Kind.Prompt("ship it", 0),
+            turn = ConversationTurnStats(tokens = written)
+        )
+        show(items(prompt).copy(agent = working))
+        compose.onNodeWithText("7.1k tokens").assertExists()
     }
 
     @Test

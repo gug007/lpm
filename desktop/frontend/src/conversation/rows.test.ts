@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedFiles, conversationRows, dayLabel, gapLabel, livePlan, lookupsLabel, rowHolds, sameRow, workParts } from "./rows";
+import { changedFiles, commandsLabel, conversationRows, dayLabel, gapLabel, livePlan, lookupsLabel, rowHolds, sameRow, workParts } from "./rows";
 import type { ConversationItem, ToolItem } from "./types";
 
 const now = new Date(2026, 11, 2, 12, 0, 0).getTime();
@@ -39,6 +39,26 @@ describe("conversationRows", () => {
     const work = done[1].kind === "work" ? done[1].work : null;
     expect(work?.steps).toBe(3);
     expect(kinds([prompt("p"), think("k0"), text("a"), think("k1"), text("b")])).not.toContain("work:p");
+  });
+
+  it("folds commands run one after another once they're over, the running one on its own line", () => {
+    const run = (id: string, extra: Partial<ToolItem> = {}) => tool(id, "run", { verb: "Ran", ...extra });
+    const think = tool("k1", "think", { verb: "Thought for 20s" });
+    const items = [prompt("p"), run("x1"), run("x2", { state: "failed" }), think, run("x3"), run("x4", { verb: "Running", state: "running" })];
+    const [, steps] = conversationRows(items, true, { now });
+    expect(steps.kind === "steps" && steps.steps.map((entry) => entry.id)).toEqual(["commands:x1", "x4"]);
+    const commands = steps.kind === "steps" ? steps.steps[0] : null;
+    expect(commands?.kind === "commands" && commands.calls.map((call) => call.id)).toEqual(["x1", "x2", "k1", "x3"]);
+    expect(commandsLabel(commands?.kind === "commands" ? commands.calls : [])).toBe("Ran 3 commands");
+    const lone = [prompt("p"), run("x1"), think, tool("r1", "read")];
+    const [, card] = conversationRows(lone, true, { now });
+    expect(card.kind === "steps" && card.steps.map((entry) => entry.id)).toEqual(["x1", "k1", "r1"]);
+    const split = conversationRows([prompt("p"), run("x1"), run("x2"), run("x3"), run("x4")], true, { now, splitAt: "x3" });
+    expect(split.map((row) => row.kind === "steps" && row.steps.map((entry) => entry.id))).toEqual([
+      false,
+      ["commands:x1"],
+      ["commands:x3"],
+    ]);
   });
 
   it("puts neighbouring steps on one card, a subagent on its own", () => {

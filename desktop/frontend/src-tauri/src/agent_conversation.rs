@@ -113,6 +113,10 @@ pub(crate) struct ToolCall {
     /// On a command still running: the last lines it printed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) tail: Option<Vec<String>>,
+    /// On a command still running whose subject is what the agent said it's
+    /// for: the command, on one line, as the terminal shows it under that.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) command: String,
     /// On a thought: its words, when the transcript kept them.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) thinking: String,
@@ -168,6 +172,7 @@ impl ToolCall {
             todos: None,
             agent: None,
             tail: None,
+            command: String::new(),
             thinking: String::new(),
             took_ms: 0,
         }
@@ -188,6 +193,7 @@ impl ToolCall {
         if let Some(done) = self.done.take() {
             self.verb = done.to_string();
         }
+        self.command = String::new();
         self.state = state;
     }
 

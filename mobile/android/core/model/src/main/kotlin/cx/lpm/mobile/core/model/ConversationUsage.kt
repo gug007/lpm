@@ -74,6 +74,9 @@ data class ConversationMeter(val usage: ConversationUsage, val provider: String)
     }
 }
 
+/** "18k tokens". */
+fun tokensLabel(n: Long): String = "${tokenCount(n)} tokens"
+
 /** "950", "1.8k", "61k", "1.2M". */
 fun tokenCount(n: Long): String = when {
     n < 1000 -> "$n"

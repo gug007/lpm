@@ -961,15 +961,16 @@ finishes its turn, then `review` until someone ticks it.
 
 ### Queued prompts
 
-Only when `features` has `"queuedPrompts"`. A prompt sent to an agent's tab while the
-agent is at work waits on the Mac and goes in once the agent is done, as one sent from
-the desktop's composer does (it's a Send later prompt of the "when done" kind). The
+Only when `features` has `"queuedPrompts"`. A prompt sent with Send when done (the
+Send button's menu, offered while the tab's agent is at work) waits on the Mac and goes
+in once the agent is done, as one sent with the desktop composer's Send when done does
+(it's a Send later prompt of the "when done" kind). The
 main window types it in, so nothing goes in while it's closed. Each tab's queue shows
 in a tray above its composer, as on the desktop: "N queued for when <tab> is done", and
 on each prompt Edit (take it off and put its text back in the field), Remove, and Send
 now, which types it into the turn at work the way a prompt sent to the terminal does.
-While the tab's agent works and the Mac offers this, the composer's placeholder reads
-"Queue a message…" and Send queues instead of typing into the terminal.
+Send itself always types into the terminal, so a prompt sent mid-turn goes to the agent
+the way one typed there does.
 
 | Request | Reply |
 |---|---|
@@ -1190,7 +1191,10 @@ predates it). And one of:
   Claude turn on fast mode. **TokenUsage** is the `stats` one: `{ "inputTokens",
   "cachedInputTokens", "cacheCreationInputTokens", "cacheCreation1hInputTokens",
   "cacheReadInputTokens", "outputTokens", "reasoningTokens", "totalTokens" }`. Left out
-  until a reply says them, and by a Mac that predates it.
+  until a reply says them, and by a Mac that predates it. While the agent works, the
+  working line ends with what the newest turn's entry has written so far, as the
+  terminal counts it: "Working · 1m 21s · ↓ 7.1k tokens", from its `outputTokens`, left
+  off while that's 0 or missing.
 - `"kind": "text"`, `"text"`, `"media"?: [{ "path", "kind": "image"\|"video", "made"?: true,
   "width"?: N, "height"?: N, "duration"?: N, "poster"? }…]` — what the agent said, as
   markdown, and the pictures and videos it names that are files on the Mac, in the order it
@@ -1210,9 +1214,11 @@ predates it). And one of:
   ended: how its tests went when it printed the summary vitest, jest, cargo test, pytest
   or mocha end with — "23 passed", "2 failed, 21 passed", "23 passed, 1 skipped": failed
   first, none of what counted 0, cargo's test binaries added up, ignored, pending and
-  todo as skipped, a pytest error as failed — else "exit N" for one that failed with a
-  known exit code. A call has "denied", "stopped" or "in the background" instead when
-  that is what happened. A call still `running` in a
+  todo as skipped, a pytest error as failed — else "exit N · <the last line it printed>"
+  ("exit 1 · no such file", plain "exit N" when it printed nothing) for one that failed
+  with a known exit code. Any other failed call's note is the last line of its error. A
+  failed step stays one line until it's opened: its note says why. A call has "denied",
+  "stopped" or "in the background" instead when that is what happened. A call still `running` in a
   conversation whose agent isn't working was never finished: draw it as stopped, worded
   with `past` — what `verb` becomes once the call is over ("Ran"), sent only while it
   runs — and "stopped" after its note: "Ran" "npm test" · "stopped". A Mac that
@@ -1241,6 +1247,12 @@ predates it). And one of:
   agent works, the line shows how long the command has run, from its `at`, and under
   it those lines and Open in Terminal. A Mac that predates `tail`, a Windows Mac and
   other agents leave it out: the line and its time still show.
+  A Claude Code `"run"` still `running` whose `subject` is what the agent said it's for
+  (not the command itself) carries `"command"`: the command on one line, without the
+  `cd` it opens with, gone once it's over. Draw it under the line as `⎿ $ <command>`,
+  truncated, with Open in Terminal at its end and the `tail` lines under it, the way
+  the terminal shows a running command. A Mac that predates it leaves it out: Open in
+  Terminal goes under the `tail` lines, as before.
   A `"think"` is what the agent thought before it acted, its `verb` saying for how long
   ("Thought for 31s", or "Thought"): Claude Code's thinking, timed from the record
   before it, and Codex's reasoning, timed from its start to its end. It carries

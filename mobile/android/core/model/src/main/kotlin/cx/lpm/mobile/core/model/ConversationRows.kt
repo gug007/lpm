@@ -95,8 +95,8 @@ sealed interface ConversationRow {
 }
 
 /**
- * One line of a run of steps: a call, neighbouring reads and searches as one, or in a
- * finished turn's work, neighbouring edits as one.
+ * One line of a run of steps: a call, neighbouring reads and searches as one, neighbouring
+ * commands that are over as one, or in a finished turn's work, neighbouring edits as one.
  */
 sealed interface ConversationStep {
     val id: String
@@ -117,11 +117,16 @@ sealed interface ConversationStep {
         }.filter { it.isLookup }
         val reads: Int get() = calls.count { it.isRead }
         val searches: Int get() = calls.count { !it.isRead }
-        val failed: Boolean get() = calls.any { it.state == ConversationTool.State.Failed }
 
         /** The last call, while it has no result yet. */
         val running: ConversationTool?
             get() = calls.lastOrNull()?.takeIf { it.state == ConversationTool.State.Running }
+    }
+
+    data class Commands(override val items: List<ConversationItem>) : ConversationStep {
+        override val id: String get() = "commands:" + items.first().id
+
+        val ran: Int get() = items.count { it.tool?.what == "run" }
     }
 
     data class Edits(override val items: List<ConversationItem>) : ConversationStep {

@@ -45,6 +45,23 @@ class WorkingActivityTest {
     }
 
     @Test
+    fun `counts what the live turn has written so far, from the entry that opened it`() {
+        fun opened(id: String, written: Long) = ConversationItem(
+            id,
+            ConversationItem.Kind.Prompt("Fix it", 0),
+            turn = ConversationTurnStats(tokens = UsageTokens(0, 0, 0, 0, 0, written, 0, written))
+        )
+        assertEquals(
+            7140L,
+            WorkingActivity.tokens(
+                listOf(opened("p0", 900), tool("a"), opened("p1", 7140), tool("b", state = running))
+            )
+        )
+        assertNull(WorkingActivity.tokens(listOf(opened("p0", 900), tool("a"), prompt)))
+        assertNull(WorkingActivity.tokens(listOf(tool("a"))))
+    }
+
+    @Test
     fun `says nothing when no call of this turn is running`() {
         assertNull(
             WorkingActivity.of(

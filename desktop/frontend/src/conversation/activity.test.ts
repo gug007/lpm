@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { workingActivity } from "./activity";
+import { emptyTokens } from "../components/stats/usageFold";
+import { turnTokens, workingActivity } from "./activity";
 import type { ConversationItem, ToolItem } from "./types";
 
 const prompt: ConversationItem = { id: "p", kind: "prompt", text: "Fix the test" };
@@ -32,5 +33,16 @@ describe("workingActivity", () => {
     const earlier = tool("x", { verb: "Running", state: "running" });
     expect(workingActivity([earlier, prompt, tool("a", {})])).toBeNull();
     expect(workingActivity([])).toBeNull();
+  });
+});
+
+describe("turnTokens", () => {
+  const usage = (outputTokens: number) => ({ ...emptyTokens(), outputTokens, totalTokens: outputTokens });
+  it("counts what the live turn has written so far, from the entry that opened it", () => {
+    const first: ConversationItem = { ...prompt, id: "p0", turn: { tokens: usage(900) } };
+    const live: ConversationItem = { ...prompt, id: "p1", turn: { tokens: usage(7140) } };
+    expect(turnTokens([first, tool("a", {}), live, tool("b", { state: "running" })])).toBe(7140);
+    expect(turnTokens([first, tool("a", {}), prompt])).toBeUndefined();
+    expect(turnTokens([tool("a", {})])).toBeUndefined();
   });
 });

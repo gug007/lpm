@@ -1,12 +1,15 @@
 import type { CSSProperties } from "react";
 
 // The composer send control's visual definition, shared by the terminal
-// composer's split button, the standalone send button, and the mic that takes
-// Send's place in an empty composer, so they stay identical: one segmented
-// pill — solid accent when live, a quiet neutral shell when there's nothing
-// to send.
+// composer's split button and the standalone send button, so they stay
+// identical: one segmented pill — solid accent when live, a quiet neutral
+// shell when there's nothing to send.
 
 export const SEND_SHELL_CLASS = "flex items-center rounded-lg transition-colors duration-150";
+
+// The split button's width (send half, divider, caret half): Stop takes Send's
+// seat at this width, so the row holds still as the agent starts and stops.
+export const SEND_SEAT_WIDTH_CLASS = "w-[59px]";
 
 export const ANSWER_ACCENT = "var(--accent-violet)";
 

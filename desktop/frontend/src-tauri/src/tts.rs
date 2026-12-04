@@ -13,42 +13,12 @@
 // has no such signals, so it suspends and resumes the process's threads.
 use crate::config;
 use std::io::{BufRead, Write};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-/// python.org's Windows installer puts `python` on PATH, not `python3`.
-#[cfg(not(target_os = "linux"))]
-const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
-
-/// The interpreter Kokoro runs under; Linux keeps it in its own environment.
-#[cfg(target_os = "linux")]
-fn python() -> Command {
-    crate::kokoro_venv::python()
-}
-
-#[cfg(not(target_os = "linux"))]
-fn python() -> Command {
-    crate::osproc::command(PYTHON)
-}
-
-/// `pip3 <args>`; on Windows `python -m pip`, the spelling that is always there.
-#[cfg(not(target_os = "linux"))]
-fn pip(args: &[&str]) -> Command {
-    #[cfg(windows)]
-    {
-        let mut cmd = crate::osproc::command(PYTHON);
-        cmd.args(["-m", "pip"]).args(args);
-        cmd
-    }
-    #[cfg(not(windows))]
-    {
-        let mut cmd = crate::osproc::command("pip3");
-        cmd.args(args);
-        cmd
-    }
-}
+const NOT_INSTALLED: &str = "Kokoro isn't installed. Install it in Settings → Text to Speech.";
 
 const PLAYING: &str = "playing";
 const PAUSED: &str = "paused";
@@ -180,7 +150,8 @@ pub fn start_tts(
 
     stop_internal(&app, &state.inner); // tear down any prior session first
 
-    let mut cmd = python();
+    let python = crate::kokoro_python::find().ok_or(NOT_INSTALLED)?;
+    let mut cmd = crate::osproc::command(python);
     cmd.arg("-c");
     if TEXT_ON_STDIN {
         cmd.arg(stdin_script()).arg("-").stdin(Stdio::piped());
@@ -339,27 +310,26 @@ fn freeze(pid: i32, stop: bool) -> std::io::Result<()> {
 
 #[tauri::command(async)]
 pub fn check_kokoro_installed() -> bool {
-    python()
-        .args(["-c", "from kokoro import KPipeline; import soundfile"])
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
+    crate::kokoro_python::find().is_some_and(|python| {
+        crate::kokoro_python::runs(&python, "from kokoro import KPipeline; import soundfile")
+    })
 }
 
 #[tauri::command(async)]
 pub fn install_kokoro() -> Result<(), String> {
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     {
         crate::kokoro_venv::install()
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
     {
-        let out = pip(&["install", "kokoro", "soundfile"])
+        let out = crate::osproc::command(crate::kokoro_python::DEFAULT)
+            .args(["-m", "pip", "install", "kokoro", "soundfile"])
             .output()
             .map_err(|e| e.to_string())?;
         if !out.status.success() {
             return Err(format!(
-                "pip3 install failed: {}\n{}",
+                "pip install failed: {}\n{}",
                 out.status,
                 combined(&out)
             ));
@@ -368,29 +338,29 @@ pub fn install_kokoro() -> Result<(), String> {
     }
 }
 
+/// Removes lpm's own copy, then any other a Python on PATH still has, so
+/// Settings doesn't go on finding one.
 #[tauri::command(async)]
 pub fn uninstall_kokoro() -> Result<(), String> {
-    #[cfg(target_os = "linux")]
-    {
-        crate::kokoro_venv::uninstall()
+    #[cfg(unix)]
+    crate::kokoro_venv::uninstall()?;
+    let Some(python) = crate::kokoro_python::find() else {
+        return Ok(());
+    };
+    let out = crate::osproc::command(python)
+        .args(["-m", "pip", "uninstall", "-y", "kokoro", "soundfile"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!(
+            "pip uninstall failed: {}\n{}",
+            out.status,
+            combined(&out)
+        ));
     }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let out = pip(&["uninstall", "-y", "kokoro", "soundfile"])
-            .output()
-            .map_err(|e| e.to_string())?;
-        if !out.status.success() {
-            return Err(format!(
-                "pip3 uninstall failed: {}\n{}",
-                out.status,
-                combined(&out)
-            ));
-        }
-        Ok(())
-    }
+    Ok(())
 }
 
-#[cfg(not(target_os = "linux"))]
 fn combined(out: &std::process::Output) -> String {
     let mut s = String::from_utf8_lossy(&out.stdout).into_owned();
     s.push_str(&String::from_utf8_lossy(&out.stderr));

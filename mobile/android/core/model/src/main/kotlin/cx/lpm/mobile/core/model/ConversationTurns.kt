@@ -59,8 +59,8 @@ private val ConversationItem.isPlan: Boolean get() = tool?.todos != null
 /**
  * The rows for [items], oldest first, as the desktop draws them (`rows.ts`):
  * - neighbouring steps share one card, reads and searches among them folding into one
- *   line, and a subagent gets a card of its own, or a line on one card with the others
- *   sent off with it;
+ *   line, and commands too once they're over, the way the terminal shows them, while a
+ *   subagent gets a card of its own, or a line on one card with the others sent off with it;
  * - a finished turn's work, from its prompt to its answer, folds behind one line, its
  *   neighbouring edits as one, and the turn ends with the files it changed;
  * - to-do updates draw as the list they leave: a finished turn's last one where it
@@ -154,6 +154,34 @@ private fun dayMarks(zone: ZoneId, today: LocalDate): (ConversationItem) -> Loca
 }
 
 /**
+ * The run of calls drawn as one line once it holds more than one that a thought doesn't
+ * join: reads and searches, commands that are over (one still running keeps its own line,
+ * with its clock and what it prints), or a finished turn's edits.
+ */
+private enum class Batch {
+    Lookups,
+    Commands,
+    Edits;
+
+    fun step(items: List<ConversationItem>): ConversationStep = when (this) {
+        Lookups -> ConversationStep.Lookups(items)
+        Commands -> ConversationStep.Commands(items)
+        Edits -> ConversationStep.Edits(items)
+    }
+
+    companion object {
+        /** A thought between reads or commands stays in their run rather than breaking it up. */
+        fun of(tool: ConversationTool, open: Batch?, work: Boolean): Batch? = when {
+            tool.isLookup -> Lookups
+            tool.isCommand -> Commands
+            work && tool.what == "edit" && tool.state == ConversationTool.State.Done -> Edits
+            tool.isThought && open != Edits -> open
+            else -> null
+        }
+    }
+}
+
+/**
  * How a part of a turn draws: [work] is a finished turn's work, whose neighbouring edits
  * draw as one line; [reply] its closing words, with [meta] what the turn ran on.
  */
@@ -173,21 +201,19 @@ private fun drawn(
     val last = how.reply?.lastOrNull()
     val lead = how.reply?.dropLast(1).orEmpty()
     val run = mutableListOf<ConversationStep>()
-    val lookups = mutableListOf<ConversationItem>()
-    val edits = mutableListOf<ConversationItem>()
+    var batch: Batch? = null
+    val batched = mutableListOf<ConversationItem>()
     // The subagents sent off since an entry of any other kind.
     var agents = emptyList<ConversationRow.Agent>()
-    fun calls(items: List<ConversationItem>) =
-        items.forEach { call -> call.tool?.let { run += ConversationStep.Call(call, it) } }
     fun settle() {
-        if (lookups.count { it.tool?.isLookup == true } > 1) {
-            run += ConversationStep.Lookups(lookups.toList())
+        val kind = batch ?: return
+        if (batched.count { it.tool?.isThought == false } > 1) {
+            run += kind.step(batched.toList())
         } else {
-            calls(lookups)
+            batched.forEach { call -> call.tool?.let { run += ConversationStep.Call(call, it) } }
         }
-        if (edits.size > 1) run += ConversationStep.Edits(edits.toList()) else calls(edits)
-        lookups.clear()
-        edits.clear()
+        batched.clear()
+        batch = null
     }
     fun flush() {
         settle()
@@ -228,20 +254,15 @@ private fun drawn(
                 add(agents.singleOrNull() ?: ConversationRow.Agents(agents))
             }
 
-            // A thought between reads stays in their run rather than breaking it up.
-            tool.isLookup || (tool.isThought && lookups.isNotEmpty()) -> {
-                if (edits.isNotEmpty()) settle()
-                lookups += item
-            }
-
-            how.work && tool.what == "edit" && tool.state == ConversationTool.State.Done -> {
-                if (lookups.isNotEmpty()) settle()
-                edits += item
-            }
-
             else -> {
-                settle()
-                run += ConversationStep.Call(item, tool)
+                val kind = Batch.of(tool, batch, how.work)
+                if (kind != batch) settle()
+                if (kind != null) {
+                    batch = kind
+                    batched += item
+                } else {
+                    run += ConversationStep.Call(item, tool)
+                }
             }
         }
     }

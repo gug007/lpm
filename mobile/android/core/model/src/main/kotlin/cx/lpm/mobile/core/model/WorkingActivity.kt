@@ -15,5 +15,12 @@ data class WorkingActivity(val verb: String, val subject: String = "", val code:
             if (tool.isThought) return Thinking
             return WorkingActivity(tool.verb, tool.subject, tool.code)
         }
+
+        /**
+         * What the live turn has written so far, as the terminal's "↓ 7.1k tokens" counts
+         * it: kept on the entry that opened the turn, null until then.
+         */
+        fun tokens(items: List<ConversationItem>): Long? =
+            items.lastOrNull { it.opensTurn }?.turn?.tokens?.outputTokens?.takeIf { it > 0 }
     }
 }

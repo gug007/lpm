@@ -77,13 +77,29 @@ fn a_failure_says_how() {
     };
     assert_eq!(
         failed("Exit code 1\nboom"),
+        ("Ran".into(), "exit 1 · boom".into(), ToolState::Failed)
+    );
+    assert_eq!(
+        failed("Exit code 1"),
         ("Ran".into(), "exit 1".into(), ToolState::Failed)
+    );
+    assert_eq!(
+        failed("Exit code 1\ntotal 24\n-rw-r--r--  1 me  staff  417 a.json\n\u{1b}[31m(eval):1:\u{1b}[0m no matches found: *.mp4\n\n").1,
+        "exit 1 · (eval):1: no matches found: *.mp4"
     );
     assert_eq!(
         failed("The user doesn't want to proceed with this").1,
         "denied"
     );
-    assert_eq!(failed("<tool_use_error>x").1, "failed");
+    assert_eq!(
+        failed("<tool_use_error>File has not been read yet.</tool_use_error>").1,
+        "File has not been read yet."
+    );
+    assert_eq!(failed("<tool_use_error></tool_use_error>").1, "failed");
+    assert_eq!(
+        failed(&format!("Exit code 2\n{}", "x".repeat(200))).1,
+        format!("exit 2 · {}…", "x".repeat(120))
+    );
 }
 
 #[test]
@@ -157,7 +173,7 @@ fn a_command_says_how_its_tests_went() {
         ("2 failed, 21 passed".into(), ToolState::Failed)
     );
     let failed = json!({"is_error": true, "content": "Exit code 2\nerror: no such file"});
-    assert_eq!(ran(failed, None).0, "exit 2");
+    assert_eq!(ran(failed, None).0, "exit 2 · error: no such file");
     assert_eq!(ran(json!({"content": "built"}), None).0, "");
 }
 
@@ -220,4 +236,29 @@ fn a_subagent_report_loses_the_lines_claude_code_adds_under_it() {
     let text = "Checked the <usage> tags.\nagentId: a1 (use SendMessage)\n<usage>tokens: 9</usage>";
     let result = json!({"content": [{"type": "text", "text": text}]});
     assert_eq!(subagent_report(&result, None), "Checked the <usage> tags.");
+}
+
+#[test]
+fn a_command_said_in_words_carries_the_command_while_it_runs() {
+    let input = json!({
+        "command": "cd /p && python3 count_chars.py x-drafts.md --max 280 --report summary",
+        "description": "Count characters in X draft posts",
+    });
+    let mut call = started("Bash", &input).unwrap();
+    assert_eq!(call.subject, "Count characters in X draft posts");
+    assert_eq!(
+        call.command,
+        "python3 count_chars.py x-drafts.md --max 280 --report summary"
+    );
+    finished(&mut call, &json!({"content": "142\n275"}), None);
+    assert_eq!(call.command, "");
+    let short = started(
+        "Bash",
+        &json!({"command": "npm test", "description": "Run the tests"}),
+    )
+    .unwrap();
+    assert_eq!(
+        (short.subject.as_str(), short.command.as_str()),
+        ("npm test", "")
+    );
 }

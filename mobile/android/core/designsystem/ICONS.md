@@ -136,6 +136,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `film` | `movie` | 24 dp | video attachment | |
 | `plus.bubble` | `add_comment` | 22 dp | "New prompt" | |
 | `tray.and.arrow.down` | `move_to_inbox` | 22 dp | "Save as draft" | |
+| `text.badge.plus` | `playlist_add` | 22 dp | "Send when done" | |
 | `paperclip` | `attach_file` | 11 dp | prompt tab with attachments | |
 | `eye` | `visibility` | 17 dp | preview a mentioned file | "Preview" |
 | `arrow.branch` | `fork_right` | 17 dp | local branch mention | |

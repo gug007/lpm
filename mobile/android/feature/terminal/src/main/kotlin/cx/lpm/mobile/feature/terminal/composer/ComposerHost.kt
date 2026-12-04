@@ -151,6 +151,12 @@ internal fun ComposerHost(
             full = false
         }
     }
+    val sendWhenDone = {
+        if (viewModel.sendWhenDone()) {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            full = false
+        }
+    }
     val sendVideo = { subject: VideoSubject ->
         if (viewModel.sendVideo(subject, mode.onSend)) {
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -332,6 +338,9 @@ internal fun ComposerHost(
                             answer = state.answerKind,
                             videoSubjects = state.videoSubjects.takeIf { state.videoIdle },
                             onVideo = sendVideo,
+                            onQueue = sendWhenDone.takeIf {
+                                mode.onSend == null && state.queue.canQueue
+                            },
                             // A video or an image is made once, by this tab's agent: it
                             // isn't run in copies.
                             onRunInDuplicates = if (state.terminalTools &&

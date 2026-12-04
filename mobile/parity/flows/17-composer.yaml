@@ -1,6 +1,6 @@
 # The terminal composer: send a message, the "+" menu, the history sheet, the
-# rewrite sheet, then the agent terminal's seeded draft (queued while the agent
-# works) and its slash and @ suggestions. The key bar's "Hide keyboard" closes the keyboard on both phones
+# rewrite sheet, then the agent terminal's seeded draft (sent into the turn at
+# work, as the terminal takes it) and its slash and @ suggestions. The key bar's "Hide keyboard" closes the keyboard on both phones
 # (Maestro's hideKeyboard can't on iOS).
 appId: cx.lpm.mobile
 name: 17-composer
@@ -55,13 +55,14 @@ tags: [demo, terminal, composer]
 - extendedWaitUntil:
     visible: "Add Apple Pay as a payment option in the new checkout flow"
     timeout: 10000
-# The agent is at its run, so the draft waits above the field for it to finish.
+# The agent is at its run: Send still puts the draft into the turn, as the
+# terminal does, with nothing held above the field.
 - tapOn: "Send"
 - extendedWaitUntil:
-    visible: "Queue a message.*"
+    visible: "Message"
     timeout: 5000
-- assertVisible: "1 queued for when .* is done"
-- tapOn: "Queue a message.*"
+- assertNotVisible: "1 queued for when .* is done"
+- tapOn: "Message"
 - inputText: "/comp"
 - extendedWaitUntil:
     visible: "/compact"

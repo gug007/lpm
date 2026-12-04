@@ -134,11 +134,16 @@ struct ConversationTool: Equatable {
     let agent: ConversationAgentRun?
     /// On a command still running: the last lines it printed.
     let tail: [String]?
+    /// On a command still running whose subject is what the agent said it's for: the
+    /// command, on one line.
+    let command: String
     /// On a thought ("Thought for 31s"): its words, when the transcript kept them.
     let thinking: String
 
     /// Reading or searching: a run of these folds into one line.
     var isLookup: Bool { what == "read" || what == "search" }
+    /// A command that's over: a run of these folds into one line.
+    var isCommand: Bool { what == "run" && state != .running }
     var isThought: Bool { what == "think" }
 
     init(_ o: [String: Any]) {
@@ -155,6 +160,7 @@ struct ConversationTool: Equatable {
         todos = (o["todos"] as? [Any]).map { $0.compactMap { ($0 as? [String: Any]).map(ConversationTodo.init) } }
         agent = (o["agent"] as? [String: Any]).map(ConversationAgentRun.init)
         tail = o["tail"] as? [String]
+        command = o["command"] as? String ?? ""
         thinking = o["thinking"] as? String ?? ""
     }
 }

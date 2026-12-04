@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +33,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.WorkingActivity
+import cx.lpm.mobile.core.model.tokensLabel
 import cx.lpm.mobile.core.ui.AgentMark
 import cx.lpm.mobile.core.ui.AgentMarkIcon
 import cx.lpm.mobile.core.ui.ElapsedText
@@ -44,7 +46,8 @@ import cx.lpm.mobile.core.ui.ElapsedText
 internal fun ConversationWorkingLine(
     agent: ProjectAgentRow,
     activity: WorkingActivity?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tokens: Long? = null
 ) {
     val colors = LpmTheme.colors
     val style = LpmTheme.typography.subheadline
@@ -98,6 +101,25 @@ internal fun ConversationWorkingLine(
                 )
             }
         }
+        if (tokens != null) WorkingTokens(tokens, style)
+    }
+}
+
+/**
+ * What the turn has written so far: its own scope, so the wave redrawing the line each
+ * frame leaves it be.
+ */
+@Composable
+private fun WorkingTokens(tokens: Long, style: TextStyle) {
+    val color = LpmTheme.colors.secondaryLabel
+    Row {
+        Text(text = "· ↓ ", modifier = Modifier.clearAndSetSemantics {}, color = color, style = style)
+        Text(
+            text = tokensLabel(tokens),
+            color = color,
+            style = style.copy(fontFeatureSettings = "tnum"),
+            maxLines = 1
+        )
     }
 }
 

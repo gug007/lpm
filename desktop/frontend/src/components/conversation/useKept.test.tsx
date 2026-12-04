@@ -4,8 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { ConversationKeptContext, useKept } from "./useKept";
 
-function Fold({ id, initial }: { id?: string; initial?: boolean }) {
-  const [open, setOpen] = useKept(id, initial);
+function Fold({ id }: { id?: string }) {
+  const [open, setOpen] = useKept(id);
   return (
     <button type="button" onClick={() => setOpen(!open)}>
       {open ? "open" : "shut"}
@@ -37,17 +37,17 @@ it("opens as the reader left it when its row is drawn again", () => {
   expect(shown()).toBe("open");
 });
 
-it("starts as asked until the reader picks, and keeps a new key apart", () => {
+it("starts shut until the reader picks, and keeps a new key apart", () => {
   const kept = new Map<string, boolean>();
-  const draw = (id: string, initial: boolean) =>
-    act(() => root.render(<ConversationKeptContext.Provider value={kept}><Fold id={id} initial={initial} /></ConversationKeptContext.Provider>));
-  draw("step:s1", false);
+  const draw = (id: string) =>
+    act(() => root.render(<ConversationKeptContext.Provider value={kept}><Fold id={id} /></ConversationKeptContext.Provider>));
+  draw("step:s1");
   expect(shown()).toBe("shut");
-  draw("step:s1:failed", true);
-  expect(shown()).toBe("open");
   toggle();
-  draw("step:s1:failed", true);
+  draw("step:s2");
   expect(shown()).toBe("shut");
+  draw("step:s1");
+  expect(shown()).toBe("open");
 });
 
 it("holds its own state outside a conversation", () => {

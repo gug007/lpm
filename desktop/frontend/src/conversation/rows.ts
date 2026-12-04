@@ -6,16 +6,18 @@ import { opensTurn } from "./teammates";
 import type { ConversationItem, NoticeItem, PromptItem, TeammateItem, TextItem, Todo, ToolItem } from "./types";
 
 export { changedFiles, filesTotal, type ChangedFile, type TurnEnd } from "./turnEnd";
-export { dayLabel, gapLabel, lookupsLabel } from "./rowLabels";
+export { commandsLabel, dayLabel, gapLabel, lookupsLabel } from "./rowLabels";
 export { rowHolds, sameItems, sameRow } from "./sameRow";
 export { workParts } from "./workTally";
 
 /** One line of a run of steps: a call, neighbouring reads and searches as one,
- *  or in a finished turn's work, neighbouring edits as one. */
+ *  neighbouring commands that are over as one, or in a finished turn's work,
+ *  neighbouring edits as one. */
 export type StepEntry =
   | { kind: "tool"; id: string; item: ToolItem }
-  | { kind: "lookups"; id: string; calls: ToolItem[] }
-  | { kind: "edits"; id: string; calls: ToolItem[] };
+  | { kind: Batch; id: string; calls: ToolItem[] };
+
+type Batch = "lookups" | "commands" | "edits";
 
 /** A finished turn's work, between its prompt and its answer, behind one line. */
 export interface TurnWork extends WorkTally {
@@ -51,8 +53,9 @@ const isPlan = (item: ConversationItem): item is PlanItem => item.kind === "tool
 
 // The rows for `items`, oldest first, as lpm Link draws them:
 // - neighbouring steps share one card, reads and searches among them folding
-//   into one line, and a subagent gets a card of its own, or a line on one
-//   card with the others sent off with it;
+//   into one line, and commands too once they're over, the way the terminal
+//   shows them, while a subagent gets a card of its own, or a line on one card
+//   with the others sent off with it;
 // - a finished turn's work, from its prompt to its answer, folds behind one
 //   line, its neighbouring edits as one, and the turn ends with the files it
 //   changed;
@@ -142,17 +145,15 @@ function drawn(part: ConversationItem[], { dayOf, plan, splitAt, reply, work }: 
   const last = reply?.words.at(-1);
   const lead = reply?.words.slice(0, -1);
   let run: StepEntry[] = [];
-  let lookups: ToolItem[] = [];
-  let edits: ToolItem[] = [];
+  let batch: { kind: Batch; calls: ToolItem[] } | undefined;
   // The subagents sent off since an entry of any other kind.
   let agents: ToolItem[] = [];
   const settle = () => {
-    if (lookups.filter(isLookup).length > 1) run.push({ kind: "lookups", id: `lookups:${lookups[0].id}`, calls: lookups });
-    else for (const call of lookups) run.push({ kind: "tool", id: call.id, item: call });
-    if (edits.length > 1) run.push({ kind: "edits", id: `edits:${edits[0].id}`, calls: edits });
-    else for (const call of edits) run.push({ kind: "tool", id: call.id, item: call });
-    lookups = [];
-    edits = [];
+    if (!batch) return;
+    const { kind, calls } = batch;
+    if (calls.filter((call) => call.what !== "think").length > 1) run.push({ kind, id: `${kind}:${calls[0].id}`, calls });
+    else for (const call of calls) run.push({ kind: "tool", id: call.id, item: call });
+    batch = undefined;
   };
   const flush = () => {
     settle();
@@ -193,23 +194,28 @@ function drawn(part: ConversationItem[], { dayOf, plan, splitAt, reply, work }: 
           ? { kind: "agents", id: `agents:${agents[0].id}`, items: agents }
           : { kind: "agent", id: item.id, item },
       );
-    } else if (isLookup(item) || (item.what === "think" && lookups.length > 0)) {
-      // A thought between reads stays in their run rather than breaking it up.
-      if (edits.length > 0) settle();
-      lookups.push(item);
-    } else if (work && item.what === "edit" && item.state === "done") {
-      if (lookups.length > 0) settle();
-      edits.push(item);
     } else {
-      settle();
-      run.push({ kind: "tool", id: item.id, item });
+      const kind = batchOf(item, batch?.kind, work);
+      if (kind !== batch?.kind) settle();
+      if (kind) (batch ??= { kind, calls: [] }).calls.push(item);
+      else run.push({ kind: "tool", id: item.id, item });
     }
   }
   flush();
   return rows;
 }
 
-const isLookup = (item: ToolItem) => item.what === "read" || item.what === "search";
+// The run of calls drawn as one line once it holds more than one that a thought
+// doesn't join: reads and searches, commands that are over (one still running
+// keeps its own line, with its clock and what it prints), or a finished turn's
+// edits. A thought between reads or commands stays in their run rather than
+// breaking it up.
+function batchOf(item: ToolItem, open: Batch | undefined, work: boolean): Batch | undefined {
+  if (item.what === "read" || item.what === "search") return "lookups";
+  if (item.what === "run" && item.state !== "running") return "commands";
+  if (work && item.what === "edit" && item.state === "done") return "edits";
+  return item.what === "think" && open !== "edits" ? open : undefined;
+}
 
 const firstCall = (entry: StepEntry) => (entry.kind === "tool" ? entry.item : entry.calls[0]);
 

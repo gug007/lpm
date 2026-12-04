@@ -52,17 +52,20 @@ enum ConversationRow: Identifiable, Equatable {
     }
 }
 
-/// One line of a run of steps: a call, neighbouring reads and searches as one, or
-/// in a finished turn's work, neighbouring edits as one.
+/// One line of a run of steps: a call, neighbouring reads and searches as one,
+/// neighbouring commands that are over as one, or in a finished turn's work,
+/// neighbouring edits as one.
 enum ConversationStep: Identifiable, Equatable {
     case tool(ConversationItem)
     case lookups([ConversationItem])
+    case commands([ConversationItem])
     case edits([ConversationItem])
 
     var id: String {
         switch self {
         case .tool(let item): return item.id
         case .lookups(let items): return "lookups:" + (items.first?.id ?? "")
+        case .commands(let items): return "commands:" + (items.first?.id ?? "")
         case .edits(let items): return "edits:" + (items.first?.id ?? "")
         }
     }
@@ -70,7 +73,7 @@ enum ConversationStep: Identifiable, Equatable {
     var calls: [ConversationItem] {
         switch self {
         case .tool(let item): return [item]
-        case .lookups(let items), .edits(let items): return items
+        case .lookups(let items), .commands(let items), .edits(let items): return items
         }
     }
 
@@ -116,6 +119,11 @@ func lookupsLabel(_ items: [ConversationItem], live: Bool) -> String {
     if reads == 0 { return "Searched \(times)" }
     let read = "Read \(conversationCount(reads, "file", "files"))"
     return searches == 0 ? read : "\(read), searched \(times)"
+}
+
+/// "Ran 6 commands".
+func commandsLabel(_ items: [ConversationItem]) -> String {
+    "Ran \(conversationCount(items.filter { $0.tool?.what == "run" }.count, "command", "commands"))"
 }
 
 func conversationCount(_ n: Int, _ one: String, _ many: String) -> String {

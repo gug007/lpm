@@ -26,6 +26,15 @@ final class WorkingActivityTests: XCTestCase {
         XCTAssertEqual(WorkingActivity.of(items), WorkingActivity(verb: "Thinking"))
     }
 
+    func testCountsWhatTheLiveTurnHasWrittenSoFarFromTheEntryThatOpenedIt() {
+        let opened = { (id: String, written: Int) in
+            ConversationItem(["id": id, "kind": "prompt", "text": "Fix it", "turn": ["tokens": ["outputTokens": written]]])!
+        }
+        XCTAssertEqual(WorkingActivity.tokens([opened("p0", 900), tool("a"), opened("p1", 7140), tool("b", state: "running")]), 7140)
+        XCTAssertNil(WorkingActivity.tokens([opened("p0", 900), tool("a"), prompt]))
+        XCTAssertNil(WorkingActivity.tokens([tool("a")]))
+    }
+
     func testSaysNothingWhenNoCallOfThisTurnIsRunning() {
         XCTAssertNil(WorkingActivity.of([tool("x", verb: "Running", state: "running"), prompt, tool("a")]))
         XCTAssertNil(WorkingActivity.of([]))

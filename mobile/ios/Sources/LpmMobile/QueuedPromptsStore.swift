@@ -85,8 +85,8 @@ final class QueuedPromptsStore {
 }
 
 extension AppModel {
-    /// A prompt for this tab waits on the Mac for its agent to finish, rather
-    /// than going into the turn at work.
+    /// The tab's agent is at work and the Mac can hold a prompt until it's done:
+    /// Send's menu offers Send when done.
     func promptQueues(_ terminal: String, project: String) -> Bool {
         guard queued.available, terminals[project]?.first(where: { $0.id == terminal })?.cli.isEmpty == false
         else { return false }

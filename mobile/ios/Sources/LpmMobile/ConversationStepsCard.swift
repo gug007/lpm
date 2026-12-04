@@ -32,7 +32,11 @@ struct ConversationStepsCard: View {
                     .equatable()
             }
         case .lookups(let items):
-            ConversationLookups(source: actions.source, items: items, live: live, onOpenPath: actions.onOpenPath)
+            ConversationCalls(source: actions.source, items: items, live: live, onOpenPath: actions.onOpenPath)
+                .equatable()
+        case .commands(let items):
+            ConversationCalls(source: actions.source, items: items, commands: true, live: live,
+                              onOpenPath: actions.onOpenPath)
                 .equatable()
         case .edits(let items):
             ConversationEdits(source: actions.source, items: items, live: live, onOpenPath: actions.onOpenPath)

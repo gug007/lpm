@@ -16,16 +16,16 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
-/** The tab's queued prompts, and whether a prompt sent now joins them; [label] names the tab. */
+/** The tab's queued prompts, and whether Send's menu offers Send when done; [label] names the tab. */
 data class ComposerQueueState(
     val prompts: List<QueuedPrompt> = emptyList(),
-    val queues: Boolean = false,
+    val canQueue: Boolean = false,
     val label: String = ""
 )
 
 /**
- * Prompts sent while the tab's agent works (iOS `QueuedPromptsView` and the
- * composer's `queues`): they wait on the Mac for it to finish, in a tray above the
+ * Prompts sent with Send when done while the tab's agent works (iOS
+ * `QueuedPromptsView` and the composer's `canQueue`): they wait on the Mac for it to finish, in a tray above the
  * field that can put one back in the field, take it off, or send it into the turn
  * now. A prompt the Mac wouldn't queue goes back in the field, with [onRefused].
  */
@@ -55,13 +55,13 @@ internal class ComposerQueue(
         terminals?.state ?: flowOf(null)
     ) { q, p, t -> stateOf(q, p, t) }
 
-    /** True when a prompt sent now waits for the agent instead. */
-    fun queues(): Boolean = stateOf(
+    /** True when Send when done can hold a prompt for the agent to finish. */
+    fun canQueue(): Boolean = stateOf(
         queued?.state?.value ?: QueuedPromptsState(),
         projects?.state?.value,
         terminals?.state?.value
     )
-        .queues
+        .canQueue
 
     fun queue(text: String) {
         queued?.queue(target.project, target.termId, text)
@@ -99,7 +99,7 @@ internal class ComposerQueue(
             AgentState.Working
         return ComposerQueueState(
             prompts = q.items(target.project, terminal?.tabKey ?: target.termId),
-            queues =
+            canQueue =
                 target.terminalTools && q.available && !terminal?.cli.isNullOrEmpty() && working,
             label = terminal?.label ?: target.label
         )

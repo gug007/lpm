@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import type { AgentSessionRef } from "../../agentSession";
 import type { ComposerValue } from "../../composerValue";
 import { providerMeta } from "../../agentStatus";
-import { workingActivity } from "../../conversation/activity";
+import { turnTokens, workingActivity } from "../../conversation/activity";
 import { waitingStep } from "../../conversation/ask";
 import { stoppedAfter } from "../../conversation/notices";
 import { previewedEdit } from "../../conversation/preview";
@@ -187,6 +187,7 @@ export function ConversationView({
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
   const newest = last?.id;
   const activity = useMemo(() => workingActivity(list.items), [list.items]);
+  const tokens = useMemo(() => turnTokens(list.items), [list.items]);
   const [rewinding, setRewinding] = useState<PromptItem | null>(null);
   const rewind = provider === "claude" && !feed.live ? setRewinding : undefined;
   const preview = useMemo(() => (working ? previewedEdit(list.items) : undefined), [working, list.items]);
@@ -267,7 +268,7 @@ export function ConversationView({
                     ))}
                     {awaiting && <ConversationAwaiting />}
                     {plan && <ConversationPlan todos={plan} />}
-                    {status && busy && <ConversationWorking status={status} agent={provider} activity={activity} />}
+                    {status && busy && <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} />}
                     {status && needsYou && (
                       <ConversationAsk
                         terminalId={terminalId}

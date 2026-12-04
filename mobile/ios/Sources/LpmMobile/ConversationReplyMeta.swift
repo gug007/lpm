@@ -30,7 +30,7 @@ struct ConversationReplyMeta: Equatable {
         if let effort = turn?.effort, !effort.isEmpty {
             parts.append(Self.effortName(provider, model, effort, options: options))
         }
-        if let tokens = turn?.tokens, tokens.outputTokens > 0 { parts.append("\(tokenCount(tokens.outputTokens)) tokens") }
+        if let tokens = turn?.tokens, tokens.outputTokens > 0 { parts.append(tokensLabel(tokens.outputTokens)) }
         if let cost = turn.flatMap({ Self.cost(provider, $0) }), cost > 0 { parts.append(formatCost(cost)) }
         if let at { parts.append(at.formatted(date: .omitted, time: .shortened)) }
         return parts

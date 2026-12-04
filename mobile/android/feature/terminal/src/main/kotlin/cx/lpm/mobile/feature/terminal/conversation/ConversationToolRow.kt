@@ -48,8 +48,7 @@ private const val LARGE_TEXT_LINES = 3
 
 /**
  * One thing the agent did, on a line of a steps card that opens to what it was given
- * and what came back. [nested] inside an opened run of reads and searches, which is the
- * line around it.
+ * and what came back. [nested] inside an opened run of calls, which is the line around it.
  */
 @Composable
 internal fun ConversationToolRow(
@@ -64,8 +63,6 @@ internal fun ConversationToolRow(
     var expanded by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val failed = tool.state == ConversationTool.State.Failed
-    // A step that failed shows why.
-    LaunchedEffect(failed) { if (failed) expanded = true }
     val added = tool.added
     val removed = tool.removed
     val tone = MarkTone.of(tool.state, running = live && tool.isRunning)
@@ -113,7 +110,8 @@ internal fun ConversationToolRow(
             ConversationStepTail(
                 tool.tail.orEmpty(),
                 actions.onShowTerminal,
-                Modifier.padding(start = 14.dp)
+                Modifier.padding(start = 14.dp),
+                command = tool.command
             )
         }
         if (expanded) {
@@ -129,35 +127,48 @@ internal fun ConversationToolRow(
     }
 }
 
-/** A run of reads and searches on one line, opening to each of them. */
+/**
+ * A run of calls on one line, opening to each of them: reads and searches ("Read 3 files,
+ * searched twice"), or commands that are over, the way the terminal shows them ("Ran 6
+ * commands · 1 failed").
+ */
 @Composable
-internal fun ConversationLookups(
-    run: ConversationStep.Lookups,
+internal fun ConversationCalls(
+    run: ConversationStep,
     live: Boolean,
     actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val running = run.running.takeIf { live }
-    val label = lookupsLabel(run, running)
+    val failed = run.items.count { it.tool?.state == ConversationTool.State.Failed }
+    val running = run.items.lastOrNull { it.tool?.isThought == false }?.tool?.takeIf { it.isRunning }
+    val label = when (run) {
+        is ConversationStep.Lookups -> lookupsLabel(run, running?.takeIf { live })
+        is ConversationStep.Commands -> pluralStringResource(R.plurals.conversation_ran, run.ran, run.ran)
+        else -> ""
+    }
+    val note = if (run is ConversationStep.Commands && failed > 0) {
+        pluralStringResource(R.plurals.conversation_failed, failed, failed)
+    } else {
+        ""
+    }
     StepBox(nested = false, failed = false, modifier = modifier) {
         StepLine(
             expanded = expanded,
-            spoken = label,
+            spoken = listOf(label, note).filter { it.isNotEmpty() }.joinToString(", "),
             onClick = { expanded = !expanded },
             onLongClick = null,
             tone = when {
-                run.failed -> MarkTone.Failed
-                running != null -> MarkTone.Running
-                run.running != null -> MarkTone.Stopped
-                else -> MarkTone.Done
+                failed > 0 -> MarkTone.Failed
+                running == null -> MarkTone.Done
+                live -> MarkTone.Running
+                else -> MarkTone.Stopped
             }
         ) {
             Text(
-                text = label,
+                text = stepWords(label, note = note, failed = true),
                 modifier = Modifier.weight(1f, fill = false),
                 style = LpmTheme.typography.subheadline,
-                color = LpmTheme.colors.secondaryLabel,
                 maxLines = stepLineLimit(),
                 overflow = TextOverflow.Ellipsis
             )
@@ -258,18 +269,31 @@ internal fun StepLine(
 internal fun stepLineLimit(): Int = if (isLargeText()) LARGE_TEXT_LINES else 1
 
 @Composable
-private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString {
+private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString = stepWords(
+    verb(tool, stopped),
+    tool.subject,
+    tool.code,
+    note(tool, stopped),
+    failed = tool.state == ConversationTool.State.Failed
+)
+
+/** A step line's words: what was done, what on, and how it went, in red when that's a failure. */
+@Composable
+private fun stepWords(
+    lead: String,
+    subject: String = "",
+    code: Boolean = false,
+    note: String,
+    failed: Boolean
+): AnnotatedString {
     val colors = LpmTheme.colors
-    val note = note(tool, stopped)
     return buildAnnotatedString {
-        withStyle(SpanStyle(color = colors.secondaryLabel)) { append(verb(tool, stopped)) }
-        if (tool.subject.isNotEmpty()) {
+        withStyle(SpanStyle(color = colors.secondaryLabel)) { append(lead) }
+        if (subject.isNotEmpty()) {
             append(" ")
-            val family = if (tool.code) FontFamily.Monospace else null
-            withStyle(SpanStyle(fontFamily = family)) { append(tool.subject) }
+            withStyle(SpanStyle(fontFamily = if (code) FontFamily.Monospace else null)) { append(subject) }
         }
         if (note.isNotEmpty()) {
-            val failed = tool.state == ConversationTool.State.Failed
             withStyle(SpanStyle(color = if (failed) colors.red else colors.secondaryLabel)) {
                 append(" · $note")
             }

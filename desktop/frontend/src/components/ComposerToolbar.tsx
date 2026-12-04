@@ -84,9 +84,9 @@ export function ComposerToolbar({
   draftsOpen,
   onDraftsClose,
 }: ComposerToolbarProps) {
-  // Dictating into this composer: the recorder takes over the row — the
-  // strip where the tools were, the mic as the one button beside them. A
-  // failed take's notice keeps the strip but gives Send back.
+  // Dictating into this composer: the recorder's strip takes the tools' place
+  // and Send waits, dimmed, until the words are in. A failed take's notice
+  // keeps the strip but gives Send back.
   const dictationPhase = useDictationHost(boxRef);
   const dictating = dictationPhase !== null;
   const recording = dictating && dictationPhase !== "error";
@@ -108,12 +108,7 @@ export function ComposerToolbar({
     switch (id) {
       case "mic":
         return (
-          <ComposerMicButton
-            into={editorRef}
-            variant={variant}
-            onPick={host?.close}
-            prominent={variant === "button" && (sendIdle || recording)}
-          />
+          <ComposerMicButton into={editorRef} variant={variant} onPick={host?.close} />
         );
       case "actions":
         return (
@@ -204,7 +199,9 @@ export function ComposerToolbar({
 
   // Model and the mic keep their seats at the right edge beside Send; every
   // other button sits on the left, in canonical order, with the More menu
-  // after them. With nothing to send, the mic takes Send's place.
+  // after them. Send's seat never empties, so nothing beside it moves: Stop
+  // holds it while the agent works with nothing typed, and Send waits there
+  // dimmed otherwise.
   // The answer asked for wears its pressed button in its seat beside Video
   // while it's on, even when its tool lives in the More menu, so it stays in
   // sight and one click from undone.
@@ -256,11 +253,11 @@ export function ComposerToolbar({
       <div className="flex shrink-0 items-center gap-1.5">
         {!dictating && <ComposerContextRing tab={history.terminalId} />}
         {layout.toolbar.includes("model") && slot("model")}
-        {micBesideSend ? slot("mic") : recording && <ComposerMicButton into={editorRef} prominent />}
+        {micBesideSend ? slot("mic") : recording && <ComposerMicButton into={editorRef} />}
         {onStop && sendIdle && !recording ? (
           <ComposerStopButton onStop={onStop} />
         ) : (
-          !(micBesideSend && sendIdle) && !recording && <SendSplitButton {...send} />
+          <SendSplitButton {...send} busy={send.busy || recording} />
         )}
       </div>
       <TerminalHistoryPanel

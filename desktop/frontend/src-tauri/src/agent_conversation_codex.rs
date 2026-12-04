@@ -8,7 +8,7 @@ use crate::agent_conversation::{
 };
 use crate::agent_conversation_outcome::test_summary;
 use crate::agent_conversation_thought as thought;
-use crate::agent_conversation_tools::{files, one_line, short_command};
+use crate::agent_conversation_tools::{exited, files, last_line, one_line, short_command};
 use crate::agent_conversation_turn::{Context, TurnTally};
 use crate::agent_usage::timestamp_millis;
 use serde_json::Value;
@@ -266,10 +266,16 @@ fn injected(text: &str) -> bool {
     text.is_empty() || text.starts_with('<') || text.starts_with("# AGENTS.md instructions")
 }
 
-/// A call still running reads as it goes ("Running"), one that's over as it went ("Ran").
+/// A call still running reads as it goes ("Running"), one that's over as it went
+/// ("Ran"), and one that failed says why when Codex does.
 fn settle(call: &mut ToolCall, item: &Value) {
     match str_of(item, "status") {
-        "failed" | "declined" => call.over(ToolState::Failed),
+        "failed" | "declined" => {
+            call.over(ToolState::Failed);
+            if let Some(reason) = last_line(error(item)) {
+                call.note = reason;
+            }
+        }
         "in_progress" | "inProgress" => call.state = ToolState::Running,
         _ => call.over(ToolState::Done),
     }
@@ -314,12 +320,18 @@ fn command_run(item: &Value) -> ToolCall {
         call.note = tests;
     } else if let Some(code) = item.get("exit_code").and_then(Value::as_i64) {
         if code != 0 && call.state == ToolState::Failed {
-            call.note = format!("exit {code}");
+            call.note = exited(code, output(item));
         }
     } else if str_of(item, "status") == "declined" {
         call.note = "denied".into();
     }
     call
+}
+
+/// Why a call failed, as Codex writes it: a string, or `{ message }`.
+pub(crate) fn error(item: &Value) -> &str {
+    let error = item.get("error").unwrap_or(&Value::Null);
+    error.as_str().unwrap_or_else(|| str_of(error, "message"))
 }
 
 /// What a command printed.

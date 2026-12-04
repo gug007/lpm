@@ -111,6 +111,7 @@ struct AgentConversationView: View {
                 if awaiting { ConversationAwaiting() }
                 ConversationStatus(source: source, agent: ahead ? nil : agent, step: ConversationAsk.waitingStep(list.items),
                                    activity: WorkingActivity.of(list.items),
+                                   tokens: WorkingActivity.tokens(list.items),
                                    onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer)
             }
             .padding(.horizontal, 16)
@@ -226,6 +227,7 @@ private struct ConversationStatus: View {
     let step: ConversationItem?
     /// What the agent is at, for the line under its newest entry.
     var activity: WorkingActivity?
+    var tokens: Int?
     let onShowTerminal: () -> Void
     let onFocusComposer: () -> Void
 
@@ -249,7 +251,7 @@ private struct ConversationStatus: View {
             .font(.subheadline.weight(.medium))
             .accessibilityElement(children: .combine)
         } else {
-            ConversationWorkingLine(agent: agent, activity: activity)
+            ConversationWorkingLine(agent: agent, activity: activity, tokens: tokens)
         }
     }
 

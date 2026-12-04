@@ -28,10 +28,11 @@ internal fun ConversationStatus(
     step: ConversationItem?,
     actions: ConversationActions,
     modifier: Modifier = Modifier,
-    activity: WorkingActivity? = null
+    activity: WorkingActivity? = null,
+    tokens: Long? = null
 ) {
     when (agent.state) {
-        AgentState.Working -> Working(agent, activity, modifier)
+        AgentState.Working -> Working(agent, activity, tokens, modifier)
 
         AgentState.NeedsYou -> if (ask != null) {
             ConversationAskCard(agent, ask, step, actions, modifier)
@@ -53,11 +54,12 @@ internal fun ConversationStatus(
 private fun Working(
     agent: ProjectAgentRow,
     activity: WorkingActivity?,
+    tokens: Long?,
     modifier: Modifier = Modifier
 ) {
     val pause = agent.pause
     if (pause == null) {
-        ConversationWorkingLine(agent, activity, modifier)
+        ConversationWorkingLine(agent, activity, modifier, tokens)
         return
     }
     Row(

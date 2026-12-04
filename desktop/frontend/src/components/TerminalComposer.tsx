@@ -195,7 +195,6 @@ import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { SendLaterPopover } from "./SendLaterPopover";
 import { SendLaterStrip } from "./SendLaterStrip";
 import { ComposerQueue } from "./ComposerQueue";
-import { useSendLater } from "../store/sendLater";
 import { isImeComposing } from "../imeComposing";
 import { MACHINE } from "../machineWords";
 
@@ -394,10 +393,6 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // agent); plain shells get no menu. Commands load lazily on focus.
   const slashCli = detectAICLI(launchCmd);
   const agentName = session?.provider ?? slashCli ?? "";
-  const sendLaterSender = useSendLater((s) => s.sender);
-  // While the agent works, a prompt waits in the tray for it to finish; the
-  // tray's Send now still puts it into the turn.
-  const queues = agentWorking && !!agentName && !guest && sendLaterSender;
   const projectIsRemote = useAppStore((s) => s.projects.find((p) => p.name === projectName)?.isRemote ?? false);
   // Read when the field is rebuilt rather than subscribed to, so project status
   // updates don't re-render the composer.
@@ -1382,10 +1377,6 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }
     const run = slashCli ? lpmRun.match(value) : null;
     if (run) return runLpmCommand(run.name, run.args, images);
-    if (queues) {
-      await sendLater.queue();
-      return;
-    }
     await deliverPrompt(value, images);
   };
 
@@ -2670,7 +2661,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             style={textStyle}
             className="pointer-events-none absolute left-3.5 right-3.5 top-1.5 truncate text-[var(--composer-fg-muted)]"
           >
-            {composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, queues })}
+            {composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind })}
           </div>
         )}
         </div>

@@ -91,7 +91,12 @@ data class ConversationTool(
     /** On a thought ("Thought for 31s"): its words, when the transcript kept them. */
     val thinking: String = "",
     /** While it runs: what [verb] becomes once it's over ("Ran"). */
-    val past: String = ""
+    val past: String = "",
+    /**
+     * On a command still running whose subject is what the agent said it's for: the
+     * command, on one line.
+     */
+    val command: String = ""
 ) {
     enum class State { Running, Done, Failed }
 
@@ -99,6 +104,12 @@ data class ConversationTool(
 
     /** Reading or searching: a run of these folds into one line. */
     val isLookup: Boolean get() = isRead || what == "search"
+
+    /**
+     * A command that's over: a run of these folds into one line. One still running keeps
+     * its own, with its clock and what it prints.
+     */
+    val isCommand: Boolean get() = what == "run" && state != State.Running
 
     val isThought: Boolean get() = what == "think"
 
@@ -123,7 +134,8 @@ data class ConversationTool(
             agent = o.obj("agent")?.let(ConversationAgentRun::parse),
             tail = o.strings("tail"),
             thinking = o.string("thinking").orEmpty(),
-            past = o.string("past").orEmpty()
+            past = o.string("past").orEmpty(),
+            command = o.string("command").orEmpty()
         )
     }
 }

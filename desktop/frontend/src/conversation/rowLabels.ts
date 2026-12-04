@@ -18,6 +18,11 @@ export function lookupsLabel(run: ToolItem[], live: boolean): string {
   return searches === 0 ? read : `${read}, searched ${times}`;
 }
 
+// "Ran 6 commands".
+export function commandsLabel(run: ToolItem[]): string {
+  return `Ran ${count(run.filter((call) => call.what === "run").length, "command", "commands")}`;
+}
+
 const thisYearFormat = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" });
 const otherYearFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 

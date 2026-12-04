@@ -3,7 +3,7 @@
 use crate::agent_conversation::{
     base_name, capped, flag, list, str_of, AgentRun, ToolCall, ToolState, What,
 };
-use crate::agent_conversation_outcome::test_summary;
+use crate::agent_conversation_outcome::{plain, test_summary};
 use crate::agent_sessions::content_text;
 use serde_json::Value;
 
@@ -194,7 +194,9 @@ fn command(command: &str, description: &str) -> ToolCall {
             .code()
             .then("Ran");
     }
-    ToolCall::new(What::Run, "Running", one_line(description)).then("Ran")
+    let mut call = ToolCall::new(What::Run, "Running", one_line(description)).then("Ran");
+    call.command = short;
+    call
 }
 
 /// Without the `cd` agents open their commands with, and on one line.
@@ -253,13 +255,36 @@ fn failure(text: &str) -> String {
     if text.starts_with(DENIED) {
         return "denied".into();
     }
-    match text
-        .strip_prefix("Exit code ")
-        .and_then(|rest| rest.lines().next())
-    {
-        Some(code) => format!("exit {}", code.trim()),
-        None => "failed".into(),
+    match text.strip_prefix("Exit code ") {
+        Some(rest) => {
+            let (code, printed) = rest.split_once('\n').unwrap_or((rest, ""));
+            exited(code.trim(), printed)
+        }
+        None => last_line(text).unwrap_or_else(|| "failed".into()),
     }
+}
+
+/// A command's exit code, then the last line it printed: "exit 1 · no such
+/// file", so a failed step says why without being opened.
+pub(crate) fn exited(code: impl std::fmt::Display, printed: &str) -> String {
+    match last_line(printed) {
+        Some(line) => format!("exit {code} · {line}"),
+        None => format!("exit {code}"),
+    }
+}
+
+/// The last line that says something, without the escapes that color it or the
+/// tags Claude wraps an error in, cut to what a line can hold.
+pub(crate) fn last_line(text: &str) -> Option<String> {
+    text.lines().rev().find_map(|line| {
+        let line = plain(line);
+        let line = line
+            .trim()
+            .trim_start_matches("<tool_use_error>")
+            .trim_end_matches("</tool_use_error>")
+            .trim();
+        (!line.is_empty()).then(|| capped(line, SUBJECT_CHARS))
+    })
 }
 
 pub(crate) fn result_text(result: &Value) -> String {

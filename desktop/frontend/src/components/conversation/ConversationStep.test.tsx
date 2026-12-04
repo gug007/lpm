@@ -99,6 +99,33 @@ describe("ConversationStep", () => {
     expect(container.textContent).not.toContain("line 1");
   });
 
+  it("shows the command under a running row that says what it's for, as the terminal does", () => {
+    const counting = { ...command, subject: "Count characters in X draft posts", code: false, tail: [] };
+    show({ ...counting, command: "python3 count_chars.py x-drafts.md" }, true);
+    expect(container.textContent).toContain("⎿ $ python3 count_chars.py x-drafts.md");
+    const links = () => [...container.querySelectorAll("button")].filter((b) => b.textContent === "Open in terminal");
+    expect(links()).toHaveLength(1);
+    act(() => links()[0].click());
+    expect(showTerminal).toHaveBeenCalledOnce();
+    show(counting, true);
+    expect(container.textContent).not.toContain("⎿");
+    expect(links()).toHaveLength(1);
+  });
+
+  it("keeps a failed command to its line, saying why, until it's clicked", async () => {
+    detail.mockResolvedValue({ ok: true, item: "t", parts: [{ label: "Error", style: "code", text: "Exit code 1\nboom" }] });
+    show({ ...command, verb: "Ran", state: "failed", tail: undefined, note: "exit 1 · boom" }, false);
+    await act(async () => {});
+    const row = container.querySelector("button[aria-expanded]");
+    expect(row?.getAttribute("aria-expanded")).toBe("false");
+    expect(row?.textContent).toContain("· exit 1 · boom");
+    expect(container.textContent).not.toContain("Exit code 1");
+    act(() => (row as HTMLButtonElement).click());
+    await act(async () => {});
+    expect(row?.getAttribute("aria-expanded")).toBe("true");
+    expect(container.textContent).toContain("Exit code 1");
+  });
+
   it("goes back to one line once the command is over, or the turn is", () => {
     show({ ...command, verb: "Ran", state: "done", tail: undefined, note: "9 passed" }, true);
     expect(container.textContent).not.toContain("Open in terminal");
