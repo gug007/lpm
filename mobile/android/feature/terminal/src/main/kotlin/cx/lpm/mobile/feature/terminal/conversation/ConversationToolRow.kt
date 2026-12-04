@@ -141,10 +141,18 @@ internal fun ConversationCalls(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val failed = run.items.count { it.tool?.state == ConversationTool.State.Failed }
-    val running = run.items.lastOrNull { it.tool?.isThought == false }?.tool?.takeIf { it.isRunning }
+    val running = run.items.lastOrNull {
+        it.tool?.isThought == false
+    }?.tool?.takeIf { it.isRunning }
     val label = when (run) {
         is ConversationStep.Lookups -> lookupsLabel(run, running?.takeIf { live })
-        is ConversationStep.Commands -> pluralStringResource(R.plurals.conversation_ran, run.ran, run.ran)
+
+        is ConversationStep.Commands -> pluralStringResource(
+            R.plurals.conversation_ran,
+            run.ran,
+            run.ran
+        )
+
         else -> ""
     }
     val note = if (run is ConversationStep.Commands && failed > 0) {
@@ -271,27 +279,29 @@ internal fun stepLineLimit(): Int = if (isLargeText()) LARGE_TEXT_LINES else 1
 @Composable
 private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString = stepWords(
     verb(tool, stopped),
-    tool.subject,
-    tool.code,
-    note(tool, stopped),
-    failed = tool.state == ConversationTool.State.Failed
+    note = note(tool, stopped),
+    failed = tool.state == ConversationTool.State.Failed,
+    subject = tool.subject,
+    code = tool.code
 )
 
 /** A step line's words: what was done, what on, and how it went, in red when that's a failure. */
 @Composable
 private fun stepWords(
     lead: String,
-    subject: String = "",
-    code: Boolean = false,
     note: String,
-    failed: Boolean
+    failed: Boolean,
+    subject: String = "",
+    code: Boolean = false
 ): AnnotatedString {
     val colors = LpmTheme.colors
     return buildAnnotatedString {
         withStyle(SpanStyle(color = colors.secondaryLabel)) { append(lead) }
         if (subject.isNotEmpty()) {
             append(" ")
-            withStyle(SpanStyle(fontFamily = if (code) FontFamily.Monospace else null)) { append(subject) }
+            withStyle(SpanStyle(fontFamily = if (code) FontFamily.Monospace else null)) {
+                append(subject)
+            }
         }
         if (note.isNotEmpty()) {
             withStyle(SpanStyle(color = if (failed) colors.red else colors.secondaryLabel)) {

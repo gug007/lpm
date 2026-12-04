@@ -180,8 +180,13 @@ class ConversationUiTest {
     fun `a running command said in words shows the command under it`() {
         val items = listOf(
             tool(
-                "x", "run", "Running", "Count characters in X draft posts",
-                state = State.Running, code = false, command = "python3 count_chars.py x-drafts.md"
+                "x",
+                "run",
+                "Running",
+                "Count characters in X draft posts",
+                state = State.Running,
+                code = false,
+                command = "python3 count_chars.py x-drafts.md"
             )
         )
         show(
@@ -198,7 +203,9 @@ class ConversationUiTest {
 
     @Test
     fun `a step that failed stays one line, saying why, until it's tapped`() {
-        show(items(tool("x", "run", "Ran", "npm test", state = State.Failed, note = "exit 1 · boom")))
+        show(
+            items(tool("x", "run", "Ran", "npm test", state = State.Failed, note = "exit 1 · boom"))
+        )
         compose.onNodeWithText("all good").assertDoesNotExist()
         assertEquals(emptyList<String>(), events)
         compose.onNodeWithContentDescription("Failed, Ran npm test, exit 1 · boom").performClick()

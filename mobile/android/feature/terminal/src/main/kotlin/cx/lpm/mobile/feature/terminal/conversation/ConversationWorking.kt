@@ -113,7 +113,12 @@ internal fun ConversationWorkingLine(
 private fun WorkingTokens(tokens: Long, style: TextStyle) {
     val color = LpmTheme.colors.secondaryLabel
     Row {
-        Text(text = "· ↓ ", modifier = Modifier.clearAndSetSemantics {}, color = color, style = style)
+        Text(
+            text = "· ↓ ",
+            modifier = Modifier.clearAndSetSemantics {},
+            color = color,
+            style = style
+        )
         Text(
             text = tokensLabel(tokens),
             color = color,

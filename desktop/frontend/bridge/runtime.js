@@ -10,6 +10,7 @@ import { isMac, isWindows } from "../src/platform";
 import { interfaceZoom } from "../src/interfaceZoom";
 import { installWebviewGuards } from "../src/webviewGuards";
 import { keepTauriCallbackIdsUnique } from "../src/tauriCallbackIds";
+import { linkNotOpened } from "../src/linkNotOpened";
 
 // Tauri's listen() is async (returns Promise<UnlistenFn>) but callers expect a
 // synchronous unsubscribe, so bridge the race: if unsubscribed before the
@@ -58,7 +59,7 @@ export function EventsEmit(eventName, data) {
 }
 
 export function BrowserOpenURL(url) {
-  void openUrl(url);
+  openUrl(url).catch(() => linkNotOpened(url));
 }
 
 export async function WindowGetSize() {
