@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { LoaderCircle, Square, Volume2 } from "lucide-react";
 import { useSettingsStore } from "../../store/settings";
-import { useTTSStore } from "../../store/tts";
+import { useTTSStore, type ReadingOrigin } from "../../store/tts";
 import { pageSpeech, sentenceRange, wordAtChar, wordAtPoint, type PageSpeech } from "../../tts/pageSpeech";
 import { followReading } from "../../tts/followReading";
 import { clearSpeech, markSpeech } from "../../tts/speechMarks";
@@ -15,6 +15,7 @@ export function useReadAloud(
   shown: RefObject<HTMLElement | null>,
   source: string,
   scroller: RefObject<HTMLElement | null>,
+  origin?: () => ReadingOrigin,
 ): (EntryAction & { onClick: () => void }) | null {
   const enabled = useSettingsStore((s) => Boolean(s.ttsEnabled));
   const status = useTTSStore((s) => (s.source === source ? s.status : "idle"));
@@ -80,7 +81,7 @@ export function useReadAloud(
         return;
       }
       const root = shown.current;
-      if (root) void read(pageSpeech(root).text, source);
+      if (root) void read(pageSpeech(root).text, source, origin?.() ?? null);
     },
   };
 }

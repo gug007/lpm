@@ -727,6 +727,13 @@ extension DemoWorld {
     func project(named name: String) -> Project? { projects.first { $0.name == name } }
     func projectIndex(_ name: String) -> Int? { projects.firstIndex { $0.name == name } }
 
+    /// Whose history a project reads as "this project": a copy's original's,
+    /// shared with every other copy of it, or its own.
+    func originalName(of name: String) -> String {
+        let parent = project(named: name)?.parentName ?? ""
+        return parent.isEmpty ? name : parent
+    }
+
     func serviceDict(_ s: Svc) -> [String: Any] {
         ["name": s.name, "cmd": s.cmd, "port": s.port]
     }

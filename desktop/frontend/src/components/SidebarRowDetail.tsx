@@ -1,6 +1,7 @@
-import { CircleCheck, CircleDashed, CircleX, GitBranch, ListChecks } from "lucide-react";
+import { CircleCheck, CircleDashed, CircleX, GitBranch, ListChecks, UserRound, UserRoundCheck, UserRoundX } from "lucide-react";
 import type { ReactNode } from "react";
 import { checksLabel, type ChecksVerdict } from "../prChecks";
+import { reviewHover, reviewLabel } from "../prReview";
 import { plural } from "../projectArchive";
 import { relativeAgo, relativeTime } from "../relativeTime";
 import {
@@ -8,11 +9,13 @@ import {
   rowBranch,
   rowChecks,
   rowPr,
+  rowReview,
   unpushed,
   versionText,
   type RowData,
 } from "../sidebarRowDetails";
 import type { RowDetail, SidebarRowLayout } from "../sidebarRowLayout";
+import type { PrReview } from "../types";
 import { RowLinkIcons } from "./RowLinkIcons";
 import { SidebarRowPr } from "./SidebarRowPr";
 
@@ -43,6 +46,12 @@ const VERDICT_ICON: Record<ChecksVerdict, { Icon: typeof CircleX; color: string 
   fail: { Icon: CircleX, color: "var(--accent-red)" },
   pending: { Icon: CircleDashed, color: "var(--accent-amber)" },
   pass: { Icon: CircleCheck, color: "var(--accent-green)" },
+};
+
+const REVIEW_ICON: Record<PrReview["state"], { Icon: typeof CircleX; color: string }> = {
+  approved: { Icon: UserRoundCheck, color: "var(--accent-green)" },
+  changes: { Icon: UserRoundX, color: "var(--accent-red)" },
+  waiting: { Icon: UserRound, color: "var(--accent-amber)" },
 };
 
 /** One detail on a project's sidebar row, or nothing when it has none. */
@@ -130,6 +139,16 @@ export function SidebarRowDetail({ detail, data, layout, builtIns, chip }: Sideb
       return (
         <span className="flex shrink-0 items-center" title={checksLabel(summary)}>
           <Icon size={11} style={{ color }} aria-label={checksLabel(summary)} />
+        </span>
+      );
+    }
+    case "review": {
+      const review = rowReview(data);
+      if (!review) return null;
+      const { Icon, color } = REVIEW_ICON[review.state];
+      return (
+        <span className="flex shrink-0 items-center" title={reviewHover(review)}>
+          <Icon size={11} style={{ color }} aria-label={reviewLabel(review)} />
         </span>
       );
     }

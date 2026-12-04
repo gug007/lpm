@@ -13,6 +13,7 @@ import {
   Plug,
   Tag,
   TriangleAlert,
+  UserRoundCheck,
   type LucideIcon,
 } from "lucide-react";
 import type { RowDetail } from "../sidebarRowLayout";
@@ -31,6 +32,7 @@ export const ROW_DETAIL_LOOK: Record<RowDetail, { Icon: LucideIcon; color: strin
   links: { Icon: Link, color: WORK },
   pr: { Icon: GitPullRequest, color: REVIEW },
   checks: { Icon: CircleCheck, color: REVIEW },
+  review: { Icon: UserRoundCheck, color: REVIEW },
   branch: { Icon: GitBranch, color: GIT },
   changes: { Icon: Diff, color: GIT },
   files: { Icon: Files, color: GIT },

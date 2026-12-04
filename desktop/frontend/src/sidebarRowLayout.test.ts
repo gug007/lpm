@@ -49,6 +49,24 @@ describe("normalizeRowLayout", () => {
     expect(custom.lines).toEqual([{ left: ["branch"], right: [] }]);
   });
 
+  it("gives a layout saved before Review the detail once, right after Checks", () => {
+    const oldTwo = {
+      lines: [
+        { left: ["alert"], right: ["pr", "checks", "origin"] },
+        { left: ["status", "branch", "changes"], right: ["commit"] },
+      ],
+    };
+    const upgraded = normalizeRowLayout(oldTwo);
+    expect(upgraded.lines[0]).toEqual({ left: ["alert", "links"], right: ["pr", "checks", "review", "origin"] });
+    expect(presetOf(upgraded.lines)).toBe("two");
+    const custom = normalizeRowLayout({ lines: [{ left: ["checks"], right: [] }], linkNames: false });
+    expect(custom.lines).toEqual([{ left: ["checks", "review"], right: [] }]);
+    const reviewTakenOff = normalizeRowLayout({ ...custom, lines: [{ left: ["checks"], right: [] }] });
+    expect(reviewTakenOff.lines).toEqual([{ left: ["checks"], right: [] }]);
+    const noChecks = normalizeRowLayout({ lines: [{ left: ["branch"], right: [] }], linkNames: false });
+    expect(noChecks.lines).toEqual([{ left: ["branch"], right: [] }]);
+  });
+
   it("always keeps line 1", () => {
     expect(normalizeRowLayout({ lines: [] }).lines).toEqual([{ left: [], right: [] }]);
   });

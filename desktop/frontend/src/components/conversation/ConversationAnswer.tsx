@@ -47,13 +47,13 @@ export function ConversationAnswer({
   meta?: ReplyMeta;
   media?: ReplyMedia[];
 }) {
-  const { quote, fork, forkCopy, scroller, resolve } = useConversationScope();
+  const { quote, fork, forkCopy, scroller, resolve, origin } = useConversationScope();
   const whole = answerText(text, lead);
   const shown = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const { onContextMenu, onMore, fromMore, menu } = useConversationMenu();
   const shownText = () => shown.current?.innerText.trim() || whole;
-  const readAloud = useReadAloud(shown, whole, scroller);
+  const readAloud = useReadAloud(shown, whole, scroller, origin);
   const { made, named } = replyMedia(media, resolve);
   const { src, open, viewer } = useMediaViewer([...made, ...named]);
   const copy: ConversationMenuItem = { label: "Copy", onClick: () => void copyToClipboard(shownText()) };

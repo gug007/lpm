@@ -33,7 +33,10 @@ internal fun DemoServer.registerStatsHandlers() {
         val favoritesOnly = o.bool("favoritesOnly") ?: false
         val folder = o.string("folder")?.takeIf { it.isNotEmpty() }
         var items: List<DemoWorld.HistoryMessage> = world.historyMessages
-        if (project != null) items = items.filter { it.project == project }
+        if (project != null) {
+            val original = world.originalName(project)
+            items = items.filter { world.originalName(it.project) == original }
+        }
         if (favoritesOnly) {
             items = items.filter { it.favorite }
         } else if (folder != null) {

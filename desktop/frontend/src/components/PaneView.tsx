@@ -104,6 +104,8 @@ import { canForkSession, forkedFromOf } from "../forkSession";
 import { actionTextColor } from "../actionColors";
 import { CloseWhenDoneMark } from "./CloseWhenDoneMark";
 import { SendLaterTabMark } from "./SendLaterTabMark";
+import { ReadingTabIcon } from "./ReadingTabIcon";
+import { ReadingTabProgress } from "./ReadingTabProgress";
 import { SkillsUnsavedMark } from "./commands/SkillsUnsavedMark";
 import { SharedTabMark } from "./share/SharedTabMark";
 import { useTabShares } from "../store/tabShares";
@@ -721,7 +723,11 @@ function PaneViewImpl(props: PaneViewProps) {
                     origin={terminalOriginLabel(t)}
                     fork={t.forkOf}
                     command={tabCommandDetails(t, tabCommands[t.id])}
-                    icon={<TabIcon tab={t} />}
+                    icon={
+                      <ReadingTabIcon terminalId={t.id}>
+                        <TabIcon tab={t} />
+                      </ReadingTabIcon>
+                    }
                     active={isActive}
                     stripKey={terminalStripKey(t.id)}
                     pinned={t.pinned}
@@ -747,6 +753,7 @@ function PaneViewImpl(props: PaneViewProps) {
                         <SendLaterTabMark historyKey={t.historyKey} />
                         {t.closeWhenDone && <CloseWhenDoneMark />}
                         {t.kind === "commands" && <SkillsUnsavedMark tabId={t.id} />}
+                        <ReadingTabProgress terminalId={t.id} />
                       </>
                     }
                     onClick={(e) => {

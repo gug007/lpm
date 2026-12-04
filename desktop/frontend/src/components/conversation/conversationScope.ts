@@ -5,6 +5,7 @@ import type { AgentSessionRef } from "../../agentSession";
 import type { ComposerValue } from "../../composerValue";
 import type { PromptItem } from "../../conversation/types";
 import type { TerminalUsage } from "../../store/conversationUsage";
+import type { ReadingOrigin } from "../../store/tts";
 import type { AnswerPath } from "./answerPaths";
 import { useKept } from "./useKept";
 
@@ -36,6 +37,8 @@ export interface ConversationActions {
   forkCopy?: () => void;
   /** Onto another Claude account; absent where the tab can't move. */
   accounts?: AccountMove;
+  /** The tab a reply read aloud is from, for the player to name and go back to. */
+  origin?: () => ReadingOrigin;
 }
 
 // A Claude tab carrying its conversation on on another of the machine's accounts.

@@ -101,6 +101,10 @@ fn info(mr: Mr, checks: Vec<PrCheck>) -> PullRequestInfo {
     let fix_prompt = (state == "OPEN")
         .then(|| fix_prompt(mr.iid, &mr.web_url, &checks))
         .flatten();
+    // Only what the merge status says: who approved takes another call.
+    let review = (state == "OPEN")
+        .then(|| crate::pull_request_approval::review(&merge.review, &[], &[]))
+        .flatten();
     PullRequestInfo {
         number: mr.iid,
         title: plain_title(&mr.title, is_draft).to_string(),
@@ -112,6 +116,7 @@ fn info(mr: Mr, checks: Vec<PrCheck>) -> PullRequestInfo {
         merge,
         fix_prompt,
         host: Some(HOST),
+        review,
     }
 }
 

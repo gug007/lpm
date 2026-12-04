@@ -3,13 +3,14 @@ import { checksLabel, checksSummary, summarizeChecks, type ChecksSummary } from 
 import { prWords } from "./gitForge";
 import { originMark } from "./originStatus";
 import { prLook } from "./prLook";
+import { reviewLabel, shownReview } from "./prReview";
 import { plural } from "./projectArchive";
 import { relativeTime } from "./relativeTime";
 import { visibleLines, type RowDetail, type RowLine, type SidebarRowLayout } from "./sidebarRowLayout";
 import type { BranchPrEntry } from "./store/branchPr";
 import type { OriginEntry } from "./store/originStatus";
 import type { Todo } from "./todos";
-import type { PullRequestInfo } from "./types";
+import type { PrReview, PullRequestInfo } from "./types";
 
 export interface RowDetailInfo {
   label: string;
@@ -22,6 +23,7 @@ export const ROW_DETAIL_INFO: Record<RowDetail, RowDetailInfo> = {
   links: { label: "Links from About", hint: "The icons of the links in the project's About, all listed on hover" },
   pr: { label: "Pull request", hint: "The branch's pull request, colored by its state" },
   checks: { label: "Checks", hint: "Whether the branch's checks pass, fail or still run" },
+  review: { label: "Review", hint: "Whether reviewers approved, asked for changes or haven't looked yet" },
   origin: { label: "Origin", hint: "Commits to pull from origin, with the button that pulls them" },
   ahead: { label: "Unpushed", hint: "Commits here that origin doesn't have yet" },
   branch: { label: "Branch", hint: "The branch the project is on" },
@@ -35,7 +37,7 @@ export const ROW_DETAIL_INFO: Record<RowDetail, RowDetailInfo> = {
 
 export const ROW_DETAIL_GROUPS: { label: string; details: RowDetail[] }[] = [
   { label: "Work", details: ["status", "alert", "todos", "links"] },
-  { label: "Review", details: ["pr", "checks"] },
+  { label: "Review", details: ["pr", "checks", "review"] },
   { label: "Git", details: ["branch", "changes", "files", "origin", "ahead", "commit"] },
   { label: "Running", details: ["ports", "version"] },
 ];
@@ -78,6 +80,11 @@ export function rowPr(data: RowData): PullRequestInfo | null {
   const entry = data.ci;
   if (!entry?.pr || entry.branch !== rowBranch(data)) return null;
   return entry.pr;
+}
+
+export function rowReview(data: RowData): PrReview | null {
+  const pr = rowPr(data);
+  return pr ? shownReview(pr) : null;
 }
 
 // An open pull request's checks, or else the last pushed commit's.
@@ -143,6 +150,8 @@ export function detailShows(
       return (data.links?.length ?? 0) > 0;
     case "pr":
       return rowPr(data) !== null;
+    case "review":
+      return rowReview(data) !== null;
     case "checks": {
       const summary = rowChecks(data);
       if (!summary) return false;
@@ -195,6 +204,10 @@ export function detailText(
     case "checks": {
       const summary = rowChecks(data);
       return summary ? checksLabel(summary) : "";
+    }
+    case "review": {
+      const review = rowReview(data);
+      return review ? reviewLabel(review) : "";
     }
     case "origin": {
       const mark = originMark(data.origin?.status);

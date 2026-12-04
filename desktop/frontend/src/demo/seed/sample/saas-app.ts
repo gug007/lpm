@@ -276,6 +276,7 @@ export const SAAS_APP: SeedProject = defineProject({
         { name: "build", workflow: "CI", state: "pending" },
       ],
       passAfterMs: 45_000,
+      review: { state: "approved", approvedBy: ["maria"], changesBy: [], waitingOn: [] },
     },
     issues: SAAS_APP_ISSUES,
   },

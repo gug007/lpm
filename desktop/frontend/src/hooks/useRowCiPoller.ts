@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import { fetchBranchCi } from "../branchCi";
 import { entryChecks, rowBranch } from "../sidebarRowDetails";
-import { layoutShows, type SidebarRowLayout } from "../sidebarRowLayout";
+import { CI_DETAILS, layoutShows, type SidebarRowLayout } from "../sidebarRowLayout";
 import { useBranchPr } from "../store/branchPr";
 import { useOriginStatus } from "../store/originStatus";
 import { useRowStats } from "../store/rowStats";
@@ -31,11 +31,11 @@ async function lookup(root: string, branch: string, withCommitChecks: boolean): 
 }
 
 // Fills the same per-project pull request store the footer reads, for every
-// project whose row shows its pull request or checks. A branch switch is
+// project whose row shows its pull request, checks or review. A branch switch is
 // looked up on the next sweep; checks that are still running are asked about
 // more often than a quiet branch.
 export function useRowCiPoller(projects: ProjectInfo[], layout: SidebarRowLayout): void {
-  const wanted = layoutShows(layout, "pr", "checks");
+  const wanted = layoutShows(layout, ...CI_DETAILS);
   const withChecks = layoutShows(layout, "checks");
   const roots = useMemo(() => originRoots(projects), [projects]);
   const rootsRef = useRef(roots);

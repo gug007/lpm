@@ -277,6 +277,7 @@ fn remember(hub: &RemoteHub, app: &AppHandle, r: &Request, text: String) {
         terminal_id: r.terminal.clone(),
         terminal_label: label,
         images: Default::default(),
+        original_project: String::new(),
     };
     let _ = crate::message_history::message_history_add(
         app.state::<crate::message_history::MessageHistoryState>(),

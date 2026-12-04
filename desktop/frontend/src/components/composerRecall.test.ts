@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stepRecall, type RecallCursor } from "./composerRecall";
+import { recallRing, stepRecall, type RecallCursor } from "./composerRecall";
 import type { ComposerHistoryEntry } from "../store/composerDrafts";
 
 const HISTORY: ComposerHistoryEntry[] = [
@@ -71,5 +71,22 @@ describe("stepRecall", () => {
 
   it("stops at the live draft", () => {
     expect(stepRecall(AT_DRAFT, -1, HISTORY, field("typing"))).toBeNull();
+  });
+});
+
+describe("recallRing", () => {
+  it("puts this terminal's prompts before the rest of the project's, each once", () => {
+    const own = [field("fix the build\n"), field("add tests")];
+    const project = [field("from a copy"), field("fix the build"), field("add tests"), field("older")];
+    expect(recallRing(own, project).map((e) => e.text)).toEqual([
+      "fix the build\n",
+      "add tests",
+      "from a copy",
+      "older",
+    ]);
+  });
+
+  it("skips blank prompts", () => {
+    expect(recallRing([field("  ")], [field("kept")]).map((e) => e.text)).toEqual(["kept"]);
   });
 });

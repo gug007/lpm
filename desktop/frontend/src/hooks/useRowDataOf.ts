@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { linksIn } from "../aboutLinks";
 import type { RowData, RowStats } from "../sidebarRowDetails";
-import { layoutShows, rowStatsWanted, type SidebarRowLayout } from "../sidebarRowLayout";
+import { CI_DETAILS, layoutShows, rowStatsWanted, type SidebarRowLayout } from "../sidebarRowLayout";
 import { useBranchPr, type BranchPrEntry } from "../store/branchPr";
 import { useOriginStatus, type OriginEntry } from "../store/originStatus";
 import { useRowPorts } from "../store/rowPorts";
@@ -33,9 +33,9 @@ function openByProject(items: Todo[]): Map<string, Todo[]> {
 // no use for isn't subscribed to, so its updates don't redraw the sidebar.
 export function useRowDataOf(layout: SidebarRowLayout): (project: ProjectInfo) => RowData {
   const wantsStats = rowStatsWanted(layout);
-  const wantsCi = layoutShows(layout, "pr", "checks");
+  const wantsCi = layoutShows(layout, ...CI_DETAILS);
   const wantsPorts = layoutShows(layout, "ports");
-  const wantsOrigin = layoutShows(layout, "origin", "ahead", "branch", "pr", "checks");
+  const wantsOrigin = layoutShows(layout, "origin", "ahead", "branch", ...CI_DETAILS);
   const stats = useRowStats((s) => (wantsStats ? s.entries : NO_STATS));
   const ci = useBranchPr((s) => (wantsCi ? s.entries : NO_CI));
   const ports = useRowPorts((s) => (wantsPorts ? s.byProject : NO_PORTS));

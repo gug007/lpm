@@ -10,7 +10,9 @@ import {
   MessageHistorySetFolder,
   MessageHistoryToggleFavorite,
 } from "../../bridge/commands";
+import { originalProjectName } from "../projectOriginal";
 import { queryClient } from "../queryClient";
+import { useAppStore } from "./app";
 
 // Terminal composer message history is stored in SQLite (~/.lpm/message-history.db)
 // via the backend commands. This module is a thin typed client: the popover pages
@@ -68,8 +70,15 @@ export interface HistoryCursor {
 }
 
 export const HISTORY_PAGE_SIZE = 60;
+const RECALL_LIMIT = 100;
 export const MESSAGE_HISTORY_KEY = "messageHistory";
 export const FOLDERS_KEY = "messageHistoryFolders";
+
+// "This project" is a project's original and every copy of it. Named here, from
+// the project list, because the backend can't look up a paired computer's.
+function originalOf(projectName: string): string {
+  return originalProjectName(projectName, useAppStore.getState().projects);
+}
 
 // Fetch one page newest-first, this computer's history merged with every
 // connected paired computer's; pass the last row's {at, seq, machine} as the
@@ -77,16 +86,33 @@ export const FOLDERS_KEY = "messageHistoryFolders";
 export async function queryHistory(
   filter: HistoryFilter,
   cursor: HistoryCursor | null,
+  limit = HISTORY_PAGE_SIZE,
 ): Promise<HistoryMessage[]> {
   const rows = await MessageHistoryQuery({
     ...filter,
+    originalProject: originalOf(filter.projectName),
     cursorAt: cursor?.at ?? null,
     cursorSeq: cursor?.seq ?? null,
     cursorMachine: cursor?.machine ?? null,
-    limit: HISTORY_PAGE_SIZE,
+    limit,
     machines: true,
   });
   return Array.isArray(rows) ? (rows as HistoryMessage[]) : [];
+}
+
+// The prompts sent in a project, newest first, for ↑ in its composers. Empty
+// when the history can't be read: a failure only costs the recall.
+export async function recallHistory(projectName: string): Promise<HistoryMessage[]> {
+  const filter: HistoryFilter = {
+    scope: "project",
+    terminalId: "",
+    projectName,
+    terminalLabel: "",
+    collection: COLLECTION_ALL,
+    search: "",
+  };
+  const rows = await queryHistory(filter, null, RECALL_LIMIT).catch(() => []);
+  return rows.filter((row) => !row.isDraft);
 }
 
 export async function listFolders(): Promise<Folder[]> {
@@ -116,6 +142,7 @@ export function recordMessage(
   void MessageHistoryAdd({
     text,
     projectName: entry.projectName,
+    originalProject: originalOf(entry.projectName),
     terminalId: entry.terminalId,
     terminalLabel: entry.terminalLabel,
     images: entry.images,
@@ -140,6 +167,7 @@ export async function saveDraft(
   const id = await MessageHistorySaveDraft({
     text,
     projectName: entry.projectName,
+    originalProject: originalOf(entry.projectName),
     terminalId: entry.terminalId,
     terminalLabel: entry.terminalLabel,
     images: entry.images,
@@ -168,6 +196,7 @@ export function clearHistory(filter: HistoryFilter): void {
     filter.terminalId,
     filter.projectName,
     filter.terminalLabel,
+    originalOf(filter.projectName),
   )
     .then(invalidateHistory)
     .catch(() => {});

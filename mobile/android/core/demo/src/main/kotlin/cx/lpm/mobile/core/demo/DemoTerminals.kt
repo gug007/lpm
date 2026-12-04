@@ -232,9 +232,10 @@ private fun DemoServer.registerComposerHandlers() {
     register("history") { o ->
         val project = o.string("project") ?: return@register
         val q = o.string("q") ?: ""
+        val original = world.originalName(project)
         val rows = world.historyMessages
             .filter {
-                it.project == project &&
+                world.originalName(it.project) == original &&
                     (q.isEmpty() || it.text.contains(q, ignoreCase = true))
             }
             .sortedByDescending { it.at }

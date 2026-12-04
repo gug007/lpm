@@ -203,8 +203,12 @@ extension DemoServer {
         register("history") { [weak self] o in
             guard let self, let project = o["project"] as? String else { return }
             let q = o["q"] as? String ?? ""
+            let original = self.world.originalName(of: project)
             let rows: [[String: Any]] = self.world.historyMessages
-                .filter { $0.project == project && (q.isEmpty || $0.text.localizedCaseInsensitiveContains(q)) }
+                .filter {
+                    self.world.originalName(of: $0.project) == original
+                        && (q.isEmpty || $0.text.localizedCaseInsensitiveContains(q))
+                }
                 .sorted { $0.at > $1.at }
                 .prefix(30)
                 .map { ["id": $0.id, "text": $0.text, "terminalLabel": "Claude",

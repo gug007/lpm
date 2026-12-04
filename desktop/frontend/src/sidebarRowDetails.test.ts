@@ -75,6 +75,16 @@ describe("detailShows", () => {
     expect(detailShows("checks", failing, none, { ...layout, checksOnlyFailing: true })).toBe(true);
   });
 
+  it("shows an open, ready pull request's review", () => {
+    const review = { state: "approved", approvedBy: ["anna"], changesBy: [], waitingOn: ["mark"] } as const;
+    const ci = (over: Partial<PullRequestInfo>) => ({ branch: "feat/billing", pr: pr({ review, ...over }), checkedAt: 1 });
+    expect(detailShows("review", { stats: stats(), ci: ci({}) }, none, layout)).toBe(true);
+    expect(detailText("review", { stats: stats(), ci: ci({}) }, none, layout)).toBe("Approved");
+    expect(detailShows("review", { stats: stats(), ci: ci({ isDraft: true }) }, none, layout)).toBe(false);
+    expect(detailShows("review", { stats: stats(), ci: ci({ state: "MERGED" }) }, none, layout)).toBe(false);
+    expect(detailShows("review", { stats: stats(), ci: ci({ review: undefined }) }, none, layout)).toBe(false);
+  });
+
   it("counts unpushed commits only while nothing is waiting to come down", () => {
     expect(detailShows("ahead", { origin: origin({ ahead: 2 }) }, none, layout)).toBe(true);
     expect(detailShows("ahead", { origin: origin({ ahead: 2, behind: 1 }) }, none, layout)).toBe(false);

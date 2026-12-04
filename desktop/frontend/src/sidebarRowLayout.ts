@@ -9,6 +9,7 @@ export const ROW_DETAILS = [
   "links",
   "pr",
   "checks",
+  "review",
   "origin",
   "ahead",
   "branch",
@@ -38,7 +39,12 @@ export interface SidebarRowLayout {
   checksOnlyFailing: boolean;
   // Each About link beside its icon: "AND-1423", "Slack thread".
   linkNames: boolean;
+  // Which details a saved layout already knew of (ROW_LAYOUT_VERSION).
+  version: number;
 }
+
+// Raised when a new detail joins layouts saved before it: 2 added Review.
+const ROW_LAYOUT_VERSION = 2;
 
 export const MAX_ROW_LINES = 4;
 
@@ -50,16 +56,16 @@ const ROW_PRESETS: Record<RowPresetId, RowLine[]> = {
     { left: ["status"], right: [] },
   ],
   two: [
-    { left: ["alert", "links"], right: ["pr", "checks", "origin"] },
+    { left: ["alert", "links"], right: ["pr", "checks", "review", "origin"] },
     { left: ["status", "branch", "changes"], right: ["commit"] },
   ],
   three: [
-    { left: ["alert", "links"], right: ["pr", "checks", "origin"] },
+    { left: ["alert", "links"], right: ["pr", "checks", "review", "origin"] },
     { left: ["status", "branch"], right: ["ahead"] },
     { left: ["changes", "files"], right: ["ports", "commit"] },
   ],
   all: [
-    { left: ["alert", "links"], right: ["pr", "checks", "origin"] },
+    { left: ["alert", "links"], right: ["pr", "checks", "review", "origin"] },
     { left: ["status", "branch", "changes", "files"], right: ["ahead", "commit"] },
     { left: ["ports"], right: ["version"] },
   ],
@@ -87,6 +93,16 @@ function upgradedPreset(lines: RowLine[]): RowLine[] {
   return id ? copyLines(ROW_PRESETS[id]) : lines;
 }
 
+// A layout saved before the Review detail gets it once, right after Checks.
+function withReview(lines: RowLine[]): RowLine[] {
+  if (placedDetails(lines).has("review")) return lines;
+  const after = (side: RowDetail[]): RowDetail[] => {
+    const i = side.indexOf("checks");
+    return i < 0 ? side : [...side.slice(0, i + 1), "review", ...side.slice(i + 1)];
+  };
+  return lines.map((l) => ({ left: after(l.left), right: after(l.right) }));
+}
+
 export const DEFAULT_ROW_LAYOUT: SidebarRowLayout = {
   lines: copyLines(ROW_PRESETS.today),
   hideDefaultBranch: false,
@@ -94,6 +110,7 @@ export const DEFAULT_ROW_LAYOUT: SidebarRowLayout = {
   prStateWord: false,
   checksOnlyFailing: false,
   linkNames: false,
+  version: ROW_LAYOUT_VERSION,
 };
 
 const isDetail = (v: unknown): v is RowDetail => typeof v === "string" && (ROW_DETAILS as readonly string[]).includes(v);
@@ -121,13 +138,16 @@ export function normalizeRowLayout(raw: unknown): SidebarRowLayout {
       })
     : copyLines(DEFAULT_ROW_LAYOUT.lines);
   if (lines.length === 0) lines.push({ left: [], right: [] });
+  const known = typeof r.version === "number" ? r.version : 1;
+  const placed = known < 2 ? withReview(lines) : lines;
   return {
-    lines: "linkNames" in r ? lines : upgradedPreset(lines),
+    lines: "linkNames" in r ? placed : upgradedPreset(placed),
     hideDefaultBranch: r.hideDefaultBranch === true,
     changesSince: r.changesSince === "branch" ? "branch" : "commit",
     prStateWord: r.prStateWord === true,
     checksOnlyFailing: r.checksOnlyFailing === true,
     linkNames: r.linkNames === true,
+    version: ROW_LAYOUT_VERSION,
   };
 }
 
@@ -149,10 +169,13 @@ export function layoutShows(layout: SidebarRowLayout, ...details: RowDetail[]): 
   return details.some((d) => placed.has(d));
 }
 
+// The details read from the branch's pull request lookup.
+export const CI_DETAILS = ["pr", "checks", "review"] as const satisfies readonly RowDetail[];
+
 // Pull requests and checks are matched to the branch the checkout is on, so
 // they need the checkout's stats too.
 export function rowStatsWanted(layout: SidebarRowLayout): boolean {
-  return layoutShows(layout, "branch", "changes", "files", "commit", "version", "pr", "checks");
+  return layoutShows(layout, "branch", "changes", "files", "commit", "version", ...CI_DETAILS);
 }
 
 export function addLine(lines: readonly RowLine[]): RowLine[] {

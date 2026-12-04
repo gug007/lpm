@@ -18,12 +18,12 @@ describe("row builder drag and drop", () => {
 
     const atEnd = placeAt(items, "pr", zoneId(1, "right"), 99);
     expect(atEnd[zoneId(1, "right")]).toEqual(["commit", "pr"]);
-    expect(atEnd[zoneId(0, "right")]).toEqual(["checks", "origin"]);
+    expect(atEnd[zoneId(0, "right")]).toEqual(["checks", "review", "origin"]);
   });
 
   it("moves a detail along its own side without counting itself", () => {
     const next = placeAt(items, "origin", zoneId(0, "right"), 0);
-    expect(next[zoneId(0, "right")]).toEqual(["origin", "pr", "checks"]);
+    expect(next[zoneId(0, "right")]).toEqual(["origin", "pr", "checks", "review"]);
     expect(sameItems(placeAt(items, "pr", zoneId(0, "right"), 0), items)).toBe(true);
   });
 

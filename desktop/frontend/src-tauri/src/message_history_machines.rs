@@ -132,6 +132,19 @@ fn is_folder(collection: &str) -> bool {
 /// One page of this computer's history and every connected paired computer's,
 /// merged. A folder is this computer's alone, so a folder's page is too.
 pub(crate) fn query(app: &AppHandle, input: &QueryInput) -> Result<Vec<HistoryRow>, String> {
+    let resolved;
+    let input = if input.scope == "project" {
+        resolved = QueryInput {
+            original_project: crate::message_history_original::original_of(
+                &input.project_name,
+                &input.original_project,
+            ),
+            ..input.clone()
+        };
+        &resolved
+    } else {
+        input
+    };
     let hub = app.try_state::<PeerClientHub>();
     let peers = match &hub {
         Some(hub) if !is_folder(&input.collection) => connected_peers(hub),

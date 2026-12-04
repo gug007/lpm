@@ -50,6 +50,7 @@ function info(pr: SeedPullRequest, state: Live): PullRequestInfo {
       url: `${pr.url}/checks`,
       state: passed ? "pass" : check,
     })),
+    review: pr.review,
   };
 }
 

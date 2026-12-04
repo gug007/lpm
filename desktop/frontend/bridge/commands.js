@@ -975,8 +975,8 @@ export function MessageHistoryToggleFavorite(id) {
 export function MessageHistoryDelete(id) {
   return invoke("message_history_delete", { id });
 }
-export function MessageHistoryClear(scope, terminalId, projectName, terminalLabel) {
-  return invoke("message_history_clear", { scope, terminalId, projectName, terminalLabel });
+export function MessageHistoryClear(scope, terminalId, projectName, terminalLabel, originalProject) {
+  return invoke("message_history_clear", { scope, terminalId, projectName, terminalLabel, originalProject });
 }
 export function MessageHistoryFolders() {
   return invoke("message_history_folders");

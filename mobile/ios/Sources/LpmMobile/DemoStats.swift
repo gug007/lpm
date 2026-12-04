@@ -30,7 +30,10 @@ extension DemoServer {
             let favoritesOnly = o["favoritesOnly"] as? Bool ?? false
             let folder = (o["folder"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             var items = self.world.historyMessages
-            if let project { items = items.filter { $0.project == project } }
+            if let project {
+                let original = self.world.originalName(of: project)
+                items = items.filter { self.world.originalName(of: $0.project) == original }
+            }
             if favoritesOnly { items = items.filter(\.favorite) }
             else if let folder { items = items.filter { $0.folder == folder } }
             if let search { items = items.filter { $0.text.lowercased().contains(search) } }

@@ -38,9 +38,11 @@ vi.mock("../../tts/speechMarks", () => ({
 import { ConversationEntryActions } from "./ConversationEntryActions";
 import { useReadAloud } from "./useReadAloud";
 
+const ORIGIN = { projectName: "storefront", terminalId: "t1", label: "Review fixes" };
+
 function Answer() {
   const shown = useRef<HTMLDivElement>(null);
-  const read = useReadAloud(shown, "the answer", useRef(null));
+  const read = useReadAloud(shown, "the answer", useRef(null), () => ORIGIN);
   return (
     <>
       <div ref={shown}>
@@ -74,7 +76,7 @@ afterEach(() => {
 it("reads the answer as it shows, then offers to stop", () => {
   expect(button()!.getAttribute("aria-label")).toBe("Read aloud");
   act(() => button()!.click());
-  expect(calls.read).toHaveBeenCalledWith("Hello there, world. Goodbye now.", "the answer");
+  expect(calls.read).toHaveBeenCalledWith("Hello there, world. Goodbye now.", "the answer", ORIGIN);
 
   act(() => stores.tts.setState({ status: "playing", source: "the answer", at: 0 }));
   expect(button()!.getAttribute("aria-label")).toBe("Stop reading");

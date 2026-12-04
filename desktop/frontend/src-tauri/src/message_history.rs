@@ -12,6 +12,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, State};
 
 use crate::config;
+use crate::message_history_original::{original_of, scope_clause};
 
 const MAX_PAGE: i64 = 500;
 
@@ -46,7 +47,8 @@ fn open() -> Result<Connection, String> {
             favorite INTEGER NOT NULL DEFAULT 0,
             images TEXT NOT NULL DEFAULT '{}',
             folder_id TEXT,
-            is_draft INTEGER NOT NULL DEFAULT 0
+            is_draft INTEGER NOT NULL DEFAULT 0,
+            original_project TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS message_folders (
             id TEXT PRIMARY KEY,
@@ -54,7 +56,6 @@ fn open() -> Result<Connection, String> {
             created_at INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_mh_order ON message_history(at DESC, seq DESC);
-        CREATE INDEX IF NOT EXISTS idx_mh_project ON message_history(project_name);
         "#,
     )
     .map_err(|e| e.to_string())?;
@@ -70,11 +71,12 @@ fn open() -> Result<Connection, String> {
     let _ = conn.execute_batch(
         "ALTER TABLE message_history ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0;",
     );
-    // The "this project" scope filters by project_name, so the old per-terminal
-    // index is dead weight; drop it on DBs that still carry it.
+    // The "this project" scope filters by original_project, so the old
+    // per-terminal index is dead weight; drop it on DBs that still carry it.
     let _ = conn.execute_batch("DROP INDEX IF EXISTS idx_mh_terminal;");
     conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_mh_folder ON message_history(folder_id);")
         .map_err(|e| e.to_string())?;
+    let _ = crate::message_history_original::migrate(&conn);
     Ok(conn)
 }
 
@@ -84,23 +86,6 @@ fn now_millis() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
-}
-
-// The "this project" predicate. Matching project_name scopes history to every
-// terminal that belongs to the current project, while leaving other projects
-// out. The project counts under its own name and as a paired computer's project
-// of that name (`peer-{slug}-{name}`), so what was typed for it on any computer
-// reads as one history. Built once so the list query and the clear DELETE can't
-// drift. Pushes its bind params; "" for the "all" scope.
-fn scope_clause(scope: &str, project_name: &str, args: &mut Vec<SqlValue>) -> &'static str {
-    if scope != "project" {
-        return "";
-    }
-    let name = crate::message_history_machines::raw_name(project_name).to_string();
-    args.push(name.clone().into());
-    args.push(name.into());
-    " AND (project_name = ? OR (project_name GLOB 'peer-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*' \
-     AND substr(project_name, 15) = ?))"
 }
 
 #[derive(Serialize, Deserialize)]
@@ -137,6 +122,10 @@ pub struct AddInput {
     pub terminal_label: String,
     #[serde(default)]
     pub images: std::collections::HashMap<String, String>,
+    // The original this project was duplicated from, as the UI names it; empty
+    // to look it up (see message_history_original).
+    #[serde(default)]
+    pub original_project: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -145,6 +134,8 @@ pub struct QueryInput {
     pub scope: String, // "project" | "all"
     pub terminal_id: String,
     pub project_name: String,
+    #[serde(default)]
+    pub original_project: String,
     pub terminal_label: String,
     pub collection: String, // "" / "all" = none, "favorites", "drafts", or a folder id
     pub search: String,     // "" = no filter
@@ -197,7 +188,12 @@ pub(crate) fn query_local(
         );
         let mut args: Vec<SqlValue> = Vec::new();
 
-        sql.push_str(scope_clause(&input.scope, &input.project_name, &mut args));
+        sql.push_str(scope_clause(
+            &input.scope,
+            &input.project_name,
+            &input.original_project,
+            &mut args,
+        ));
         if input.collection == "favorites" {
             sql.push_str(" AND favorite = 1");
         } else if input.collection == "drafts" {
@@ -262,8 +258,8 @@ fn insert_message(conn: &Connection, message: &AddInput, is_draft: bool) -> Resu
     let images = serde_json::to_string(&message.images).unwrap_or_else(|_| "{}".into());
     conn.execute(
         "INSERT INTO message_history \
-         (id, text, project_name, terminal_id, terminal_label, at, favorite, images, is_draft) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8)",
+         (id, text, project_name, terminal_id, terminal_label, at, favorite, images, is_draft, original_project) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9)",
         params![
             id,
             message.text,
@@ -273,6 +269,7 @@ fn insert_message(conn: &Connection, message: &AddInput, is_draft: bool) -> Resu
             now_millis(),
             images,
             is_draft as i64,
+            original_of(&message.project_name, &message.original_project),
         ],
     )
     .map_err(|e| e.to_string())?;
@@ -385,15 +382,17 @@ pub fn message_history_clear(
     terminal_id: String,
     project_name: String,
     terminal_label: String,
+    original_project: Option<String>,
 ) -> Result<(), String> {
     // Sent by every caller, but the project alone scopes a clear.
     let _ = (terminal_id, terminal_label);
+    let original_project = original_project.unwrap_or_default();
     state.with_conn(|conn| {
         let mut sql = String::from(
             "DELETE FROM message_history WHERE favorite = 0 AND folder_id IS NULL AND is_draft = 0",
         );
         let mut args: Vec<SqlValue> = Vec::new();
-        sql.push_str(scope_clause(&scope, &project_name, &mut args));
+        sql.push_str(scope_clause(&scope, &project_name, &original_project, &mut args));
         conn.execute(&sql, params_from_iter(args))
             .map_err(|e| e.to_string())?;
         Ok(())

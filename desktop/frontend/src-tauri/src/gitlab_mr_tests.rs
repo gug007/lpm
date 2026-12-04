@@ -59,6 +59,21 @@ fn reads_a_merge_request_in_githubs_words() {
 }
 
 #[test]
+fn an_open_merge_request_waiting_on_approval_says_so() {
+    let review = |json: &str| info(mr(json), vec![]).review.map(|r| r.state);
+    let open = |status: &str| {
+        format!(r#"{{"iid":5,"state":"opened","title":"t","detailed_merge_status":"{status}"}}"#)
+    };
+    assert_eq!(review(&open("not_approved")), Some("waiting"));
+    assert_eq!(review(&open("requested_changes")), Some("changes"));
+    assert_eq!(review(&open("mergeable")), None);
+    assert_eq!(
+        review(r#"{"iid":5,"state":"merged","title":"t","detailed_merge_status":"not_approved"}"#),
+        None
+    );
+}
+
+#[test]
 fn merge_status_maps_to_what_the_card_and_phone_read() {
     let state = |json: &str, checks: Vec<PrCheck>| {
         let m = readiness(&mr(json), &checks);

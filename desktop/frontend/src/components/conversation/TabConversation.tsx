@@ -108,6 +108,7 @@ export function TabConversation({
       accounts: movable
         ? { terminalId, move: (account, name) => latest.current.onSwitchAccount?.(terminalId, account, name) }
         : undefined,
+      origin: () => ({ projectName, terminalId, label: latest.current.label }),
     };
   }, [terminalId, historyKey, projectName, cwd, sshRoot, canFork, canForkCopy, movable]);
 

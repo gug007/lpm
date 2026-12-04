@@ -1,4 +1,4 @@
-// Arrow Up/Down walk through a terminal's sent-message ring. The cursor sits at
+// Arrow Up/Down walk through a sent-message ring (recallRing). The cursor sits at
 // -1 while the live draft is in the field and at 0..n-1 (newest first) while a
 // recalled message is. Stepping off the live draft parks it in the stash so
 // stepping back down restores what was being typed rather than emptying the
@@ -32,4 +32,19 @@ export function stepRecall(
   const stash = cursor.index === -1 ? live : cursor.stash;
   if (index !== -1) return { index, stash, entry: history[index] };
   return { index, stash: null, entry: stash ?? EMPTY };
+}
+
+// The ring ↑ walks: what this terminal sent, then what was sent anywhere in its
+// project (the original and every copy of it), each prompt once, newest first.
+export function recallRing(
+  own: ComposerHistoryEntry[],
+  project: ComposerHistoryEntry[],
+): ComposerHistoryEntry[] {
+  const seen = new Set<string>();
+  return [...own, ...project].filter((entry) => {
+    const key = entry.text.trimEnd();
+    if (!key.trim() || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

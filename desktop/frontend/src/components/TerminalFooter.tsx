@@ -5,6 +5,8 @@ import { BranchCiPill } from "./BranchCiPill";
 import { BranchPrLink } from "./BranchPrLink";
 import { BranchSwitcher } from "./BranchSwitcher";
 import { AppTip } from "./AppTip";
+import { ReadAloudFooter } from "./ReadAloudFooter";
+import { useFooterReadAloud } from "../store/readAloudDock";
 import { ComposerFooterToggle } from "./ComposerFooterToggle";
 import { ActionsRow } from "./ActionsRow";
 import { FOOTER_ROW_PX } from "./zoneGeometry";
@@ -45,6 +47,8 @@ export function TerminalFooter({
   // A zone can make the row taller than one button; everything then lines up
   // with the first row, the tip included.
   const alignTop = items.some((item) => item.kind === "zone");
+  // A reading aloud no composer shows takes the tip's place.
+  const reading = useFooterReadAloud();
 
   return (
     <div
@@ -53,7 +57,11 @@ export function TerminalFooter({
       className={`composer-terminal-surface flex ${alignTop ? "items-start" : "items-center"} gap-2 bg-[var(--terminal-bg)] px-3 py-2`}
     >
       <ComposerFooterToggle projectName={projectName} />
-      <AppTip rowHeight={alignTop ? FOOTER_ROW_PX : undefined} />
+      {reading ? (
+        <ReadAloudFooter projectName={projectName} rowHeight={alignTop ? FOOTER_ROW_PX : undefined} />
+      ) : (
+        <AppTip rowHeight={alignTop ? FOOTER_ROW_PX : undefined} />
+      )}
       <ActionsRow
         display="footer"
         items={items}

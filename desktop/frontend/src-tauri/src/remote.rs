@@ -2993,6 +2993,7 @@ fn handle_msg(
                     terminal_id: str_field("id").unwrap_or_default(),
                     terminal_label: str_field("label").unwrap_or_default(),
                     images: Default::default(),
+                    original_project: String::new(),
                 };
                 let _ = crate::message_history::message_history_add(
                     app.state::<crate::message_history::MessageHistoryState>(),
@@ -4515,6 +4516,7 @@ fn handle_msg(
                     terminal_id: str_field("id").unwrap_or_default(),
                     terminal_label: str_field("label").unwrap_or_default(),
                     images,
+                    original_project: String::new(),
                 };
                 let _ = crate::message_history::message_history_save_draft(
                     app.state::<crate::message_history::MessageHistoryState>(),

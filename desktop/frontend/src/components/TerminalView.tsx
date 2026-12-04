@@ -71,7 +71,6 @@ import { useClaudeTabMoveRequests } from "../store/claudeTabMoves";
 import { usePublishProjectClaudeTabs } from "../store/projectClaudeTabs";
 import { registerProjectSubmit, useTerminalTargets } from "../store/terminalTargets";
 import { useTTSHotkeys } from "../hooks/useTTSHotkeys";
-import { TTSControls } from "./TTSControls";
 import { joinAbs } from "../path";
 import { isAICLI, type ActionInfo } from "../types";
 import { agentTabCommand, type RemoteAgentLaunch } from "../remoteAgentTabs";
@@ -1457,7 +1456,6 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
           </NewTerminalButton>
         </div>
       )}
-      <TTSControls />
       <TerminalCommandRuns projectName={projectName} tree={tree} onRunInNewTab={runCommandInPane} />
       </div>
       <ConfirmDialog

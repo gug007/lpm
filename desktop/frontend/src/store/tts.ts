@@ -13,11 +13,19 @@ import { base64ToBytes } from "../download";
 
 export type TTSStatus = "idle" | "loading" | "playing" | "paused";
 
+/** The chat tab a reading came from, which the footer's player names and goes back to. */
+export interface ReadingOrigin {
+  projectName: string;
+  terminalId: string;
+  label: string;
+}
+
 interface TTSState {
   status: TTSStatus;
   text: string;
   /** Who started the reading, so a message can tell it's the one being read. */
   source: string | null;
+  origin: ReadingOrigin | null;
   /** Where in `text` the word being heard starts, once one is. */
   at: number | null;
   progress: number;
@@ -25,7 +33,7 @@ interface TTSState {
 
   startReading: (text: string) => Promise<void>;
   /** Reads `spoken` exactly as given, so `at` lines up with the caller's own copy of it. */
-  read: (spoken: string, source: string | null) => Promise<void>;
+  read: (spoken: string, source: string | null, origin?: ReadingOrigin | null) => Promise<void>;
   stopReading: () => void;
   togglePause: () => void;
   seekBack: (seconds: number) => void;
@@ -43,7 +51,7 @@ interface KokoroClip {
   words: SpokenToken[];
 }
 
-const IDLE = { status: "idle", text: "", source: null, at: null, progress: 0, duration: 0 } as const;
+const IDLE = { status: "idle", text: "", source: null, origin: null, at: null, progress: 0, duration: 0 } as const;
 
 let player: TTSPlayer | null = null;
 
@@ -190,13 +198,13 @@ export const useTTSStore = create<TTSState>((set, get) => ({
     else toast.error("No readable text in selection");
   },
 
-  read: async (spoken, source) => {
+  read: async (spoken, source, origin = null) => {
     if (!spoken.trim()) {
       toast.error("Nothing here to read aloud");
       return;
     }
     fullText = spoken;
-    set({ source, at: null });
+    set({ source, origin, at: null });
     await speakFrom(0);
   },
 

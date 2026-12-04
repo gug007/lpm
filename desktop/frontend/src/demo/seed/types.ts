@@ -2,7 +2,7 @@
 // (sidebar, header buttons, services, Git, files, open agent tabs) is derived
 // from one SeedProject, so no two views of it can disagree.
 
-import type { AICLI, ActionAppInfo, ActionPopupInfo, PrCheck, ProfileInfo } from "../../types";
+import type { AICLI, ActionAppInfo, ActionPopupInfo, PrCheck, PrReview, ProfileInfo } from "../../types";
 import type { OtherSkill, SkillSource } from "../../lpmCommands";
 import type { AgentRun, Todo } from "../../conversation/types";
 
@@ -118,6 +118,7 @@ export interface SeedPullRequest {
   base: string;
   checks: (Omit<PrCheck, "url"> & { state: "pass" | "pending" })[];
   passAfterMs: number;
+  review?: PrReview;
 }
 
 export type SeedProfile = ProfileInfo;

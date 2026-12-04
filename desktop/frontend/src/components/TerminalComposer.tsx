@@ -65,7 +65,7 @@ import {
   type ComposerHistoryEntry,
   type ComposerInputTab,
 } from "../store/composerDrafts";
-import { stepRecall } from "./composerRecall";
+import { recallRing, stepRecall } from "./composerRecall";
 import { recordMessage } from "../store/messageHistory";
 import { buildTerminalPayload } from "../composerPayload";
 import { captureGitMention } from "../mentionGitCapture";
@@ -159,6 +159,7 @@ import {
 } from "./composerEditKeys";
 import { composerDragActive, useComposerDragMove } from "../hooks/useComposerDragMove";
 import { useComposerUndo, type UndoSnapshot } from "../hooks/useComposerUndo";
+import { useProjectRecall } from "../hooks/useProjectRecall";
 import { useReportUnsentText } from "../hooks/useReportUnsentText";
 import {
   readClipboardPayload,
@@ -538,6 +539,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const histIdx = useRef(-1);
   // The draft recall stepped off, held until the cursor returns to -1.
   const histStash = useRef<ComposerHistoryEntry | null>(null);
+  // The ring a walk steps through, taken as it leaves the live draft so prompts
+  // sent elsewhere in the project meanwhile don't shift it under the cursor.
+  const walk = useRef<ComposerHistoryEntry[] | null>(null);
+  const projectRecall = useProjectRecall(projectName, !guest);
   // [Image #N] index -> local file path, swapped back in when the draft is sent.
   const imagePaths = useRef<Map<number, string>>(new Map());
   const imgCounter = useRef(0);
@@ -1315,6 +1320,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // (per-tab and the live one) so it stays anchored to its message.
   const rememberSent = (text: string, images: Record<string, string>) => {
     history.current.unshift({ text, images });
+    walk.current = null;
     for (const t of tabs.current) if (t.histIdx >= 0) t.histIdx += 1;
     if (histIdx.current >= 0) histIdx.current += 1;
   };
@@ -1738,7 +1744,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const recall = (delta: 1 | -1): boolean => {
     const editor = editorRef.current;
     if (!editor) return false;
-    const step = stepRecall({ index: histIdx.current, stash: histStash.current }, delta, history.current, {
+    if (histIdx.current === -1 || !walk.current) walk.current = recallRing(history.current, projectRecall());
+    const step = stepRecall({ index: histIdx.current, stash: histStash.current }, delta, walk.current, {
       text: serializeEditor(editor),
       images: Object.fromEntries(imagePaths.current),
     });

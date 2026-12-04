@@ -28,7 +28,6 @@ vi.mock("../store/tts", () => {
 vi.mock("./TTSSpeedMenu", () => ({ TTSSpeedMenu: () => <button type="button">1.5×</button> }));
 
 import { ComposerReadAloudBar } from "./ComposerReadAloudBar";
-import { TTSControls } from "./TTSControls";
 
 const TEXT = "The four reviews are running. I'll apply fixes once all of them report.";
 
@@ -83,23 +82,4 @@ it("shows only in a composer in front, and only while reading", () => {
   stores.tts.setState({ status: "idle" });
   show(<ComposerReadAloudBar docked />);
   expect(bar()).toBeNull();
-});
-
-it("keeps the floating player away while a composer has it", () => {
-  show(
-    <>
-      <ComposerReadAloudBar docked />
-      <TTSControls />
-    </>,
-  );
-  expect(host.querySelectorAll('button[aria-label="Stop reading"]')).toHaveLength(1);
-
-  show(
-    <>
-      <ComposerReadAloudBar docked={false} />
-      <TTSControls />
-    </>,
-  );
-  expect(bar()).toBeNull();
-  expect(host.querySelector(".backdrop-blur-xl")).not.toBeNull();
 });

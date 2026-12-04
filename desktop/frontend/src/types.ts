@@ -513,6 +513,18 @@ export interface PullRequestInfo {
   fixPrompt?: string;
   // "gitlab" for a GitLab merge request (gitlab_mr.rs); absent on GitHub.
   host?: "gitlab";
+  // Where an open one's review stands; absent when nobody was asked.
+  review?: PrReview;
+}
+
+// GitHub's review decision, or what the latest reviews add up to on a
+// repository that doesn't require them (pull_request_approval.rs). GitLab
+// names nobody.
+export interface PrReview {
+  state: "approved" | "changes" | "waiting";
+  approvedBy: string[];
+  changesBy: string[];
+  waitingOn: string[];
 }
 
 export type PrMergeMethod = "merge" | "squash" | "rebase";

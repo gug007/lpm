@@ -438,6 +438,12 @@ internal class DemoWorld(val clock: Clock) {
     fun projectIndex(name: String): Int? =
         projects.indexOfFirst { it.name == name }.takeIf { it >= 0 }
 
+    /**
+     * Whose history a project reads as "this project": a copy's original's,
+     * shared with every other copy of it, or its own.
+     */
+    fun originalName(of: String): String = project(of)?.parentName?.ifEmpty { null } ?: of
+
     companion object {
         /**
          * The title the demo's Claude conversation would have; a tab that doesn't show

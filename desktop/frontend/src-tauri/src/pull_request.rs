@@ -1,6 +1,7 @@
 // The pull request behind a project's current branch, looked up through the
 // `gh` CLI so the terminal footer can keep its link on screen, with the state
 // of its CI checks.
+pub use crate::pull_request_approval::PrReview;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -26,6 +27,9 @@ pub struct PullRequestInfo {
     /// "gitlab" for a GitLab merge request (gitlab_mr.rs); absent on GitHub.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub host: Option<&'static str>,
+    /// Where an open one's review stands; absent when nobody was asked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review: Option<PrReview>,
 }
 
 /// How GitHub stands on merging the pull request, in its own words.
@@ -84,15 +88,19 @@ struct GhPullRequest {
     merge_state_status: String,
     review_decision: Option<String>,
     #[serde(default)]
+    latest_reviews: Vec<Value>,
+    #[serde(default)]
+    review_requests: Vec<Value>,
+    #[serde(default)]
     head_ref_oid: String,
     #[serde(default)]
     base_ref_name: String,
 }
 
-const FIELDS: &str = "number,url,state,title,isDraft,statusCheckRollup,headRefOid";
+const FIELDS: &str = "number,url,state,title,isDraft,statusCheckRollup,headRefOid,reviewDecision,latestReviews,reviewRequests";
 /// Asking for these makes GitHub work out mergeability, so the footer's poll
 /// leaves them out.
-const MERGE_FIELDS: &str = "mergeable,mergeStateStatus,reviewDecision,baseRefName";
+const MERGE_FIELDS: &str = "mergeable,mergeStateStatus,baseRefName";
 
 /// The pull request for `cwd`'s current branch — `gh` prefers an open one and
 /// falls back to the newest merged/closed — or None when there is none, the
@@ -149,6 +157,12 @@ fn parse_pull_request(json: &str) -> Option<PullRequestInfo> {
     let fix_prompt = (pr.state == "OPEN")
         .then(|| crate::ci_prompt::for_pull_request(pr.number, &pr.url, &checks))
         .flatten();
+    let decision = pr.review_decision.unwrap_or_default();
+    let review = (pr.state == "OPEN")
+        .then(|| {
+            crate::pull_request_approval::review(&decision, &pr.latest_reviews, &pr.review_requests)
+        })
+        .flatten();
     Some(PullRequestInfo {
         number: pr.number,
         url: pr.url,
@@ -160,12 +174,13 @@ fn parse_pull_request(json: &str) -> Option<PullRequestInfo> {
         merge: MergeReadiness {
             mergeable: pr.mergeable,
             state: pr.merge_state_status,
-            review: pr.review_decision.unwrap_or_default(),
+            review: decision,
             head: pr.head_ref_oid,
             base: pr.base_ref_name,
         },
         fix_prompt,
         host: None,
+        review,
     })
 }
 
@@ -259,6 +274,7 @@ mod tests {
                 merge: MergeReadiness::default(),
                 fix_prompt: None,
                 host: None,
+                review: None,
             })
         );
     }
@@ -276,8 +292,13 @@ mod tests {
                 base: "main".into(),
             }
         );
+        assert_eq!(
+            parse_pull_request(json).unwrap().review.unwrap().state,
+            "approved"
+        );
         let unreviewed = r#"{"number":42,"state":"OPEN","title":"t","url":"https://github.com/o/r/pull/42","reviewDecision":null}"#;
         assert_eq!(parse_pull_request(unreviewed).unwrap().merge.review, "");
+        assert_eq!(parse_pull_request(unreviewed).unwrap().review, None);
     }
 
     #[test]

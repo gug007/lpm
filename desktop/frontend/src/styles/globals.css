@@ -1188,9 +1188,38 @@ body[data-lpm-drag] [data-actions-menu] * {
   animation: waiting-pulse 1.4s ease-in-out infinite;
 }
 
+/* A reply being read aloud, on its tab and in the footer's player: the bars
+   move while the voice speaks and hold still while it's paused. */
+@keyframes reading-bar {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.reading-bars > i {
+  transform: scaleY(var(--rest));
+  transform-origin: bottom;
+}
+.reading-bars[data-playing="true"] > i {
+  animation: reading-bar 0.9s ease-in-out infinite;
+}
+.reading-bars[data-playing="true"] > i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.reading-bars[data-playing="true"] > i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+.reading-bars[data-playing="true"] > i:nth-child(4) {
+  animation-delay: -0.45s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .speed-menu-in,
-  .speed-applying {
+  .speed-applying,
+  .reading-bars[data-playing="true"] > i {
     animation: none;
   }
 }
