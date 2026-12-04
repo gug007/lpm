@@ -2,12 +2,14 @@ import { create } from "zustand";
 import { LoadWorkStatuses, SaveWorkStatuses } from "../../bridge/commands";
 import type { CustomWorkStatus } from "../types";
 import { isShippedWorkStatusLabel } from "../workStatus";
+import { normalizeWorkStatusShortcuts, type WorkStatusShortcuts } from "../workStatusShortcuts";
 
-/** What `statuses.json` holds: the statuses the user added, and the menu
- *  order when they have dragged it. */
+/** What `statuses.json` holds: the statuses the user added, the menu order
+ *  when they have dragged it, and the keys they gave statuses. */
 export interface WorkStatusesConfig {
   custom: CustomWorkStatus[];
   order?: string[];
+  shortcuts?: WorkStatusShortcuts;
 }
 
 /** Reads the file leniently: a row needs a non-empty label and an emoji to
@@ -27,12 +29,17 @@ export function normalizeWorkStatusesConfig(raw: unknown): WorkStatusesConfig {
   const order = Array.isArray(doc.order)
     ? doc.order.filter((key): key is string => typeof key === "string")
     : undefined;
-  return order && order.length > 0 ? { custom, order } : { custom };
+  const shortcuts = normalizeWorkStatusShortcuts(doc.shortcuts);
+  return {
+    custom,
+    ...(order && order.length > 0 ? { order } : {}),
+    ...(Object.keys(shortcuts).length > 0 ? { shortcuts } : {}),
+  };
 }
 
 interface WorkStatusesState extends WorkStatusesConfig {
   hydrate: () => Promise<void>;
-  // A patch without `order` leaves the stored order alone.
+  // A patch without `order` or `shortcuts` leaves the stored one alone.
   update: (patch: Partial<WorkStatusesConfig>) => Promise<void>;
 }
 
@@ -41,12 +48,13 @@ interface WorkStatusesState extends WorkStatusesConfig {
 export const useWorkStatusesStore = create<WorkStatusesState>((set, get) => ({
   custom: [],
   order: undefined,
+  shortcuts: undefined,
 
   hydrate: async () => {
     try {
       set(normalizeWorkStatusesConfig(await LoadWorkStatuses()));
     } catch {
-      set({ custom: [], order: undefined });
+      set({ custom: [], order: undefined, shortcuts: undefined });
     }
   },
 
@@ -54,6 +62,7 @@ export const useWorkStatusesStore = create<WorkStatusesState>((set, get) => ({
     const next: WorkStatusesConfig = {
       custom: patch.custom ?? get().custom,
       order: "order" in patch ? patch.order : get().order,
+      shortcuts: "shortcuts" in patch ? patch.shortcuts : get().shortcuts,
     };
     set(next);
     await SaveWorkStatuses(next);

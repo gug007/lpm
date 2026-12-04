@@ -546,7 +546,12 @@ fn resolve_work_statuses(doc: &Value) -> Value {
         .filter(|v| v.is_array())
         .cloned()
         .unwrap_or_else(|| json!([]));
-    json!({ "custom": custom, "order": order })
+    let shortcuts = doc
+        .get("shortcuts")
+        .filter(|v| v.is_object())
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    json!({ "custom": custom, "order": order, "shortcuts": shortcuts })
 }
 
 fn work_status_label(entry: &Value) -> String {
@@ -3620,6 +3625,20 @@ mod work_status_palette_tests {
         assert_eq!(
             resolve_work_statuses(&json!({ "order": ["done"] }))["order"],
             json!(["done"])
+        );
+    }
+
+    #[test]
+    fn resolved_palettes_keep_their_shortcuts() {
+        assert_eq!(resolve_work_statuses(&json!({}))["shortcuts"], json!({}));
+        assert_eq!(
+            resolve_work_statuses(&json!({ "shortcuts": 7 }))["shortcuts"],
+            json!({})
+        );
+        let stored = json!({ "shortcuts": { "done": "cmd+alt+3" } });
+        assert_eq!(
+            resolve_work_statuses(&stored)["shortcuts"],
+            json!({ "done": "cmd+alt+3" })
         );
     }
 

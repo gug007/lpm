@@ -17,6 +17,7 @@ const HOTKEY_GROUP: Record<HotkeyId, string> = {
   duplicateProject: "projects",
   pinProject: "projects",
   deleteProject: "projects",
+  workStatusMenu: "projects",
   dictate: "input",
 };
 

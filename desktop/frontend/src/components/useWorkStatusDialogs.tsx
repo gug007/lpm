@@ -14,6 +14,7 @@ import {
   type WorkStatusChoice,
   type WorkStatusInput,
 } from "../workStatus";
+import { removeWorkStatusShortcut, renameWorkStatusShortcut } from "../workStatusShortcuts";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { RenameModal } from "./RenameModal";
 import { WorkStatusEditModal, type WorkStatusEditor } from "./WorkStatusEditModal";
@@ -31,6 +32,7 @@ interface WorkStatusDialogsOptions {
 export function useWorkStatusDialogs({ projects, onSetWorkStatus }: WorkStatusDialogsOptions) {
   const palette = useWorkStatusesStore((s) => s.custom);
   const order = useWorkStatusesStore((s) => s.order);
+  const shortcuts = useWorkStatusesStore((s) => s.shortcuts) ?? {};
   const [noteFor, setNoteFor] = useState<{ name: string; choice: WorkStatusChoice } | null>(null);
   const [editor, setEditor] = useState<WorkStatusEditor | null>(null);
   // The status the menu's × asked about, waiting on the confirm.
@@ -44,12 +46,14 @@ export function useWorkStatusDialogs({ projects, onSetWorkStatus }: WorkStatusDi
   const displayName = (name: string) => displayNameForProjectName(name, projects);
   // A patch without `order` leaves the stored order alone.
   const alsoOrder = (next: string[] | undefined) => (next ? { order: next } : {});
+  const alsoShortcuts = (next: Record<string, string> | undefined) => (next ? { shortcuts: next } : {});
   const blocked = noteFor?.choice.input.state === "blocked";
 
   const remove = (label: string) => {
     saveWorkStatuses({
       custom: removeCustomWorkStatus(palette, label),
       ...alsoOrder(removeFromWorkStatusOrder(order, label)),
+      ...alsoShortcuts(removeWorkStatusShortcut(shortcuts, label)),
     });
     toast.success(`Removed ${label}. Projects wearing it keep it until you change them.`);
   };
@@ -66,6 +70,7 @@ export function useWorkStatusDialogs({ projects, onSetWorkStatus }: WorkStatusDi
     saveWorkStatuses({
       custom: updateCustomWorkStatus(palette, oldLabel, entry),
       ...alsoOrder(renameInWorkStatusOrder(order, oldLabel, entry.label)),
+      ...alsoShortcuts(renameWorkStatusShortcut(shortcuts, oldLabel, entry.label)),
     });
     for (const { name, input } of retagWorkStatus(projects, oldLabel, entry)) {
       onSetWorkStatus(name, input);
