@@ -5,7 +5,7 @@
 //! was shown.
 use super::RemoteHub;
 use crate::action_exec::clip;
-use crate::agent_dialog::{self, AgentDialog};
+use crate::agent_dialog::{self, AgentDialog, FormAction};
 use crate::status::{StatusEntry, StatusStore, STATUS_WAITING};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -14,6 +14,9 @@ use tauri::{AppHandle, Manager};
 
 /// The phone may send `agentDialog`, and `answerAgent` with `action: "pick"`.
 pub(super) const FEATURE: &str = "agentDialog";
+/// The dialog carries a form's tabs, preview and note, and `answerAgent` takes
+/// `action: "form"`.
+pub(super) const FORM_FEATURE: &str = "agentDialogForm";
 
 /// The report waiting on `terminal`, if any.
 fn waiting(app: &AppHandle, project: &str, terminal: &str) -> Option<StatusEntry> {
@@ -28,10 +31,7 @@ fn waiting(app: &AppHandle, project: &str, terminal: &str) -> Option<StatusEntry
 fn on_screen(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Option<AgentDialog> {
     let (cols, rows) = crate::pty::remote_dims(&app.state::<crate::pty::PtyState>(), terminal)?;
     let (output, _) = hub.ring_seed(terminal);
-    agent_dialog::parse(
-        &agent_dialog::screen_rows(&output, cols, rows),
-        cols as usize,
-    )
+    agent_dialog::read_screen(&output, cols, rows)
 }
 
 fn dialog_json(dialog: &AgentDialog) -> Value {
@@ -72,6 +72,35 @@ pub(super) fn still_shown(
     let dialog = on_screen(hub, app, terminal)
         .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
     check(&dialog, shown, option)
+}
+
+/// The writes that do `action` on the form `terminal` shows, while it still
+/// shows the dialog a phone was shown (`shown`, its id).
+pub(super) fn form_still_shown(
+    hub: &RemoteHub,
+    app: &AppHandle,
+    terminal: &str,
+    shown: &str,
+    action: &FormAction,
+) -> Result<Vec<String>, String> {
+    let dialog = on_screen(hub, app, terminal)
+        .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
+    check_form(&dialog, shown, action)
+}
+
+fn check_form(
+    dialog: &AgentDialog,
+    shown: &str,
+    action: &FormAction,
+) -> Result<Vec<String>, String> {
+    if agent_dialog::fingerprint(dialog) != shown {
+        return Err("The question changed. Check it again before answering.".into());
+    }
+    if matches!(action, FormAction::Note { .. }) && dialog.note.is_none() {
+        return Err("This question takes no note.".into());
+    }
+    agent_dialog::form_writes(dialog.tabs.as_deref(), action)
+        .ok_or_else(|| "That question isn't one the form has.".into())
 }
 
 /// A Waiting report can land before the agent has drawn its dialog.
@@ -203,6 +232,51 @@ mod tests {
         assert!(check(&dialog(), &shown, "3").is_err());
         assert!(check(&dialog(), &shown, "\r").is_err());
         assert!(check(&dialog(), &shown, agent_dialog::SUBMIT_KEY).is_err());
+    }
+
+    #[test]
+    fn a_form_action_needs_the_tab_the_phone_was_shown() {
+        let form = agent_dialog::parse(
+            &[
+                "←  ☐ Layout  ☐ Size  ✔ Submit  →",
+                "",
+                "Which one?",
+                "❯ 1. Stacked   ┌──────┐",
+                "  2. Grid      │ a  b │",
+                "               └──────┘",
+                "               Notes: press n to add notes",
+            ],
+            60,
+        )
+        .unwrap();
+        let shown = agent_dialog::fingerprint(&form);
+        let step = FormAction::Step { by: 1 };
+        assert_eq!(check_form(&form, &shown, &step), Ok(vec!["\t".into()]));
+        let tab = FormAction::Tab { to: 1 };
+        assert!(check_form(&form, &shown, &tab).is_err());
+        let note = FormAction::Note {
+            text: "wide".into(),
+        };
+        assert_eq!(
+            check_form(&form, &shown, &note),
+            Ok(vec![
+                "n".into(),
+                "\x15".into(),
+                "wide".into(),
+                "\x1b".into()
+            ])
+        );
+
+        let mut on_layout = form.clone();
+        on_layout.tabs.as_mut().unwrap()[0].current = true;
+        assert!(check_form(&on_layout, &shown, &step).is_err());
+        let shown = agent_dialog::fingerprint(&on_layout);
+        assert_eq!(
+            check_form(&on_layout, &shown, &tab),
+            Ok(vec!["\x1b[C".into()])
+        );
+        assert!(check_form(&on_layout, &shown, &FormAction::Tab { to: 3 }).is_err());
+        assert!(check_form(&dialog(), &agent_dialog::fingerprint(&dialog()), &note).is_err());
     }
 
     #[test]

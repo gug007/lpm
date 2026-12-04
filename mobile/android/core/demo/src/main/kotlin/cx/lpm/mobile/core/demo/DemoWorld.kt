@@ -269,6 +269,9 @@ internal class DemoWorld(val clock: Clock) {
     // Terminals whose sample question was answered: they wait on no dialog since.
     var answeredDialogs: Set<String> = emptySet()
 
+    // The form of questions Claude asks on a terminal, while it waits on it.
+    var askForms: Map<String, DemoAskForm> = emptyMap()
+
     // Terminal id -> its conversation's entries, oldest first, and the terminals the
     // phone watches.
     val conversations = mutableMapOf<String, MutableList<Dict>>()

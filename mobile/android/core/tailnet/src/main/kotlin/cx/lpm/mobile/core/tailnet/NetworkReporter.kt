@@ -4,13 +4,11 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
-import android.net.NetworkCapabilities
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.SocketException
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 /** The network the phone's traffic leaves through: its interface and IPv4 gateway. */
@@ -35,31 +33,27 @@ class ConnectivityNetworkReporter @Inject constructor(@ApplicationContext contex
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private var callback: ConnectivityManager.NetworkCallback? = null
 
+    /**
+     * A VPN counts like any other network: unlike on iOS nothing binds the node's
+     * sockets to the network underneath, so its traffic goes through the VPN. And
+     * these reports are how the node learns there's any network at all; without
+     * one it never contacts Tailscale, so it could never sign in with a VPN on.
+     */
     override fun start(onChange: (DefaultNetwork) -> Unit) {
         if (callback != null) return
-        connectivity.activeNetwork?.let { active ->
-            val vpn = connectivity.getNetworkCapabilities(active)?.isVpn() ?: false
-            val links = connectivity.getLinkProperties(active)
-            if (!vpn && links != null) onChange(links.toDefaultNetwork())
-        }
-        val vpns = ConcurrentHashMap<Network, Boolean>()
+        connectivity.activeNetwork
+            ?.let(connectivity::getLinkProperties)
+            ?.let { onChange(it.toDefaultNetwork()) }
         val cb = object : ConnectivityManager.NetworkCallback() {
             @Volatile private var current: Network? = null
 
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                vpns[network] = caps.isVpn()
-            }
-
-            // Another VPN's tunnel isn't where the node's own traffic should go.
             override fun onLinkPropertiesChanged(network: Network, links: LinkProperties) {
-                if (vpns[network] == true) return
                 current = network
                 onChange(links.toDefaultNetwork())
             }
 
             // A network that already stopped being the default says nothing about now.
             override fun onLost(network: Network) {
-                vpns.remove(network)
                 if (network != current) return
                 current = null
                 onChange(DefaultNetwork())
@@ -82,8 +76,6 @@ class ConnectivityNetworkReporter @Inject constructor(@ApplicationContext contex
         }
         return all.mapNotNull { it.snapshotLine() }.joinToString("\n")
     }
-
-    private fun NetworkCapabilities.isVpn() = hasTransport(NetworkCapabilities.TRANSPORT_VPN)
 
     private fun LinkProperties.toDefaultNetwork() = DefaultNetwork(
         interfaceName = interfaceName.orEmpty(),

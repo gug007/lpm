@@ -36,7 +36,6 @@ import cx.lpm.mobile.core.data.terminals.restoredTab
 import cx.lpm.mobile.core.data.terminals.switchTerminalAccount
 import cx.lpm.mobile.core.data.terminals.typeInNewTerminal
 import cx.lpm.mobile.core.model.AgentState
-import cx.lpm.mobile.core.model.AppearanceMode
 import cx.lpm.mobile.core.model.ConversationDensity
 import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.LimitStop
@@ -47,9 +46,7 @@ import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.feature.terminal.composer.ComposerSessions
 import cx.lpm.mobile.feature.terminal.settings.TerminalLook
-import cx.lpm.mobile.feature.terminal.settings.conversationAppearance
 import cx.lpm.mobile.feature.terminal.settings.conversationDensity
-import cx.lpm.mobile.feature.terminal.settings.setConversationAppearance
 import cx.lpm.mobile.feature.terminal.settings.setConversationDensity
 import cx.lpm.mobile.feature.terminal.settings.setTerminalViewMode
 import cx.lpm.mobile.feature.terminal.settings.terminalLook
@@ -138,7 +135,6 @@ class TerminalViewModel @AssistedInject constructor(
         ) { (s, link, g), t, p, views, own ->
             build(s, t, p, link, g, views.look, own).copy(
                 viewMode = views.mode,
-                conversationAppearance = views.appearance,
                 conversationDensity = views.density,
                 conversationRead = views.read
             )
@@ -158,7 +154,6 @@ class TerminalViewModel @AssistedInject constructor(
                     Own(lastSeen.value, reopened.value, saved.value, live.value)
                 ).copy(
                     viewMode = prefs.terminalViewMode,
-                    conversationAppearance = prefs.conversationAppearance,
                     conversationDensity = prefs.conversationDensity
                 )
             )
@@ -391,10 +386,6 @@ class TerminalViewModel @AssistedInject constructor(
 
     fun setViewMode(mode: TerminalViewMode) {
         prefs.setTerminalViewMode(mode)
-    }
-
-    fun setConversationAppearance(appearance: AppearanceMode) {
-        prefs.setConversationAppearance(appearance)
     }
 
     fun setConversationDensity(density: ConversationDensity) {

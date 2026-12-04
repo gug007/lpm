@@ -1,6 +1,7 @@
 import { useCallback, type RefObject } from "react";
 import { toast } from "../../notifications/toast";
 import { TerminalExists, TerminalTabOp } from "../../../bridge/commands";
+import { agentRelaunchCmd } from "../../agentRelaunch";
 import { claudeResumeSessionId } from "../../agentSession";
 import { isPeerName } from "../../peer/markers";
 import { tabOpRefusal } from "../../peer/tabOpRefusal";
@@ -51,7 +52,8 @@ export function useTerminalRestart({
         toast.error(`Couldn't restart the terminal: ${err}`);
         return;
       }
-      if (newId && cmd) scheduleCmdInject(newId, cmd);
+      const run = newId ? await agentRelaunchCmd(projectName, cmd) : undefined;
+      if (newId && run) scheduleCmdInject(newId, run);
     },
     [projectName, treeRef, applyTree, scheduleCmdInject],
   );

@@ -4,8 +4,11 @@ import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.data.testing.settleAlive
 import cx.lpm.mobile.core.model.AgentDialogOption
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.Haptic
+import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.long
+import cx.lpm.mobile.core.model.obj
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -176,6 +179,104 @@ class AgentDialogStoreTest {
         socket.receive("""{"t":"answerAgent","ok":false,"error":"Nope","reqId":"someone-else"}""")
         settle()
         assertEquals(AgentDialogState(), store.state.value)
+    }
+
+    private fun FakeSocket.form(id: String = "f-0", current: Int = 0) = receive(
+        """{"t":"agentDialog","project":"api","terminalId":"t-1","key":"$KEY","ts":42,""" +
+            """"dialog":{"id":"$id","question":"Which layout?","details":[],"options":[""" +
+            """{"key":"1","label":"Grid","description":"","typed":false},""" +
+            """{"key":"2","label":"List","description":"","typed":false}],"tabs":[""" +
+            listOf("Layout", "Color", "Submit").mapIndexed { i, label ->
+                """{"label":"$label","done":${i == 2},"current":${i == current}}"""
+            }.joinToString(",") +
+            """],"preview":["a"],"note":""}}"""
+    )
+
+    private fun TestScope.formReady(): Pair<FakeSocket, AgentDialogStore> {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(features = listOf("agentDialog", "agentDialogForm"))
+        return socket to h.session.store()
+    }
+
+    @Test
+    fun `a form action names its kind and reads the dialog again soon after`() = runTest {
+        val (socket, store) = formReady()
+        assertTrue(store.formAvailable)
+        socket.form()
+        settle()
+        val read = store.state.value.read("t-1", KEY)!!
+        store.act(AgentFormAction.Move(1), read)
+
+        val frame = socket.sentOf("answerAgent").single()
+        assertEquals("form", frame.string("action"))
+        assertEquals("f-0", frame.string("dialog"))
+        assertEquals("move", frame.obj("form")?.string("kind"))
+        assertEquals(1, frame.obj("form")?.int("by"))
+        assertTrue("a move doesn't hold the options", store.state.value.picking.isEmpty())
+
+        socket.receive("""{"t":"answerAgent","ok":true,"reqId":"${frame.string("reqId")}"}""")
+        settle(299)
+        assertTrue(socket.sentOf("agentDialog").isEmpty())
+        settle(1)
+        assertEquals(1, socket.sentOf("agentDialog").size)
+        assertFalse("it answered nothing", store.state.value.isAnswered(read))
+    }
+
+    @Test
+    fun `a pick before the form's Submit step reads the next question`() = runTest {
+        val (socket, store) = formReady()
+        socket.form()
+        settle()
+        val read = store.state.value.read("t-1", KEY)!!
+        store.pick(read.dialog!!.options[1], read)
+        val reqId = socket.sentOf("answerAgent").single().string("reqId")
+        socket.receive("""{"t":"answerAgent","ok":true,"reqId":"$reqId"}""")
+        settle(300)
+        assertEquals(1, socket.sentOf("agentDialog").size)
+        socket.form(id = "f-1", current = 1)
+        settle()
+        assertFalse(store.state.value.isAnswered(store.state.value.read("t-1", KEY)!!))
+        assertEquals("f-1", store.state.value.read("t-1", KEY)?.dialog?.id)
+    }
+
+    @Test
+    fun `cancelling a form answers it`() = runTest {
+        val (socket, store) = formReady()
+        socket.form(current = 2)
+        settle()
+        val read = store.state.value.read("t-1", KEY)!!
+        store.act(AgentFormAction.Cancel, read)
+        val reqId = socket.sentOf("answerAgent").single().string("reqId")
+        socket.receive("""{"t":"answerAgent","ok":true,"reqId":"$reqId"}""")
+        settle()
+        assertTrue(store.state.value.isAnswered(read))
+    }
+
+    @Test
+    fun `a refused form action says why`() = runTest {
+        val (socket, store) = formReady()
+        socket.form()
+        settle()
+        val read = store.state.value.read("t-1", KEY)!!
+        store.act(AgentFormAction.Tab(7), read)
+        val reqId = socket.sentOf("answerAgent").single().string("reqId")
+        socket.receive(
+            """{"t":"answerAgent","ok":false,"error":"That question isn't one the form has.",""" +
+                """"reqId":"$reqId"}"""
+        )
+        settle()
+        assertEquals("That question isn't one the form has.", store.state.value.errors["t-1"])
+        assertEquals(1, socket.sentOf("agentDialog").size)
+    }
+
+    @Test
+    fun `a Mac without forms is sent no form action`() = runTest {
+        val (socket, store) = ready()
+        socket.form()
+        settle()
+        assertFalse(store.formAvailable)
+        store.act(AgentFormAction.Step(1), store.state.value.read("t-1", KEY)!!)
+        assertTrue(socket.sentOf("answerAgent").isEmpty())
     }
 
     private companion object {

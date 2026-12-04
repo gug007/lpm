@@ -3,7 +3,7 @@ import { linksIn } from "./aboutLinks";
 import type { OriginStatus } from "./originStatus";
 import { detailShows, detailText, type RowData, type RowStats } from "./sidebarRowDetails";
 import { DEFAULT_ROW_LAYOUT } from "./sidebarRowLayout";
-import type { PrCheck, PullRequestInfo } from "./types";
+import type { PrCheck, PrReview, PullRequestInfo } from "./types";
 
 const stats = (over: Partial<RowStats> = {}): RowStats => ({
   branch: "feat/billing",
@@ -76,7 +76,7 @@ describe("detailShows", () => {
   });
 
   it("shows an open, ready pull request's review", () => {
-    const review = { state: "approved", approvedBy: ["anna"], changesBy: [], waitingOn: ["mark"] } as const;
+    const review: PrReview = { state: "approved", approvedBy: ["anna"], changesBy: [], waitingOn: ["mark"] };
     const ci = (over: Partial<PullRequestInfo>) => ({ branch: "feat/billing", pr: pr({ review, ...over }), checkedAt: 1 });
     expect(detailShows("review", { stats: stats(), ci: ci({}) }, none, layout)).toBe(true);
     expect(detailText("review", { stats: stats(), ci: ci({}) }, none, layout)).toBe("Approved");

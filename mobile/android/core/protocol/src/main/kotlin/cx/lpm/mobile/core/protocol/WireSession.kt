@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.WakeTarget
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.put
@@ -240,6 +241,32 @@ sealed interface WireSession {
             put("action", "pick")
             put("option", option)
             put("dialog", read.dialog?.id.orEmpty())
+            put("reqId", reqId)
+        }
+
+    /**
+     * Do [form] in the question form [read] shows (a tab, a step, a move, a note,
+     * cancel), naming the report and dialog as a pick does. Only for a Mac whose
+     * `features` has "agentDialogForm".
+     */
+    fun actOnAgentDialog(read: AgentDialogRead, form: AgentFormAction, reqId: String): String =
+        frame("answerAgent") {
+            put("project", read.project)
+            put("terminalId", read.terminalId)
+            put("key", read.key)
+            put("ts", read.ts)
+            put("action", "form")
+            put("dialog", read.dialog?.id.orEmpty())
+            putJsonObject("form") {
+                put("kind", form.kind)
+                when (form) {
+                    is AgentFormAction.Tab -> put("to", form.to)
+                    is AgentFormAction.Step -> put("by", form.by)
+                    is AgentFormAction.Move -> put("by", form.by)
+                    is AgentFormAction.Note -> put("text", form.text)
+                    AgentFormAction.Cancel -> Unit
+                }
+            }
             put("reqId", reqId)
         }
 

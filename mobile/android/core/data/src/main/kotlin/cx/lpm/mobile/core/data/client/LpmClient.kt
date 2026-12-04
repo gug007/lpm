@@ -487,6 +487,9 @@ class LpmClient internal constructor(
         // `agentDialog`, and `answerAgent` with `action: "pick"`.
         const val AGENT_DIALOG_FEATURE = "agentDialog"
 
+        // `answerAgent` with `action: "form"`, and a dialog's tabs, preview and note.
+        const val AGENT_DIALOG_FORM_FEATURE = "agentDialogForm"
+
         // `gitDiscardFiles`: Discard Changes… on one file of the review.
         const val GIT_DISCARD_FILES_FEATURE = "gitDiscardFiles"
 

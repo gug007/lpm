@@ -5,7 +5,6 @@ import { noticeKind } from "../../conversation/notices";
 import type { StopRecap } from "../../conversation/stopRecap";
 import type { NoticeItem } from "../../conversation/types";
 import { isPlanLimitText } from "../../limitSwitchOffer";
-import { toast } from "../../notifications/toast";
 import { Tooltip } from "../ui/Tooltip";
 import { ConversationContextCard } from "./ConversationContextCard";
 import { ConversationLimitActions } from "./ConversationLimitActions";
@@ -27,9 +26,7 @@ export function ConversationNotice({ item, recap }: { item: NoticeItem; recap?: 
   const after = useConversationState((state) => state.stopped.get(item.id));
   const meter = useConversationState((state) => (state.compaction === item.id ? state.meter : undefined));
   const kind = noticeKind(item);
-  const carryOn = () => {
-    if (!send(CARRY_ON)) toast.error("Couldn't send it. Try from the terminal.");
-  };
+  const carryOn = () => send(CARRY_ON);
 
   if (kind === "compacted") {
     return (

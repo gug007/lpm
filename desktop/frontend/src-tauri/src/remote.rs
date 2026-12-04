@@ -194,6 +194,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_files::LOCATE_FEATURE,
     answer::FEATURE,
     dialog::FEATURE,
+    dialog::FORM_FEATURE,
     rewind::FEATURE,
     GIT_DISCARD_FILES_FEATURE,
     conflicts::FEATURE,

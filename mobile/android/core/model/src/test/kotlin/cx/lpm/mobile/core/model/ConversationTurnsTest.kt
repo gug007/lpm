@@ -180,6 +180,16 @@ class ConversationTurnsTest {
         assertEquals(1, work.fixed)
         assertEquals("1 failed", work.failedLabel)
         assertEquals("1 retried", work.fixedLabel)
+        assertEquals(false, work.allFailed)
+        val none = rows(
+            listOf(
+                prompt("p"),
+                run("x1", "npm test", failed),
+                run("x2", "npm run lint", failed),
+                text("t")
+            )
+        )[1]
+        assertEquals(true, (none as ConversationRow.Work).work.allFailed)
     }
 
     @Test

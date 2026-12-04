@@ -30,6 +30,8 @@ export interface PromptComposerTab {
   label: () => string;
   session: () => AgentSessionRef;
   working: () => boolean;
+  /** True, and said, when the tab's agent isn't there to take a prompt. */
+  agentAway: () => boolean;
 }
 
 type Hand = (text: string, images: Record<string, string>) => Promise<boolean>;
@@ -81,6 +83,7 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
   const send: Hand = async (text, images) => {
     if (heldBySwitch(terminalId)) return false;
     if (tab.working() && sender) return queue(text, images, null);
+    if (tab.agentAway()) return false;
     const payload = await buildTerminalPayload(terminalId, text, images);
     if (!sendToTerminal(projectName, terminalId, payload)) {
       toast.error("Couldn't send it: the terminal isn't running");

@@ -96,6 +96,12 @@ struct ConversationWork: Equatable {
     var failed: [ConversationItem] = []
     /// Failed calls a later run of the same step put right: retried.
     var fixed = 0
+    /// Calls the work made, thoughts aside.
+    var steps = 0
+
+    /// Whether none of the calls worked: one failure among calls that did is told by
+    /// its red count, not by the line's mark.
+    var allFailed: Bool { !failed.isEmpty && failed.count == steps }
 
     /// "1 failed", while a call is.
     var failedLabel: String? { failed.isEmpty ? nil : "\(failed.count) failed" }

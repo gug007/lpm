@@ -24,16 +24,9 @@ enum TerminalViewMode: String, CaseIterable, Identifiable {
     }
 }
 
-extension AppearanceMode {
-    /// A conversation's own: with the app, or always light or dark. The terminal
-    /// keeps its theme.
-    static let conversationKey = "conversation.appearance"
-}
-
 /// The "…" menu's View section.
 struct TerminalViewMenu: View {
     @Binding var mode: TerminalViewMode
-    @AppStorage(AppearanceMode.conversationKey) private var appearance = AppearanceMode.system
     @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
 
     var body: some View {
@@ -45,12 +38,6 @@ struct TerminalViewMenu: View {
                 }
             }
             if mode == .conversation {
-                Picker(selection: $appearance) {
-                    ForEach(AppearanceMode.allCases) { Text($0.label).tag($0) }
-                } label: {
-                    Label("Appearance", systemImage: "circle.lefthalf.filled")
-                }
-                .pickerStyle(.menu)
                 Picker(selection: $density) {
                     ForEach(ConversationDensity.allCases) { Text($0.label).tag($0) }
                 } label: {

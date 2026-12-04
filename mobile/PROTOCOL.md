@@ -1311,6 +1311,10 @@ The list draws as the desktop's Conversation view does (`src/conversation/rows.t
   run of two or more neighbouring `"read"` and `"search"` calls folds into one line —
   "Read 3 files", "Searched twice", "Read 2 files, searched once" — that opens to the
   calls; a run still going says "Reading…" or "Searching…" through its last call.
+  Two or more `"run"` calls that are over fold the same way, "Ran 6 commands". A failed
+  call in a run adds "· 1 failed" in red to its line (and one put right "· 1 retried",
+  muted), but the run's mark is a red cross only when every call in it failed: else it
+  says how the rest went. A finished turn's "Worked" line marks failure the same way.
 - In a finished turn's folded work, two or more `"edit"` calls back to back that
   didn't fail are one line, a green check, "Edited 3 files" (files counted by `path`)
   and their lines +24 −2 added up, that opens to the edits. The turn the agent is on
@@ -1993,7 +1997,7 @@ the question and its options under the agent's row and answer with one tap.
 | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "reqId"?: <any> }` | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "key"?: "<status key>", "ts"?: N, "dialog": AgentDialog\|null, "reqId"?: <any> }` — `key` and `ts` name the `Waiting` report on that terminal (absent when nothing waits there); `dialog` is what its screen shows, or null when it shows no choice (a plain prompt, or a dialog not drawn yet). Inline |
 | `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "pick", "option": "<key>", "dialog": "<AgentDialog id>", "reqId"?: <any> }` | as `answerAgent` above — types the keys that pick `option` (an option's number, or `submit`'s key) into the terminal, only while the same `Waiting` report (`key`, `ts`) stands and the screen still shows the dialog the phone was shown (`dialog` is its `id`); otherwise `error` says why: "This prompt was already answered.", "The question changed. Check it again before answering.", or "The question isn't on the screen any more. Open the tab to answer it." |
 
-`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool }…], "submit"?: Option }`.
+`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…" }` (the last four, from a Mac with `"agentDialogForm"`: see A question form).
 `id` changes when the question, details or options change, a box ticked
 included, not when the highlighted option moves. `details` are up to three lines about what is asked
 (the command, the file, the reason). An option that is `typed` ("Type
@@ -2011,6 +2015,56 @@ Enter.
 The phone asks for a terminal's dialog when its report turns `Waiting` (and
 again, a few times, while none is drawn yet), drops it when the report moves on,
 and asks again after a pick fails.
+
+##### A question form
+
+Only when `features` has `"agentDialogForm"`. When Claude Code asks several
+questions at once it draws a form: a tab per question and a last one, Submit,
+whose step lists the answers given ("Review your answers") with Submit answers
+and Cancel as its options. A question may draw a preview beside its options
+(the highlighted option's) and take a note to go with the answer. The Mac reads
+all of it into `AgentDialog`:
+
+- `tabs`: `[{ "label": "Layout", "done": bool, "current": bool }…]` — the
+  questions in order, then `{ "label": "Submit", "done": true }`. `done` is a
+  question answered; `current` the tab on screen (the Mac reads it from the tab
+  drawn highlighted; none is current when it couldn't). Absent outside a form,
+  and for a form of one single-choice question.
+- `preview`: the rows of the preview box beside the options, top first, without
+  its border. Absent when the question draws none.
+- `note`: the note the question takes with its answer, `""` before one is
+  written. Absent when the question takes none (only questions with a preview do).
+- On the review step, `question` is its title and `details` are every question
+  with its answer, `"<question> → <answer>"`, uncapped.
+- An option carries `"chosen": true` when it is the answer its question already
+  has (Claude Code ticks it ✔ when you go back to a question).
+- The highlighted option (or `submit`) carries `"selected": true`: what Enter
+  picks, and the option the preview shows, so a `move` can ring it.
+
+`id` also changes when the current tab or a tab's `done` changes, so a form
+action is checked against the tab the phone was showing. A pick in a form
+answers the question on screen and moves to the next one; only a pick on the
+review step ends the form.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "form", "dialog": "<AgentDialog id>", "form": FormAction, "reqId"?: <any> }` | as a `pick` — types the keys that do `form` into the terminal, only while the same `Waiting` report stands and the screen still shows the dialog the phone was shown; the same errors as a pick, and "That question isn't one the form has." for a `tab` it can't move to |
+
+`FormAction` is one of:
+
+- `{ "kind": "tab", "to": N }` — move to tab `N` (from 0): the arrow keys from
+  the current tab. Refused while no tab is `current`.
+- `{ "kind": "step", "by": 1 | -1 }` — the next question (Tab) or the previous (←).
+- `{ "kind": "move", "by": 1 | -1 }` — move the highlight down or up (↓/↑), which
+  shows that option's preview without answering.
+- `{ "kind": "note", "text": "…" }` — make `text` (up to 1000 characters, trimmed,
+  newlines read as spaces) the question's note: n, Ctrl+U, the text, then Esc,
+  each its own write. `""` clears it. Only where `note` is present.
+- `{ "kind": "cancel" }` — Esc: Claude Code declines the whole form.
+
+After a `form` action, or a pick that doesn't end the dialog (a box ticked, a
+pick in a form before its review step), the phone asks for the dialog again,
+so the card shows the tab, highlight, preview or note now on screen.
 
 #### Rewinding a Claude Code tab
 

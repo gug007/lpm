@@ -1,0 +1,132 @@
+package cx.lpm.mobile.core.ui
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextReplacement
+import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentDialog
+import cx.lpm.mobile.core.model.AgentDialogOption
+import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentDialogTab
+import cx.lpm.mobile.core.model.AgentFormAction
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class AgentAskFormTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val acts = mutableListOf<AgentFormAction>()
+    private val picks = mutableListOf<String>()
+
+    private val form = AgentDialog(
+        id = "f-1",
+        question = "How should the cart badge show progress?",
+        details = emptyList(),
+        options = listOf(
+            AgentDialogOption("1", "Item count", "A bubble", typed = false, chosen = true),
+            AgentDialogOption("2", "Checkout step", "Like 2/3", typed = false)
+        ),
+        tabs = listOf(
+            AgentDialogTab("Badge", done = true, current = true),
+            AgentDialogTab("Motion", done = false, current = false),
+            AgentDialogTab("Submit", done = true, current = false)
+        ),
+        preview = listOf("┌────┐", "│ 3  │", "└────┘"),
+        note = "Match the header"
+    )
+
+    private fun show(dialog: AgentDialog = form, takesForm: Boolean = true) = compose.setContent {
+        LpmTheme {
+            AgentAskCard(
+                ask = AgentAsk(AgentDialogRead("web", "t-1", "claude_code_t-1", 42, dialog)),
+                onPick = { picks += it.key },
+                onOpen = {},
+                onForm = if (takesForm) {
+                    { acts += it }
+                } else {
+                    null
+                },
+                header = {}
+            )
+        }
+    }
+
+    @Test
+    fun aFormShowsItsTabsPreviewNoteAndAnswer() {
+        show()
+        compose.onNodeWithText("Badge").assert(isSelected())
+        compose.onNodeWithText("Motion").assert(isSelected().not())
+        compose.onNodeWithText("┌────┐\n│ 3  │\n└────┘").assertExists()
+        compose.onNodeWithText("Note · Match the header").assertExists()
+        compose.onNodeWithContentDescription("Option 1: Item count").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Your answer")
+        )
+    }
+
+    @Test
+    fun itsTabsAndButtonsMoveThroughTheForm() {
+        show()
+        compose.onNodeWithText("Motion").performClick()
+        compose.onNodeWithContentDescription("Next question").performClick()
+        compose.onNodeWithContentDescription("Previous question").performClick()
+        compose.onNodeWithContentDescription("Preview the answer below").performClick()
+        compose.onNodeWithContentDescription("Preview the answer above").performClick()
+        compose.onNodeWithContentDescription("Cancel the questions").performClick()
+        assertEquals(
+            listOf(
+                AgentFormAction.Tab(1),
+                AgentFormAction.Step(1),
+                AgentFormAction.Step(-1),
+                AgentFormAction.Move(1),
+                AgentFormAction.Move(-1),
+                AgentFormAction.Cancel
+            ),
+            acts
+        )
+        compose.onNodeWithContentDescription("Option 2: Checkout step").performClick()
+        assertEquals(listOf("2"), picks)
+    }
+
+    @Test
+    fun theNoteOpensPrefilledAndDoneKeepsIt() {
+        show()
+        compose.onNodeWithText("Note · Match the header").performClick()
+        val field = compose.onNode(hasSetTextAction())
+        field.assertTextEquals("Match the header")
+        field.performTextReplacement("Use the brand color")
+        field.performImeAction()
+        assertEquals(listOf(AgentFormAction.Note("Use the brand color")), acts)
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
+    @Test
+    fun aQuestionWithoutANoteOrPreviewOffersOnlyTheQuestionButtons() {
+        show(form.copy(preview = null, note = null))
+        compose.onNodeWithContentDescription("Next question").assertExists()
+        compose.onNodeWithContentDescription("Preview the answer below").assertDoesNotExist()
+        compose.onNodeWithText("Note").assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutFormActionsTheCardShowsOnlyTheQuestion() {
+        show(takesForm = false)
+        compose.onNodeWithText("Badge").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Next question").assertDoesNotExist()
+        compose.onNodeWithText("Note · Match the header").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Option 1: Item count").assertExists()
+    }
+}

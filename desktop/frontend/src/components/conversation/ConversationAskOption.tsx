@@ -1,4 +1,4 @@
-import { CornerDownLeft, Square, SquareCheck, SquareTerminal } from "lucide-react";
+import { Check, CornerDownLeft, Square, SquareCheck, SquareTerminal } from "lucide-react";
 import { keyLabel, SUBMIT_KEY, toggles, type AgentDialogOption } from "../../agentDialog";
 import { optionText } from "../../conversation/ask";
 
@@ -19,7 +19,8 @@ const ICON = "shrink-0 text-[var(--text-muted)]";
 // One of the agent's answers, with the number key that also picks it. An answer
 // that explains itself is a row with its meaning under it; a plain one, a button.
 // One typed in the terminal says so. In a pick-many question the ticked answers
-// carry the amber, and Submit shows the Tab that takes it.
+// carry the amber, and Submit shows the Tab that takes it. In a form, the answer
+// a question already has is ticked.
 export function ConversationAskOption({
   option,
   listed,
@@ -36,7 +37,14 @@ export function ConversationAskOption({
   const submits = option.key === SUBMIT_KEY;
   const shortcut = submits ? "Tab" : option.key;
   const key = <kbd className={`${KEY_CAP} ${on ? CAP_ON : CAP_OFF}`}>{keyLabel(option)}</kbd>;
-  const badge = recommended && <span className={BADGE}>Recommended</span>;
+  const badge = (
+    <>
+      {recommended && <span className={BADGE}>Recommended</span>}
+      {option.chosen && (
+        <Check size={14} role="img" aria-label="Your answer" className="shrink-0 text-[var(--accent-green-text)]" />
+      )}
+    </>
+  );
   const Box = option.checked ? SquareCheck : Square;
   const icon =
     (option.typed && <SquareTerminal size={14} aria-hidden="true" className={ICON} />) ||

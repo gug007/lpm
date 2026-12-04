@@ -116,8 +116,7 @@ pub(super) fn read<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialo
                 label,
                 description: String::new(),
                 selected: mark.is_some(),
-                typed: false,
-                checked: None,
+                ..Default::default()
             });
         }
         above = width(line);
@@ -134,9 +133,8 @@ pub(super) fn read<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialo
         question,
         details,
         options,
-        previews: false,
-        submit: None,
         unnumbered: true,
+        ..Default::default()
     })
 }
 

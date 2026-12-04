@@ -10,7 +10,11 @@ data class AgentDialogOption(
     /** Picking it opens a text box in the terminal instead of answering. */
     val typed: Boolean,
     /** In a pick-many question, whether its box is ticked; null elsewhere. */
-    val checked: Boolean? = null
+    val checked: Boolean? = null,
+    /** In a form, the answer its question already has. */
+    val chosen: Boolean = false,
+    /** The highlighted option: what Enter picks, and the one a form's preview shows. */
+    val selected: Boolean = false
 ) {
     /** Picking it ticks or clears its box rather than answering. */
     val toggles: Boolean get() = checked != null && !typed
@@ -26,7 +30,9 @@ data class AgentDialogOption(
                 label = o.string("label").orEmpty(),
                 description = o.string("description").orEmpty(),
                 typed = o.bool("typed") ?: false,
-                checked = o.bool("checked")
+                checked = o.bool("checked"),
+                chosen = o.bool("chosen") ?: false,
+                selected = o.bool("selected") ?: false
             )
         }
     }
@@ -44,8 +50,21 @@ data class AgentDialog(
     val details: List<String>,
     val options: List<AgentDialogOption>,
     /** A pick-many question's way on: "Submit", or "Next" when another question follows. */
-    val submit: AgentDialogOption? = null
+    val submit: AgentDialogOption? = null,
+    /** A form's tabs: its questions, then Submit. */
+    val tabs: List<AgentDialogTab>? = null,
+    /** The rows of the preview beside the options, the highlighted option's. */
+    val preview: List<String>? = null,
+    /** The note its question takes with the answer, "" before one is written; null for none. */
+    val note: String? = null
 ) {
+    /**
+     * Whether picking [option] ends the question: a ticked box doesn't, nor a form's
+     * answer before its Submit step.
+     */
+    fun ends(option: AgentDialogOption): Boolean =
+        !option.toggles && tabs?.lastOrNull()?.current != false
+
     companion object {
         /** Null without an id, or with fewer than two options to pick from. */
         fun parse(o: JsonObject?): AgentDialog? {
@@ -57,7 +76,10 @@ data class AgentDialog(
                 question = o.string("question").orEmpty(),
                 details = o.strings("details").orEmpty(),
                 options = options,
-                submit = o.obj("submit")?.let(AgentDialogOption::parse)
+                submit = o.obj("submit")?.let(AgentDialogOption::parse),
+                tabs = o.objects("tabs")?.map(AgentDialogTab::parse)?.takeIf { it.isNotEmpty() },
+                preview = o.strings("preview"),
+                note = o.string("note")
             )
         }
     }

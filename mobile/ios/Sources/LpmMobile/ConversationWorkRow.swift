@@ -36,7 +36,7 @@ struct ConversationWorkRow: View {
         VStack(alignment: .leading, spacing: 14) {
             Button(action: toggle) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    ConversationMark(state: work.failed.isEmpty ? .done : .failed, running: false)
+                    ConversationMark(state: work.allFailed ? .failed : .done, running: false)
                     // Two lines on a phone, where one would hide most of what the work did.
                     line
                         .font(.subheadline)

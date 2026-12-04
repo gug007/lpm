@@ -17,7 +17,7 @@ pub(super) fn option(
         description: description.into(),
         selected,
         typed,
-        checked: None,
+        ..Default::default()
     }
 }
 
@@ -57,6 +57,7 @@ fn reads_claude_codes_bash_prompt_with_a_wrapped_label() {
             previews: false,
             submit: None,
             unnumbered: false,
+            ..Default::default()
         })
     );
 }
@@ -168,6 +169,7 @@ fn reads_codexs_command_approval() {
             previews: false,
             submit: None,
             unnumbered: false,
+            ..Default::default()
         })
     );
 }

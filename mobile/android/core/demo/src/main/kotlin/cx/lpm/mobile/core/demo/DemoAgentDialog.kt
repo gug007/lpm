@@ -1,24 +1,32 @@
 package cx.lpm.mobile.core.demo
 
 // Demo handlers for the dialog a waiting agent shows (`agentDialog`) and a pick from it
-// (`answerAgent` with `action: "pick"`). The storefront Claude tab ends its sample run
-// asking whether to update the cart badge; answered here, it replies in the terminal
-// as it does to a typed prompt.
+// (`answerAgent` with `action: "pick"`), or a form action (`"form"`). The storefront
+// Claude tab ends its sample run asking whether to update the cart badge; answered here,
+// it replies in the terminal as it does to a typed prompt, or on a yes asks its form of
+// questions about the badge first (DemoAskForm.kt).
 
-private const val DIALOG_TERMINAL = "demo-storefront-claude"
+internal const val DIALOG_TERMINAL = "demo-storefront-claude"
 
-private data class DemoDialogOption(
+internal data class DemoDialogOption(
     val key: String,
     val label: String,
     val description: String,
-    val typed: Boolean
+    val typed: Boolean,
+    val chosen: Boolean = false,
+    val selected: Boolean = false
 )
 
-private data class DemoDialog(
+internal data class DemoDialogTab(val label: String, val done: Boolean, val current: Boolean)
+
+internal data class DemoDialog(
     val id: String,
     val question: String,
     val details: List<String>,
-    val options: List<DemoDialogOption>
+    val options: List<DemoDialogOption>,
+    val tabs: List<DemoDialogTab>? = null,
+    val preview: List<String>? = null,
+    val note: String? = null
 )
 
 private val cartBadge = DemoDialog(
@@ -26,7 +34,13 @@ private val cartBadge = DemoDialog(
     question = "Update the cart badge to match the new checkout flow?",
     details = emptyList(),
     options = listOf(
-        DemoDialogOption("1", "Yes, update it", "Show the step count in the badge", typed = false),
+        DemoDialogOption(
+            "1",
+            "Yes, update it",
+            "Show the step count in the badge",
+            typed = false,
+            selected = true
+        ),
         DemoDialogOption("2", "Not now", "", typed = false),
         DemoDialogOption("3", "Type something.", "", typed = true)
     )
@@ -52,35 +66,94 @@ internal fun DemoServer.registerAgentDialogHandlers() {
 }
 
 internal fun DemoServer.answerDemoDialog(o: Dict) {
-    val project = o.string("project").orEmpty()
     val terminal = o.string("terminalId").orEmpty()
     val option = o.string("option").orEmpty()
     val reply = mutableMapOf<String, Any?>("t" to "answerAgent", "ok" to true)
     o["reqId"]?.let { reply["reqId"] = it }
-    val waiting = waitingStatus(project, terminal)
-    val shown = waiting?.let { demoDialog(terminal, it.key) }
-    val error = when {
-        waiting?.key != o.string("key") || waiting?.timestamp != o.long("ts") || shown == null ->
-            "This prompt was already answered."
-
-        shown.id != o.string("dialog") -> "The question changed. Check it again before answering."
-
-        shown.options.none { it.key == option } -> "That choice isn't one the question offers."
-
-        else -> null
+    val (shown, shownError) = shownDialog(o)
+    val error = shownError ?: "That choice isn't one the question offers.".takeIf {
+        shown?.options?.none { it.key == option } != false
     }
     if (error != null) {
         reply["ok"] = false
         reply["error"] = error
     }
     pushAfter(0.3) {
-        if (reply["ok"] == true) {
-            world.answeredDialogs = world.answeredDialogs + terminal
-            val typed = shown?.options?.firstOrNull { it.key == option }?.typed ?: false
-            if (!typed) claudeRespond(terminal)
+        if (reply["ok"] != true) return@pushAfter reply
+        val form = world.askForms[terminal]
+        if (form != null) {
+            val (next, outcome) = form.pick(option)
+            world.askForms = world.askForms + (terminal to next)
+            endDemoForm(terminal, outcome)
+            return@pushAfter reply
+        }
+        world.answeredDialogs = world.answeredDialogs + terminal
+        val typed = shown?.options?.firstOrNull { it.key == option }?.typed ?: false
+        if (option == "1") {
+            claudeRespond(
+                terminal,
+                said = "A few questions about the badge first.",
+                asking = DemoAskForm()
+            )
+        } else if (!typed) {
+            claudeRespond(terminal)
         }
         reply
     }
+}
+
+/**
+ * A form action: the keys Claude Code takes for a tab, the next question, the highlight,
+ * the note or cancel, done on the form on screen.
+ */
+internal fun DemoServer.answerDemoForm(o: Dict) {
+    val terminal = o.string("terminalId").orEmpty()
+    val reply = mutableMapOf<String, Any?>("t" to "answerAgent", "ok" to true)
+    o["reqId"]?.let { reply["reqId"] = it }
+    val error = shownDialog(o).second
+    pushAfter(0.2) {
+        if (error != null) {
+            reply["ok"] = false
+            reply["error"] = error
+            return@pushAfter reply
+        }
+        val form = world.askForms[terminal] ?: return@pushAfter reply
+        val (next, outcome) = form.act(o.dict("form").orEmpty())
+        if (outcome is DemoAskForm.Outcome.Refused) {
+            reply["ok"] = false
+            reply["error"] = outcome.why
+            return@pushAfter reply
+        }
+        world.askForms = world.askForms + (terminal to next)
+        endDemoForm(terminal, outcome)
+        reply
+    }
+}
+
+private fun DemoServer.endDemoForm(terminal: String, outcome: DemoAskForm.Outcome) {
+    when (outcome) {
+        DemoAskForm.Outcome.Submitted ->
+            claudeRespond(terminal, said = world.askForms[terminal]?.summary)
+
+        DemoAskForm.Outcome.Cancelled ->
+            claudeRespond(terminal, said = "No problem — I'll leave the cart badge as it is.")
+
+        DemoAskForm.Outcome.Moved, is DemoAskForm.Outcome.Refused -> Unit
+    }
+}
+
+/** The dialog an answer was made on, as the terminal still shows it, or why it can't be. */
+private fun DemoServer.shownDialog(o: Dict): Pair<DemoDialog?, String?> {
+    val terminal = o.string("terminalId").orEmpty()
+    val waiting = waitingStatus(o.string("project").orEmpty(), terminal)
+    val shown = waiting?.let { demoDialog(terminal, it.key) }
+    if (waiting?.key != o.string("key") || waiting?.timestamp != o.long("ts") || shown == null) {
+        return null to "This prompt was already answered."
+    }
+    if (shown.id != o.string("dialog")) {
+        return null to "The question changed. Check it again before answering."
+    }
+    return shown to null
 }
 
 private fun DemoServer.waitingStatus(project: String, terminal: String): DemoWorld.Status? {
@@ -90,20 +163,33 @@ private fun DemoServer.waitingStatus(project: String, terminal: String): DemoWor
 
 private fun DemoServer.demoDialog(terminal: String, key: String): DemoDialog? {
     if (terminal != DIALOG_TERMINAL || !key.startsWith("claude_code_")) return null
-    if (terminal in world.answeredDialogs) return null
-    return cartBadge
+    world.askForms[terminal]?.let { return it.dialog }
+    return if (terminal in world.answeredDialogs) null else cartBadge
 }
 
-private fun DemoDialog.json(): Dict = mapOf(
-    "id" to id,
-    "question" to question,
-    "details" to details,
-    "options" to options.map {
-        mapOf(
-            "key" to it.key,
-            "label" to it.label,
-            "description" to it.description,
-            "typed" to it.typed
+private fun DemoDialog.json(): Dict = buildMap {
+    put("id", id)
+    put("question", question)
+    put("details", details)
+    put(
+        "options",
+        options.map {
+            buildMap {
+                put("key", it.key)
+                put("label", it.label)
+                put("description", it.description)
+                put("typed", it.typed)
+                if (it.chosen) put("chosen", true)
+                if (it.selected) put("selected", true)
+            }
+        }
+    )
+    tabs?.let { tabs ->
+        put(
+            "tabs",
+            tabs.map { mapOf("label" to it.label, "done" to it.done, "current" to it.current) }
         )
     }
-)
+    preview?.let { put("preview", it) }
+    note?.let { put("note", it) }
+}

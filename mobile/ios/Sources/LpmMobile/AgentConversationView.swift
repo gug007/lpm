@@ -5,8 +5,7 @@ import SwiftUI
 /// live underneath, so the composer below goes on sending to the same tab.
 struct AgentConversationView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var systemScheme
-    @AppStorage(AppearanceMode.conversationKey) private var appearance = AppearanceMode.system
+    @Environment(\.colorScheme) private var scheme
     @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
     let source: AnswerSource
     /// The terminal's, behind a dark conversation.
@@ -46,7 +45,6 @@ struct AgentConversationView: View {
     @State private var reveal: ConversationReveal?
 
     private var ready: Bool { model.demoMode || model.link.isReady }
-    private var scheme: ColorScheme { appearance.colorScheme ?? systemScheme }
     private var surface: Color { scheme == .dark ? background : Color(.systemBackground) }
 
     var body: some View {
@@ -149,7 +147,6 @@ struct AgentConversationView: View {
         .modifier(SpeechBarInset(store: model.speech, background: surface))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(surface)
-        .environment(\.colorScheme, scheme)
         .task(id: live) {
             settled = nil
             try? await Task.sleep(for: ConversationPace.wait)

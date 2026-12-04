@@ -17,6 +17,7 @@ import {
   onMirrorTree,
   requestMirrorTree,
 } from "../../mirror";
+import { agentRelaunchCmd } from "../../agentRelaunch";
 import { isPeerName } from "../../peer/markers";
 import {
   discardRelaunchNotices,
@@ -177,7 +178,9 @@ export function useSessionRestore({
         if (!launched.has(t.id)) return;
         // A tab whose agent was quit reopens as the shell it was left as.
         const cmd = t.agentEnded ? undefined : (t.resumeCmd ?? t.startCmd);
-        if (cmd) scheduleCmdInject(t.id, cmd);
+        void agentRelaunchCmd(projectName, cmd).then((run) => {
+          if (run && !cancelled) scheduleCmdInject(t.id, run);
+        });
       });
       settle();
     })();

@@ -1,0 +1,293 @@
+// Claude Code's question form, when it asks several questions at once: a row of
+// tabs over the question (one per question, then Submit), a preview beside the
+// options when they have one, and a note to go with the answer. The twin of
+// src/agentDialogForm.ts: keep the two in step.
+use super::{
+    parse, re, AgentDialog, MAX_BODY_LINES, OPTION, PREVIEW_BOTTOM, PREVIEW_EDGE, PREVIEW_TOP,
+    SOLID_RULE, TRANSCRIPT_LINE,
+};
+use crate::termgrid::Grid;
+use crate::termvt::Parser;
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AgentDialogTab {
+    pub label: String,
+    /// A question answered (☒), or the form's last tab, Submit (✔).
+    pub done: bool,
+    /// The question on screen now, drawn highlighted.
+    pub current: bool,
+}
+
+/// What a phone asks of a form: move to a tab, to the next or previous
+/// question, move the highlight, write the note, or cancel.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum FormAction {
+    Tab { to: usize },
+    Step { by: i64 },
+    Move { by: i64 },
+    Note { text: String },
+    Cancel,
+}
+
+// "☐ Color", or "←  ☐ Color  ☒ Size  ✔ Submit  →".
+pub(super) static FORM_TABS: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(?:←\s*)?[☐☒✔]\s"));
+static TAB_SPLIT: LazyLock<Regex> = LazyLock::new(|| re(r"\s{2,}[☐☒✔]\s"));
+static NOTE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*Notes:\s?(.*?)\s*$"));
+// What the notes row says while it holds nothing: before n, and once open.
+static NO_NOTE: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)^(?:press n to add notes|add notes on this design…?)$"));
+static REVIEW_QUESTION: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*●\s+(.*)$"));
+static REVIEW_ANSWER: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*→\s+(.*)$"));
+static PREVIEW_ROW: LazyLock<Regex> = LazyLock::new(|| re(r"\s│(.*)│\s*$"));
+
+const RIGHT: &str = "\x1b[C";
+const LEFT: &str = "\x1b[D";
+const UP: &str = "\x1b[A";
+const DOWN: &str = "\x1b[B";
+const ESC: &str = "\x1b";
+const CLEAR_LINE: &str = "\x15";
+/// Anything longer belongs in the terminal.
+const MAX_NOTE_CHARS: usize = 1000;
+
+const MARKS: [char; 3] = ['☐', '☒', '✔'];
+
+/// The tabs a form's tabs row names, none of them current: the screen's text
+/// can't tell which is (see `with_current_tab`).
+pub(super) fn read_tabs(row: &str) -> Vec<AgentDialogTab> {
+    let row = row.trim();
+    let row = row.strip_prefix('←').unwrap_or(row).trim_start();
+    let row = row.strip_suffix('→').unwrap_or(row).trim_end();
+    let mut starts: Vec<usize> = TAB_SPLIT
+        .find_iter(row)
+        .map(|m| m.start() + m.as_str().find(MARKS).unwrap_or(0))
+        .collect();
+    starts.insert(0, 0);
+    starts
+        .iter()
+        .enumerate()
+        .map(|(i, &start)| {
+            let tab = row[start..starts.get(i + 1).copied().unwrap_or(row.len())].trim();
+            let mut chars = tab.chars();
+            let mark = chars.next().unwrap_or('☐');
+            AgentDialogTab {
+                label: chars.as_str().trim().to_string(),
+                done: mark != '☐',
+                current: false,
+            }
+        })
+        .collect()
+}
+
+/// Marks current the tab drawn highlighted: `lit` is the text of the tabs
+/// row's highlighted cells, its box and label.
+pub(super) fn with_current_tab(tabs: &mut [AgentDialogTab], lit: &str) {
+    let label = lit.trim().trim_start_matches(MARKS).trim();
+    if label.is_empty() || !tabs.iter().any(|tab| tab.label == label) {
+        return;
+    }
+    for tab in tabs {
+        tab.current = tab.label == label;
+    }
+}
+
+/// A label without the tick that says it was the answer given, and whether it had one.
+pub(super) fn chosen_label(label: &str) -> (String, bool) {
+    match label.strip_suffix(" ✔") {
+        Some(rest) => (rest.to_string(), true),
+        None => (label.to_string(), false),
+    }
+}
+
+/// The form's last step, its answers to review before Submit: the title over
+/// them, and each question with its answer. None when `body` lists none.
+pub(super) fn read_review(body: &[String]) -> Option<(String, Vec<String>)> {
+    let rows: Vec<&str> = body
+        .iter()
+        .map(String::as_str)
+        .filter(|r| !r.is_empty())
+        .collect();
+    let first = rows.iter().position(|row| REVIEW_QUESTION.is_match(row))?;
+    if !rows[first..].iter().any(|row| REVIEW_ANSWER.is_match(row)) {
+        return None;
+    }
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for row in &rows[first..] {
+        if let Some(asked) = REVIEW_QUESTION.captures(row) {
+            pairs.push((asked[1].trim().to_string(), String::new()));
+        } else if let Some(pair) = pairs.last_mut() {
+            match REVIEW_ANSWER.captures(row) {
+                Some(answer) => pair.1 = answer[1].trim().to_string(),
+                None if pair.1.is_empty() => pair.0 = format!("{} {}", pair.0, row.trim()),
+                None => pair.1 = format!("{} {}", pair.1, row.trim()),
+            }
+        }
+    }
+    let title: Vec<&str> = rows[..first].iter().map(|row| row.trim()).collect();
+    let details = pairs
+        .into_iter()
+        .map(|(asked, answer)| format!("{asked} → {answer}"))
+        .collect();
+    Some((title.join(" "), details))
+}
+
+/// The preview box's rows between its top (`top`) and bottom (`bottom`)
+/// borders, without the borders and the space inside them.
+pub(super) fn read_preview<S: AsRef<str>>(lines: &[S], top: usize, bottom: usize) -> Vec<String> {
+    let rows: Vec<String> = lines[top + 1..bottom]
+        .iter()
+        .map(|line| {
+            PREVIEW_ROW
+                .captures(line.as_ref())
+                .map_or(String::new(), |m| m[1].to_string())
+        })
+        .collect();
+    let padded = rows
+        .iter()
+        .all(|row| row.is_empty() || row.starts_with(' '));
+    let mut inner: Vec<String> = rows
+        .iter()
+        .map(|row| {
+            let row = if padded {
+                row.strip_prefix(' ').unwrap_or(row)
+            } else {
+                row
+            };
+            row.trim_end().to_string()
+        })
+        .collect();
+    while inner.last().is_some_and(String::is_empty) {
+        inner.pop();
+    }
+    let lead = inner.iter().take_while(|row| row.is_empty()).count();
+    inner.drain(..lead);
+    inner
+}
+
+/// The note under a preview, "" while there is none, from the rows under the
+/// box in its column; None when the form takes no note there.
+pub(super) fn read_note<S: AsRef<str>>(lines: &[S], from: usize, edge: usize) -> Option<String> {
+    lines.iter().skip(from).find_map(|line| {
+        let line = line.as_ref();
+        if line.chars().position(|c| !c.is_whitespace())? < edge {
+            return None;
+        }
+        let note = NOTE.captures(line)?;
+        Some(if NO_NOTE.is_match(&note[1]) {
+            String::new()
+        } else {
+            note[1].to_string()
+        })
+    })
+}
+
+/// The keys that do `action` on a form showing `tabs`, or None for a tab it
+/// can't move to: one out of range, or any while no tab is current. A note is
+/// several writes, so the terminal reads n as the key that opens it.
+pub fn form_writes(tabs: Option<&[AgentDialogTab]>, action: &FormAction) -> Option<Vec<String>> {
+    let writes: Vec<&str> = match action {
+        FormAction::Tab { to } => {
+            let tabs = tabs?;
+            let at = tabs.iter().position(|tab| tab.current)?;
+            if *to >= tabs.len() {
+                return None;
+            }
+            let key = if *to > at { RIGHT } else { LEFT };
+            return Some(
+                vec![key.repeat(to.abs_diff(at))]
+                    .into_iter()
+                    .filter(|k| !k.is_empty())
+                    .collect(),
+            );
+        }
+        FormAction::Step { by } => vec![if *by > 0 { "\t" } else { LEFT }],
+        FormAction::Move { by } => vec![if *by > 0 { DOWN } else { UP }],
+        FormAction::Cancel => vec![ESC],
+        FormAction::Note { text } => {
+            let line: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            let line: String = line.chars().take(MAX_NOTE_CHARS).collect();
+            let mut writes = vec!["n".to_string(), CLEAR_LINE.to_string()];
+            if !line.is_empty() {
+                writes.push(line);
+            }
+            writes.push(ESC.to_string());
+            return Some(writes);
+        }
+    };
+    Some(writes.into_iter().map(String::from).collect())
+}
+
+/// A form's tabs, from its row above the question, up to where the dialog starts.
+pub(super) fn form_tabs<S: AsRef<str>>(lines: &[S], first: usize) -> Option<Vec<AgentDialogTab>> {
+    for line in lines[..first].iter().rev().take(MAX_BODY_LINES * 2) {
+        let line = line.as_ref();
+        if SOLID_RULE.is_match(line) || TRANSCRIPT_LINE.is_match(line) {
+            return None;
+        }
+        if FORM_TABS.is_match(line) {
+            return Some(read_tabs(line));
+        }
+    }
+    None
+}
+
+/// What a preview box beside the options holds, and the rows with it and the
+/// notes row under it cut away.
+pub(super) struct Preview {
+    pub(super) rows: Vec<String>,
+    pub(super) preview: Vec<String>,
+    pub(super) note: Option<String>,
+}
+
+/// The rows with the preview box beside the options cut away, and the notes
+/// row under it; None when no box starts on an option's row.
+pub(super) fn without_preview<S: AsRef<str>>(lines: &[S]) -> Option<Preview> {
+    let bottom = lines
+        .iter()
+        .rposition(|line| PREVIEW_BOTTOM.is_match(line.as_ref()))?;
+    let top = lines[..bottom]
+        .iter()
+        .rposition(|line| PREVIEW_TOP.is_match(line.as_ref()))?;
+    if !OPTION.is_match(&PREVIEW_EDGE.replace(lines[top].as_ref(), "")) {
+        return None;
+    }
+    let edge = lines[bottom].as_ref().chars().position(|c| c == '└')?;
+    let rows = lines.iter().enumerate().map(|(i, line)| {
+        let line = line.as_ref();
+        if (top..=bottom).contains(&i) {
+            PREVIEW_EDGE.replace(line, "").into_owned()
+        } else if i > bottom && line.chars().position(|c| !c.is_whitespace()) >= Some(edge) {
+            String::new()
+        } else {
+            line.to_string()
+        }
+    });
+    Some(Preview {
+        rows: rows.collect(),
+        preview: read_preview(lines, top, bottom),
+        note: read_note(lines, bottom + 1, edge),
+    })
+}
+
+/// The dialog a screen of `cols` × `rows` shows once `output` is drawn on it,
+/// a form's current tab read from the one drawn highlighted.
+pub fn read_screen(output: &str, cols: u16, rows: u16) -> Option<AgentDialog> {
+    let mut grid = Grid::new(cols.into(), rows.into());
+    grid.track_highlight();
+    Parser::default().feed(output.as_bytes(), &mut grid);
+    let lines = grid.screen_rows();
+    let mut dialog = parse(&lines, cols.into())?;
+    if let Some(tabs) = dialog
+        .tabs
+        .as_mut()
+        .filter(|tabs| !tabs.iter().any(|t| t.current))
+    {
+        if let Some(row) = lines.iter().rposition(|line| FORM_TABS.is_match(line)) {
+            with_current_tab(tabs, &grid.lit_text(row));
+        }
+    }
+    Some(dialog)
+}

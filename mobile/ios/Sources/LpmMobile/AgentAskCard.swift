@@ -10,7 +10,10 @@ import SwiftUI
 /// dialog's details, which otherwise show whole when `clampDetails` is off. Its
 /// `header` says who asks and for how long, over a plain card whose answers read as
 /// the conversation words them (ConversationAsk.optionText). In a pick-many
-/// question each answer shows its box, and `submit` moves on.
+/// question each answer shows its box, and `submit` moves on. A form of several
+/// questions has a tab for each, the preview of the highlighted answer, a note,
+/// and buttons for the terminal's keys; the answer a question already has is ticked,
+/// and the one Enter would pick is ringed.
 struct AgentAskCard: View {
     @Environment(AppModel.self) private var model
     let read: AgentDialogRead
@@ -24,21 +27,31 @@ struct AgentAskCard: View {
     var step: AnyView? = nil
     /// After an option is sent on its way.
     var onPicked: ((AgentDialogOption) -> Void)? = nil
+    /// After a form's Cancel is sent on its way.
+    var onCancel: (() -> Void)? = nil
     /// Details shown in full; the rest stop at three lines. For a command prompt
     /// the last detail is the command itself.
     @State private var expanded: Set<Int> = []
+    @State private var noting = false
 
     private var store: AgentDialogStore { model.agentDialogs }
     private var picking: String? { store.picking[read.terminalId] }
     private var answered: Bool { store.isAnswered(read) }
     private var error: String? { store.errors[read.terminalId] }
     private var busy: Bool { picking != nil || answered }
+    private var acting: Bool { store.acting.contains(read.terminalId) }
     private var inConversation: Bool { header != nil }
+    /// The form's tabs, note and keys work here: in a conversation, on a Mac that reads them.
+    private var formOn: Bool { inConversation && store.formAvailable }
     private var corner: CGFloat { inConversation ? 14 : 12 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: inConversation ? 10 : 8) {
             if let header { header }
+            if formOn, let tabs = dialog.tabs {
+                ConversationAskTabs(tabs: tabs) { act(.tab($0)) }
+                    .disabled(busy || acting)
+            }
             let heading = title ?? dialog.question
             if !heading.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -66,8 +79,20 @@ struct AgentAskCard: View {
             ForEach(dialog.options) { option in
                 optionButton(option)
             }
+            if inConversation, let preview = dialog.preview {
+                ConversationAskPreview(rows: preview)
+            }
             if let submit = dialog.submit {
                 optionButton(submit)
+            }
+            if formOn, let note = dialog.note {
+                ConversationAskNote(note: note, editing: $noting) { act(.note($0)) }
+                    .id(noting)
+                    .disabled(busy || acting)
+            }
+            if formOn, dialog.tabs != nil || dialog.preview != nil {
+                ConversationAskControls(dialog: dialog, onAct: act) { noting = true }
+                    .disabled(busy || acting)
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.circle")
@@ -89,20 +114,31 @@ struct AgentAskCard: View {
                 .strokeBorder(Color.orange.opacity(inConversation ? 0.32 : 0.3))
         }
         .accessibilityElement(children: .contain)
-        .onChange(of: dialog.id) { _, _ in expanded = [] }
+        .onChange(of: dialog.id) { _, _ in
+            expanded = []
+            noting = false
+        }
+    }
+
+    private func act(_ action: AgentDialogFormAction) {
+        store.act(action, on: read)
+        if action == .cancel { onCancel?() }
     }
 
     private func optionButton(_ option: AgentDialogOption) -> some View {
         let words = inConversation ? ConversationAsk.optionText(option) : (label: option.label, recommended: false)
         let meaning = inConversation && option.typed && option.description.isEmpty
             ? "Type it in the terminal" : option.description
+        // The answer Enter would pick carries the card's amber, or in a pick-many
+        // question the ticked ones, as the desktop's card rings them.
+        let on = inConversation && (option.toggles ? option.checked == true : option.selected)
         return Button {
             store.pick(option, of: read)
             if option.typed { open() }
             onPicked?(option)
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                keyCap(option.key)
+                keyCap(option.key, on: on)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(words.label)
@@ -116,6 +152,12 @@ struct AgentAskCard: View {
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
                                 .background(Color.green.opacity(0.14), in: Capsule())
+                        }
+                        if inConversation && option.chosen {
+                            Image(systemName: "checkmark")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.green)
+                                .accessibilityHidden(true)
                         }
                     }
                     if !meaning.isEmpty {
@@ -136,27 +178,35 @@ struct AgentAskCard: View {
                     Image(systemName: inConversation ? "apple.terminal" : "keyboard")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                } else if inConversation && option.selected && option.key != Self.submitKey {
+                    Image(systemName: "arrow.turn.down.left")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(inConversation ? Color.primary.opacity(0.025) : Color(.secondarySystemGroupedBackground),
+            .background(inConversation ? Color.primary.opacity(on ? 0.06 : 0.025)
+                            : Color(.secondarySystemGroupedBackground),
                         in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 if inConversation {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.12))
+                        .strokeBorder(on ? Color.orange.opacity(0.55) : Color.primary.opacity(0.12))
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(busy)
+        .disabled(busy || acting)
         .opacity(busy && picking != option.key ? 0.5 : 1)
         .accessibilityLabel(option.key == Self.submitKey ? words.label : "Option \(option.key): \(words.label)")
-        .accessibilityValue(option.toggles ? (option.checked == true ? "Ticked" : "Not ticked")
-                            : words.recommended ? "Recommended" : "")
+        .accessibilityValue([option.toggles ? (option.checked == true ? "Ticked" : "Not ticked") : "",
+                             words.recommended ? "Recommended" : "",
+                             inConversation && option.chosen ? "Your answer" : "",
+                             inConversation && option.selected ? "Highlighted" : ""]
+                                .filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityHint(option.typed ? "Opens the tab to type an answer"
                            : option.toggles ? "Ticks or clears this answer" : "Sends this answer to the agent")
     }
@@ -165,17 +215,18 @@ struct AgentAskCard: View {
     private static let submitKey = "\t"
 
     /// The number that picks an option: in the sidebar's amber, or in a conversation
-    /// plain, as the desktop card draws it.
+    /// plain unless `on`, as the desktop card draws it.
     @ViewBuilder
-    private func keyCap(_ key: String) -> some View {
+    private func keyCap(_ key: String, on: Bool) -> some View {
         let key = key == Self.submitKey ? "⇥" : key
         if inConversation {
             Text(key)
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(on ? Color.orange : Color.secondary)
                 .frame(minWidth: 20, minHeight: 20)
-                .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .background(on ? Color.orange.opacity(0.2) : Color.primary.opacity(0.09),
+                            in: RoundedRectangle(cornerRadius: 5, style: .continuous))
         } else {
             Text(key)
                 .font(.caption.weight(.semibold))

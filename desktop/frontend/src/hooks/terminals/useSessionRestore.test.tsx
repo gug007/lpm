@@ -8,10 +8,14 @@ const h = vi.hoisted(() => ({
   stopTerminal: vi.fn((_id: string) => Promise.resolve()),
   reify: vi.fn(),
   inject: vi.fn(),
+  unsaved: vi.fn(async (_project: string, _session: string) => false),
   saved: null as PersistedPaneNode | null,
 }));
 
-vi.mock("../../../bridge/commands", () => ({ StopTerminal: h.stopTerminal }));
+vi.mock("../../../bridge/commands", () => ({
+  StopTerminal: h.stopTerminal,
+  ClaudeConversationUnsaved: h.unsaved,
+}));
 vi.mock("../../mirror", () => ({
   IS_MIRROR_WINDOW: false,
   onMirrorTree: vi.fn(() => () => {}),
@@ -86,12 +90,16 @@ beforeEach(() => {
   h.stopTerminal.mockClear();
   h.reify.mockReset();
   h.inject.mockClear();
+  h.unsaved.mockClear();
   h.saved = { kind: "leaf", activeTabIdx: 0, tabs: [{ label: "Terminal" }] };
 });
 
 afterEach(() => {
   container.remove();
 });
+
+// Each tab's command goes into its own terminal, in no particular order.
+const sorted = (calls: unknown[][]) => [...calls].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
 
 async function mountAndRestore(projectName: string) {
   await act(async () => {
@@ -179,9 +187,28 @@ describe("useSessionRestore relaunch commands", () => {
       makeTerminal("pty-tail", "Tail", { startCmd: "tail -f log" }),
     ]);
     await mountAndRestore("demo");
-    expect(h.inject.mock.calls).toEqual([
+    expect(sorted(h.inject.mock.calls)).toEqual([
       ["pty-running", "claude --resume a"],
       ["pty-tail", "tail -f log"],
+    ]);
+  });
+
+  // Claude Code saves a conversation only after its first message: resuming one
+  // it never saved fails and leaves the tab at its shell.
+  it("starts a Claude tab whose conversation was never saved anew, with its options", async () => {
+    h.unsaved.mockImplementation(async (_project, session) => session === "fresh");
+    restoresAs([
+      makeTerminal("pty-saved", "Claude", { resumeCmd: "claude --resume kept --permission-mode auto" }),
+      makeTerminal("pty-unsaved", "Claude", { resumeCmd: "claude --resume fresh --permission-mode auto" }),
+    ]);
+    await mountAndRestore("demo");
+    expect(h.unsaved.mock.calls).toEqual([
+      ["demo", "kept"],
+      ["demo", "fresh"],
+    ]);
+    expect(sorted(h.inject.mock.calls)).toEqual([
+      ["pty-saved", "claude --resume kept --permission-mode auto"],
+      ["pty-unsaved", "claude --permission-mode auto"],
     ]);
   });
 });

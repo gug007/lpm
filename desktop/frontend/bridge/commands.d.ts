@@ -19,6 +19,7 @@ export function AgentSessionTitle(projectName: string, provider: "claude" | "cod
 export function AgentLastAnswer(projectName: string, provider: "claude" | "codex", sessionId: string): Promise<string | null>;
 export function WriteHandoffMemory(project: string, provider: "claude" | "codex", sessionId: string, toAgent: string, title: string | null, session: string | null, reason: string | null): Promise<{ name: string; path: string }>;
 export function ClaudeSessionState(projectName: string, sessionId: string): Promise<{ model: string; effort: string; at: number | null; modelAt?: number | null } | null>;
+export function ClaudeConversationUnsaved(projectName: string, sessionId: string): Promise<boolean>;
 export function AgentRecentAnswers(projectName: string, provider: "claude" | "codex", sessionId: string, limit: number): Promise<{ text: string; at: number | null }[]>;
 export function AgentConversationPoll(watch: string, projectName: string, provider: "claude" | "codex", sessionId: string, forkedFrom?: string): Promise<import("../src/conversation/types").ConversationFrame | null>;
 export function AgentConversationClose(watch: string, projectName: string): Promise<void>;

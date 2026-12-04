@@ -258,6 +258,8 @@ struct DemoWorld {
     var gitDiscardNextId = 1
     // Terminals whose sample question was answered: they wait on no dialog since.
     var answeredDialogs: Set<String> = []
+    // The form of questions Claude asks on a terminal, while it waits on it.
+    var askForms: [String: DemoAskForm] = [:]
 
     // MARK: Jobs (automations)
 

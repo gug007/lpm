@@ -2,7 +2,6 @@ package cx.lpm.mobile.feature.terminal.settings
 
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
-import cx.lpm.mobile.core.model.AppearanceMode
 import cx.lpm.mobile.core.model.ConversationDensity
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.web.TerminalPrefs
@@ -38,16 +37,6 @@ internal fun AppPreferences.terminalViewModes(): Flow<TerminalViewMode> =
 internal fun AppPreferences.setTerminalViewMode(mode: TerminalViewMode) =
     setString(PreferenceKeys.TERMINAL_VIEW, mode.id)
 
-/** How conversations look (the "…" menu's View › Appearance); missing is the app's. */
-internal val AppPreferences.conversationAppearance: AppearanceMode
-    get() = AppearanceMode.of(string(PreferenceKeys.CONVERSATION_APPEARANCE))
-
-internal fun AppPreferences.conversationAppearances(): Flow<AppearanceMode> =
-    data.map { conversationAppearance }.distinctUntilChanged()
-
-internal fun AppPreferences.setConversationAppearance(appearance: AppearanceMode) =
-    setString(PreferenceKeys.CONVERSATION_APPEARANCE, appearance.rawValue)
-
 /** How conversations are laid out (the "…" menu's View › Layout); missing is compact. */
 internal val AppPreferences.conversationDensity: ConversationDensity
     get() = ConversationDensity.of(string(PreferenceKeys.CONVERSATION_DENSITY))
@@ -59,7 +48,6 @@ internal fun AppPreferences.setConversationDensity(density: ConversationDensity)
 internal data class TerminalViews(
     val look: TerminalLook,
     val mode: TerminalViewMode,
-    val appearance: AppearanceMode,
     val density: ConversationDensity,
     val read: Boolean
 )
@@ -67,7 +55,6 @@ internal data class TerminalViews(
 internal fun AppPreferences.terminalViews(read: Flow<Boolean>): Flow<TerminalViews> = combine(
     terminalLooks(),
     terminalViewModes(),
-    conversationAppearances(),
     data.map { conversationDensity }.distinctUntilChanged(),
     read,
     ::TerminalViews

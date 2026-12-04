@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ProjectAgentRow
@@ -22,7 +23,8 @@ private val saysNo = Regex("^(?:no|deny)\\b", RegexOption.IGNORE_CASE)
 /**
  * The question a waiting agent asks, with the [step] it waits on shown whole — its
  * command, or the diff of its edit — so approving it is approving what it does: the
- * desktop's ConversationAsk. Saying no focuses the composer, for what to do instead.
+ * desktop's ConversationAsk. Saying no focuses the composer, for what to do instead, as
+ * does ending a form of several questions, by its Submit or by cancelling it.
  */
 @Composable
 internal fun ConversationAskCard(
@@ -43,10 +45,23 @@ internal fun ConversationAskCard(
         ask = ask,
         onPick = { option ->
             actions.onPick(option)
-            if (!option.typed && saysNo.containsMatchIn(option.label)) actions.onFocusComposer()
+            val dialog = ask.read.dialog
+            if (dialog != null && !option.typed && dialog.ends(option) &&
+                (dialog.tabs != null || saysNo.containsMatchIn(option.label))
+            ) {
+                actions.onFocusComposer()
+            }
         },
         onOpen = actions.onShowTerminal,
         modifier = modifier,
+        onForm = if (ask.form) {
+            { action ->
+                actions.onForm(action)
+                if (action == AgentFormAction.Cancel) actions.onFocusComposer()
+            }
+        } else {
+            null
+        },
         header = {
             ConversationAskHeader(
                 agent = name,

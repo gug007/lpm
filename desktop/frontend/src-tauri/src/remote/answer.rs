@@ -20,6 +20,11 @@ const DENY: &str = "deny";
 const REPLY: &str = "reply";
 /// One of the dialog's options, read for the phone by `agentDialog`.
 const PICK: &str = "pick";
+/// A form's tabs, highlight, note or cancel (`FormAction`).
+const FORM: &str = "form";
+
+/// Between the writes of one form action, so the terminal reads each key apart.
+const FORM_WRITE_GAP: Duration = Duration::from_millis(60);
 
 /// Anything longer belongs in the app's composer.
 const MAX_REPLY_CHARS: usize = 4000;
@@ -41,6 +46,7 @@ struct Request {
     /// For a pick: the option's key, and the id of the dialog it was picked from.
     option: String,
     dialog: String,
+    form: Option<crate::agent_dialog::FormAction>,
 }
 
 /// The answers a notification about `entry` may offer. Allow and Deny are Enter
@@ -98,6 +104,9 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
         text: field("text"),
         option: field("option"),
         dialog: field("dialog"),
+        form: v
+            .get("form")
+            .and_then(|f| serde_json::from_value(f.clone()).ok()),
     };
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let (hub, app, out) = (hub.clone(), app.clone(), out.clone());
@@ -134,6 +143,18 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             prompt_still_open(&entries, r)?;
             let keys = super::dialog::still_shown(hub, app, &r.terminal, &r.dialog, &r.option)?;
             crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())
+        }
+        FORM => {
+            prompt_still_open(&entries, r)?;
+            let action = r.form.as_ref().ok_or("This answer isn't one lpm knows.")?;
+            let writes = super::dialog::form_still_shown(hub, app, &r.terminal, &r.dialog, action)?;
+            for (i, keys) in writes.iter().enumerate() {
+                if i > 0 {
+                    std::thread::sleep(FORM_WRITE_GAP);
+                }
+                crate::pty::remote_write(app, &r.terminal, keys).map_err(|_| gone())?;
+            }
+            Ok(())
         }
         REPLY => {
             let text = reply_text(&r.text)?;
@@ -309,6 +330,7 @@ mod tests {
             text: String::new(),
             option: String::new(),
             dialog: String::new(),
+            form: None,
         }
     }
 

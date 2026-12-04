@@ -67,6 +67,9 @@ export function WriteHandoffMemory(project, provider, sessionId, toAgent, title,
 export function ClaudeSessionState(projectName, sessionId) {
   return invoke("claude_session_state", { projectName, sessionId });
 }
+export function ClaudeConversationUnsaved(projectName, sessionId) {
+  return invoke("claude_conversation_unsaved", { projectName, sessionId });
+}
 export function AgentRecentAnswers(projectName, provider, sessionId, limit) {
   return invoke("agent_recent_answers", {
     projectName,

@@ -363,6 +363,8 @@ final class LpmClient: NSObject {
     static let lpmSkillUpdatesFeature = "lpmSkillUpdates"
     static let dictationFeature = "dictation"
     static let agentDialogFeature = "agentDialog"
+    /// The Mac reads Claude Code's question form (tabs, preview, note) and works it.
+    static let agentDialogFormFeature = "agentDialogForm"
     static let gitDiscardFilesFeature = "gitDiscardFiles"
     /// The Mac lists a stopped merge's conflicts and works through them.
     static let gitConflictsFeature = "gitConflicts"
@@ -635,7 +637,8 @@ final class LpmClient: NSObject {
                              Self.gitChecksFeature, Self.gitCommitChecksFeature, Self.gitMergeFeature,
                              Self.gitMergeWhenReadyFeature,
                              Self.ciFixLoopFeature,
-                             Self.agentDialogFeature, Self.gitDiscardFilesFeature, Self.gitConflictsFeature,
+                             Self.agentDialogFeature, Self.agentDialogFormFeature,
+                             Self.gitDiscardFilesFeature, Self.gitConflictsFeature,
                              Self.actionPopupFeature,
                              Self.actionAppFeature,
                              Self.gitScanSecretsFeature, Self.gitBranchDiffFeature, Self.gitPrDiscussionFeature,
@@ -1450,6 +1453,9 @@ final class LpmClient: NSObject {
     }
     func pickAgentDialog(_ read: AgentDialogRead, option: String, reqId: String) {
         send(Wire.pickAgentDialog(read, option: option, reqId: reqId))
+    }
+    func actOnAgentDialog(_ read: AgentDialogRead, form: AgentDialogFormAction, reqId: String) {
+        send(Wire.actOnAgentDialog(read, form: form, reqId: reqId))
     }
     func rewindAgent(project: String, terminalId: String, plan: ConversationRewind.Plan, code: Bool, reqId: String) {
         send(Wire.rewindAgent(project: project, terminalId: terminalId, item: plan.item, prompt: plan.prompt,

@@ -5,7 +5,20 @@
 // beside a preview the number only moves to the option, and in a pick-many
 // question it ticks the option's box (answerKeys). Some of Claude Code's
 // dialogs (computer use, trusting a folder) draw no numbers: the arrow keys
-// move the marker to the answer, and Enter picks it.
+// move the marker to the answer, and Enter picks it. A form of several questions
+// adds tabs, a preview and a note (agentDialogForm.ts).
+
+import {
+  chosenLabel,
+  DOWN,
+  FORM_TABS,
+  readNote,
+  readPreview,
+  readReview,
+  readTabs,
+  UP,
+  type AgentDialogTab,
+} from "./agentDialogForm";
 
 export interface AgentDialogOption {
   /** The key that picks it: its number. */
@@ -17,6 +30,8 @@ export interface AgentDialogOption {
   typed: boolean;
   /** In a pick-many question, whether its box is ticked: its key toggles it. */
   checked?: boolean;
+  /** In a form, the answer already given to this question. */
+  chosen?: boolean;
 }
 
 export interface AgentDialog {
@@ -32,6 +47,12 @@ export interface AgentDialog {
   /** Drawn without numbers: each option's key is its place, and the arrow keys
    *  move the marker there before Enter. */
   unnumbered?: boolean;
+  /** A form's tabs: its questions, then Submit. */
+  tabs?: AgentDialogTab[];
+  /** The preview beside the options, the highlighted option's: its rows. */
+  preview?: string[];
+  /** The note a preview's question takes with its answer ("" for none yet). */
+  note?: string;
 }
 
 /** The key a pick-many question's `submit` types. */
@@ -53,8 +74,6 @@ const PREVIEW_EDGE = /\s+[┌│└].*$/;
 // Claude draws a question longer than one row beside a │ gutter, with a lone │
 // between its paragraphs.
 const GUTTER = /^\s*│ ?/;
-// A question form's tabs: "☐ Color", or "← ☐ Color  ☐ Size  ✔ Submit →".
-const FORM_TABS = /^\s*(?:←\s*)?[☐☒✔]\s/;
 const TIP = /^\s*Tip:/i;
 // The row an agent takes messages on, in the first column: the text box of a
 // dialog (Codex's notes) has the marker too, indented like the options.
@@ -64,8 +83,6 @@ const MARKED = /^(\s*[❯›▶]\s+)\S/;
 const CONFIRM_HINT = /\benter to (?:confirm|select)\b/i;
 // How far in from the screen's edge such a dialog may wrap its rows.
 const EDGE_SLACK = 6;
-const UP = "\x1b[A";
-const DOWN = "\x1b[B";
 // An answer that says no: the agent then waits to hear what to do instead.
 const REFUSAL = /^(?:no|deny)\b/i;
 const MAX_FOOTER_LINES = 3;
@@ -151,7 +168,8 @@ function readOptions(
   }
   return {
     options: options.map((option) => {
-      const label = option.label.replace(KEY_HINT, "");
+      const { label, chosen } = chosenLabel(option.label.replace(KEY_HINT, ""));
+      if (chosen) option.chosen = true;
       const box = CHECKBOX.exec(label);
       if (!box) return { ...option, label, typed: TYPED.test(label) };
       const text = label.slice(box[0].length);
@@ -162,17 +180,20 @@ function readOptions(
 }
 
 /** The rows with the preview box beside the options cut away, and the notes
- *  hint under it; null when no box starts on an option's row. */
-function withoutPreview(lines: string[]): string[] | null {
+ *  row under it, with what the box and the notes row hold; null when no box
+ *  starts on an option's row. */
+function withoutPreview(lines: string[]): (Pick<AgentDialog, "preview" | "note"> & { rows: string[] }) | null {
   const bottom = lines.findLastIndex((line) => PREVIEW_BOTTOM.test(line));
   let top = bottom - 1;
   while (top >= 0 && !PREVIEW_TOP.test(lines[top])) top--;
   if (top < 0 || !OPTION.test(lines[top].replace(PREVIEW_EDGE, ""))) return null;
   const edge = lines[bottom].indexOf("└");
-  return lines.map((line, i) => {
+  const rows = lines.map((line, i) => {
     if (i >= top && i <= bottom) return line.replace(PREVIEW_EDGE, "");
     return i > bottom && line.search(/\S/) >= edge ? "" : line;
   });
+  const note = readNote(lines, bottom + 1, edge);
+  return { rows, preview: readPreview(lines, top, bottom), ...(note !== undefined && { note }) };
 }
 
 /** The rows above the options that say what is being asked, top first, up to
@@ -236,6 +257,15 @@ function splitBody(body: string[], cols: number): Pick<AgentDialog, "question" |
   return { question, details };
 }
 
+/** A form's tabs, from its row above the question, up to where the dialog starts. */
+function formTabs(lines: string[], first: number): AgentDialogTab[] | undefined {
+  for (let i = first - 1; i >= 0 && first - i <= MAX_BODY_LINES * 2; i--) {
+    if (SOLID_RULE.test(lines[i]) || TRANSCRIPT_LINE.test(lines[i])) return undefined;
+    if (FORM_TABS.test(lines[i])) return readTabs(lines[i]);
+  }
+  return undefined;
+}
+
 function readDialog(lines: string[], cols: number): AgentDialog | null {
   const last = lastOptionRow(lines);
   if (last < 0) return null;
@@ -244,7 +274,15 @@ function readDialog(lines: string[], cols: number): AgentDialog | null {
   const { options: read, submit } = readOptions(lines, first, last, cols);
   const options = read.filter((option) => option.key.length === 1);
   if (options.length < 2 || !(options.some((option) => option.selected) || submit?.selected)) return null;
-  return { ...splitBody(readBody(lines, first), cols), options, ...(submit && { submit }) };
+  const body = readBody(lines, first);
+  const tabs = formTabs(lines, first);
+  const review = tabs && readReview(body);
+  return {
+    ...(review || splitBody(body, cols)),
+    options,
+    ...(submit && { submit }),
+    ...(tabs && tabs.length > 1 && { tabs: review ? tabs.map((t, i) => ({ ...t, current: i === tabs.length - 1 })) : tabs }),
+  };
 }
 
 /** A dialog without numbers says what it is in its top row ("Claude wants to
@@ -313,8 +351,8 @@ function readUnnumbered(lines: string[], cols: number): AgentDialog | null {
  *  when the screen ends in anything else. `cols` is the screen's width. */
 export function parseAgentDialog(lines: string[], cols: number): AgentDialog | null {
   const cut = withoutPreview(lines);
-  const dialog = cut && readDialog(cut, cols);
-  if (dialog) return { ...dialog, previews: true };
+  const dialog = cut && readDialog(cut.rows, cols);
+  if (dialog) return { ...dialog, previews: true, preview: cut.preview, ...(cut.note !== undefined && { note: cut.note }) };
   return readDialog(lines, cols) ?? readUnnumbered(lines, cols);
 }
 
@@ -344,14 +382,17 @@ export function answerKeys(dialog: AgentDialog, option: AgentDialogOption): stri
   return dialog.previews && !option.typed ? `${option.key}\r` : option.key;
 }
 
+const tabsText = (d: AgentDialog) => d.tabs?.map((t) => `${t.done ? "+" : "-"}${t.current ? "*" : ""}${t.label}`).join("\0");
+
 /** Whether two reads show the same dialog: same question and choices, with
- *  the same boxes ticked. */
+ *  the same boxes ticked, on the same tab of a form. */
 export function sameDialog(a: AgentDialog | null, b: AgentDialog | null): boolean {
   if (!a || !b) return a === b;
   return (
     a.question === b.question &&
     a.details.join("\n") === b.details.join("\n") &&
     a.submit?.label === b.submit?.label &&
+    tabsText(a) === tabsText(b) &&
     a.options.length === b.options.length &&
     a.options.every(
       (option, i) =>

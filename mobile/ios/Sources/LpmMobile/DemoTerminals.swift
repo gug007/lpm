@@ -704,14 +704,17 @@ extension DemoServer {
                                                options: .regularExpression)
     }
 
-    /// Answer what was typed, or `prompt`-less what was picked from a question.
-    func claudeRespond(_ id: String, prompt: String = "") {
+    /// Answer what was typed, or `prompt`-less what was picked from a question:
+    /// what it `said` in place of its next ack, then the `form` of questions it
+    /// waits on, if any. A form on screen goes, as Claude moves on.
+    func claudeRespond(_ id: String, prompt: String = "", said custom: String? = nil, asking form: DemoAskForm? = nil) {
         guard let term = demoTerminal(id) else { return }
         let project = term.project
-        let said = claudeAcks[term.ackCount % claudeAcks.count]
+        let said = custom ?? claudeAcks[term.ackCount % claudeAcks.count]
         let ack = drawnAck(said)
+        world.askForms[id] = nil
         demoConversationPrompt(id, prompt)
-        updateTerminal(id) { $0.responding = true; $0.ackCount += 1 }
+        updateTerminal(id) { $0.responding = true; if custom == nil { $0.ackCount += 1 } }
         demoSetAgentStatus(project: project, entries: [statusEntry(id, "Running", 10)])
         emit(id, "\r\n")
         pushAfter(1.1) { [weak self] in
@@ -721,6 +724,7 @@ extension DemoServer {
             self.demoRecordAnswer(id, ansi: ack)
             self.demoConversationText(id, said)
             self.updateTerminal(id) { $0.responding = false }
+            self.world.askForms[id] = form
             self.demoSetAgentStatus(project: project, entries: [self.statusEntry(id, "Waiting", 30)])
             self.push(["t": "o", "id": id, "d": text])
             self.flushQueuedClaude(id)

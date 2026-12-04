@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from "react";
 import { commandsLabel, lookupsLabel, sameItems } from "../../conversation/rows";
 import type { ToolItem } from "../../conversation/types";
-import { ConversationMark, markTone } from "./ConversationMark";
+import { ConversationMark, groupTone } from "./ConversationMark";
 import { ConversationFoldRow } from "./ConversationFoldRow";
 import { ConversationStep } from "./ConversationStep";
 import { ConversationThought } from "./ConversationThought";
@@ -23,23 +23,20 @@ export const ConversationCalls = memo(function ConversationCalls({
 }) {
   const live = useConversationState((state) => state.live);
   const [open, toggle] = useFold(id);
-  const last = calls.findLast((call) => call.what !== "think") ?? calls[0];
-  const failed = calls.filter((call) => call.state === "failed" && !call.retried).length;
-  const retried = calls.filter((call) => call.retried).length;
-  const tone = failed > 0 ? "failed" : last.retried ? "done" : markTone(last.state, live);
+  const steps = calls.filter((call) => call.what !== "think");
+  const last = steps.at(-1) ?? calls[0];
+  const failed = steps.filter((call) => call.state === "failed" && !call.retried).length;
+  const retried = steps.filter((call) => call.retried).length;
+  const tone = groupTone(failed, steps.length, last, live);
   return (
     <div>
       <ConversationFoldRow open={open} onToggle={toggle} aside={aside}>
         <ConversationMark tone={tone} />
-        {kind === "lookups" ? (
-          <span className="text-[var(--text-secondary)]">{lookupsLabel(calls, live)}</span>
-        ) : (
-          <>
-            <span className="shrink-0 text-[var(--text-secondary)]">{commandsLabel(calls)}</span>
-            {failed > 0 && <span className="min-w-0 truncate text-[var(--accent-red-text)]">· {failed} failed</span>}
-            {retried > 0 && <span className="min-w-0 truncate text-[var(--text-muted)]">· {retried} retried</span>}
-          </>
-        )}
+        <span className="shrink-0 text-[var(--text-secondary)]">
+          {kind === "lookups" ? lookupsLabel(calls, live) : commandsLabel(calls)}
+        </span>
+        {failed > 0 && <span className="min-w-0 truncate text-[var(--accent-red-text)]">· {failed} failed</span>}
+        {retried > 0 && <span className="min-w-0 truncate text-[var(--text-muted)]">· {retried} retried</span>}
       </ConversationFoldRow>
       {open && (
         <div className="pb-1 pl-3">

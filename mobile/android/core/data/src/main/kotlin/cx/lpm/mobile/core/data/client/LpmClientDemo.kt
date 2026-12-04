@@ -65,6 +65,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.GIT_MERGE_WHEN_READY_FEATURE)
                 add(LpmClient.CI_FIX_LOOP_FEATURE)
                 add(LpmClient.AGENT_DIALOG_FEATURE)
+                add(LpmClient.AGENT_DIALOG_FORM_FEATURE)
                 add(LpmClient.GIT_DISCARD_FILES_FEATURE)
                 add(LpmClient.GIT_CONFLICTS_FEATURE)
                 add(LpmClient.ACTION_POPUP_FEATURE)

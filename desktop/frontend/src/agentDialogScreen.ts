@@ -1,10 +1,25 @@
 import { useEffect, useState } from "react";
 import { interactivePaneOutputAt, interactiveSessions } from "./components/InteractivePane";
 import { answerKeys, sameDialog, type AgentDialog, type AgentDialogOption } from "./agentDialog";
+import { formWrites, type FormAction } from "./agentDialogForm";
 import { screenDialog } from "./components/terminal/screenDialog";
 import { sendTerminalInput } from "./terminal-io";
 
 const POLL_MS = 400;
+// Between the writes of one form action, so the terminal reads each key apart.
+const WRITE_GAP_MS = 60;
+
+/** Whether two reads draw the same: the same dialog, with the same option
+ *  highlighted, the same preview beside it and the same note. */
+export function sameScreen(a: AgentDialog | null, b: AgentDialog | null): boolean {
+  if (!a || !b || !sameDialog(a, b)) return sameDialog(a, b);
+  return (
+    a.submit?.selected === b.submit?.selected &&
+    a.options.every((option, i) => option.selected === b.options[i].selected && option.chosen === b.options[i].chosen) &&
+    a.preview?.join("\n") === b.preview?.join("\n") &&
+    a.note === b.note
+  );
+}
 
 /** The dialog on a terminal's screen right now, or null when it shows none or
  *  this window holds no session for it. */
@@ -27,6 +42,24 @@ export async function answerAgentDialog(
   return "sent";
 }
 
+/** Does `action` (a form's tab, a move, a note, cancel) with the keys the
+ *  terminal takes for it — unless the screen no longer shows the dialog it was
+ *  asked from. */
+export async function actOnAgentDialog(
+  terminalId: string,
+  shown: AgentDialog,
+  action: FormAction,
+): Promise<"sent" | "changed"> {
+  const now = readAgentDialog(terminalId);
+  if (!now || !sameDialog(now, shown)) return "changed";
+  const writes = formWrites(now, action);
+  for (const [i, data] of writes.entries()) {
+    if (i) await new Promise((resolve) => setTimeout(resolve, WRITE_GAP_MS));
+    await sendTerminalInput(terminalId, data);
+  }
+  return "sent";
+}
+
 /** The dialog on a terminal's screen, kept current while it is open. */
 export function useAgentDialog(terminalId: string | null): AgentDialog | null {
   const [dialog, setDialog] = useState<AgentDialog | null>(() =>
@@ -44,7 +77,7 @@ export function useAgentDialog(terminalId: string | null): AgentDialog | null {
       if (outputAt === seenOutputAt) return;
       seenOutputAt = outputAt;
       const next = readAgentDialog(terminalId);
-      setDialog((prev) => (sameDialog(prev, next) ? prev : next));
+      setDialog((prev) => (sameScreen(prev, next) ? prev : next));
     };
     read();
     const timer = setInterval(read, POLL_MS);

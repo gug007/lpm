@@ -259,7 +259,8 @@ impl Parser {
             b's' => grid.save_cursor(),
             b'u' => grid.restore_cursor(),
             b'h' | b'l' => self.mode(final_byte == b'h', grid),
-            _ => {} // SGR (m), device reports, cursor styling: nothing to draw
+            b'm' => grid.sgr(&self.params),
+            _ => {} // device reports, cursor styling: nothing to draw
         }
     }
 

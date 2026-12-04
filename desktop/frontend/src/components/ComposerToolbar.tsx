@@ -17,7 +17,7 @@ import { ComposerNewInputButton } from "./ComposerNewInputButton";
 import { ComposerSaveCommandButton } from "./ComposerSaveCommandButton";
 import { ComposerToolbarSlot } from "./ComposerToolbarSlot";
 import { SquarePenIcon } from "./icons";
-import { ComposerStopButton } from "./ComposerStopButton";
+import { ComposerStopButton, type ComposerStopButtonProps } from "./ComposerStopButton";
 import { SendSplitButton, type SendSplitButtonProps } from "./SendSplitButton";
 import { TerminalHistoryButton, type TerminalHistoryButtonProps } from "./TerminalHistoryButton";
 import { TerminalHistoryPanel } from "./TerminalHistoryPanel";
@@ -58,7 +58,7 @@ interface ComposerToolbarProps {
   send: SendSplitButtonProps;
   // Stops the terminal's agent while it works; Send takes its place again once
   // something is typed, to queue it.
-  onStop?: () => void;
+  stop?: ComposerStopButtonProps;
   // History › Drafts asked for from outside the row (a toast's Open Drafts),
   // wherever the Drafts tool sits.
   draftsOpen: boolean;
@@ -80,7 +80,7 @@ export function ComposerToolbar({
   saveCommand,
   answer,
   send,
-  onStop,
+  stop,
   draftsOpen,
   onDraftsClose,
 }: ComposerToolbarProps) {
@@ -254,8 +254,8 @@ export function ComposerToolbar({
         {!dictating && <ComposerContextRing tab={history.terminalId} />}
         {layout.toolbar.includes("model") && slot("model")}
         {micBesideSend ? slot("mic") : recording && <ComposerMicButton into={editorRef} />}
-        {onStop && sendIdle && !recording ? (
-          <ComposerStopButton onStop={onStop} />
+        {stop && sendIdle && !recording ? (
+          <ComposerStopButton {...stop} />
         ) : (
           <SendSplitButton {...send} busy={send.busy || recording} />
         )}

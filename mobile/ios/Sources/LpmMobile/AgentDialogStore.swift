@@ -12,11 +12,15 @@ final class AgentDialogStore {
     private(set) var reads: [String: AgentDialogRead] = [:]
     /// The option on its way to the Mac, by terminal id.
     private(set) var picking: [String: String] = [:]
+    /// Terminals whose form has an action on its way, until the Mac's screen is read again.
+    private(set) var acting: Set<String> = []
     /// Why the last pick didn't land, by terminal id.
     private(set) var errors: [String: String] = [:]
-    /// Picks sent, by request id: the terminal, the dialog they answered, and
-    /// whether they only ticked a box.
-    @ObservationIgnored private var sent: [String: (terminal: String, dialog: String, toggle: Bool)] = [:]
+    /// Picks and form actions sent, by request id: the terminal, the dialog they
+    /// were made on, and whether they leave it on screen, changed.
+    @ObservationIgnored private var sent: [String: Sent] = [:]
+    /// Terminals whose form action went through, waiting on the screen's next read.
+    @ObservationIgnored private var redrawing: Set<String> = []
     /// The dialog a pick that reached the Mac answered, until the agent moves on.
     @ObservationIgnored private var answered: [String: String] = [:]
     @ObservationIgnored private let timers = GenerationTimeout<String>()
@@ -24,10 +28,30 @@ final class AgentDialogStore {
     /// How long a pick that reached the Mac may leave its dialog on screen before
     /// the card says it didn't get through (the desktop's NO_EFFECT_MS).
     private static let noEffect: TimeInterval = 2.5
-    /// A ticked box shows on the Mac's screen almost at once.
-    private static let toggleRedraw: TimeInterval = 0.4
+    /// A ticked box, a form's next question or its preview shows on the Mac's
+    /// screen almost at once.
+    private static let redraw: TimeInterval = 0.3
+    /// Read once more, should the screen have drawn late.
+    private static let lateRedraw: TimeInterval = 1.2
+
+    private struct Sent {
+        let terminal: String
+        let dialog: String
+        let after: After
+    }
+
+    private enum After {
+        /// The dialog goes: the agent moves on.
+        case ends
+        /// A pick that leaves the dialog changed: a box ticked, a form's next question.
+        case changes
+        /// A form action, which may leave the dialog's id as it was.
+        case redraws
+    }
 
     var available: Bool { client?.hostFeatures.contains(LpmClient.agentDialogFeature) == true }
+    /// The Mac works a question form's tabs, preview, note and cancel.
+    var formAvailable: Bool { client?.hostFeatures.contains(LpmClient.agentDialogFormFeature) == true }
 
     /// The dialog to show for a waiting agent's row, once the Mac has read one.
     func read(terminal: String, key: String) -> AgentDialogRead? {
@@ -50,6 +74,9 @@ final class AgentDialogStore {
 
     func apply(_ read: AgentDialogRead) {
         guard !read.terminalId.isEmpty else { return }
+        if redrawing.remove(read.terminalId) != nil {
+            acting.remove(read.terminalId)
+        }
         if let shown = answered[read.terminalId], read.key.isEmpty || read.dialog?.id != shown {
             answered[read.terminalId] = nil
         }
@@ -61,10 +88,11 @@ final class AgentDialogStore {
     }
 
     func pick(_ option: AgentDialogOption, of read: AgentDialogRead) {
-        guard let dialog = read.dialog, picking[read.terminalId] == nil, let client else { return }
+        guard let dialog = read.dialog, picking[read.terminalId] == nil, !acting.contains(read.terminalId),
+              let client else { return }
         Haptics.tap()
         let reqId = UUID().uuidString
-        sent[reqId] = (read.terminalId, dialog.id, option.toggles)
+        sent[reqId] = Sent(terminal: read.terminalId, dialog: dialog.id, after: dialog.ends(option) ? .ends : .changes)
         picking[read.terminalId] = option.key
         errors[read.terminalId] = nil
         client.pickAgentDialog(read, option: option.key, reqId: reqId)
@@ -75,20 +103,50 @@ final class AgentDialogStore {
         }
     }
 
-    /// The Mac's word on a pick. False when `reqId` isn't one of this store's.
+    /// Works a question form the way its keys do. Cancel ends it, as an answer does.
+    func act(_ action: AgentDialogFormAction, on read: AgentDialogRead) {
+        guard let dialog = read.dialog, formAvailable, picking[read.terminalId] == nil,
+              !acting.contains(read.terminalId), let client else { return }
+        if action == .cancel { Haptics.tap() }
+        let reqId = UUID().uuidString
+        sent[reqId] = Sent(terminal: read.terminalId, dialog: dialog.id, after: action == .cancel ? .ends : .redraws)
+        acting.insert(read.terminalId)
+        errors[read.terminalId] = nil
+        client.actOnAgentDialog(read, form: action, reqId: reqId)
+        timers.arm(reqId, seconds: 10) { [weak self] in
+            guard let self, self.sent.removeValue(forKey: reqId) != nil else { return }
+            self.acting.remove(read.terminalId)
+            self.errors[read.terminalId] = "Couldn't reach your Mac. Try again."
+        }
+    }
+
+    /// The Mac's word on a pick or a form action. False when `reqId` isn't one of
+    /// this store's.
     func applyAnswer(reqId: String, error: String?) -> Bool {
         guard let pick = sent.removeValue(forKey: reqId) else { return false }
         timers.cancel(reqId)
         picking[pick.terminal] = nil
         if let error {
             Haptics.warning()
+            acting.remove(pick.terminal)
             errors[pick.terminal] = error
             refresh(pick.terminal)
             return true
         }
+        if pick.after == .redraws {
+            redrawing.insert(pick.terminal)
+            timers.arm("\(reqId)/redraw", seconds: Self.redraw) { [weak self] in
+                self?.refresh(pick.terminal)
+            }
+            timers.arm("\(reqId)/late", seconds: Self.lateRedraw) { [weak self] in
+                self?.refresh(pick.terminal)
+            }
+            return true
+        }
+        acting.remove(pick.terminal)
         answered[pick.terminal] = pick.dialog
-        if pick.toggle {
-            timers.arm("\(reqId)/redraw", seconds: Self.toggleRedraw) { [weak self] in
+        if pick.after == .changes {
+            timers.arm("\(reqId)/redraw", seconds: Self.redraw) { [weak self] in
                 self?.refresh(pick.terminal)
             }
         }
@@ -118,7 +176,9 @@ final class AgentDialogStore {
     func handleConnectionReset() {
         timers.cancelAll()
         picking = [:]
+        acting = []
         sent = [:]
+        redrawing = []
         answered = [:]
     }
 }

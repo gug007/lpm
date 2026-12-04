@@ -131,6 +131,13 @@ data class ComposerUiState(
 
     val canRewrite: Boolean get() = hasText && !composer.transforming
 
+    /**
+     * [text], sent now, runs as a shell command: the terminal's agent takes a message
+     * that starts with "!" as one, unless the next prompt asks for another answer.
+     */
+    fun runsAsShell(text: CharSequence): Boolean = terminalTools && answerKind == null &&
+        !composer.transforming && ComposerShell.runsAsShell(terminalCli, text)
+
     /** A terminal always offers its own output; a reply box only shows actual matches. */
     val showsMentionMenu: Boolean get() = mentionActive && (terminalTools || !mentions.isEmpty)
 

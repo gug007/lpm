@@ -31,6 +31,8 @@ import { useAIPicker } from "../hooks/useAIPicker";
 import { getSettings } from "../store/settings";
 import { useEndedTerminals } from "../store/endedTerminals";
 import { useTerminalCommands } from "../store/terminalCommands";
+import { runsAsShell } from "../composerShell";
+import { ComposerShellSign } from "./ComposerShellSign";
 import {
   useEnabledComposerActions,
   type ComposerAction,
@@ -47,7 +49,7 @@ import { ComposerToolbar } from "./ComposerToolbar";
 import { readAgentDialog } from "../agentDialogScreen";
 import { takeAgentModeKey } from "../agentModeKey";
 import { useAgentAskFocus } from "../hooks/useAgentAskFocus";
-import { stopAgent, useEscEscStop } from "../hooks/useEscEscStop";
+import { stopAgent, stopKeys } from "../agentStop";
 import { EMPTY_PICK, switchableCLI } from "../agentModelSwitch";
 import type { AgentSessionRef } from "../agentSession";
 import { heldBySwitch, useAgentModelSwitch } from "../hooks/useAgentModelSwitch";
@@ -344,6 +346,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // send button (nothing but whitespace).
   const [blank, setBlank] = useState(true);
   const [disabled, setDisabled] = useState(true);
+  // The message's first character: a "!" an agent may run as a shell command.
+  const [lead, setLead] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const [preview, setPreview] = useState<
     | { kind: "image"; path: string; rect: DOMRect }
@@ -647,6 +651,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     chipFieldMentions(editor);
     setBlank(isEditorEmpty(editor));
     setDisabled(serializeEditor(editor).trim() === "");
+    setLead(serializeEditor(editor).slice(0, 1));
     setPreview(null);
     placeCaretAtEnd(editor);
     hydrateChips();
@@ -688,8 +693,6 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }
     wasShown.current = shown;
   }, [shown]);
-
-  const escInChat = useEscEscStop(terminalId);
 
   useAgentAskFocus({
     terminalId,
@@ -738,6 +741,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const blankNow = isEditorEmpty(editor);
     setBlank(blankNow);
     setDisabled(value.trim() === "");
+    setLead(value.slice(0, 1));
     // An empty field can't be a completed "/command " line, so drop any lingering
     // ghost argument-hint. Without this a programmatic clear (send, recall-to-empty)
     // leaves the hint painted over the reappearing placeholder.
@@ -2425,11 +2429,12 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }
     if (e.key === "Escape") {
       // Escape returns focus to the terminal but keeps the input open — it must
-      // not dismiss the composer.
+      // not dismiss the composer. Over the chat there's no terminal to move to,
+      // so it stops a working agent, as Esc in the agent's own terminal does.
       e.preventDefault();
       e.stopPropagation();
-      if (inChat) escInChat(agentWorking);
-      else onFocusTerminal();
+      if (!inChat) onFocusTerminal();
+      else if (agentWorking && !e.repeat && !isImeComposing(e)) stopAgent(terminalId);
       return;
     }
     // A single Backspace/Delete next to a chip removes the whole image at once —
@@ -2565,6 +2570,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const textStyle = { fontSize: inputFontSize, lineHeight: 1.5, fontFamily: TERMINAL_FONT_FAMILY };
 
   const busy = rewrite !== null;
+  const shell = !busy && !answer.kind && !shellAtPrompt && runsAsShell(agentName, lead);
   const showActions = ai.anyAvailable && !guest;
 
   return (
@@ -2607,7 +2613,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             ? "border border-transparent"
             : answer.kind
               ? "border border-[var(--accent-violet)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-violet)_16%,transparent)]"
-              : "border border-[var(--composer-border)] focus-within:border-[var(--composer-border-focus)]"
+              : shell
+                ? "border border-[var(--accent-pink)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-pink)_16%,transparent)]"
+                : "border border-[var(--composer-border)] focus-within:border-[var(--composer-border-focus)]"
         }`}
       >
         {dragOver && <TerminalDropOverlay compact label="Drop files to add" />}
@@ -2659,8 +2667,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           onMouseLeave={dismissPreview}
           onScroll={dismissPreview}
           style={textStyle}
-          className="block max-h-[200px] min-h-[24px] w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent px-3.5 py-1.5 text-[var(--composer-fg)] outline-none [overflow-wrap:anywhere]"
+          className={`block max-h-[200px] min-h-[24px] w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent px-3.5 py-1.5 text-[var(--composer-fg)] outline-none [overflow-wrap:anywhere] ${shell ? "pr-36" : ""}`}
         />
+        {shell && <ComposerShellSign />}
         {blank && (
           <div
             style={textStyle}
@@ -2762,7 +2771,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             answer: answer.kind,
             subjects: videoIdle ? { items: videoSubjects, onPick: (s) => void sendVideoSubject(s) } : undefined,
           }}
-          onStop={agentWorking ? () => stopAgent(terminalId) : undefined}
+          stop={agentWorking ? { onStop: () => stopAgent(terminalId), keys: stopKeys(inChat) } : undefined}
           draftsOpen={sendLater.draftsOpen}
           onDraftsClose={sendLater.closeDrafts}
         />

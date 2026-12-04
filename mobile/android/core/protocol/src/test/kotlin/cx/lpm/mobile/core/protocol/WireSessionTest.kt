@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.protocol
 import cx.lpm.mobile.core.model.AgentDialog
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentFormAction
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -138,6 +139,37 @@ class WireSessionTest {
                  "reqId": "r-3" }""",
             Wire.pickAgentDialog(read, "2", "r-3")
         )
+    }
+
+    @Test
+    fun aFormActionNamesItsReportDialogAndKind() {
+        val dialog = AgentDialog(
+            id = "0123456789abcdef",
+            question = "Which layout?",
+            details = emptyList(),
+            options = listOf(
+                AgentDialogOption("1", "Grid", "", typed = false),
+                AgentDialogOption("2", "List", "", typed = false)
+            )
+        )
+        val read = AgentDialogRead("api", "t-1", "claude_code_t-1", 1792089000123, dialog)
+        val head = """"t": "answerAgent", "project": "api", "terminalId": "t-1",
+            "key": "claude_code_t-1", "ts": 1792089000123, "action": "form",
+            "dialog": "0123456789abcdef""""
+        val cases = listOf(
+            AgentFormAction.Tab(2) to """{ "kind": "tab", "to": 2 }""",
+            AgentFormAction.Step(-1) to """{ "kind": "step", "by": -1 }""",
+            AgentFormAction.Move(1) to """{ "kind": "move", "by": 1 }""",
+            AgentFormAction.Note("Keep it small") to
+                """{ "kind": "note", "text": "Keep it small" }""",
+            AgentFormAction.Cancel to """{ "kind": "cancel" }"""
+        )
+        for ((action, form) in cases) {
+            assertFrame(
+                """{ $head, "form": $form, "reqId": "r-4" }""",
+                Wire.actOnAgentDialog(read, action, "r-4")
+            )
+        }
     }
 
     @Test

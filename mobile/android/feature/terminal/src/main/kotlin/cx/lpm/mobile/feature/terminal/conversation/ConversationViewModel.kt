@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionState
 import cx.lpm.mobile.core.model.AgentDialogOption
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationDrawnRows
 import cx.lpm.mobile.core.model.ConversationFileLinks
@@ -159,6 +160,7 @@ class ConversationViewModel @AssistedInject constructor(
         val agent = agent(status.projects)
         val ask: AgentAsk? = agent?.takeIf { it.state == AgentState.NeedsYou }
             ?.let { dialogs.ask(target.terminal, it.id) }
+            ?.copy(form = this.dialogs?.formAvailable == true)
         val live = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou
         pace.read(list.items, live, status.settled)
         val working = pace.working
@@ -275,5 +277,9 @@ class ConversationViewModel @AssistedInject constructor(
 
     fun pick(ask: AgentAsk, option: AgentDialogOption) {
         dialogs?.pick(option, ask.read)
+    }
+
+    fun act(ask: AgentAsk, action: AgentFormAction) {
+        dialogs?.act(action, ask.read)
     }
 }

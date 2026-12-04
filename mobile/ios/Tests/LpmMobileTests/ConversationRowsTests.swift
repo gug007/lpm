@@ -138,6 +138,10 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertEqual(done?.fixed, 1)
         XCTAssertEqual(done?.failedLabel, "1 failed")
         XCTAssertEqual(done?.fixedLabel, "1 retried")
+        XCTAssertEqual(done?.allFailed, false)
+        let none = work(rows([prompt("p"), run("x1", "npm test", "failed"), run("x2", "npm run lint", "failed"),
+                              text("t")])[1])
+        XCTAssertEqual(none?.allFailed, true)
     }
 
     func testMarksAFailedCallALaterRunOfTheSameStepPutRightAsRetriedInTheLiveTurnToo() {

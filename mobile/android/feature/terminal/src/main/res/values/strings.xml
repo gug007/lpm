@@ -250,6 +250,7 @@
 
     <!-- Composer -->
     <string name="composer_placeholder">Message</string>
+    <string name="composer_shell_command">Shell command</string>
     <string name="composer_send_when_done">Send when done</string>
     <plurals name="composer_queued_header">
         <item quantity="one">%1$d queued for when %2$s is done</item>

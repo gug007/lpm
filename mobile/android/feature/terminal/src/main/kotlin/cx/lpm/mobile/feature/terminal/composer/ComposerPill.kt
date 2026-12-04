@@ -20,7 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -108,7 +113,12 @@ internal fun ComposerPill(
         ).lineCount
     }
     val micBeside = state.micBesideSend(look.enabled)
-    val compactChrome = if (micBeside) CompactChrome + MicRoom else CompactChrome
+    // A message the agent runs as a shell command says so at the field's end, the
+    // pill ringed in pink; the sign gives way to the recorder.
+    val shell = state.runsAsShell(text)
+    val sign = shell && !state.stripShown
+    val signRoom = if (sign) shellSignWidth(measurer) + SignGap else 0.dp
+    val compactChrome = (if (micBeside) CompactChrome + MicRoom else CompactChrome) + signRoom
     val stripOverText = state.stripShown && shown.isNotBlank()
     val expanded = full || stripOverText || '\n' in shown || lines(compactChrome) > 1
     val showsToggle = full || (expanded && lines(ExpandedChrome) >= TOGGLE_LINES)
@@ -118,12 +128,13 @@ internal fun ComposerPill(
     val scrollsText = expanded && lines(ExpandedChrome + toggleSpace) >= MAX_FIELD_LINES
     val start by animateDpAsState(if (expanded) 6.dp else SideGutter, tween(EXPAND_MS), label = "s")
     val recall = state.recallPrompt(look.enabled)?.takeIf { !expanded }
+    val controlsEnd = if (micBeside) SideGutter + MicRoom else SideGutter
     val end by animateDpAsState(
         when {
             expanded -> 6.dp + toggleSpace
-            micBeside -> SideGutter + MicRoom
+            micBeside -> controlsEnd + signRoom
             recall != null -> SideGutter + RecallRoom
-            else -> SideGutter
+            else -> SideGutter + signRoom
         },
         tween(EXPAND_MS),
         label = "e"
@@ -145,6 +156,7 @@ internal fun ComposerPill(
                 width = it.width
                 height = it.height
             }
+            .then(if (shell) Modifier.shellGlow(shellAccent.copy(alpha = 0.16f)) else Modifier)
             .clip(RoundedCornerShape(Corner))
             .background(look.field)
     ) {
@@ -213,11 +225,43 @@ internal fun ComposerPill(
                     .height(StripHeight)
             )
         }
-        if (state.answerKind != null) {
-            Box(Modifier.matchParentSize().border(1.dp, answerAccent, RoundedCornerShape(Corner)))
+        if (sign) {
+            ComposerShellSign(
+                if (expanded) {
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 6.dp + controlsEnd - SideGutter + SendSeat, bottom = 8.dp)
+                } else {
+                    Modifier.align(Alignment.CenterEnd).padding(end = controlsEnd + SignGap / 2)
+                }
+            )
+        }
+        val ring = when {
+            state.answerKind != null -> answerAccent
+            shell -> shellAccent
+            else -> null
+        }
+        if (ring != null) {
+            Box(Modifier.matchParentSize().border(1.dp, ring, RoundedCornerShape(Corner)))
         }
         if (state.composer.transforming) ShimmerBorder(Corner, Modifier.matchParentSize())
     }
 }
 
 private const val MAX_FIELD_LINES = 5
+
+// Between the shell sign and the controls after it; Send's seat and the gap before it.
+private val SignGap = 4.dp
+private val SendSeat = 36.dp + 8.dp
+private val GlowSpread = 3.dp
+
+/** A [color] ring [GlowSpread] wide around the pill, as the desktop's focus glow. */
+private fun Modifier.shellGlow(color: Color): Modifier = drawBehind {
+    val spread = GlowSpread.toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(-spread, -spread),
+        size = Size(size.width + spread * 2, size.height + spread * 2),
+        cornerRadius = CornerRadius(Corner.toPx() + spread)
+    )
+}

@@ -117,13 +117,16 @@ struct ConversationCalls: View, Equatable {
     }
 
     var body: some View {
-        let failed = items.lazy.filter { $0.tool?.state == .failed && $0.tool?.retried == false }.count
-        let retried = items.lazy.filter { $0.tool?.retried == true }.count
-        let lastRunning = items.last { $0.tool?.isThought == false }?.tool?.state == .running
+        let steps = items.filter { $0.tool?.isThought == false }
+        let failed = steps.lazy.filter { $0.tool?.state == .failed && $0.tool?.retried == false }.count
+        let retried = steps.lazy.filter { $0.tool?.retried == true }.count
+        let lastRunning = steps.last?.tool?.state == .running
         let label = commands ? commandsLabel(items) : lookupsLabel(items, live: live)
-        let note = commands && failed > 0 ? "\(failed) failed" : nil
-        let tried = commands && retried > 0 ? "\(retried) retried" : nil
-        ConversationStepLine(state: failed > 0 ? .failed : lastRunning ? .running : .done, running: live && lastRunning,
+        let note = failed > 0 ? "\(failed) failed" : nil
+        let tried = retried > 0 ? "\(retried) retried" : nil
+        // Failed only when none worked; a failure among calls that did shows in the count.
+        let allFailed = failed > 0 && failed == steps.count
+        ConversationStepLine(state: allFailed ? .failed : lastRunning ? .running : .done, running: live && lastRunning,
                              spoken: [label, note, tried].compactMap { $0 }.joined(separator: ", "),
                              thought: thought) { _ in
             words(label, failed: note, retried: tried)

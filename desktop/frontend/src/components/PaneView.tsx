@@ -114,6 +114,7 @@ import { isMac } from "../platform";
 import { useIsFullscreen } from "../hooks/useIsFullscreen";
 import { paneHeaderPadding } from "./terminal/paneHeaderPadding";
 import { composerAgentName } from "../composerText";
+import { heldFromShell, type AgentTarget } from "../agentAway";
 import { TabOverflowChip } from "./terminal/TabOverflowChip";
 import {
   ALL_STRIP_KEY,
@@ -519,6 +520,18 @@ function PaneViewImpl(props: PaneViewProps) {
   // name sends each read to the machine both are on.
   const composerSession = conversationSessionOf(composerTab, projectName, agentSessionsReadable);
   const showsConversation = useAgentTabView() === "conversation" && composerSession !== null;
+  // Where a prompt for the tab's agent goes. Over the chat every prompt is for
+  // the agent; in the terminal, only until the agent is quit, after which the
+  // input types into the shell as asked.
+  const composerAgentTarget: AgentTarget | null =
+    composerTab && composerAgent && (showsConversation || !composerTab.agentEnded)
+      ? {
+          projectName,
+          terminalId: composerTab.id,
+          agent: composerAgent,
+          launchCmd: composerTab.resumeCmd ?? composerTab.startCmd,
+        }
+      : null;
 
   // A finish that lands on the tab already in front is the easiest one to miss:
   // it arrives while the user is somewhere else entirely. So the badge stays put
@@ -1070,6 +1083,7 @@ function PaneViewImpl(props: PaneViewProps) {
                       cwd={interactiveCwd}
                       sshRoot={sshRoot}
                       session={composerSession}
+                      launchCmd={t.resumeCmd ?? t.startCmd}
                       forkedFrom={forkedFromOf(t.startCmd, composerSession.sessionId)}
                       status={composerStatus}
                       visible={visible}
@@ -1153,7 +1167,9 @@ function PaneViewImpl(props: PaneViewProps) {
             onForkCopy={() =>
               onForkTerminalIntoCopy(pane.id, composerTab.id, terminalDisplayLabel(composerTab))
             }
-            onSubmit={(input) => onSubmitInput(composerTab.id, input)}
+            onSubmit={(input) =>
+              !(composerAgentTarget && heldFromShell(composerAgentTarget)) && onSubmitInput(composerTab.id, input)
+            }
             onFocusTerminal={() => onFocusTerminalInput(composerTab.id)}
             inChat={showsConversation}
             agentWaiting={composerStatus?.state === "needs-you"}

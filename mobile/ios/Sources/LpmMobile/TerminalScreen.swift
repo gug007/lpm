@@ -41,8 +41,7 @@ struct TerminalScreen: View {
     @AppStorage(TerminalPrefs.themeKey) private var themeRaw = TerminalPrefs.defaultTheme.rawValue
     // What agent tabs show, terminal or conversation (the "…" menu's View).
     @AppStorage(TerminalViewMode.storageKey) private var viewMode = TerminalViewMode.terminal
-    @AppStorage(AppearanceMode.conversationKey) private var conversationAppearance = AppearanceMode.system
-    @Environment(\.colorScheme) private var systemScheme
+    @Environment(\.colorScheme) private var appScheme
 
     private var theme: TerminalTheme { TerminalPrefs.theme(themeRaw) }
     private var liveProject: Project { model.projects.first(where: { $0.name == term.project }) ?? project }
@@ -82,10 +81,9 @@ struct TerminalScreen: View {
         // The Mac still has the tab, so it can be run again or closed from here.
         let listed = model.terminals[term.project]?.contains { $0.id == term.id } == true
         let endedHere = ended.flatMap { !$0.restarted && listed && accountMove == nil ? $0 : nil }
-        // A light conversation lights the screen around it too: the bar, the keys and
-        // the composer.
-        let chrome: ColorScheme = conversation != nil && keptAnswer == nil
-            ? conversationAppearance.colorScheme ?? systemScheme : .dark
+        // A conversation takes the app's appearance, and lights the screen around it
+        // too: the bar, the keys and the composer. The terminal keeps its dark theme.
+        let chrome: ColorScheme = conversation != nil && keptAnswer == nil ? appScheme : .dark
         let ground = chrome == .dark ? theme.backgroundColor : .white
         // The terminal sits WITHIN the safe area (below the nav bar), so its top
         // rows aren't hidden under the title; the composer sits below it and rides

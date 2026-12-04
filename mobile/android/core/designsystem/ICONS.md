@@ -245,7 +245,6 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `checklist` (To-dos) | `checklist` | 22 dp | the Projects "…" menu's To-dos row, an empty To-dos list | |
 | `square` / `checkmark.square.fill` / `square.inset.filled` (To-dos) | `check_box_outline_blank` / `check_box` (fill) / `select_check_box` | 22 dp | a to-do's box: waiting, done, waiting for review | "Mark Done", "Not Done" |
 | `play.fill` / `plus` / `arrow.up.to.line` (To-dos) | `play_arrow` (fill) / `add` / `vertical_align_top` | 14 dp on a 32 dp circle / 24 dp / 22 dp | a to-do's Run, New To-do, Move to Top | "Run", "New To-do" |
-| `circle.lefthalf.filled` | `contrast` | 22 dp | the "…" menu's View › Appearance, while a tab shows its conversation | |
 | `rectangle.compress.vertical` | `density_small` | 22 dp | the "…" menu's View › Layout, while a tab shows its conversation | |
 | `brain.head.profile` (thought) | `psychology` | 12 dp | a thought's line in a conversation; in the compact chat, a thought at the end of its step's line, before its time | |
 | `arrow.down` / `bell.fill` (conversation) | `arrow_downward` / `notifications` (fill) | 16 dp | the conversation's jump back to the latest, and the same pill in amber while the agent needs you | "Scroll to Latest" |

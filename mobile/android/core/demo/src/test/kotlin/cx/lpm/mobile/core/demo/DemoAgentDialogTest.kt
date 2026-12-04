@@ -84,7 +84,10 @@ class DemoAgentDialogTest {
         val demo = DemoHarness(this)
         val read = demo.waiting()
 
-        assertEquals(mapOf("t" to "answerAgent", "ok" to true, "reqId" to "p-1"), demo.pick(read))
+        assertEquals(
+            mapOf("t" to "answerAgent", "ok" to true, "reqId" to "p-1"),
+            demo.pick(read, "option" to "2")
+        )
         assertEquals("Running", demo.claudeStatus())
         demo.advance(1.1)
         val ack = demo.pushed.filter { it.t == "o" }.joinToString("") { it.frame.string("d")!! }

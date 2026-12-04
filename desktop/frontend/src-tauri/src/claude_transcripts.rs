@@ -55,6 +55,26 @@ pub(crate) fn claude_transcript_path(
     claude_sessions_dir(env, project_root).join(format!("{session_id}.jsonl"))
 }
 
+/// Whether a Claude conversation was never saved on any of the machine's
+/// accounts: Claude Code saves one only after its first message, so
+/// `claude --resume` can't open it. False when that can't be told from here (an
+/// SSH project keeps its transcripts on its server).
+#[tauri::command(async)]
+pub fn claude_conversation_unsaved(
+    project_name: String,
+    session_id: String,
+) -> Result<bool, String> {
+    if !crate::socketsrv::valid_session_id(&session_id) {
+        return Err("invalid agent session id".into());
+    }
+    crate::agent_session_titles::validate_project_name(&project_name)?;
+    let project = crate::config::spawn_info(&project_name)?;
+    if project.is_remote {
+        return Ok(false);
+    }
+    Ok(crate::claude_dirs::find_transcript(&project.root, &session_id).is_none())
+}
+
 #[tauri::command(async)]
 pub fn copy_claude_session_for_fork(
     source_project: String,

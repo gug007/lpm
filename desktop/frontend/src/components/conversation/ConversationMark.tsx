@@ -1,5 +1,5 @@
 import { Check, LoaderCircle, Minus, RotateCcw, X } from "lucide-react";
-import type { ToolState } from "../../conversation/types";
+import type { ToolItem, ToolState } from "../../conversation/types";
 
 const MARKS = {
   running: {
@@ -21,6 +21,14 @@ export function markTone(state: ToolState, live: boolean, retried?: boolean): Ma
   if (state === "failed") return retried ? "retried" : "failed";
   if (state === "running") return live ? "running" : "stopped";
   return "done";
+}
+
+// A run of steps failed only when none of them worked: one failure among steps
+// that did is told by the run's red count, not by its mark. A run that ended on
+// a failure it got past reads as done.
+export function groupTone(failed: number, steps: number, last: ToolItem, live: boolean): MarkTone {
+  if (failed > 0 && failed === steps) return "failed";
+  return last.state === "failed" ? "done" : markTone(last.state, live);
 }
 
 // How a step went, told by its shape as well as its colour.

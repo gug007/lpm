@@ -20,6 +20,7 @@ export function ConversationWork({ id, work, children }: { id: string; work: Tur
   const [shown, toggle] = useFold(id);
   const compact = useCompactChat();
   const failed = failedLabel(work);
+  const allFailed = work.failed.length > 0 && work.failed.length === work.steps;
   const failedSteps = useMemo<StepEntry[]>(
     () => work.failed.map((item) => ({ kind: "tool", id: item.id, item })),
     [work.failed],
@@ -29,7 +30,7 @@ export function ConversationWork({ id, work, children }: { id: string; work: Tur
       <div className={compact ? "-mx-1.5" : `overflow-hidden rounded-lg ${SURFACE}`}>
         <StepLineContext.Provider value={compact}>
           <ConversationFoldRow open={shown} onToggle={toggle}>
-            <ConversationMark tone={failed.open ? "failed" : "done"} />
+            <ConversationMark tone={allFailed ? "failed" : "done"} />
             <span className="shrink-0 text-[var(--text-secondary)]">
               {work.worked !== undefined ? `Worked ${formatDuration(work.worked)}` : "Worked"}
             </span>

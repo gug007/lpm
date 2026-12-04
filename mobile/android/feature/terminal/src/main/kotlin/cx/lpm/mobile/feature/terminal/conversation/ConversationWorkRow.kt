@@ -106,7 +106,7 @@ internal fun ConversationWorkRow(
         ) {
             val failed = work.failedLabel
             val fixed = work.fixedLabel
-            ConversationMark(if (failed != null) MarkTone.Failed else MarkTone.Done)
+            ConversationMark(if (work.allFailed) MarkTone.Failed else MarkTone.Done)
             // Parts are set apart by an em space, and kept whole with no-break spaces, so
             // the line wraps between parts and never inside one.
             Text(

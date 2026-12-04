@@ -124,15 +124,25 @@ private val claudeAcks = listOf(
 private fun drawnAck(ack: String): String =
     "$TEXT_DOT " + ack.replace(Regex("""\*\*(.+?)\*\*"""), "$BOLD$1$RESET")
 
-/** Answer what was typed, or `prompt`-less what was picked from a question. */
-internal fun DemoServer.claudeRespond(id: String, prompt: String = "") {
+/**
+ * Answer what was typed, or [prompt]-less what was picked from a question: what it [said]
+ * in place of its next ack, then the form of questions it waits on ([asking]), if any. A
+ * form on screen goes, as Claude moves on.
+ */
+internal fun DemoServer.claudeRespond(
+    id: String,
+    prompt: String = "",
+    said: String? = null,
+    asking: DemoAskForm? = null
+) {
     val term = demoTerminal(id) ?: return
     val project = term.project
-    val ack = claudeAcks[term.ackCount % claudeAcks.size]
+    val ack = said ?: claudeAcks[term.ackCount % claudeAcks.size]
+    world.askForms = world.askForms - id
     demoConversationPrompt(id, prompt)
     updateTerminal(id) {
         it.responding = true
-        it.ackCount += 1
+        if (said == null) it.ackCount += 1
     }
     demoSetAgentStatus(project = project, entries = listOf(statusEntry(id, "Running", 10)))
     emit(id, "\r\n")
@@ -142,6 +152,7 @@ internal fun DemoServer.claudeRespond(id: String, prompt: String = "") {
         appendBuffer(id, text)
         demoConversationText(id, ack)
         updateTerminal(id) { it.responding = false }
+        world.askForms = asking?.let { world.askForms + (id to it) } ?: (world.askForms - id)
         demoSetAgentStatus(project = project, entries = listOf(statusEntry(id, "Waiting", 30)))
         push(mapOf("t" to "o", "id" to id, "d" to text))
         flushQueuedClaude(id)

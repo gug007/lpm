@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.data.agents
 
 import cx.lpm.mobile.core.data.client.LpmClient
+import cx.lpm.mobile.core.data.client.actOnAgentDialog
 import cx.lpm.mobile.core.data.client.pickAgentDialog
 import cx.lpm.mobile.core.data.client.requestAgentDialog
 import cx.lpm.mobile.core.data.session.GenerationTimeout
@@ -8,6 +9,7 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.Haptic
 import cx.lpm.mobile.core.model.HapticCue
 import cx.lpm.mobile.core.model.next
@@ -24,6 +26,8 @@ data class AgentDialogState(
     val reads: Map<String, AgentDialogRead> = emptyMap(),
     /** The option on its way to the Mac. */
     val picking: Map<String, String> = emptyMap(),
+    /** Terminals whose form has an action on its way, until the Mac's screen is read again. */
+    val acting: Set<String> = emptySet(),
     /** Why the last pick didn't land. */
     val errors: Map<String, String> = emptyMap(),
     /** The dialog a pick that reached the Mac answered, until the agent moves on. */
@@ -53,16 +57,34 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
 
     private val timers = GenerationTimeout<String>(session.scope)
 
-    /** Picks sent, by request id. */
-    private val sent = mutableMapOf<String, Pick>()
+    /** Picks and form actions sent, by request id. */
+    private val sent = mutableMapOf<String, Sent>()
 
-    /** A pick: its terminal, the dialog it answered, and whether it only ticked a box. */
-    private data class Pick(val terminal: String, val dialog: String, val toggle: Boolean)
+    /** Terminals whose form action went through, waiting on the screen's next read. */
+    private val redrawing = mutableSetOf<String>()
+
+    /** A pick or form action: its terminal, the dialog it was made in, and what it leaves. */
+    private data class Sent(val terminal: String, val dialog: String, val after: After)
+
+    private enum class After {
+        /** The dialog goes: the agent moves on. */
+        Ends,
+
+        /** A pick that leaves the dialog changed: a box ticked, a form's next question. */
+        Changes,
+
+        /** A form action, which may leave the dialog's id as it was. */
+        Redraws
+    }
 
     private val client: LpmClient? get() = session.client
 
     val available: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_FEATURE) == true
+
+    /** The Mac takes a form's tabs, steps, moves, notes and cancel. */
+    val formAvailable: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_FORM_FEATURE) == true
 
     override fun wire(client: LpmClient) {
         client.onAgentDialog = ::apply
@@ -72,6 +94,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     override fun reset() {
         timers.cancelAll()
         sent.clear()
+        redrawing.clear()
         mutable.value = AgentDialogState()
     }
 
@@ -93,6 +116,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     fun apply(read: AgentDialogRead) {
         val terminal = read.terminalId
         if (terminal.isEmpty()) return
+        val redrawn = redrawing.remove(terminal)
         mutable.update { s ->
             val shown = s.answered[terminal]
             val movedOn = shown != null && (read.key.isEmpty() || read.dialog?.id != shown)
@@ -100,7 +124,8 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
             s.copy(
                 reads = s.reads + (terminal to read),
                 answered = if (movedOn) s.answered - terminal else s.answered,
-                errors = if (changed) s.errors - terminal else s.errors
+                errors = if (changed) s.errors - terminal else s.errors,
+                acting = if (redrawn) s.acting - terminal else s.acting
             )
         }
     }
@@ -108,26 +133,47 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     fun pick(option: AgentDialogOption, read: AgentDialogRead) {
         val dialog = read.dialog ?: return
         val terminal = read.terminalId
-        if (terminal in state.value.picking) return
+        if (terminal in state.value.picking || terminal in state.value.acting) return
         val client = client ?: return
         val reqId = UUID.randomUUID().toString()
-        sent[reqId] = Pick(terminal, dialog.id, option.toggles)
+        val after = if (dialog.ends(option)) After.Ends else After.Changes
+        sent[reqId] = Sent(terminal, dialog.id, after)
         mutable.update {
             it.copy(picking = it.picking + (terminal to option.key), errors = it.errors - terminal)
         }
         client.pickAgentDialog(read, option.key, reqId)
+        expire(reqId, terminal)
+    }
+
+    /** Works the form [read] shows the way its keys do. Cancel ends it, as an answer does. */
+    fun act(action: AgentFormAction, read: AgentDialogRead) {
+        val dialog = read.dialog ?: return
+        val terminal = read.terminalId
+        val s = state.value
+        if (!formAvailable || terminal in s.picking || terminal in s.acting) return
+        val client = client ?: return
+        val reqId = UUID.randomUUID().toString()
+        val after = if (action == AgentFormAction.Cancel) After.Ends else After.Redraws
+        sent[reqId] = Sent(terminal, dialog.id, after)
+        mutable.update { it.copy(acting = it.acting + terminal, errors = it.errors - terminal) }
+        client.actOnAgentDialog(read, action, reqId)
+        expire(reqId, terminal)
+    }
+
+    private fun expire(reqId: String, terminal: String) {
         timers.arm(reqId, PICK_TIMEOUT_MS) {
             if (sent.remove(reqId) == null) return@arm
             mutable.update {
                 it.copy(
                     picking = it.picking - terminal,
+                    acting = it.acting - terminal,
                     errors = it.errors + (terminal to "Couldn't reach your Mac. Try again.")
                 )
             }
         }
     }
 
-    /** The Mac's word on a pick. False when [reqId] isn't one of this store's. */
+    /** The Mac's word on a pick or a form action. False when [reqId] isn't one of this store's. */
     fun applyAnswer(reqId: String, error: String?): Boolean {
         val pick = sent.remove(reqId) ?: return false
         timers.cancel(reqId)
@@ -136,6 +182,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
             mutable.update {
                 it.copy(
                     picking = it.picking - terminal,
+                    acting = it.acting - terminal,
                     errors = it.errors + (terminal to error),
                     feedback = it.feedback.next(Haptic.Error)
                 )
@@ -143,13 +190,22 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
             refresh(terminal)
             return true
         }
+        if (pick.after == After.Redraws) {
+            redrawing += terminal
+            timers.arm("$reqId/redraw", REDRAW_MS) { refresh(terminal) }
+            timers.arm("$reqId/late", LATE_REDRAW_MS) { refresh(terminal) }
+            return true
+        }
         mutable.update {
             it.copy(
                 picking = it.picking - terminal,
+                acting = it.acting - terminal,
                 answered = it.answered + (terminal to pick.dialog)
             )
         }
-        if (pick.toggle) timers.arm("$reqId/redraw", TOGGLE_REDRAW_MS) { refresh(terminal) }
+        if (pick.after == After.Changes) {
+            timers.arm("$reqId/redraw", REDRAW_MS) { refresh(terminal) }
+        }
         timers.arm("$reqId/refresh", NO_EFFECT_MS) { refresh(terminal) }
         timers.arm("$reqId/check", NO_EFFECT_MS + RECHECK_MS) {
             val s = state.value
@@ -179,8 +235,10 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         const val NO_EFFECT_MS = 2_500L
         const val RECHECK_MS = 1_500L
 
-        // A ticked box shows on the Mac's screen almost at once.
-        const val TOGGLE_REDRAW_MS = 400L
+        // A ticked box, a form's next question or its preview shows on the Mac's screen
+        // almost at once; read once more, should it have drawn late.
+        const val REDRAW_MS = 300L
+        const val LATE_REDRAW_MS = 1_200L
         const val NO_EFFECT_ERROR = "The answer didn't reach the agent. Open the tab to check."
     }
 }

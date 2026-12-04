@@ -9,23 +9,70 @@ struct AgentDialogOption: Identifiable, Equatable {
     let typed: Bool
     /// In a pick-many question, whether its box is ticked; nil elsewhere.
     var checked: Bool? = nil
+    /// In a form, the answer its question already has.
+    var chosen = false
+    /// Highlighted: what Enter picks, and whose preview shows.
+    var selected = false
 
     var id: String { key }
     /// Picking it ticks or clears its box rather than answering.
     var toggles: Bool { checked != nil && !typed }
 }
 
+/// One of a question form's tabs: a question, or the last one, Submit.
+struct AgentDialogTab: Equatable {
+    let label: String
+    /// A question answered; Submit always is.
+    let done: Bool
+    /// The tab on screen now.
+    let current: Bool
+}
+
 /// The choice an agent's CLI draws at the bottom of its terminal — a permission
 /// prompt, a plan to approve, a question form — as the Mac read it off the
 /// screen (PROTOCOL.md, Answering a dialog in the app).
 struct AgentDialog: Equatable {
-    /// Changes when the question or its choices do, not when the highlight moves.
+    /// Changes when the question or its choices do, or a form's tab, not when the
+    /// highlight moves.
     let id: String
     let question: String
     let details: [String]
     let options: [AgentDialogOption]
     /// A pick-many question's way on: "Submit", or "Next" when another question follows.
     var submit: AgentDialogOption? = nil
+    /// A form's questions, then Submit (PROTOCOL.md, A question form).
+    var tabs: [AgentDialogTab]? = nil
+    /// The rows of the preview drawn beside the options: the highlighted option's.
+    var preview: [String]? = nil
+    /// The note the question takes with its answer, "" before one is written; nil
+    /// when it takes none.
+    var note: String? = nil
+
+    /// Whether picking `option` ends the question: a ticked box doesn't, and a
+    /// form's answers move on to its next question, until Submit's.
+    func ends(_ option: AgentDialogOption) -> Bool {
+        !option.toggles && (tabs.map { $0.last?.current == true } ?? true)
+    }
+}
+
+/// What a form's controls do: move to a tab, to the next or previous question,
+/// move the highlight (and with it the preview), write the note, or cancel.
+enum AgentDialogFormAction: Equatable {
+    case tab(Int)
+    case step(Int)
+    case move(Int)
+    case note(String)
+    case cancel
+
+    var wire: [String: Any] {
+        switch self {
+        case .tab(let to): ["kind": "tab", "to": to]
+        case .step(let by): ["kind": "step", "by": by]
+        case .move(let by): ["kind": "move", "by": by]
+        case .note(let text): ["kind": "note", "text": text]
+        case .cancel: ["kind": "cancel"]
+        }
+    }
 }
 
 extension AgentDialog {
@@ -38,6 +85,16 @@ extension AgentDialog {
         details = o["details"] as? [String] ?? []
         self.options = options
         submit = (o["submit"] as? [String: Any]).flatMap(AgentDialogOption.init)
+        tabs = (o["tabs"] as? [[String: Any]]).map { $0.map(AgentDialogTab.init) }
+        preview = o["preview"] as? [String]
+        note = o["note"] as? String
+    }
+}
+
+extension AgentDialogTab {
+    init(_ o: [String: Any]) {
+        self.init(label: o["label"] as? String ?? "", done: o["done"] as? Bool ?? false,
+                  current: o["current"] as? Bool ?? false)
     }
 }
 
@@ -47,7 +104,9 @@ extension AgentDialogOption {
         self.init(key: key, label: o["label"] as? String ?? "",
                   description: o["description"] as? String ?? "",
                   typed: o["typed"] as? Bool ?? false,
-                  checked: o["checked"] as? Bool)
+                  checked: o["checked"] as? Bool,
+                  chosen: o["chosen"] as? Bool ?? false,
+                  selected: o["selected"] as? Bool ?? false)
     }
 }
 

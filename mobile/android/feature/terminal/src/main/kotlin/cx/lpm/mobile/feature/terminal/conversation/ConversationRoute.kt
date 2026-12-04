@@ -157,6 +157,7 @@ internal fun ConversationRoute(
             onForkCopy = onForkCopy,
             onRunCommand = onRunCommand,
             onPick = { option -> ask?.let { viewModel.pick(it, option) } },
+            onForm = { action -> ask?.let { viewModel.act(it, action) } },
             links = links,
             showsImages = showsImages,
             image = { item, index -> viewModel.image(images, item, index) },

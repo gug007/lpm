@@ -219,12 +219,12 @@ internal fun TerminalScreen(
 }
 
 /**
- * A light conversation lights the screen around it too: the bar, the keys and the
- * composer. Otherwise it's the terminal's dark.
+ * A conversation takes the app's appearance, and a light one lights the screen around
+ * it too: the bar, the keys and the composer. The terminal keeps its dark theme.
  */
 @Composable
 internal fun TerminalUiState.lightAround(): Boolean =
-    showsConversation && keptAnswer == null && !conversationAppearance.isDark(appDarkTheme())
+    showsConversation && keptAnswer == null && !appDarkTheme()
 
 @Composable
 private fun AccountMoveOverlay(move: String?, background: Color) {

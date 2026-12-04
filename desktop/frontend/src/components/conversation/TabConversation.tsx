@@ -1,7 +1,10 @@
 import { useMemo, useRef } from "react";
+import { heldFromShell } from "../../agentAway";
 import type { AgentSessionRef } from "../../agentSession";
+import { providerMeta } from "../../agentStatus";
 import { setAgentTabView } from "../../conversation/agentTabView";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
+import { toast } from "../../notifications/toast";
 import { joinAbs, relTo } from "../../path";
 import { useComposerStore } from "../../store/composer";
 import { insertComposerText } from "../../store/composerDrafts";
@@ -23,6 +26,8 @@ interface TabConversationProps {
   /** The SSH project's folder, whose host the agent's paths are on. */
   sshRoot: string;
   session: AgentSessionRef;
+  /** What brings the tab's agent back: its resume command, else the one it opened with. */
+  launchCmd: string | undefined;
   /** A Claude fork that saved nothing yet: the session it branched from. */
   forkedFrom?: string;
   status: PaneAgentStatus | null;
@@ -54,6 +59,7 @@ export function TabConversation({
   cwd,
   sshRoot,
   session,
+  launchCmd,
   forkedFrom,
   status,
   visible,
@@ -68,13 +74,20 @@ export function TabConversation({
 }: TabConversationProps) {
   // Read when used, so a pane drawn again with new callbacks or a retitled tab
   // doesn't draw every answer again.
-  const latest = useRef({ paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, session, status });
-  latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, session, status };
+  const latest = useRef({ paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, session, status, launchCmd });
+  latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, session, status, launchCmd };
   const movable = !!onSwitchAccount && session.provider === "claude";
   const actions = useMemo<ConversationActions>(() => {
     const toComposer = (text: string) => {
       if (!insertComposerText(terminalId, historyKey, text, true)) useComposerStore.getState().setOpen(true);
     };
+    const agentAway = () =>
+      heldFromShell({
+        projectName,
+        terminalId,
+        agent: providerMeta(latest.current.session.provider).short,
+        launchCmd: latest.current.launchCmd,
+      });
     const tab: PromptComposerTab = {
       terminalId,
       historyKey,
@@ -83,6 +96,7 @@ export function TabConversation({
       label: () => latest.current.label,
       session: () => latest.current.session,
       working: () => latest.current.status?.state === "working",
+      agentAway,
     };
     return {
       openFile: (path) => openFileViewer({ absPath: joinAbs(cwd, path), line: 0, col: 0, projectRoot: cwd }),
@@ -96,7 +110,12 @@ export function TabConversation({
           ? ((await loadFileIndex(cwd))?.byName.has(raw) ?? false)
           : (await filesExist([raw], cwd, sshRoot))[0],
       reviewChanges: () => latest.current.onReviewChanges(latest.current.paneId),
-      send: (text) => sendToTerminal(projectName, terminalId, text),
+      send: (text) => {
+        if (agentAway()) return false;
+        if (sendToTerminal(projectName, terminalId, text)) return true;
+        toast.error("Couldn't send it. Try from the terminal.");
+        return false;
+      },
       showTerminal,
       quote: (text) => toComposer(formatQuote(text)),
       edit: toComposer,

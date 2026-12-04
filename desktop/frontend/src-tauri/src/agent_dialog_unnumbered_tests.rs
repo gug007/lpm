@@ -21,6 +21,7 @@ fn reads_computer_uses_request_without_numbers_its_title_as_the_question() {
             previews: false,
             submit: None,
             unnumbered: true,
+            ..Default::default()
         })
     );
 }

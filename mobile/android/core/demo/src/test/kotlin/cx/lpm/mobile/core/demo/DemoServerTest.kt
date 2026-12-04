@@ -40,6 +40,31 @@ class DemoServerTest {
     }
 
     @Test
+    fun aFormAnswerWithNothingWaitingSaysSo() = runTest {
+        val demo = DemoHarness(this)
+        assertEquals(
+            mapOf(
+                "t" to "answerAgent",
+                "ok" to false,
+                "error" to "This prompt was already answered.",
+                "reqId" to "r-2"
+            ),
+            demo.exchange(
+                0.3,
+                "answerAgent",
+                "project" to "storefront",
+                "terminalId" to "demo-storefront-claude",
+                "key" to "claude_code_demo-storefront-claude",
+                "ts" to 1,
+                "action" to "form",
+                "dialog" to "demo-badge-form-0-000",
+                "form" to mapOf("kind" to "cancel"),
+                "reqId" to "r-2"
+            ).single("answerAgent")
+        )
+    }
+
+    @Test
     fun ignoresUnknownVerbsAndMalformedFrames() = runTest {
         val demo = DemoHarness(this)
         demo.server.receive("""{"t":"nope"}""")

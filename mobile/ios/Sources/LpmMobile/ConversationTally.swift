@@ -62,7 +62,7 @@ extension ConversationWork {
             ConversationWorkPart(.ran, of("run")),
             ConversationWorkPart(.other, of("other")),
         ].compactMap { $0 }
-        self.init(turn: turn, worked: worked, parts: parts, rows: rows, failed: failed, fixed: fixed)
+        self.init(turn: turn, worked: worked, parts: parts, rows: rows, failed: failed, fixed: fixed, steps: calls.count)
     }
 
 }

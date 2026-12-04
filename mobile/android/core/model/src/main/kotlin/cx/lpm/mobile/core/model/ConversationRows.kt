@@ -159,8 +159,16 @@ data class ConversationTurnWork(
     /** Calls still failed when the turn ended, shown without opening it. */
     val failed: List<ConversationStep.Call> = emptyList(),
     /** Failed calls a later run of the same step put right: retried. */
-    val fixed: Int = 0
+    val fixed: Int = 0,
+    /** Calls the work made, thoughts aside. */
+    val steps: Int = 0
 ) {
+    /**
+     * Whether none of the calls worked: one failure among calls that did is told by its
+     * red count, not by the line's mark.
+     */
+    val allFailed: Boolean get() = failed.isNotEmpty() && failed.size == steps
+
     /** "1 failed", while a call is. */
     val failedLabel: String? get() = if (failed.isEmpty()) null else "${count(failed.size)} failed"
 

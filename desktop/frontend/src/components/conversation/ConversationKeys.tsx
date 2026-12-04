@@ -1,4 +1,5 @@
 import type { AgentSessionProvider } from "../../agentSession";
+import { stopKeys } from "../../agentStop";
 import { providerMeta } from "../../agentStatus";
 import { agentTabViewChordLabel } from "../../conversation/agentTabView";
 import { isMac } from "../../platform";
@@ -22,7 +23,7 @@ const shortcuts = () => [
   { keys: "@", does: "Add a file" },
   { keys: "/", does: "Commands" },
   { keys: primaryHint("v"), does: "Paste a screenshot" },
-  { keys: "Esc Esc", does: "Stop the agent" },
+  { keys: stopKeys(true), does: "Stop the agent" },
   { keys: agentTabViewChordLabel(), does: "Show the terminal" },
   { keys: "Right-click", does: "Quote or resend" },
 ];

@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.model.AgentDialogOption
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationItem
@@ -42,6 +43,8 @@ internal class ConversationActions(
     /** Opens a new terminal with a shell block's commands typed; null where the Mac can't. */
     val onRunCommand: ((String) -> Unit)? = null,
     val onPick: (AgentDialogOption) -> Unit = {},
+    /** A question form's tab, step, move, note or cancel. */
+    val onForm: (AgentFormAction) -> Unit = {},
     /** The files the steps touched, for the names answers give them. */
     val links: ConversationFileLinks = ConversationFileLinks(emptyList()),
     /** The Mac sends prompts' images, so they show rather than a count. */

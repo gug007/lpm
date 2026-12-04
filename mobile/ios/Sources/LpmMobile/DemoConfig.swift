@@ -25,9 +25,15 @@ extension DemoServer {
             self?.push(["t": "liveActivity", "ok": true])
         }
         register("answerAgent") { [weak self] o in
-            if o["action"] as? String == "pick" {
+            switch o["action"] as? String {
+            case "pick":
                 self?.answerDemoDialog(o)
                 return
+            case "form":
+                self?.answerDemoForm(o)
+                return
+            default:
+                break
             }
             var reply: [String: Any] = ["t": "answerAgent", "ok": true]
             reply["reqId"] = o["reqId"]

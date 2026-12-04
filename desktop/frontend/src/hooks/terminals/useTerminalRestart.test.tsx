@@ -9,6 +9,7 @@ const bridge = vi.hoisted(() => ({
   StopTerminal: vi.fn(async () => {}),
   TerminalExists: vi.fn(async () => false),
   TerminalTabOp: vi.fn(async () => {}),
+  ClaudeConversationUnsaved: vi.fn(async (_project: string, _session: string) => false),
 }));
 vi.mock("../../../bridge/commands", () => bridge);
 vi.mock("../../components/InteractivePane", () => ({ disposeInteractivePaneSession: vi.fn() }));
@@ -53,6 +54,13 @@ describe("useTerminalRestart", () => {
     const [tab] = collectTerminals(treeRef.current!);
     expect(tab).toMatchObject({ id: "pty-2", label: "Claude", historyKey: "h1" });
     expect(scheduleCmdInject).toHaveBeenCalledWith("pty-2", "claude --resume abc");
+  });
+
+  it("starts a Claude tab whose conversation was never saved anew", async () => {
+    bridge.ClaudeConversationUnsaved.mockResolvedValueOnce(true);
+    await restart("pty-1");
+    expect(bridge.ClaudeConversationUnsaved).toHaveBeenCalledWith("web", "abc");
+    expect(scheduleCmdInject).toHaveBeenCalledWith("pty-2", "claude");
   });
 
   it("starts a Claude tab on the account holding its conversation", async () => {

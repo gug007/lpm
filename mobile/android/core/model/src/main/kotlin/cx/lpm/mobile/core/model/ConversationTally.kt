@@ -86,7 +86,8 @@ internal fun tally(
         parts = parts,
         rows = rows,
         failed = failed,
-        fixed = fixed
+        fixed = fixed,
+        steps = calls.size
     )
 }
 

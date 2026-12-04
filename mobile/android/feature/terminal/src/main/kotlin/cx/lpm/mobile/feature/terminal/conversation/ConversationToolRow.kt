@@ -125,14 +125,12 @@ internal fun ConversationCalls(
     aside: (@Composable () -> Unit)? = null
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val failed = run.items.count {
-        it.tool?.let { tool -> tool.state == ConversationTool.State.Failed && !tool.retried } ==
-            true
-    }
-    val retried = run.items.count { it.tool?.retried == true }
-    val running = run.items.lastOrNull {
-        it.tool?.isThought == false
-    }?.tool?.takeIf { it.isRunning }
+    val steps = run.items.mapNotNull { it.tool?.takeIf { tool -> !tool.isThought } }
+    val failed = steps.count { it.state == ConversationTool.State.Failed && !it.retried }
+    val retried = steps.count { it.retried }
+    val running = steps.lastOrNull()?.takeIf { it.isRunning }
+    // Failed only when none worked; a failure among calls that did shows in the count.
+    val allFailed = failed > 0 && failed == steps.size
     val label = when (run) {
         is ConversationStep.Lookups -> lookupsLabel(run, running?.takeIf { live })
 
@@ -144,12 +142,12 @@ internal fun ConversationCalls(
 
         else -> ""
     }
-    val note = if (run is ConversationStep.Commands && failed > 0) {
+    val note = if (failed > 0) {
         pluralStringResource(R.plurals.conversation_failed, failed, failed)
     } else {
         ""
     }
-    val tried = if (run is ConversationStep.Commands && retried > 0) {
+    val tried = if (retried > 0) {
         pluralStringResource(R.plurals.conversation_retried, retried, retried)
     } else {
         ""
@@ -161,7 +159,7 @@ internal fun ConversationCalls(
             onClick = { expanded = !expanded },
             onLongClick = null,
             tone = when {
-                failed > 0 -> MarkTone.Failed
+                allFailed -> MarkTone.Failed
                 running == null -> MarkTone.Done
                 live -> MarkTone.Running
                 else -> MarkTone.Stopped

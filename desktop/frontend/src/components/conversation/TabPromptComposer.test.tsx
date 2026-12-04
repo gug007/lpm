@@ -52,6 +52,7 @@ import { TabPromptComposer, type PromptComposerTab } from "./TabPromptComposer";
 let container: HTMLDivElement;
 let root: Root;
 let working: boolean;
+let away: boolean;
 const onDone = vi.fn();
 
 const tab: PromptComposerTab = {
@@ -62,6 +63,7 @@ const tab: PromptComposerTab = {
   label: () => "Claude",
   session: () => ({ provider: "claude", sessionId: "s" }),
   working: () => working,
+  agentAway: () => away,
 };
 
 async function sendPrompt(text: string) {
@@ -81,6 +83,7 @@ beforeEach(() => {
   calls.delivers = true;
   calls.sender = true;
   working = false;
+  away = false;
   onDone.mockClear();
 });
 
@@ -109,6 +112,14 @@ describe("TabPromptComposer", () => {
   it("stays open when the prompt couldn't go", async () => {
     calls.delivers = false;
     await sendPrompt("make the icon 14 px");
+    expect(calls.recorded).toEqual([]);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("keeps the prompt out of a shell its agent left, and stays open", async () => {
+    away = true;
+    await sendPrompt("make the icon 14 px");
+    expect(calls.sent).toEqual([]);
     expect(calls.recorded).toEqual([]);
     expect(onDone).not.toHaveBeenCalled();
   });

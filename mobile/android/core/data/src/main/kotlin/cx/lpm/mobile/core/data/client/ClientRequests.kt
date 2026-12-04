@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.data.client
 import cx.lpm.mobile.core.data.push.AgentAnswer
 import cx.lpm.mobile.core.data.push.PushRegistration
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AgentLaunch
 import cx.lpm.mobile.core.model.AgentSession
 import cx.lpm.mobile.core.model.ClaudeAccountChoice
@@ -262,6 +263,9 @@ fun LpmClient.requestAgentDialog(project: String, terminalId: String) =
 
 fun LpmClient.pickAgentDialog(read: AgentDialogRead, option: String, reqId: String) =
     send(Wire.pickAgentDialog(read, option, reqId))
+
+fun LpmClient.actOnAgentDialog(read: AgentDialogRead, form: AgentFormAction, reqId: String) =
+    send(Wire.actOnAgentDialog(read, form, reqId))
 
 fun LpmClient.rewindAgent(
     project: String,

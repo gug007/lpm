@@ -179,4 +179,7 @@ dependencies {
     implementation(files(bindTailnet.flatMap { it.classes }))
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }

@@ -25,7 +25,7 @@ export interface ConversationActions {
   /** Whether a path only the project or the disk can vouch for is a file. */
   isFile: (path: AnswerPath) => Promise<boolean>;
   reviewChanges: () => void;
-  /** Sends a prompt to the tab's agent; false when it couldn't go. */
+  /** Sends a prompt to the tab's agent, saying why when it can't; false when it couldn't go. */
   send: (text: string) => boolean;
   showTerminal: () => void;
   /** Into the composer, as a quote or as the text to send again. */

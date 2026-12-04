@@ -77,4 +77,26 @@ describe("ConversationSteps", () => {
     expect(container.textContent).toBe("Rannpm test24sThought for 24s");
     expect(container.querySelector('button[aria-label^="Show thinking"]')).toBeNull();
   });
+
+  const mark = () => container.querySelector('[role="img"]')?.getAttribute("aria-label");
+  const failing = (id: string) => item(id, { state: "failed", subject: id });
+
+  it("marks commands done when only some failed, the count telling the rest", () => {
+    const calls = [item("a", { subject: "a" }), failing("b"), failing("c")];
+    show([{ kind: "commands", id: "cmds", calls }]);
+    expect(mark()).toBe("Done");
+    expect(container.textContent).toContain("Ran 3 commands· 2 failed");
+  });
+
+  it("marks commands failed when every one failed", () => {
+    show([{ kind: "commands", id: "cmds", calls: [failing("a"), failing("b")] }]);
+    expect(mark()).toBe("Failed");
+  });
+
+  it("counts a failed read among lookups", () => {
+    const calls = [item("a", { what: "read", subject: "a" }), item("b", { what: "read", state: "failed", subject: "b" })];
+    show([{ kind: "lookups", id: "reads", calls }]);
+    expect(mark()).toBe("Done");
+    expect(container.textContent).toContain("Read 2 files· 1 failed");
+  });
 });

@@ -33,6 +33,9 @@ pub struct Row {
     /// so dropping the mark would quietly turn "Café" into "Cafe" in a log.
     /// Empty (and unallocated) for the rows that have none, which is nearly all.
     marks: Vec<(usize, char)>,
+    /// Cells drawn on a coloured background or in reverse video, only on a grid
+    /// that tracks them (`track_highlight`): empty everywhere else.
+    lit: Vec<usize>,
 }
 
 impl Row {
@@ -42,6 +45,7 @@ impl Row {
             used: 0,
             wrapped: false,
             marks: Vec::new(),
+            lit: Vec::new(),
         }
     }
 
@@ -74,6 +78,7 @@ impl Row {
 
     fn clear_marks(&mut self, from: usize, to: usize) {
         self.marks.retain(|(col, _)| *col < from || *col >= to);
+        self.lit.retain(|col| *col < from || *col >= to);
     }
 
     fn clear(&mut self) {
@@ -81,6 +86,7 @@ impl Row {
         self.used = 0;
         self.wrapped = false;
         self.marks.clear();
+        self.lit.clear();
     }
 }
 
@@ -122,6 +128,11 @@ pub struct Grid {
     /// so the cut waits for the line feed that ends the echo, which a wrap is
     /// not.
     cut_after_echo: bool,
+    /// Whether rows keep which cells are highlighted (termgrid_lit.rs), and
+    /// whether what is drawn now has a coloured background or is reversed.
+    track_lit: bool,
+    pen_bg: bool,
+    pen_inverse: bool,
 }
 
 impl Grid {
@@ -147,6 +158,9 @@ impl Grid {
             anchor: None,
             typed: String::new(),
             cut_after_echo: false,
+            track_lit: false,
+            pen_bg: false,
+            pen_inverse: false,
         }
     }
 
@@ -185,6 +199,9 @@ impl Grid {
         }
         row.used = row.used.max(col + width);
         row.clear_marks(col, col + width);
+        if self.pen_bg || self.pen_inverse {
+            row.lit.extend(col..col + width);
+        }
         self.last_drawn = Some((self.cursor_row, col));
         if col + width >= cols {
             // Park on the last cell; the wrap happens when the next glyph lands.
@@ -580,3 +597,6 @@ impl Grid {
         out
     }
 }
+
+#[path = "termgrid_lit.rs"]
+mod lit;

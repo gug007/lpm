@@ -40,6 +40,7 @@ macro_rules! all_command_handlers {
             note_prompt_origin,
             write_handoff_memory,
             claude_session_state,
+            claude_conversation_unsaved,
             list_agent_sessions,
             agent_usage_stats,
             agent_usage_machines,

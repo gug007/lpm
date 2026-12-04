@@ -1,7 +1,8 @@
 // An agent CLI's choice dialog — a permission prompt, an approval, a question
 // form, computer use asking for an app — read off the bottom of its terminal
 // screen, so a phone can show it and answer it with no lpm window open. The twin of src/agentDialog.ts, which the
-// desktop sidebar reads from its own xterm: keep the two in step.
+// desktop sidebar reads from its own xterm: keep the two in step. A form of
+// several questions adds tabs, a preview and a note (agent_dialog_form.rs).
 use crate::termgrid::Grid;
 use crate::termvt::Parser;
 use regex::Regex;
@@ -9,22 +10,26 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct AgentDialogOption {
     /// The key that picks it: its number.
     pub key: String,
     pub label: String,
     pub description: String,
-    #[serde(skip)]
+    /// Highlighted: what Enter picks, and the option a preview shows.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub selected: bool,
     /// Picking it opens a text box in the terminal instead of answering.
     pub typed: bool,
     /// In a pick-many question, whether its box is ticked: its key toggles it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked: Option<bool>,
+    /// In a form, the answer already given to this question.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub chosen: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct AgentDialog {
     pub question: String,
     /// What the dialog is about — the command, the file, the reason — top first.
@@ -41,7 +46,18 @@ pub struct AgentDialog {
     /// keys move the marker there before Enter.
     #[serde(skip)]
     pub unnumbered: bool,
+    /// A form's tabs: its questions, then Submit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tabs: Option<Vec<AgentDialogTab>>,
+    /// The preview beside the options, the highlighted option's: its rows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preview: Option<Vec<String>>,
+    /// The note a preview's question takes with its answer ("" for none yet).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
+
+pub use form::{form_writes, read_screen, AgentDialogTab, FormAction};
 
 /// The key a pick-many question's `submit` types.
 pub const SUBMIT_KEY: &str = "\t";
@@ -69,8 +85,6 @@ static PREVIEW_EDGE: LazyLock<Regex> = LazyLock::new(|| re(r"\s+[┌│└].*$")
 // Claude draws a question longer than one row beside a │ gutter, with a lone │
 // between its paragraphs.
 static GUTTER: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*│ ?"));
-// A question form's tabs: "☐ Color", or "← ☐ Color  ☐ Size  ✔ Submit →".
-static FORM_TABS: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(?:←\s*)?[☐☒✔]\s"));
 static TIP: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^\s*Tip:"));
 // The row an agent takes messages on, in the first column: the text box of a
 // dialog (Codex's notes) has the marker too, indented like the options.
@@ -162,8 +176,7 @@ fn read_options<S: AsRef<str>>(
                 label: m[4].to_string(),
                 description: String::new(),
                 selected: m.get(2).is_some(),
-                typed: false,
-                checked: None,
+                ..Default::default()
             });
             above = width(line);
             continue;
@@ -183,8 +196,7 @@ fn read_options<S: AsRef<str>>(
                     label: row[2].to_string(),
                     description: String::new(),
                     selected: row.get(1).is_some(),
-                    typed: false,
-                    checked: None,
+                    ..Default::default()
                 });
                 above = 0;
                 continue;
@@ -205,39 +217,14 @@ fn read_options<S: AsRef<str>>(
         above = width(line);
     }
     for option in &mut options {
-        let label = KEY_HINT.replace(&option.label, "").into_owned();
+        let (label, chosen) = form::chosen_label(&KEY_HINT.replace(&option.label, ""));
+        option.chosen = chosen;
         let boxed = CHECKBOX.captures(&label).map(|m| (&m[1] != " ", m[0].len()));
         option.checked = boxed.map(|(checked, _)| checked);
         option.label = boxed.map_or(label.clone(), |(_, len)| label[len..].to_string());
         option.typed = TYPED.is_match(&option.label);
     }
     (options, submit)
-}
-
-/// The rows with the preview box beside the options cut away, and the notes
-/// hint under it; None when no box starts on an option's row.
-fn without_preview<S: AsRef<str>>(lines: &[S]) -> Option<Vec<String>> {
-    let bottom = lines
-        .iter()
-        .rposition(|line| PREVIEW_BOTTOM.is_match(line.as_ref()))?;
-    let top = lines[..bottom]
-        .iter()
-        .rposition(|line| PREVIEW_TOP.is_match(line.as_ref()))?;
-    if !OPTION.is_match(&PREVIEW_EDGE.replace(lines[top].as_ref(), "")) {
-        return None;
-    }
-    let edge = lines[bottom].as_ref().chars().position(|c| c == '└')?;
-    let rows = lines.iter().enumerate().map(|(i, line)| {
-        let line = line.as_ref();
-        if (top..=bottom).contains(&i) {
-            PREVIEW_EDGE.replace(line, "").into_owned()
-        } else if i > bottom && line.chars().position(|c| !c.is_whitespace()) >= Some(edge) {
-            String::new()
-        } else {
-            line.to_string()
-        }
-    });
-    Some(rows.collect())
 }
 
 /// The rows above the options that say what is being asked, top first, up to
@@ -256,7 +243,7 @@ fn read_body<S: AsRef<str>>(lines: &[S], first: usize) -> Vec<String> {
         }
         if is_blank(line) || ANY_RULE.is_match(line) {
             body.push(String::new());
-        } else if !TIP.is_match(line) && !FORM_TABS.is_match(line) {
+        } else if !TIP.is_match(line) && !form::FORM_TABS.is_match(line) {
             body.push(line.trim_end().to_string());
             filled += 1;
         }
@@ -337,24 +324,38 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
     if options.len() < 2 || !selected {
         return None;
     }
-    let (question, details) = split_body(&read_body(lines, first), cols);
+    let body = read_body(lines, first);
+    let tabs = form::form_tabs(lines, first).filter(|tabs| tabs.len() > 1);
+    let review = tabs.as_ref().and_then(|_| form::read_review(&body));
+    let tabs = match (tabs, &review) {
+        (Some(mut tabs), Some(_)) => {
+            let last = tabs.len() - 1;
+            tabs.iter_mut().enumerate().for_each(|(i, tab)| tab.current = i == last);
+            Some(tabs)
+        }
+        (tabs, _) => tabs,
+    };
+    let (question, details) = review.unwrap_or_else(|| split_body(&body, cols));
     Some(AgentDialog {
         question,
         details,
         options,
-        previews: false,
         submit,
-        unnumbered: false,
+        tabs,
+        ..Default::default()
     })
 }
 
 /// The dialog at the bottom of `lines` (the screen's rows, top first), or None
 /// when the screen ends in anything else. `cols` is the screen's width.
 pub fn parse<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
-    let beside = without_preview(lines).and_then(|cut| read_dialog(&cut, cols));
+    let beside = form::without_preview(lines)
+        .and_then(|cut| read_dialog(&cut.rows, cols).map(|dialog| (dialog, cut)));
     match beside {
-        Some(dialog) => Some(AgentDialog {
+        Some((dialog, cut)) => Some(AgentDialog {
             previews: true,
+            preview: Some(cut.preview),
+            note: cut.note,
             ..dialog
         }),
         None => read_dialog(lines, cols).or_else(|| unnumbered::read(lines, cols)),
@@ -395,6 +396,14 @@ pub fn fingerprint(dialog: &AgentDialog) -> String {
         text.push('\0');
         text.push_str(&submit.label);
     }
+    for tab in dialog.tabs.iter().flatten() {
+        text.push('\u{4}');
+        text.push(if tab.done { '+' } else { '-' });
+        if tab.current {
+            text.push('*');
+        }
+        text.push_str(&tab.label);
+    }
     hex::encode(&Sha256::digest(text.as_bytes())[..8])
 }
 
@@ -408,6 +417,9 @@ pub fn screen_rows(output: &str, cols: u16, rows: u16) -> Vec<String> {
 #[path = "agent_dialog_unnumbered.rs"]
 mod unnumbered;
 
+#[path = "agent_dialog_form.rs"]
+mod form;
+
 #[cfg(test)]
 #[path = "agent_dialog_fixtures.rs"]
 mod fixtures;
@@ -419,3 +431,7 @@ mod tests;
 #[cfg(test)]
 #[path = "agent_dialog_unnumbered_tests.rs"]
 mod unnumbered_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_form_tests.rs"]
+mod form_tests;

@@ -103,7 +103,7 @@ class ConversationPromptUiTest {
     @Test
     fun `a slash command leads the words`() {
         show(items(ConversationItem("p", Kind.Prompt("/lpm-memory auth-refactor", 0))))
-        compose.onNodeWithText(" /lpm-memory  auth-refactor").assertExists()
+        compose.onNodeWithText("/lpm-memory auth-refactor").assertExists()
     }
 
     @Test

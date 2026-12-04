@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.protocol
 import cx.lpm.mobile.core.model.AgentDialog
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentDialogTab
 import cx.lpm.mobile.core.model.MacBuild
 import cx.lpm.mobile.core.model.MacUpdateStep
 import cx.lpm.mobile.core.model.USAGE_GENERIC_ERROR
@@ -148,6 +149,43 @@ class InboundSessionTest {
             ),
             read
         )
+    }
+
+    @Test
+    fun agentDialogReadsAQuestionFormsTabsPreviewAndNote() {
+        val dialog = decode<Inbound.AgentDialog>(
+            """{ "t": "agentDialog", "project": "api", "terminalId": "t-1", "key": "k", "ts": 5,
+                 "dialog": { "id": "0123456789abcdef", "question": "Which layout?", "details": [],
+                 "options": [ { "key": "1", "label": "Grid", "description": "", "typed": false,
+                                "chosen": true },
+                              { "key": "2", "label": "List", "description": "", "typed": false } ],
+                 "tabs": [ { "label": "Layout", "done": true, "current": true },
+                           { "label": "Color", "done": false, "current": false },
+                           { "label": "Submit", "done": true, "current": false } ],
+                 "preview": ["┌──┐", "│ab│"], "note": "" } }"""
+        ).read.dialog!!
+        assertEquals(
+            listOf(
+                AgentDialogTab("Layout", done = true, current = true),
+                AgentDialogTab("Color", done = false, current = false),
+                AgentDialogTab("Submit", done = true, current = false)
+            ),
+            dialog.tabs
+        )
+        assertEquals(listOf("┌──┐", "│ab│"), dialog.preview)
+        assertEquals("", dialog.note)
+        assertEquals(listOf(true, false), dialog.options.map { it.chosen })
+        assertFalse("a pick before Submit's step moves on", dialog.ends(dialog.options[0]))
+
+        val plain = decode<Inbound.AgentDialog>(
+            """{ "t": "agentDialog", "project": "api", "terminalId": "t-1", "key": "k", "ts": 5,
+                 "dialog": { "id": "a", "options": [ { "key": "1" }, { "key": "2" } ],
+                 "tabs": [] } }"""
+        ).read.dialog!!
+        assertNull(plain.tabs)
+        assertNull(plain.preview)
+        assertNull("absent: the question takes no note", plain.note)
+        assertTrue(plain.ends(plain.options[0]))
     }
 
     @Test

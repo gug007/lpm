@@ -304,6 +304,14 @@ struct TerminalComposer: View {
     /// Room the field leaves for the last prompt, so a tap on the field never lands on it.
     private var recallRoom: CGFloat { recallPrompt == nil ? 0 : ComposerRecallButton.maxWidth + 8 }
 
+    /// The message starts with "!", which this tab's agent runs as a shell command.
+    private var shellSign: Bool {
+        terminalTools && !store.transforming && answerKind == nil
+            && ComposerShell.runsAsShell(agent: terminalCli, text: store.text)
+    }
+    /// Room the one-line field leaves for the shell sign beside its buttons.
+    private var shellRoom: CGFloat { shellSign ? ComposerShellSign.width + 8 : 0 }
+
     /// The prompt last sent in this tab, offered back while the field is empty:
     /// one this phone sent, else the newest the Mac's history has for the tab.
     private var recallPrompt: String? {
@@ -528,7 +536,8 @@ struct TerminalComposer: View {
         fieldStack
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, isExpanded ? 6 : 44)
-            .padding(.trailing, isExpanded ? 6 + fullToggleSpace : micBesideSend ? 44 + micRoom : 44 + recallRoom)
+            .padding(.trailing, isExpanded ? 6 + fullToggleSpace
+                     : (micBesideSend ? 44 + micRoom : 44 + recallRoom) + shellRoom)
             .padding(.top, isExpanded ? 4 : 0)
             .padding(.bottom, isExpanded ? 40 : 0)
             .overlay(alignment: .bottomLeading) {
@@ -553,6 +562,13 @@ struct TerminalComposer: View {
                         .transition(.opacity)
                 }
             }
+            .overlay(alignment: isExpanded ? .bottomTrailing : .trailing) {
+                if shellSign && !stripShown {
+                    ComposerShellSign()
+                        .padding(.trailing, 6 + 36 + (micBesideSend ? micRoom : 0) + 8)
+                        .padding(.bottom, isExpanded ? 8 : 0)
+                }
+            }
             .overlay(alignment: .bottom) {
                 if stripShown {
                     DictationStrip(store: dictation, owner: dictationOwner, ink: composerControlColor,
@@ -570,6 +586,7 @@ struct TerminalComposer: View {
                         .strokeBorder(Self.answerAccent, lineWidth: 1)
                 }
             }
+            .shellRing(shellSign, cornerRadius: composerCorner)
             .overlay {
                 if store.transforming {
                     ShimmerBorder(cornerRadius: composerCorner)
@@ -594,10 +611,10 @@ struct TerminalComposer: View {
     }
 
     // Pill width minus the compact side gutters (44 each: edge inset + a 36pt
-    // control + gap, plus the mic's room beside Send) and the field's own text insets —
-    // the width the field's text actually gets in the compact layout.
+    // control + gap, plus the mic's room beside Send and the shell sign's) and the field's
+    // own text insets — the width the field's text actually gets in the compact layout.
     private var compactTextWidth: CGFloat {
-        max(1, containerWidth - 88 - 16 - (micBesideSend ? micRoom : 0))
+        max(1, containerWidth - 88 - 16 - (micBesideSend ? micRoom : 0) - shellRoom)
     }
 
     // Pill width minus the expanded horizontal padding (6 each side) and the

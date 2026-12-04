@@ -479,6 +479,15 @@ enum Wire {
               "dialog": read.dialog?.id ?? "", "reqId": reqId])
     }
 
+    /// Work a question form the way its keys do — a tab, the next question, the
+    /// highlight, the note, cancel — naming the report and the dialog it was done
+    /// on. Only for a Mac whose `features` has "agentDialogForm".
+    static func actOnAgentDialog(_ read: AgentDialogRead, form: AgentDialogFormAction, reqId: String) -> String {
+        json(["t": "answerAgent", "project": read.project, "terminalId": read.terminalId,
+              "key": read.key, "ts": read.ts, "action": "form", "form": form.wire,
+              "dialog": read.dialog?.id ?? "", "reqId": reqId])
+    }
+
     /// Have Claude Code go back to before a prompt, passing `skip` later prompts
     /// that read the same; `code` restores its files too. Only for a Mac whose
     /// `features` has "rewindAgent".
