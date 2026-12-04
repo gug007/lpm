@@ -1230,8 +1230,10 @@ final class LpmClient: NSObject {
         send(Wire.sidebarMoveProject(project: project, folder: folder))
     }
     func sidebarPin(project: String, pinned: Bool) { send(Wire.sidebarPin(project: project, pinned: pinned)) }
-    func fileChunk(reqId: String, project: String, path: String, offset: Int64, length: Int64) {
-        send(Wire.fileChunk(reqId: reqId, project: project, path: path, offset: offset, length: length))
+    func fileChunk(reqId: String, project: String, path: String, offset: Int64, length: Int64,
+                   page: String? = nil) {
+        send(Wire.fileChunk(reqId: reqId, project: project, path: path, offset: offset, length: length,
+                            page: page))
     }
     func sendApnsToken(token: String, env: String, key: String,
                        notifyWaiting: Bool, notifyDone: Bool, notifyError: Bool,

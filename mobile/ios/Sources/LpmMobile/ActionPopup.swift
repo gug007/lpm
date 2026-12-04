@@ -49,6 +49,9 @@ struct ActionPopupContent {
     let refresh: Int
     /// The whole page; nil when it couldn't be made, and `error` says why.
     let html: String?
+    /// The token the page's own files are fetched under, when it's a file on the
+    /// Mac; nil for a page a command made or the config holds.
+    let files: String?
     /// What the `data` command printed, `NSNull` when it printed none.
     let data: Any
     let text: String
@@ -64,6 +67,7 @@ struct ActionPopupContent {
     init(_ o: [String: Any]) {
         refresh = max((o["refresh"] as? NSNumber)?.intValue ?? 0, 0)
         html = o["html"] as? String
+        files = (o["files"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         data = o["data"] ?? NSNull()
         text = o["text"] as? String ?? ""
         dataError = o["dataError"] as? String ?? ""

@@ -40,7 +40,7 @@ struct TerminalScreen: View {
     @AppStorage(TerminalPrefs.fontSizeKey) private var fontSize = TerminalPrefs.defaultFontSize
     @AppStorage(TerminalPrefs.themeKey) private var themeRaw = TerminalPrefs.defaultTheme.rawValue
     // What agent tabs show, terminal or conversation (the "…" menu's View).
-    @AppStorage(TerminalViewMode.storageKey) private var viewMode = TerminalViewMode.terminal
+    @AppStorage(TerminalViewMode.storageKey) private var viewMode = TerminalViewMode.conversation
     @Environment(\.colorScheme) private var appScheme
 
     private var theme: TerminalTheme { TerminalPrefs.theme(themeRaw) }

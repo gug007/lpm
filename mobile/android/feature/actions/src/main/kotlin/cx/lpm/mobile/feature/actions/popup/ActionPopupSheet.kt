@@ -47,6 +47,7 @@ import cx.lpm.mobile.core.model.relativeAgo
 import cx.lpm.mobile.core.navigation.PresentationScope
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.core.web.ActionPopupWebView
+import cx.lpm.mobile.core.web.PageFileReader
 import cx.lpm.mobile.feature.actions.R
 import kotlinx.coroutines.delay
 
@@ -91,6 +92,7 @@ private fun ActionPopupSheetContent(
             onRefresh = viewModel::reload,
             onDone = { sheet.dismiss(onDismiss) },
             onPageFail = viewModel::pageFailed,
+            fileReader = viewModel.pageFiles,
             onMessage = { message, answer -> runs.ask(message, viewModel::reload, null, answer) }
         )
     }
@@ -148,6 +150,7 @@ internal fun ActionPopupScreen(
     onDone: () -> Unit,
     onPageFail: () -> Unit,
     view: ActionPageView = ActionPageView.Popup,
+    fileReader: PageFileReader? = null,
     onMessage: ((String, (String) -> Unit) -> Unit)? = null
 ) {
     SheetScaffold(
@@ -213,6 +216,7 @@ internal fun ActionPopupScreen(
                     project = project,
                     action = action,
                     view = view,
+                    fileReader = fileReader,
                     onPageFail = onPageFail,
                     onMessage = onMessage
                 )
@@ -259,6 +263,7 @@ private fun ColumnScope.Page(
     project: String,
     action: String,
     view: ActionPageView,
+    fileReader: PageFileReader?,
     onPageFail: () -> Unit,
     onMessage: ((String, (String) -> Unit) -> Unit)?
 ) {
@@ -274,6 +279,8 @@ private fun ColumnScope.Page(
     ) {
         ActionPopupWebView(
             html = content.html.orEmpty(),
+            files = content.files,
+            fileReader = fileReader,
             payload = payload,
             push = push,
             page = state.popup.page,

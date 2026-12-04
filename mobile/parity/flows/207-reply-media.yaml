@@ -12,10 +12,6 @@ tags: [demo, terminal, conversation, files]
     timeout: 5000
 - tapOn: "Claude.*"
 - extendedWaitUntil:
-    visible: "Send"
-    timeout: 10000
-- tapOn: "Chat"
-- extendedWaitUntil:
     visible: "Implement the checkout redesign.*"
     timeout: 10000
 - extendedWaitUntil:

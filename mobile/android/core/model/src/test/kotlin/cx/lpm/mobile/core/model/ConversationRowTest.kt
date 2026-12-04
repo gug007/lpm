@@ -267,10 +267,10 @@ class ConversationRowTest {
     }
 
     @Test
-    fun `the view is the terminal unless the conversation was picked`() {
-        assertEquals(TerminalViewMode.Terminal, TerminalViewMode.of(null))
-        assertEquals(TerminalViewMode.Terminal, TerminalViewMode.of("other"))
-        assertEquals(TerminalViewMode.Conversation, TerminalViewMode.of("conversation"))
+    fun `the view is the conversation unless the terminal was picked`() {
+        assertEquals(TerminalViewMode.Conversation, TerminalViewMode.of(null))
+        assertEquals(TerminalViewMode.Conversation, TerminalViewMode.of("other"))
+        assertEquals(TerminalViewMode.Terminal, TerminalViewMode.of("terminal"))
     }
 
     @Test

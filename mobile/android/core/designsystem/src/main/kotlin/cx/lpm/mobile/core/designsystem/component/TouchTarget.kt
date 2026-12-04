@@ -63,13 +63,15 @@ fun Modifier.clickableTarget(
     enabled: Boolean,
     role: Role,
     onClick: () -> Unit,
-    indication: Indication? = null
+    indication: Indication? = null,
+    onClickLabel: String? = null
 ): Modifier = with(target) {
     wrap(
         Modifier.clickable(
             interactionSource = interactionSource,
             indication = indication,
             enabled = enabled,
+            onClickLabel = onClickLabel,
             role = role,
             onClick = onClick
         )

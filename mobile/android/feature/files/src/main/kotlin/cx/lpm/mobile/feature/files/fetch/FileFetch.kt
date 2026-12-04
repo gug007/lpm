@@ -23,7 +23,12 @@ class FileFetch internal constructor(
     val project: String,
     // Readings of a tapped path, most likely first; the first that exists wins.
     private val candidates: List<String>,
-    private val router: FileFetches
+    private val router: FileFetches,
+    /**
+     * The action page (its `files` token) the path is beside; such a file is fetched
+     * whole, text included, as the page loads it.
+     */
+    private val page: String? = null
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -126,7 +131,7 @@ class FileFetch internal constructor(
         stalls = 0
         if (total == null) {
             if (!begin(chunk)) return
-        } else if (!kind.isText && (chunk.size != size || chunk.mtime != mtime)) {
+        } else if ((!kind.isText || page != null) && (chunk.size != size || chunk.mtime != mtime)) {
             fail(CHANGED)
             return
         }
@@ -157,7 +162,7 @@ class FileFetch internal constructor(
         val name = lastPathComponent(chunk.path.ifEmpty { path })
         kind = router.classify(name, chunk.data)
         val total = when {
-            kind.isText -> minOf(size, TEXT_CAP)
+            kind.isText && page == null -> minOf(size, TEXT_CAP)
 
             size > MAX_BYTES -> {
                 fail("This file is over 1 GB — too large to open on this ${router.noun}.")
@@ -218,7 +223,7 @@ class FileFetch internal constructor(
     }
 
     private fun send(offset: Long, length: Long) =
-        router.send("$token:$offset", project, path, offset, length)
+        router.send("$token:$offset", project, path, offset, length, page)
 
     /**
      * A reply can be lost (a full queue on the Mac, a dropped link): re-ask for

@@ -91,19 +91,45 @@ fn in_project(root: Option<&str>, path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// A file beside a page sent to the phone (remote_popup.rs): `rel` is from the
+/// page's folder and, as the desktop's own view of the page reads, can't leave it.
+fn beside_page(token: &str, rel: &str) -> Result<PathBuf, String> {
+    let folder = crate::remote_popup::page_folder(token)
+        .ok_or("Open this page again to load its files.")?;
+    crate::htmlproto::resolve(&folder, rel.trim_start_matches('/'))
+        .map(|(path, _)| path)
+        .map_err(|status| {
+            if status == tauri::http::StatusCode::NOT_FOUND {
+                NOT_FOUND.to_string()
+            } else {
+                "Only the files in the page's folder load with it.".to_string()
+            }
+        })
+}
+
 /// The `fileChunk` reply. `project` supplies the folder relative paths resolve
 /// against; an SSH project's files live on another machine, so they're refused.
-pub fn chunk_reply(project: &str, raw: &str, offset: u64, length: u64, req_id: Value) -> Value {
+/// With `page`, the path is a file beside that page instead.
+pub fn chunk_reply(
+    project: &str,
+    raw: &str,
+    page: Option<&str>,
+    offset: u64,
+    length: u64,
+    req_id: Value,
+) -> Value {
     let root = if project.is_empty() {
         None
     } else {
         crate::config::project_root(project).ok()
     };
     let root_dir = root.as_ref().map(|(r, _)| r.as_str());
-    let result = match &root {
-        Some((_, true)) => Err("Files on an SSH server can't be previewed yet.".to_string()),
-        _ => resolve(root_dir, raw).and_then(|p| read_chunk(&p, offset, length).map(|c| (p, c))),
+    let path = match (page, &root) {
+        (Some(token), _) => beside_page(token, raw),
+        (None, Some((_, true))) => Err("Files on an SSH server can't be previewed yet.".to_string()),
+        (None, _) => resolve(root_dir, raw),
     };
+    let result = path.and_then(|p| read_chunk(&p, offset, length).map(|c| (p, c)));
     let mut reply = match result {
         Ok((path, c)) => json!({
             "t": "fileChunk",
@@ -201,18 +227,44 @@ mod tests {
     #[test]
     fn reply_echoes_req_id_and_encodes_data() {
         let (_d, path) = temp_file(b"hello");
-        let v = chunk_reply("", path.to_str().unwrap(), 1, 3, json!("r1"));
+        let v = chunk_reply("", path.to_str().unwrap(), None, 1, 3, json!("r1"));
         assert_eq!(v["ok"], true);
         assert_eq!(v["reqId"], "r1");
         assert_eq!(v["size"], 5);
         assert_eq!(v["offset"], 1);
         assert_eq!(v["data"], "ZWxs");
-        let missing = chunk_reply("", "relative/x.png", 0, 3, Value::Null);
+        let missing = chunk_reply("", "relative/x.png", None, 0, 3, Value::Null);
         assert_eq!(missing["ok"], false);
         assert_eq!(missing["missing"], true);
         assert!(missing.get("reqId").is_none());
-        let dir = chunk_reply("", _d.path().to_str().unwrap(), 0, 3, Value::Null);
+        let dir = chunk_reply("", _d.path().to_str().unwrap(), None, 0, 3, Value::Null);
         assert_eq!(dir["missing"], false);
+    }
+
+    #[test]
+    fn a_page_reads_only_beside_itself() {
+        let tmp = tempfile::tempdir().unwrap();
+        let site = tmp.path().join("site");
+        std::fs::create_dir_all(site.join("stories/one")).unwrap();
+        std::fs::write(site.join("app.html"), "<p>").unwrap();
+        std::fs::write(site.join("stories/one/tale.mp3"), b"ID3abc").unwrap();
+        std::fs::write(tmp.path().join("secret.txt"), "key").unwrap();
+        let site = site.canonicalize().unwrap();
+        let page = crate::remote_popup::lend(&site.join("app.html")).unwrap();
+        let read = |path: &str| chunk_reply("", path, Some(&page), 0, 3, Value::Null);
+
+        let tale = read("stories/one/tale.mp3");
+        assert_eq!(tale["ok"], true);
+        assert_eq!(tale["size"], 6);
+        assert_eq!(tale["data"], "SUQz");
+        assert_eq!(read("/stories/one/tale.mp3")["ok"], true);
+        assert_eq!(read("missing.js")["missing"], true);
+        let up = read("../secret.txt");
+        assert_eq!(up["ok"], false);
+        assert_eq!(up["missing"], false);
+        assert_eq!(read(tmp.path().join("secret.txt").to_str().unwrap())["ok"], false);
+        let gone = chunk_reply("", "app.html", Some("no-such-page"), 0, 3, Value::Null);
+        assert_eq!(gone["ok"], false);
     }
 
     #[test]

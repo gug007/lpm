@@ -29,6 +29,10 @@ pub struct PopupContent {
     /// can load the page's own scripts and styles from beside it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
+    /// What lpm Link fetches the page's own files under (`fileChunk`'s `page`),
+    /// sent in place of `file`, a path only this machine can read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub files: Option<String>,
     pub data: Value,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub text: String,

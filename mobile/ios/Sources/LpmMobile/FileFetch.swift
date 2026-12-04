@@ -45,6 +45,9 @@ final class FileFetch {
     }
 
     let project: String
+    /// The action page (its `files` token) `path` is beside; such a file is
+    /// fetched whole, text included, as the page loads it.
+    let page: String?
     /// The reading of the path being fetched; see `candidates`.
     private(set) var path: String
     /// Where the Mac says the file sits in the project, "" outside it; nil until
@@ -80,8 +83,9 @@ final class FileFetch {
     private static let stallTimeout: Duration = .seconds(20)
     private static let maxStalls = 2
 
-    init(project: String, candidates: [String]) {
+    init(project: String, candidates: [String], page: String? = nil) {
         self.project = project
+        self.page = page
         self.candidates = candidates
         path = candidates.first ?? ""
     }
@@ -131,7 +135,7 @@ final class FileFetch {
         stalls = 0
         if total == nil {
             guard begin(chunk) else { return }
-        } else if !kind.isText, chunk.size != size || chunk.mtime != mtime {
+        } else if !kind.isText || page != nil, chunk.size != size || chunk.mtime != mtime {
             fail("The file changed while it was loading.")
             return
         }
@@ -164,7 +168,7 @@ final class FileFetch {
         absolutePath = chunk.path.isEmpty ? nil : chunk.path
         let name = ((chunk.path.isEmpty ? path : chunk.path) as NSString).lastPathComponent
         kind = FilePreviewKind.classify(name: name, head: chunk.data)
-        if kind.isText {
+        if kind.isText && page == nil {
             total = min(size, Self.textCap)
         } else if size > Self.maxBytes {
             fail("This file is over 1 GB — too large to open on \(ThisDevice.noun).")
@@ -223,7 +227,7 @@ final class FileFetch {
 
     private func send(offset: Int64, length: Int64) {
         model?.client?.fileChunk(reqId: "\(token):\(offset)", project: project,
-                                 path: path, offset: offset, length: length)
+                                 path: path, offset: offset, length: length, page: page)
     }
 
     /// A reply can be lost (a full queue on the Mac, a dropped link): re-ask for

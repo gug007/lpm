@@ -1,8 +1,11 @@
 package cx.lpm.mobile.core.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isSelected
@@ -23,8 +26,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp")
 class AgentAskFormTest {
     @get:Rule
     val compose = createComposeRule()
@@ -38,7 +43,7 @@ class AgentAskFormTest {
         details = emptyList(),
         options = listOf(
             AgentDialogOption("1", "Item count", "A bubble", typed = false, chosen = true),
-            AgentDialogOption("2", "Checkout step", "Like 2/3", typed = false)
+            AgentDialogOption("2", "Checkout step", "Like 2/3", typed = false, selected = true)
         ),
         tabs = listOf(
             AgentDialogTab("Badge", done = true, current = true),
@@ -49,10 +54,17 @@ class AgentAskFormTest {
         note = "Match the header"
     )
 
-    private fun show(dialog: AgentDialog = form, takesForm: Boolean = true) = compose.setContent {
+    private fun show(
+        dialog: AgentDialog = form,
+        takesForm: Boolean = true,
+        acting: Boolean = false
+    ) = compose.setContent {
         LpmTheme {
             AgentAskCard(
-                ask = AgentAsk(AgentDialogRead("web", "t-1", "claude_code_t-1", 42, dialog)),
+                ask = AgentAsk(
+                    AgentDialogRead("web", "t-1", "claude_code_t-1", 42, dialog),
+                    acting = acting
+                ),
                 onPick = { picks += it.key },
                 onOpen = {},
                 onForm = if (takesForm) {
@@ -65,6 +77,10 @@ class AgentAskFormTest {
         }
     }
 
+    private fun clickLabel(label: String) = SemanticsMatcher("click label $label") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label == label
+    }
+
     @Test
     fun aFormShowsItsTabsPreviewNoteAndAnswer() {
         show()
@@ -74,6 +90,12 @@ class AgentAskFormTest {
         compose.onNodeWithText("Note · Match the header").assertExists()
         compose.onNodeWithContentDescription("Option 1: Item count").assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Your answer")
+        )
+        compose.onNodeWithContentDescription("Option 2: Checkout step").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Highlighted")
+        )
+        compose.onNodeWithText("Motion").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not answered")
         )
     }
 
@@ -85,7 +107,9 @@ class AgentAskFormTest {
         compose.onNodeWithContentDescription("Previous question").performClick()
         compose.onNodeWithContentDescription("Preview the answer below").performClick()
         compose.onNodeWithContentDescription("Preview the answer above").performClick()
-        compose.onNodeWithContentDescription("Cancel the questions").performClick()
+        compose.onNodeWithText("Cancel")
+            .assert(clickLabel("Cancel the questions"))
+            .performClick()
         assertEquals(
             listOf(
                 AgentFormAction.Tab(1),
@@ -111,6 +135,25 @@ class AgentAskFormTest {
         field.performImeAction()
         assertEquals(listOf(AgentFormAction.Note("Use the brand color")), acts)
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
+    @Test
+    fun theNoteClosesAsItWas() {
+        show()
+        compose.onNodeWithText("Note").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Something else")
+        compose.onNodeWithContentDescription("Close the note").performClick()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("Note · Match the header").assertExists()
+        assertEquals(emptyList<AgentFormAction>(), acts)
+    }
+
+    @Test
+    fun whileAnActionIsOnItsWayTheFormWaits() {
+        show(acting = true)
+        compose.onNodeWithText("Motion").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Next question").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Option 2: Checkout step").assertIsNotEnabled()
     }
 
     @Test

@@ -53,5 +53,13 @@ class ActionPopupPageTest {
         assertEquals(PopupNavigation.Allow, popupNavigation("about", false, tapped = false))
         assertEquals(PopupNavigation.Drop, popupNavigation("intent", false, tapped = false))
         assertEquals(PopupNavigation.Drop, popupNavigation(null, false, tapped = false))
+        assertEquals(
+            PopupNavigation.Drop,
+            popupNavigation("https", true, tapped = true, ownFile = true)
+        )
+        assertEquals(
+            PopupNavigation.Allow,
+            popupNavigation("https", false, tapped = false, ownFile = true)
+        )
     }
 }

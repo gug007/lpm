@@ -245,13 +245,16 @@ data class ConversationPage(val items: List<ConversationItem>, val more: Boolean
     }
 }
 
-/** What an agent tab's screen shows, from its "…" menu's View. */
+/**
+ * What an agent tab's screen shows, from its "…" menu's View: the conversation until
+ * the terminal is picked.
+ */
 enum class TerminalViewMode(val id: String) {
     Terminal("terminal"),
     Conversation("conversation");
 
     companion object {
-        fun of(id: String?): TerminalViewMode = entries.firstOrNull { it.id == id } ?: Terminal
+        fun of(id: String?): TerminalViewMode = entries.firstOrNull { it.id == id } ?: Conversation
     }
 }
 

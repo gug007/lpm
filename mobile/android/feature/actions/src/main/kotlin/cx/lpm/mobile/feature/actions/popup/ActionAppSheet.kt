@@ -69,6 +69,7 @@ private fun ActionAppSheetContent(
             onDone = { sheet.dismiss(onDismiss) },
             onPageFail = viewModel::pageFailed,
             view = ActionPageView.Tab,
+            fileReader = viewModel.pageFiles,
             onMessage = { message, answer -> runs.ask(message, viewModel::reload, spawn, answer) }
         )
     }

@@ -71,7 +71,12 @@ data class ActionPopupContent(
     /** Older than the config's `cache`: show it, and ask again with `fresh`. */
     val stale: Boolean = false,
     /** Why the last run failed while this, the last good result, is shown. */
-    val refreshError: String = ""
+    val refreshError: String = "",
+    /**
+     * The token the page's own files are fetched under, when it's a file on the Mac;
+     * null for a page a command made or the config holds.
+     */
+    val files: String? = null
 ) {
     companion object {
         fun parse(o: JsonObject): ActionPopupContent = ActionPopupContent(
@@ -83,7 +88,8 @@ data class ActionPopupContent(
             error = o.string("error").orEmpty(),
             updatedAt = o.numberLong("updatedAt") ?: 0,
             stale = o.bool("stale") ?: false,
-            refreshError = o.string("refreshError").orEmpty()
+            refreshError = o.string("refreshError").orEmpty(),
+            files = o.string("files")?.takeIf { it.isNotEmpty() }
         )
     }
 }

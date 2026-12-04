@@ -100,6 +100,21 @@ class FileFetchTest {
     }
 
     @Test
+    fun `a file beside a page comes whole, text included, and names the page`() = runTest {
+        val h = harness()
+        val script = ByteArray((TEXT_CAP + CHUNK_SIZE * 2).toInt()) { 'a'.code.toByte() }
+        val opened = async { h.fetches.openBesidePage("storefront", "t1", "app.txt") }
+        h.settle()
+        h.serve(script)
+        h.settle()
+        val bytes = opened.await()!!.use { it.readBytes() }
+        h.settle()
+        assertArrayEquals(script, bytes)
+        assertTrue(h.requests.all { it.string("page") == "t1" && it.string("path") == "app.txt" })
+        assertEquals(listOf<File>(), h.root.walk().filter(File::isFile).toList())
+    }
+
+    @Test
     fun `a file over 1 GB isn't fetched`() = runTest {
         val h = harness()
         val fetch = h.fetch("movie.bin")

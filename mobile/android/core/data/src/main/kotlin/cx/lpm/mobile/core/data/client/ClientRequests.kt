@@ -202,8 +202,14 @@ fun LpmClient.sidebarMoveProject(project: String, folder: String?) =
 
 fun LpmClient.sidebarPin(project: String, pinned: Boolean) = send(Wire.sidebarPin(project, pinned))
 
-fun LpmClient.fileChunk(reqId: String, project: String, path: String, offset: Long, length: Long) =
-    send(Wire.fileChunk(reqId, project, path, offset, length))
+fun LpmClient.fileChunk(
+    reqId: String,
+    project: String,
+    path: String,
+    offset: Long,
+    length: Long,
+    page: String? = null
+) = send(Wire.fileChunk(reqId, project, path, offset, length, page))
 
 /** Register (or refresh) this phone's push identity with the Mac. */
 fun LpmClient.sendPushToken(p: PushRegistration) = send(

@@ -45,7 +45,7 @@ data class TerminalUiState(
     val canTypeInNewTerminal: Boolean = false,
     /** The Mac lists the tab's conversation, so the screen can show that instead. */
     val offersConversation: Boolean = false,
-    val viewMode: TerminalViewMode = TerminalViewMode.Terminal,
+    val viewMode: TerminalViewMode = TerminalViewMode.Conversation,
     val conversationDensity: ConversationDensity = ConversationDensity.Compact,
     val connectionReady: Boolean = true,
     /** What the phone kept of the tab, while the Mac is away. */

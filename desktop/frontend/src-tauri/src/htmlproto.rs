@@ -27,7 +27,7 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub struct PreviewRoots(Mutex<VecDeque<(String, PathBuf)>>);
 
 impl PreviewRoots {
-    fn token_for(&self, dir: PathBuf) -> String {
+    pub(crate) fn token_for(&self, dir: PathBuf) -> String {
         let mut roots = self.0.lock().unwrap();
         if let Some(i) = roots.iter().position(|(_, d)| *d == dir) {
             let entry = roots.remove(i).expect("position is in range");
@@ -43,7 +43,7 @@ impl PreviewRoots {
         token
     }
 
-    fn root(&self, token: &str) -> Option<PathBuf> {
+    pub(crate) fn root(&self, token: &str) -> Option<PathBuf> {
         let roots = self.0.lock().unwrap();
         roots
             .iter()
@@ -111,10 +111,10 @@ fn serve<R: Runtime>(app: &AppHandle<R>, label: &str, path: &str) -> Response<Ve
     }
 }
 
-/// A file under `root` (canonical) and its type; a folder answers with its
-/// `index.html`. Resolved through symlinks before the check, so neither `..`
-/// nor a link reaches outside.
-fn read(root: &Path, rel: &str) -> Result<(Vec<u8>, String), StatusCode> {
+/// A file under `root` (canonical); a folder answers with its `index.html`.
+/// Resolved through symlinks before the check, so neither `..` nor a link
+/// reaches outside.
+pub(crate) fn resolve(root: &Path, rel: &str) -> Result<(PathBuf, u64), StatusCode> {
     let mut path = root.join(rel);
     if path.is_dir() {
         path.push("index.html");
@@ -128,7 +128,13 @@ fn read(root: &Path, rel: &str) -> Result<(Vec<u8>, String), StatusCode> {
     if !meta.is_file() {
         return Err(StatusCode::FORBIDDEN);
     }
-    if meta.len() > MAX_BYTES {
+    Ok((path, meta.len()))
+}
+
+/// A file under `root` (canonical) and its type.
+fn read(root: &Path, rel: &str) -> Result<(Vec<u8>, String), StatusCode> {
+    let (path, len) = resolve(root, rel)?;
+    if len > MAX_BYTES {
         return Err(StatusCode::PAYLOAD_TOO_LARGE);
     }
     let bytes = std::fs::read(&path).map_err(|_| StatusCode::NOT_FOUND)?;

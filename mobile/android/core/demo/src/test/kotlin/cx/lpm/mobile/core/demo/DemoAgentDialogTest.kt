@@ -65,7 +65,8 @@ class DemoAgentDialogTest {
                     "key" to "1",
                     "label" to "Yes, update it",
                     "description" to "Show the step count in the badge",
-                    "typed" to false
+                    "typed" to false,
+                    "selected" to true
                 ),
                 mapOf("key" to "2", "label" to "Not now", "description" to "", "typed" to false),
                 mapOf(

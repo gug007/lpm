@@ -212,7 +212,11 @@ class AgentDialogStoreTest {
         assertEquals("f-0", frame.string("dialog"))
         assertEquals("move", frame.obj("form")?.string("kind"))
         assertEquals(1, frame.obj("form")?.int("by"))
-        assertTrue("a move doesn't hold the options", store.state.value.picking.isEmpty())
+        assertTrue("a move picks nothing", store.state.value.picking.isEmpty())
+        assertEquals(setOf("t-1"), store.state.value.acting)
+        store.pick(read.dialog!!.options[0], read)
+        store.act(AgentFormAction.Move(1), read)
+        assertEquals("one at a time", 1, socket.sentOf("answerAgent").size)
 
         socket.receive("""{"t":"answerAgent","ok":true,"reqId":"${frame.string("reqId")}"}""")
         settle(299)
@@ -220,6 +224,12 @@ class AgentDialogStoreTest {
         settle(1)
         assertEquals(1, socket.sentOf("agentDialog").size)
         assertFalse("it answered nothing", store.state.value.isAnswered(read))
+        assertEquals("on its way until it's read", setOf("t-1"), store.state.value.acting)
+        socket.form()
+        settle()
+        assertTrue(store.state.value.acting.isEmpty())
+        settle(900)
+        assertEquals("read once more, should it draw late", 2, socket.sentOf("agentDialog").size)
     }
 
     @Test
@@ -267,6 +277,7 @@ class AgentDialogStoreTest {
         settle()
         assertEquals("That question isn't one the form has.", store.state.value.errors["t-1"])
         assertEquals(1, socket.sentOf("agentDialog").size)
+        assertTrue(store.state.value.acting.isEmpty())
     }
 
     @Test

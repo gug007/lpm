@@ -37,7 +37,9 @@ struct ActionPageContent: View {
         case .shown(let content):
             VStack(alignment: .leading, spacing: 8) {
                 ActionPopupWebView(
+                    project: project,
                     html: content.html ?? "",
+                    files: content.files,
                     payload: {
                         ActionPopupPayload.bootstrap(content, project: project, action: action.name,
                                                      view: view, dark: colorScheme == .dark)

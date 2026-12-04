@@ -1,7 +1,7 @@
-# An agent tab as a conversation, from the key bar's switch (the "…" menu's View
-# offers it too): the sample run's prompt, what the agent said and a line for each
-# step. Reads fold into one line, a step opens to what it was given and what came
-# back, and the composer sends to the tab.
+# An agent tab opens as a conversation (the key bar's switch and the "…" menu's
+# View turn it to the terminal): the sample run's prompt, what the agent said and a
+# line for each step. Reads fold into one line, a step opens to what it was given
+# and what came back, and the composer sends to the tab.
 appId: cx.lpm.mobile
 name: 190-conversation
 tags: [demo, terminal, conversation]
@@ -43,8 +43,7 @@ tags: [demo, terminal, conversation]
     notVisible: "View"
     timeout: 5000
 # The key bar starts with the view it switches to.
-- assertVisible: "Escape"
-- tapOn: "Chat"
+- assertVisible: "Terminal"
 - extendedWaitUntil:
     visible: "Implement the checkout redesign.*"
     timeout: 10000

@@ -23,7 +23,7 @@ class InboundActionPopupTest {
                  "popup": {
                             "refresh": 30, "html": "<p>hi</p>", "data": { "total": 3 }, "text": "",
                             "dataError": "gh: not logged in", "updatedAt": 1792089000123,
-                            "stale": true, "refreshError": "exit 1" } }"""
+                            "stale": true, "refreshError": "exit 1", "files": "4f2a" } }"""
         ).reply
         assertEquals("api", reply.project)
         assertEquals("deploy:stars", reply.action)
@@ -38,7 +38,8 @@ class InboundActionPopupTest {
                 error = "",
                 updatedAt = 1792089000123,
                 stale = true,
-                refreshError = "exit 1"
+                refreshError = "exit 1",
+                files = "4f2a"
             ),
             reply.content
         )
@@ -57,6 +58,7 @@ class InboundActionPopupTest {
         assertEquals(0, content.updatedAt)
         assertFalse(content.stale)
         assertEquals("", content.refreshError)
+        assertNull(content.files)
     }
 
     @Test

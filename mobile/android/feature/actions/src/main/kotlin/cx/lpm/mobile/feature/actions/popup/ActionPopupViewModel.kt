@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.actions.ActionPopupState
 import cx.lpm.mobile.core.data.actions.ActionPopupStore
 import cx.lpm.mobile.core.data.actions.ActionPopupsState
+import cx.lpm.mobile.core.data.session.MacPageFiles
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.ActionPageView
 import cx.lpm.mobile.core.model.ActionPopupInfo
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.web.PageFileReader
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -41,7 +43,14 @@ class ActionPopupViewModel @AssistedInject constructor(
     @Assisted private val view: ActionPageView,
     sessions: MacSessions
 ) : ViewModel() {
-    private val store: ActionPopupStore? = sessions[sessionKey]?.store()
+    private val session = sessions[sessionKey]
+    private val store: ActionPopupStore? = session?.store()
+
+    /** The files beside the page on the Mac, as the page loads them. */
+    val pageFiles: PageFileReader? =
+        session?.stores?.filterIsInstance<MacPageFiles>()?.firstOrNull()?.let { files ->
+            PageFileReader { page, path -> files.openBesidePage(project, page, path) }
+        }
 
     val uiState: StateFlow<ActionPopupUiState> =
         (store?.state ?: flowOf(ActionPopupsState()))

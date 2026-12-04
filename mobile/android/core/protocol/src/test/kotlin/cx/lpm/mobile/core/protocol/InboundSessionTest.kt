@@ -158,7 +158,8 @@ class InboundSessionTest {
                  "dialog": { "id": "0123456789abcdef", "question": "Which layout?", "details": [],
                  "options": [ { "key": "1", "label": "Grid", "description": "", "typed": false,
                                 "chosen": true },
-                              { "key": "2", "label": "List", "description": "", "typed": false } ],
+                              { "key": "2", "label": "List", "description": "", "typed": false,
+                                "selected": true } ],
                  "tabs": [ { "label": "Layout", "done": true, "current": true },
                            { "label": "Color", "done": false, "current": false },
                            { "label": "Submit", "done": true, "current": false } ],
@@ -175,6 +176,7 @@ class InboundSessionTest {
         assertEquals(listOf("┌──┐", "│ab│"), dialog.preview)
         assertEquals("", dialog.note)
         assertEquals(listOf(true, false), dialog.options.map { it.chosen })
+        assertEquals("the highlight", listOf(false, true), dialog.options.map { it.selected })
         assertFalse("a pick before Submit's step moves on", dialog.ends(dialog.options[0]))
 
         val plain = decode<Inbound.AgentDialog>(

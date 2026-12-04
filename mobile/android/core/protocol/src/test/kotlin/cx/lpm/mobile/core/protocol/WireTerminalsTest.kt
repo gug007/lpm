@@ -155,6 +155,10 @@ class WireTerminalsTest {
             """{ "t": "fileChunk", "reqId": "f-1", "project": "api", "path": "README.md", "offset": 262144, "length": 262144 }""",
             Wire.fileChunk("f-1", "api", "README.md", 262_144, 262_144)
         )
+        assertFrame(
+            """{ "t": "fileChunk", "reqId": "f-2", "project": "api", "path": "stories/one.mp3", "offset": 0, "length": 262144, "page": "4f2a" }""",
+            Wire.fileChunk("f-2", "api", "stories/one.mp3", 0, 262_144, page = "4f2a")
+        )
     }
 
     @Test

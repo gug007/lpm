@@ -14,10 +14,6 @@ tags: [demo, terminal, conversation, speech]
     timeout: 5000
 - tapOn: "Claude.*"
 - extendedWaitUntil:
-    visible: "Send"
-    timeout: 10000
-- tapOn: "Chat"
-- extendedWaitUntil:
     visible: "Implement the checkout redesign.*"
     timeout: 10000
 # The sample agent works through its turn and asks; the next prompt ends the turn,

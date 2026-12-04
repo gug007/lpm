@@ -3,8 +3,11 @@ package cx.lpm.mobile.feature.files.fetch
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.fileChunk
 import cx.lpm.mobile.core.data.session.MacFileBytes
+import cx.lpm.mobile.core.data.session.MacPageFiles
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.model.FileChunk
+import java.io.FileInputStream
+import java.io.InputStream
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +25,8 @@ class FileFetches internal constructor(
     internal val noun: String,
     private val mimeType: (extension: String) -> String?,
     private val newId: () -> String = { UUID.randomUUID().toString() }
-) : MacFileBytes {
+) : MacFileBytes,
+    MacPageFiles {
     private val fetches = LinkedHashMap<String, FileFetch>()
 
     internal val scope: CoroutineScope get() = session.scope
@@ -38,6 +42,20 @@ class FileFetches internal constructor(
         return try {
             val ready = fetch.awaitDone() as? FileFetch.Phase.Ready ?: return null
             withContext(Dispatchers.IO) { runCatching { ready.file.readBytes() }.getOrNull() }
+        } finally {
+            fetch.close()
+        }
+    }
+
+    /**
+     * The scratch copy goes once it's open: the stream keeps reading it, and nothing
+     * is left behind when the page drops the stream.
+     */
+    override suspend fun openBesidePage(project: String, page: String, path: String): InputStream? {
+        val fetch = FileFetch(project, listOf(path), this, page)
+        return try {
+            val ready = fetch.awaitDone() as? FileFetch.Phase.Ready ?: return null
+            withContext(Dispatchers.IO) { runCatching { FileInputStream(ready.file) }.getOrNull() }
         } finally {
             fetch.close()
         }
@@ -68,8 +86,15 @@ class FileFetches internal constructor(
 
     internal fun newToken(): String = newId()
 
-    internal fun send(reqId: String, project: String, path: String, offset: Long, length: Long) {
-        session.client?.fileChunk(reqId, project, path, offset, length)
+    internal fun send(
+        reqId: String,
+        project: String,
+        path: String,
+        offset: Long,
+        length: Long,
+        page: String? = null
+    ) {
+        session.client?.fileChunk(reqId, project, path, offset, length, page)
     }
 
     internal fun classify(name: String, head: ByteArray): FilePreviewKind =

@@ -311,19 +311,22 @@ sealed interface WireTerminals {
 
     /**
      * One byte range of any file for the preview sheet. A relative `path` resolves
-     * against `project`'s root; `reqId` routes the reply to its fetch.
+     * against `project`'s root, or with [page] (an action page's `files`) against
+     * that page's folder; `reqId` routes the reply to its fetch.
      */
     fun fileChunk(
         reqId: String,
         project: String,
         path: String,
         offset: Long,
-        length: Long
+        length: Long,
+        page: String? = null
     ): String = frame("fileChunk") {
         put("reqId", reqId)
         put("project", project)
         put("path", path)
         put("offset", offset)
         put("length", length)
+        page?.let { put("page", it) }
     }
 }

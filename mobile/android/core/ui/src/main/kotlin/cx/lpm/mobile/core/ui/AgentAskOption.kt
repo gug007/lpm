@@ -45,8 +45,10 @@ import cx.lpm.mobile.core.model.ConversationAsk
  * means, and a spinner while it goes to the Mac — or a keyboard when it is answered
  * in the tab. Every option dims while another is on its way or has gone through. In a
  * conversation its number is plain, the agent's pick says so, and one typed in the tab
- * shows the terminal. In a pick-many question it shows its box, and Submit its Tab. In a
- * form, the answer its question already has carries a green check.
+ * shows the terminal. In a pick-many question it shows its box, and Submit its Tab. The
+ * answer Enter would pick carries the card's amber there, or in a pick-many question the
+ * ticked ones, as the desktop's card rings them; in a form, the answer its question
+ * already has carries a green check.
  */
 @Composable
 internal fun AgentAskOption(
@@ -54,6 +56,7 @@ internal fun AgentAskOption(
     inConversation: Boolean,
     sending: Boolean,
     busy: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit
 ) {
     val colors = LpmTheme.colors
@@ -77,24 +80,29 @@ internal fun AgentAskOption(
     } else {
         stringResource(R.string.ui_agent_ask_option, option.key, words.label)
     }
+    val chosen = inConversation && option.chosen
+    val highlighted = inConversation && option.selected
+    val on = inConversation && if (option.toggles) option.checked == true else option.selected
     val recommended = stringResource(R.string.ui_agent_ask_recommended)
-    val yours = stringResource(R.string.ui_agent_ask_your_answer)
     val state = listOfNotNull(
         when {
-            option.toggles && option.checked == true -> stringResource(R.string.ui_agent_ask_ticked)
-            option.toggles -> stringResource(R.string.ui_agent_ask_not_ticked)
-            words.recommended -> recommended
-            else -> null
+            !option.toggles -> null
+            option.checked == true -> stringResource(R.string.ui_agent_ask_ticked)
+            else -> stringResource(R.string.ui_agent_ask_not_ticked)
         },
-        yours.takeIf { option.chosen }
+        recommended.takeIf { words.recommended },
+        stringResource(R.string.ui_agent_ask_your_answer).takeIf { chosen },
+        stringResource(R.string.ui_agent_ask_highlighted).takeIf { highlighted }
     ).joinToString(", ").ifEmpty { null }
     val rowShape = RoundedCornerShape(10.dp)
+    val ring = if (on) colors.orange.copy(alpha = 0.55f) else colors.label.copy(alpha = 0.12f)
+    val cap = if (on) colors.orange.copy(alpha = 0.2f) else colors.label.copy(alpha = 0.09f)
     Row(
         modifier = Modifier
             .clickableTarget(
                 target,
                 interaction,
-                enabled = !busy,
+                enabled = enabled,
                 role = Role.Button,
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -111,8 +119,8 @@ internal fun AgentAskOption(
             .then(
                 if (inConversation) {
                     Modifier
-                        .background(colors.label.copy(alpha = 0.025f), rowShape)
-                        .border(1.dp, colors.label.copy(alpha = 0.12f), rowShape)
+                        .background(colors.label.copy(alpha = if (on) 0.06f else 0.025f), rowShape)
+                        .border(1.dp, ring, rowShape)
                 } else {
                     Modifier.background(colors.secondarySystemGroupedBackground, rowShape)
                 }
@@ -128,7 +136,7 @@ internal fun AgentAskOption(
                     if (inConversation) {
                         Modifier
                             .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
-                            .background(colors.label.copy(alpha = 0.09f), RoundedCornerShape(5.dp))
+                            .background(cap, RoundedCornerShape(5.dp))
                     } else {
                         Modifier
                             .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
@@ -143,7 +151,7 @@ internal fun AgentAskOption(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"
                 ),
-                color = if (inConversation) colors.secondaryLabel else colors.orange
+                color = if (inConversation && !on) colors.secondaryLabel else colors.orange
             )
         }
         Column(
@@ -176,7 +184,7 @@ internal fun AgentAskOption(
                         color = colors.green
                     )
                 }
-                if (option.chosen) {
+                if (chosen) {
                     Icon(
                         painter = painterResource(DesignR.drawable.ic_check),
                         contentDescription = null,
@@ -220,6 +228,13 @@ internal fun AgentAskOption(
                 contentDescription = null,
                 tint = colors.secondaryLabel,
                 modifier = Modifier.size(18.dp)
+            )
+        } else if (highlighted && !submits) {
+            Icon(
+                painter = painterResource(DesignR.drawable.ic_keyboard_return),
+                contentDescription = null,
+                tint = colors.secondaryLabel,
+                modifier = Modifier.size(16.dp)
             )
         }
     }

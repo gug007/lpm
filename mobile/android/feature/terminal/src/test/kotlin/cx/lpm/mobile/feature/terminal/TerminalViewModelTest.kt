@@ -82,17 +82,17 @@ class TerminalViewModelTest {
     }
 
     @Test
-    fun `an agent's tab shows its conversation once that's picked`() = runTest {
+    fun `an agent's tab shows its conversation until the terminal is picked`() = runTest {
         val vm = agentTab(listOf(CONVERSATION), ""","cli":"claude"""")
         assertTrue(vm.uiState.value.offersConversation)
-        assertFalse(vm.uiState.value.showsConversation)
-        vm.setViewMode(TerminalViewMode.Conversation)
-        testScheduler.runCurrent()
         assertTrue(vm.uiState.value.showsConversation)
         assertTrue(vm.uiState.value.showsComposer)
         vm.setViewMode(TerminalViewMode.Terminal)
         testScheduler.runCurrent()
         assertFalse(vm.uiState.value.showsConversation)
+        vm.setViewMode(TerminalViewMode.Conversation)
+        testScheduler.runCurrent()
+        assertTrue(vm.uiState.value.showsConversation)
     }
 
     @Test
@@ -131,17 +131,17 @@ class TerminalViewModelTest {
     }
 
     @Test
-    fun `with the mac away a tab opens on its kept screen`() = runTest {
+    fun `with the mac away a tab opens on its kept answer, its screen in the terminal`() = runTest {
         val vm = away(screen = "kept", answer = "All done.")
         val state = vm.uiState.value
         assertEquals("Claude", state.terminal?.label)
         assertEquals("kept", state.kept?.screen?.text)
         assertEquals(Instant.ofEpochMilli(20), state.kept?.lastSeen)
-        assertNull(state.keptAnswer)
+        assertEquals("All done.", state.keptAnswer?.text)
         assertTrue(state.offersView)
-        vm.setViewMode(TerminalViewMode.Conversation)
+        vm.setViewMode(TerminalViewMode.Terminal)
         testScheduler.runCurrent()
-        assertEquals("All done.", vm.uiState.value.keptAnswer?.text)
+        assertNull(vm.uiState.value.keptAnswer)
         // Something live came up after all.
         vm.contentShown()
         testScheduler.runCurrent()

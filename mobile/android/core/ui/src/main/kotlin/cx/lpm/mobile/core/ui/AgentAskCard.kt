@@ -201,7 +201,8 @@ fun AgentAskCard(
                     onSave = { text ->
                         onForm(AgentFormAction.Note(text))
                         noting = false
-                    }
+                    },
+                    onClose = { noting = false }
                 )
             }
             if (tabs != null || dialog.preview != null) {

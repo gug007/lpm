@@ -2570,6 +2570,7 @@ fn handle_msg(
         "fileChunk" => {
             let project = str_field("project").unwrap_or_default();
             let path = str_field("path").unwrap_or_default();
+            let page = str_field("page").filter(|page| !page.is_empty());
             let offset = v.get("offset").and_then(Value::as_u64).unwrap_or(0);
             let length = v
                 .get("length")
@@ -2578,7 +2579,14 @@ fn handle_msg(
             let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
             let out = out.clone();
             std::thread::spawn(move || {
-                let reply = crate::phonefile::chunk_reply(&project, &path, offset, length, req_id);
+                let reply = crate::phonefile::chunk_reply(
+                    &project,
+                    &path,
+                    page.as_deref(),
+                    offset,
+                    length,
+                    req_id,
+                );
                 let _ = out.try_send(reply.to_string());
             });
         }

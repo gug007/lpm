@@ -2,14 +2,19 @@ import SwiftUI
 import WebKit
 
 /// An action popup's or app's page (PROTOCOL.md, Action popups): the Mac's HTML
-/// loaded with no base URL, `bootstrap.js` run before its own scripts, and nothing
-/// more. The page can't navigate away: a tapped web link, or one `lpm.open` asks
+/// loaded with no base URL, or under `ActionPageFiles.base` when it has files beside
+/// it on the Mac, `bootstrap.js` run before its own scripts, and nothing more. The
+/// page can't navigate away: a tapped web link, or one `lpm.open` asks
 /// for, opens outside the app; anything else is dropped. Its one way to the app is
 /// the `lpm` message handler, for `lpm.run` and `lpm.refresh`, and a run's result
 /// comes back through `window.__lpmReply`. A refresh hands its new values to
 /// `window.__lpmPush` without reloading the page.
 struct ActionPopupWebView: UIViewRepresentable {
+    @Environment(AppModel.self) private var model
+    let project: String
     let html: String
+    /// The token the page's own files are fetched under; nil when it has none.
+    let files: String?
     /// What `window.lpm` starts with, as JSON. Built only for a load.
     let payload: () -> String
     /// The values the last refresh brought, as JSON. Built only for a push.
@@ -26,7 +31,10 @@ struct ActionPopupWebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
-        config.mediaTypesRequiringUserActionForPlayback = .all
+        // Played as on the desktop: a sound the page loaded after a tap plays then.
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.allowsInlineMediaPlayback = true
+        config.setURLSchemeHandler(context.coordinator.files, forURLScheme: ActionPageFiles.scheme)
         let web = WKWebView(frame: .zero, configuration: config)
         web.isOpaque = false
         web.backgroundColor = .clear
@@ -44,10 +52,13 @@ struct ActionPopupWebView: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.onFailure = onFailure
         coordinator.onAsk = onAsk
+        coordinator.files.model = model
+        coordinator.files.project = project
+        coordinator.files.token = files
         if coordinator.page != page {
             coordinator.page = page
             coordinator.pushes = pushes
-            coordinator.load(html, payload: payload(), in: web)
+            coordinator.load(html, payload: payload(), base: files == nil ? nil : ActionPageFiles.base, in: web)
         } else if coordinator.pushes != pushes {
             coordinator.pushes = pushes
             web.evaluateJavaScript("window.__lpmPush && window.__lpmPush(\(push()));", completionHandler: nil)
@@ -61,6 +72,7 @@ struct ActionPopupWebView: UIViewRepresentable {
         web.configuration.userContentController.removeAllUserScripts()
         web.configuration.userContentController.removeScriptMessageHandler(forName: ActionPopupPage.handler)
         coordinator.onAsk = nil
+        coordinator.files.cancelAll()
     }
 
     @MainActor
@@ -69,11 +81,12 @@ struct ActionPopupWebView: UIViewRepresentable {
         var pushes = 0
         var onFailure: (() -> Void)?
         var onAsk: ((ActionPageAsk, @escaping (ActionPageRunResult) -> Void) -> Void)?
+        let files = ActionPageFiles()
         weak var web: WKWebView?
         /// The next main-frame navigation is the page's own load.
         private var loading = false
 
-        func load(_ html: String, payload: String, in web: WKWebView) {
+        func load(_ html: String, payload: String, base: URL?, in web: WKWebView) {
             let scripts = web.configuration.userContentController
             scripts.removeAllUserScripts()
             if let bootstrap = ActionPopupPage.bootstrap(payload) {
@@ -83,7 +96,7 @@ struct ActionPopupWebView: UIViewRepresentable {
             scripts.addUserScript(WKUserScript(source: ActionPopupPage.viewport, injectionTime: .atDocumentEnd,
                                                forMainFrameOnly: true))
             loading = true
-            web.loadHTMLString(html, baseURL: nil)
+            web.loadHTMLString(html, baseURL: base)
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -95,7 +108,9 @@ struct ActionPopupWebView: UIViewRepresentable {
             let url = action.request.url
             let scheme = url?.scheme?.lowercased() ?? ""
             let isWeb = scheme == "http" || scheme == "https"
-            if url?.fragment != nil, url?.absoluteString.hasPrefix("about:blank#") == true {
+            if let url, url.fragment != nil,
+               let document = url.absoluteString.split(separator: "#", omittingEmptySubsequences: false).first,
+               document == "about:blank" || document == ActionPageFiles.base.absoluteString {
                 return .allow
             }
             if action.navigationType == .linkActivated {
@@ -108,7 +123,7 @@ struct ActionPopupWebView: UIViewRepresentable {
                 loading = false
                 return .allow
             }
-            return isWeb || ["about", "data", "blob"].contains(scheme) ? .allow : .cancel
+            return isWeb || ["about", "data", "blob", ActionPageFiles.scheme].contains(scheme) ? .allow : .cancel
         }
 
         /// `lpm.run` and `lpm.refresh` from the page itself, not a frame inside it.

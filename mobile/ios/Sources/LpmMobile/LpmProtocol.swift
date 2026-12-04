@@ -407,9 +407,13 @@ enum Wire {
     }
     /// One byte range of any file for the preview sheet. A relative `path`
     /// resolves against `project`'s root; `reqId` routes the reply to its fetch.
-    static func fileChunk(reqId: String, project: String, path: String, offset: Int64, length: Int64) -> String {
-        json(["t": "fileChunk", "reqId": reqId, "project": project, "path": path,
-              "offset": offset, "length": length])
+    /// With `page`, `path` is a file beside that action page (its `files` token).
+    static func fileChunk(reqId: String, project: String, path: String, offset: Int64, length: Int64,
+                          page: String? = nil) -> String {
+        var o: [String: Any] = ["t": "fileChunk", "reqId": reqId, "project": project, "path": path,
+                                "offset": offset, "length": length]
+        if let page { o["page"] = page }
+        return json(o)
     }
     static func start(name: String, profile: String = "") -> String {
         json(["t": "start", "name": name, "profile": profile])
