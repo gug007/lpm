@@ -30,6 +30,7 @@ describe("captureShortcut on macOS", () => {
       captureShortcut(press(key, { meta: true, alt: true }, code), undefined, true);
     expect(optionPress("∆", "KeyJ")).toEqual({ kind: "capture", canonical: "cmd+alt+j" });
     expect(optionPress("Dead", "KeyE")).toEqual({ kind: "capture", canonical: "cmd+alt+e" });
+    expect(optionPress("¡", "Digit1")).toEqual({ kind: "capture", canonical: "cmd+alt+1" });
     expect(optionPress("®", "KeyR")).toEqual({ kind: "hint", text: "⌘⌥R is reserved by lpm" });
   });
 

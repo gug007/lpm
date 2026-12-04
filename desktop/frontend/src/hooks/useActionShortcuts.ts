@@ -4,6 +4,7 @@ import { forEachAction } from "../actionTree";
 import { useKeyboardShortcut, type KeyboardShortcut } from "./useKeyboardShortcut";
 import { canonicalShortcut, parseShortcut, shortcutIdentity } from "../shortcutParse";
 import { runsOnClick } from "../popup/appTab";
+import { recordingShortcut } from "../shortcutRecord";
 
 const bound = new Set<KeyboardShortcut[]>();
 
@@ -51,6 +52,7 @@ export function useActionShortcuts(
   useKeyboardShortcut(
     shortcuts,
     (_event, matched) => {
+      if (recordingShortcut()) return;
       const action = byCanonical.get(canonicalShortcut(matched));
       if (action) run(action);
     },

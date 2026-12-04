@@ -88,3 +88,9 @@ export function captureShortcut(
   if (typeof shortcut === "string") return { kind: "hint", text: shortcut };
   return finish(shortcut, reserved, false);
 }
+
+// Whether a menu row is listening for new keys (it carries this attribute), so
+// lpm's own capture-phase shortcuts stand down meanwhile.
+export function recordingShortcut(): boolean {
+  return typeof document !== "undefined" && document.querySelector("[data-shortcut-recording]") !== null;
+}

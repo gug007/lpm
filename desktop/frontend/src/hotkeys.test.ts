@@ -18,6 +18,7 @@ describe("hotkeyDefs", () => {
       duplicateProject: "cmd+n",
       pinProject: "cmd+alt+p",
       deleteProject: "cmd+shift+backspace",
+      workStatusMenu: "cmd+alt+s",
     });
   });
 
@@ -38,6 +39,7 @@ describe("normalizeHotkeys", () => {
       duplicateProject: "cmd+n",
       pinProject: "cmd+alt+p",
       deleteProject: "cmd+shift+backspace",
+      workStatusMenu: "cmd+alt+s",
       dictate: "cmd+alt+v",
     });
   });
@@ -52,6 +54,7 @@ describe("normalizeHotkeys", () => {
       duplicateProject: "cmd+n",
       pinProject: "cmd+alt+p",
       deleteProject: "cmd+shift+backspace",
+      workStatusMenu: "cmd+alt+s",
       dictate: "cmd+alt+v",
     });
   });
@@ -80,6 +83,7 @@ describe("configuredHotkeyCombos", () => {
         "cmd+n",
         "cmd+alt+p",
         "cmd+shift+backspace",
+        "cmd+alt+s",
         "cmd+alt+v",
       ]),
     );
@@ -87,7 +91,7 @@ describe("configuredHotkeyCombos", () => {
 
   it("excludes the row being edited", () => {
     expect(configuredHotkeyCombos(undefined, "tabSwitchNext")).toEqual(
-      new Set(["cmd+alt+arrowleft", "cmd+alt+arrowdown", "cmd+alt+arrowup", "cmd+r", "cmd+n", "cmd+alt+p", "cmd+shift+backspace", "cmd+alt+v"]),
+      new Set(["cmd+alt+arrowleft", "cmd+alt+arrowdown", "cmd+alt+arrowup", "cmd+r", "cmd+n", "cmd+alt+p", "cmd+shift+backspace", "cmd+alt+s", "cmd+alt+v"]),
     );
   });
 });

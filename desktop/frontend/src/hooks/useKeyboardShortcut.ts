@@ -38,7 +38,10 @@ export interface KeyboardShortcut {
 }
 
 function matchesMac(event: KeyEventLike, shortcut: KeyboardShortcut): boolean {
-  const pressed = (isAsciiLetter(shortcut.key) && optionLetter(event)) || event.key;
+  // A digit is read through ⌥ only for a chord that names ⌥, so ⌘⌥1 never
+  // also stands for ⌘1.
+  const physical = isAsciiLetter(shortcut.key) || (shortcut.alt === true && /^[0-9]$/.test(shortcut.key));
+  const pressed = (physical && optionLetter(event)) || event.key;
   if (pressed.toLowerCase() !== shortcut.key.toLowerCase()) return false;
   if (shortcut.cmdOnly && event.ctrlKey) return false;
   if (shortcut.meta !== undefined) {

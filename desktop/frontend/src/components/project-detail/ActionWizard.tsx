@@ -78,6 +78,8 @@ import { forEachAction } from "../../actionTree";
 import { useShortcutCapture } from "../../hooks/useShortcutCapture";
 import { useSettingsStore } from "../../store/settings";
 import { configuredHotkeyCombos } from "../../hotkeys";
+import { useWorkStatusesStore } from "../../store/workStatuses";
+import { withWorkStatusShortcuts } from "../../workStatusShortcuts";
 import {
   formatShortcut,
   parseShortcut,
@@ -1717,7 +1719,11 @@ function ShortcutField({
   onChange: (next: string) => void;
 }) {
   const hotkeys = useSettingsStore((s) => s.hotkeys);
-  const reservedCombos = useMemo(() => configuredHotkeyCombos(hotkeys), [hotkeys]);
+  const statusShortcuts = useWorkStatusesStore((s) => s.shortcuts);
+  const reservedCombos = useMemo(
+    () => withWorkStatusShortcuts(configuredHotkeyCombos(hotkeys), statusShortcuts),
+    [hotkeys, statusShortcuts],
+  );
   const { recording, hint, toggle } = useShortcutCapture({
     reserved: reservedCombos,
     onCapture: onChange,

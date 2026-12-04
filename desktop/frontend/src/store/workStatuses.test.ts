@@ -38,4 +38,11 @@ describe("normalizeWorkStatusesConfig", () => {
       }),
     ).toEqual({ custom: [{ label: "QA", emoji: "🧪" }] });
   });
+
+  it("keeps the statuses' keys, and leaves them out when there are none", () => {
+    expect(
+      normalizeWorkStatusesConfig({ custom: [], shortcuts: { done: "alt+cmd+3", blocked: "x" } }),
+    ).toEqual({ custom: [], shortcuts: { done: "cmd+alt+3" } });
+    expect(normalizeWorkStatusesConfig({ custom: [], shortcuts: {} })).toEqual({ custom: [] });
+  });
 });
