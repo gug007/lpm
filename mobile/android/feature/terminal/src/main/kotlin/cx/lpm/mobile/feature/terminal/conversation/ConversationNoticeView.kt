@@ -40,6 +40,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationLimit
 import cx.lpm.mobile.core.model.ConversationNoticeKind
+import cx.lpm.mobile.core.model.ConversationStopRecap
 import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.feature.terminal.R
 
@@ -51,7 +52,8 @@ internal const val CARRY_ON = "continue"
  * turn stopped; a stop is a quiet line; after a compaction the agent no longer sees
  * what's above, which a band says. Under the last entry ([next]), with the agent idle,
  * each offers the next step. [after]: how long the stopped turn ran, in seconds.
- * [meter]: the context meter, on the newest compacted notice.
+ * [meter]: the context meter, on the newest compacted notice. [recap]: where a stopped
+ * turn had got to, drawn as a card in place of the line.
  */
 @Composable
 internal fun ConversationNoticeView(
@@ -60,7 +62,8 @@ internal fun ConversationNoticeView(
     next: Boolean,
     actions: ConversationActions,
     modifier: Modifier = Modifier,
-    meter: ConversationMeterState? = null
+    meter: ConversationMeterState? = null,
+    recap: ConversationStopRecap? = null
 ) {
     var notSent by remember { mutableStateOf(false) }
     val carryOn = { if (!actions.onSend(CARRY_ON)) notSent = true }
@@ -83,7 +86,23 @@ internal fun ConversationNoticeView(
             )
         }
 
-        ConversationNoticeKind.Interrupted -> Stopped(actions.agent, after, next, carryOn, modifier)
+        ConversationNoticeKind.Interrupted -> {
+            val who = actions.agent ?: stringResource(R.string.conversation_the_agent)
+            val said = if (after != null) {
+                stringResource(
+                    R.string.conversation_stopped_after,
+                    who,
+                    formatDuration(after.toLong())
+                )
+            } else {
+                stringResource(R.string.conversation_stopped, who)
+            }
+            if (recap != null) {
+                ConversationStopRecapCard(recap, said, next, carryOn, actions.onRewind, modifier)
+            } else {
+                Stopped(said, next, carryOn, modifier)
+            }
+        }
 
         null -> Text(
             text = notice.text,
@@ -178,29 +197,19 @@ private fun Failed(
 
 @Composable
 private fun Stopped(
-    agent: String?,
-    after: Int?,
+    said: String,
     next: Boolean,
     onContinue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LpmTheme.colors
-    val who = agent ?: stringResource(R.string.conversation_the_agent)
     Row(
         modifier.fillMaxWidth().padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = if (after != null) {
-                stringResource(
-                    R.string.conversation_stopped_after,
-                    who,
-                    formatDuration(after.toLong())
-                )
-            } else {
-                stringResource(R.string.conversation_stopped, who)
-            },
+            text = said,
             style = LpmTheme.typography.footnote,
             color = colors.secondaryLabel
         )

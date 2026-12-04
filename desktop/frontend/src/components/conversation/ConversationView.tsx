@@ -46,6 +46,7 @@ import { useConversationFind } from "./useConversationFind";
 import { useConversationScroll } from "./useConversationScroll";
 import { useEarlierNearTop } from "./useEarlierNearTop";
 import { ConversationKeptContext } from "./useKept";
+import { usePromptQuotes } from "./usePromptQuotes";
 
 interface ConversationViewProps {
   /** The live terminal, whose screen holds the agent's question. */
@@ -110,7 +111,7 @@ export function ConversationView({
     [rows, firstNewId],
   );
   const plan = useMemo(() => (working ? livePlan(list.items) : null), [working, list.items]);
-  const pending = usePendingPrompts(terminalId, list, live);
+  const { pending, dismiss: dismissPending } = usePendingPrompts(terminalId, list, live);
   const ahead = usePromptAhead(last, status, newestAtOpen);
   // Grey lines where the answer will land, from the moment a prompt goes in
   // until the agent writes something back.
@@ -180,9 +181,10 @@ export function ConversationView({
     active && focused,
     true,
   );
+  const quotes = usePromptQuotes(list.items, rows, rowsPlace, providerMeta(provider).short);
   const scope = useMemo<ConversationScope>(
-    () => ({ ...actions, projectName, session: { provider, sessionId }, scroller, drafts }),
-    [actions, projectName, provider, sessionId, drafts],
+    () => ({ ...actions, ...quotes, projectName, terminalId, session: { provider, sessionId }, scroller, drafts }),
+    [actions, quotes, projectName, terminalId, provider, sessionId, drafts],
   );
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
   const newest = last?.id;
@@ -264,7 +266,7 @@ export function ConversationView({
                     style={{ zoom: zoom.zoom }}
                   >
                     {pending.map((prompt) => (
-                      <ConversationPendingPrompt key={prompt.id} prompt={prompt} />
+                      <ConversationPendingPrompt key={prompt.id} prompt={prompt} onDismiss={dismissPending} />
                     ))}
                     {awaiting && <ConversationAwaiting />}
                     {plan && <ConversationPlan id={plan.id} todos={plan.todos} />}

@@ -22,7 +22,7 @@ class SpeechMarks(markdown: String, segments: List<SpeechSegment>) {
 
     init {
         val read = segments.indices.groupBy { segments[it].blockId }
-        for (block in MarkdownBlock.parse(markdown)) {
+        for (block in MarkdownBlock.parse(markdown, labels = true)) {
             val indices = read[block.id] ?: continue
             val shown = markdownInlineText(block.text)
             indices.zip(align(shown, indices.map { segments[it].text })).forEach { (i, words) ->

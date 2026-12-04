@@ -25,7 +25,7 @@ enum SpeechText {
             out.append(SpeechSegment(id: out.count, blockID: block, text: cleaned, pause: pause))
         }
 
-        for block in MarkdownBlock.parse(markdown) {
+        for block in MarkdownBlock.parse(markdown, labels: true) {
             // Notation is removed before sentences are found, not after: the "!" of
             // an image ends a sentence as far as the tokenizer is concerned, which
             // splits the syntax in half and leaves the halves unrecognizable.
@@ -41,6 +41,9 @@ enum SpeechText {
                     emit(s, block: block.id, pause: i == parts.count - 1 ? 0.35 : 0.1)
                 }
             case .paragraph:
+                emitParagraph(text, id: block.id, emit: emit)
+            case .callout(let kind):
+                emit(kind.label + ".", block: block.id, pause: 0.2)
                 emitParagraph(text, id: block.id, emit: emit)
             }
         }

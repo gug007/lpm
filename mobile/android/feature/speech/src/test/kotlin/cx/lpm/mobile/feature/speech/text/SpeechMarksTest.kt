@@ -100,4 +100,14 @@ class SpeechMarksTest {
         assertEquals(2, marks.segment(block = 2, offset = 0))
         assertEquals(1, marks.segment(block = 1, offset = -1))
     }
+
+    @Test
+    fun `reads a callout's kind before its words, and marks the words as shown`() {
+        val text = "> [!WARNING]\n> This drops the table."
+        val segments = SpeechText.segments(text)
+
+        assertEquals(listOf("Warning.", "This drops the table."), segments.map { it.text })
+        assertEquals(listOf(0, 0), segments.map { it.blockId })
+        assertEquals(TextRange(0, 21), SpeechMarks(text, segments).mark(1, null)?.sentence)
+    }
 }

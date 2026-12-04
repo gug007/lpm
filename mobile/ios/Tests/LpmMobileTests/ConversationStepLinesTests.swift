@@ -24,6 +24,12 @@ final class ConversationStepLinesTests: XCTestCase {
         XCTAssertEqual(shape([tool("r"), tool("t", "think")]), [["r", "t"]])
     }
 
+    func testKeepsAThoughtWithWordsOnItsOwnLineForItsFirstSentence() {
+        let worded = ConversationItem(["id": "t", "kind": "tool", "what": "think", "state": "done",
+                                       "verb": "Thought for 24s", "thinking": "Check the queue first."])!
+        XCTAssertEqual(shape([.tool(worded), commands("c")]), [["t", nil], ["commands:ca", nil]])
+    }
+
     func testKeepsAThoughtAloneOnItsLineWhenTheresNoStepToJoin() {
         XCTAssertEqual(shape([tool("t", "think")]), [["t", nil]])
     }

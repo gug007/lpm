@@ -24,6 +24,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     /// A view to open on rather than the end, put at the top. One less than a
     /// screen from the end leaves the end in view.
     var start: String?
+    /// A view to bring to the top now, each time it's set again.
+    var reveal: ConversationReveal?
     /// Whether the end is on screen, each time that changes.
     var onSeesEnd: ((Bool) -> Void)?
     /// Given, it's called while the reader nears the start of `entries`, or all of it
@@ -108,6 +110,9 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
             .onChange(of: start) { _, id in
                 if let id { open(at: id, proxy) }
             }
+            .onChange(of: reveal) { _, asked in
+                if let asked { open(at: asked.id, proxy) }
+            }
             .onChange(of: follow) { _, _ in
                 guard follows else { return }
                 // Once the new output is laid out: a lazy stack sizes a row only after
@@ -184,4 +189,12 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
             }
         }
     }
+}
+
+/// A view to bring into a scroll view; asking for the same one again is another ask.
+struct ConversationReveal: Equatable {
+    let id: String
+    private let ask = UUID()
+
+    init(_ id: String) { self.id = id }
 }

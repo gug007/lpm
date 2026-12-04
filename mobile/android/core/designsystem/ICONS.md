@@ -263,9 +263,20 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `chevron.down` (caption2) | `keyboard_arrow_down` | 17 dp in a 9 × 6 dp frame | after "Other Account" on a usage limit's error card in a conversation | |
 | `arrow.up.left.and.arrow.down.right` | `open_in_full` | 16 dp | a step's "Show All N Lines" | |
 | `doc.on.doc` / `doc.plaintext` / `text.quote` / `square.and.arrow.up` / `arrow.triangle.branch` / `plus.square.on.square` (answer) | `content_copy` / `article` / `format_quote` / `ios_share` / `fork_right` / `library_add` | 22 dp | an answer's long-press Copy, Copy as Markdown, Quote in Reply, Share, Fork Session, Fork into Copy | |
-| `doc.on.doc` / `pencil` (prompt) | `content_copy` / `edit` | 22 dp | a prompt's long-press Copy, Edit and Resend | |
-| `terminal` / `text.alignleft` / `link` / `doc.text` (step) | `terminal` / `format_align_left` / `link` / `description` | 22 dp | a step's long-press Copy Command, Copy Output, Copy Path, Open File | |
+| `doc.on.doc` / `pencil` / `clock.arrow.circlepath` / `arrow.triangle.branch` (prompt) | `content_copy` / `edit` / `history` / `fork_right` | 22 dp | a prompt's long-press Copy, Edit and Resend, Rewind to Here, Fork Session | |
+| `iphone` / `bolt` / `clock` / `mic` (prompt origin) | `smartphone` / `bolt` / `schedule` / `mic` | 13 dp | where a prompt came from, before its time: lpm Link, an automation, Send later, dictated | |
+| `terminal` / `scroll` / `plusminus` / `smallcircle.filled.circle` / `arrow.triangle.pull` / `circle.circle` / `doc` / `folder` (prompt chip) | `terminal` / `receipt_long` / `exposure` / `adjust` / `merge` / `circle_circle` / `description` / `folder` | 14 dp on an 18 dp backing, 1 em inline | a sent prompt's captured blocks (terminal output, service logs, changes, a commit, a pull request, an issue) and its file and folder mentions | |
+| `arrowshape.turn.up.left` (prompt quote) | `reply` | 13 dp | a sent prompt's quote, naming the reply it came from | |
+| `chevron.down` / `chevron.up` (prompt) | `keyboard_arrow_down` / `keyboard_arrow_up` | 16 dp | a long prompt's "Show N More Lines" / "Show Less" | |
+| `clock` / `exclamationmark.circle` / `arrow.clockwise` / `pencil` / `xmark` (sending prompt) | `schedule` / `error` / `refresh` / `edit` / `close` | 14 dp | a prompt on its way: "Queued · goes in after this turn"; one that didn't reach the agent, its Retry, Edit and Dismiss | |
+| `terminal` / `text.alignleft` / `link` / `doc.text` (step) | `terminal` / `format_align_left` / `link` / `description` | 22 dp | a step's long-press Copy Command, Copy Output, Copy Path, Open File, Copy Link | |
+| `arrow.up.right` (step) | `arrow_outward` | 12 dp | a step's Open pill, after its chevron, opening the page it made (an artifact) | |
 | `photo` (prompt image) | `image` | 22 dp | a prompt's image that couldn't load | |
 | `chevron.up` / `chevron.down` (find) | `keyboard_arrow_up` / `keyboard_arrow_down` | 24 dp | a step's output sheet: Previous Match, Next Match | "Previous Match", "Next Match" |
 | `doc.on.doc` / `speaker.wave.2` / `arrowshape.turn.up.left` / `slider.horizontal.3` (reply More) | `content_copy` / `volume_up` / `reply` / `tune` | 22 dp | a reply's More: Copy, Read Aloud and Quote in Reply when the footer leaves them out of the row, Customize Footer… | |
 | `lock.fill` (subheadline) | `lock` (fill) | 16 dp | Reply Footer's More row, "Always Shown" | |
+| `info.circle` / `lightbulb` / `exclamationmark.bubble` / `exclamationmark.triangle` / `exclamationmark.octagon` (callout) | `info` / `lightbulb` / `feedback` / `warning` / `report` | 15 dp | a reply's Note, Tip, Important, Warning and Caution callouts, in the callout's color | |
+| `arrow.up.circle.fill` (follow-up) | `arrow_circle_up` (fill) | 24 dp | a reply's closing next step: ask for it in the composer | "Ask: …" |
+| `chevron.down` / `chevron.up` (code block) | `keyboard_arrow_down` / `keyboard_arrow_up` | 16 dp | a long code block's "Show All 40 Lines" / "Show Less" | |
+| `stop.fill` / `checkmark.circle` / `pencil` / `arrow.right` (stop recap) | `stop` (fill) / `check_circle` / `edit` / `arrow_forward` | 16 dp | a stopped turn's recap: "You stopped …", "3 of 5 to-dos done", "Edited 2 files", "Next was …" | |
+| `chevron.down` / `chevron.up` (reply files) | `keyboard_arrow_down` / `keyboard_arrow_up` | 13 dp | a reply line's "3 files", opening and closing them under the reply | |

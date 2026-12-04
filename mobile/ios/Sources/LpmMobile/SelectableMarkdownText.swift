@@ -6,7 +6,9 @@ import UIKit
 /// paragraphs, headings and lists, and code blocks and rules sit between runs. Links
 /// go to the environment's `openURL`. `mark` is what's being read aloud; given `follow`,
 /// its sentence is kept in view, and a new value brings it back. `onTapRead` takes a tap
-/// in the words read, by block and how far into its words.
+/// in the words read, by block and how far into its words. `labels`: the words are an
+/// agent's, whose paragraphs opening "Warning:" are callouts. Given `ask`, each next
+/// step the words end on has a button that puts it in the composer.
 struct SelectableMarkdownText: View {
     private let pieces: [Piece]
     private let link: ((String) -> URL?)?
@@ -14,15 +16,19 @@ struct SelectableMarkdownText: View {
     private let mark: SpokenMark?
     private let follow: Int?
     private let onTapRead: ((Int, Int) -> Void)?
+    private let ask: ((String) -> Void)?
 
     init(_ text: String, link: ((String) -> URL?)? = nil, run: ((String) -> Void)? = nil, mark: SpokenMark? = nil,
-         follow: Int? = nil, onTapRead: ((Int, Int) -> Void)? = nil) {
-        pieces = Piece.split(MarkdownBlock.parse(text))
+         follow: Int? = nil, onTapRead: ((Int, Int) -> Void)? = nil, labels: Bool = false,
+         ask: ((String) -> Void)? = nil) {
+        let blocks = MarkdownBlock.parse(text, labels: labels)
+        pieces = Piece.split(blocks, followUps: ask == nil ? [:] : MarkdownFollowUps.items(blocks))
         self.link = link
         self.run = run
         self.mark = mark
         self.follow = follow
         self.onTapRead = onTapRead
+        self.ask = ask
     }
 
     var body: some View {
@@ -33,8 +39,25 @@ struct SelectableMarkdownText: View {
                     MarkdownProseView(blocks: blocks, link: link,
                                       mark: blocks.contains { $0.id == mark?.block } ? mark : nil,
                                       follow: follow, onTapRead: onTapRead)
-                case .code(let code, let language, let wraps):
-                    MarkdownCodeBlock(code: code, language: language, wraps: wraps, run: run)
+                case .followUp(let block, let text):
+                    HStack(alignment: .top, spacing: 8) {
+                        MarkdownProseView(blocks: [block], link: link, mark: mark?.block == block.id ? mark : nil,
+                                          follow: follow, onTapRead: onTapRead)
+                        Button {
+                            Haptics.tap()
+                            ask?(text)
+                        } label: {
+                            Image(systemName: "arrow.up.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 32, height: 24)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Ask: \(text)")
+                    }
+                case .code(let code, let language, let wraps, let file):
+                    MarkdownCodeBlock(code: code, language: language, file: file, wraps: wraps, run: run, link: link)
                 case .rule:
                     Divider().padding(.vertical, 2)
                 }
@@ -46,14 +69,16 @@ struct SelectableMarkdownText: View {
     private struct Piece: Identifiable {
         enum Kind {
             case prose([MarkdownBlock])
-            case code(String, language: String, wraps: Bool)
+            /// A next step the words end on, with the words it's asked with.
+            case followUp(MarkdownBlock, String)
+            case code(String, language: String, wraps: Bool, file: CodeFile?)
             case rule
         }
 
         let id: Int
         let kind: Kind
 
-        static func split(_ blocks: [MarkdownBlock]) -> [Piece] {
+        static func split(_ blocks: [MarkdownBlock], followUps: [Int: String] = [:]) -> [Piece] {
             var pieces: [Piece] = []
             var prose: [MarkdownBlock] = []
             func settle() {
@@ -62,14 +87,20 @@ struct SelectableMarkdownText: View {
                 prose = []
             }
             for block in blocks {
-                switch block.kind {
-                case .code(let wraps, let language):
+                if let text = followUps[block.id] {
                     settle()
-                    pieces.append(Piece(id: block.id, kind: .code(block.text, language: language, wraps: wraps)))
+                    pieces.append(Piece(id: block.id, kind: .followUp(block, text)))
+                    continue
+                }
+                switch block.kind {
+                case .code(let wraps, let language, let file):
+                    settle()
+                    pieces.append(Piece(id: block.id,
+                                        kind: .code(block.text, language: language, wraps: wraps, file: file)))
                 case .rule:
                     settle()
                     pieces.append(Piece(id: block.id, kind: .rule))
-                case .heading, .paragraph, .listItem:
+                case .heading, .paragraph, .listItem, .callout:
                     prose.append(block)
                 }
             }

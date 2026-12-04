@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.designsystem.component
 
 import android.content.ClipData
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -26,9 +27,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -36,31 +41,210 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * A fenced block of markdown (iOS `MarkdownCodeBlock`). One with a [language] shows it
- * over the code, with Copy and, for a shell block where [run] is given, Run in
- * Terminal; one with no language keeps Copy in its corner. As the desktop's code
- * blocks have them. Code keeps its lines and scrolls sideways; a block of words
- * ([wraps]) wraps.
+ * A fenced block of markdown under its header, always in sight (iOS `MarkdownCodeBlock`):
+ * what it's written in and the [file] it shows, then Run in Terminal for a shell block
+ * where [run] is given, Open for a file that [link] names a place for (opened through
+ * [onLink]), and Copy. A long one folds to its first lines behind a fade that says how
+ * many it has. As the desktop's code blocks have them. Code keeps its lines and scrolls
+ * sideways; a block of words ([wraps]) wraps.
  */
 @Composable
-internal fun MarkdownCodeBlock(
+fun MarkdownCodeBlock(
     code: String,
     language: String,
     wraps: Boolean,
-    run: ((String) -> Unit)?
+    modifier: Modifier = Modifier,
+    run: ((String) -> Unit)? = null,
+    file: CodeFile? = null,
+    link: ((String) -> String?)? = null,
+    onLink: (String) -> Unit = {}
 ) {
     val colors = LpmTheme.colors
-    val type = LpmTheme.typography
+    val lines = remember(code) { code.count { it == '\n' } + 1 }
+    val folds = lines > FOLD_LINES
+    var whole by rememberSaveable { mutableStateOf(false) }
+    val folded = folds && !whole
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.secondarySystemBackground)
+    ) {
+        DisableSelection {
+            CodeHeader(code, language, file, run, file?.let { link?.invoke(it.raw) }, onLink)
+        }
+        Rule()
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .animateContentSize()
+                .then(if (folded) Modifier.heightIn(max = FOLDED_HEIGHT) else Modifier)
+                .clipToBounds()
+        ) {
+            Text(
+                text = code,
+                style = LpmTheme.typography.footnote.copy(fontFamily = FontFamily.Monospace),
+                softWrap = wraps,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight(Alignment.Top, unbounded = true)
+                    .then(if (wraps) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+                    .padding(10.dp)
+            )
+            if (folded) {
+                val fill = colors.secondarySystemBackground
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .background(Brush.verticalGradient(listOf(fill.copy(alpha = 0f), fill)))
+                )
+            }
+        }
+        if (folds) {
+            Rule()
+            DisableSelection { FoldButton(whole, lines) { whole = !whole } }
+        }
+    }
+}
+
+/** What the block is written in and the file it shows, then what it offers. */
+@Composable
+private fun CodeHeader(
+    code: String,
+    language: String,
+    file: CodeFile?,
+    run: ((String) -> Unit)?,
+    opens: String?,
+    onLink: (String) -> Unit
+) {
+    val colors = LpmTheme.colors
+    val mono = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace)
+    val haptics = LocalHapticFeedback.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = language.ifEmpty { stringResource(R.string.markdown_code_plain) },
+            style = mono,
+            color = colors.secondaryLabel,
+            maxLines = 1
+        )
+        if (file != null) {
+            Text(
+                text = file.label,
+                style = mono,
+                color = colors.label,
+                maxLines = 1,
+                overflow = TextOverflow.StartEllipsis,
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+        val command = if (run != null && ShellCommand.isShell(language)) {
+            ShellCommand.commands(code)
+        } else {
+            ""
+        }
+        if (run != null && command.isNotEmpty()) {
+            HeaderButton(stringResource(R.string.markdown_code_run)) {
+                haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                run(command)
+            }
+        }
+        if (file != null && opens != null) {
+            HeaderButton(
+                stringResource(R.string.markdown_code_open),
+                stringResource(R.string.markdown_code_open_file, file.label)
+            ) {
+                haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                onLink(opens)
+            }
+        }
+        CopyButton(code)
+    }
+}
+
+@Composable
+private fun HeaderButton(text: String, said: String = text, onClick: () -> Unit) {
+    Text(
+        text = text,
+        style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.Medium),
+        color = LpmTheme.colors.tint,
+        maxLines = 1,
+        modifier = Modifier
+            .heightIn(min = 32.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = said }
+            .padding(horizontal = 6.dp)
+            .wrapContentHeight()
+    )
+}
+
+/** "Show All 40 Lines", or "Show Less" once they show. */
+@Composable
+private fun FoldButton(whole: Boolean, lines: Int, onToggle: () -> Unit) {
+    val secondary = LpmTheme.colors.secondaryLabel
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 32.dp)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(
+                if (whole) R.drawable.ic_keyboard_arrow_up else R.drawable.ic_keyboard_arrow_down
+            ),
+            contentDescription = null,
+            tint = secondary,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = if (whole) {
+                stringResource(R.string.markdown_code_show_less)
+            } else {
+                stringResource(R.string.markdown_code_show_all, lines.toString())
+            },
+            style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.Medium),
+            color = secondary
+        )
+    }
+}
+
+@Composable
+private fun Rule() {
+    Spacer(
+        Modifier
+            .fillMaxWidth()
+            .height(0.5.dp)
+            .background(LpmTheme.colors.separator)
+    )
+}
+
+@Composable
+private fun CopyButton(code: String) {
+    val colors = LpmTheme.colors
     val clipboard = LocalClipboard.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -71,97 +255,16 @@ internal fun MarkdownCodeBlock(
             copied = false
         }
     }
-    val copy = {
-        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("code", code))) }
-        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        copied = true
-    }
     Box(
         Modifier
-            .fillMaxWidth()
-            .background(colors.secondarySystemBackground, RoundedCornerShape(10.dp))
-    ) {
-        Column {
-            if (language.isNotEmpty()) {
-                DisableSelection {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = 10.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = language.uppercase(),
-                            style = type.caption2.copy(
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = 0.6.sp
-                            ),
-                            color = colors.secondaryLabel,
-                            modifier = Modifier.weight(1f)
-                        )
-                        val command = if (run != null && ShellCommand.isShell(language)) {
-                            ShellCommand.commands(code)
-                        } else {
-                            ""
-                        }
-                        if (run != null && command.isNotEmpty()) {
-                            Text(
-                                text = stringResource(R.string.markdown_code_run),
-                                style = type.caption1.copy(fontWeight = FontWeight.Medium),
-                                color = colors.tint,
-                                modifier = Modifier
-                                    .heightIn(min = 28.dp)
-                                    .clickable(role = Role.Button) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                        run(command)
-                                    }
-                                    .padding(horizontal = 6.dp)
-                                    .wrapContentHeight()
-                            )
-                        }
-                        CopyButton(copied, copy)
-                    }
+            .size(32.dp)
+            .clickable(role = Role.Button) {
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("code", code)))
                 }
-                Spacer(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(0.5.dp)
-                        .background(colors.separator)
-                )
-            }
-            Text(
-                text = code,
-                style = type.footnote.copy(fontFamily = FontFamily.Monospace),
-                softWrap = wraps,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (wraps) Modifier else Modifier.horizontalScroll(rememberScrollState()))
-                    .padding(10.dp)
-                    .padding(end = if (language.isEmpty()) 26.dp else 0.dp)
-            )
-        }
-        if (language.isEmpty()) {
-            DisableSelection {
-                CopyButton(
-                    copied,
-                    copy,
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CopyButton(copied: Boolean, onCopy: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = LpmTheme.colors
-    Box(
-        modifier
-            .size(28.dp)
-            .clickable(role = Role.Button, onClick = onCopy),
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                copied = true
+            },
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -178,3 +281,7 @@ private fun CopyButton(copied: Boolean, onCopy: () -> Unit, modifier: Modifier =
 }
 
 private const val COPIED_MS = 1_500L
+
+/** Past this many lines a block folds, to this height. */
+private const val FOLD_LINES = 25
+private val FOLDED_HEIGHT = 300.dp

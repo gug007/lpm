@@ -47,7 +47,7 @@ struct ConversationToolRow: View, Equatable {
 
     private var stepLine: some View {
         ConversationStepLine(state: tool.state, running: tool.state == .running && live, retried: tool.retried,
-                             spoken: spoken, nested: nested, thought: thought) { expanded in
+                             spoken: spoken, nested: nested, thought: thought, link: link) { expanded in
             words
                 // At the largest sizes one line holds only a few letters.
                 .lineLimit(expanded ? nil : typeSize.isAccessibilitySize ? 3 : 1)
@@ -71,6 +71,10 @@ struct ConversationToolRow: View, Equatable {
                 ConversationEditPreview(source: source, item: item, path: tool.path, onReview: onReview)
             }
         }
+    }
+
+    private var link: ConversationStepLink? {
+        URL(string: tool.link).map { ConversationStepLink(url: $0, name: tool.subject) }
     }
 
     /// Left running by an agent no longer at it.

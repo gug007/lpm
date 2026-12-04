@@ -144,5 +144,8 @@ fun relativeAgo(unix: Long, nowSeconds: Long): String {
 }
 
 /** `NSString.lastPathComponent`. */
-fun lastPathComponent(path: String): String =
-    path.trimEnd('/').substringAfterLast('/').ifEmpty { path }
+fun lastPathComponent(path: String): String {
+    val stripped = path.trimEnd('/')
+    if (stripped.isEmpty()) return if (path.isEmpty()) "" else "/"
+    return stripped.substringAfterLast('/')
+}

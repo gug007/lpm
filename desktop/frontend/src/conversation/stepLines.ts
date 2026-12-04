@@ -1,4 +1,5 @@
 import type { ConversationRow, StepEntry } from "./rows";
+import { thoughtGistOf } from "./thoughtGist";
 import type { ToolItem } from "./types";
 
 /** A line of a run of steps in the compact chat: a step, and the thought that
@@ -9,14 +10,16 @@ export interface StepLine {
 }
 
 const isThought = (entry: StepEntry) => entry.kind === "tool" && entry.item.what === "think";
+const joins = (entry: StepEntry) => entry.kind === "tool" && isThought(entry) && !thoughtGistOf(entry.item);
 
 // A thought joins the step it led to, or the one before it when it's last in
-// the run; one with no step to join, or one after another, keeps its line.
+// the run; one with no step to join, or one after another, keeps its line, and
+// so does one with words, for its first sentence to show beside its time.
 export function stepLines(steps: StepEntry[]): StepLine[] {
   const lines: StepLine[] = [];
   for (let i = 0; i < steps.length; i++) {
     const entry = steps[i];
-    if (entry.kind === "tool" && isThought(entry)) {
+    if (entry.kind === "tool" && joins(entry)) {
       const next = steps[i + 1];
       if (next && !isThought(next)) {
         lines.push({ entry: next, thought: entry.item });

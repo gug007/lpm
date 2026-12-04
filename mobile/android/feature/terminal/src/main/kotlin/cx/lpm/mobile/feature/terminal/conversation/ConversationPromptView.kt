@@ -1,8 +1,7 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
-import androidx.compose.foundation.background
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,42 +9,36 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
-import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.PromptOrigin
 import cx.lpm.mobile.feature.terminal.R
-
-private const val FOLDED_LINES = 12
 
 /** Where a prompt's images are, to show them: the entry, and what fetches them. */
 internal class PromptImages(val item: String, val actions: ConversationActions)
 
 /**
- * What the person asked, with when and what they attached. A long one stops at a
- * screenful until it's opened.
+ * What the person asked, with when they asked it, where from and what they attached.
+ * A long one fades out past a screenful and says how much more there is. [failed]: it
+ * never reached the agent.
  */
 @Composable
 internal fun ConversationPrompt(
@@ -53,9 +46,13 @@ internal fun ConversationPrompt(
     modifier: Modifier = Modifier,
     images: Int = 0,
     at: Long? = null,
+    origin: PromptOrigin? = null,
     attached: PromptImages? = null,
+    links: ConversationPromptLinks = ConversationPromptLinks(),
+    failed: Boolean = false,
     onCompose: ((String) -> Unit)? = null,
-    onRewind: (() -> Unit)? = null
+    onRewind: (() -> Unit)? = null,
+    onFork: (() -> Unit)? = null
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val copy = rememberCopy()
@@ -65,10 +62,12 @@ internal fun ConversationPrompt(
         horizontalAlignment = Alignment.End
     ) {
         Box(Modifier.padding(start = 40.dp)) {
-            Bubble(
+            ConversationPromptBubble(
                 text = text,
                 images = images,
                 attached = attached,
+                links = links,
+                failed = failed,
                 modifier = Modifier
                     .pointerInput(Unit) { detectTapGestures(onLongPress = { menuOpen = true }) }
                     .semantics {
@@ -98,95 +97,52 @@ internal fun ConversationPrompt(
                         icon = painterResource(DesignR.drawable.ic_history)
                     )
                 }
+                if (onFork != null) {
+                    ContextMenuItem(
+                        title = stringResource(R.string.conversation_fork),
+                        onClick = onFork,
+                        icon = painterResource(DesignR.drawable.ic_fork_right)
+                    )
+                }
             }
         }
         val time = rememberClockTime(at)
-        if (time != null) {
-            Text(
-                text = time,
-                modifier = Modifier.padding(end = 6.dp),
-                style = LpmTheme.typography.caption2,
-                color = LpmTheme.colors.secondaryLabel
-            )
-        }
-    }
-}
-
-@Composable
-private fun Bubble(
-    text: String,
-    images: Int,
-    attached: PromptImages?,
-    modifier: Modifier = Modifier
-) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    // The fold cuts something off at the bubble's width.
-    var cut by remember(text) { mutableStateOf(false) }
-    val colors = LpmTheme.colors
-    Column(
-        modifier
-            .background(colors.label.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        if (images > 0) Attached(images, attached)
-        if (text.isNotEmpty()) {
-            Text(
-                text = text,
-                style = LpmTheme.typography.callout,
-                color = colors.label,
-                maxLines = if (expanded) Int.MAX_VALUE else FOLDED_LINES,
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { if (!expanded) cut = it.hasVisualOverflow }
-            )
-        }
-        if (expanded || cut) {
-            LinkButton(
-                text = if (expanded) {
-                    stringResource(R.string.conversation_show_less)
-                } else {
-                    stringResource(R.string.conversation_show_more)
-                },
-                onClick = { expanded = !expanded },
-                color = colors.secondaryLabel,
-                textStyle = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
-            )
-        }
-    }
-}
-
-@Composable
-private fun Attached(images: Int, attached: PromptImages?) {
-    if (attached != null && attached.actions.showsImages) {
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            repeat(images) { index ->
-                ConversationImageThumb(
-                    state = attached.actions.image(attached.item, index),
-                    index = index,
-                    onLoad = { attached.actions.onLoadImage(attached.item, index) }
-                )
+        if (origin != null || time != null) {
+            val secondary = LpmTheme.colors.secondaryLabel
+            val style = LpmTheme.typography.caption2
+            Row(
+                Modifier.padding(end = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (origin != null) {
+                    Icon(
+                        painter = painterResource(origin.icon),
+                        contentDescription = null,
+                        tint = secondary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = origin.label,
+                        style = style,
+                        color = secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+                if (origin != null && time != null) Text("·", style = style, color = secondary)
+                if (time != null) Text(time, style = style, color = secondary)
             }
         }
-    } else {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painter = painterResource(DesignR.drawable.ic_image),
-                contentDescription = null,
-                tint = LpmTheme.colors.secondaryLabel,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = pluralStringResource(R.plurals.conversation_images, images, images),
-                style = LpmTheme.typography.footnote,
-                color = LpmTheme.colors.secondaryLabel
-            )
-        }
     }
 }
+
+@get:DrawableRes
+private val PromptOrigin.icon: Int
+    get() = when (via) {
+        PromptOrigin.Via.Phone -> DesignR.drawable.ic_smartphone
+        PromptOrigin.Via.Automation -> DesignR.drawable.ic_bolt
+        PromptOrigin.Via.Later -> DesignR.drawable.ic_schedule
+        PromptOrigin.Via.Dictated -> DesignR.drawable.ic_mic
+    }

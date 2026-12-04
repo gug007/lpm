@@ -14,6 +14,7 @@ import { nextFontSize, type FitState } from "../../share/fitFont";
 import { deliverInput, type DeliveryTarget } from "../terminal/deliverInput";
 import { bufferToPlainText } from "../terminal/consoleActions";
 import { screenDialog } from "../terminal/screenDialog";
+import { holdMouseModesWhileDragging } from "../terminal/holdMouseModesWhileDragging";
 
 export interface SharedTabTerminalHandle {
   // The composer's send: false when it can't be delivered (typing is off, the
@@ -83,6 +84,7 @@ export function SharedTabTerminal({
       term.unicode.activeVersion = "11";
     } catch {}
     term.open(host);
+    const mouseModes = holdMouseModesWhileDragging(term, host);
     termRef.current = term;
     const delivery: DeliveryTarget = { term, sessionDead: false, lastOutputAt: 0, delivering: false };
     deliveryRef.current = delivery;
@@ -160,6 +162,7 @@ export function SharedTabTerminal({
       resize.disconnect();
       themeWatch.disconnect();
       void PeerTermDetach(terminalId);
+      mouseModes.dispose();
       term.dispose();
       termRef.current = null;
       deliveryRef.current = null;

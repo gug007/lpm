@@ -27,4 +27,14 @@ final class ReplyFooterTests: XCTestCase {
         let meta = ConversationReplyMeta(turn: ConversationTurnStats(["model": "claude-opus-5-5", "effort": "xhigh"]), at: nil)
         XCTAssertEqual(meta.tagged(provider: "claude").map(\.item), [.model, .effort])
     }
+
+    func testSaysTheTimeWorkedAndTheFilesChangedFirst() {
+        let edit = ConversationItem(["id": "e", "kind": "tool", "what": "edit", "verb": "Edited", "state": "done",
+                                     "path": "/a/session.ts", "added": 3])!
+        let changes = ConversationChanges([edit][...], least: 1)
+        let meta = ConversationReplyMeta(turn: ConversationTurnStats(["model": "claude-opus-5-5"]), at: nil,
+                                         worked: 134, changes: changes)
+        XCTAssertEqual(meta.tagged(provider: "claude").map(\.text), ["Worked 2m 14s", "1 file", "Opus 5.5"])
+        XCTAssertEqual(meta.tagged(provider: "claude").map(\.item), [.worked, .files, .model])
+    }
 }

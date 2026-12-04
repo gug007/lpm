@@ -129,7 +129,7 @@ class ConversationRowTest {
     }
 
     @Test
-    fun `a finished turn ends on how long it took and the files it changed`() {
+    fun `a finished turn's reply says how long it took and the files it changed`() {
         val rows = rows(
             listOf(
                 prompt("p1", noon(today)),
@@ -142,29 +142,52 @@ class ConversationRowTest {
                 text("t2", noon(today, 230))
             )
         )
-        assertEquals(
-            listOf("p1", "work:p1", "t1", "turnEnd:p1", "p2", "t2", "turnEnd:p2"),
-            rows.map { it.id }
-        )
-        // The work line says how long it took.
+        assertEquals(listOf("p1", "work:p1", "t1", "p2", "t2"), rows.map { it.id })
         assertEquals(134.0, (rows[1] as ConversationRow.Work).work.worked)
-        val first = (rows[3] as ConversationRow.TurnEnd).end
-        assertNull(first.worked)
+        val first = checkNotNull((rows[2] as ConversationRow.Reply).meta)
+        assertEquals(134.0, first.worked)
         val changes = checkNotNull(first.changes)
         assertEquals(listOf("page.tsx", "pay.ts"), changes.files.map { it.name })
         assertEquals(ConversationChanges.File("app/page.tsx", "page.tsx", 10, 3), changes.files[0])
         assertEquals(ConversationChanges.File("lib/pay.ts", "pay.ts", 0, 0), changes.files[1])
         assertEquals(10 to 3, changes.added to changes.removed)
-        // One edit's line already says it all.
-        assertNull((rows[6] as ConversationRow.TurnEnd).end.changes)
-        assertEquals(30.0, (rows[6] as ConversationRow.TurnEnd).end.worked)
+        val second = checkNotNull((rows[4] as ConversationRow.Reply).meta)
+        assertNull(second.changes)
+        assertEquals(30.0, second.worked)
+    }
+
+    @Test
+    fun `a finished turn with no reply ends on how long it took and the files it changed`() {
+        val rows = rows(
+            listOf(
+                prompt("p", noon(today)),
+                edit("e1", "app/page.tsx", 9, 3),
+                edit("e2", "lib/pay.ts", null, null),
+                call("r", "run", at = noon(today, 40))
+            )
+        )
+        assertEquals(listOf("p", "work:p", "turnEnd:p"), rows.map { it.id })
+        // The work line says how long it took.
+        assertEquals(40.0, (rows[1] as ConversationRow.Work).work.worked)
+        val end = (rows.last() as ConversationRow.TurnEnd).end
+        assertNull(end.worked)
+        assertEquals(listOf("page.tsx", "pay.ts"), end.changes?.files?.map { it.name })
+        // One edit's line already says it all, and the work line how long it took.
+        val one = rows(
+            listOf(
+                prompt("p", noon(today)),
+                edit("e", "a.ts", 1, 1),
+                call("r", "run", at = noon(today, 9))
+            )
+        )
+        assertEquals(listOf("p", "work:p"), one.map { it.id })
     }
 
     @Test
     fun `the last turn ends only once the agent stops`() {
-        val items = listOf(prompt("p", noon(today)), text("t", noon(today, 5)))
-        assertEquals(listOf("p", "t"), rows(items, live = true).map { it.id })
-        assertEquals(listOf("p", "t", "turnEnd:p"), rows(items).map { it.id })
+        val items = listOf(prompt("p", noon(today)), call("r", "run", at = noon(today, 5)))
+        assertEquals(listOf("p", "steps:r"), rows(items, live = true).map { it.id })
+        assertEquals(listOf("p", "steps:r", "turnEnd:p"), rows(items).map { it.id })
     }
 
     @Test

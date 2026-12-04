@@ -12,8 +12,15 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
 
         data class ListItem(val marker: String, val depth: Int) : Kind
 
-        /** A fence, with the [language] it names; [wraps] when it has none, or a prose one. */
-        data class Code(val wraps: Boolean, val language: String = "") : Kind
+        /** A note, tip or warning the words call out, its text the words after its kind. */
+        data class Callout(val kind: CalloutKind) : Kind
+
+        /**
+         * A fence, with the [language] and [file] it names; [wraps] when it has no
+         * language, or a prose one.
+         */
+        data class Code(val wraps: Boolean, val language: String = "", val file: CodeFile? = null) :
+            Kind
 
         data object Rule : Kind
     }
@@ -25,13 +32,16 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
          * One pass over the lines: a fence swallows everything up to its closing fence,
          * a blank line ends a paragraph, and anything unrecognized is paragraph text.
          * Soft line breaks inside a paragraph are kept: these documents use them as
-         * real breaks.
+         * real breaks. A quote that opens with one of GitHub's alerts, `> [!WARNING]`,
+         * is a callout; given [labels], so is a paragraph that opens with a kind's name
+         * and a colon, as an agent writes one.
          */
-        fun parse(source: String): List<MarkdownBlock> {
+        fun parse(source: String, labels: Boolean = false): List<MarkdownBlock> {
             val blocks = mutableListOf<MarkdownBlock>()
             val paragraph = mutableListOf<String>()
+            val quote = mutableListOf<String>()
             var fenced: MutableList<String>? = null
-            var fenceLanguage = ""
+            var fenceOpening = ""
 
             fun emit(kind: Kind, text: String) {
                 blocks += MarkdownBlock(blocks.size, kind, text)
@@ -39,21 +49,47 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
 
             fun flushParagraph() {
                 if (paragraph.isEmpty()) return
-                emit(Kind.Paragraph, paragraph.joinToString("\n"))
+                val text = paragraph.joinToString("\n")
+                val callout = if (labels) CalloutKind.labeled(text) else null
+                if (callout != null) {
+                    emit(Kind.Callout(callout.first), callout.second)
+                } else {
+                    emit(Kind.Paragraph, text)
+                }
                 paragraph.clear()
+            }
+
+            fun flushQuote() {
+                val first = quote.firstOrNull() ?: return
+                val alert = CalloutKind.alert(first)
+                if (alert != null) {
+                    flushParagraph()
+                    val (kind, title) = alert
+                    val rest = quote.drop(1).dropWhile { it.isEmpty() }
+                    val titled = if (title.isEmpty()) emptyList() else listOf("**$title**")
+                    emit(Kind.Callout(kind), (titled + rest).joinToString("\n"))
+                } else {
+                    paragraph += quote.map { "> $it" }
+                }
+                quote.clear()
             }
 
             for (line in source.split("\n")) {
                 val trimmed = line.trimSpaces()
                 val open = fenced
+                if (open == null && trimmed.startsWith(">")) {
+                    quote += trimmed.drop(1).trimSpaces()
+                    continue
+                }
+                if (open == null) flushQuote()
                 when {
                     trimmed.startsWith("```") || trimmed.startsWith("~~~") -> if (open != null) {
-                        emit(code(fenceLanguage), open.joinToString("\n"))
+                        emit(code(fenceOpening), open.joinToString("\n"))
                         fenced = null
                     } else {
                         flushParagraph()
                         fenced = mutableListOf()
-                        fenceLanguage = language(trimmed)
+                        fenceOpening = trimmed
                     }
 
                     open != null -> open += line
@@ -84,7 +120,8 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
                     }
                 }
             }
-            fenced?.let { emit(code(fenceLanguage), it.joinToString("\n")) }
+            fenced?.let { emit(code(fenceOpening), it.joinToString("\n")) }
+            flushQuote()
             flushParagraph()
             return blocks
         }
@@ -92,13 +129,15 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
         private val proseLanguages =
             setOf("", "text", "txt", "plain", "plaintext", "markdown", "md")
 
-        /** The language an opening fence names, "" for none. */
-        fun language(opening: String): String =
-            opening.dropWhile { it == '`' || it == '~' }.trimSpaces().substringBefore(' ')
-
-        /** A fence holds words rather than code when its language is a prose one. */
-        private fun code(language: String) =
-            Kind.Code(wraps = language.lowercase() in proseLanguages, language = language)
+        /** A fence holds words rather than code when the language it opens with is a prose one. */
+        private fun code(opening: String): Kind.Code {
+            val info = MarkdownCodeInfo.of(opening)
+            return Kind.Code(
+                wraps = info.language.lowercase() in proseLanguages,
+                language = info.language,
+                file = info.file
+            )
+        }
 
         private fun isRule(trimmed: String): Boolean {
             if (trimmed.length < 3) return false

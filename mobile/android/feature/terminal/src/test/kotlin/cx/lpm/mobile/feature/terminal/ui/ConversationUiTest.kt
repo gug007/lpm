@@ -307,7 +307,8 @@ class ConversationUiTest {
     @Test
     fun `a prompt sent mid-turn says it's queued`() {
         show(items().copy(sending = listOf(PendingPrompt("s1", "next", queued = true))))
-        compose.onNodeWithText("Queued").assertExists()
+        compose.onNodeWithText("Queued · goes in after this turn").assertExists()
+        compose.onNodeWithText("Sending…").assertDoesNotExist()
     }
 
     @Test

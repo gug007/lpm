@@ -74,6 +74,16 @@ export function projectMentionChips(projects: ProjectInfo[]): Map<string, ChipSp
   return lookup;
 }
 
+let lastProjectChips: { projects: ProjectInfo[]; lookup: Map<string, ChipSpec> } | null = null;
+
+// projectMentionChips, built again only when the project list changes. For
+// callers that read the list when they draw rather than subscribe to it, so
+// project status updates don't draw them again.
+export function projectMentionChipsFor(projects: ProjectInfo[]): Map<string, ChipSpec> {
+  if (lastProjectChips?.projects !== projects) lastProjectChips = { projects, lookup: projectMentionChips(projects) };
+  return lastProjectChips.lookup;
+}
+
 let chipSeq = 0;
 const mentions = new WeakMap<HTMLElement, Captured>();
 

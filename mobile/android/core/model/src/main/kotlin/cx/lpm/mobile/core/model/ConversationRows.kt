@@ -7,7 +7,7 @@ import java.time.LocalDate
  * The conversation as it's drawn (the desktop's `rows.ts`): prompts, answers and
  * notices a row each; neighbouring calls one card of steps; a subagent and a to-do list
  * cards of their own; a finished turn's work behind one line; where a day starts, a gap
- * in the same day, and what a finished turn came to.
+ * in the same day, what a finished turn came to, and where a stopped one had got to.
  */
 sealed interface ConversationRow {
     val id: String
@@ -79,9 +79,16 @@ sealed interface ConversationRow {
         override val id: String get() = "turnEnd:" + end.turn
     }
 
+    /** A stop that ended its turn, and where the turn had got to. */
+    data class Stopped(val item: ConversationItem, val recap: ConversationStopRecap) :
+        ConversationRow {
+        override val id: String get() = item.id
+    }
+
     /** Whether entry [entry] is in the row, folded away or not. */
     fun holds(entry: String): Boolean = when (this) {
         is Entry -> item.id == entry
+        is Stopped -> item.id == entry
         is Reply -> item.id == entry || lead.any { it.id == entry }
         is Agent -> item.id == entry
         is Agents -> agents.any { it.item.id == entry }

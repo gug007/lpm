@@ -10,7 +10,7 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.feature.terminal.R
 
-/** A step's long-press menu: its words, its command, what came back, its file. */
+/** A step's long-press menu: its words, its command, what came back, its file, its page. */
 @Composable
 internal fun ConversationStepMenu(
     expanded: Boolean,
@@ -52,6 +52,13 @@ internal fun ConversationStepMenu(
                 title = stringResource(R.string.conversation_open_file),
                 onClick = { onOpenPath(tool.path) },
                 icon = painterResource(DesignR.drawable.ic_description)
+            )
+        }
+        if (tool.link.isNotEmpty()) {
+            ContextMenuItem(
+                title = stringResource(R.string.conversation_copy_link),
+                onClick = { copy(tool.link) },
+                icon = painterResource(DesignR.drawable.ic_link)
             )
         }
     }

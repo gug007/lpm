@@ -3,10 +3,10 @@ import Foundation
 /// One of the buttons or details a turn's reply can show under it, as the desktop's
 /// reply footer has them (conversation/replyFooter.ts). Tokens and cost start off.
 enum ReplyFooterItem: String, CaseIterable, Identifiable {
-    case copy, read, quote, model, effort, tokens, cost, time
+    case copy, read, quote, worked, files, model, effort, tokens, cost, time
 
     static let buttons: [Self] = [.copy, .read, .quote]
-    static let details: [Self] = [.model, .effort, .tokens, .cost, .time]
+    static let details: [Self] = [.worked, .files, .model, .effort, .tokens, .cost, .time]
 
     var id: String { rawValue }
 
@@ -15,6 +15,8 @@ enum ReplyFooterItem: String, CaseIterable, Identifiable {
         case .copy: return "Copy"
         case .read: return "Read Aloud"
         case .quote: return "Quote in Reply"
+        case .worked: return "Time Worked"
+        case .files: return "Files Changed"
         case .model: return "Model"
         case .effort: return "Reasoning Level"
         case .tokens: return "Tokens"

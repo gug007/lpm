@@ -16,6 +16,7 @@ fn prompt(id: &str, text: &str) -> Item {
             text: text.into(),
             images: 0,
             turn: None,
+            origin: None,
         },
     )
 }

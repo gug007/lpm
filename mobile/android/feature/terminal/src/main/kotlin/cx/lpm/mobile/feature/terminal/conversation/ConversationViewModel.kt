@@ -248,6 +248,11 @@ class ConversationViewModel @AssistedInject constructor(
         conversations?.loadEarlier(target.terminal, target.project)
     }
 
+    /** Puts away a prompt that didn't reach the agent. */
+    fun dismissSending(id: String) {
+        conversations?.dismissSending(target.terminal, id)
+    }
+
     fun loadDetail(item: ConversationItem) {
         conversations?.loadDetail(target.terminal, target.project, item)
     }

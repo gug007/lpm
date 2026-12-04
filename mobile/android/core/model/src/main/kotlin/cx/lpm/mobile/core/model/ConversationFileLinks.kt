@@ -38,14 +38,19 @@ class ConversationFileLinks(items: List<ConversationItem>) {
 
     override fun hashCode(): Int = paths.hashCode()
 
-    private companion object {
+    companion object {
         /** A line, and a column, after a name: `:12:3` or `#L12C3`. */
-        val POSITION = Regex(""":\d+(:\d+)?$|#L\d+(C\d+)?(-L?\d+)?$""")
+        private val POSITION = Regex(""":\d+(:\d+)?$|#L\d+(C\d+)?(-L?\d+)?$""")
 
         /**
          * A file in a folder by the terminal's rules (pathtap.js): `/abs/a.ts`, `~/a.md`,
          * `./a.ts` or `src/a.ts`, ending in an extension.
          */
-        val PATH_SHAPE = Regex("""(~/|\.{1,2}/|/|[\w.\-][\w.@+\-]*/)[\w.@+\-/]*\.[A-Za-z]\w{0,9}""")
+        private val PATH_SHAPE =
+            Regex("""(~/|\.{1,2}/|/|[\w.\-][\w.@+\-]*/)[\w.@+\-/]*\.[A-Za-z]\w{0,9}""")
+
+        /** Where paths are written in [text]. */
+        fun written(text: String): List<IntRange> =
+            PATH_SHAPE.findAll(text).map { it.range }.toList()
     }
 }

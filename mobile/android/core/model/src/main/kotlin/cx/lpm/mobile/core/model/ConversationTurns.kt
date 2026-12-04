@@ -5,8 +5,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * What a finished turn came to, under its last entry: how long the agent worked, in
- * seconds, unless its work line says it, and the files it changed.
+ * What a finished turn with no reply to say it came to, under its last entry: how long
+ * the agent worked, in seconds, unless its work line says it, and the files it changed.
  */
 data class ConversationTurnEnd(
     /** The turn's prompt. */
@@ -30,12 +30,15 @@ data class ConversationChanges(val files: List<File>) {
     val removed: Int get() = files.sumOf { it.removed }
 
     companion object {
-        /** Only for more than one edit: a single one's line already says it all. */
-        fun of(items: List<ConversationItem>): ConversationChanges? {
+        /**
+         * By default only for more than one edit: a single one's line already says it
+         * all. [least]: the fewest edits worth adding up.
+         */
+        fun of(items: List<ConversationItem>, least: Int = 2): ConversationChanges? {
             val edits = items.mapNotNull { it.tool }.filter {
                 it.what == "edit" && it.state == ConversationTool.State.Done && it.path.isNotEmpty()
             }
-            if (edits.size <= 1) return null
+            if (edits.size < least) return null
             val files = edits.groupBy { it.path }.map { (path, same) ->
                 File(
                     path = path,
@@ -62,11 +65,14 @@ private val ConversationItem.isPlan: Boolean get() = tool?.todos != null
  *   line, and commands too once they're over, the way the terminal shows them, while a
  *   subagent gets a card of its own, or a line on one card with the others sent off with it;
  * - a finished turn's work, from its prompt to its answer, folds behind one line, its
- *   neighbouring edits as one, and the turn ends with the files it changed;
+ *   neighbouring edits as one; a turn with no reply ends with the files it changed, which
+ *   a reply's own line says otherwise;
  * - to-do updates draw as the list they leave: a finished turn's last one where it
  *   happened, while the live turn's newest is pinned under the list ([livePlan]);
  * - a finished turn's closing words are its reply, which stays out of the fold and
  *   keeps its actions under it, drawn as one entry when written in pieces;
+ * - a turn the reader stopped says, at the stop, the to-dos it had done, the files it had
+ *   edited and what was next;
  * - a failed call that a later run of the same step in its turn put right is retried,
  *   the live turn's too, so it reads the same everywhere;
  * - a day divider where the date changes, the first only when it isn't [today], and a
@@ -108,7 +114,9 @@ fun ConversationRow.Companion.rows(
         }
         val plan = if (finished) turn.lastOrNull { it.isPlan } else null
         val reply = if (finished) closingWords(turn) else null
-        val meta = reply?.let { ConversationReplyMeta.of(prompt, it) }
+        val recap = if (finished) ConversationStopRecap.of(turn) else null
+        // A stopped turn's recap says the files it changed, so its reply's line needn't.
+        val meta = reply?.let { ConversationReplyMeta.of(prompt, it, turn, files = recap == null) }
         val fold = if (prompt != null && finished) foldOf(turn) else null
         if (prompt != null && fold != null) {
             val work = turn.subList(1, fold)
@@ -119,7 +127,11 @@ fun ConversationRow.Companion.rows(
         } else {
             rows += draw(turn, plan, reply = reply, meta = meta)
         }
-        if (finished) {
+        if (recap != null) {
+            val at = rows.indexOfLast { it.id == recap.notice.id }
+            if (at >= 0) rows[at] = ConversationRow.Stopped(recap.notice, recap)
+        }
+        if (finished && reply == null && recap == null) {
             turnEnd(turn, folded = fold != null)?.let { rows += ConversationRow.TurnEnd(it) }
         }
         lastAt = turn.lastOrNull { it.at != null }?.at ?: lastAt
@@ -300,7 +312,8 @@ private fun foldOf(turn: List<ConversationItem>): Int? {
     return end.takeIf { work.size > 1 && work.any { it.tool?.isThought == false } }
 }
 
-private fun workedOf(turn: List<ConversationItem>): Double? {
+/** Seconds from a turn's first entry to its last, when that's a second or more. */
+internal fun workedOf(turn: List<ConversationItem>): Double? {
     val start = turn.firstOrNull()?.at ?: return null
     val end = turn.last().at ?: return null
     return ((end - start) / 1000.0).takeIf { it >= 1 }

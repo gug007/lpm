@@ -1,17 +1,67 @@
+import { AlertCircle, Clock3, Loader2, Pencil, RotateCw, X } from "lucide-react";
 import type { PendingPrompt } from "../../conversation/pending";
-import { BUBBLE } from "./conversationScope";
+import { useConversationScope } from "./conversationScope";
+import { ConversationPromptBubble } from "./ConversationPromptBubble";
 
-// A prompt sent from here that the agent hasn't written down yet: dimmed, as
-// on lpm Link, until the conversation has it.
-export function ConversationPendingPrompt({ prompt }: { prompt: PendingPrompt }) {
+const ACTION =
+  "flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
+
+// A prompt sent from here that the conversation doesn't hold yet: on its way,
+// waiting for the turn under way, or, when it never showed up, a failure that
+// can go again.
+export function ConversationPendingPrompt({ prompt, onDismiss }: { prompt: PendingPrompt; onDismiss: (id: string) => void }) {
+  const { send, edit } = useConversationScope();
+  const status = prompt.failed ? (
+    <div role="alert" className="flex flex-wrap items-center justify-end gap-x-1 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+      <span className="mr-1 flex items-center gap-1 text-[var(--accent-red-text)]">
+        <AlertCircle size={12} aria-hidden="true" />
+        Didn't reach the agent
+      </span>
+      <button
+        type="button"
+        className={`${ACTION} text-[var(--text-secondary)]`}
+        onClick={() => {
+          if (send(prompt.text)) onDismiss(prompt.id);
+        }}
+      >
+        <RotateCw size={11} aria-hidden="true" />
+        Retry
+      </button>
+      <button
+        type="button"
+        className={ACTION}
+        onClick={() => {
+          edit(prompt.text);
+          onDismiss(prompt.id);
+        }}
+      >
+        <Pencil size={11} aria-hidden="true" />
+        Edit
+      </button>
+      <button type="button" className={ACTION} onClick={() => onDismiss(prompt.id)}>
+        <X size={11} aria-hidden="true" />
+        Dismiss
+      </button>
+    </div>
+  ) : (
+    <span role="status" className="flex items-center gap-1 pr-1.5 text-[11px] text-[var(--text-muted)]">
+      {prompt.queued ? (
+        <>
+          <Clock3 size={11} aria-hidden="true" />
+          Queued · goes in after this turn
+        </>
+      ) : (
+        <>
+          <Loader2 size={11} aria-hidden="true" className="animate-spin" />
+          Sending…
+        </>
+      )}
+    </span>
+  );
   return (
     <div className="flex flex-col items-end gap-1 pl-[18%]">
-      <div
-        className={`line-clamp-[12] max-w-full whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2 text-sm leading-[1.45] text-[var(--text-primary)] opacity-60 ${BUBBLE}`}
-      >
-        {prompt.text}
-      </div>
-      <span className="pr-1.5 text-[11px] text-[var(--text-muted)]">{prompt.queued ? "Queued" : "Sending…"}</span>
+      <ConversationPromptBubble id={prompt.id} text={prompt.text} failed={prompt.failed} />
+      {status}
     </div>
   );
 }

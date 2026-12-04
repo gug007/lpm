@@ -45,4 +45,30 @@ class ReplyFooterTest {
             ConversationReplyMeta(turn, null).tagged("claude") { "" }.map { it.item }
         )
     }
+
+    @Test
+    fun `says the time worked and the files changed first`() {
+        val edit = ConversationItem(
+            "e",
+            ConversationItem.Kind.Tool(
+                ConversationTool(
+                    "edit", "Edited", "", false, "/a/session.ts", 3, null, "",
+                    ConversationTool.State.Done
+                )
+            )
+        )
+        val changes = ConversationChanges.of(listOf(edit), least = 1)
+        val turn = ConversationTurnStats.parse(
+            Json.parseToJsonElement("""{"model":"claude-opus-5-5"}""").jsonObject
+        )
+        val meta = ConversationReplyMeta(turn, null, worked = 134.0, changes = changes)
+        assertEquals(
+            listOf("Worked 2m 14s", "1 file", "Opus 5.5"),
+            meta.tagged("claude") { "" }.map { it.text }
+        )
+        assertEquals(
+            listOf(ReplyFooterItem.WORKED, ReplyFooterItem.FILES, ReplyFooterItem.MODEL),
+            meta.tagged("claude") { "" }.map { it.item }
+        )
+    }
 }

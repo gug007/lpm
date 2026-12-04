@@ -87,18 +87,19 @@ class ConversationCompactUiTest {
     private val collapsed = SemanticsMatcher.expectValue(StateDescription, "Collapsed")
 
     @Test
-    fun `a thought rides at the end of the step it led to and opens its words under it`() {
+    fun `a thought with words keeps its own line, its first sentence beside its time`() {
         show(
             tool("t", "think", "Thought for 24s", thinking = "Checking the tests first."),
             tool("r", "run", "Ran", "npm test")
         )
-        compose.onNodeWithContentDescription("Thought for 24s").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Show thinking, Thought for 24s").assertDoesNotExist()
         compose.onNodeWithText("Checking the tests first.").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Show thinking, Thought for 24s")
+        compose.onNodeWithContentDescription("Thought for 24s, Checking the tests first")
             .assert(collapsed)
             .performClick()
         compose.onNodeWithText("Checking the tests first.").assertExists()
-        compose.onNodeWithContentDescription("Hide thinking, Thought for 24s").assert(expanded)
+        compose.onNodeWithContentDescription("Thought for 24s, Checking the tests first")
+            .assert(expanded)
         compose.onNodeWithContentDescription("Done, Ran npm test").assert(collapsed)
     }
 
@@ -114,7 +115,9 @@ class ConversationCompactUiTest {
     fun `a thought with no step to join keeps its own line`() {
         show(tool("t", "think", "Thought for 24s", thinking = "Checking."))
         compose.onNodeWithContentDescription("Show thinking, Thought for 24s").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Thought for 24s").assert(collapsed).performClick()
+        compose.onNodeWithContentDescription("Thought for 24s, Checking")
+            .assert(collapsed)
+            .performClick()
         compose.onNodeWithText("Checking.").assertExists()
     }
 
@@ -126,7 +129,8 @@ class ConversationCompactUiTest {
             tool("r", "run", "Ran", "npm test")
         )
         compose.onNodeWithContentDescription("Show thinking, Thought for 24s").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Thought for 24s").assert(collapsed)
+        compose.onNodeWithContentDescription("Thought for 24s, Checking the tests first")
+            .assert(collapsed)
     }
 
     @Test

@@ -42,6 +42,8 @@ struct AgentConversationView: View {
     /// The agent's status once it's held for `ConversationPace.wait`; nil while it changes.
     @State private var settled: Bool?
     @State private var rewinding: ConversationRewind.Plan?
+    /// A row a quote's reply is in, to bring into view.
+    @State private var reveal: ConversationReveal?
 
     private var ready: Bool { model.demoMode || model.link.isReady }
     private var scheme: ColorScheme { appearance.colorScheme ?? systemScheme }
@@ -69,7 +71,13 @@ struct AgentConversationView: View {
                                                  ? { rewinding = ConversationRewind.plan(list.items, id: $0.id) } : nil,
                                              provider: model.conversationProvider(source),
                                              meter: shown.compaction == nil ? nil : model.conversationMeter(source),
-                                             compaction: shown.compaction)
+                                             compaction: shown.compaction,
+                                             entries: list.items,
+                                             onShowItem: { [rows = shown.rows] id in
+                                                 if let row = rows.first(where: { $0.holds(id) }) {
+                                                     reveal = ConversationReveal(row.id)
+                                                 }
+                                             })
         let last = shown.live ? nil : list.items.last?.id
         let preview = shown.working ? ConversationEditPreview.previewed(list.items) : nil
         // The question on screen for a waiting agent: the list ends on it.
@@ -82,12 +90,12 @@ struct AgentConversationView: View {
         // Grey lines where the answer will land, from the moment a prompt goes in until
         // the agent writes something back.
         let awaiting = agent?.pause == nil
-            && (list.sending.contains { !$0.queued }
-                || (list.loaded && list.sending.isEmpty && (agent?.state == .working || ahead)
+            && (list.sending.contains { !$0.queued && !$0.failed }
+                || (list.loaded && !list.sending.contains { !$0.failed } && (agent?.state == .working || ahead)
                     && (list.items.last?.opensTurn ?? true)))
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
-                            returnToEnd: !list.sending.isEmpty, entries: shown.entries, note: note,
-                            start: newRow, onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
+                            returnToEnd: list.sending.contains { !$0.failed }, entries: shown.entries, note: note,
+                            start: newRow, reveal: reveal, onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
             VStack(alignment: .leading, spacing: 14) {
                 LazyVStack(alignment: .leading, spacing: conversationRowGap) {
                     if list.more { earlier(list) }
@@ -110,7 +118,17 @@ struct AgentConversationView: View {
                 }
                 if let plan = shown.plan { ConversationPlanCard(todos: plan) }
                 ForEach(list.sending) { prompt in
-                    ConversationPendingPrompt(text: prompt.text, queued: prompt.queued)
+                    ConversationPendingPrompt(prompt: prompt, links: actions.promptLinks(nil),
+                                              onRetry: {
+                                                  if onSend(prompt.text) {
+                                                      model.conversations.dismissSending(source.terminal, prompt.id)
+                                                  }
+                                              },
+                                              onEdit: {
+                                                  onCompose(prompt.text)
+                                                  model.conversations.dismissSending(source.terminal, prompt.id)
+                                              },
+                                              onDismiss: { model.conversations.dismissSending(source.terminal, prompt.id) })
                 }
                 if awaiting { ConversationAwaiting() }
                 ConversationStatus(source: source, agent: ahead ? nil : agent, step: ConversationAsk.waitingStep(list.items),

@@ -71,7 +71,8 @@ fun AutomationMessage(
                 message.output,
                 speakingBlock = reading?.block,
                 onSpokenTap = reading?.onTap,
-                followSpoken = reading?.follow
+                followSpoken = reading?.follow,
+                labels = true
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CopyButton(message.output)

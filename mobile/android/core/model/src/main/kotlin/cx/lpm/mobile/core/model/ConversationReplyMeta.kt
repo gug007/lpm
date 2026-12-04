@@ -1,15 +1,24 @@
 package cx.lpm.mobile.core.model
 
+import kotlin.math.roundToLong
+
 /**
  * What a finished turn's reply ran on and took, said beside its actions: from its
  * prompt's `turn` and when the reply came (the desktop's conversation/replyMeta.ts).
  * [at]: when the reply was written, in Unix milliseconds.
  */
-data class ConversationReplyMeta(val turn: ConversationTurnStats?, val at: Long?) {
+data class ConversationReplyMeta(
+    val turn: ConversationTurnStats?,
+    val at: Long?,
+    /** Seconds the turn took, from its prompt to its reply. */
+    val worked: Double? = null,
+    /** The files the turn changed. */
+    val changes: ConversationChanges? = null
+) {
     /**
-     * "Fable 5.2", "High", "18k tokens", "$0.42", "8:05 PM", each left out when unknown.
-     * [options] are the Mac's agents, for Codex's model and the levels' names; [clock]
-     * words a time.
+     * "Worked 2m 14s", "3 files", "Fable 5.2", "High", "18k tokens", "$0.42", "8:05 PM",
+     * each left out when unknown. [options] are the Mac's agents, for Codex's model and
+     * the levels' names; [clock] words a time.
      */
     fun parts(
         provider: String,
@@ -23,6 +32,13 @@ data class ConversationReplyMeta(val turn: ConversationTurnStats?, val at: Long?
         options: List<AgentOption>? = null,
         clock: (Long) -> String
     ): List<Part> = buildList {
+        worked?.let {
+            add(Part(ReplyFooterItem.WORKED, "Worked ${formatDuration(it.roundToLong())}"))
+        }
+        changes?.let {
+            val count = it.files.size
+            add(Part(ReplyFooterItem.FILES, if (count == 1) "1 file" else "$count files"))
+        }
         val model = turn?.model.orEmpty()
         if (model.isNotEmpty()) {
             add(Part(ReplyFooterItem.MODEL, modelName(provider, model, options)))
@@ -41,12 +57,24 @@ data class ConversationReplyMeta(val turn: ConversationTurnStats?, val at: Long?
     data class Part(val item: ReplyFooterItem, val text: String)
 
     companion object {
-        /** Null when there's nothing to say: a reply with no time and a prompt that names no turn. */
-        fun of(prompt: ConversationItem?, reply: List<ConversationItem>): ConversationReplyMeta? {
+        /**
+         * Null when there's nothing to say: a reply with no time, in a turn that names no
+         * stats, took no time and changed nothing. [items] are the turn's entries; [files]
+         * false leaves out the files it changed, for when something else says them.
+         */
+        fun of(
+            prompt: ConversationItem?,
+            reply: List<ConversationItem>,
+            items: List<ConversationItem> = emptyList(),
+            files: Boolean = true
+        ): ConversationReplyMeta? {
             val last = reply.lastOrNull() ?: return null
-            val turn = prompt?.takeIf { it.opensTurn }?.turn
-            if (turn == null && last.at == null) return null
-            return ConversationReplyMeta(turn, last.at)
+            val opens = prompt?.opensTurn == true
+            val turn = if (opens) prompt.turn else null
+            val worked = if (opens) workedOf(items) else null
+            val changes = if (opens && files) ConversationChanges.of(items, least = 1) else null
+            if (turn == null && last.at == null && worked == null && changes == null) return null
+            return ConversationReplyMeta(turn, last.at, worked, changes)
         }
 
         /** What a turn's tokens would cost at API prices, as the Stats screen prices them. */

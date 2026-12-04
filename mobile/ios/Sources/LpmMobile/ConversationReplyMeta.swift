@@ -6,23 +6,35 @@ struct ConversationReplyMeta: Equatable {
     var turn: ConversationTurnStats?
     /// When the reply was written.
     var at: Date?
+    /// Seconds the turn took, from its prompt to its reply.
+    var worked: TimeInterval?
+    /// The files the turn changed.
+    var changes: ConversationChanges?
 
-    /// Nil when there's nothing to say: a reply with no time and a prompt that names no turn.
-    init?(prompt: ConversationItem?, reply: [ConversationItem]) {
+    /// Nil when there's nothing to say: a reply with no time, in a turn that names no
+    /// stats, took no time and changed nothing. `items` are the turn's entries; without
+    /// `files`, the files it changed are left out.
+    init?(prompt: ConversationItem?, reply: [ConversationItem], items: [ConversationItem] = [],
+          files: Bool = true) {
         guard let last = reply.last else { return nil }
-        let turn = prompt?.opensTurn == true ? prompt?.turn : nil
-        guard turn != nil || last.at != nil else { return nil }
-        self.turn = turn
+        let opens = prompt?.opensTurn == true
+        turn = opens ? prompt?.turn : nil
         at = last.at
+        worked = opens ? ConversationRow.workedOf(items[...]) : nil
+        changes = opens && files ? ConversationChanges(items[...], least: 1) : nil
+        guard turn != nil || at != nil || worked != nil || changes != nil else { return nil }
     }
 
-    init(turn: ConversationTurnStats?, at: Date?) {
+    init(turn: ConversationTurnStats?, at: Date?, worked: TimeInterval? = nil, changes: ConversationChanges? = nil) {
         self.turn = turn
         self.at = at
+        self.worked = worked
+        self.changes = changes
     }
 
-    /// "Fable 5.2", "High", "18k tokens", "$0.42", "8:05 PM", each left out when
-    /// unknown. `options` are the Mac's agents, for Codex's model and the levels' names.
+    /// "Worked 2m 14s", "3 files", "Fable 5.2", "High", "18k tokens", "$0.42",
+    /// "8:05 PM", each left out when unknown. `options` are the Mac's agents, for
+    /// Codex's model and the levels' names.
     func parts(provider: String, options: [AgentOption]? = nil) -> [String] {
         tagged(provider: provider, options: options).map(\.text)
     }
@@ -30,6 +42,8 @@ struct ConversationReplyMeta: Equatable {
     /// The parts, each with the reply footer item that says it.
     func tagged(provider: String, options: [AgentOption]? = nil) -> [(item: ReplyFooterItem, text: String)] {
         var parts: [(item: ReplyFooterItem, text: String)] = []
+        if let worked { parts.append((.worked, "Worked \(formatDuration(Int(worked.rounded())))")) }
+        if let changes { parts.append((.files, changes.files.count == 1 ? "1 file" : "\(changes.files.count) files")) }
         let model = turn?.model ?? ""
         if !model.isEmpty { parts.append((.model, Self.modelName(provider, model, options: options))) }
         if let effort = turn?.effort, !effort.isEmpty {
@@ -47,7 +61,7 @@ struct ConversationReplyMeta: Equatable {
         return estimateModelCost(tokens, turn.model, provider: provider, fast: turn.fast)
     }
 
-    private static func modelName(_ provider: String, _ model: String, options: [AgentOption]?) -> String {
+    static func modelName(_ provider: String, _ model: String, options: [AgentOption]?) -> String {
         if provider == "codex" { return option(options, provider, model)?.label ?? model }
         let name = claudeModelName(model)
         return name.isEmpty ? model : name

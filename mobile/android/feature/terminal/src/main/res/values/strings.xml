@@ -29,7 +29,7 @@
     <string name="conversation_error">Couldn\'t Load the Conversation</string>
     <string name="conversation_empty">No Conversation Yet</string>
     <string name="conversation_empty_detail">What you ask and what the agent answers shows up here.</string>
-    <string name="conversation_show_more">Show More</string>
+    <string name="conversation_show_more_lines">Show %1$s More Lines</string>
     <string name="conversation_show_less">Show Less</string>
     <string name="conversation_show_all_lines">Show All %1$s Lines</string>
     <string name="conversation_show_terminal">Show Terminal</string>
@@ -39,8 +39,14 @@
     <string name="conversation_ask_terminal">Terminal</string>
     <string name="conversation_open_in_terminal">Open in Terminal</string>
     <string name="conversation_open_diff">Open Diff</string>
-    <string name="conversation_queued">Queued</string>
+    <string name="conversation_queued">Queued · goes in after this turn</string>
     <string name="conversation_sending">Sending…</string>
+    <string name="conversation_not_reached">Didn\'t reach the agent</string>
+    <string name="conversation_retry">Retry</string>
+    <string name="conversation_edit">Edit</string>
+    <string name="conversation_dismiss">Dismiss</string>
+    <string name="conversation_quote_label">Quote</string>
+    <string name="conversation_quote_shows_reply">Shows the reply</string>
     <string name="conversation_open_file">Open File</string>
     <string name="conversation_nothing_more">Nothing more to show.</string>
     <string name="conversation_expanded">Expanded</string>
@@ -110,6 +116,9 @@
     <string name="conversation_copy_command">Copy Command</string>
     <string name="conversation_copy_output">Copy Output</string>
     <string name="conversation_copy_path">Copy Path</string>
+    <string name="conversation_copy_link">Copy Link</string>
+    <string name="conversation_open_link">Open</string>
+    <string name="conversation_open_named_link">Open %1$s</string>
     <string name="conversation_output">Output</string>
     <string name="conversation_copied">Copied</string>
     <string name="conversation_done">Done</string>
@@ -398,4 +407,27 @@
     <string name="history_delete_folder">Delete folder</string>
     <string name="history_draft">Draft</string>
     <string name="history_empty_text">(empty)</string>
+    <plurals name="conversation_recap_todos">
+        <item quantity="one">%1$d of %2$d to-do done</item>
+        <item quantity="other">%1$d of %2$d to-dos done</item>
+    </plurals>
+    <plurals name="conversation_recap_edited">
+        <item quantity="one">Edited %1$d file</item>
+        <item quantity="other">Edited %1$d files</item>
+    </plurals>
+    <string name="conversation_recap_more">%1$s and %2$s more</string>
+    <string name="conversation_recap_next">Next was %1$s</string>
+    <string name="conversation_recap_undo">Undo Edits…</string>
+    <string name="conversation_details">Details</string>
+    <string name="conversation_details_worked">Worked</string>
+    <string name="conversation_details_model">Model</string>
+    <string name="conversation_details_reasoning">Reasoning</string>
+    <string name="conversation_details_tokens">Tokens</string>
+    <string name="conversation_details_cost">Cost</string>
+    <string name="conversation_details_replied">Replied</string>
+    <string name="conversation_details_written">%1$s written</string>
+    <string name="conversation_details_read_new">%1$s read new</string>
+    <string name="conversation_details_read_cache">%1$s read from cache</string>
+    <string name="conversation_details_api_cost">%1$s at API prices</string>
+    <string name="conversation_details_more">and %1$s more</string>
 </resources>

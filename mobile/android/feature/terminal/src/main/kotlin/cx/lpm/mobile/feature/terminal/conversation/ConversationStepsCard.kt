@@ -15,7 +15,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationRow
-import cx.lpm.mobile.core.model.ConversationStepLine
 
 /**
  * The card neighbouring steps share, a line each with a hairline between. The compact
@@ -31,7 +30,7 @@ internal fun ConversationStepsCard(
     preview: String? = null
 ) {
     if (compactChat()) {
-        val lines = remember(row.steps) { ConversationStepLine.of(row.steps) }
+        val lines = remember(row.steps) { stepLines(row.steps) }
         CompositionLocalProvider(LocalStepLines provides true) {
             Column(modifier.fillMaxWidth()) {
                 lines.forEach { line ->

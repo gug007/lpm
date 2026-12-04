@@ -2,7 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { NoticeItem } from "../../conversation/types";
+import type { StopRecap } from "../../conversation/stopRecap";
+import type { NoticeItem, PromptItem } from "../../conversation/types";
 import { ConversationNotice } from "./ConversationNotice";
 import {
   ConversationScopeContext,
@@ -42,13 +43,13 @@ afterEach(() => {
   container.remove();
 });
 
-function show(item: NoticeItem, state: Partial<ConversationState> = {}, value = scope) {
+function show(item: NoticeItem, state: Partial<ConversationState> = {}, value = scope, recap?: StopRecap) {
   const shown: ConversationState = { live: false, revealed: false, newest: item.id, stopped: new Map(), ...state };
   act(() =>
     root.render(
       <ConversationScopeContext.Provider value={value}>
         <ConversationStateProvider value={shown}>
-          <ConversationNotice item={item} />
+          <ConversationNotice item={item} recap={recap} />
         </ConversationStateProvider>
       </ConversationScopeContext.Provider>,
     ),
@@ -102,5 +103,36 @@ describe("ConversationNotice", () => {
     expect(button("Continue")).toBeUndefined();
     show(item, { live: true });
     expect(button("Continue")).toBeUndefined();
+  });
+
+  it("recaps where a stopped turn had got to, offering to go on or undo its edits", () => {
+    const item: NoticeItem = { id: "n", kind: "notice", text: "Interrupted", notice: "interrupted" };
+    const prompt: PromptItem = { id: "p", kind: "prompt", text: "Fix the race" };
+    const rewind = vi.fn();
+    const recap: StopRecap = {
+      notice: item,
+      prompt,
+      todos: { done: 2, total: 4 },
+      next: "Add a test for the lock",
+      files: [
+        { path: "/a/session.ts", name: "session.ts", added: 12, removed: 3 },
+        { path: "/a/auth.ts", name: "auth.ts", added: 2 },
+      ],
+    };
+    show(item, { stopped: new Map([["n", 64]]), rewind }, scope, recap);
+    const text = container.textContent ?? "";
+    expect(text).toContain("You stopped Claude after 1m 4s");
+    expect(text).toContain("2 of 4 to-dos done");
+    expect(text).toContain("Edited 2 files+14−3session.ts, auth.ts");
+    expect(text).toContain("Next wasAdd a test for the lock");
+    act(() => button("Continue")!.click());
+    expect(send).toHaveBeenCalledWith("continue");
+    act(() => button("Undo edits…")!.click());
+    expect(rewind).toHaveBeenCalledWith(prompt);
+    show(item, { newest: "later", rewind }, scope, recap);
+    expect(button("Continue")).toBeUndefined();
+    expect(button("Undo edits…")).toBeUndefined();
+    show(item, {}, scope, { ...recap, files: undefined });
+    expect(button("Undo edits…")).toBeUndefined();
   });
 });

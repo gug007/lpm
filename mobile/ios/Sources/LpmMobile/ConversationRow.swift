@@ -24,10 +24,12 @@ enum ConversationRow: Identifiable, Equatable {
     /// Above a prompt sent `hours` after what came before it, the same day.
     case gap(hours: Int, first: String)
     case turnEnd(ConversationTurnEnd)
+    /// A stop that ended its turn, and where the turn had got to.
+    case stopped(ConversationItem, recap: ConversationStopRecap)
 
     var id: String {
         switch self {
-        case .item(let item), .reply(let item, _, _), .agent(let item): return item.id
+        case .item(let item), .reply(let item, _, _), .agent(let item), .stopped(let item, _): return item.id
         case .agents(let items): return "agents:" + (items.first?.id ?? "")
         case .plan(let id, _): return id
         case .steps(let steps): return "steps:" + (steps.first?.firstCall?.id ?? "")
@@ -41,7 +43,7 @@ enum ConversationRow: Identifiable, Equatable {
     /// Whether entry `id` is in this row, folded away or not.
     func holds(_ id: String) -> Bool {
         switch self {
-        case .item(let item), .agent(let item): return item.id == id
+        case .item(let item), .agent(let item), .stopped(let item, _): return item.id == id
         case .reply(let item, let lead, _): return item.id == id || lead.contains { $0.id == id }
         case .agents(let items): return items.contains { $0.id == id }
         case .plan(let plan, _): return plan == id

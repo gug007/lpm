@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// What happened to the conversation itself. A failed request is a card that says
-/// the turn stopped; a stop is a quiet line; after a compaction the agent no longer
-/// sees what's above, which a band says. Under the last entry, with the agent idle,
-/// each offers the next step.
+/// the turn stopped; a stop is a quiet line, or a recap of where the turn had got to
+/// when it had to-dos or edits; after a compaction the agent no longer sees what's
+/// above, which a band says. Under the last entry, with the agent idle, each offers
+/// the next step.
 struct ConversationNoticeView: View {
     @Environment(AppModel.self) private var model
     /// What the agent is told to pick up where it left off.
@@ -18,20 +19,29 @@ struct ConversationNoticeView: View {
     let actions: ConversationRowActions
     /// The context meter, on the newest compacted notice.
     var meter: ConversationMeter?
+    /// Where a stopped turn had got to, said in place of the line.
+    var recap: ConversationStopRecap?
     @State private var notSent = false
 
     var body: some View {
-        switch kind {
-        case .compacted?: ConversationCompacted(meter: meter)
-        case .error?: failed
-        case .interrupted?: stopped
-        case nil:
-            Text(text)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 2)
+        Group {
+            switch kind {
+            case .compacted?: ConversationCompacted(meter: meter)
+            case .error?: failed
+            case .interrupted?: stopped
+            case nil:
+                Text(text)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 2)
+            }
+        }
+        .alert("Couldn't send it", isPresented: $notSent) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Try from the terminal.")
         }
     }
 
@@ -69,11 +79,6 @@ struct ConversationNoticeView: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .task(id: next) { if limited { model.readLimitAccounts() } }
-        .alert("Couldn't send it", isPresented: $notSent) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Try from the terminal.")
-        }
     }
 
     /// Under the last entry, a failed request that reads as a usage limit.
@@ -85,22 +90,24 @@ struct ConversationNoticeView: View {
         limited ? model.limitMove(actions.source) : nil
     }
 
+    @ViewBuilder
     private var stopped: some View {
-        HStack(spacing: 8) {
-            Text("You stopped \(actions.agent)" + (after.map { " after \(formatDuration($0))" } ?? ""))
-                .foregroundStyle(.secondary)
-            if next {
-                Button("Continue", action: carryOn)
-                    .fontWeight(.semibold)
+        let said = "You stopped \(actions.agent)" + (after.map { " after \(formatDuration($0))" } ?? "")
+        if let recap {
+            ConversationStopRecapCard(recap: recap, said: said, next: next, onContinue: carryOn,
+                                      onRewind: actions.onRewind)
+        } else {
+            HStack(spacing: 8) {
+                Text(said)
+                    .foregroundStyle(.secondary)
+                if next {
+                    Button("Continue", action: carryOn)
+                        .fontWeight(.semibold)
+                }
             }
-        }
-        .font(.footnote)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 2)
-        .alert("Couldn't send it", isPresented: $notSent) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Try from the terminal.")
+            .font(.footnote)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 2)
         }
     }
 

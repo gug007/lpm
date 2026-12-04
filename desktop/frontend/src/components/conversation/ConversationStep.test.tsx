@@ -11,7 +11,11 @@ import {
 } from "./conversationScope";
 import { ConversationStateProvider } from "./ConversationStateProvider";
 
-vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
+const openUrl = vi.fn();
+vi.mock("../../../bridge/runtime", () => ({
+  EventsOn: () => () => {},
+  BrowserOpenURL: (url: string) => openUrl(url),
+}));
 const detail = vi.fn();
 vi.mock("../../../bridge/commands", () => ({
   AgentConversationDetail: (...args: unknown[]) => detail(...args),
@@ -147,5 +151,18 @@ describe("ConversationStep", () => {
     show({ ...command, verb: "Ran", state: "failed", note: "2 failing", retried: true }, true);
     expect(mark()).toBe("Retried");
     expect(container.innerHTML).not.toContain("accent-red");
+  });
+
+  it("opens the artifact a publish made from the end of its line", () => {
+    const url = "https://claude.ai/artifact/N7KUPNcPs33FA5jDbbwD5M";
+    show({ id: "a", kind: "tool", what: "other", verb: "Updated artifact", subject: "Q3 plan", state: "done", link: url }, true);
+    const open = container.querySelector<HTMLAnchorElement>('a[aria-label="Open Q3 plan"]');
+    expect(open?.getAttribute("href")).toBe(url);
+    expect(container.querySelector("button[aria-expanded]")?.contains(open!)).toBe(false);
+    act(() => open?.click());
+    expect(openUrl).toHaveBeenCalledWith(url);
+    expect(container.querySelector("button[aria-expanded]")?.getAttribute("aria-expanded")).toBe("false");
+    show({ id: "b", kind: "tool", what: "other", verb: "Used", subject: "read_file", state: "done" }, true);
+    expect(container.querySelector("a")).toBeNull();
   });
 });

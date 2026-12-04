@@ -27,5 +27,8 @@ struct ConversationStepMenu: View {
             Button { UIPasteboard.general.string = tool.path } label: { Label("Copy Path", systemImage: "link") }
             Button { onOpenPath(tool.path) } label: { Label("Open File", systemImage: "doc.text") }
         }
+        if !tool.link.isEmpty {
+            Button { UIPasteboard.general.string = tool.link } label: { Label("Copy Link", systemImage: "link") }
+        }
     }
 }

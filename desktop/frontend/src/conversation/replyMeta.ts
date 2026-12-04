@@ -1,12 +1,14 @@
 import { claudeModelName, claudeModelValue } from "../claudeReadback";
 import { effortLabel, modelLabel } from "../agentModelSwitch";
 import { estimateModelCost } from "../components/stats/statsCost";
+import { count } from "../count";
 import { capitalized } from "../generate";
-import { formatCost } from "../jobsFormat";
+import { formatCost, formatDuration } from "../jobsFormat";
 import { clockLabel } from "../sendLater/time";
 import type { TokenUsage } from "../types";
 import type { ReplyDetail } from "./replyFooter";
 import { opensTurn } from "./teammates";
+import { changedFiles, filesTotal, workedOf, type ChangedFile } from "./turnEnd";
 import type { ConversationItem, TextItem, TurnStats } from "./types";
 
 /** What a finished turn's reply ran on and took, said beside its actions. */
@@ -14,17 +16,32 @@ export interface ReplyMeta {
   turn?: TurnStats;
   /** When the reply was written. */
   at?: number;
+  /** Seconds the turn took, from its prompt to its reply. */
+  worked?: number;
+  /** The files the turn changed. */
+  files?: ChangedFile[];
 }
 
-export function replyMetaOf(turn: ConversationItem[], reply: TextItem[] | undefined): ReplyMeta | undefined {
+// `withFiles` false when something else under the reply says the files.
+export function replyMetaOf(
+  turn: ConversationItem[],
+  reply: TextItem[] | undefined,
+  withFiles = true,
+): ReplyMeta | undefined {
   const last = reply?.at(-1);
+  if (!last) return undefined;
   const prompt = opensTurn(turn[0]) ? turn[0] : undefined;
-  if (!last || (!prompt?.turn && last.at === undefined)) return undefined;
-  return { turn: prompt?.turn, at: last.at };
+  const meta: ReplyMeta = {};
+  if (prompt?.turn) meta.turn = prompt.turn;
+  if (last.at !== undefined) meta.at = last.at;
+  const worked = prompt && workedOf(turn);
+  if (worked !== undefined) meta.worked = worked;
+  const files = prompt && withFiles ? changedFiles(turn, 1) : undefined;
+  if (files) meta.files = files;
+  return Object.keys(meta).length > 0 ? meta : undefined;
 }
 
-export const sameMeta = (a?: ReplyMeta, b?: ReplyMeta) =>
-  a === b || (a?.at === b?.at && JSON.stringify(a?.turn) === JSON.stringify(b?.turn));
+export const sameMeta = (a?: ReplyMeta, b?: ReplyMeta) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 // "18.4k", "1.2M".
 export function tokenCount(n: number): string {
@@ -60,28 +77,33 @@ export function turnCost(provider: MetaProvider, turn: TurnStats): number | unde
 export interface MetaPart {
   item: ReplyDetail;
   text: string;
-  /** What the part means, for its tooltip. */
-  title?: string;
+  /** The lines the turn's files gained and lost. */
+  lines?: { added: number; removed: number };
 }
 
-// "Fable 5.2", "High", "18.4k tokens", "$0.42", "8:05 PM".
+// "Worked 2m 14s", "3 files", "Fable 5.2", "High", "18.4k tokens", "$0.42", "8:05 PM".
 export function metaParts(provider: MetaProvider, meta: ReplyMeta): MetaPart[] {
   const parts: MetaPart[] = [];
   const turn = meta.turn ?? {};
-  if (turn.model) parts.push({ item: "model", text: modelOf(provider, turn.model), title: turn.model });
-  if (turn.effort) parts.push({ item: "effort", text: effortOf(provider, turn.model ?? "", turn.effort), title: "Reasoning level" });
+  if (meta.worked !== undefined) parts.push({ item: "worked", text: `Worked ${formatDuration(meta.worked)}` });
+  if (meta.files?.length) {
+    const lines = { added: filesTotal(meta.files, "added"), removed: filesTotal(meta.files, "removed") };
+    parts.push({ item: "files", text: count(meta.files.length, "file", "files"), lines });
+  }
+  if (turn.model) parts.push({ item: "model", text: modelOf(provider, turn.model) });
+  if (turn.effort) parts.push({ item: "effort", text: effortOf(provider, turn.model ?? "", turn.effort) });
   if (turn.tokens && turn.tokens.outputTokens > 0) {
-    parts.push({ item: "tokens", text: tokensLabel(turn.tokens.outputTokens), title: tokensTitle(turn.tokens) });
+    parts.push({ item: "tokens", text: tokensLabel(turn.tokens.outputTokens) });
   }
   const cost = turnCost(provider, turn);
   if (cost !== undefined && cost > 0) {
-    parts.push({ item: "cost", text: formatCost(cost), title: "What this turn would cost at API prices" });
+    parts.push({ item: "cost", text: formatCost(cost) });
   }
   if (meta.at !== undefined) parts.push({ item: "time", text: clockLabel(meta.at) });
   return parts;
 }
 
-function tokensTitle(tokens: TokenUsage): string {
+export function tokensTitle(tokens: TokenUsage): string {
   const read = tokens.cacheReadInputTokens;
   const fresh = Math.max(0, tokens.inputTokens - read);
   return [

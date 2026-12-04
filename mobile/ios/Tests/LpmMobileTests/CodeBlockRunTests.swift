@@ -4,12 +4,24 @@ import XCTest
 final class CodeBlockRunTests: XCTestCase {
     func testAFenceKeepsTheLanguageItNames() {
         let blocks = MarkdownBlock.parse("Run:\n\n```console\n$ npm test\n```\n\n```\nThanks!\n```")
-        guard case .code(let wraps, let language) = blocks[1].kind else { return XCTFail("not code") }
+        guard case .code(let wraps, let language, let file) = blocks[1].kind else { return XCTFail("not code") }
         XCTAssertEqual(language, "console")
         XCTAssertFalse(wraps)
-        guard case .code(let prose, let none) = blocks[2].kind else { return XCTFail("not code") }
+        XCTAssertNil(file)
+        guard case .code(let prose, let none, _) = blocks[2].kind else { return XCTFail("not code") }
         XCTAssertEqual(none, "")
         XCTAssertTrue(prose)
+    }
+
+    /// The desktop's codeBlockInfo.test.ts.
+    func testAFenceNamesTheFileItShowsOnItsLanguageInItsPlaceOrAfterIt() {
+        XCTAssertEqual(MarkdownCodeInfo.of("```ts:src/auth.ts:40").language, "ts")
+        XCTAssertEqual(MarkdownCodeInfo.of("```ts:src/auth.ts:40").file, CodeFile(raw: "src/auth.ts", line: 40, col: 0))
+        XCTAssertEqual(MarkdownCodeInfo.of("```src/auth.ts").language, "ts")
+        XCTAssertEqual(MarkdownCodeInfo.of(#"```ts title="src/auth.ts""#).file?.raw, "src/auth.ts")
+        XCTAssertEqual(MarkdownCodeInfo.of("```rust src/main.rs#L12").file, CodeFile(raw: "src/main.rs", line: 12, col: 0))
+        XCTAssertNil(MarkdownCodeInfo.of("```shell-session with words").file)
+        XCTAssertEqual(MarkdownCodeInfo.of("```").language, "")
     }
 
     func testOnlyAShellBlockRuns() {

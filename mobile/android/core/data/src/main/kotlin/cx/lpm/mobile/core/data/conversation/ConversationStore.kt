@@ -250,7 +250,8 @@ class ConversationStore(private val session: MacSession) : SessionStore {
 
     /**
      * Shows a prompt sent from here until the transcript has it: an agent at work
-     * takes it only once it gets to it.
+     * takes it only once it gets to it. Past that it never reached the agent, and
+     * says so until it's put away.
      */
     fun noteSent(terminal: String, text: String) {
         val project = watched[terminal]?.project ?: return
@@ -263,10 +264,22 @@ class ConversationStore(private val session: MacSession) : SessionStore {
             do {
                 delay(SENDING_LAPSE_MS)
             } while (isWorking(project, terminal))
+            val sending = state.value.lists[terminal]?.sending.orEmpty()
+            if (sending.none { it.id == pending.id }) return@launch
             edit(terminal) { list ->
-                list.copy(sending = list.sending.filterNot { it.id == pending.id })
+                list.copy(
+                    sending = list.sending.map {
+                        if (it.id == pending.id) it.copy(failed = true) else it
+                    }
+                )
             }
         }
+    }
+
+    /** Puts away a prompt that didn't reach the agent. */
+    fun dismissSending(terminal: String, id: String) {
+        if (state.value.lists[terminal] == null) return
+        edit(terminal) { list -> list.copy(sending = list.sending.filterNot { it.id == id }) }
     }
 
     private fun isWorking(project: String, terminal: String): Boolean {

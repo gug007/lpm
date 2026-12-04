@@ -1155,6 +1155,7 @@ function PaneViewImpl(props: PaneViewProps) {
             }
             onSubmit={(input) => onSubmitInput(composerTab.id, input)}
             onFocusTerminal={() => onFocusTerminalInput(composerTab.id)}
+            inChat={showsConversation}
             agentWaiting={composerStatus?.state === "needs-you"}
             agentWorking={composerStatus?.state === "working"}
             onRunInDuplicates={onRunInDuplicates}

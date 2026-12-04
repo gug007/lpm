@@ -187,7 +187,8 @@ private struct AutomationMessage: View {
             if !entry.output.isEmpty {
                 MarkdownText(entry.output, speakingBlock: isReading ? model.speech.speakingBlock : nil,
                              follow: isReading ? model.speech.follow.token : nil,
-                             onTapRead: isReading ? { model.speech.jump(block: $0, offset: 0) } : nil)
+                             onTapRead: isReading ? { model.speech.jump(block: $0, offset: 0) } : nil,
+                             labels: true)
                 HStack(spacing: 0) {
                     // The markdown source, so links and structure survive a paste elsewhere.
                     CopyIconButton(text: entry.output, label: "Copy message", size: CGSize(width: 30, height: 28),

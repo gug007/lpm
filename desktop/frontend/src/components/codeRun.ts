@@ -1,8 +1,17 @@
 import { createContext } from "react";
+import type { CodeFile } from "./codeBlockInfo";
 
 // What a shell block's Run in terminal does where a project is at hand: with
 // none, a block offers Copy alone.
 export const CodeRunContext = createContext<((command: string) => void) | null>(null);
+
+// Where a block that names a file can open it at its line: with none, the
+// block only says the file's name.
+export const CodeOpenContext = createContext<((file: CodeFile) => void) | null>(null);
+
+// Find is looking through the words: a folded block shows every line, so no
+// match is folded away.
+export const CodeRevealContext = createContext(false);
 
 const SHELL_LANGS = new Set(["sh", "bash", "zsh", "shell", "console", "shell-session", "shellsession", "terminal"]);
 

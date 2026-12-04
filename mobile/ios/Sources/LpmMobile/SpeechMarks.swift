@@ -32,7 +32,7 @@ struct SpeechMarks {
     init(_ markdown: String, segments: [SpeechSegment]) {
         var sentences = [Sentence?](repeating: nil, count: segments.count)
         let read = Dictionary(grouping: segments.indices) { segments[$0].blockID }
-        for block in MarkdownBlock.parse(markdown) {
+        for block in MarkdownBlock.parse(markdown, labels: true) {
             guard let indices = read[block.id] else { continue }
             let shown = MarkdownProse.plain(block.text) as NSString
             for (i, words) in zip(indices, Self.align(shown, indices.map { segments[$0].text })) {

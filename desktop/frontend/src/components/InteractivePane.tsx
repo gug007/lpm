@@ -48,6 +48,7 @@ import { stripAnsi } from "./terminal/filterLines";
 import { registerPathLinkProvider } from "./terminal/pathLinkProvider";
 import { registerCommandLinkProvider } from "./terminal/commandLinkProvider";
 import { installLinkHoverRefresh } from "./terminal/linkHoverRefresh";
+import { holdMouseModesWhileDragging } from "./terminal/holdMouseModesWhileDragging";
 import { registerFileDropHandler } from "../fileDrop";
 import { useTerminalFont } from "../hooks/useTerminalFont";
 import { logDiagnostic } from "../diagnostics";
@@ -273,6 +274,7 @@ interface InteractiveSession {
   pathLinkDisposable: IDisposable | null;
   commandLinkDisposable: IDisposable | null;
   osc52Disposable: IDisposable | null;
+  mouseModesDisposable: IDisposable | null;
 
   // Copy routed to the mouse-owning app (Claude Code's Ctrl+C-with-selection);
   // exposed so the context menu shares the ⌘C path's gates.
@@ -319,6 +321,7 @@ function disposeSession(s: InteractiveSession) {
   s.pathLinkDisposable?.dispose();
   s.commandLinkDisposable?.dispose();
   s.osc52Disposable?.dispose();
+  s.mouseModesDisposable?.dispose();
   s.term.dispose();
   s.host.remove();
 }
@@ -836,6 +839,7 @@ function createInteractiveSession(
     pathLinkDisposable: null,
     commandLinkDisposable: null,
     osc52Disposable: null,
+    mouseModesDisposable: null,
     canAppCopy,
     tryAppCopy,
     destroy: () => {},
@@ -853,6 +857,7 @@ function createInteractiveSession(
   } catch {}
 
   installLinkHoverRefresh(term, host);
+  session.mouseModesDisposable = holdMouseModesWhileDragging(term, host);
 
   // OSC 52: programs that own their selection (Claude Code under mouse
   // reporting) copy by emitting the selected text; land it in the system

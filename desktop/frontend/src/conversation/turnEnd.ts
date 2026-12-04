@@ -37,12 +37,12 @@ export function turnEnd(turn: ConversationItem[], folded: boolean): TurnEnd | nu
 
 const sum = (a?: number, b?: number) => (a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0));
 
-// Only for more than one edit: a single one's line already says it all.
-export function changedFiles(items: ConversationItem[]): ChangedFile[] | undefined {
+// By default only for more than one edit: a single one's line already says it all.
+export function changedFiles(items: ConversationItem[], least = 2): ChangedFile[] | undefined {
   const edits = items.filter(
     (item): item is ToolItem => item.kind === "tool" && item.what === "edit" && item.state === "done" && !!item.path,
   );
-  if (edits.length < 2) return undefined;
+  if (edits.length < least) return undefined;
   const files: ChangedFile[] = [];
   for (const edit of edits) {
     const path = edit.path!;

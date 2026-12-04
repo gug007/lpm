@@ -107,20 +107,27 @@ tags: [demo, terminal, conversation]
     visible: "Good call.*"
     timeout: 8000
 - takeScreenshot: 4-sent
-# The turn the prompt ended folds its work behind one line, which opens to it, and
-# closes with the files it changed.
+# The turn the prompt ended says what it came to on its reply's line, whose files
+# open their list under the reply, and folds its work behind one line, which opens
+# to it.
 - scrollUntilVisible:
-    element: "4 files changed.*"
+    element: "4 files, .*"
     direction: UP
+- tapOn: "4 files, .*"
+- extendedWaitUntil:
+    visible: "4 files changed.*"
+    timeout: 5000
+- takeScreenshot: 5-files
+# The work's line names its agents; the reply's line never does.
 - scrollUntilVisible:
-    element: "Worked.*"
+    element: "Worked.*2 agents.*"
     direction: UP
-- tapOn: "Worked.*"
+- tapOn: "Worked.*2 agents.*"
 - scrollUntilVisible:
     element: "(.*, )?Find where checkout charges the card.*"
     direction: UP
 - assertVisible: "2 agents.*"
-- takeScreenshot: 5-work
+- takeScreenshot: 6-work
 # The chat's key bar keeps only the keys that stop the agent.
 - assertVisible: "Control C"
 - assertNotVisible: "Shift Tab"

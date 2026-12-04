@@ -5,7 +5,7 @@ import { Tooltip } from "./ui/Tooltip";
 
 // Send's seat while the agent works and nothing is typed, at Send's width so
 // the row holds still: stops it, as Esc in its terminal would. Esc here first
-// moves to the terminal, so it takes two.
+// moves to the terminal, or over the chat waits for a second, so it takes two.
 export function ComposerStopButton({ onStop }: { onStop: () => void }) {
   return (
     <Tooltip content="Stop  ·  Esc Esc" delay={COMPOSER_TOOLTIP_DELAY_MS}>

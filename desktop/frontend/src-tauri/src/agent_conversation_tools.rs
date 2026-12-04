@@ -229,11 +229,14 @@ pub(crate) fn short_command(command: &str) -> String {
     one_line(rest)
 }
 
-fn other(name: &str) -> ToolCall {
-    let Some((server, tool)) = name
-        .strip_prefix("mcp__")
+/// The server and tool an MCP call names: `mcp__<server>__<tool>`.
+pub(crate) fn mcp(name: &str) -> Option<(&str, &str)> {
+    name.strip_prefix("mcp__")
         .and_then(|rest| rest.split_once("__"))
-    else {
+}
+
+fn other(name: &str) -> ToolCall {
+    let Some((server, tool)) = mcp(name) else {
         return ToolCall::new(What::Other, "Using", name)
             .code()
             .then("Used");

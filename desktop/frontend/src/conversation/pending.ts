@@ -11,6 +11,8 @@ export interface PendingPrompt {
   at: number;
   /** Sent while the agent was busy with a turn: it takes it when it gets to it. */
   queued: boolean;
+  /** Never showed up in the conversation: it didn't reach the agent. */
+  failed?: boolean;
 }
 
 type Listener = (text: string) => void;
@@ -54,8 +56,8 @@ const words = (text: string) => text.replace(/\s+/g, " ").trim();
 // The prompts still on their way once the list holds `items`. `known` is the
 // newest entry the last look saw: null when the list was empty, undefined when
 // it was never read. Each prompt after it takes the pending one with its words,
-// else the oldest, as an agent takes them in order; with nothing to go from,
-// only the words count.
+// else the oldest still on its way, as an agent takes them in order; with
+// nothing to go from, only the words count.
 export function settlePending(
   pending: PendingPrompt[],
   items: ConversationItem[],
@@ -68,7 +70,7 @@ export function settlePending(
   for (const item of inOrder ? items.slice(anchor + 1) : items) {
     if (item.kind !== "prompt" || left.length === 0) continue;
     let match = left.findIndex((prompt) => words(prompt.text) === words(item.text));
-    if (match === -1 && inOrder) match = 0;
+    if (match === -1 && inOrder) match = Math.max(0, left.findIndex((prompt) => !prompt.failed));
     if (match !== -1) left.splice(match, 1);
   }
   return left.length === pending.length ? pending : left;

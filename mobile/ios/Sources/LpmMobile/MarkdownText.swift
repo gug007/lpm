@@ -22,9 +22,11 @@ struct MarkdownText: View {
     /// Opens a terminal with a shell block's commands typed, for its Run in Terminal.
     private let run: ((String) -> Void)?
 
+    /// `labels`: the words are an agent's, whose paragraphs opening "Warning:" are callouts.
     init(_ text: String, speakingBlock: Int? = nil, follow: Int? = nil, onTapRead: ((Int) -> Void)? = nil,
-         selectable: Bool = true, link: ((String) -> URL?)? = nil, run: ((String) -> Void)? = nil) {
-        blocks = MarkdownBlock.parse(text)
+         selectable: Bool = true, link: ((String) -> URL?)? = nil, run: ((String) -> Void)? = nil,
+         labels: Bool = false) {
+        blocks = MarkdownBlock.parse(text, labels: labels)
         self.speakingBlock = speakingBlock
         self.follow = follow
         self.onTapRead = onTapRead
@@ -41,6 +43,7 @@ struct MarkdownText: View {
             case .code: return block.text
             case .rule: return ""
             case .listItem(let marker, let depth): return String(repeating: "  ", count: depth) + marker + " " + words
+            case .callout(let kind): return kind.label + ": " + words
             case .heading, .paragraph: return words
             }
         }
@@ -86,8 +89,19 @@ struct MarkdownText: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.leading, CGFloat(depth) * 16)
-        case .code(let wraps, let language):
-            MarkdownCodeBlock(code: block.text, language: language, wraps: wraps, run: run)
+        case .callout(let kind):
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: kind.symbol)
+                    .font(.footnote)
+                    .foregroundStyle(kind.color)
+                    .accessibilityHidden(true)
+                (Text(kind.label).bold().foregroundColor(kind.color) + Text(" ")
+                    + Text(MarkdownInline.render(block.text, link: link)))
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        case .code(let wraps, let language, let file):
+            MarkdownCodeBlock(code: block.text, language: language, file: file, wraps: wraps, run: run, link: link)
         case .rule:
             Divider().padding(.vertical, 2)
         }
@@ -119,9 +133,11 @@ struct MarkdownBlock: Identifiable {
         case heading(Int)
         case paragraph
         case listItem(marker: String, depth: Int)
-        /// A fence, with the language it names; `wraps` when it has none, or a
-        /// prose one.
-        case code(wraps: Bool, language: String)
+        /// A note, tip or warning the words call out, its text the words after its kind.
+        case callout(CalloutKind)
+        /// A fence, with the language and file it names; `wraps` when it has no
+        /// language, or a prose one.
+        case code(wraps: Bool, language: String, file: CodeFile?)
         case rule
     }
 
@@ -136,12 +152,15 @@ extension MarkdownBlock {
     /// Single pass over the lines: a fence swallows everything up to its closing
     /// fence, a blank line ends a paragraph, and anything unrecognized is
     /// paragraph text. Soft line breaks inside a paragraph are kept, because
-    /// these documents use them as real breaks.
-    static func parse(_ source: String) -> [MarkdownBlock] {
+    /// these documents use them as real breaks. A quote that opens with one of
+    /// GitHub's alerts, `> [!WARNING]`, is a callout; given `labels`, so is a
+    /// paragraph that opens with a kind's name and a colon, as an agent writes one.
+    static func parse(_ source: String, labels: Bool = false) -> [MarkdownBlock] {
         var blocks: [MarkdownBlock] = []
         var paragraph: [String] = []
+        var quote: [String] = []
         var fenced: [String]?
-        var fenceLanguage = ""
+        var fenceOpening = ""
         var nextId = 0
 
         func emit(_ kind: Kind, _ text: String) {
@@ -150,21 +169,43 @@ extension MarkdownBlock {
         }
         func flushParagraph() {
             guard !paragraph.isEmpty else { return }
-            emit(.paragraph, paragraph.joined(separator: "\n"))
+            let text = paragraph.joined(separator: "\n")
+            if labels, let callout = CalloutKind.labeled(text) {
+                emit(.callout(callout.kind), callout.text)
+            } else {
+                emit(.paragraph, text)
+            }
             paragraph = []
+        }
+        func flushQuote() {
+            guard let first = quote.first else { return }
+            if let alert = CalloutKind.alert(first) {
+                flushParagraph()
+                let rest = quote.dropFirst().drop { $0.isEmpty }
+                let title = alert.title.isEmpty ? [] : ["**\(alert.title)**"]
+                emit(.callout(alert.kind), (title + rest).joined(separator: "\n"))
+            } else {
+                paragraph += quote.map { "> " + $0 }
+            }
+            quote = []
         }
 
         for line in source.components(separatedBy: "\n") {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
 
+            if fenced == nil, trimmed.hasPrefix(">") {
+                quote.append(trimmed.dropFirst().trimmingCharacters(in: .whitespaces))
+                continue
+            }
+            if fenced == nil { flushQuote() }
             if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
                 if let open = fenced {
-                    emit(codeKind(fenceLanguage), open.joined(separator: "\n"))
+                    emit(codeKind(fenceOpening), open.joined(separator: "\n"))
                     fenced = nil
                 } else {
                     flushParagraph()
                     fenced = []
-                    fenceLanguage = language(trimmed)
+                    fenceOpening = trimmed
                 }
                 continue
             }
@@ -194,7 +235,8 @@ extension MarkdownBlock {
             paragraph.append(trimmed)
         }
 
-        if let open = fenced { emit(codeKind(fenceLanguage), open.joined(separator: "\n")) }
+        if let open = fenced { emit(codeKind(fenceOpening), open.joined(separator: "\n")) }
+        flushQuote()
         flushParagraph()
         return blocks
     }
@@ -202,14 +244,9 @@ extension MarkdownBlock {
     private static let proseLanguages: Set<String> = ["", "text", "txt", "plain", "plaintext", "markdown", "md"]
 
     /// A fence that holds words rather than code, by the language that opens it.
-    /// The language an opening fence names, "" for none.
-    static func language(_ opening: String) -> String {
-        let info = opening.drop { $0 == "`" || $0 == "~" }.trimmingCharacters(in: .whitespaces)
-        return info.split(separator: " ").first.map(String.init) ?? ""
-    }
-
-    private static func codeKind(_ language: String) -> Kind {
-        .code(wraps: proseLanguages.contains(language.lowercased()), language: language)
+    private static func codeKind(_ opening: String) -> Kind {
+        let info = MarkdownCodeInfo.of(opening)
+        return .code(wraps: proseLanguages.contains(info.language.lowercased()), language: info.language, file: info.file)
     }
 
     private static func isRule(_ trimmed: String) -> Bool {
@@ -287,7 +324,7 @@ private struct TapRead: ViewModifier {
 
     private var spoken: Bool {
         switch block.kind {
-        case .heading, .paragraph, .listItem: return true
+        case .heading, .paragraph, .listItem, .callout: return true
         case .code, .rule: return false
         }
     }

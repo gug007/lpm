@@ -48,6 +48,7 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
       if (item.kind === "text") {
         return (
           <ConversationAnswer
+            id={row.id}
             text={item.text}
             lead={row.lead?.map((piece) => piece.text)}
             reply={row.reply}
@@ -57,7 +58,7 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
           />
         );
       }
-      return <ConversationNotice item={item} />;
+      return <ConversationNotice item={item} recap={row.recap} />;
     }
   }
 }, (a, b) => sameRow(a.row, b.row));

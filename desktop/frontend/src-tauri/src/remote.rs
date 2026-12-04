@@ -514,6 +514,11 @@ fn config_unusable_message() -> String {
 }
 
 impl RemoteHub {
+    /// The agent conversation the desktop said terminal `id` runs.
+    pub(crate) fn agent_session(&self, id: &str) -> Option<crate::remote_answers::AgentSession> {
+        self.inner.agent_sessions.lock().unwrap().get(id).cloned()
+    }
+
     fn config(&self) -> RemoteConfig {
         self.inner.config.lock().unwrap().clone()
     }
@@ -3168,7 +3173,9 @@ fn handle_msg(
         }
         "in" => {
             if let (Some(id), Some(d)) = (str_field("id"), str_field("d")) {
-                let _ = pty::remote_write(app, &id, &d);
+                if pty::remote_write(app, &id, &d).is_ok() {
+                    crate::prompt_origin::phone_typed(&id, &d, || hub.agent_session(&id));
+                }
             }
         }
         "resize" => {

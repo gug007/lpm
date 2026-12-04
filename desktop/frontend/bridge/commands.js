@@ -81,6 +81,9 @@ export function AgentConversationPoll(watch, projectName, provider, sessionId, f
 export function AgentConversationClose(watch, projectName) {
   return invoke("agent_conversation_close", { watch, projectName });
 }
+export function NotePromptOrigin(projectName, terminalId, text, via, name) {
+  return invoke("note_prompt_origin", { projectName, terminalId, text, via, name });
+}
 export function AgentConversationRewound(projectName, provider, sessionId, item) {
   return invoke("agent_conversation_rewound", { projectName, provider, sessionId, item });
 }

@@ -52,6 +52,11 @@ struct ConversationFileLinks: Equatable {
         return parts.url
     }
 
+    /// Where paths are written in `text`.
+    static func written(in text: Substring) -> [Range<Substring.Index>] {
+        text.matches(of: pathShape).map(\.range)
+    }
+
     /// The file a link opens: one made here, or a Markdown link to a file rather
     /// than a page, like `[a.ts](/Users/me/app/a.ts:12)`.
     func path(of url: URL) -> String? {

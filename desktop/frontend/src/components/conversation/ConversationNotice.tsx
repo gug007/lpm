@@ -2,6 +2,7 @@ import { AlertTriangle, FoldVertical } from "lucide-react";
 import { providerMeta } from "../../agentStatus";
 import { formatDuration } from "../../jobsFormat";
 import { noticeKind } from "../../conversation/notices";
+import type { StopRecap } from "../../conversation/stopRecap";
 import type { NoticeItem } from "../../conversation/types";
 import { isPlanLimitText } from "../../limitSwitchOffer";
 import { toast } from "../../notifications/toast";
@@ -9,16 +10,18 @@ import { Tooltip } from "../ui/Tooltip";
 import { ConversationContextCard } from "./ConversationContextCard";
 import { ConversationLimitActions } from "./ConversationLimitActions";
 import { LINK_BUTTON, PILL_BUTTON, useConversationScope, useConversationState } from "./conversationScope";
+import { ConversationStopRecap } from "./ConversationStopRecap";
 
 // What the agent is told to pick up where it left off.
 const CARRY_ON = "continue";
 
 // What happened to the conversation itself. A failed request is a card that says
 // the turn stopped, and one a plan's limit stopped offers another account; a
-// stop is a quiet line; after a compaction the agent no longer sees what's
-// above, which a band says. Under the last entry, with the agent idle, each
-// offers the next step.
-export function ConversationNotice({ item }: { item: NoticeItem }) {
+// stop is a quiet line, or a recap of where the turn had got to when it had
+// to-dos or edits; after a compaction the agent no longer sees what's above,
+// which a band says. Under the last entry, with the agent idle, each offers
+// the next step.
+export function ConversationNotice({ item, recap }: { item: NoticeItem; recap?: StopRecap }) {
   const { session, send, showTerminal, accounts } = useConversationScope();
   const next = useConversationState((state) => !state.live && state.newest === item.id);
   const after = useConversationState((state) => state.stopped.get(item.id));
@@ -71,12 +74,11 @@ export function ConversationNotice({ item }: { item: NoticeItem }) {
     );
   }
   if (kind === "interrupted") {
+    const said = `You stopped ${providerMeta(session.provider).short}${after !== undefined ? ` after ${formatDuration(after)}` : ""}`;
+    if (recap) return <ConversationStopRecap recap={recap} said={said} next={next} onContinue={carryOn} />;
     return (
       <p className="flex items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
-        <span>
-          You stopped {providerMeta(session.provider).short}
-          {after !== undefined && ` after ${formatDuration(after)}`}
-        </span>
+        <span>{said}</span>
         {next && (
           <button type="button" onClick={carryOn} className={LINK_BUTTON}>
             Continue

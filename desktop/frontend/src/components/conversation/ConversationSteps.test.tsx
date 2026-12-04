@@ -43,11 +43,11 @@ const steps: StepEntry[] = [
   { kind: "tool", id: run.id, item: run },
 ];
 
-function show() {
+function show(shown: StepEntry[] = steps) {
   act(() =>
     root.render(
       <ConversationScopeContext.Provider value={scope}>
-        <ConversationSteps steps={steps} />
+        <ConversationSteps steps={shown} />
       </ConversationScopeContext.Provider>,
     ),
   );
@@ -62,14 +62,19 @@ describe("ConversationSteps", () => {
     expect(container.querySelectorAll("button[aria-expanded]")).toHaveLength(2);
   });
 
-  it("puts the thought at the end of its step's line, compact being the default", () => {
+  it("gives a thought its first sentence on its own line, compact being the default", () => {
     show();
     expect(container.firstElementChild?.className).not.toContain("rounded-lg");
-    expect(container.textContent).toBe("Rannpm test24s");
-    const chip = container.querySelector<HTMLButtonElement>('button[aria-label^="Show thinking"]');
-    expect(chip?.getAttribute("aria-expanded")).toBe("false");
-    act(() => chip?.click());
+    expect(container.textContent).toBe("Thought for 24s·Check the build firstRannpm test");
+    const open = container.querySelector<HTMLButtonElement>("button[aria-expanded]");
+    act(() => open?.click());
     expect(container.textContent).toContain("Check the build first.");
-    expect(chip?.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("puts a thought with no words at the end of its step's line", () => {
+    const bare = item("b", { what: "think", verb: "Thought for 24s" });
+    show([{ kind: "tool", id: bare.id, item: bare }, steps[1]]);
+    expect(container.textContent).toBe("Rannpm test24sThought for 24s");
+    expect(container.querySelector('button[aria-label^="Show thinking"]')).toBeNull();
   });
 });

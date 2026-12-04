@@ -100,3 +100,6 @@ internal fun rememberConversationFollow(list: LazyListState, endGap: Dp): Conver
         }
     }
 }
+
+/** A row to bring to the top of a conversation; asking for the same one again is another ask. */
+internal class ConversationReveal(val id: String)

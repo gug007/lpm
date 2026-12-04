@@ -13,7 +13,7 @@ struct SavedAnswerView: View {
                 Text("Last answer")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
-                MarkdownText(answer.text)
+                MarkdownText(answer.text, labels: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)

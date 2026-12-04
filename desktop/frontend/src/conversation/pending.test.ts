@@ -50,6 +50,12 @@ describe("settlePending", () => {
     expect(settlePending(pending, [prompt("x", "other")], "gone")).toBe(pending);
   });
 
+  it("doesn't take a failed prompt for a new one with other words", () => {
+    const failed = { ...sent("lost"), failed: true };
+    const pending = [failed, sent("next")];
+    expect(settlePending(pending, [prompt("a"), prompt("b", "next, reworded")], "a")).toEqual([failed]);
+  });
+
   it("leaves pending prompts when only the agent wrote", () => {
     const pending = [sent("next")];
     expect(settlePending(pending, [prompt("a"), reply("b")], "a")).toBe(pending);

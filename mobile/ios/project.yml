@@ -216,6 +216,8 @@ targets:
       - Sources/NotificationContent
       - Sources/Shared/AgentAnswerContent.swift
       - Sources/LpmMobile/MarkdownText.swift
+      - Sources/LpmMobile/MarkdownCallout.swift
+      - Sources/LpmMobile/MarkdownCodeInfo.swift
       - Sources/LpmMobile/MarkdownCodeBlock.swift
       - Sources/LpmMobile/ShellCommand.swift
       - Sources/LpmMobile/Haptics.swift

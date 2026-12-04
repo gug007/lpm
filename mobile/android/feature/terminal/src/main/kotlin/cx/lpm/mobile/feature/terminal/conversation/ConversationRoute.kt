@@ -7,8 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -96,6 +98,10 @@ internal fun ConversationRoute(
     val (links, showsImages) = state.links to state.showsImages
     val rewind = rememberConversationRewind(viewModel, onCompose)
     val items by rememberUpdatedState(state.items)
+    val rows by rememberUpdatedState(state.rows)
+    val quoteWords = remember { ConversationQuoteWords() }
+    // A row a quote's reply is in, to bring into view.
+    var reveal by remember { mutableStateOf<ConversationReveal?>(null) }
     val canRewind = rewindable && !state.paced && viewModel.canRewind()
     val agent = state.agent?.provider?.let { providerMeta(it).short }
     val title = agent ?: stringResource(R.string.conversation_agent)
@@ -127,7 +133,8 @@ internal fun ConversationRoute(
         agentOptions,
         limitModel,
         footerModel,
-        slots
+        slots,
+        title
     ) {
         ConversationActions(
             onLoadEarlier = viewModel::loadEarlier,
@@ -167,7 +174,14 @@ internal fun ConversationRoute(
             onLimitCard = limitModel::readAccounts,
             accountChoices = slots.tabAccountChoices?.let { choices ->
                 { term -> choices(this, target.session, term) }
-            }
+            },
+            quoteSource = { quote, prompt ->
+                ConversationQuoteSource.find(quote, prompt, items, title, quoteWords)
+            },
+            onShowItem = { id ->
+                rows.firstOrNull { it.holds(id) }?.let { reveal = ConversationReveal(it.id) }
+            },
+            onDismissSending = viewModel::dismissSending
         )
     }
     val follow = slots.readingFollow()
@@ -182,7 +196,8 @@ internal fun ConversationRoute(
                 onReadUpTo = viewModel::markSeen,
                 reading = follow,
                 readingRow = follow?.source?.takeIf { it.startsWith(readPrefix) }
-                    ?.removePrefix(readPrefix)
+                    ?.removePrefix(readPrefix),
+                reveal = reveal
             )
             rewind.Shown(Modifier.align(Alignment.BottomCenter))
         }

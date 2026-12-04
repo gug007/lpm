@@ -1,31 +1,65 @@
 import SwiftUI
 import UIKit
 
-/// A fenced block of Markdown. One with a language shows it over the code, with
-/// Copy and, for a shell block where `run` is given, Run in Terminal; one with no
-/// language keeps Copy in its corner. As the desktop's code blocks have them.
+/// A fenced block of Markdown under its header, always in sight: what it's written
+/// in and the file it shows, then Run in Terminal for a shell block where `run` is
+/// given, Open for a file that `link` can open, and Copy. A long one folds to its
+/// first lines behind a fade that says how many it has. As the desktop's code blocks
+/// have them.
 struct MarkdownCodeBlock: View {
+    @Environment(\.openURL) private var openURL
     let code: String
     let language: String
+    var file: CodeFile?
     /// Code keeps its lines and scrolls sideways; a block of words wraps.
     let wraps: Bool
     var run: ((String) -> Void)?
+    var link: ((String) -> URL?)?
     @State private var copied = false
+    @State private var whole = false
+
+    /// Past this many lines a block folds.
+    private static let foldLines = 25
+    private static let foldedHeight: CGFloat = 300
 
     var body: some View {
+        let lineCount = code.utf8.lazy.filter { $0 == UInt8(ascii: "\n") }.count + 1
+        let folds = lineCount > Self.foldLines
         VStack(alignment: .leading, spacing: 0) {
-            if !language.isEmpty {
-                header
-                Divider()
-            }
+            header
+            Divider()
             content
+                .frame(maxHeight: folds && !whole ? Self.foldedHeight : nil, alignment: .top)
+                .clipped()
+                .overlay(alignment: .bottom) {
+                    if folds && !whole {
+                        LinearGradient(colors: [Color(.secondarySystemBackground).opacity(0),
+                                                Color(.secondarySystemBackground)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .frame(height: 44)
+                            .allowsHitTesting(false)
+                    }
+                }
+            if folds {
+                Divider()
+                Button {
+                    withAnimation(.snappy) { whole.toggle() }
+                } label: {
+                    Label(whole ? "Show Less" : "Show All \(lineCount) Lines",
+                          systemImage: whole ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                        .padding(.horizontal, 10)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .topTrailing) {
-            if language.isEmpty { copyButton.padding(4) }
-        }
         .background(Color(.secondarySystemBackground),
                     in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(1.5))
@@ -34,11 +68,17 @@ struct MarkdownCodeBlock: View {
     }
 
     private var header: some View {
-        HStack(spacing: 4) {
-            Text(language.uppercased())
-                .font(.caption2.weight(.medium))
-                .tracking(0.6)
+        HStack(spacing: 6) {
+            Text(language.isEmpty ? "text" : language)
+                .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(.secondary)
+                .layoutPriority(1)
+            if let file {
+                Text(file.label)
+                    .font(.system(.caption, design: .monospaced))
+                    .lineLimit(1)
+                    .truncationMode(.head)
+            }
             Spacer(minLength: 8)
             if let run, ShellCommand.isShell(language) {
                 let command = ShellCommand.commands(code)
@@ -49,8 +89,18 @@ struct MarkdownCodeBlock: View {
                     }
                     .font(.caption.weight(.medium))
                     .padding(.horizontal, 6)
-                    .frame(minHeight: 28)
+                    .frame(minHeight: 32)
                 }
+            }
+            if let file, let url = link?(file.raw) {
+                Button("Open") {
+                    Haptics.tap()
+                    openURL(url)
+                }
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 6)
+                .frame(minHeight: 32)
+                .accessibilityLabel("Open \(file.label)")
             }
             copyButton
         }
@@ -63,7 +113,6 @@ struct MarkdownCodeBlock: View {
         let text = Text(code)
             .font(.system(.footnote, design: .monospaced))
             .padding(10)
-            .padding(.trailing, language.isEmpty ? 26 : 0)
         if wraps {
             text
         } else {
@@ -80,7 +129,7 @@ struct MarkdownCodeBlock: View {
             Image(systemName: copied ? "checkmark" : "doc.on.doc")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(copied ? Color.green : Color.secondary)
-                .frame(width: 28, height: 28)
+                .frame(width: 32, height: 32)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -27,6 +27,10 @@ struct ConversationAnswer: View, Equatable {
     /// A turn's reply: what the turn ran on and took, beside its actions.
     var meta: ConversationReplyMeta?
     var provider = "claude"
+    /// The files the turn changed show under the reply.
+    var filesOpen = false
+    var onFiles: () -> Void = {}
+    var onReview: (String?) -> Void = { _ in }
     let onOpenPath: (String) -> Void
     let onCompose: (String) -> Void
     let onFork: (() -> Void)?
@@ -35,7 +39,7 @@ struct ConversationAnswer: View, Equatable {
 
     static func == (a: Self, b: Self) -> Bool {
         a.text == b.text && a.links == b.links && a.reply == b.reply && a.reading == b.reading
-            && a.meta == b.meta && a.provider == b.provider
+            && a.meta == b.meta && a.provider == b.provider && a.filesOpen == b.filesOpen
             && a.project == b.project && a.media.made == b.media.made && a.media.named == b.media.named
             && (a.onFork == nil) == (b.onFork == nil) && (a.onForkCopy == nil) == (b.onForkCopy == nil)
             && (a.onRunCommand == nil) == (b.onRunCommand == nil)
@@ -45,12 +49,13 @@ struct ConversationAnswer: View, Equatable {
         let read = isRead
         let footer = ReplyFooter(raw: footerRaw)
         let parts = meta?.tagged(provider: provider, options: model.agentLaunch.options) ?? []
-        let said = meta.map { _ in parts.filter { footer.shows($0.item) }.map(\.text).joined(separator: " · ") }
+        let shown = parts.filter { footer.shows($0.item) }
         let samples = Dictionary(parts.map { ($0.item, $0.text) }, uniquingKeysWith: { first, _ in first })
         VStack(alignment: .leading, spacing: 6) {
             SelectableMarkdownText(text, link: links.url, run: onRunCommand, mark: read ? model.speech.mark : nil,
                                    follow: read ? model.speech.follow.token : nil,
-                                   onTapRead: read ? { model.speech.jump(block: $0, offset: $1) } : nil)
+                                   onTapRead: read ? { model.speech.jump(block: $0, offset: $1) } : nil,
+                                   labels: true, ask: reply ? onCompose : nil)
                 .environment(\.openURL, OpenURLAction { url in
                     guard let path = links.path(of: url) else { return .systemAction }
                     onOpenPath(path)
@@ -65,21 +70,34 @@ struct ConversationAnswer: View, Equatable {
                     .padding(.top, 8)
             }
             if reply {
-                if let said {
+                if meta != nil {
                     // Beside the actions where the row has room for both, else under them.
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 4) {
                             actions(read, samples)
-                            ConversationReplyMetaLine(text: said).fixedSize()
+                            metaLine(shown).fixedSize()
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             actions(read, samples)
-                            ConversationReplyMetaLine(text: said)
+                            metaLine(shown)
                         }
                     }
                 } else {
                     actions(read, samples)
                 }
+                if filesOpen, footer.shows(.files), let changes = meta?.changes {
+                    ConversationChangesCard(changes: changes, project: project, onOpenPath: onOpenPath,
+                                            onReview: onReview)
+                        .padding(.top, 2)
+                }
+            }
+        }
+    }
+
+    private func metaLine(_ shown: [(item: ReplyFooterItem, text: String)]) -> some View {
+        ConversationReplyMetaLine(parts: shown, changes: meta?.changes, filesOpen: filesOpen, onFiles: onFiles) {
+            if let meta {
+                ConversationReplyDetails(meta: meta, provider: provider, options: model.agentLaunch.options)
             }
         }
     }

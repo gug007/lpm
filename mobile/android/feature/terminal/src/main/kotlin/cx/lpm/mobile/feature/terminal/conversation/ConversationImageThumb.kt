@@ -41,8 +41,8 @@ private const val THUMB_PIXELS = 720
 private const val FULL_PIXELS = 4096
 
 /**
- * An image attached to a prompt, small in its bubble and in its own shape, fetched
- * from the Mac as it shows; tapped, it opens full size.
+ * An image attached to a prompt, small in its bubble, whole and in its own shape,
+ * fetched from the Mac as it shows; tapped, it opens full size.
  */
 @Composable
 internal fun ConversationImageThumb(
@@ -81,7 +81,7 @@ internal fun ConversationImageThumb(
             shown != null -> Image(
                 bitmap = shown.bitmap,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -96,13 +96,14 @@ internal fun ConversationImageThumb(
 }
 
 /**
- * An image of [width]×[height] in its own shape, at most 240×160 dp and at least 48
- * on a side; 120×84 until it's here. A thumbnail is only sampled down when its
- * longer side is past 1440 pixels, so it comes out the size the whole image would.
+ * An image of [width]×[height] in its own shape, at most 240×220 dp and at least 48
+ * on a side, a sliver of one shown whole on a backing; 120×84 until it's here. A
+ * thumbnail is only sampled down when its longer side is past 1440 pixels, so it comes
+ * out the size the whole image would.
  */
 private fun thumbFrame(width: Int, height: Int): DpSize {
     if (width <= 0 || height <= 0) return DpSize(120.dp, 84.dp)
-    val scale = minOf(1f, 240f / width, 160f / height)
+    val scale = minOf(1f, 240f / width, 220f / height)
     return DpSize(maxOf(48f, width * scale).dp, maxOf(48f, height * scale).dp)
 }
 

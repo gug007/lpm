@@ -14,13 +14,16 @@ import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.ConversationReplyMeta
+import cx.lpm.mobile.core.model.ReplyFooterItem
 
 /**
  * What the agent said, its words selectable a range at a time and the files it names
  * opening. What lpm made for it shows large under the words, other pictures it names
- * small after that ([media], loaded through [actions]). A turn's [reply] keeps its actions under
- * it, with [meta], what the turn ran on and took, beside them where the row has room and
- * else under them, both as the reply footer chooses, and with [reading] marks the sentence
+ * small after that ([media], loaded through [actions]). Its callouts show as such. A turn's
+ * [reply] keeps its actions under it, with [meta], what the turn ran on and took, beside
+ * them where the row has room and else under them, both as the reply footer chooses, and
+ * the files it changed under them while [filesOpen] ([onFiles] toggles it); each next step
+ * it ends on offers to be asked for in the composer. With [reading] it marks the sentence
  * and word it's read aloud at, keeps it in view, and reads on from a sentence tapped.
  */
 @Composable
@@ -37,7 +40,9 @@ internal fun ConversationAnswer(
     onForkCopy: (() -> Unit)? = null,
     onRunCommand: ((String) -> Unit)? = null,
     reading: MessageReading? = null,
-    meta: ConversationReplyMeta? = null
+    meta: ConversationReplyMeta? = null,
+    filesOpen: Boolean = false,
+    onFiles: () -> Unit = {}
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         MarkdownText(
@@ -47,7 +52,9 @@ internal fun ConversationAnswer(
             run = onRunCommand,
             spoken = reading?.mark,
             onSpokenTap = reading?.onSpokenTap,
-            followSpoken = reading?.follow
+            followSpoken = reading?.follow,
+            labels = true,
+            ask = if (reply) onCompose else null
         )
         if (media.made.isNotEmpty()) {
             ConversationMediaMade(media.made, actions, Modifier.padding(top = 8.dp))
@@ -78,9 +85,17 @@ internal fun ConversationAnswer(
                 )
                 if (meta != null) {
                     ConversationReplyMetaLine(
-                        parts.filter { footer.shows(it.item) }.joinToString(" · ") { it.text }
+                        meta = meta,
+                        parts = parts.filter { footer.shows(it.item) },
+                        details = parts,
+                        filesOpen = filesOpen,
+                        onFiles = onFiles
                     )
                 }
+            }
+            val changes = meta?.changes
+            if (filesOpen && footer.shows(ReplyFooterItem.FILES) && changes != null) {
+                ConversationChangesCard(changes, actions, Modifier.padding(top = 2.dp))
             }
         }
     }

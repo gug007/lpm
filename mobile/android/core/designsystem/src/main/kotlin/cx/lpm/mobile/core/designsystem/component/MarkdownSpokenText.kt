@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.first
  * A block's words while its message may be read aloud: a quick tap on them (not on a
  * link, and not a held press, which selects) reads on from the character under it
  * through [onSpokenTap], and each new [follow] brings the [sentence] being spoken into
- * view with a margin around it.
+ * view with a margin around it. The block's words start [lead] characters into [text].
  */
 @Composable
 internal fun MarkdownSpokenText(
@@ -47,7 +47,8 @@ internal fun MarkdownSpokenText(
     modifier: Modifier = Modifier,
     sentence: TextRange? = null,
     follow: Int? = null,
-    onSpokenTap: ((block: Int, offset: Int) -> Unit)? = null
+    onSpokenTap: ((block: Int, offset: Int) -> Unit)? = null,
+    lead: Int = 0
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val requester = remember { BringIntoViewRequester() }
@@ -67,12 +68,12 @@ internal fun MarkdownSpokenText(
     val taps = if (onSpokenTap == null) {
         Modifier
     } else {
-        Modifier.pointerInput(block) {
+        Modifier.pointerInput(block, lead) {
             detectQuickTap { position ->
                 val shown = layout ?: return@detectQuickTap
                 val offset = shown.getOffsetForPosition(position)
                 val onLink = text.getLinkAnnotations(offset, offset + 1).isNotEmpty()
-                if (!onLink) tap?.invoke(block, offset)
+                if (!onLink) tap?.invoke(block, (offset - lead).coerceAtLeast(0))
             }
         }
     }

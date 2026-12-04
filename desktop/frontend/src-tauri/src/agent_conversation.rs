@@ -47,6 +47,9 @@ pub(crate) enum Body {
         /// What the turn this prompt starts ran on and took.
         #[serde(skip_serializing_if = "Option::is_none")]
         turn: Option<crate::agent_conversation_turn::Turn>,
+        /// Typed in by lpm for someone else (prompt_origin.rs).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        origin: Option<crate::prompt_origin::PromptOrigin>,
     },
     /// What the agent said, as the markdown it wrote, and the pictures and
     /// videos it names (agent_conversation_media.rs).
@@ -120,6 +123,9 @@ pub(crate) struct ToolCall {
     /// On a thought: its words, when the transcript kept them.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) thinking: String,
+    /// The web page it made or changed, to open: an artifact Claude published.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) link: String,
     /// On a thought: how long it took, which its verb says.
     #[serde(skip)]
     pub(crate) took_ms: u64,
@@ -174,6 +180,7 @@ impl ToolCall {
             tail: None,
             command: String::new(),
             thinking: String::new(),
+            link: String::new(),
             took_ms: 0,
         }
     }

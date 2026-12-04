@@ -8,6 +8,7 @@ import { ConversationFoldRow } from "./ConversationFoldRow";
 import type { ConversationMenuItem } from "./ConversationMenu";
 import { ConversationStepClock } from "./ConversationStepClock";
 import { ConversationStepDetail } from "./ConversationStepDetail";
+import { ConversationStepLink } from "./ConversationStepLink";
 import { ConversationStepTail } from "./ConversationStepTail";
 import { FAILED_TINT, MONO, useConversationScope, useConversationState } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
@@ -39,9 +40,18 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
     menuItems.push({ label: "Copy path", onClick: () => copy(item.path!) });
     menuItems.push({ label: "Open file", onClick: () => openFile(item.path!) });
   }
+  if (item.link) menuItems.push({ label: "Copy link", onClick: () => copy(item.link!) });
+  const ends = item.link ? (
+    <>
+      <ConversationStepLink url={item.link} name={item.subject} />
+      {aside}
+    </>
+  ) : (
+    aside
+  );
   return (
     <div className={failed ? FAILED_TINT : undefined}>
-      <ConversationFoldRow open={open} onToggle={() => setOpen(!open)} onContextMenu={onContextMenu} aside={aside}>
+      <ConversationFoldRow open={open} onToggle={() => setOpen(!open)} onContextMenu={onContextMenu} aside={ends}>
         <ConversationMark tone={tone} />
         <span className={`shrink-0 ${retried ? "text-[var(--text-muted)]" : "text-[var(--text-secondary)]"}`}>{verb}</span>
         {item.subject && (

@@ -3,6 +3,7 @@ import { formatDuration } from "../../jobsFormat";
 import { useCompactChat } from "../../conversation/chatDensity";
 import { failedLabel } from "../../conversation/failures";
 import { workParts, type StepEntry, type TurnWork } from "../../conversation/rows";
+import { CalloutRoomContext } from "./calloutRoom";
 import { ConversationMark } from "./ConversationMark";
 import { ConversationFoldRow } from "./ConversationFoldRow";
 import { ConversationSteps } from "./ConversationSteps";
@@ -43,7 +44,9 @@ export function ConversationWork({ id, work, children }: { id: string; work: Tur
         </StepLineContext.Provider>
       </div>
       {shown ? (
-        <div className={`ml-1.5 flex flex-col border-l pl-3 ${HAIRLINE}`}>{children}</div>
+        <div className={`ml-1.5 flex flex-col border-l pl-3 ${HAIRLINE}`}>
+          <CalloutRoomContext.Provider value={false}>{children}</CalloutRoomContext.Provider>
+        </div>
       ) : (
         failedSteps.length > 0 && <ConversationSteps steps={failedSteps} />
       )}

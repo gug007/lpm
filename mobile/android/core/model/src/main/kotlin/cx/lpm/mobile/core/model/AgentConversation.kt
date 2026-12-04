@@ -19,7 +19,9 @@ data class ConversationItem(
      * On a prompt, or what teammates sent: the model that answered it and the tokens its
      * replies used.
      */
-    val turn: ConversationTurnStats? = null
+    val turn: ConversationTurnStats? = null,
+    /** On a prompt lpm typed in: where it came from. */
+    val origin: PromptOrigin? = null
 ) {
     sealed interface Kind {
         data class Prompt(val text: String, val images: Int) : Kind
@@ -64,7 +66,8 @@ data class ConversationItem(
             }
             val media = o.objects("media").orEmpty().mapNotNull(ConversationMedia::parse)
             val turn = o.obj("turn")?.let(ConversationTurnStats::parse)
-            return ConversationItem(id, kind, o.numberLong("at"), media, turn)
+            val origin = PromptOrigin.parse(o.obj("origin"))
+            return ConversationItem(id, kind, o.numberLong("at"), media, turn, origin)
         }
     }
 }
@@ -97,6 +100,8 @@ data class ConversationTool(
      * command, on one line.
      */
     val command: String = "",
+    /** The web page it made or changed, to open: an artifact Claude published. */
+    val link: String = "",
     /**
      * On a failed call: a later run of the same step in its turn passed, so it draws as
      * tried again rather than as a failure. The phone works it out; the Mac doesn't say.
@@ -140,7 +145,8 @@ data class ConversationTool(
             tail = o.strings("tail"),
             thinking = o.string("thinking").orEmpty(),
             past = o.string("past").orEmpty(),
-            command = o.string("command").orEmpty()
+            command = o.string("command").orEmpty(),
+            link = o.string("link").orEmpty()
         )
     }
 }

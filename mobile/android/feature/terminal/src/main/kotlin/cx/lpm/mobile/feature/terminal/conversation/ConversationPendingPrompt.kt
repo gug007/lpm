@@ -1,0 +1,135 @@
+package cx.lpm.mobile.feature.terminal.conversation
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.data.conversation.PendingPrompt
+import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
+import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
+import cx.lpm.mobile.core.designsystem.component.LinkButton
+import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.feature.terminal.R
+
+/**
+ * A prompt sent from here that the transcript doesn't have yet: on its way, waiting for
+ * the turn under way, or, when it never showed up, a failure that can go again.
+ */
+@Composable
+internal fun ConversationPendingPrompt(
+    prompt: PendingPrompt,
+    modifier: Modifier = Modifier,
+    links: ConversationPromptLinks = ConversationPromptLinks(),
+    onRetry: () -> Unit = {},
+    onEdit: () -> Unit = {},
+    onDismiss: () -> Unit = {}
+) {
+    val colors = LpmTheme.colors
+    val caption = LpmTheme.typography.caption1
+    Column(
+        modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = Alignment.End
+    ) {
+        Box(Modifier.padding(start = 40.dp)) {
+            ConversationPromptBubble(prompt.text, links = links, failed = prompt.failed)
+        }
+        if (prompt.failed) {
+            // On one line where they fit, else the choices under what went wrong.
+            FlowRow(
+                Modifier.padding(end = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        painter = painterResource(DesignR.drawable.ic_error),
+                        contentDescription = null,
+                        tint = colors.red,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        stringResource(R.string.conversation_not_reached),
+                        style = caption,
+                        color = colors.red
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Choice(R.string.conversation_retry, DesignR.drawable.ic_refresh, onRetry)
+                    Choice(R.string.conversation_edit, DesignR.drawable.ic_edit, onEdit)
+                    Choice(
+                        R.string.conversation_dismiss,
+                        DesignR.drawable.ic_close,
+                        onDismiss,
+                        colors.secondaryLabel
+                    )
+                }
+            }
+        } else {
+            Row(
+                Modifier.padding(end = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (prompt.queued) {
+                    Icon(
+                        painter = painterResource(DesignR.drawable.ic_schedule),
+                        contentDescription = null,
+                        tint = colors.secondaryLabel,
+                        modifier = Modifier.size(14.dp)
+                    )
+                } else {
+                    ActivityIndicator(size = ActivityIndicatorSize.Mini)
+                }
+                Text(
+                    text = stringResource(
+                        if (prompt.queued) {
+                            R.string.conversation_queued
+                        } else {
+                            R.string.conversation_sending
+                        }
+                    ),
+                    style = caption,
+                    color = colors.secondaryLabel
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Choice(
+    @StringRes label: Int,
+    @DrawableRes icon: Int,
+    onClick: () -> Unit,
+    color: Color = LpmTheme.colors.tint
+) {
+    LinkButton(
+        text = stringResource(label),
+        onClick = onClick,
+        icon = painterResource(icon),
+        iconSize = 14.dp,
+        color = color,
+        textStyle = LpmTheme.typography.caption1
+    )
+}

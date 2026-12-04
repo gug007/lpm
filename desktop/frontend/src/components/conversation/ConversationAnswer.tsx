@@ -7,9 +7,11 @@ import { replyMedia } from "../../conversation/replyMedia";
 import type { ReplyMeta } from "../../conversation/replyMeta";
 import type { ReplyMedia } from "../../conversation/types";
 import { copyToClipboard } from "../../copyToClipboard";
+import { copyableText } from "../copyableText";
 import type { ConversationMenuItem } from "./ConversationMenu";
 import { ConversationMarkdown } from "./ConversationMarkdown";
 import { ConversationEntryActions } from "./ConversationEntryActions";
+import { ConversationChangedFiles } from "./ConversationChangedFiles";
 import { ConversationReplyMeta } from "./ConversationReplyMeta";
 import { copyAction } from "./copyAction";
 import { MediaMade } from "./media/MediaMade";
@@ -18,6 +20,7 @@ import { useMediaViewer } from "./media/useMediaViewer";
 import { useConversationScope } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
 import { useFooterPanel } from "./useFooterPanel";
+import { useKept } from "./useKept";
 import { useReadAloud } from "./useReadAloud";
 import { useReplyFooter } from "./useReplyFooter";
 
@@ -28,10 +31,12 @@ import { useReplyFooter } from "./useReplyFooter";
 // ⋯ menu holds what the buttons don't; a right-click menu holds everything.
 // Which buttons and details a reply's row shows, and when, is the reader's
 // choice (replyFooter.ts), made from that ⋯ menu.
+// A reply's line says what its turn came to; the files it changed open under it.
 // What lpm made for it shows large under its words, other pictures it names small after that.
 // In the compact chat, words in the middle of a turn keep one ⋯ in the column's
 // margin, holding the rest, so nothing covers their last line.
 export function ConversationAnswer({
+  id,
   text,
   lead,
   reply,
@@ -39,6 +44,8 @@ export function ConversationAnswer({
   meta,
   media = NO_MEDIA,
 }: {
+  /** The row's, keeping whether its changed files are open. */
+  id?: string;
   text: string;
   lead?: string[];
   reply?: boolean;
@@ -52,7 +59,7 @@ export function ConversationAnswer({
   const shown = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const { onContextMenu, onMore, fromMore, menu } = useConversationMenu();
-  const shownText = () => shown.current?.innerText.trim() || whole;
+  const shownText = () => (shown.current ? copyableText(shown.current).trim() : "") || whole;
   const readAloud = useReadAloud(shown, whole, scroller, origin);
   const { made, named } = replyMedia(media, resolve);
   const { src, open, viewer } = useMediaViewer([...made, ...named]);
@@ -64,6 +71,8 @@ export function ConversationAnswer({
     ...(forkCopy ? [{ label: "Fork into copy", onClick: forkCopy }] : []),
   ].map((item, i) => (i === 0 ? { ...item, group: true } : item));
   const footer = useReplyFooter();
+  const [filesOpen, setFilesOpen] = useKept(id && `files:${id}`);
+  const files = reply && footer.shown.files ? meta?.files : undefined;
   const { openMore, customize, panel, open: customizing } = useFooterPanel({
     row,
     footer,
@@ -89,8 +98,8 @@ export function ConversationAnswer({
       className={`group/entry relative min-w-0 text-[var(--text-primary)] ${compact ? "leading-normal" : "leading-[1.55]"}`}
     >
       <div ref={shown} className={lead ? "flex flex-col gap-2.5" : undefined}>
-        {lead?.map((piece, i) => <ConversationMarkdown key={i} text={piece} />)}
-        <ConversationMarkdown text={text} />
+        {lead?.map((piece, i) => <ConversationMarkdown key={i} text={piece} answer />)}
+        <ConversationMarkdown text={text} answer followUps={reply} />
       </div>
       {made.length > 0 && <MediaMade media={made} src={src} onOpen={open} />}
       {named.length > 0 && <MediaShots media={named} src={src} onOpen={(i) => open(made.length + i)} />}
@@ -106,8 +115,20 @@ export function ConversationAnswer({
             { label: "More", icon: Ellipsis, onClick: openMore, expanded: fromMore || customizing },
           ]}
         />
-        {reply && meta && <ConversationReplyMeta meta={meta} shown={footer.shown} />}
+        {reply && meta && (
+          <ConversationReplyMeta
+            meta={meta}
+            shown={footer.shown}
+            filesOpen={filesOpen}
+            onFiles={() => setFilesOpen(!filesOpen)}
+          />
+        )}
       </div>
+      {files && filesOpen && (
+        <div className="mt-2">
+          <ConversationChangedFiles id={`allFiles:${id}`} files={files} />
+        </div>
+      )}
       {menu(
         fromMore
           ? [...tucked, copyMarkdown, ...forks, ...(reply ? [customize] : [])]

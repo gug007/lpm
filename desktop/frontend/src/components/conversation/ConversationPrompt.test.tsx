@@ -1,0 +1,154 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PendingPrompt } from "../../conversation/pending";
+import type { ConversationItem, PromptItem } from "../../conversation/types";
+import { formatQuote } from "../composerQuote";
+import { fencedBlock } from "../../mentionGitCapture";
+import { ConversationPendingPrompt } from "./ConversationPendingPrompt";
+import { ConversationPrompt } from "./ConversationPrompt";
+import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
+import { ConversationStateProvider } from "./ConversationStateProvider";
+import { ConversationKeptContext } from "./useKept";
+import { usePromptQuotes } from "./usePromptQuotes";
+
+vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: vi.fn(), EventsOn: () => () => {} }));
+vi.mock("../../../bridge/commands", async (original) => ({
+  ...(await original<object>()),
+  AgentConversationImage: () => new Promise(() => {}),
+}));
+vi.mock("../MessageCodeBlock", () => ({
+  MessageCodeBlock: ({ code, lang }: { code: string; lang: string }) => <pre data-lang={lang}>{code}</pre>,
+}));
+
+let container: HTMLDivElement;
+let root: Root;
+let scope: ConversationScope;
+const state = { live: false, revealed: false, rewind: vi.fn() } as never;
+
+const reply: ConversationItem = { id: "r1", kind: "text", text: "The migration **drops** the table first.", at: 0 };
+
+function Quotes({ items, children }: { items: ConversationItem[]; children: (q: ReturnType<typeof usePromptQuotes>) => React.ReactNode }) {
+  return <>{children(usePromptQuotes(items, [], { current: null }, "Claude"))}</>;
+}
+
+function show(node: React.ReactNode, items: ConversationItem[] = []) {
+  act(() =>
+    root.render(
+      <Quotes items={items}>
+        {(quotes) => (
+          <ConversationScopeContext.Provider value={{ ...scope, ...quotes }}>
+            <ConversationKeptContext.Provider value={new Map()}>
+              <ConversationStateProvider value={state}>{node}</ConversationStateProvider>
+            </ConversationKeptContext.Provider>
+          </ConversationScopeContext.Provider>
+        )}
+      </Quotes>,
+    ),
+  );
+}
+
+const asked = (text: string, more: Partial<PromptItem> = {}): PromptItem => ({ id: "p1", kind: "prompt", text, at: 0, ...more });
+const button = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+const byText = (text: string) =>
+  [...container.querySelectorAll<HTMLElement>("button")].find((el) => el.textContent?.trim() === text);
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  scope = {
+    send: vi.fn(() => true),
+    edit: vi.fn(),
+    fork: vi.fn(),
+    openPath: vi.fn(),
+    resolve: (path: string) => path,
+    scroller: { current: null },
+    session: { provider: "claude", sessionId: "s" },
+    projectName: "app",
+    drafts: new Map(),
+  } as unknown as ConversationScope;
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  document.body.innerHTML = "";
+});
+
+describe("a sent prompt", () => {
+  it("draws code as a code block and a captured block as a chip", () => {
+    show(<ConversationPrompt item={asked(`Why?\n\`\`\`ts\nconst a = 1;\n\`\`\`\n${fencedBlock("api service logs", "GET /api 500")}`)} />);
+    expect(container.querySelector("pre[data-lang='ts']")?.textContent).toBe("const a = 1;");
+    const chip = container.querySelector<HTMLElement>("button[aria-haspopup='dialog']");
+    expect(chip?.textContent).toContain("api");
+    expect(container.textContent).not.toContain("GET /api 500");
+    act(() => chip?.click());
+    expect(document.body.querySelector("[role='dialog']")).not.toBeNull();
+  });
+
+  it("reads a leading slash command in blue", () => {
+    show(<ConversationPrompt item={asked("/lpm-memory auth-refactor")} />);
+    const pill = [...container.querySelectorAll("span")].find((el) => el.textContent === "/lpm-memory");
+    expect(pill?.className).toContain("font-mono");
+  });
+
+  it("shows a quote with the reply it came from, and goes back to it", () => {
+    show(<ConversationPrompt item={asked(`${formatQuote("The migration drops the table first.")}Is that safe?`, { id: "p2" })} />, [
+      reply,
+      asked("x", { id: "p2" }),
+    ]);
+    const quote = [...container.querySelectorAll("button")].find((el) => el.title === "Show the reply");
+    expect(quote?.textContent).toContain("Claude");
+    expect(quote?.textContent).toContain("The migration drops the table first.");
+  });
+
+  it("opens the pages and files it names", async () => {
+    const { BrowserOpenURL } = await import("../../../bridge/runtime");
+    show(<ConversationPrompt item={asked("See https://lpm.cx/docs/ and src/app/main.ts")} />);
+    const link = container.querySelector<HTMLAnchorElement>("a[href='https://lpm.cx/docs/']");
+    expect(link?.textContent).toBe("lpm.cx/docs");
+    act(() => link?.click());
+    expect(BrowserOpenURL).toHaveBeenCalledWith("https://lpm.cx/docs/");
+    expect(container.textContent).toContain("main.ts");
+    expect(container.textContent).not.toContain("src/app/main.ts");
+  });
+
+  it("says where it came from and keeps its actions under it", () => {
+    show(<ConversationPrompt item={asked("Run the nightly check", { origin: { via: "automation", name: "nightly" } })} />);
+    expect(container.textContent).toContain("Automation · nightly");
+    for (const label of ["Copy", "Edit and resend", "Rewind to here", "Fork session", "Save as skill"]) {
+      expect(button(label)).not.toBeNull();
+    }
+  });
+
+  it("keeps its pictures in the bubble", () => {
+    show(<ConversationPrompt item={asked("What's wrong here?", { images: 2 })} />);
+    const bubble = container.querySelector(".rounded-\\[18px\\]");
+    expect(bubble?.querySelectorAll("[class*='bg-[var(--bg-active)]']").length).toBe(2);
+  });
+});
+
+describe("a prompt on its way", () => {
+  const pending = (more: Partial<PendingPrompt> = {}): PendingPrompt => ({ id: "q1", text: "Ship it", at: 0, queued: false, ...more });
+
+  it("says it's sending, or waiting for the turn", () => {
+    show(<ConversationPendingPrompt prompt={pending()} onDismiss={vi.fn()} />);
+    expect(container.querySelector("[role='status']")?.textContent).toBe("Sending…");
+    show(<ConversationPendingPrompt prompt={pending({ queued: true })} onDismiss={vi.fn()} />);
+    expect(container.querySelector("[role='status']")?.textContent).toContain("Queued");
+  });
+
+  it("says when it didn't reach the agent, and can go again", () => {
+    const onDismiss = vi.fn();
+    show(<ConversationPendingPrompt prompt={pending({ failed: true })} onDismiss={onDismiss} />);
+    expect(container.querySelector("[role='alert']")?.textContent).toContain("Didn't reach the agent");
+    act(() => byText("Retry")?.click());
+    expect(scope.send).toHaveBeenCalledWith("Ship it");
+    expect(onDismiss).toHaveBeenCalledWith("q1");
+    act(() => byText("Edit")?.click());
+    expect(scope.edit).toHaveBeenCalledWith("Ship it");
+  });
+});

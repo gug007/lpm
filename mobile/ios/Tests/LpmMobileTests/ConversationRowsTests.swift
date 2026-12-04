@@ -218,13 +218,38 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertEqual(ids([prompt("p"), tool("e1", "edit"), text("t")]), ["p", "steps:e1", "t"])
     }
 
-    func testLeavesTheTimeWorkedToTheWorkLineAndTheChangedFilesUnderTheTurn() {
+    func testSaysWhatATurnCameToOnItsRepliesLineAndUnderATurnWithNoReply() {
         let edit = { (id: String) in self.tool(id, "edit", ["path": "\(id).ts", "added": 1, "at": self.at(2)]) }
-        let drawn = rows([prompt("p", 0), edit("a"), edit("b"), text("t", 3)])
-        guard case .turnEnd(let end) = drawn.last else { return XCTFail("the turn's end") }
-        XCTAssertEqual(end.turn, "p")
+        let drawn = rows([prompt("p", 0), edit("a"), text("t", 3)])
+        XCTAssertFalse(drawn.map(\.id).contains("turnEnd:p"))
+        guard case .reply(_, _, let meta) = drawn.last else { return XCTFail("the reply") }
+        XCTAssertEqual(meta?.worked, 180)
+        XCTAssertEqual(meta?.changes?.files.map(\.path), ["a.ts"])
+        let silent = rows([prompt("p", 0), edit("a"), edit("b")])
+        guard case .turnEnd(let end) = silent.last else { return XCTFail("the turn's end") }
         XCTAssertNil(end.worked)
         XCTAssertEqual(end.changes?.files.count, 2)
+    }
+
+    func testRecapsAStoppedTurnsToDosEditsAndWhatWasNextAtTheStop() {
+        let list: [[String: Any]] = [["text": "Read it", "state": "done"], ["text": "Lock it", "state": "active"],
+                                     ["text": "Test it", "state": "pending"]]
+        let stop = entry(["id": "n", "kind": "notice", "text": "Interrupted", "notice": "interrupted"], nil)
+        let items = [prompt("p", 0), tool("d", "other", ["todos": list]),
+                     tool("e", "edit", ["path": "a.ts", "added": 2, "at": at(1)]), text("t", 2), stop]
+        let drawn = rows(items)
+        guard case .stopped(_, let recap) = drawn.last else { return XCTFail("the recap") }
+        XCTAssertEqual(recap.prompt?.id, "p")
+        XCTAssertEqual(recap.todos?.done, 1)
+        XCTAssertEqual(recap.todos?.total, 3)
+        XCTAssertEqual(recap.next, "Lock it")
+        XCTAssertEqual(recap.changes?.files.map(\.path), ["a.ts"])
+        guard case .reply(_, _, let meta) = drawn.first(where: { $0.id == "t" }) else { return XCTFail("the reply") }
+        XCTAssertNil(meta?.changes)
+        XCTAssertFalse(drawn.map(\.id).contains("turnEnd:p"))
+        let plain = rows([prompt("p", 0), tool("r", "run"), stop])
+        XCTAssertEqual(plain.last?.id, "n")
+        if case .stopped = plain.last { XCTFail("nothing to recap") }
     }
 
     func testPinsTheLiveTurnsNewestToDoListAndLeavesAFinishedTurnItsLast() {
@@ -253,14 +278,15 @@ final class ConversationRowsTests: XCTestCase {
     func testMarksAPromptOverAnHourAfterWhatCameBeforeUnlessTheDayChanged() {
         let items = [prompt("p1", 0), text("t1", 1), prompt("p2", 125), text("t2", 126)]
         let drawn = rows(items, live: true)
-        XCTAssertEqual(drawn.map(\.id), ["p1", "t1", "turnEnd:p1", "gap:p2", "p2", "t2"])
-        XCTAssertEqual(drawn[3], .gap(hours: 2, first: "p2"))
+        XCTAssertEqual(drawn.map(\.id), ["p1", "t1", "gap:p2", "p2", "t2"])
+        XCTAssertEqual(drawn[2], .gap(hours: 2, first: "p2"))
         XCTAssertFalse(ids([prompt("p1", 0), text("t1", 30), prompt("p2", 80)], live: true).contains("gap:p2"))
     }
 
     func testEndsAFinishedTurnBeforeTheNextPromptAndTheLastOnlyOnceTheAgentStopped() {
-        let items = [prompt("p1", 0), text("t1", 3), prompt("p2", 4), text("t2", 5)]
-        XCTAssertEqual(ids(items, live: true), ["p1", "t1", "turnEnd:p1", "p2", "t2"])
+        let run = { (id: String, minutes: Double) in self.tool(id, "run", ["at": self.at(minutes)]) }
+        let items = [prompt("p1", 0), run("r1", 3), prompt("p2", 4), run("r2", 5)]
+        XCTAssertEqual(ids(items, live: true), ["p1", "steps:r1", "turnEnd:p1", "p2", "steps:r2"])
         XCTAssertEqual(rows(items).last, .turnEnd(ConversationTurnEnd(turn: "p2", worked: 60, changes: nil)))
     }
 

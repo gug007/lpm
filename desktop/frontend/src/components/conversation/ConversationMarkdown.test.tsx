@@ -110,3 +110,37 @@ describe("ConversationAnswer", () => {
     expect(openPath).toHaveBeenCalledWith({ raw: "/Users/me/stories/bibo_hy.mp3", line: 0, col: 0, bare: false });
   });
 });
+
+describe("follow-ups", () => {
+  const asks = () => [...container.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+
+  it("offers to ask for each next step a reply ends on", async () => {
+    const edit = vi.mocked(scope.edit);
+    edit.mockClear();
+    await render(
+      <ConversationAnswer
+        text={"Done.\n\nNext steps you could take:\n\n- Add a test for `refresh()`\n- Run the **e2e** suite"}
+        reply
+      />,
+    );
+    expect(asks()).toContain("Ask: Add a test for `refresh()`");
+    expect(asks()).toContain("Ask: Run the e2e suite");
+    const ask = [...container.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Ask: Run the e2e suite")!;
+    act(() => ask.click());
+    expect(edit).toHaveBeenCalledWith("Run the e2e suite");
+  });
+
+  it("takes a list before a closing question that offers it", async () => {
+    await render(<ConversationAnswer text={"Done.\n\n- Split the module\n- Rename it\n\nWant me to do either?"} reply />);
+    expect(asks().filter((a) => a?.startsWith("Ask:"))).toEqual(["Ask: Split the module", "Ask: Rename it"]);
+  });
+
+  it("leaves a list of what was done, a list mid-reply, and words that aren't a reply", async () => {
+    await render(<ConversationAnswer text={"Changed:\n\n- auth.ts\n- session.ts"} reply />);
+    expect(asks().some((a) => a?.startsWith("Ask:"))).toBe(false);
+    await render(<ConversationAnswer text={"Next steps:\n\n- One\n\nThat's all for now."} reply />);
+    expect(asks().some((a) => a?.startsWith("Ask:"))).toBe(false);
+    await render(<ConversationAnswer text={"Next steps:\n\n- One"} />);
+    expect(asks().some((a) => a?.startsWith("Ask:"))).toBe(false);
+  });
+});

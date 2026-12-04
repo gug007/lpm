@@ -1,18 +1,13 @@
-import {
-  createContext,
-  Fragment,
-  memo,
-  useContext,
-  useEffect,
-  useState,
-  type MouseEvent,
-  type ReactNode,
-} from "react";
+import { createContext, memo, useContext } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { BrowserOpenURL } from "../../bridge/runtime";
-import { ensureLang, tokenizeLines, type Token } from "../highlight";
-import { CodeBlockActions } from "./CodeBlockActions";
+import { isCalloutKind } from "./calloutLooks";
+import { codeInfo } from "./codeBlockInfo";
+import { MessageCallout } from "./MessageCallout";
+import { MessageCalloutLabel } from "./MessageCalloutLabel";
+import { MessageCodeBlock } from "./MessageCodeBlock";
+import { openExternal, renderWithLinks } from "./messageLinks";
+import { remarkCallouts } from "./remarkCallouts";
 
 interface MessageMarkdownProps {
   /** 1-based source line being read aloud, tinted while it plays. */
@@ -23,35 +18,7 @@ interface MessageMarkdownProps {
   remarkPlugins?: Options["remarkPlugins"];
 }
 
-const REMARK_PLUGINS = [remarkGfm];
-
-const URL_RE = /(https?:\/\/[^\s<>"'`]+)/g;
-
-function openExternal(e: MouseEvent<HTMLAnchorElement>, url: string) {
-  e.preventDefault();
-  BrowserOpenURL(url);
-}
-
-export function renderWithLinks(text: string, plain: (text: string) => ReactNode = (t) => t): ReactNode {
-  if (!text.includes("http")) return plain(text);
-  const parts = text.split(URL_RE);
-  if (parts.length === 1) return plain(text);
-  return parts.map((part, i) =>
-    i % 2 === 1 ? (
-      <a
-        key={i}
-        href={part}
-        onClick={(e) => openExternal(e, part)}
-        className="underline"
-        style={{ color: "inherit" }}
-      >
-        {part}
-      </a>
-    ) : (
-      <Fragment key={i}>{plain(part)}</Fragment>
-    ),
-  );
-}
+const REMARK_PLUGINS: Options["remarkPlugins"] = [remarkGfm, remarkCallouts];
 
 /// The source line currently being read aloud, or null. Passed by context
 /// rather than prop because `components` is a module-level map that
@@ -78,7 +45,7 @@ const SPEAKING_CLASS = " rounded bg-[var(--accent-blue)]/15 transition-colors";
 
 /// Called from inside the `components` map, which react-markdown invokes as
 /// React components — so the context read is a legal hook call.
-function speakingClass(node: unknown): string {
+export function speakingClass(node: unknown): string {
   return useIsSpeaking(node) ? SPEAKING_CLASS : "";
 }
 
@@ -106,7 +73,7 @@ export const isInlineCode = (raw: string, className: string | undefined) =>
   !/\n/.test(raw) && !(className ?? "").startsWith("language-");
 
 export const markdownComponents: Components = {
-  code({ className, children, ...rest }) {
+  code({ className, children, node, ...rest }) {
     const raw = String(children ?? "");
     if (isInlineCode(raw, className)) {
       return (
@@ -115,8 +82,8 @@ export const markdownComponents: Components = {
         </code>
       );
     }
-    const lang = (className ?? "").replace(/^language-/, "");
-    return <CodeBlock code={raw.replace(/\n$/, "")} lang={lang} />;
+    const { lang, file } = codeInfo(className, (node?.data as { meta?: string } | undefined)?.meta);
+    return <MessageCodeBlock code={raw.replace(/\n$/, "")} lang={lang} file={file} />;
   },
   pre({ children }) {
     return <>{children}</>;
@@ -156,6 +123,16 @@ export const markdownComponents: Components = {
   h3({ children, node }) {
     return <h3 className={`my-1 text-sm font-semibold${speakingClass(node)}`}>{children}</h3>;
   },
+  aside({ children, node: _node, ...props }) {
+    const kind = (props as Record<string, unknown>)["data-callout"];
+    if (isCalloutKind(kind)) return <MessageCallout kind={kind}>{children}</MessageCallout>;
+    return <aside {...props}>{children}</aside>;
+  },
+  strong({ children, node: _node, ...props }) {
+    const kind = (props as Record<string, unknown>)["data-callout-label"];
+    if (isCalloutKind(kind)) return <MessageCalloutLabel kind={kind} />;
+    return <strong {...props}>{children}</strong>;
+  },
   blockquote({ children }) {
     return (
       <blockquote className="my-1 border-l-2 border-[var(--border)] pl-3 text-[var(--text-secondary)]">
@@ -180,73 +157,3 @@ export const markdownComponents: Components = {
     return <hr className="my-2 border-[var(--border)]" />;
   },
 };
-
-interface CodeBlockProps {
-  code: string;
-  lang: string;
-}
-
-// A fence with no language, or a prose one, holds words (an agent's draft of a
-// reply, a quoted message), which wrap; code keeps its lines and scrolls.
-const PROSE_LANGS = new Set(["", "text", "txt", "plain", "plaintext", "markdown", "md"]);
-
-function CodeBlock({ code, lang }: CodeBlockProps) {
-  const [lines, setLines] = useState<Token[][] | null>(null);
-
-  useEffect(() => {
-    if (!lang) {
-      setLines(null);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      const ok = await ensureLang(lang);
-      if (!ok) return;
-      try {
-        const result = await tokenizeLines(code, lang);
-        if (!cancelled) setLines(result);
-      } catch {
-        /* fall through to plain rendering */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [code, lang]);
-
-  return (
-    <div data-speech-skip className="group relative my-2 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-code,var(--bg-hover))]">
-      {lang ? (
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-          <span>{lang}</span>
-          <CodeBlockActions code={code} lang={lang} />
-        </div>
-      ) : (
-        <CodeBlockActions code={code} lang="" />
-      )}
-      <pre
-        className={`select-text py-2 pl-3 text-[12.5px] leading-5 ${lang ? "pr-3" : "pr-9"} ${
-          PROSE_LANGS.has(lang.toLowerCase()) ? "whitespace-pre-wrap break-words" : "overflow-x-auto"
-        }`}
-      >
-        <code className="font-mono">
-          {lines
-            ? lines.map((tokens, i) => (
-                <div key={i}>
-                  {tokens.length === 0 ? (
-                    <span>&nbsp;</span>
-                  ) : (
-                    tokens.map((t, j) => (
-                      <span key={j} style={t.color ? { color: t.color } : undefined}>
-                        {renderWithLinks(t.content)}
-                      </span>
-                    ))
-                  )}
-                </div>
-              ))
-            : renderWithLinks(code)}
-        </code>
-      </pre>
-    </div>
-  );
-}

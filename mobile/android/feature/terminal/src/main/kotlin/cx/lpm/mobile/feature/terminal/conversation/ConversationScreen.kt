@@ -74,7 +74,7 @@ internal fun conversationSurface(background: Color): Color =
  * underneath, so the composer below goes on sending to the same tab. Dark, it keeps
  * the terminal's [background]. [onReadUpTo] hears the newest entry the reader has had
  * on screen. [meter] goes on the newest compacted notice. [reading] follows a reply
- * read aloud, the one in row [readingRow].
+ * read aloud, the one in row [readingRow]. Each new [reveal] brings its row to the top.
  */
 @Composable
 internal fun ConversationScreen(
@@ -85,7 +85,8 @@ internal fun ConversationScreen(
     meter: ConversationMeterState = ConversationMeterState(),
     onReadUpTo: (String) -> Unit = {},
     reading: ReadingFollow? = null,
-    readingRow: String? = null
+    readingRow: String? = null,
+    reveal: ConversationReveal? = null
 ) {
     val colors = LpmTheme.colors
     // A touch between the rows isn't one for the terminal underneath.
@@ -107,7 +108,7 @@ internal fun ConversationScreen(
                 ConversationPlaceholder(state, Modifier.align(Alignment.Center))
             }
         }
-        Rows(state, actions, meter, onReadUpTo, reading, readingRow)
+        Rows(state, actions, meter, onReadUpTo, reading, readingRow, reveal)
     }
 }
 
@@ -122,14 +123,15 @@ private fun Rows(
     meter: ConversationMeterState,
     onReadUpTo: (String) -> Unit,
     reading: ReadingFollow?,
-    readingRow: String?
+    readingRow: String?,
+    reveal: ConversationReveal?
 ) {
     val list = rememberLazyListState()
     FollowReading(list, reading) { readingRow?.let { listIndexOf(state, it) } }
     val follow = rememberConversationFollow(list, END_MARKER + ROW_GAP)
     val scope = rememberCoroutineScope()
     val entries by rememberUpdatedState(state.items)
-    val sending by rememberUpdatedState(state.sending.isNotEmpty())
+    val sending by rememberUpdatedState(state.sending.any { !it.failed })
     val seen by rememberUpdatedState(onReadUpTo)
     // Only scrolling decides where the reader is.
     LaunchedEffect(follow) {
@@ -157,6 +159,9 @@ private fun Rows(
             ?: return@LaunchedEffect
         opened = newRow
         follow.open(at)
+    }
+    LaunchedEffect(reveal) {
+        reveal?.let { listIndexOf(state, it.id) }?.let { follow.open(it) }
     }
     // Room taken by the keyboard, or given back, keeps the end in view.
     LaunchedEffect(follow) {
@@ -262,11 +267,19 @@ private fun Rows(
             if (state.awaiting) {
                 item(key = "awaiting") { ConversationAwaiting(Modifier.readable()) }
             }
-            items(state.sending.asReversed(), key = { "sending:${it.id}" }) {
+            items(state.sending.asReversed(), key = { "sending:${it.id}" }) { prompt ->
                 ConversationPendingPrompt(
-                    it.text,
-                    queued = it.queued,
-                    modifier = Modifier.readable()
+                    prompt,
+                    modifier = Modifier.readable(),
+                    links = remember(actions) { actions.promptLinks(null) },
+                    onRetry = {
+                        if (actions.onSend(prompt.text)) actions.onDismissSending(prompt.id)
+                    },
+                    onEdit = {
+                        actions.onCompose(prompt.text)
+                        actions.onDismissSending(prompt.id)
+                    },
+                    onDismiss = { actions.onDismissSending(prompt.id) }
                 )
             }
             state.plan?.let { todos ->

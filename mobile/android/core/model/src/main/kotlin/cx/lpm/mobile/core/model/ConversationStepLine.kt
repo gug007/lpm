@@ -12,17 +12,21 @@ data class ConversationStepLine(
         /**
          * The lines for [steps] (the desktop's stepLines): a thought joins the step it led
          * to, or the one before it when it's last in the run; one with no step to join, or
-         * one after another, keeps its line.
+         * one after another, keeps its line, and so does one with words, for its first
+         * sentence ([gist]) to show beside its time.
          */
-        fun of(steps: List<ConversationStep>): List<ConversationStepLine> {
+        fun of(
+            steps: List<ConversationStep>,
+            gist: (ConversationTool) -> String?
+        ): List<ConversationStepLine> {
             val lines = mutableListOf<ConversationStepLine>()
             var at = 0
             while (at < steps.size) {
                 val step = steps[at]
-                if (step.isThought) {
+                if (step is ConversationStep.Call && step.isThought && gist(step.tool) == null) {
                     val next = steps.getOrNull(at + 1)
                     if (next != null && !next.isThought) {
-                        lines += ConversationStepLine(next, step as ConversationStep.Call)
+                        lines += ConversationStepLine(next, step)
                         at += 2
                         continue
                     }
@@ -30,8 +34,7 @@ data class ConversationStepLine(
                     if (next == null && before != null && before.thought == null &&
                         !before.step.isThought
                     ) {
-                        lines[lines.lastIndex] =
-                            before.copy(thought = step as ConversationStep.Call)
+                        lines[lines.lastIndex] = before.copy(thought = step)
                         at++
                         continue
                     }

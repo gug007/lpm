@@ -50,14 +50,23 @@ internal fun ConversationContextPopup(
     }
 }
 
-private class BesidePosition(private val gap: Int, private val edge: Int) : PopupPositionProvider {
+/**
+ * Above what opened it where it fits, else below, [gap] away and kept [edge] in from the
+ * window's sides: its right edge on the opener's, or its left edge given [leading].
+ */
+internal class BesidePosition(
+    private val gap: Int,
+    private val edge: Int,
+    private val leading: Boolean = false
+) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize
     ): IntOffset {
-        val x = (anchorBounds.right - popupContentSize.width).coerceIn(
+        val start = if (leading) anchorBounds.left else anchorBounds.right - popupContentSize.width
+        val x = start.coerceIn(
             edge,
             (windowSize.width - edge - popupContentSize.width).coerceAtLeast(edge)
         )

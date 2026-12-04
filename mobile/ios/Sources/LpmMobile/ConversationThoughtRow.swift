@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// What the agent thought before it acted, quieter than its steps: "Thought for
-/// 31s", opening to the words when the transcript kept them. The desktop's
-/// ConversationThought.
+/// 31s" and the thought's first sentence, opening to the words when the transcript
+/// kept them. The desktop's ConversationThought.
 struct ConversationThoughtRow: View {
     @Environment(\.plainSteps) private var plain
     let tool: ConversationTool
@@ -44,6 +44,12 @@ struct ConversationThoughtRow: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .layoutPriority(1)
+            if let gist = thoughtGist(tool.thinking) {
+                (Text("· ").foregroundStyle(.tertiary) + Text(gist))
+                    .font(.subheadline)
+                    .lineLimit(1)
+            }
         }
         .frame(minHeight: 24)
     }

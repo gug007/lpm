@@ -3,7 +3,7 @@
 // always stays, since it holds the rest and the way back here.
 
 export const REPLY_BUTTONS = ["copy", "read", "quote"] as const;
-export const REPLY_DETAILS = ["model", "effort", "tokens", "cost", "time"] as const;
+export const REPLY_DETAILS = ["worked", "files", "model", "effort", "tokens", "cost", "time"] as const;
 export const REPLY_FOOTER_SHOWS = ["always", "hover", "latest"] as const;
 
 export type ReplyButton = (typeof REPLY_BUTTONS)[number];
@@ -33,6 +33,8 @@ export const REPLY_FOOTER_LABEL: Record<ReplyFooterItem, string> = {
   copy: "Copy",
   read: "Read aloud",
   quote: "Quote in reply",
+  worked: "Time worked",
+  files: "Files changed",
   model: "Model",
   effort: "Reasoning level",
   tokens: "Tokens",

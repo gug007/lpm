@@ -1,4 +1,5 @@
 import { sameMeta } from "./replyMeta";
+import { sameRecap } from "./stopRecap";
 import type { ConversationRow, StepEntry } from "./rows";
 import type { TextItem, ToolItem } from "./types";
 
@@ -13,7 +14,8 @@ export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
         a.reply === (b as typeof a).reply &&
         a.latest === (b as typeof a).latest &&
         sameItems(a.lead, (b as typeof a).lead) &&
-        sameMeta(a.meta, (b as typeof a).meta)
+        sameMeta(a.meta, (b as typeof a).meta) &&
+        sameRecap(a.recap, (b as typeof a).recap)
       );
     case "agent":
       return a.item === (b as typeof a).item;

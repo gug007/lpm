@@ -25,11 +25,11 @@ object SpeechText {
             val cleaned = clean(text)
             if (speakable(cleaned)) out += SpeechSegment(out.size, block, cleaned, pauseMs)
         }
-        for (block in MarkdownBlock.parse(markdown)) {
+        for (block in MarkdownBlock.parse(markdown, labels = true)) {
             // Notation goes before sentences are found: the "!" of an image ends a
             // sentence for the tokenizer, which would split the syntax in half.
             val text = stripNotation(block.text)
-            when (block.kind) {
+            when (val kind = block.kind) {
                 is MarkdownBlock.Kind.Code, MarkdownBlock.Kind.Rule -> Unit
 
                 is MarkdownBlock.Kind.Heading -> emit(text, block.id, 500)
@@ -42,6 +42,11 @@ object SpeechText {
                 }
 
                 MarkdownBlock.Kind.Paragraph -> emitParagraph(text, block.id, emit)
+
+                is MarkdownBlock.Kind.Callout -> {
+                    emit(kind.kind.label + ".", block.id, 200)
+                    emitParagraph(text, block.id, emit)
+                }
             }
         }
         return out

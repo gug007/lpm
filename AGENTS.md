@@ -45,6 +45,7 @@ lpm starts, stops, duplicates, and switches between local dev projects, with a b
   `node scripts/build-tailnet.mjs x86_64-pc-windows-gnu`)
 - One React component per file
 - Keep files focused: don't grow a file past ~400 lines — put new features in their own module
+- Agents tab chat (`src/components/conversation/`, `agent_conversation*.rs`) must stay fast and easy on the battery. Prioritize performance when making changes to the Agents tab chat. Keep the chat fast, responsive, and efficient with battery usage.
 - On any `cli/` change, bump `version` in `cli/Cargo.toml` — patch for fixes, minor
   for new commands/flags — so stale installed binaries stay detectable via
   `lpm --version`. When a desktop change touches CLI-supported functionality,

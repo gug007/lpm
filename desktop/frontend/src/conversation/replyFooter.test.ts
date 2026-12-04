@@ -14,6 +14,8 @@ describe("replyFooterOf", () => {
       copy: true,
       read: true,
       quote: true,
+      worked: true,
+      files: true,
       model: true,
       effort: true,
       tokens: false,

@@ -22,6 +22,8 @@ struct ConversationItem: Identifiable, Equatable {
     /// On a prompt, or what teammates sent: the model and level that answered it, and
     /// the tokens its replies used.
     let turn: ConversationTurnStats?
+    /// On a prompt lpm typed in: where it came from.
+    let origin: PromptOrigin?
 
     var tool: ConversationTool? {
         if case .tool(let tool) = kind { return tool }
@@ -61,6 +63,7 @@ struct ConversationItem: Identifiable, Equatable {
         at = (o["at"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
         media = (o["media"] as? [[String: Any]] ?? []).compactMap(ConversationMedia.init)
         turn = (o["turn"] as? [String: Any]).map(ConversationTurnStats.init)
+        origin = PromptOrigin(o["origin"] as? [String: Any])
         let text = o["text"] as? String ?? ""
         switch o["kind"] as? String {
         case "prompt": kind = .prompt(text: text, images: o["images"] as? Int ?? 0)
@@ -148,6 +151,8 @@ struct ConversationTool: Equatable {
     let command: String
     /// On a thought ("Thought for 31s"): its words, when the transcript kept them.
     let thinking: String
+    /// The web page it made or changed, to open: an artifact Claude published.
+    let link: String
     /// On a failed call: a later run of the same step in its turn passed, so it draws
     /// as tried again rather than as a failure. The phone works it out; the Mac doesn't say.
     var retried = false
@@ -174,6 +179,7 @@ struct ConversationTool: Equatable {
         tail = o["tail"] as? [String]
         command = o["command"] as? String ?? ""
         thinking = o["thinking"] as? String ?? ""
+        link = o["link"] as? String ?? ""
     }
 }
 

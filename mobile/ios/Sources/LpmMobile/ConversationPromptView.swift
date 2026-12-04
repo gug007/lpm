@@ -1,31 +1,27 @@
 import SwiftUI
 
-/// What the person asked, with when and what they attached. A long one stops at a
-/// screenful until it's opened.
+/// What the person asked, with when they asked it, where from and what they
+/// attached. A long one fades out past a screenful and says how much more there is.
 struct ConversationPrompt: View {
-    @Environment(AppModel.self) private var model
     let text: String
     var images = 0
     var at: Date?
+    var origin: PromptOrigin?
     /// Where its images are, to show them: the tab and the entry.
     var image: (source: AnswerSource, item: String)?
+    var links = ConversationPromptLinks()
+    /// It never reached the agent.
+    var failed = false
     var onCompose: ((String) -> Void)?
     /// Asks to go back to before this prompt; nil where the agent can't.
     var onRewind: (() -> Void)?
-    @State private var expanded = false
-    /// The text's height whole, and as folded.
-    @State private var fullHeight: CGFloat = 0
-    @State private var foldedHeight: CGFloat = 0
-
-    private static let foldedLines = 12
-    /// The fold cuts something off at the bubble's width.
-    private var isLong: Bool { expanded || fullHeight > foldedHeight + 1 }
+    var onFork: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             HStack {
                 Spacer(minLength: 40)
-                bubble
+                ConversationPromptBubble(text: text, images: images, image: image, links: links, failed: failed)
                     .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .contextMenu {
                         Button { UIPasteboard.general.string = text } label: { Label("Copy", systemImage: "doc.on.doc") }
@@ -37,44 +33,87 @@ struct ConversationPrompt: View {
                                 Label("Rewind to Here", systemImage: "clock.arrow.circlepath")
                             }
                         }
+                        if let onFork {
+                            Button(action: onFork) { Label("Fork Session", systemImage: "arrow.triangle.branch") }
+                        }
                     }
             }
-            if let at {
-                Text(at, format: .dateTime.hour().minute())
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .padding(.trailing, 6)
+            if origin != nil || at != nil {
+                HStack(spacing: 4) {
+                    if let origin {
+                        Image(systemName: origin.symbol)
+                        Text(origin.label).lineLimit(1)
+                    }
+                    if origin != nil, at != nil { Text("·") }
+                    if let at { Text(at, format: .dateTime.hour().minute()) }
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .padding(.trailing, 6)
             }
         }
         .accessibilityElement(children: .combine)
     }
+}
 
-    private var bubble: some View {
+/// A prompt's bubble: its pictures whole, then its words, which fade out past
+/// twelve lines with how many more there are.
+struct ConversationPromptBubble: View {
+    @Environment(AppModel.self) private var model
+    let text: String
+    var images = 0
+    var image: (source: AnswerSource, item: String)?
+    var links = ConversationPromptLinks()
+    var failed = false
+    @State private var expanded = false
+    @State private var height: CGFloat = 0
+
+    private static let foldedLines = 12
+    private var line: CGFloat { UIFont.preferredFont(forTextStyle: .callout).lineHeight }
+    /// Lines past the fold; none when it fits, or when folding would hide one line.
+    private var hidden: Int {
+        let over = Int((height / line).rounded()) - Self.foldedLines
+        return over >= 2 ? over : 0
+    }
+
+    var body: some View {
+        let folded = hidden > 0 && !expanded
         VStack(alignment: .leading, spacing: 6) {
             if images > 0 { attached }
             if !text.isEmpty {
-                Text(text)
-                    .font(.callout)
-                    .lineLimit(expanded ? nil : Self.foldedLines)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foldedHeight = $0 }
-                    .background(alignment: .top) {
-                        Text(text)
-                            .font(.callout)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .hidden()
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                ConversationPromptBody(text: text, links: links)
+                    .equatable()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                    .frame(maxHeight: folded ? line * CGFloat(Self.foldedLines) : nil, alignment: .top)
+                    .clipped()
+                    .mask {
+                        LinearGradient(stops: [.init(color: .black, location: 0),
+                                               .init(color: .black, location: folded ? 0.82 : 1),
+                                               .init(color: folded ? .clear : .black, location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
                     }
             }
-            if isLong {
-                Button(expanded ? "Show Less" : "Show More") { expanded.toggle() }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .buttonStyle(.plain)
+            if hidden > 0 {
+                Button { expanded.toggle() } label: {
+                    Label(expanded ? "Show Less" : "Show \(hidden) More Lines",
+                          systemImage: expanded ? "chevron.up" : "chevron.down")
+                        .labelStyle(TrailingIconLabelStyle())
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(failed ? Color.red.opacity(0.1) : Color.primary.opacity(0.1),
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            if failed {
+                RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.red.opacity(0.35), lineWidth: 1)
+            }
+        }
     }
 
     @ViewBuilder
@@ -92,6 +131,15 @@ struct ConversationPrompt: View {
             Label(images == 1 ? "1 image" : "\(images) images", systemImage: "photo")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 2) {
+            configuration.title
+            configuration.icon.imageScale(.small)
         }
     }
 }

@@ -12,6 +12,8 @@ enum class ReplyFooterItem(val id: String, val label: String) {
     COPY("copy", "Copy"),
     READ("read", "Read Aloud"),
     QUOTE("quote", "Quote in Reply"),
+    WORKED("worked", "Time Worked"),
+    FILES("files", "Files Changed"),
     MODEL("model", "Model"),
     EFFORT("effort", "Reasoning Level"),
     TOKENS("tokens", "Tokens"),
@@ -22,7 +24,7 @@ enum class ReplyFooterItem(val id: String, val label: String) {
 
     companion object {
         val buttons = listOf(COPY, READ, QUOTE)
-        val details = listOf(MODEL, EFFORT, TOKENS, COST, TIME)
+        val details = listOf(WORKED, FILES, MODEL, EFFORT, TOKENS, COST, TIME)
 
         fun of(id: String): ReplyFooterItem? = entries.firstOrNull { it.id == id }
     }

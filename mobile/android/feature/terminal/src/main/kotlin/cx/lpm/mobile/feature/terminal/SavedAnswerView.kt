@@ -47,6 +47,6 @@ internal fun SavedAnswerView(
             style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
             color = LpmTheme.colors.secondaryLabel
         )
-        MarkdownText(answer.text)
+        MarkdownText(answer.text, labels = true)
     }
 }

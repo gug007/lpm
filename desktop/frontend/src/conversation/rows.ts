@@ -1,6 +1,7 @@
 import { HOUR, startOfDay } from "../sendLater/time";
 import { markRetried } from "./failures";
 import { replyMetaOf, type ReplyMeta } from "./replyMeta";
+import { stopRecap, type StopRecap } from "./stopRecap";
 import { turnEnd, workedOf, type TurnEnd } from "./turnEnd";
 import { tally, type WorkTally } from "./workTally";
 import { opensTurn } from "./teammates";
@@ -39,6 +40,8 @@ export type ConversationRow =
       meta?: ReplyMeta;
       /** The conversation's newest reply. */
       latest?: true;
+      /** A stop that ended its turn: where the turn had got to. */
+      recap?: StopRecap;
     }
   | { kind: "steps"; id: string; steps: StepEntry[] }
   | { kind: "agent"; id: string; item: ToolItem }
@@ -60,12 +63,14 @@ const isPlan = (item: ConversationItem): item is PlanItem => item.kind === "tool
 //   shows them, while a subagent gets a card of its own, or a line on one card
 //   with the others sent off with it;
 // - a finished turn's work, from its prompt to its answer, folds behind one
-//   line, its neighbouring edits as one, and the turn ends with the files it
-//   changed;
+//   line, its neighbouring edits as one; a turn with no reply ends with the
+//   files it changed, which a reply's own line says otherwise;
 // - to-do updates draw as the list they leave: a finished turn's last one where
 //   it happened, while the live turn's newest is pinned under the list (`livePlan`);
 // - a finished turn's closing words are its reply, which stays out of the fold
 //   and keeps its actions under it, drawn as one entry when written in pieces;
+// - a turn the reader stopped says, at the stop, the to-dos it had done, the
+//   files it had edited and what was next;
 // - a failed call that a later run of the same step in its turn put right is
 //   retried, the live turn's too, so it reads the same everywhere;
 // - a day divider where the date changes, and a gap where a prompt comes over
@@ -95,7 +100,9 @@ export function conversationRows(
     }
     const plan = finished ? turn.findLast(isPlan) : undefined;
     const words = finished ? closingWords(turn) : undefined;
-    const reply = words && { words, meta: replyMetaOf(turn, words) };
+    const recap = finished ? stopRecap(turn) : undefined;
+    // A stopped turn's recap says the files it changed, so its reply's line needn't.
+    const reply = words && { words, meta: replyMetaOf(turn, words, !recap) };
     const fold = prompt && finished ? foldOf(turn, words) : undefined;
     if (fold) {
       const work = turn.slice(1, fold);
@@ -109,7 +116,11 @@ export function conversationRows(
     } else {
       rows.push(...draw(turn, plan, reply));
     }
-    if (finished) {
+    if (recap) {
+      const at = rows.findLastIndex((row) => row.id === recap.notice.id);
+      if (at !== -1) rows[at] = { ...rows[at], recap } as ConversationRow;
+    }
+    if (finished && !reply && !recap) {
       const end = turnEnd(turn, fold !== undefined);
       if (end) rows.push({ kind: "turnEnd", id: `turnEnd:${turn[0].id}`, end });
     }

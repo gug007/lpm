@@ -1,16 +1,27 @@
 import { useContext, useMemo, type ComponentProps, type ComponentType } from "react";
-import type { Components, ExtraProps } from "react-markdown";
+import type { Components, ExtraProps, Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { typeInNewTerminal } from "../../sendToNewTab";
-import { CodeRunContext } from "../codeRun";
+import { CalloutHangContext } from "../calloutLooks";
+import type { CodeFile } from "../codeBlockInfo";
+import { CodeOpenContext, CodeRevealContext, CodeRunContext } from "../codeRun";
 import { MessageMarkdown, markdownComponents } from "../MessageMarkdown";
+import { remarkCallouts } from "../remarkCallouts";
 import { markedPath, remarkPaths } from "./answerPaths";
 import { ConversationCode } from "./ConversationCode";
+import { ConversationFollowUp } from "./ConversationFollowUp";
 import { ConversationPathLink } from "./ConversationPathLink";
-import { ConversationScopeContext } from "./conversationScope";
+import { CalloutRoomContext } from "./calloutRoom";
+import { ConversationScopeContext, useConversationState } from "./conversationScope";
+import { remarkFollowUps } from "./remarkFollowUps";
 
-const REMARK_PLUGINS = [remarkGfm, remarkPaths];
+type Plugins = Options["remarkPlugins"];
+
+const WORDS: Plugins = [remarkGfm, remarkCallouts, remarkPaths];
+const ANSWER: Plugins = [remarkGfm, [remarkCallouts, { labels: true }], remarkPaths];
+const ANSWER_WITH_FOLLOW_UPS: Plugins = [...ANSWER!, remarkFollowUps];
 const MarkdownLink = markdownComponents.a as ComponentType<ComponentProps<"a"> & ExtraProps>;
+const MarkdownItem = markdownComponents.li as ComponentType<ComponentProps<"li"> & ExtraProps>;
 
 const COMPONENTS: Components = {
   ...markdownComponents,
@@ -25,19 +36,55 @@ const COMPONENTS: Components = {
     if (!path) return <span {...props} />;
     return <ConversationPathLink path={path}>{props.children}</ConversationPathLink>;
   },
+  li(props) {
+    const text = (props as Record<string, unknown>)["data-follow-up"];
+    if (typeof text !== "string") return <MarkdownItem {...props} />;
+    return (
+      <ConversationFollowUp text={text} node={props.node}>
+        {props.children}
+      </ConversationFollowUp>
+    );
+  },
 };
 
 // What the agent wrote, as Markdown, with the files it names opening as they
-// would from the terminal, and its shell blocks ready to run in a new one.
-export function ConversationMarkdown({ text }: { text: string }) {
-  const projectName = useContext(ConversationScopeContext)?.projectName;
+// would from the terminal, its shell blocks ready to run in a new one, and the
+// files its blocks show opening at their line. An `answer` is the agent's own
+// words in the column: a paragraph that opens "Warning:" is a callout there,
+// its icon in the margin where there's room. `followUps` offers to ask for each next step the
+// words end on.
+export function ConversationMarkdown({
+  text,
+  answer,
+  followUps,
+}: {
+  text: string;
+  answer?: boolean;
+  followUps?: boolean;
+}) {
+  const scope = useContext(ConversationScopeContext);
+  const projectName = scope?.projectName;
+  const openPath = scope?.openPath;
+  const revealed = useConversationState((state) => state.revealed);
+  const room = useContext(CalloutRoomContext);
   const run = useMemo(
     () => (projectName ? (command: string) => typeInNewTerminal(projectName, command) : null),
     [projectName],
   );
+  const open = useMemo(
+    () => (openPath ? (file: CodeFile) => openPath({ ...file, bare: false }) : null),
+    [openPath],
+  );
+  const plugins = answer ? (followUps ? ANSWER_WITH_FOLLOW_UPS : ANSWER) : WORDS;
   return (
     <CodeRunContext.Provider value={run}>
-      <MessageMarkdown text={text} components={COMPONENTS} remarkPlugins={REMARK_PLUGINS} />
+      <CodeOpenContext.Provider value={open}>
+        <CodeRevealContext.Provider value={revealed}>
+          <CalloutHangContext.Provider value={!!answer && room}>
+            <MessageMarkdown text={text} components={COMPONENTS} remarkPlugins={plugins} />
+          </CalloutHangContext.Provider>
+        </CodeRevealContext.Provider>
+      </CodeOpenContext.Provider>
     </CodeRunContext.Provider>
   );
 }

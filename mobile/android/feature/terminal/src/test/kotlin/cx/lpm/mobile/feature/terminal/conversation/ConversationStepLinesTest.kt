@@ -15,7 +15,11 @@ import org.junit.Test
 
 /** The desktop's conversation/stepLines.test.ts. */
 class ConversationStepLinesTest {
-    private fun tool(id: String, what: String = "run"): ConversationStep.Call {
+    private fun tool(
+        id: String,
+        what: String = "run",
+        thinking: String = ""
+    ): ConversationStep.Call {
         val tool = ConversationTool(
             what = what,
             verb = if (what == "think") "Thought for 24s" else "Ran",
@@ -25,7 +29,8 @@ class ConversationStepLinesTest {
             added = null,
             removed = null,
             note = "",
-            state = ConversationTool.State.Done
+            state = ConversationTool.State.Done,
+            thinking = thinking
         )
         return ConversationStep.Call(ConversationItem(id, Kind.Tool(tool)), tool)
     }
@@ -34,7 +39,7 @@ class ConversationStepLinesTest {
         ConversationStep.Commands(listOf(tool("${id}a").item, tool("${id}b").item))
 
     private fun shape(vararg steps: ConversationStep) =
-        ConversationStepLine.of(steps.toList()).map { it.step.id to it.thought?.id }
+        stepLines(steps.toList()).map { it.step.id to it.thought?.id }
 
     @Test
     fun `puts a thought on the line of the step it led to`() {
@@ -44,6 +49,28 @@ class ConversationStepLinesTest {
     @Test
     fun `puts a thought that ends the run on the step before it`() {
         assertEquals(listOf("r" to "t"), shape(tool("r"), tool("t", "think")))
+    }
+
+    @Test
+    fun `keeps a thought with words on its own line, for its first sentence`() {
+        assertEquals(
+            listOf("t" to null, "commands:ca" to null),
+            shape(tool("t", "think", "Check the queue first."), commands("c"))
+        )
+    }
+
+    @Test
+    fun `a thought's gist is its title or first sentence`() {
+        assertEquals(
+            "The refresh() call races the logout",
+            thoughtGist("The `refresh()` call races the **logout**. So I should lock it.")
+        )
+        assertEquals(
+            "Investigating the token race",
+            thoughtGist("**Investigating the token race**\n\nI'm looking at session.ts.")
+        )
+        assertTrue(thoughtGist("word ".repeat(60) + "end.")!!.endsWith("word…"))
+        assertNull(thoughtGist("  \n\n "))
     }
 
     @Test

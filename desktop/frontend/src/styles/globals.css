@@ -849,9 +849,16 @@ body {
 /* Composer chips take their family's colour: attachments sky, projects and
    places indigo, git orange, output and logs teal. The text mixes the hue with
    the field's own text colour, so a chip reads on any terminal theme, dark or
-   light. Red stays free for the dot on a chip whose content failed. */
+   light. Red stays free for the dot on a chip whose content failed. A sent
+   prompt's chips in the conversation take the same hues. */
+:root {
+  --chip-sky: #0284c7;
+  --chip-place: #4f46e5;
+  --chip-git: #ea580c;
+  --chip-output: #0d9488;
+}
 .composer-terminal-surface [data-img] {
-  --chip-hue: #0284c7;
+  --chip-hue: var(--chip-sky);
   background-color: color-mix(in srgb, var(--chip-hue) 14%, transparent);
   color: color-mix(in srgb, var(--chip-hue) 45%, var(--composer-fg));
 }
@@ -862,13 +869,13 @@ body {
   background-color: var(--composer-surface);
 }
 .composer-terminal-surface [data-hue="place"] {
-  --chip-hue: #4f46e5;
+  --chip-hue: var(--chip-place);
 }
 .composer-terminal-surface [data-hue="git"] {
-  --chip-hue: #ea580c;
+  --chip-hue: var(--chip-git);
 }
 .composer-terminal-surface [data-hue="output"] {
-  --chip-hue: #0d9488;
+  --chip-hue: var(--chip-output);
 }
 .composer-terminal-surface [data-img][data-failed] [data-img-thumb]::after {
   content: "";
@@ -1246,4 +1253,10 @@ body[data-lpm-drag] [data-actions-menu] * {
 
 [data-theme="light"] .seti-icon {
   color: var(--seti-light, currentColor);
+}
+
+/* Read for Copy (copyableText.ts): a reply's controls, such as a code block's
+   header, are left out of the words it copies. */
+[data-copying] [data-find-skip] {
+  display: none !important;
 }

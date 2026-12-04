@@ -32,6 +32,10 @@ const scope = {
   session: { provider: "claude", sessionId: "s" },
   projectName: "app",
   resolve: (path: string) => path,
+  relative: (path: string) => path,
+  openFile: vi.fn(),
+  openDiff: vi.fn(),
+  reviewChanges: vi.fn(),
 } as unknown as ConversationScope;
 
 const meta: ReplyMeta = {
@@ -65,11 +69,11 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function show() {
+function show(shown: ReplyMeta = meta) {
   act(() =>
     root.render(
       <ConversationScopeContext.Provider value={scope}>
-        <ConversationAnswer text="Done." reply latest meta={meta} />
+        <ConversationAnswer id="t" text="Done." reply latest meta={shown} />
       </ConversationScopeContext.Provider>,
     ),
   );
@@ -105,5 +109,24 @@ describe("a reply's footer", () => {
     useSettingsStore.setState({ replyFooter: { show: "hover" } });
     show();
     expect(button("More")?.closest(".opacity-0")).toBeTruthy();
+  });
+
+  it("says what the turn came to on one line, its files opening under the reply", () => {
+    const files = [
+      { path: "/app/src/a.ts", name: "a.ts", added: 30, removed: 4 },
+      { path: "/app/src/b.ts", name: "b.ts", added: 12, removed: 3 },
+    ];
+    show({ ...meta, worked: 134, files });
+    const line = container.querySelector("p[data-find-skip]")?.textContent ?? "";
+    expect(line).toMatch(/^Worked 2m 14s·2 files\+42−7·Fable 5\.2·High/);
+    const chip = [...container.querySelectorAll<HTMLButtonElement>("p[data-find-skip] button")][0];
+    expect(chip?.textContent).toContain("2 files");
+    expect(chip?.getAttribute("aria-expanded")).toBe("false");
+    click(chip);
+    expect(chip?.getAttribute("aria-expanded")).toBe("true");
+    expect(byText("Review changes")).toBeTruthy();
+    act(() => useSettingsStore.setState({ replyFooter: { items: { files: false, worked: false } } }));
+    expect(container.textContent).not.toContain("Worked");
+    expect(byText("Review changes")).toBeUndefined();
   });
 });

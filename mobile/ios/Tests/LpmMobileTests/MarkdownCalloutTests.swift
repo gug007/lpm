@@ -1,0 +1,63 @@
+import XCTest
+@testable import LpmMobile
+
+/// The desktop's remarkCallouts.test.tsx and remarkFollowUps' cases in
+/// ConversationMarkdown.test.tsx.
+final class MarkdownCalloutTests: XCTestCase {
+    private func callouts(_ text: String, labels: Bool = false) -> [String] {
+        MarkdownBlock.parse(text, labels: labels).compactMap { block in
+            guard case .callout(let kind) = block.kind else { return nil }
+            return "\(kind.label): \(block.text)"
+        }
+    }
+
+    func testGitHubsAlertsAreCalloutsTheirMarkerGone() {
+        XCTAssertEqual(callouts("> [!WARNING]\n> This drops the `sessions` table.\n\n> [!TIP]\n>\n> Run it twice."),
+                       ["Warning: This drops the `sessions` table.", "Tip: Run it twice."])
+        XCTAssertEqual(callouts("> [!CAUTION] Data loss\n> Everyone is signed out."),
+                       ["Caution: **Data loss**\nEveryone is signed out."])
+    }
+
+    func testAPlainQuoteStaysAsItWas() {
+        let blocks = MarkdownBlock.parse("Before\n> Quoted words.")
+        XCTAssertEqual(blocks.count, 1)
+        XCTAssertEqual(blocks[0].text, "Before\n> Quoted words.")
+    }
+
+    func testAnAgentsParagraphOpeningWithAKindsNameIsACalloutOnlyWhereAsked() {
+        let text = ["**Warning:** this drops it.", "Note: the helper is unused.", "**Danger**: production.",
+                    "\u{26A0}\u{FE0F} Careful here.", "Note that this stays.", "- Note: in a list"].joined(separator: "\n\n")
+        XCTAssertEqual(callouts(text, labels: true), ["Warning: This drops it.", "Note: The helper is unused.",
+                                                      "Caution: Production.", "Warning: Careful here."])
+        XCTAssertEqual(callouts("Warning: this stays a paragraph."), [])
+    }
+
+    private func followUps(_ text: String) -> [String] {
+        let blocks = MarkdownBlock.parse(text)
+        let items = MarkdownFollowUps.items(blocks)
+        return blocks.compactMap { items[$0.id] }
+    }
+
+    func testOffersToAskForEachNextStepAReplyEndsOn() {
+        XCTAssertEqual(followUps("Done.\n\nNext steps you could take:\n\n- Add a test for `refresh()`\n- Run the **e2e** suite"),
+                       ["Add a test for `refresh()`", "Run the e2e suite"])
+        XCTAssertEqual(followUps("Done.\n\n- Split the module\n- Rename it\n\nWant me to do either?"),
+                       ["Split the module", "Rename it"])
+    }
+
+    func testLeavesAListOfWhatWasDoneAndAListMidReply() {
+        XCTAssertEqual(followUps("Changed:\n\n- auth.ts\n- session.ts"), [])
+        XCTAssertEqual(followUps("Next steps:\n\n- One\n\nThat's all for now."), [])
+        XCTAssertEqual(followUps("Next steps:\n\n- One\n  - nested"), [])
+    }
+
+    /// The desktop's conversation/thoughtGist.test.ts.
+    func testAThoughtsGistIsItsTitleOrFirstSentence() {
+        XCTAssertEqual(thoughtGist("The `refresh()` call races the **logout**. So I should lock it."),
+                       "The refresh() call races the logout")
+        XCTAssertEqual(thoughtGist("**Investigating the token race**\n\nI'm looking at session.ts."),
+                       "Investigating the token race")
+        XCTAssertEqual(thoughtGist(String(repeating: "word ", count: 60) + "end.")?.hasSuffix("word…"), true)
+        XCTAssertNil(thoughtGist("  \n\n "))
+    }
+}

@@ -11,13 +11,14 @@ struct StepLine: Identifiable, Equatable {
 }
 
 /// A thought joins the step it led to, or the one before it when it's last in the
-/// run; one with no step to join, or one after another, keeps its line.
+/// run; one with no step to join, or one after another, keeps its line, and so does
+/// one with words, for its first sentence to show beside its time.
 func stepLines(_ steps: [ConversationStep]) -> [StepLine] {
     var lines: [StepLine] = []
     var i = 0
     while i < steps.count {
         let step = steps[i]
-        if case .tool(let thought) = step, step.isThought {
+        if case .tool(let thought) = step, step.isThought, thoughtGist(thought.tool?.thinking ?? "") == nil {
             let next = i + 1 < steps.count ? steps[i + 1] : nil
             if let next, !next.isThought {
                 lines.append(StepLine(step: next, thought: thought))

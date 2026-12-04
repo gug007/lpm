@@ -1,6 +1,7 @@
 import { TerminalForegroundCommand } from "../../bridge/commands";
 import { interactivePaneOutputAt } from "../components/InteractivePane";
 import { buildTerminalPayload } from "../composerPayload";
+import { notePromptOrigin } from "../conversation/promptOrigin";
 import { isSwitchingModel } from "../hooks/useAgentModelSwitch";
 import { derivePaneStatus, paneAgentStatus } from "../hooks/usePaneStatus";
 import { onStatusEntriesChange, projectStatusEntries } from "../projectStatusEntries";
@@ -155,6 +156,7 @@ export function startSendLaterRunner(): () => void {
         refused(still.id);
         return;
       }
+      notePromptOrigin(still.projectName, target.id, payload, "later", still.kind);
       sent.add(still.id);
       failures.delete(still.id);
       setHold(still.id, null);

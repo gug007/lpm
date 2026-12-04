@@ -37,6 +37,7 @@ macro_rules! all_command_handlers {
             agent_conversation_page,
             agent_conversation_detail,
             agent_conversation_image,
+            note_prompt_origin,
             write_handoff_memory,
             claude_session_state,
             list_agent_sessions,

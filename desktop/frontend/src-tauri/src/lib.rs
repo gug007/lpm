@@ -8,6 +8,7 @@ mod agent_activity_codex;
 mod agent_caps;
 mod agent_command_tail;
 mod agent_conversation;
+mod agent_conversation_artifact;
 mod agent_conversation_claude;
 mod agent_conversation_codex;
 mod agent_conversation_commands;
@@ -346,6 +347,7 @@ mod project_paths;
 mod project_size;
 mod projectmarks;
 mod projects_crud;
+mod prompt_origin;
 mod pty;
 mod ptymodes;
 mod ptyring;
@@ -534,6 +536,7 @@ use agent_caps::{
     preview_agent_skill_delete, read_agent_capability, update_agent_skill, write_agent_capability,
 };
 use agent_conversation_commands::*;
+use prompt_origin::note_prompt_origin;
 use agent_handoff::write_handoff_memory;
 use agent_last_answer::*;
 use agent_limits::*;

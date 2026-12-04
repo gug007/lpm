@@ -76,7 +76,7 @@ internal fun ConversationToolRow(
             onClick = { expanded = !expanded },
             onLongClick = { menuOpen = true },
             tone = tone,
-            aside = aside
+            aside = withLink(tool, aside)
         ) {
             Text(
                 text = words(tool, stopped),
@@ -190,6 +190,18 @@ internal fun ConversationCalls(
 }
 
 internal val ConversationTool.isRunning: Boolean get() = state == ConversationTool.State.Running
+
+/** [aside] after the page the step made or changed, when it has one. */
+private fun withLink(
+    tool: ConversationTool,
+    aside: (@Composable () -> Unit)?
+): (@Composable () -> Unit)? {
+    if (tool.link.isEmpty()) return aside
+    return {
+        ConversationStepLink(tool.link, tool.subject)
+        aside?.invoke()
+    }
+}
 
 @Composable
 private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString = stepWords(

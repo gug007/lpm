@@ -74,9 +74,9 @@ data class ConversationUiState(
     val awaiting: Boolean
         get() = agent?.pause == null &&
             (
-                sending.any { !it.queued } ||
+                sending.any { !it.queued && !it.failed } ||
                     (
-                        loaded && sending.isEmpty() && (working || ahead) &&
+                        loaded && sending.all { it.failed } && (working || ahead) &&
                             (items.lastOrNull()?.opensTurn ?: true)
                         )
                 )

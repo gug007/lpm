@@ -43,7 +43,8 @@ struct ConversationList: Equatable {
                 items[at] = item
             } else {
                 items.append(item)
-                if item.isPrompt, !sending.isEmpty { sending.removeFirst() }
+                // A prompt the agent wrote down is the oldest still on its way.
+                if item.isPrompt, !sending.isEmpty { sending.remove(at: sending.firstIndex { !$0.failed } ?? 0) }
             }
         }
     }
@@ -55,6 +56,8 @@ struct PendingPrompt: Identifiable, Equatable {
     let text: String
     /// Sent while the agent was busy with a turn: it takes it when it gets to it.
     let queued: Bool
+    /// Never showed up in the conversation: it didn't reach the agent.
+    var failed = false
 }
 
 /// An image attached to a prompt, as the phone has it.
@@ -223,7 +226,8 @@ final class ConversationStore {
     // MARK: Prompts sent from here
 
     /// Shows a prompt sent from here until the transcript has it: an agent at work
-    /// takes it only once it gets to it.
+    /// takes it only once it gets to it. Past that it never reached the agent, and
+    /// says so until it's put away.
     func noteSent(_ terminal: String, _ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let source = watched[terminal]?.source, !text.isEmpty else { return }
@@ -234,8 +238,14 @@ final class ConversationStore {
             repeat {
                 try? await Task.sleep(for: Self.sendingLapse)
             } while self?.model?.isAgentWorking(source) == true
-            self?.lists[terminal]?.sending.removeAll { $0.id == prompt.id }
+            guard let at = self?.lists[terminal]?.sending.firstIndex(where: { $0.id == prompt.id }) else { return }
+            self?.lists[terminal]?.sending[at].failed = true
         }
+    }
+
+    /// Puts away a prompt that didn't reach the agent.
+    func dismissSending(_ terminal: String, _ id: UUID) {
+        lists[terminal]?.sending.removeAll { $0.id == id }
     }
 
     // MARK: Connection

@@ -45,9 +45,9 @@ import { ComposerActionsModal } from "./ComposerActionsModal";
 import { ComposerVariantsModal } from "./ComposerVariantsModal";
 import { ComposerToolbar } from "./ComposerToolbar";
 import { readAgentDialog } from "../agentDialogScreen";
-import { sendTerminalInput } from "../terminal-io";
 import { takeAgentModeKey } from "../agentModeKey";
 import { useAgentAskFocus } from "../hooks/useAgentAskFocus";
+import { stopAgent, useEscEscStop } from "../hooks/useEscEscStop";
 import { EMPTY_PICK, switchableCLI } from "../agentModelSwitch";
 import type { AgentSessionRef } from "../agentSession";
 import { heldBySwitch, useAgentModelSwitch } from "../hooks/useAgentModelSwitch";
@@ -129,7 +129,7 @@ import {
   type ComposerImage,
 } from "./composerEditor";
 import { memoryPillAt, memoryPillRect } from "./composerMemoryPill";
-import { chipMentions, createMentionChip, mentionOf, projectMentionChips } from "./composerMentionChips";
+import { chipMentions, createMentionChip, mentionOf, projectMentionChipsFor } from "./composerMentionChips";
 import type { AgentTab } from "../agentMentions";
 import { trimLogBody, type Captured, type ChipSpec } from "./composerChips";
 import {
@@ -198,6 +198,8 @@ import { SendLaterStrip } from "./SendLaterStrip";
 import { ComposerQueue } from "./ComposerQueue";
 import { isImeComposing } from "../imeComposing";
 import { MACHINE } from "../machineWords";
+import { notePromptOrigin } from "../conversation/promptOrigin";
+import { useDictatedDrafts } from "./useDictatedDrafts";
 
 interface TerminalComposerProps {
   // Terminal whose draft this composer owns; its draft is persisted per id.
@@ -253,6 +255,8 @@ interface TerminalComposerProps {
   // (text runs and image paths) to be delivered as separate pastes.
   onSubmit: (input: string | string[]) => boolean;
   onFocusTerminal: () => void;
+  // The terminal is hidden under its chat, so Esc can't move to it.
+  inChat?: boolean;
   // Whether the agent waits on a choice, where its terminal isn't one of this
   // window's panes (a shared tab).
   agentAsks?: () => boolean;
@@ -291,8 +295,6 @@ const SHARED_TEXT_ONLY = "Only text can be sent to a shared tab.";
 const MENTION_LOG_LINES = 200;
 const NO_PROMPT: SendPrompt = { text: "", imageCount: 0 };
 const NO_VARIANTS: string[] = [];
-// The key Claude Code and Codex both stop on.
-const ESC = "\x1b";
 
 
 // "/lpm-memory " (Claude) or "$lpm-memory " (Codex skill mention) with a
@@ -327,7 +329,7 @@ function sameTabView(a: ComposerTabView[], b: ComposerTabView[]): boolean {
   return a.every((t, i) => t.id === b[i].id && t.label === b[i].label);
 }
 
-export function TerminalComposer({ terminalId, historyKey, projectName, shown, focused, targetLabel, agent, agentStarted, terminals, session, cwd, launchCmd, actionName, fontSize, canFork, onFork, canForkCopy, onForkCopy, onSubmit, onFocusTerminal, agentAsks = () => !!readAgentDialog(terminalId), agentWaiting = false, agentWorking = false, onRunInDuplicates, onOpenMemorySession, memory, onDetachMemory, guest = false }: TerminalComposerProps) {
+export function TerminalComposer({ terminalId, historyKey, projectName, shown, focused, targetLabel, agent, agentStarted, terminals, session, cwd, launchCmd, actionName, fontSize, canFork, onFork, canForkCopy, onForkCopy, onSubmit, onFocusTerminal, inChat = false, agentAsks = () => !!readAgentDialog(terminalId), agentWaiting = false, agentWorking = false, onRunInDuplicates, onOpenMemorySession, memory, onDetachMemory, guest = false }: TerminalComposerProps) {
   // A remote (peer) terminal runs on another machine, so an attachment is
   // uploaded to the host at attach time and the chip holds the host-valid path
   // that comes back — images via UploadClipboardImageForTerminal, any other file
@@ -395,16 +397,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const slashCli = detectAICLI(launchCmd);
   const agentName = session?.provider ?? slashCli ?? "";
   const projectIsRemote = useAppStore((s) => s.projects.find((p) => p.name === projectName)?.isRemote ?? false);
-  // Read when the field is rebuilt rather than subscribed to, so project status
-  // updates don't re-render the composer.
-  const projectChips = useRef<{ projects: unknown; lookup: Map<string, ChipSpec> } | null>(null);
-  const projectChipLookup = useCallback(() => {
-    const { projects } = useAppStore.getState();
-    if (projectChips.current?.projects !== projects) {
-      projectChips.current = { projects, lookup: projectMentionChips(projects) };
-    }
-    return projectChips.current.lookup;
-  }, []);
+  const projectChipLookup = useCallback(() => projectMentionChipsFor(useAppStore.getState().projects), []);
   const chipFieldMentions = useCallback(
     (editor: HTMLElement) => {
       chipMentions(editor, { projects: projectChipLookup(), saved: rememberedChips(terminalId) });
@@ -530,6 +523,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // hold their serialized snapshot until switched to.
   const tabs = useRef<ComposerInputTab[]>([]);
   const activeId = useRef("");
+  const takeDictated = useDictatedDrafts(editorRef, activeId);
   // Reactive mirror of `tabs`/`activeId` that drives the tab strip. Labels are
   // only filled while the strip is shown (2+ tabs) so single-tab typing — the
   // common case — never re-renders this component (see refreshTabView).
@@ -694,6 +688,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }
     wasShown.current = shown;
   }, [shown]);
+
+  const escInChat = useEscEscStop(terminalId);
 
   useAgentAskFocus({
     terminalId,
@@ -1347,6 +1343,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     try {
       const payload = await buildPayloadForHere(text, images);
       if (!onSubmit(payload)) return false;
+      if (takeDictated(sentId)) notePromptOrigin(projectName, terminalId, payload, "dictated");
       noteSlashSent(text);
       rememberSent(text, images);
       recordMessage({
@@ -2431,7 +2428,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       // not dismiss the composer.
       e.preventDefault();
       e.stopPropagation();
-      onFocusTerminal();
+      if (inChat) escInChat(agentWorking);
+      else onFocusTerminal();
       return;
     }
     // A single Backspace/Delete next to a chip removes the whole image at once —
@@ -2764,7 +2762,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             answer: answer.kind,
             subjects: videoIdle ? { items: videoSubjects, onPick: (s) => void sendVideoSubject(s) } : undefined,
           }}
-          onStop={agentWorking ? () => void sendTerminalInput(terminalId, ESC).catch(() => {}) : undefined}
+          onStop={agentWorking ? () => stopAgent(terminalId) : undefined}
           draftsOpen={sendLater.draftsOpen}
           onDraftsClose={sendLater.closeDrafts}
         />

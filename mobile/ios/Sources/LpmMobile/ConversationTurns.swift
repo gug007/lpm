@@ -27,10 +27,10 @@ struct ConversationChanges: Equatable {
     var added: Int { files.reduce(0) { $0 + ($1.added ?? 0) } }
     var removed: Int { files.reduce(0) { $0 + ($1.removed ?? 0) } }
 
-    /// Only for more than one edit: a single one's line already says it all.
-    init?(_ items: ArraySlice<ConversationItem>) {
+    /// By default only for more than one edit: a single one's line already says it all.
+    init?(_ items: ArraySlice<ConversationItem>, least: Int = 2) {
         let edits = items.compactMap(\.tool).filter { $0.what == "edit" && $0.state == .done && !$0.path.isEmpty }
-        guard edits.count > 1 else { return nil }
+        guard edits.count >= least else { return nil }
         var files: [File] = []
         for edit in edits {
             if let at = files.firstIndex(where: { $0.path == edit.path }) {
@@ -60,12 +60,14 @@ extension ConversationRow {
     ///   shows them, while a subagent gets a card of its own, or a line on one card
     ///   with the others sent off with it;
     /// - a finished turn's work, from its prompt to its answer, folds behind one
-    ///   line, its neighbouring edits as one, and the turn ends with the files it
-    ///   changed;
+    ///   line, its neighbouring edits as one; a turn with no reply ends with the
+    ///   files it changed, which a reply's own line says otherwise;
     /// - to-do updates draw as the list they leave: a finished turn's last one where
     ///   it happened, while the live turn's newest is pinned under the list (`livePlan`);
     /// - a finished turn's closing words are its reply, which stays out of the fold
     ///   and keeps its actions under it, drawn as one entry when written in pieces;
+    /// - a turn the reader stopped says, at the stop, the to-dos it had done, the
+    ///   files it had edited and what was next;
     /// - a failed call that a later run of the same step in its turn put right is
     ///   retried, the live turn's too, so it reads the same everywhere;
     /// - a day divider where the date changes, and a gap where a prompt comes over
@@ -90,7 +92,11 @@ extension ConversationRow {
             }
             let plan = finished ? turn.last(where: \.isPlan)?.id : nil
             let reply = finished ? closingWords(turn) : nil
-            let meta = reply.flatMap { ConversationReplyMeta(prompt: prompt, reply: $0) }
+            let recap = finished ? ConversationStopRecap(turn) : nil
+            // A stopped turn's recap says the files it changed, so its reply's line needn't.
+            let meta = reply.flatMap {
+                ConversationReplyMeta(prompt: prompt, reply: $0, items: turn, files: recap == nil)
+            }
             let fold = prompt != nil && finished ? foldOf(turn) : nil
             if let prompt, let fold {
                 let work = turn[1..<fold]
@@ -102,7 +108,12 @@ extension ConversationRow {
             } else {
                 rows += drawer.draw(turn[...], plan: plan, reply: reply, meta: meta)
             }
-            if finished, let end = turnEnd(turn[...], folded: fold != nil) { rows.append(.turnEnd(end)) }
+            if let recap, let at = rows.lastIndex(where: { $0.id == recap.notice.id }) {
+                rows[at] = .stopped(recap.notice, recap: recap)
+            }
+            if finished, reply == nil, recap == nil, let end = turnEnd(turn[...], folded: fold != nil) {
+                rows.append(.turnEnd(end))
+            }
             lastAt = turn.last { $0.at != nil }?.at ?? lastAt
         }
         return rows
@@ -130,7 +141,7 @@ extension ConversationRow {
         return work.count > 1 && work.contains { $0.tool.map { !$0.isThought } ?? false } ? end : nil
     }
 
-    private static func workedOf(_ turn: ArraySlice<ConversationItem>) -> TimeInterval? {
+    static func workedOf(_ turn: ArraySlice<ConversationItem>) -> TimeInterval? {
         guard let start = turn.first?.at, let end = turn.last?.at else { return nil }
         let span = end.timeIntervalSince(start)
         return span >= 1 ? span : nil

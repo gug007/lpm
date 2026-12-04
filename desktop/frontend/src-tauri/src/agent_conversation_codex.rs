@@ -6,6 +6,7 @@ use crate::agent_conversation::{
     capped, list, str_of, AgentRun, Body, Item, NoticeKind, ToolCall, ToolState, What,
     PROMPT_CHARS, TEXT_CHARS,
 };
+use crate::agent_conversation_artifact::Artifacts;
 use crate::agent_conversation_outcome::test_summary;
 use crate::agent_conversation_thought as thought;
 use crate::agent_conversation_tools::{exited, files, last_line, one_line, short_command, tried};
@@ -23,6 +24,7 @@ pub(crate) struct CodexParser {
     /// Turns were taken away from before what was read.
     lost: bool,
     turn: TurnTally,
+    artifacts: Artifacts,
 }
 
 impl CodexParser {
@@ -93,8 +95,13 @@ impl CodexParser {
                 let images = list(item, "content").filter(|b| is_image(b)).count();
                 if !text.is_empty() || images > 0 {
                     let text = capped(&text, PROMPT_CHARS);
-                    let turn = None;
-                    self.push(id, at, Body::Prompt { text, images, turn });
+                    let body = Body::Prompt {
+                        text,
+                        images,
+                        turn: None,
+                        origin: None,
+                    };
+                    self.push(id, at, body);
                     self.turn.started(self.items.len() - 1);
                 }
             }
@@ -107,12 +114,15 @@ impl CodexParser {
                 }
             }
             "McpToolCall" => {
-                let tool = str_of(item, "tool");
+                let (server, tool) = (str_of(item, "server"), str_of(item, "tool"));
                 let mut call = ToolCall::new(What::Other, "Using", tool)
                     .code()
                     .then("Used");
-                call.note = str_of(item, "server").replace('_', " ");
+                call.note = server.replace('_', " ");
+                let input = item.get("arguments").unwrap_or(&Value::Null);
+                self.artifacts.started(&id, server, tool, input, &mut call);
                 settle(&mut call, item);
+                self.artifacts.settled(&id, item.get("result"), &mut call);
                 self.push(id, at, Body::Tool(call));
             }
             "Extension" if str_of(item, "kind") == "web.search" => {
@@ -162,6 +172,7 @@ impl CodexParser {
                 text: capped(&text, PROMPT_CHARS),
                 images: 0,
                 turn: None,
+                origin: None,
             },
             "assistant" if !text.trim().is_empty() => Body::Text {
                 text: capped(text.trim(), TEXT_CHARS),

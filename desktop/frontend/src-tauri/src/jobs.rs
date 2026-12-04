@@ -2851,7 +2851,14 @@ fn dispatch_run(
                 // A scheduled run stays on the project's fixed account.
                 let mut task = json!({ "kind": "action", "actionName": id, "fixedAccount": true });
                 if !prompt.is_empty() {
-                    task["prompt"] = json!(event_happening::with_note(prompt, &env));
+                    let typed = event_happening::with_note(prompt, &env);
+                    crate::prompt_origin::note(
+                        None,
+                        &typed,
+                        crate::prompt_origin::Via::Automation,
+                        Some(job.label.clone()),
+                    );
+                    task["prompt"] = json!(typed);
                 }
                 emit_or_park(app, key, target, task)
             } else {

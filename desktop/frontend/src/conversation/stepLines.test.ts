@@ -24,6 +24,15 @@ describe("stepLines", () => {
     expect(shape([tool("r"), tool("t", "think")])).toEqual([["r", "t"]]);
   });
 
+  it("keeps a thought with words on its own line, for its first sentence", () => {
+    const worded = tool("t", "think") as { item: ToolItem } & StepEntry;
+    worded.item.thinking = "Check the queue first.";
+    expect(shape([worded, commands("c")])).toEqual([
+      ["t", undefined],
+      ["c", undefined],
+    ]);
+  });
+
   it("keeps a thought alone on its line when there's no step to join", () => {
     expect(shape([tool("t", "think")])).toEqual([["t", undefined]]);
   });

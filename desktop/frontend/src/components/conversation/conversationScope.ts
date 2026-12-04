@@ -7,6 +7,7 @@ import type { PromptItem } from "../../conversation/types";
 import type { TerminalUsage } from "../../store/conversationUsage";
 import type { ReadingOrigin } from "../../store/tts";
 import type { AnswerPath } from "./answerPaths";
+import type { QuoteSource } from "./usePromptQuotes";
 import { useKept } from "./useKept";
 
 // What a row can do outside the conversation: open a file, review the
@@ -64,6 +65,12 @@ export interface PromptEdit {
 export interface ConversationScope extends ConversationActions {
   projectName: string;
   session: AgentSessionRef;
+  /** The live terminal, whose composer's chips a sent prompt is read with. */
+  terminalId?: string;
+  /** The reply lines quoted in prompt `prompt` came from. */
+  quoteSource?: (quote: string, prompt: string) => QuoteSource | null;
+  /** Brings entry `id` into view. */
+  showItem?: (id: string) => void;
   /** The conversation's scrolling list, which a reply read aloud keeps its words in view in. */
   scroller: RefObject<HTMLElement | null>;
   /** What's typed in each prompt open in the composer, by prompt, while the conversation shows. */

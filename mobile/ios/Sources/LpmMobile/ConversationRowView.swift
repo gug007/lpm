@@ -31,6 +31,18 @@ struct ConversationRowActions {
     /// How full the context window is now, which the newest compacted notice (`compaction`) tells.
     var meter: ConversationMeter?
     var compaction: String?
+    /// The entries the reply lines a prompt quotes are looked for in.
+    var entries: [ConversationItem]?
+    /// Brings an entry into view.
+    var onShowItem: ((String) -> Void)?
+
+    /// What a prompt's body does with what it names; `prompt` is its entry.
+    func promptLinks(_ prompt: String?) -> ConversationPromptLinks {
+        let quotes = prompt.flatMap { id in
+            entries.map { ConversationQuoteLookup(items: $0, prompt: id, agent: agentName) }
+        }
+        return ConversationPromptLinks(files: links, onOpenPath: onOpenPath, quotes: quotes, onShowItem: onShowItem)
+    }
 }
 
 /// One row of an agent's conversation. Equatable, so the screen drawn again for
@@ -39,7 +51,7 @@ struct ConversationRowView: View, Equatable {
     let row: ConversationRow
     /// The agent is at work or waiting: a call without its result is going on now.
     let live: Bool
-    /// A finished turn's work row is opened.
+    /// A finished turn's work row is opened, or a reply's changed files show.
     var open = false
     /// It's the last entry and the agent is idle, so a notice offers the next step.
     var next = false
@@ -90,12 +102,19 @@ struct ConversationRowView: View, Equatable {
         case .turnEnd(let end):
             ConversationTurnEndView(end: end, project: actions.source.project, onOpenPath: actions.onOpenPath,
                                     onReview: actions.onReview)
+        case .stopped(let item, let recap):
+            if case .notice(let text, let kind) = item.kind {
+                ConversationNoticeView(text: text, kind: kind, after: stoppedAfter, next: next, actions: actions,
+                                       recap: recap)
+            }
         case .item(let item):
             switch item.kind {
             case .prompt(let text, let images):
-                ConversationPrompt(text: text, images: images, at: item.at, image: (actions.source, item.id),
+                ConversationPrompt(text: text, images: images, at: item.at, origin: item.origin,
+                                   image: (actions.source, item.id), links: actions.promptLinks(item.id),
                                    onCompose: actions.onCompose,
-                                   onRewind: actions.onRewind.map { rewind in { rewind(item) } })
+                                   onRewind: actions.onRewind.map { rewind in { rewind(item) } },
+                                   onFork: actions.onFork)
             case .text(let text):
                 answer(text, reply: false, media: ConversationMedia.placed([item]))
             case .tool:
@@ -120,10 +139,23 @@ struct ConversationRowView: View, Equatable {
                                                                 title: actions.agentName,
                                                                 subtitle: actions.source.project) : nil,
                            meta: meta, provider: actions.provider,
+                           filesOpen: reply && open, onFiles: { toggleOpen() }, onReview: actions.onReview,
                            onOpenPath: actions.onOpenPath,
                            onCompose: actions.onCompose, onFork: actions.onFork,
                            onForkCopy: actions.onForkCopy, onRunCommand: actions.onRunCommand)
             .equatable()
+    }
+}
+
+extension ConversationRowView {
+    /// A reply's changed files, kept open by its row as a work row's steps are.
+    fileprivate func toggleOpen() {
+        let id = row.id
+        if actions.opened.wrappedValue.contains(id) {
+            actions.opened.wrappedValue.remove(id)
+        } else {
+            actions.opened.wrappedValue.insert(id)
+        }
     }
 }
 
@@ -134,19 +166,56 @@ private extension ConversationItem {
     }
 }
 
-/// A prompt sent from here that the transcript doesn't have yet.
+/// A prompt sent from here that the transcript doesn't have yet: on its way,
+/// waiting for the turn under way, or, when it never showed up, a failure that can
+/// go again.
 struct ConversationPendingPrompt: View {
-    let text: String
-    /// The agent is at work, and takes it when it gets to it.
-    let queued: Bool
+    let prompt: PendingPrompt
+    var links = ConversationPromptLinks()
+    var onRetry: () -> Void = {}
+    var onEdit: () -> Void = {}
+    var onDismiss: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
-            ConversationPrompt(text: text).opacity(0.6)
-            Text(queued ? "Queued" : "Sending…")
+            HStack {
+                Spacer(minLength: 40)
+                ConversationPromptBubble(text: prompt.text, links: links, failed: prompt.failed)
+            }
+            if prompt.failed {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { failure; choices }
+                    VStack(alignment: .trailing, spacing: 4) { failure; HStack(spacing: 12) { choices } }
+                }
+                .font(.caption)
+                .padding(.trailing, 6)
+            } else {
+                HStack(spacing: 4) {
+                    if prompt.queued {
+                        Image(systemName: "clock")
+                        Text("Queued · goes in after this turn")
+                    } else {
+                        ProgressView().controlSize(.mini)
+                        Text("Sending…")
+                    }
+                }
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.trailing, 6)
+            }
         }
+    }
+
+    private var failure: some View {
+        Label("Didn't reach the agent", systemImage: "exclamationmark.circle")
+            .foregroundStyle(.red)
+    }
+
+    @ViewBuilder
+    private var choices: some View {
+        Button(action: onRetry) { Label("Retry", systemImage: "arrow.clockwise") }
+        Button(action: onEdit) { Label("Edit", systemImage: "pencil") }
+        Button(action: onDismiss) { Label("Dismiss", systemImage: "xmark") }
+            .foregroundStyle(.secondary)
     }
 }

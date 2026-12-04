@@ -8,6 +8,7 @@
 use crate::agent_conversation::{
     capped, flag, str_of, Body, Item, NoticeKind, ToolState, PROMPT_CHARS, TEXT_CHARS,
 };
+use crate::agent_conversation_artifact::Artifacts;
 use crate::agent_conversation_teammate as teammate;
 use crate::agent_conversation_thought as thought;
 use crate::agent_conversation_todos::TodoList;
@@ -33,6 +34,7 @@ pub(crate) struct ClaudeParser {
     /// A prompt went back to before what was read, so what it took away isn't known.
     lost: bool,
     todos: TodoList,
+    artifacts: Artifacts,
     /// When the record before the one being read was written: a thought took
     /// from then until it was written.
     last_at: Option<i64>,
@@ -229,6 +231,9 @@ impl ClaudeParser {
                         continue;
                     };
                     self.todos.started(name, &id, input, &mut call);
+                    if let Some((server, tool)) = tools::mcp(name) {
+                        self.artifacts.started(&id, server, tool, input, &mut call);
+                    }
                     call.state = ToolState::Running;
                     self.calls.insert(id.clone(), self.items.len());
                     self.push(record, id, Body::Tool(call));
@@ -240,8 +245,9 @@ impl ClaudeParser {
 
     /// A call's result: how it ended, and what it changed.
     fn settle(&mut self, result: &Value, detail: Option<&Value>) {
-        self.todos.settled(str_of(result, "tool_use_id"), detail);
-        let Some(at) = self.calls.get(str_of(result, "tool_use_id")) else {
+        let id = str_of(result, "tool_use_id");
+        self.todos.settled(id, detail);
+        let Some(at) = self.calls.get(id) else {
             return;
         };
         if let Some(Item {
@@ -250,6 +256,7 @@ impl ClaudeParser {
         }) = self.items.get_mut(*at)
         {
             tools::finished(call, result, detail);
+            self.artifacts.settled(id, Some(result), call);
         }
     }
 
@@ -325,6 +332,7 @@ impl Said {
             text: capped(&self.text, PROMPT_CHARS),
             images: self.images,
             turn: None,
+            origin: None,
         }
     }
 }

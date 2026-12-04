@@ -45,6 +45,17 @@ class ConversationTurnsTest {
         minutes?.let(::at)
     )
 
+    private fun edit(id: String, minutes: Int, added: Int = 1) = ConversationItem(
+        id,
+        Kind.Tool(
+            ConversationTool(
+                "edit", "Edited", "", false, "$id.ts", added, null, "",
+                ConversationTool.State.Done
+            )
+        ),
+        at(minutes)
+    )
+
     private fun rows(
         items: List<ConversationItem>,
         live: Boolean = false,
@@ -266,22 +277,46 @@ class ConversationTurnsTest {
     }
 
     @Test
-    fun `leaves the time worked to the work line, and the changed files under the turn`() {
-        fun edit(id: String) = ConversationItem(
-            id,
-            Kind.Tool(
-                ConversationTool(
-                    "edit", "Edited", "", false, "$id.ts", 1, null, "",
-                    ConversationTool.State.Done
-                )
-            ),
-            at(2)
-        )
-        val rows = rows(listOf(prompt("p", 0), edit("a"), edit("b"), text("t", 3)))
-        val end = (rows.last() as ConversationRow.TurnEnd).end
+    fun `says what a turn came to on its reply's line, and under a turn with no reply`() {
+        val rows = rows(listOf(prompt("p", 0), edit("a", 2), text("t", 3)))
+        assertFalse("turnEnd:p" in rows.map { it.id })
+        val meta = (rows.last() as ConversationRow.Reply).meta
+        assertEquals(180.0, meta?.worked)
+        assertEquals(listOf("a.ts"), meta?.changes?.files?.map { it.path })
+        val silent = rows(listOf(prompt("p", 0), edit("a", 2), edit("b", 2)))
+        val end = (silent.last() as ConversationRow.TurnEnd).end
         assertEquals("p", end.turn)
         assertNull(end.worked)
         assertEquals(2, end.changes?.files?.size)
+    }
+
+    @Test
+    fun `recaps a stopped turn's to-dos, edits and what was next at the stop`() {
+        val list = listOf(
+            ConversationTodo("Read it", ConversationTodo.State.Done),
+            ConversationTodo("Lock it", ConversationTodo.State.Active),
+            ConversationTodo("Test it", ConversationTodo.State.Pending)
+        )
+        val stop = notice("n")
+        val items = listOf(
+            prompt("p", 0),
+            tool("d", "other", todos = list),
+            edit("a", 1, added = 2),
+            text("t", 2),
+            stop
+        )
+        val rows = rows(items)
+        val recap = (rows.last() as ConversationRow.Stopped).recap
+        assertEquals("p", recap.prompt?.id)
+        assertEquals(ConversationStopRecap.Todos(1, 3), recap.todos)
+        assertEquals("Lock it", recap.next)
+        assertEquals(listOf("a.ts"), recap.changes?.files?.map { it.path })
+        val reply = rows.first { it.id == "t" } as ConversationRow.Reply
+        assertNull(reply.meta?.changes)
+        assertFalse("turnEnd:p" in rows.map { it.id })
+        val plain = rows(listOf(prompt("p", 0), tool("r", "run"), stop))
+        assertEquals("n", plain.last().id)
+        assertFalse(plain.last() is ConversationRow.Stopped)
     }
 
     @Test
@@ -330,25 +365,30 @@ class ConversationTurnsTest {
     fun `marks a prompt over an hour after what came before, unless the day changed`() {
         val items = listOf(prompt("p1", 0), text("t1", 1), prompt("p2", 125), text("t2", 126))
         val rows = rows(items, live = true)
-        assertEquals(
-            listOf("p1", "t1", "turnEnd:p1", "gap:p2", "p2", "t2"),
-            rows.map { it.id }
-        )
-        assertEquals(2, (rows[3] as ConversationRow.Gap).hours)
+        assertEquals(listOf("p1", "t1", "gap:p2", "p2", "t2"), rows.map { it.id })
+        assertEquals(2, (rows[2] as ConversationRow.Gap).hours)
         assertFalse(
             "gap:p2" in ids(listOf(prompt("p1", 0), text("t1", 30), prompt("p2", 80)), live = true)
         )
         // Overnight is a new day, not a gap.
         assertEquals(
-            listOf("p1", "t1", "turnEnd:p1", "day:p2", "p2"),
+            listOf("p1", "t1", "day:p2", "p2"),
             ids(listOf(prompt("p1", 0), text("t1", 1), prompt("p2", 24 * 60)), live = true)
         )
     }
 
     @Test
     fun `ends a finished turn before the next prompt, and the last only once the agent stopped`() {
-        val items = listOf(prompt("p1", 0), text("t1", 3), prompt("p2", 4), text("t2", 5))
-        assertEquals(listOf("p1", "t1", "turnEnd:p1", "p2", "t2"), ids(items, live = true))
+        val items = listOf(
+            prompt("p1", 0),
+            tool("r1", "run", minutes = 3),
+            prompt("p2", 4),
+            tool("r2", "run", minutes = 5)
+        )
+        assertEquals(
+            listOf("p1", "steps:r1", "turnEnd:p1", "p2", "steps:r2"),
+            ids(items, live = true)
+        )
         assertEquals(
             ConversationRow.TurnEnd(ConversationTurnEnd("p2", 60.0, null)),
             rows(items).last()

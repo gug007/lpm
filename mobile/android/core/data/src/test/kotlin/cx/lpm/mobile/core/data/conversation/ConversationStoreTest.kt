@@ -262,16 +262,32 @@ class ConversationStoreTest {
     }
 
     @Test
-    fun `a prompt that never shows up lapses once the agent isn't working`() = runTest {
+    fun `a prompt that never shows up fails once the agent isn't working`() = runTest {
         val f = ready()
         f.h.terminals.openTerminalScreen(TERM, this, hooks())
         f.store.watch(TERM, "api")
         f.push("", reset = true)
         f.h.terminals.submit(TERM, "hello")
         settleAlive(f.socket, 11_000)
-        assertEquals(1, f.list.sending.size)
+        assertEquals(listOf(false), f.list.sending.map { it.failed })
         settleAlive(f.socket, 2_000)
+        assertEquals(listOf(true), f.list.sending.map { it.failed })
+        f.store.dismissSending(TERM, f.list.sending.single().id)
         assertEquals(0, f.list.sending.size)
+    }
+
+    @Test
+    fun `a prompt that shows up settles the oldest still on its way, not a failed one`() = runTest {
+        val f = ready()
+        f.h.terminals.openTerminalScreen(TERM, this, hooks())
+        f.store.watch(TERM, "api")
+        f.push("", reset = true)
+        f.h.terminals.submit(TERM, "lost")
+        settleAlive(f.socket, 13_000)
+        f.h.terminals.submit(TERM, "next")
+        f.push(prompt("a"))
+        assertEquals(listOf("lost"), f.list.sending.map { it.text })
+        assertTrue(f.list.sending.single().failed)
     }
 
     @Test

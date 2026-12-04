@@ -61,7 +61,11 @@ data class ConversationList(
                 next[at] = item
             } else {
                 next += item
-                if (item.isPrompt) waiting = waiting.drop(1)
+                // A prompt the agent wrote down is the oldest still on its way.
+                if (item.isPrompt && waiting.isNotEmpty()) {
+                    val settled = waiting.indexOfFirst { !it.failed }.coerceAtLeast(0)
+                    waiting = waiting.filterIndexed { at, _ -> at != settled }
+                }
             }
         }
         return copy(items = next, sending = waiting)
@@ -70,9 +74,15 @@ data class ConversationList(
 
 /**
  * A prompt on its way to the agent. [queued]: sent while the agent was busy with a turn,
- * so it takes it when it gets to it.
+ * so it takes it when it gets to it. [failed]: it never showed up in the conversation, so
+ * it didn't reach the agent.
  */
-data class PendingPrompt(val id: String, val text: String, val queued: Boolean = false)
+data class PendingPrompt(
+    val id: String,
+    val text: String,
+    val queued: Boolean = false,
+    val failed: Boolean = false
+)
 
 /** What a tool call's opened line shows. */
 sealed interface ConversationDetail {

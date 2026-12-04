@@ -34,8 +34,8 @@ const thought = (extra: Partial<ToolItem> = {}): ToolItem => ({
 
 describe("ConversationThought", () => {
   it("opens to the words the agent kept", () => {
-    act(() => root.render(<ConversationThought item={thought({ thinking: "Check the queue first." })} />));
-    expect(container.textContent).toBe("Thought for 31s");
+    act(() => root.render(<ConversationThought item={thought({ thinking: "Check the queue first. Then the lock." })} />));
+    expect(container.textContent).toBe("Thought for 31s·Check the queue first");
     act(() => container.querySelector("button")?.click());
     expect(container.textContent).toContain("Check the queue first.");
   });

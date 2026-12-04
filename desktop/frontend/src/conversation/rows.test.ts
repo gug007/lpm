@@ -164,10 +164,17 @@ describe("conversationRows", () => {
     expect(kinds([prompt("p"), tool("e1", "edit"), text("t")])).toEqual(["p", "steps:e1", "t"]);
   });
 
-  it("leaves the time worked to the work line, and the changed files under the turn", () => {
+  it("says what a turn came to on its reply's line, and under a turn with no reply", () => {
     const edit = (id: string) => tool(id, "edit", { path: `${id}.ts`, added: 1, at: at(2) });
-    const rows = conversationRows([prompt("p", 0), edit("a"), edit("b"), text("t", 3)], false, { now });
-    expect(rows.at(-1)).toMatchObject({ kind: "turnEnd", end: { worked: undefined } });
+    const rows = conversationRows([prompt("p", 0), edit("a"), text("t", 3)], false, { now });
+    expect(rows.map((row) => row.kind)).not.toContain("turnEnd");
+    expect(rows.at(-1)).toMatchObject({
+      kind: "item",
+      meta: { worked: 180, files: [{ path: "a.ts", name: "a.ts", added: 1 }] },
+    });
+    const silent = conversationRows([prompt("p", 0), edit("a"), edit("b")], false, { now });
+    expect(silent.at(-1)).toMatchObject({ kind: "turnEnd", end: { worked: undefined } });
+    expect(silent.at(-1)?.kind === "turnEnd" && silent.at(-1)).toMatchObject({ end: { files: [{ path: "a.ts" }, { path: "b.ts" }] } });
   });
 
   it("pins the live turn's newest to-do list, and leaves a finished turn its last", () => {
@@ -185,14 +192,14 @@ describe("conversationRows", () => {
   it("marks a prompt over an hour after what came before, unless the day changed", () => {
     const items = [prompt("p1", 0), text("t1", 1), prompt("p2", 125), text("t2", 126)];
     const rows = conversationRows(items, true, { now });
-    expect(rows.map((row) => row.id)).toEqual(["p1", "t1", "turnEnd:p1", "gap:p2", "p2", "t2"]);
-    expect(rows[3]).toMatchObject({ hours: 2 });
+    expect(rows.map((row) => row.id)).toEqual(["p1", "t1", "gap:p2", "p2", "t2"]);
+    expect(rows[2]).toMatchObject({ hours: 2 });
     expect(kinds([prompt("p1", 0), text("t1", 30), prompt("p2", 80)], true)).not.toContain("gap:p2");
   });
 
   it("ends a finished turn before the next prompt, and the last only once the agent stopped", () => {
-    const items = [prompt("p1", 0), text("t1", 3), prompt("p2", 4), text("t2", 5)];
-    expect(kinds(items, true)).toEqual(["p1", "t1", "turnEnd:p1", "p2", "t2"]);
+    const items = [prompt("p1", 0), tool("r1", "run", { at: at(3) }), prompt("p2", 4), tool("r2", "run", { at: at(5) })];
+    expect(kinds(items, true)).toEqual(["p1", "steps:r1", "turnEnd:p1", "p2", "steps:r2"]);
     const rows = conversationRows(items, false, { now });
     expect(rows.at(-1)).toEqual({ kind: "turnEnd", id: "turnEnd:p2", end: { worked: 60, files: undefined } });
   });
@@ -303,5 +310,39 @@ describe("sameRow", () => {
     expect(before.every((row, i) => sameRow(row, again[i]))).toBe(true);
     const changed = conversationRows([...items.slice(0, 3), text("t", 3)], false, { now });
     expect(sameRow(before[2], changed[2])).toBe(false);
+  });
+});
+
+describe("a stopped turn", () => {
+  const stop = { id: "n", kind: "notice", text: "Interrupted", notice: "interrupted" } as const;
+  const todos = [
+    { text: "Read it", state: "done" as const },
+    { text: "Lock it", state: "active" as const },
+    { text: "Test it", state: "pending" as const },
+  ];
+
+  it("recaps its to-dos, its edits and what was next at the stop, and nowhere else", () => {
+    const items = [
+      prompt("p", 0),
+      tool("d", "other", { todos }),
+      tool("e", "edit", { path: "a.ts", added: 2, at: at(1) }),
+      text("t", 2),
+      stop,
+    ];
+    const rows = conversationRows(items, false, { now });
+    const notice = rows.find((row) => row.id === "n");
+    expect(notice).toMatchObject({
+      recap: { prompt: items[0], todos: { done: 1, total: 3 }, next: "Lock it", files: [{ path: "a.ts" }] },
+    });
+    expect(rows.map((row) => row.kind)).not.toContain("turnEnd");
+    const reply = rows.find((row) => row.id === "t");
+    expect(reply?.kind === "item" && reply.meta?.files).toBeUndefined();
+  });
+
+  it("is a plain stop when it did nothing to recap, or went on after", () => {
+    const rows = conversationRows([prompt("p", 0), tool("r", "run"), stop], false, { now });
+    expect(rows.find((row) => row.id === "n")).not.toHaveProperty("recap");
+    const later = conversationRows([prompt("p", 0), tool("e", "edit", { path: "a.ts" }), stop, text("t")], false, { now });
+    expect(JSON.stringify(later)).not.toContain("recap");
   });
 });

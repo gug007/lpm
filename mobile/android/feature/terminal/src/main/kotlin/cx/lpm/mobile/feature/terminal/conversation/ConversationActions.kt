@@ -70,5 +70,19 @@ internal class ConversationActions(
     /** An error card read as a usage limit: it reads the accounts it offers when nothing has yet. */
     val onLimitCard: () -> Unit = {},
     /** The Mac's accounts to continue the tab's conversation on, for the error card's Other Account. */
-    val accountChoices: (@Composable ColumnScope.(TerminalInfo) -> Unit)? = null
-)
+    val accountChoices: (@Composable ColumnScope.(TerminalInfo) -> Unit)? = null,
+    /** The reply the lines quoted in entry `prompt` came from. */
+    val quoteSource: (quote: String, prompt: String) -> ConversationQuoteSource? = { _, _ -> null },
+    /** Brings an entry into view. */
+    val onShowItem: ((String) -> Unit)? = null,
+    /** Puts away a prompt that didn't reach the agent, by its id. */
+    val onDismissSending: (String) -> Unit = {}
+) {
+    /** What a prompt's body does with what it names; [prompt] is its entry. */
+    fun promptLinks(prompt: String?): ConversationPromptLinks = ConversationPromptLinks(
+        files = links,
+        onOpenPath = onOpenPath,
+        quoteSource = prompt?.let { id -> { quote: String -> quoteSource(quote, id) } },
+        onShowItem = onShowItem
+    )
+}

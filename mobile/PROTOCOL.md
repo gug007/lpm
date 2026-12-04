@@ -1194,7 +1194,15 @@ predates it). And one of:
   until a reply says them, and by a Mac that predates it. While the agent works, the
   working line ends with what the newest turn's entry has written so far, as the
   terminal counts it: "Working · 1m 21s · ↓ 7.1k tokens", from its `outputTokens`, left
-  off while that's 0 or missing.
+  off while that's 0 or missing. `"origin"?: { "via": "phone"|"automation"|"later"|"dictated",
+  "name"?: "<text>" }` says where a prompt lpm typed in came from: sent from lpm Link, by
+  an automation (`name` is its label), by Send later (`name` is `"done"`, `"limit"` or
+  `"time"`: when the agent was done, after a usage limit reset, at a time) or dictated in
+  the desktop's composer. The Mac remembers it for 30 days and marks the first matching
+  prompt the agent writes down within 2 hours; it is left out for a prompt typed in the
+  terminal, and by a Mac that predates it. A phone shows it before the prompt's time,
+  as the desktop does ("lpm Link", "Automation · nightly", "Sent when done", "Sent after
+  the limit reset", "Sent later", "Dictated").
 - `"kind": "text"`, `"text"`, `"media"?: [{ "path", "kind": "image"\|"video", "made"?: true,
   "width"?: N, "height"?: N, "duration"?: N, "poster"? }…]` — what the agent said, as
   markdown, and the pictures and videos it names that are files on the Mac, in the order it
@@ -1207,7 +1215,7 @@ predates it). And one of:
   predates it.
 - `"kind": "tool"`, `"what": "read"\|"search"\|"edit"\|"run"\|"other"\|"think"`, `"verb"`,
   `"past"?`, `"subject"?`, `"code"?: true`, `"path"?`, `"added"?: N`, `"removed"?: N`,
-  `"note"?`, `"state": "running"\|"done"\|"failed"` — one thing the agent did, worded by the Mac
+  `"note"?`, `"link"?`, `"state": "running"\|"done"\|"failed"` — one thing the agent did, worded by the Mac
   to read as a line: "Edited" "CheckoutForm.tsx" +42 −18, "Ran" "npm test" · "exit 1".
   `verb` follows the state ("Running", then "Ran"). `code` sets `subject` in the
   monospaced font; `path` is the file to open. A finished `"run"` says in `note` how it
@@ -1259,6 +1267,16 @@ predates it). And one of:
   `"thinking": "…"`, markdown, when the transcript kept the words (Codex keeps a
   summary). Thoughts back to back are one entry, sent again as it grows, and one that
   kept no words and took under 5 seconds isn't sent. A Mac that predates it sends none.
+  A Claude Code or Codex call that makes or changes one of Claude's artifacts (an MCP
+  server named for artifacts: its `create_from_type`, `publish_files`, `publish_version`
+  and `edit_version`) reads "Creating artifact", then "Created artifact", or "Updating
+  artifact", then "Updated artifact" when it names an artifact's `slug`. Its `subject` is
+  the artifact's title once the Mac has read it, and once it's done it carries
+  `"link": "https://…"`, the artifact's page. A refused one reads "Tried to create
+  artifact" or "Tried to update artifact", with no `link`. A step with a `link` ends
+  with an Open pill after its chevron, a control of its own, that opens the page in the
+  browser (Safari, a Custom Tab), and its menu adds Copy Link. A Mac that predates it
+  words the call as any other ("Used" "publish_files" · "claude-artifacts").
 - `"kind": "notice"`, `"text"`, `"notice": "error"|"interrupted"|"compacted"` — what
   happened to the conversation itself ("Interrupted", "Conversation compacted", an API
   error). A Mac that predates `notice` leaves it out: read "Interrupted" and

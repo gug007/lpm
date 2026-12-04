@@ -23,11 +23,21 @@ export interface TurnStats {
   fast?: boolean;
 }
 
+// Who lpm typed a prompt in for (prompt_origin.rs): lpm Link, an automation,
+// Send later or dictation. `name` is the automation's, or which Send later.
+export type PromptVia = "phone" | "automation" | "later" | "dictated";
+
+export interface PromptOrigin {
+  via: PromptVia;
+  name?: string;
+}
+
 export interface PromptItem extends Entry {
   kind: "prompt";
   text: string;
   images?: number;
   turn?: TurnStats;
+  origin?: PromptOrigin;
 }
 
 // A picture or video the reply names that is a file (agent_conversation_media.rs).
@@ -102,6 +112,8 @@ export interface ToolItem extends Entry {
   command?: string;
   /** On a thought ("Thought for 31s"): its words, when the transcript kept them. */
   thinking?: string;
+  /** The web page it made or changed, to open: an artifact Claude published. */
+  link?: string;
 }
 
 export type TeammateState = "message" | "finished" | "failed" | "idle";

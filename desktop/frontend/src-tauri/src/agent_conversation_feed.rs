@@ -53,6 +53,8 @@ pub(crate) struct Feed {
     dirty: bool,
     /// Rewinds seen, from agent_conversation_rewound.
     rewinds: u64,
+    /// Prompts noted, from prompt_origin.
+    noted: u64,
     subagents: Subagents,
     media: Found,
 }
@@ -73,6 +75,7 @@ impl Feed {
             sent: None,
             dirty: true,
             rewinds: rewound::rewinds(),
+            noted: crate::prompt_origin::noted(),
             subagents: Subagents::default(),
         }
     }
@@ -85,6 +88,11 @@ impl Feed {
         let rewinds = rewound::rewinds();
         if rewinds != self.rewinds {
             self.rewinds = rewinds;
+            self.dirty = true;
+        }
+        let noted = crate::prompt_origin::noted();
+        if noted != self.noted {
+            self.noted = noted;
             self.dirty = true;
         }
         if self.forked_saved() {
@@ -180,6 +188,7 @@ impl Feed {
             self.subagents.fill(&transcript.path, &mut kept);
         }
         self.media.fill(&mut kept);
+        crate::prompt_origin::fill(self.session.as_ref(), &mut kept);
         (kept, start > 0 || reader.partial())
     }
 
@@ -353,6 +362,7 @@ pub(crate) fn page(
     limit: usize,
 ) -> Result<Value, String> {
     let gone = || "The conversation has moved on. Open it again.".to_string();
+    let asked = session.clone();
     let transcript = found(project, session, &gone())?;
     with_whole(transcript, |reader| {
         let items = reader.items();
@@ -363,6 +373,7 @@ pub(crate) fn page(
         let start = newest(&items[..end], limit, FRAME_BUDGET);
         let mut shown = items[start..end].to_vec();
         Found::new(project).fill(&mut shown);
+        crate::prompt_origin::fill(asked.as_ref(), &mut shown);
         Ok(json!({ "ok": true, "items": shown, "more": start > 0 }))
     })
     .map_err(|e| e.to_string())?

@@ -22,6 +22,7 @@ export function ClaudeSessionState(projectName: string, sessionId: string): Prom
 export function AgentRecentAnswers(projectName: string, provider: "claude" | "codex", sessionId: string, limit: number): Promise<{ text: string; at: number | null }[]>;
 export function AgentConversationPoll(watch: string, projectName: string, provider: "claude" | "codex", sessionId: string, forkedFrom?: string): Promise<import("../src/conversation/types").ConversationFrame | null>;
 export function AgentConversationClose(watch: string, projectName: string): Promise<void>;
+export function NotePromptOrigin(projectName: string, terminalId: string, text: string, via: "automation" | "later" | "dictated", name: string | null): Promise<void>;
 export function AgentConversationRewound(projectName: string, provider: "claude" | "codex", sessionId: string, item: string): Promise<void>;
 export function AgentConversationPage(projectName: string, provider: "claude" | "codex", sessionId: string, before: string): Promise<import("../src/conversation/types").ConversationPage>;
 export function AgentConversationDetail(projectName: string, provider: "claude" | "codex", sessionId: string, item: string): Promise<import("../src/conversation/types").ConversationDetail>;

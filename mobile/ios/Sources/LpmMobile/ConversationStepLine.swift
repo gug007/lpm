@@ -12,6 +12,8 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
     let spoken: String
     var nested = false
     var thought: ConversationTool? = nil
+    /// The page the step made or changed, after the chevron.
+    var link: ConversationStepLink? = nil
     @ViewBuilder let line: (_ expanded: Bool) -> Line
     /// What ends the line, before its chevron.
     @ViewBuilder let trailing: () -> Trailing
@@ -23,10 +25,11 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
 
     var body: some View {
         ConversationStepBox(nested: nested, failed: state == .failed && !retried) {
-            if let thought {
+            if thought != nil || link != nil {
                 HStack(spacing: 0) {
                     button
-                    ConversationThoughtChip(tool: thought, open: $thinking)
+                    if let link { link }
+                    if let thought { ConversationThoughtChip(tool: thought, open: $thinking) }
                 }
             } else {
                 button
@@ -58,10 +61,11 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
 
 extension ConversationStepLine where Trailing == EmptyView {
     init(state: ConversationTool.State, running: Bool, retried: Bool = false, spoken: String, nested: Bool = false,
-         thought: ConversationTool? = nil, @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
+         thought: ConversationTool? = nil, link: ConversationStepLink? = nil,
+         @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
          @ViewBuilder detail: @escaping () -> Detail, @ViewBuilder folded: @escaping () -> Folded) {
         self.init(state: state, running: running, retried: retried, spoken: spoken, nested: nested, thought: thought,
-                  line: line, trailing: { EmptyView() }, detail: detail, folded: folded)
+                  link: link, line: line, trailing: { EmptyView() }, detail: detail, folded: folded)
     }
 }
 

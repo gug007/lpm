@@ -1,6 +1,7 @@
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 import type { ExtraProps } from "react-markdown";
-import { INLINE_CODE_CLASS, isInlineCode, markdownComponents, renderWithLinks } from "../MessageMarkdown";
+import { INLINE_CODE_CLASS, isInlineCode, markdownComponents } from "../MessageMarkdown";
+import { renderWithLinks } from "../messageLinks";
 import { spacedPath, splitByPaths, type AnswerPath } from "./answerPaths";
 import { ConversationPathLink } from "./ConversationPathLink";
 import { useIsFile } from "./useIsFile";
@@ -30,11 +31,11 @@ function useSpacedPath(text: string): AnswerPath | null {
 
 // Code in an agent's answer, where the paths in a span open as they would from
 // the terminal. A block is the chat's own.
-export function ConversationCode({ node: _node, ...props }: CodeProps) {
+export function ConversationCode({ node, ...props }: CodeProps) {
   const raw = String(props.children ?? "");
   const inline = isInlineCode(raw, props.className);
   const spaced = useSpacedPath(inline ? raw : "");
-  if (!inline) return <MarkdownCode {...props} />;
+  if (!inline) return <MarkdownCode node={node} {...props} />;
   const { children: _children, className: _className, ...rest } = props;
   return (
     <code className={INLINE_CODE_CLASS} {...rest}>

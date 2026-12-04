@@ -30,6 +30,7 @@ export const conversationCommands: CommandMap = {
   },
   // The demo's /rewind cuts its transcript itself.
   agent_conversation_rewound: () => null,
+  note_prompt_origin: () => null,
   agent_conversation_page: () => ({ ok: true, items: [], more: false }),
   agent_conversation_detail: (args) => {
     const parts = demoStepParts(str(args.sessionId), str(args.item), project(str(args.projectName))?.git.changes);

@@ -34,7 +34,7 @@ struct AgentAnswerCard: View {
                 }
             }
             if !answer.isEmpty {
-                MarkdownText(answer)
+                MarkdownText(answer, labels: true)
             }
             if !files.isEmpty {
                 changedFiles

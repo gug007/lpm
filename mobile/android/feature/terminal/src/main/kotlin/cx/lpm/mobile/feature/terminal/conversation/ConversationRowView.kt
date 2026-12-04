@@ -1,22 +1,16 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationStep
-import cx.lpm.mobile.feature.terminal.R
 
 /**
  * One row of an agent's conversation. [live] while the agent is at work or waiting: a
@@ -50,21 +44,16 @@ internal fun ConversationRowView(
 
         is ConversationRow.TurnEnd -> ConversationTurnEndView(row.end, actions, modifier)
 
-        is ConversationRow.Reply -> ConversationAnswer(
-            text = row.text,
-            links = actions.links,
-            onOpenPath = actions.onOpenPath,
-            onCompose = actions.onCompose,
-            modifier = modifier,
-            media = ConversationMedia.placed(row.lead + row.item),
-            actions = actions,
-            reply = true,
-            onFork = actions.onFork,
-            onForkCopy = actions.onForkCopy,
-            onRunCommand = actions.onRunCommand,
-            reading = actions.reading?.invoke(row.id, row.text),
-            meta = row.meta
+        is ConversationRow.Stopped -> ConversationNoticeView(
+            row.item.kind as Kind.Notice,
+            stoppedAfter,
+            next,
+            actions,
+            modifier,
+            recap = row.recap
         )
+
+        is ConversationRow.Reply -> ReplyRow(row, actions, modifier)
 
         is ConversationRow.Entry -> when (val kind = row.item.kind) {
             is Kind.Prompt -> ConversationPrompt(
@@ -72,9 +61,12 @@ internal fun ConversationRowView(
                 modifier = modifier,
                 images = kind.images,
                 at = row.item.at,
+                origin = row.item.origin,
                 attached = PromptImages(row.item.id, actions),
+                links = remember(actions, row.item.id) { actions.promptLinks(row.item.id) },
                 onCompose = actions.onCompose,
-                onRewind = actions.onRewind?.let { rewind -> { rewind(row.item) } }
+                onRewind = actions.onRewind?.let { rewind -> { rewind(row.item) } },
+                onFork = actions.onFork
             )
 
             is Kind.Text -> ConversationAnswer(
@@ -112,29 +104,29 @@ internal fun ConversationRowView(
     }
 }
 
-/**
- * A prompt sent from here that the transcript doesn't have yet; [queued] while the
- * agent is at work, which takes it when it gets to it.
- */
+/** A turn's reply, whose changed files stay open by its row as a work row's steps do. */
 @Composable
-internal fun ConversationPendingPrompt(
-    text: String,
-    queued: Boolean,
+private fun ReplyRow(
+    row: ConversationRow.Reply,
+    actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        horizontalAlignment = Alignment.End
-    ) {
-        ConversationPrompt(text, modifier = Modifier.alpha(0.6f))
-        Text(
-            text = stringResource(
-                if (queued) R.string.conversation_queued else R.string.conversation_sending
-            ),
-            modifier = Modifier.padding(end = 6.dp),
-            style = LpmTheme.typography.caption1,
-            color = LpmTheme.colors.secondaryLabel
-        )
-    }
+    var filesOpen by rememberSaveable(row.id) { mutableStateOf(false) }
+    ConversationAnswer(
+        text = row.text,
+        links = actions.links,
+        onOpenPath = actions.onOpenPath,
+        onCompose = actions.onCompose,
+        modifier = modifier,
+        media = ConversationMedia.placed(row.lead + row.item),
+        actions = actions,
+        reply = true,
+        onFork = actions.onFork,
+        onForkCopy = actions.onForkCopy,
+        onRunCommand = actions.onRunCommand,
+        reading = actions.reading?.invoke(row.id, row.text),
+        meta = row.meta,
+        filesOpen = filesOpen,
+        onFiles = { filesOpen = !filesOpen }
+    )
 }

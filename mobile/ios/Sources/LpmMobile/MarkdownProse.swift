@@ -2,7 +2,7 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// A run of Markdown's prose blocks (headings, paragraphs, list items) as one
+/// A run of Markdown's prose blocks (headings, paragraphs, list items, callouts) as one
 /// attributed string, set as `MarkdownText` sets them, for a text view whose words
 /// can be selected across the run.
 enum MarkdownProse {
@@ -39,6 +39,15 @@ enum MarkdownProse {
                 marker = NSAttributedString(string: symbol + "\t", attributes: [
                     .font: markerFont, .foregroundColor: UIColor.secondaryLabel,
                 ])
+            case .callout(let kind):
+                style.headIndent = calloutIndent
+                style.tabStops = [NSTextTab(textAlignment: .left, location: calloutIndent)]
+                let opening = NSMutableAttributedString(attachment: calloutIcon(kind, traits: traits))
+                opening.append(NSAttributedString(string: "\t"))
+                opening.append(NSAttributedString(string: kind.label + " ", attributes: [
+                    .font: body.adding(bold: true), .foregroundColor: kind.uiColor,
+                ]))
+                marker = opening
             case .paragraph, .code, .rule:
                 break
             }
@@ -59,6 +68,22 @@ enum MarkdownProse {
             }
         }
         return out
+    }
+
+    /// How far a callout's words sit from its icon's edge.
+    private static let calloutIndent: CGFloat = 22
+    /// One icon a kind and size, so a string built again compares equal to the one shown.
+    private static var calloutIcons: [String: NSTextAttachment] = [:]
+
+    private static func calloutIcon(_ kind: CalloutKind, traits: UITraitCollection) -> NSTextAttachment {
+        let font = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits)
+        let key = "\(kind.rawValue):\(font.pointSize)"
+        if let icon = calloutIcons[key] { return icon }
+        let icon = NSTextAttachment()
+        icon.image = UIImage(systemName: kind.symbol, withConfiguration: UIImage.SymbolConfiguration(font: font))?
+            .withTintColor(kind.uiColor, renderingMode: .alwaysOriginal)
+        calloutIcons[key] = icon
+        return icon
     }
 
     /// Block `block`'s words in `text`, a string `attributed` made.
