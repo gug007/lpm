@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -41,8 +40,7 @@ class SpeechBarTest {
                     val next = if (current.mode == Mode.Paused) Mode.Speaking else Mode.Paused
                     current = current.copy(mode = next)
                 },
-                onSkip = { events += "skip $it" },
-                onSeek = { events += "seek $it" },
+                onOpen = { events += "open" },
                 onRateChange = {
                     events += "rate $it"
                     current = current.copy(rate = it)
@@ -52,38 +50,54 @@ class SpeechBarTest {
         }
     }
 
-    @Test
-    fun theVoiceSkipsBySentenceAndShowsHowFarItIs() {
-        show(SpeechState(mode = Mode.Speaking, elapsed = 65.0, progress = 0.42))
+    /** What the middle of the player says, as one control: the title and where the voice is. */
+    private fun place(said: String) =
+        SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, said)
 
-        compose.onNodeWithText("1:05").assertIsDisplayed()
-        compose.onNodeWithText("42%").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Previous sentence").performClick()
-        compose.onNodeWithContentDescription("Next sentence").performClick()
+    @Test
+    fun theVoiceSaysWhichSentenceItIsOn() {
+        show(
+            SpeechState(
+                mode = Mode.Speaking,
+                title = "Nightly tests",
+                segment = 2,
+                segmentCount = 7
+            )
+        )
+
+        compose.onNodeWithContentDescription(
+            "Open player"
+        ).assert(place("Nightly tests, Sentence 3 of 7"))
         compose.onNodeWithContentDescription("Pause").performClick()
         compose.onNodeWithContentDescription("Play").performClick()
+        compose.onNodeWithContentDescription("Open player").performClick()
         compose.onNodeWithContentDescription("Stop reading").performClick()
-        assertEquals(listOf("skip -1", "skip 1", "toggle", "toggle", "stop"), events)
+        assertEquals(listOf("toggle", "toggle", "open", "stop"), events)
     }
 
     @Test
-    fun aClipSkipsBySecondsAndCountsDown() {
-        show(SpeechState(mode = Mode.Speaking, elapsed = 10.0, duration = 75.0, progress = 0.13))
+    fun aClipSaysTheTimeThroughIt() {
+        show(
+            SpeechState(
+                mode = Mode.Speaking,
+                title = "Nightly tests",
+                elapsed = 11.0,
+                duration = 56.0
+            )
+        )
 
-        compose.onNodeWithText("0:10").assertIsDisplayed()
-        compose.onNodeWithText("-1:05").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Back 15 seconds").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Forward 15 seconds").performClick()
-        compose.onNodeWithContentDescription("Playback position").assertIsDisplayed()
-        assertEquals(listOf("skip 1"), events)
+        compose.onNodeWithContentDescription(
+            "Open player"
+        ).assert(place("Nightly tests, 0:11 / 0:56"))
     }
 
     @Test
-    fun whileTheMacRendersTheBarSaysSoAndOnlyStopWorks() {
+    fun whileTheMacRendersThePlayerSaysSoAndOnlyStopWorks() {
         show(SpeechState(mode = Mode.Speaking, isLoading = true))
 
-        compose.onNodeWithText("Preparing audio…").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Previous sentence").assertIsNotEnabled()
+        compose.onNodeWithContentDescription(
+            "Open player"
+        ).assert(place("Read aloud, Preparing audio…"))
         compose.onNodeWithContentDescription("Pause").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Stop reading").performClick()
         assertEquals(listOf("stop"), events)

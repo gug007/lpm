@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentDialog } from "../../agentDialog";
+import { focusComposer } from "../../store/composerDrafts";
 import { ConversationAsk } from "./ConversationAsk";
 import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
 
@@ -103,6 +104,23 @@ describe("ConversationAsk", () => {
     await act(async () => submit.click());
     expect(screen.answer).toHaveBeenLastCalledWith("t", many, many.submit);
     expect(container.textContent).toBe("Sent");
+  });
+
+  it("moves to the message box after a deny, for what to do instead", async () => {
+    const access: AgentDialog = {
+      question: "Claude wants to use Calculator",
+      details: ["Check a sum for the test"],
+      options: [
+        { key: "1", label: "Deny, and tell Claude what to do differently", description: "", selected: true, typed: false },
+        { key: "2", label: "Allow for this session (1 app)", description: "", selected: false, typed: false },
+      ],
+      unnumbered: true,
+    };
+    show(access);
+    expect(container.textContent).toContain("Claude wants to use Calculator");
+    await act(async () => buttons()[1].click());
+    expect(screen.answer).toHaveBeenCalledWith("t", access, access.options[0]);
+    expect(focusComposer).toHaveBeenCalledWith("t");
   });
 
   it("points to the terminal when there is no question to read", () => {

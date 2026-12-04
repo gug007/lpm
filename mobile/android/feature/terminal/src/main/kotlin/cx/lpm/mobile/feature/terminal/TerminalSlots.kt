@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import cx.lpm.mobile.core.designsystem.component.MessageReading
+import cx.lpm.mobile.core.designsystem.component.ReadingFollow
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -75,6 +76,8 @@ class TerminalSlots(
             session: SessionKey
         ) -> MessageReading
     )? = null,
-    /** The reader under the conversation's top edge while it speaks, its band on `background`. */
-    val speechBar: @Composable (background: Color) -> Unit = {}
+    /** The reader's mini player at the conversation's foot while it speaks, its band on `background`. */
+    val speechBar: @Composable (background: Color) -> Unit = {},
+    /** Whether the reader left what's read aloud, and the drag that leaves it; null where the app doesn't read. */
+    val readingFollow: @Composable () -> ReadingFollow? = { null }
 )

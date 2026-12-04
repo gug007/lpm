@@ -4,18 +4,25 @@ import UIKit
 /// Markdown whose words select a range at a time, with handles, as a chat app's
 /// answers do: each run of prose is one text view, so a selection runs across its
 /// paragraphs, headings and lists, and code blocks and rules sit between runs. Links
-/// go to the environment's `openURL`. `mark` is what's being read aloud.
+/// go to the environment's `openURL`. `mark` is what's being read aloud; given `follow`,
+/// its sentence is kept in view, and a new value brings it back. `onTapRead` takes a tap
+/// in the words read, by block and how far into its words.
 struct SelectableMarkdownText: View {
     private let pieces: [Piece]
     private let link: ((String) -> URL?)?
     private let run: ((String) -> Void)?
     private let mark: SpokenMark?
+    private let follow: Int?
+    private let onTapRead: ((Int, Int) -> Void)?
 
-    init(_ text: String, link: ((String) -> URL?)? = nil, run: ((String) -> Void)? = nil, mark: SpokenMark? = nil) {
+    init(_ text: String, link: ((String) -> URL?)? = nil, run: ((String) -> Void)? = nil, mark: SpokenMark? = nil,
+         follow: Int? = nil, onTapRead: ((Int, Int) -> Void)? = nil) {
         pieces = Piece.split(MarkdownBlock.parse(text))
         self.link = link
         self.run = run
         self.mark = mark
+        self.follow = follow
+        self.onTapRead = onTapRead
     }
 
     var body: some View {
@@ -24,7 +31,8 @@ struct SelectableMarkdownText: View {
                 switch piece.kind {
                 case .prose(let blocks):
                     MarkdownProseView(blocks: blocks, link: link,
-                                      mark: blocks.contains { $0.id == mark?.block } ? mark : nil)
+                                      mark: blocks.contains { $0.id == mark?.block } ? mark : nil,
+                                      follow: follow, onTapRead: onTapRead)
                 case .code(let code, let language, let wraps):
                     MarkdownCodeBlock(code: code, language: language, wraps: wraps, run: run)
                 case .rule:
@@ -77,6 +85,8 @@ private struct MarkdownProseView: UIViewRepresentable {
     let blocks: [MarkdownBlock]
     let link: ((String) -> URL?)?
     let mark: SpokenMark?
+    let follow: Int?
+    let onTapRead: ((Int, Int) -> Void)?
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -93,15 +103,21 @@ private struct MarkdownProseView: UIViewRepresentable {
         view.linkTextAttributes = [.foregroundColor: MarkdownProse.accent]
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.delegate = context.coordinator
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
+        tap.cancelsTouchesInView = false
+        tap.delegate = context.coordinator
+        view.addGestureRecognizer(tap)
         return view
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.openURL = openURL
+        context.coordinator.onTapRead = onTapRead
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
         let text = MarkdownProse.attributed(blocks, link: link, traits: traits, mark: mark)
         // Set again only when it changed: setting it drops the reader's selection.
         if view.attributedText != text { view.attributedText = text }
+        context.coordinator.follow(mark, token: follow, in: view)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
@@ -110,8 +126,60 @@ private struct MarkdownProseView: UIViewRepresentable {
         return CGSize(width: width, height: ceil(fit.height))
     }
 
-    final class Coordinator: NSObject, UITextViewDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
         var openURL: OpenURLAction?
+        var onTapRead: ((Int, Int) -> Void)?
+        private var followed: Followed?
+
+        private struct Followed: Equatable {
+            let block: Int
+            let sentence: NSRange
+            let token: Int
+        }
+
+        /// Brings the sentence being read into view each time it moves on, or `token` changes.
+        func follow(_ mark: SpokenMark?, token: Int?, in view: UITextView) {
+            guard let mark, let token else {
+                followed = nil
+                return
+            }
+            let now = Followed(block: mark.block, sentence: mark.sentence, token: token)
+            guard now != followed else { return }
+            followed = now
+            DispatchQueue.main.async { [weak view] in
+                guard let view, let rect = Self.rect(of: mark, in: view) else { return }
+                ScrollReveal.reveal(rect, in: view)
+            }
+        }
+
+        private static func rect(of mark: SpokenMark, in view: UITextView) -> CGRect? {
+            guard let text = view.attributedText,
+                  let words = MarkdownProse.wordsRange(of: mark.block, in: text),
+                  NSMaxRange(mark.sentence) <= words.length,
+                  let start = view.position(from: view.beginningOfDocument,
+                                            offset: words.location + mark.sentence.location),
+                  let end = view.position(from: start, offset: mark.sentence.length),
+                  let range = view.textRange(from: start, to: end) else { return nil }
+            let rects = view.selectionRects(for: range).map(\.rect).filter { !$0.isEmpty && !$0.isInfinite }
+            guard let first = rects.first else { return nil }
+            return rects.dropFirst().reduce(first) { $0.union($1) }
+        }
+
+        /// A tap in the words being read reads on from there; a link keeps its own tap.
+        @objc func tapped(_ tap: UITapGestureRecognizer) {
+            guard let onTapRead, let view = tap.view as? UITextView, let text = view.attributedText else { return }
+            let point = tap.location(in: view)
+            guard let position = view.characterRange(at: point)?.start ?? view.closestPosition(to: point) else { return }
+            let index = view.offset(from: view.beginningOfDocument, to: position)
+            guard index < text.length, text.attribute(.link, at: index, effectiveRange: nil) == nil,
+                  let spot = MarkdownProse.spot(at: index, in: text) else { return }
+            onTapRead(spot.block, spot.offset)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
+        }
 
         func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem,
                       defaultAction: UIAction) -> UIAction? {

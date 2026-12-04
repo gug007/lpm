@@ -301,3 +301,79 @@ export const CLAUDE_ASK_MANY_NEXT = [
   "",
   "Enter to select · Tab/Arrow keys to navigate · ctrl+g to edit in Vim · Esc to cancel"
 ];
+
+// Captured from Claude Code 2.1.336 in a 100-column tmux pane (2026-12-04): computer
+// use asking for an app, its options drawn without numbers.
+export const CLAUDE_COMPUTER_USE = [
+  "⏺ Calling computer-use…",
+  "",
+  "────────────────────────────────────────────────────────────────────────────────────────────────────",
+  "  Claude wants to use Calculator",
+  "",
+  "",
+  "   │ Switch lpm between its chat and terminal views and between projects while measuring CPU, to",
+  "   │ put numbers on each battery fix (Calculator is only brought forward to test lpm while",
+  "   │ unfocused).",
+  "",
+  "     ◉ Calculator (full access)",
+  "",
+  "   4 other apps will be hidden while Claude works.",
+  "   With full access, Claude can change or delete files on your computer without asking first.",
+  "   This approval lasts up to 24 hours.",
+  "",
+  "   ❯ Deny, and tell Claude what to do differently (esc)",
+  "     Allow for this session (1 app)",
+  "",
+  "",
+  "  Enter to confirm · Esc to cancel"
+];
+
+// Captured from Claude Code 2.1.336 in a 100-column tmux pane (2026-12-04), path
+// replaced: trusting the folder it starts in.
+export const CLAUDE_TRUST = [
+  "",
+  "────────────────────────────────────────────────────────────────────────────────────────────────────",
+  " Accessing workspace:",
+  "",
+  " /Users/dev/projects/acme-platform",
+  "",
+  " Quick safety check: Is this a project you created or one you trust? (Like your own code, a",
+  " well-known open source project, or work from your team). If not, take a moment to review what's in",
+  " this folder first.",
+  "",
+  " Claude Code'll be able to read, edit, and execute files here.",
+  "",
+  " Security guide",
+  "",
+  " ❯ No, exit",
+  "   Yes, I trust this folder",
+  "",
+  " Enter to confirm · Esc to cancel"
+];
+
+// Captured from Claude Code 2.1.336 in a 50-column tmux pane (2026-12-04): two apps,
+// and an option wrapped into the column the next one starts in.
+export const CLAUDE_COMPUTER_USE_NARROW = [
+  "──────────────────────────────────────────────────",
+  "  Claude wants to use these apps",
+  "",
+  "",
+  "   Check a sum for the test",
+  "",
+  "     ◉ Calculator (full access)",
+  "     ◉ Notes (full access)",
+  "",
+  "   4 other apps will be hidden while Claude",
+  "   works.",
+  "   With full access, Claude can change or",
+  "   delete files on your computer without asking",
+  "   first.",
+  "   This approval lasts up to 24 hours.",
+  "",
+  "   ❯ Deny, and tell Claude what to do",
+  "     differently (esc)",
+  "     Allow for this session (2 apps)",
+  "",
+  "",
+  "  Enter to confirm · Esc to cancel"
+];

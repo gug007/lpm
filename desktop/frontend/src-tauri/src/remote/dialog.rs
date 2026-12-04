@@ -79,8 +79,9 @@ const ALERT_READ: Duration = Duration::from_millis(1500);
 
 /// What a Waiting alert says Allow approves (PROTOCOL.md, `dialog`): the
 /// question the terminal shows, the lines about it and the highlighted choice
-/// Enter picks. None when no plain choice is on the screen, and then the alert
-/// offers no Allow, so a tap can only open the tab.
+/// Enter picks. None when no plain choice is on the screen, or the highlighted
+/// one says no (computer use highlights Deny), and then the alert offers no
+/// Allow, so a tap can only open the tab.
 pub(super) fn for_alert(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Option<Value> {
     let deadline = Instant::now() + ALERT_READ;
     loop {
@@ -95,7 +96,10 @@ pub(super) fn for_alert(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Opt
 }
 
 fn alert_json(dialog: &AgentDialog) -> Option<Value> {
-    let allow = dialog.options.iter().find(|o| o.selected && !o.typed)?;
+    let allow = dialog
+        .options
+        .iter()
+        .find(|o| o.selected && !o.typed && !agent_dialog::refuses(o))?;
     Some(json!({
         "id": agent_dialog::fingerprint(dialog),
         "question": clip(&dialog.question, 300),
@@ -167,6 +171,25 @@ mod tests {
     }
 
     #[test]
+    fn an_alert_offers_no_allow_where_enter_says_no() {
+        let deny = agent_dialog::parse(
+            &[
+                "Claude wants to use Calculator",
+                "",
+                "  ❯ Deny, and tell Claude what to do differently (esc)",
+                "    Allow for this session (1 app)",
+                "",
+                "Enter to confirm · Esc to cancel",
+            ],
+            60,
+        )
+        .unwrap();
+        assert!(alert_json(&deny).is_none());
+        let shown = agent_dialog::fingerprint(&deny);
+        assert_eq!(check(&deny, &shown, "2"), Ok("\x1b[B\r".into()));
+    }
+
+    #[test]
     fn allow_needs_the_same_dialog_and_choice() {
         let shown = agent_dialog::fingerprint(&dialog());
         assert!(check_allow(&dialog(), &shown, "1").is_ok());
@@ -211,6 +234,9 @@ mod tests {
         .unwrap();
         let shown = agent_dialog::fingerprint(&many);
         assert_eq!(check(&many, &shown, "1"), Ok("1".into()));
-        assert_eq!(check(&many, &shown, agent_dialog::SUBMIT_KEY), Ok("\t".into()));
+        assert_eq!(
+            check(&many, &shown, agent_dialog::SUBMIT_KEY),
+            Ok("\t".into())
+        );
     }
 }

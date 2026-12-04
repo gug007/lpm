@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerKeys, parseAgentDialog, sameDialog, SUBMIT_KEY } from "./agentDialog";
+import { answerKeys, parseAgentDialog, refuses, sameDialog, SUBMIT_KEY } from "./agentDialog";
 import {
   CLAUDE_ASK,
   CLAUDE_ASK_LONG,
@@ -8,6 +8,9 @@ import {
   CLAUDE_ASK_PARAGRAPHS,
   CLAUDE_ASK_PREVIEW,
   CLAUDE_BASH,
+  CLAUDE_COMPUTER_USE,
+  CLAUDE_COMPUTER_USE_NARROW,
+  CLAUDE_TRUST,
   CLAUDE_WRITE,
   CODEX_COMMAND,
   CODEX_NOTES,
@@ -211,6 +214,58 @@ describe("parseAgentDialog", () => {
     expect(dialog.submit).toMatchObject({ label: "Next", selected: true });
   });
 
+  it("reads computer use's request without numbers, its title as the question", () => {
+    expect(parseAgentDialog(CLAUDE_COMPUTER_USE, COLS)).toEqual({
+      question: "Claude wants to use Calculator",
+      details: [
+        "Switch lpm between its chat and terminal views and between projects while measuring CPU, to put numbers on each battery fix (Calculator is only brought forward to test lpm while unfocused).",
+        "◉ Calculator (full access)",
+        "4 other apps will be hidden while Claude works. With full access, Claude can change or delete files on your computer without asking first. This approval lasts up to 24 hours.",
+      ],
+      options: [
+        { key: "1", label: "Deny, and tell Claude what to do differently", description: "", selected: true, typed: false },
+        { key: "2", label: "Allow for this session (1 app)", description: "", selected: false, typed: false },
+      ],
+      unnumbered: true,
+    });
+  });
+
+  it("joins an unnumbered option wrapped into the next one's column, not a long one above it", () => {
+    const dialog = parseAgentDialog(CLAUDE_COMPUTER_USE_NARROW, 50)!;
+    expect(dialog.question).toBe("Claude wants to use these apps");
+    expect(dialog.options.map((o) => o.label)).toEqual([
+      "Deny, and tell Claude what to do differently",
+      "Allow for this session (2 apps)",
+    ]);
+    const unwrapped = parseAgentDialog(CLAUDE_COMPUTER_USE, 60)!;
+    expect(unwrapped.options.map((o) => o.label)).toEqual([
+      "Deny, and tell Claude what to do differently",
+      "Allow for this session (1 app)",
+    ]);
+  });
+
+  it("reads the folder trust prompt, the highlight moved", () => {
+    const moved = CLAUDE_TRUST.map((row) =>
+      row.replace(" ❯ No, exit", "   No, exit").replace("   Yes, I trust", " ❯ Yes, I trust"),
+    );
+    const dialog = parseAgentDialog(moved, COLS)!;
+    expect(dialog.question).toBe("Accessing workspace:");
+    expect(dialog.details[0]).toBe("/Users/dev/projects/acme-platform");
+    expect(dialog.options.map(({ label, selected }) => ({ label, selected }))).toEqual([
+      { label: "No, exit", selected: false },
+      { label: "Yes, I trust this folder", selected: true },
+    ]);
+    expect(sameDialog(dialog, parseAgentDialog(CLAUDE_TRUST, COLS))).toBe(true);
+  });
+
+  it("reads unnumbered options only above the hint that Enter confirms", () => {
+    const options = ["Pick one", "", "  ❯ Stacked", "    Grid", ""];
+    expect(parseAgentDialog([...options, "  Enter to confirm · Esc to cancel"], COLS)?.options).toHaveLength(2);
+    expect(parseAgentDialog([...options, "  Esc to cancel"], COLS)).toBeNull();
+    expect(parseAgentDialog(["  ❯ Stacked", "  Grid", "", "  Enter to confirm"], COLS)).toBeNull();
+    expect(parseAgentDialog(["  ❯ Stacked", "", "  Enter to confirm"], COLS)).toBeNull();
+  });
+
   it("ignores options that skip a number or sit far above the bottom", () => {
     expect(parseAgentDialog(["Pick one?", "❯ 1. Yes", "  3. No"], COLS)).toBeNull();
     expect(parseAgentDialog(["Pick one?", "❯ 1. Yes", "  2. No", "a", "b", "c", "d"], COLS)).toBeNull();
@@ -238,7 +293,25 @@ describe("sameDialog", () => {
   });
 });
 
+describe("refuses", () => {
+  it("tells a no from the rest", () => {
+    const [deny, allow] = parseAgentDialog(CLAUDE_COMPUTER_USE, COLS)!.options;
+    expect(refuses(deny)).toBe(true);
+    expect(refuses(allow)).toBe(false);
+    expect(refuses(parseAgentDialog(CLAUDE_BASH, COLS)!.options[3])).toBe(true);
+    expect(refuses({ ...allow, label: "Not now, later" })).toBe(false);
+  });
+});
+
 describe("answerKeys", () => {
+  it("moves the highlight with the arrow keys where options carry no numbers", () => {
+    const dialog = parseAgentDialog(CLAUDE_COMPUTER_USE, COLS)!;
+    expect(answerKeys(dialog, dialog.options[1])).toBe("\x1b[B\r");
+    expect(answerKeys(dialog, dialog.options[0])).toBe("\r");
+    const moved = { ...dialog, options: dialog.options.map((o) => ({ ...o, selected: !o.selected })) };
+    expect(answerKeys(moved, dialog.options[0])).toBe("\x1b[A\r");
+  });
+
   it("types the number, adds Enter beside a preview, and Tab for Submit", () => {
     const plain = parseAgentDialog(CLAUDE_ASK, COLS)!;
     expect(answerKeys(plain, plain.options[1])).toBe("2");

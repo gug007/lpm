@@ -14,6 +14,11 @@
     <string name="speech_speed">Speed</string>
     <string name="speech_position">Playback position</string>
     <string name="speech_skip_seconds">15</string>
+    <string name="speech_time_of">%1$s / %2$s</string>
+    <string name="speech_sentence_of">Sentence %1$d of %2$d</string>
+    <string name="speech_open_player">Open player</string>
+    <string name="speech_now_reading">Now reading</string>
+    <string name="speech_back_to_reading">Back to reading</string>
 
     <string name="speech_error_title">Couldn\'t read aloud</string>
     <string name="speech_error_synthesis">Couldn\'t synthesize speech.</string>

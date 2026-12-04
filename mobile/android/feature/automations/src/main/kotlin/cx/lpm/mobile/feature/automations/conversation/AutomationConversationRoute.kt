@@ -59,7 +59,8 @@ fun AutomationConversationRoute(
                 onDismiss = { viewModel.dismiss(ask.id) }
             )
         },
-        speakingBlock = { message -> slots.speakingBlock(sourceId(message)) },
+        reading = { message -> slots.blockReading(sourceId(message)) },
+        onUserScroll = slots.readingFollow()?.leave ?: {},
         readAloud = { message ->
             slots.readAloudButton(
                 ReadAloudRequest(

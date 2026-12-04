@@ -11,20 +11,24 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.designsystem.component.OnUserDrag
 
 /**
  * A scrolling column over live output that keeps the newest line in view while the
  * reader is at the end, and leaves them where they are once they scroll back to read,
  * so the next poll doesn't drag them down again. [returnToEnd] turning true takes the
- * reader back to the end wherever they are, as sending a reply does.
+ * reader back to the end wherever they are, as sending a reply does. [onUserDrag] hears
+ * each drag the reader starts.
  */
 @Composable
 fun FollowingColumn(
     returnToEnd: Boolean,
     modifier: Modifier = Modifier,
+    onUserDrag: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
     val scroll = rememberScrollState()
+    OnUserDrag(scroll.interactionSource, onUserDrag)
     val slack = with(LocalDensity.current) { FOLLOW_SLACK.toPx() }
     val follow = remember { FollowState() }
     // Only scrolling moves the reader; new output just grows the content and can't

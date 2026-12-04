@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// What a turn's reply offers under it, as the desktop's row does: Copy, which
-/// answers with a check, Read aloud, which stops the reading it started, Quote in
-/// Reply, and More with the rest.
+/// answers with a check, Read aloud, which while it reads says how the reading stands
+/// and stops it, Quote in Reply, and More with the rest.
 struct ConversationAnswerActions: View {
     let text: String
     /// This reply is being read aloud.
@@ -24,10 +24,12 @@ struct ConversationAnswerActions: View {
             }
             .accessibilityLabel(copied ? "Copied" : "Copy")
             if let onRead {
-                Button(action: onRead) {
-                    icon(reading ? "stop.circle" : "speaker.wave.2", tint: reading ? .accentColor : .secondary)
+                if reading {
+                    SpeechReadingPill(action: onRead)
+                } else {
+                    Button(action: onRead) { icon("speaker.wave.2") }
+                        .accessibilityLabel("Read aloud")
                 }
-                .accessibilityLabel(reading ? "Stop reading" : "Read aloud")
             }
             Button { onCompose(quoted) } label: { icon("arrowshape.turn.up.left") }
                 .accessibilityLabel("Quote in Reply")

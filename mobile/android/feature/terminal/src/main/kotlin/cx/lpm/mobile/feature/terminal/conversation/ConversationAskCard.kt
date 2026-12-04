@@ -17,7 +17,7 @@ import cx.lpm.mobile.core.ui.diff.extension
 import cx.lpm.mobile.core.ui.providerMeta
 
 /** A refusal the agent waits to hear more about. */
-private val saysNo = Regex("^no\\b", RegexOption.IGNORE_CASE)
+private val saysNo = Regex("^(?:no|deny)\\b", RegexOption.IGNORE_CASE)
 
 /**
  * The question a waiting agent asks, with the [step] it waits on shown whole — its

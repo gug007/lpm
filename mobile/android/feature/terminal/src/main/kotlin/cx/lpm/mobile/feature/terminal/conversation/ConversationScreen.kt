@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,12 +42,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.EmptyState
+import cx.lpm.mobile.core.designsystem.component.ReadingFollow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.ConversationItem
@@ -74,7 +77,8 @@ internal fun conversationSurface(background: Color): Color =
  * said, and a line for each thing it did. It covers the terminal, which stays live
  * underneath, so the composer below goes on sending to the same tab. Dark, it keeps
  * the terminal's [background]. [onReadUpTo] hears the newest entry the reader has had
- * on screen. [meter] goes on the newest compacted notice.
+ * on screen. [meter] goes on the newest compacted notice. [reading] follows a reply
+ * read aloud, the one in row [readingRow].
  */
 @Composable
 internal fun ConversationScreen(
@@ -83,7 +87,9 @@ internal fun ConversationScreen(
     actions: ConversationActions,
     modifier: Modifier = Modifier,
     meter: ConversationMeterState = ConversationMeterState(),
-    onReadUpTo: (String) -> Unit = {}
+    onReadUpTo: (String) -> Unit = {},
+    reading: ReadingFollow? = null,
+    readingRow: String? = null
 ) {
     val colors = LpmTheme.colors
     // A touch between the rows isn't one for the terminal underneath.
@@ -105,7 +111,7 @@ internal fun ConversationScreen(
                 Placeholder(state, Modifier.align(Alignment.Center))
             }
         }
-        Rows(state, actions, meter, onReadUpTo)
+        Rows(state, actions, meter, onReadUpTo, reading, readingRow)
     }
 }
 
@@ -118,9 +124,12 @@ private fun Rows(
     state: ConversationUiState,
     actions: ConversationActions,
     meter: ConversationMeterState,
-    onReadUpTo: (String) -> Unit
+    onReadUpTo: (String) -> Unit,
+    reading: ReadingFollow?,
+    readingRow: String?
 ) {
     val list = rememberLazyListState()
+    FollowReading(list, reading) { readingRow?.let { listIndexOf(state, it) } }
     val follow = rememberConversationFollow(list, END_MARKER + ROW_GAP)
     val scope = rememberCoroutineScope()
     val entries by rememberUpdatedState(state.items)
@@ -148,11 +157,10 @@ private fun Rows(
     val newRow = state.newRow
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(newRow) {
-        val at = newRow?.takeIf { it != opened }
-            ?.let { id -> state.rows.indexOfFirst { it.id == id } } ?: -1
-        if (at < 0) return@LaunchedEffect
+        val at = newRow?.takeIf { it != opened }?.let { listIndexOf(state, it) }
+            ?: return@LaunchedEffect
         opened = newRow
-        follow.open(firstRowIndex(state) + state.rows.lastIndex - at)
+        follow.open(at)
     }
     // Room taken by the keyboard, or given back, keeps the end in view.
     LaunchedEffect(follow) {
@@ -226,6 +234,7 @@ private fun Rows(
             seen(last)
         }
     }
+    val lift = readingLift(reading)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -291,6 +300,7 @@ private fun Rows(
             visible = !follow.atEnd && follow.heading == null,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .offset { IntOffset(0, -lift.value.roundToPx()) }
                 .padding(start = 24.dp, end = 24.dp, bottom = 10.dp),
             enter = fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.85f),
             exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.85f)
@@ -322,6 +332,11 @@ private fun Modifier.readable(): Modifier =
 private fun firstRowIndex(state: ConversationUiState): Int =
     1 + (if (state.agent != null) 1 else 0) + (if (state.awaiting) 1 else 0) +
         state.sending.size + (if (state.plan != null) 1 else 0)
+
+/** The list index of row [id], the list running newest first; null while it isn't loaded. */
+private fun listIndexOf(state: ConversationUiState, id: String): Int? =
+    state.rows.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+        ?.let { at -> firstRowIndex(state) + state.rows.lastIndex - at }
 
 /** How many entries came in since the reader left the end. */
 private fun unseen(items: List<ConversationItem>, leftAt: String?): Int {

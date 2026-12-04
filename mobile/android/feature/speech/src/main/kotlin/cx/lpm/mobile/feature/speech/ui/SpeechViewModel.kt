@@ -41,6 +41,12 @@ class SpeechViewModel @Inject constructor(
 
     fun setRate(rate: Double) = speech.setRate(rate)
 
+    fun jump(block: Int, offset: Int) = speech.jump(block, offset)
+
+    fun follow() = speech.follow()
+
+    fun stopFollowing() = speech.stopFollowing()
+
     fun stop() = speech.stop()
 
     fun dismissError() = speech.dismissError()

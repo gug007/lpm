@@ -118,6 +118,7 @@ struct AgentConversationView: View {
             // A line a reader takes in at once, on an iPad or a phone on its side.
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
+            .background(SpeechDragWatcher { model.speech.follow.leave() })
         }
         .overlay { placeholder(list, live: live) }
         .modifier(ConversationRewindPrompt(plan: $rewinding, rewind: { await onRewind?($0, $1) ?? nil },

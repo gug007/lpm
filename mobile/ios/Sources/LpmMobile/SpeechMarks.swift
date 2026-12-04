@@ -54,6 +54,19 @@ struct SpeechMarks {
         return SpokenMark(block: sentence.block, sentence: sentence.shown, word: shown)
     }
 
+    /// The segment to read on from at `offset` in block `block`'s words: the last of its
+    /// sentences that starts there or before, else its first; nil where none of it is read.
+    func segment(block: Int, at offset: Int) -> Int? {
+        var first: Int?
+        var before: Int?
+        for (i, sentence) in sentences.enumerated() {
+            guard let sentence, sentence.block == block else { continue }
+            if first == nil { first = i }
+            if sentence.shown.location <= offset { before = i }
+        }
+        return before ?? first
+    }
+
     /// Each sentence's words and where they show in `shown`, the sentences in the order read.
     private static func align(_ shown: NSString, _ sentences: [String]) -> [[Word]] {
         var cursor = 0

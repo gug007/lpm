@@ -26,6 +26,7 @@ import cx.lpm.mobile.core.data.prefs.SpeechPrefs
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
+import cx.lpm.mobile.core.designsystem.component.MinTouchTarget
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.speech.R
@@ -38,8 +39,7 @@ fun SpeedMenu(rate: Double, onRateChange: (Double) -> Unit, modifier: Modifier =
     Box(modifier) {
         Box(
             Modifier
-                .size(width = 44.dp, height = 30.dp)
-                .background(LpmTheme.colors.label.copy(alpha = 0.07f), CircleShape)
+                .size(width = MinTouchTarget, height = MinTouchTarget)
                 .clickableNoIndication(onClick = { open = true })
                 .clearAndSetSemantics {
                     contentDescription = label
@@ -52,16 +52,22 @@ fun SpeedMenu(rate: Double, onRateChange: (Double) -> Unit, modifier: Modifier =
                 },
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = rateLabel(rate),
-                style = LpmTheme.typography.footnote.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                // A Menu's label takes the tint on iOS.
-                color = LpmTheme.colors.tint,
-                maxLines = 1
-            )
+            Box(
+                Modifier
+                    .size(width = 44.dp, height = 30.dp)
+                    .background(LpmTheme.colors.label.copy(alpha = 0.07f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = rateLabel(rate),
+                    style = LpmTheme.typography.footnote.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = LpmTheme.colors.label,
+                    maxLines = 1
+                )
+            }
         }
         ContextMenu(expanded = open, onDismissRequest = { open = false }) {
             SpeechPrefs.RATES.forEach { option ->

@@ -78,4 +78,26 @@ class SpeechMarksTest {
     fun `a position past the text marks nothing`() {
         assertNull(mark(markdown, 9))
     }
+
+    @Test
+    fun `a tap finds the sentence that starts at or before it`() {
+        val text = "# Results\n\nAll tests passed. Nothing to do."
+        val marks = SpeechMarks(text, SpeechText.segments(text))
+
+        assertEquals(0, marks.segment(block = 0, offset = 3))
+        assertEquals(1, marks.segment(block = 1, offset = 0))
+        assertEquals(1, marks.segment(block = 1, offset = 17))
+        assertEquals(2, marks.segment(block = 1, offset = 18))
+        assertEquals(2, marks.segment(block = 1, offset = 99))
+        assertNull(marks.segment(block = 2, offset = 0))
+    }
+
+    @Test
+    fun `a tap before a block's first sentence reads that one`() {
+        val text = "Two steps:\n\n- Build the app\n- Ship it"
+        val marks = SpeechMarks(text, SpeechText.segments(text))
+
+        assertEquals(2, marks.segment(block = 2, offset = 0))
+        assertEquals(1, marks.segment(block = 1, offset = -1))
+    }
 }

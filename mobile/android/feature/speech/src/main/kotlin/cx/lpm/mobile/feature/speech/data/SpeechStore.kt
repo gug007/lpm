@@ -18,14 +18,10 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 
 /**
  * Reads an automation result aloud (iOS `SpeechStore`). App-wide rather than in a
@@ -54,8 +50,11 @@ class SpeechStore @Inject constructor(
     private var clip: ClipPlayer? = null
     private var marks: SpeechMarks? = null
     private var pendingReqId: String? = null
+
+    /** Where the clip still rendering starts once it comes: a sentence tapped meanwhile. */
+    private var pendingStart: Int? = null
     private val progress = SegmentProgress()
-    private var ticker: Job? = null
+    private val ticker = Ticker(scope, TICK_MS, ::tick)
 
     /**
      * Bumped on every stop or restart. Callbacks for a superseded run carry an old
@@ -91,12 +90,20 @@ class SpeechStore @Inject constructor(
         if (segments.isEmpty()) return ReadAloudResult.NothingToRead
         stop()
         val prefs = prefs.speechPrefs
-        // Settings can have moved the speed since the last reading.
-        mutableState.update {
-            it.copy(rate = prefs.rate, title = title, subtitle = subtitle, sourceId = sourceId)
-        }
         progress.reset(segments)
         marks = SpeechMarks(markdown, segments)
+        // Settings can have moved the speed since the last reading.
+        mutableState.update {
+            it.copy(
+                rate = prefs.rate,
+                title = title,
+                subtitle = subtitle,
+                sourceId = sourceId,
+                segmentCount = segments.size,
+                segmentStarts = progress.segmentStarts,
+                following = true
+            )
+        }
 
         if (prefs.engine == SpeechPrefs.ENGINE_MAC) {
             // The Mac renders the whole document in one clip, so nothing reports
@@ -104,14 +111,15 @@ class SpeechStore @Inject constructor(
             // block by character offset — approximate, but rarely off by a paragraph.
             val reqId = UUID.randomUUID().toString()
             pendingReqId = reqId
-            mutableState.update { it.copy(isLoading = true, mode = Mode.Speaking) }
+            // Marked while the Mac renders, so the reply shows where it starts.
+            mutableState.update { it.copy(isLoading = true, mode = Mode.Speaking).heard(0) }
             updateNowPlaying()
             requestSpeech(reqId, segments.joinToString(" ") { it.text })
             return ReadAloudResult.Started
         }
         audio.activate()
         speak(from = 0)
-        startTicker()
+        ticker.start()
         return ReadAloudResult.Started
     }
 
@@ -148,9 +156,12 @@ class SpeechStore @Inject constructor(
         this.audio.activate()
         clip = player
         mutableState.update { it.copy(duration = player.duration) }
+        pendingStart?.let { player.seekTo(progress.startShare(it) * player.duration) }
+        pendingStart = null
         player.play()
         mutableState.update { it.copy(mode = Mode.Speaking) }
-        startTicker()
+        ticker.start()
+        refreshClipProgress()
         updateNowPlaying()
     }
 
@@ -158,12 +169,12 @@ class SpeechStore @Inject constructor(
         generation++
         utterances.clear()
         previewId = null
-        ticker?.cancel()
-        ticker = null
+        ticker.stop()
         engine.stop()
         clip?.stop()
         clip = null
         pendingReqId = null
+        pendingStart = null
         progress.reset(emptyList())
         marks = null
         mutableState.update { SpeechState(rate = it.rate, error = it.error) }
@@ -196,6 +207,36 @@ class SpeechStore @Inject constructor(
         }
         restart(from = target.coerceIn(0, progress.lastIndex))
     }
+
+    /** Read on from a tap at [offset] in block [block]'s words, in the message being read. */
+    fun jump(block: Int, offset: Int) {
+        if (!state.value.isActive) return
+        val target = marks?.segment(block, offset) ?: return
+        follow()
+        val player = clip
+        when {
+            pendingReqId != null -> {
+                pendingStart = target
+                mutableState.update { it.heard(target) }
+            }
+
+            player != null -> {
+                player.seekTo(progress.startShare(target) * player.duration)
+                if (state.value.mode == Mode.Paused) resume()
+                refreshClipProgress()
+            }
+
+            else -> restart(from = target)
+        }
+    }
+
+    /** Bring what's being read back into view, and keep it there. */
+    fun follow() = mutableState.update {
+        it.copy(following = true, followRequest = it.followRequest + 1)
+    }
+
+    /** The reader scrolled away from what's being read: leave them there. */
+    fun stopFollowing() = mutableState.update { it.copy(following = false) }
 
     /** Scrub to a position; only a clip has one. */
     fun seek(seconds: Double) {
@@ -230,8 +271,7 @@ class SpeechStore @Inject constructor(
             utterances.clear()
             engine.stop()
         }
-        ticker?.cancel()
-        ticker = null
+        ticker.stop()
         mutableState.update { it.copy(mode = Mode.Paused) }
         updateNowPlaying()
     }
@@ -245,14 +285,14 @@ class SpeechStore @Inject constructor(
             pendingReqId == null -> speak(from = progress.index, offset = progress.wordStart)
         }
         mutableState.update { it.copy(mode = Mode.Speaking) }
-        startTicker()
+        ticker.start()
         updateNowPlaying()
     }
 
     /** Speak from [from] again, playing if paused. */
     private fun restart(from: Int) {
         speak(from)
-        startTicker()
+        ticker.start()
     }
 
     /**
@@ -278,49 +318,31 @@ class SpeechStore @Inject constructor(
         updateNowPlaying()
     }
 
-    private fun startTicker() {
-        ticker?.cancel()
-        ticker = scope.launch {
-            while (isActive) {
-                delay(TICK_MS)
-                if (state.value.mode != Mode.Speaking) continue
-                if (clip != null) {
-                    refreshClipProgress()
-                } else {
-                    mutableState.update { it.copy(elapsed = it.elapsed + TICK_MS / 1000.0) }
-                }
-            }
+    private fun tick() {
+        if (state.value.mode != Mode.Speaking) return
+        if (clip != null) {
+            refreshClipProgress()
+        } else {
+            mutableState.update { it.copy(elapsed = it.elapsed + TICK_MS / 1000.0) }
         }
     }
 
     private fun refreshClipProgress() {
         val player = clip ?: return
-        val fraction = if (player.duration >
-            0
-        ) {
-            minOf(1.0, player.currentTime / player.duration)
-        } else {
-            0.0
-        }
-        val segment = progress.segmentAt(fraction)
+        val duration = player.duration
+        val fraction = if (duration > 0) minOf(1.0, player.currentTime / duration) else 0.0
         mutableState.update {
-            it.copy(
-                elapsed = player.currentTime,
-                duration = player.duration,
-                progress = fraction,
-                speakingBlock = segment?.let { i -> progress.segments[i].blockId },
-                mark = segment?.let { i -> marks?.mark(i, null) }
-            )
+            it.copy(elapsed = player.currentTime, duration = duration, progress = fraction)
+                .heard(progress.segmentAt(fraction))
         }
     }
 
     private fun publishProgress() = mutableState.update {
-        it.copy(
-            progress = progress.fraction,
-            speakingBlock = progress.block,
-            mark = marks?.mark(progress.index, progress.word)
-        )
+        it.copy(progress = progress.fraction).heard(progress.index, progress.word)
     }
+
+    private fun SpeechState.heard(segment: Int?, word: IntRange? = null): SpeechState =
+        heard(this@SpeechStore.progress.segments, marks, segment, word)
 
     private fun fail(error: SpeechError) {
         stop()
@@ -371,14 +393,12 @@ class SpeechStore @Inject constructor(
     override fun onInterruptionEnded() = resume()
 
     override fun onRouteLost() = pause()
-
-    private companion object {
-        const val PREVIEW_TEXT = "This is how your automation replies will sound."
-        const val TICK_MS = 500L
-        const val SKIP_SECONDS = 15.0
-        const val RESTART_SECONDS = 3.0
-
-        /** The phone's normal rate is 1, as iOS's default rate is its normal one. */
-        fun utteranceRate(multiplier: Double): Float = multiplier.toFloat()
-    }
 }
+
+private const val PREVIEW_TEXT = "This is how your automation replies will sound."
+private const val TICK_MS = 500L
+private const val SKIP_SECONDS = 15.0
+private const val RESTART_SECONDS = 3.0
+
+/** The phone's normal rate is 1, as iOS's default rate is its normal one. */
+private fun utteranceRate(multiplier: Double): Float = multiplier.toFloat()

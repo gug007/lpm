@@ -27,7 +27,8 @@ import kotlinx.coroutines.delay
  * The conversation over an agent's terminal; [onShowTerminal] for what only it can
  * answer, [onCompose] to put text in the tab's composer, [onFork] and [onForkCopy] to
  * continue the session elsewhere. [background] is the terminal's, behind a dark
- * conversation. [slots] read a reply aloud, with the reader over the conversation.
+ * conversation. [slots] read a reply aloud, with the reader's mini player at the
+ * conversation's foot.
  */
 @Composable
 internal fun ConversationRoute(
@@ -164,17 +165,22 @@ internal fun ConversationRoute(
             }
         )
     }
+    val follow = slots.readingFollow()
+    val readPrefix = "${target.terminal}:"
     Column(modifier) {
-        slots.speechBar(conversationSurface(background))
         Box(Modifier.weight(1f)) {
             ConversationScreen(
                 state = state,
                 background = background,
                 actions = actions,
                 meter = meterState,
-                onReadUpTo = viewModel::markSeen
+                onReadUpTo = viewModel::markSeen,
+                reading = follow,
+                readingRow = follow?.source?.takeIf { it.startsWith(readPrefix) }
+                    ?.removePrefix(readPrefix)
             )
             rewind.Shown(Modifier.align(Alignment.BottomCenter))
         }
+        slots.speechBar(conversationSurface(background))
     }
 }

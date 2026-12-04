@@ -19,7 +19,8 @@ import cx.lpm.mobile.core.model.ConversationReplyMeta
  * opening. What lpm made for it shows large under the words, other pictures it names
  * small after that ([media], loaded through [actions]). A turn's [reply] keeps its actions under
  * it, with [meta], what the turn ran on and took, beside them where the row has room and
- * else under them, and with [reading] marks the sentence and word it's read aloud at.
+ * else under them, and with [reading] marks the sentence and word it's read aloud at, keeps
+ * it in view, and reads on from a sentence tapped.
  */
 @Composable
 internal fun ConversationAnswer(
@@ -43,7 +44,9 @@ internal fun ConversationAnswer(
             spanLink = links::path,
             onSpanLink = onOpenPath,
             run = onRunCommand,
-            spoken = reading?.mark
+            spoken = reading?.mark,
+            onSpokenTap = reading?.onSpokenTap,
+            followSpoken = reading?.follow
         )
         if (media.made.isNotEmpty()) {
             ConversationMediaMade(media.made, actions, Modifier.padding(top = 8.dp))
@@ -59,7 +62,7 @@ internal fun ConversationAnswer(
                 ConversationAnswerActions(
                     text,
                     onCompose,
-                    reading = reading?.reading == true,
+                    reading = reading?.mode,
                     onRead = reading?.toggle,
                     onFork = onFork,
                     onForkCopy = onForkCopy

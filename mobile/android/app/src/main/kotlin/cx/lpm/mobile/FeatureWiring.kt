@@ -40,8 +40,9 @@ import cx.lpm.mobile.feature.speech.R as SpeechR
 import cx.lpm.mobile.feature.speech.settings.SpeechSettings
 import cx.lpm.mobile.feature.speech.ui.ReadAloudButton
 import cx.lpm.mobile.feature.speech.ui.SpeechBarRoute
+import cx.lpm.mobile.feature.speech.ui.rememberBlockReading
 import cx.lpm.mobile.feature.speech.ui.rememberMessageReading
-import cx.lpm.mobile.feature.speech.ui.speakingBlockOf
+import cx.lpm.mobile.feature.speech.ui.rememberReadingFollow
 import cx.lpm.mobile.feature.terminal.TerminalSlots
 import cx.lpm.mobile.feature.terminal.composer.ComposerTarget
 import cx.lpm.mobile.feature.terminal.composer.FollowupComposer
@@ -122,7 +123,8 @@ internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = Term
     messageReading = { sourceId, title, subtitle, markdown, session ->
         rememberMessageReading(sourceId, title, subtitle, markdown, session)
     },
-    speechBar = { background -> SpeechBarRoute(background = background) }
+    speechBar = { background -> SpeechBarRoute(background = background) },
+    readingFollow = { rememberReadingFollow() }
 )
 
 internal fun automationsSlots(navigator: Navigator) = AutomationsSlots(
@@ -136,7 +138,8 @@ internal fun automationsSlots(navigator: Navigator) = AutomationsSlots(
         )
     },
     speechBar = { SpeechBarRoute() },
-    speakingBlock = { sourceId -> speakingBlockOf(sourceId) },
+    blockReading = { sourceId -> rememberBlockReading(sourceId) },
+    readingFollow = { rememberReadingFollow() },
     followupComposer = { reply ->
         FollowupComposer(
             target = ComposerTarget(reply.composerId, reply.project, reply.label, reply.session),

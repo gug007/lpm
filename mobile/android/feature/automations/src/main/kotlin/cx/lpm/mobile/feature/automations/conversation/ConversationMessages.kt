@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
+import cx.lpm.mobile.core.designsystem.component.BlockReading
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
@@ -50,14 +51,15 @@ import kotlinx.coroutines.launch
 
 /**
  * One turn: the question as a bubble on the right, how the run went, then its answer
- * with copy (and read aloud, through [readAloud], [speakingBlock] the block being
- * spoken). A reply that simply finished keeps its status line quietly under the answer.
+ * with copy (and read aloud, through [readAloud]; while it's read, [reading] marks the
+ * block being spoken, keeps it in view and reads on from a block tapped). A reply that
+ * simply finished keeps its status line quietly under the answer.
  */
 @Composable
 fun AutomationMessage(
     message: MessageUi,
     modifier: Modifier = Modifier,
-    speakingBlock: Int? = null,
+    reading: BlockReading? = null,
     readAloud: @Composable () -> Unit = {},
     askCard: @Composable (AutomationAsk) -> Unit = {}
 ) {
@@ -65,8 +67,13 @@ fun AutomationMessage(
         if (message.question.isNotEmpty()) QuestionBubble(message.question)
         if (!message.quiet) MessageMeta(message)
         if (message.output.isNotEmpty()) {
-            MarkdownText(message.output, speakingBlock = speakingBlock)
-            Row {
+            MarkdownText(
+                message.output,
+                speakingBlock = reading?.block,
+                onSpokenTap = reading?.onTap,
+                followSpoken = reading?.follow
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 CopyButton(message.output)
                 readAloud()
             }

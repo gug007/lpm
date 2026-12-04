@@ -1,5 +1,4 @@
 import AVFoundation
-import MediaPlayer
 import SwiftUI
 
 /// Reads an automation result aloud with the phone's own voice. Lives on AppModel
@@ -25,11 +24,20 @@ final class SpeechStore {
     private(set) var speakingBlock: Int?
     /// The sentence being spoken and the word in it, for a reply's marks.
     private(set) var mark: SpokenMark?
+    /// The segment being spoken and how many there are, for where the player says it is.
+    private(set) var segment: Int?
+    private(set) var segmentCount = 0
+    /// Whether the conversation keeps what's being read in view.
+    @ObservationIgnored let follow = SpeechFollow()
 
     var isActive: Bool { mode != .idle }
 
     /// Whether message `id` is the one being read.
     func isReading(_ id: String) -> Bool { isActive && sourceID == id }
+    /// Where each segment starts, as a share of the text, for the player's timeline.
+    var segmentStarts: [Double] { prefixChars.dropLast().map { Double($0) / Double(totalChars) } }
+    /// The segment being spoken, in the words the voice says.
+    var nowSaying: String { segment.flatMap { segments.indices.contains($0) ? segments[$0].text : nil } ?? "" }
     /// Surfaced by the reader bar when the Mac couldn't produce audio.
     var speechError: String?
     /// True while the Mac is rendering audio and nothing is audible yet.
@@ -47,6 +55,8 @@ final class SpeechStore {
     @ObservationIgnored var requestSpeech: ((_ reqId: String, _ text: String) -> Void)?
     @ObservationIgnored private var clip: SpeechClip?
     @ObservationIgnored private var pendingReqId: String?
+    /// Where the clip still rendering starts once it comes: a sentence tapped meanwhile.
+    @ObservationIgnored private var pendingStart: Int?
 
     @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
     @ObservationIgnored private let forwarder = SpeechDelegate()
@@ -90,6 +100,8 @@ final class SpeechStore {
         stop()
         rate = SpeechPrefs.rate // Settings can have moved it since the last reading
         marks = SpeechMarks(markdown, segments: segs)
+        segmentCount = segs.count
+        follow.begin()
 
         if SpeechPrefs.engine == "mac" {
             // The Mac renders the whole document in one clip, so nothing reports
@@ -109,6 +121,8 @@ final class SpeechStore {
             progress = 0
             isLoading = true
             mode = .speaking
+            // Marked while the Mac renders, so the reply shows where it starts.
+            heard(0)
             Haptics.tap()
             updateNowPlaying()
             requestSpeech?(reqId, text)
@@ -166,9 +180,12 @@ final class SpeechStore {
         activateSession()
         self.clip = clip
         duration = clip.duration
+        if let start = pendingStart { clip.seek(to: startTime(start, of: clip.duration)) }
+        pendingStart = nil
         clip.play()
         mode = .speaking
         startTicker()
+        refreshClipProgress()
         updateNowPlaying()
     }
 
@@ -184,8 +201,10 @@ final class SpeechStore {
         clip?.stop()
         clip = nil
         pendingReqId = nil
+        pendingStart = nil
         isLoading = false
         duration = 0
+        segmentCount = 0
         segments = []
         prefixChars = []
         index = 0
@@ -230,6 +249,34 @@ final class SpeechStore {
         updateNowPlaying()
     }
 
+    /// Read on from a tap at `offset` in block `block`'s words, in the message being read.
+    func jump(block: Int, offset: Int) {
+        guard isActive, let target = marks?.segment(block: block, at: offset) else { return }
+        Haptics.tap()
+        follow.back()
+        if pendingReqId != nil {
+            pendingStart = target
+            heard(target)
+            return
+        }
+        if let clip {
+            clip.seek(to: startTime(target, of: clip.duration))
+            if mode == .paused { resume() }
+            refreshClipProgress()
+            return
+        }
+        speak(from: target)
+        startTicker()
+    }
+
+    /// Where segment `i` starts in a clip `duration` long, by its share of the text: a
+    /// character in, so finding the segment again from that time lands on it, not the
+    /// one before.
+    private func startTime(_ i: Int, of duration: TimeInterval) -> TimeInterval {
+        guard prefixChars.indices.contains(i) else { return 0 }
+        return Double(prefixChars[i] + 1) / Double(totalChars) * duration
+    }
+
     /// Scrub to a position. Only meaningful on the Mac engine.
     func seek(to time: TimeInterval) {
         guard let clip else { return }
@@ -247,10 +294,11 @@ final class SpeechStore {
 
     /// Where the voice is, for the reader's highlight and a reply's marks; the word in
     /// segment `segment` when the voice says which.
-    private func heard(_ segment: Int?, word: NSRange? = nil) {
-        let block = segment.flatMap { segments.indices.contains($0) ? segments[$0].blockID : nil }
+    private func heard(_ at: Int?, word: NSRange? = nil) {
+        if at != segment { segment = at }
+        let block = at.flatMap { segments.indices.contains($0) ? segments[$0].blockID : nil }
         if block != speakingBlock { speakingBlock = block }
-        let mark = segment.flatMap { marks?.mark(segment: $0, word: word) }
+        let mark = at.flatMap { marks?.mark(segment: $0, word: word) }
         if mark != self.mark { self.mark = mark }
     }
 
@@ -285,7 +333,7 @@ final class SpeechStore {
         if wasPaused { startTicker() }
     }
 
-    private func pause() {
+    func pause() {
         guard mode == .speaking else { return }
         if let clip {
             clip.pause()
@@ -302,7 +350,7 @@ final class SpeechStore {
         updateNowPlaying()
     }
 
-    private func resume() {
+    func resume() {
         guard mode == .paused else { return }
         activateSession()
         if let clip {
@@ -395,109 +443,6 @@ final class SpeechStore {
         }
         let spoken = prefixChars[index] + min(charsInCurrent, segments[index].text.count)
         progress = min(1, Double(spoken) / Double(totalChars))
-    }
-
-    // MARK: audio session
-
-    /// `.playback` keeps reading with the screen locked and ignores the ringer
-    /// switch; `.spokenAudio` is what tells the system this is speech, so other
-    /// audio pauses rather than ducking under it. Activated only while reading, so
-    /// merely opening the app never interrupts the user's music.
-    private func activateSession() {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .spokenAudio, options: [])
-        try? session.setActive(true)
-    }
-
-    private func deactivateSession() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    }
-
-    private func observeInterruptions() {
-        let center = NotificationCenter.default
-        center.addObserver(forName: AVAudioSession.interruptionNotification,
-                           object: nil, queue: .main) { [weak self] note in
-            MainActor.assumeIsolated { self?.handleInterruption(note) }
-        }
-        center.addObserver(forName: AVAudioSession.routeChangeNotification,
-                           object: nil, queue: .main) { [weak self] note in
-            MainActor.assumeIsolated { self?.handleRouteChange(note) }
-        }
-    }
-
-    private func handleInterruption(_ note: Notification) {
-        guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-              let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
-        switch type {
-        case .began:
-            pause()
-        case .ended:
-            let options = (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt).map {
-                AVAudioSession.InterruptionOptions(rawValue: $0)
-            }
-            if options?.contains(.shouldResume) == true { resume() }
-        @unknown default:
-            break
-        }
-    }
-
-    /// Headphones pulled out: pause instead of blasting the result from the
-    /// speaker.
-    private func handleRouteChange(_ note: Notification) {
-        guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-              AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
-        pause()
-    }
-
-    // MARK: lock screen
-
-    private func configureRemoteCommands() {
-        let center = MPRemoteCommandCenter.shared()
-        center.playCommand.addTarget { [weak self] _ in
-            guard let self, self.mode == .paused else { return .commandFailed }
-            self.resume()
-            return .success
-        }
-        center.pauseCommand.addTarget { [weak self] _ in
-            guard let self, self.mode == .speaking else { return .commandFailed }
-            self.pause()
-            return .success
-        }
-        center.togglePlayPauseCommand.addTarget { [weak self] _ in
-            guard let self, self.isActive else { return .commandFailed }
-            self.togglePause()
-            return .success
-        }
-        center.stopCommand.addTarget { [weak self] _ in
-            guard let self, self.isActive else { return .commandFailed }
-            self.stop()
-            return .success
-        }
-        center.nextTrackCommand.addTarget { [weak self] _ in
-            guard let self, self.isActive else { return .commandFailed }
-            self.skip(1)
-            return .success
-        }
-        center.previousTrackCommand.addTarget { [weak self] _ in
-            guard let self, self.isActive else { return .commandFailed }
-            self.skip(-1)
-            return .success
-        }
-    }
-
-    /// No duration is knowable up front, so the lock screen is told this is a live
-    /// stream — otherwise it renders a scrubber that can't be honored.
-    private func updateNowPlaying() {
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
-            MPMediaItemPropertyTitle: title,
-            MPMediaItemPropertyArtist: subtitle,
-            MPNowPlayingInfoPropertyIsLiveStream: true,
-            MPNowPlayingInfoPropertyPlaybackRate: mode == .speaking ? 1.0 : 0.0,
-        ]
-    }
-
-    private func clearNowPlaying() {
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
 }
 

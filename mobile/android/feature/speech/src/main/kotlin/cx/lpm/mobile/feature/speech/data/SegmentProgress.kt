@@ -29,6 +29,17 @@ internal class SegmentProgress {
     val isEmpty: Boolean get() = segments.isEmpty()
     val lastIndex: Int get() = segments.lastIndex
 
+    /** Where each segment starts, as a share of the text. */
+    val segmentStarts: List<Double>
+        get() = prefixChars.dropLast(1).map { it.toDouble() / totalChars }
+
+    /**
+     * Where segment [i] starts as a share of the text: a character in, so finding the
+     * segment again from there lands on it, not the one before.
+     */
+    fun startShare(i: Int): Double =
+        if (i in segments.indices) (prefixChars[i] + 1).toDouble() / totalChars else 0.0
+
     /** The share of the text spoken so far. */
     val fraction: Double
         get() {
@@ -36,8 +47,6 @@ internal class SegmentProgress {
             val spoken = prefixChars[index] + minOf(charsInCurrent, segment.text.length)
             return minOf(1.0, spoken.toDouble() / totalChars)
         }
-
-    val block: Int? get() = segments.getOrNull(index)?.blockId
 
     /** The word being spoken in the current segment's text, once the voice has named one. */
     val word: IntRange? get() = (wordStart until charsInCurrent).takeIf {

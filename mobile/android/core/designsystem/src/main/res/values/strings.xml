@@ -3,4 +3,8 @@
     <string name="markdown_code_copy">Copy</string>
     <string name="markdown_code_copied">Copied</string>
     <string name="markdown_code_run">Run in Terminal</string>
+    <string name="reading_preparing">Preparing</string>
+    <string name="reading_speaking">Reading</string>
+    <string name="reading_paused">Paused</string>
+    <string name="reading_stop">Stop reading</string>
 </resources>

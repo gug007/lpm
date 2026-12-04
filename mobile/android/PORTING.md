@@ -32,7 +32,8 @@ side by side (see `mobile/parity/README.md`).
   no Find bar; read aloud's voices are the phone's text-to-speech voices, named by
   language and voice code, and the basic-voices note points to Android's "Text-to-speech
   output" settings (Android's engine can't pause, so resuming starts again at the word
-  it stopped on); a terminal opened from a notification or an agent row stays on
+  it stopped on), and following along scrolls the sentence read just into view with
+  room around it, where iOS lands a sentence it moves to a quarter of the way down; a terminal opened from a notification or an agent row stays on
   screen after its tab leaves the list, where iOS shows "Terminal unavailable" (tab
   restore needs the screen to stay, as iOS's tab-list path does); Android 17 keeps an app
   targeting it off the local network until it holds `ACCESS_LOCAL_NETWORK`, so the app asks

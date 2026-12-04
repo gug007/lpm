@@ -11,7 +11,8 @@ struct ConversationReading: Equatable {
 /// What the agent said, its words selectable a range at a time and the files it
 /// names opening. What lpm made for it shows large under the words, other
 /// pictures it names small after that. A turn's reply keeps its actions under it, and marks the
-/// sentence and word it's read aloud at. Equatable, so the Markdown isn't parsed
+/// sentence and word it's read aloud at, keeps that sentence in view, and reads on from a
+/// sentence tapped. Equatable, so the Markdown isn't parsed
 /// again each time another entry changes.
 struct ConversationAnswer: View, Equatable {
     @Environment(AppModel.self) private var model
@@ -43,7 +44,9 @@ struct ConversationAnswer: View, Equatable {
         let read = isRead
         let said = meta?.parts(provider: provider, options: model.agentLaunch.options).joined(separator: " · ")
         VStack(alignment: .leading, spacing: 6) {
-            SelectableMarkdownText(text, link: links.url, run: onRunCommand, mark: read ? model.speech.mark : nil)
+            SelectableMarkdownText(text, link: links.url, run: onRunCommand, mark: read ? model.speech.mark : nil,
+                                   follow: read ? model.speech.follow.token : nil,
+                                   onTapRead: read ? { model.speech.jump(block: $0, offset: $1) } : nil)
                 .environment(\.openURL, OpenURLAction { url in
                     guard let path = links.path(of: url) else { return .systemAction }
                     onOpenPath(path)

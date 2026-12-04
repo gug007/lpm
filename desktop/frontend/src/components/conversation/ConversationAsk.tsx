@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { answerAgentDialog, useAgentDialog } from "../../agentDialogScreen";
-import { toggles, type AgentDialogOption } from "../../agentDialog";
+import { refuses, toggles, type AgentDialogOption } from "../../agentDialog";
 import type { ToolItem } from "../../conversation/types";
 import { toast } from "../../notifications/toast";
 import { focusComposer } from "../../store/composerDrafts";
@@ -12,9 +12,6 @@ import { ConversationAskStep } from "./ConversationAskStep";
 // the ring, the header and the answer ↵ would pick.
 const ASK_CARD =
   "bg-[color-mix(in_srgb,var(--text-primary)_4%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_32%,transparent),0_8px_24px_rgba(0,0,0,0.14)]";
-
-// A refusal the agent waits to hear more about.
-const SAYS_NO = /^no\b/i;
 
 // The question the agent asks on its screen, answered here in a click, as a
 // keypress in the terminal would; in a pick-many question a click ticks a box,
@@ -57,7 +54,7 @@ export function ConversationAsk({
         if (toggles(option)) return;
         setSent(true);
         if (option.typed) onShowTerminal();
-        else if (SAYS_NO.test(option.label)) focusComposer(terminalId);
+        else if (refuses(option)) focusComposer(terminalId);
       })
       .catch((err) => toast.error(`Couldn't answer: ${String(err)}`));
   };

@@ -10,6 +10,10 @@ struct MarkdownText: View {
     /// The block being read aloud, if any. Block ids come from the shared parse, so
     /// the reader and the renderer agree on what "this block" means.
     private let speakingBlock: Int?
+    /// Given, the block being read aloud is kept in view; a new value brings it back.
+    private let follow: Int?
+    /// Takes a tap on a block while it's read aloud, by the block's id.
+    private let onTapRead: ((Int) -> Void)?
     /// How deep the tint washes what's being read aloud.
     static let speakingOpacity: CGFloat = 0.14
     private let selectable: Bool
@@ -18,10 +22,12 @@ struct MarkdownText: View {
     /// Opens a terminal with a shell block's commands typed, for its Run in Terminal.
     private let run: ((String) -> Void)?
 
-    init(_ text: String, speakingBlock: Int? = nil, selectable: Bool = true, link: ((String) -> URL?)? = nil,
-         run: ((String) -> Void)? = nil) {
+    init(_ text: String, speakingBlock: Int? = nil, follow: Int? = nil, onTapRead: ((Int) -> Void)? = nil,
+         selectable: Bool = true, link: ((String) -> URL?)? = nil, run: ((String) -> Void)? = nil) {
         blocks = MarkdownBlock.parse(text)
         self.speakingBlock = speakingBlock
+        self.follow = follow
+        self.onTapRead = onTapRead
         self.selectable = selectable
         self.link = link
         self.run = run
@@ -46,6 +52,12 @@ struct MarkdownText: View {
             ForEach(blocks) { block in
                 row(block)
                     .background(highlight(block), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background {
+                        if let follow, block.id == speakingBlock {
+                            ScrollRevealAnchor(key: "\(block.id)|\(follow)")
+                        }
+                    }
+                    .modifier(TapRead(block: block, onTap: onTapRead))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -265,6 +277,27 @@ private enum MarkdownInline {
             }
         }
         return attributed
+    }
+}
+
+/// While a message is read aloud, a tap on one of its spoken blocks reads on from there.
+private struct TapRead: ViewModifier {
+    let block: MarkdownBlock
+    let onTap: ((Int) -> Void)?
+
+    private var spoken: Bool {
+        switch block.kind {
+        case .heading, .paragraph, .listItem: return true
+        case .code, .rule: return false
+        }
+    }
+
+    func body(content: Content) -> some View {
+        if let onTap, spoken {
+            content.onTapGesture { onTap(block.id) }
+        } else {
+            content
+        }
     }
 }
 

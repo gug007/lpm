@@ -69,6 +69,7 @@ struct AutomationConversationView: View {
                 }
             }
             .padding(16)
+            .background(SpeechDragWatcher { model.speech.follow.leave() })
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .modifier(SpeechBarInset(store: model.speech, background: Color(.systemGroupedBackground)))
@@ -164,6 +165,10 @@ private struct AutomationMessage: View {
     private var quiet: Bool { !isRoot && entry.result == "completed" }
     private var isReading: Bool { model.speech.isReading(sourceID) }
 
+    private func read() {
+        model.speech.toggle(id: sourceID, title: title, subtitle: subtitle, markdown: entry.output)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             // An answer to a question shows on the question itself.
@@ -180,23 +185,26 @@ private struct AutomationMessage: View {
             }
             if !quiet { AutomationMessageMeta(entry: entry) }
             if !entry.output.isEmpty {
-                MarkdownText(entry.output, speakingBlock: isReading ? model.speech.speakingBlock : nil)
+                MarkdownText(entry.output, speakingBlock: isReading ? model.speech.speakingBlock : nil,
+                             follow: isReading ? model.speech.follow.token : nil,
+                             onTapRead: isReading ? { model.speech.jump(block: $0, offset: 0) } : nil)
                 HStack(spacing: 0) {
                     // The markdown source, so links and structure survive a paste elsewhere.
                     CopyIconButton(text: entry.output, label: "Copy message", size: CGSize(width: 30, height: 28),
                                    alignment: .leading, font: .system(size: 14), copiedTint: .accentColor)
-                    Button {
-                        model.speech.toggle(id: sourceID, title: title, subtitle: subtitle,
-                                            markdown: entry.output)
-                    } label: {
-                        Image(systemName: isReading ? "stop.circle" : "speaker.wave.2")
-                            .font(.system(size: 14))
-                            .foregroundStyle(isReading ? Color.accentColor : Color.secondary)
-                            .frame(width: 30, height: 28, alignment: .leading)
-                            .contentShape(Rectangle())
+                    if isReading {
+                        SpeechReadingPill(action: read)
+                    } else {
+                        Button(action: read) {
+                            Image(systemName: "speaker.wave.2")
+                                .font(.system(size: 14))
+                                .foregroundStyle(Color.secondary)
+                                .frame(width: 30, height: 28, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Read aloud")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(isReading ? "Stop reading" : "Read aloud")
                 }
             }
             ForEach(entry.asks) { ask in

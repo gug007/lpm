@@ -1,6 +1,6 @@
 // An agent CLI's choice dialog — a permission prompt, an approval, a question
-// form — read off the bottom of its terminal screen, so a phone can show it and
-// answer it with no lpm window open. The twin of src/agentDialog.ts, which the
+// form, computer use asking for an app — read off the bottom of its terminal
+// screen, so a phone can show it and answer it with no lpm window open. The twin of src/agentDialog.ts, which the
 // desktop sidebar reads from its own xterm: keep the two in step.
 use crate::termgrid::Grid;
 use crate::termvt::Parser;
@@ -37,6 +37,10 @@ pub struct AgentDialog {
     /// A pick-many question's way on, its "Submit" or "Next" row, taken with Tab.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub submit: Option<AgentDialogOption>,
+    /// Drawn without numbers: each option's key is its place, and the arrow
+    /// keys move the marker there before Enter.
+    #[serde(skip)]
+    pub unnumbered: bool,
 }
 
 /// The key a pick-many question's `submit` types.
@@ -72,6 +76,8 @@ static TIP: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^\s*Tip:"));
 // dialog (Codex's notes) has the marker too, indented like the options.
 static PROMPT_ROW: LazyLock<Regex> = LazyLock::new(|| re(r"^[❯›](?:\s|$)"));
 static INDENTED: LazyLock<Regex> = LazyLock::new(|| re(r"^\s{2,}\S"));
+// An answer that says no: the agent then waits to hear what to do instead.
+static REFUSAL: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^(?:no|deny)\b"));
 
 const MAX_FOOTER_LINES: usize = 3;
 const MAX_BODY_LINES: usize = 24;
@@ -338,6 +344,7 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
         options,
         previews: false,
         submit,
+        unnumbered: false,
     })
 }
 
@@ -350,13 +357,21 @@ pub fn parse<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
             previews: true,
             ..dialog
         }),
-        None => read_dialog(lines, cols),
+        None => read_dialog(lines, cols).or_else(|| unnumbered::read(lines, cols)),
     }
 }
 
-/// What to type to pick `option` of `dialog`.
+/// Whether picking `option` says no to what the agent asked.
+pub fn refuses(option: &AgentDialogOption) -> bool {
+    REFUSAL.is_match(&option.label)
+}
+
+/// What to type to pick `option` of `dialog`, as `dialog` shows on screen now:
+/// without numbers, the arrow keys from the highlighted option to it, and Enter.
 pub fn answer_keys(dialog: &AgentDialog, option: &AgentDialogOption) -> String {
-    if dialog.previews && !option.typed {
+    if dialog.unnumbered {
+        unnumbered::answer_keys(dialog, option)
+    } else if dialog.previews && !option.typed {
         format!("{}\r", option.key)
     } else {
         option.key.clone()
@@ -390,6 +405,9 @@ pub fn screen_rows(output: &str, cols: u16, rows: u16) -> Vec<String> {
     grid.screen_rows()
 }
 
+#[path = "agent_dialog_unnumbered.rs"]
+mod unnumbered;
+
 #[cfg(test)]
 #[path = "agent_dialog_fixtures.rs"]
 mod fixtures;
@@ -397,3 +415,7 @@ mod fixtures;
 #[cfg(test)]
 #[path = "agent_dialog_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_unnumbered_tests.rs"]
+mod unnumbered_tests;

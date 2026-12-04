@@ -32,7 +32,7 @@ struct ConversationAskCard: View {
                             }
                         }),
                      onPicked: { option in
-                         if !option.typed, option.label.range(of: #"^no\b"#,
+                         if !option.typed, option.label.range(of: #"^(?:no|deny)\b"#,
                                                               options: [.regularExpression, .caseInsensitive]) != nil {
                              onFocusComposer()
                          }

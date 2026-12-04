@@ -48,7 +48,9 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
  * selects text unless [selectable] is off (where the press opens a menu instead).
  * [spanLink] names where a code or bold span goes, for the spans that go somewhere,
  * and where a link to the same place goes, and [onSpanLink] takes a tap there. [onLongPress] takes a held press, which then
- * doesn't open a link under it.
+ * doesn't open a link under it. While the message is read aloud, [onSpokenTap] takes a
+ * quick tap on its words (a block and the character in its words), and each new
+ * [followSpoken] brings what's spoken, its sentence or else its block, into view.
  */
 @Composable
 fun MarkdownText(
@@ -60,7 +62,9 @@ fun MarkdownText(
     spanLink: ((String) -> String?)? = null,
     onSpanLink: (String) -> Unit = {},
     onLongPress: (() -> Unit)? = null,
-    run: ((String) -> Unit)? = null
+    run: ((String) -> Unit)? = null,
+    onSpokenTap: ((block: Int, offset: Int) -> Unit)? = null,
+    followSpoken: Int? = null
 ) {
     val blocks = remember(text) { MarkdownBlock.parse(text) }
     val colors = LpmTheme.colors
@@ -102,17 +106,18 @@ fun MarkdownText(
                 } else {
                     Color.Transparent
                 }
-                Column(Modifier.background(highlight, RoundedCornerShape(6.dp))) {
+                val words = spoken?.takeIf { it.block == block.id }
+                val follows = followSpoken?.takeIf { spoken == null && block.id == speakingBlock }
+                FollowedBlock(follows, Modifier.background(highlight, RoundedCornerShape(6.dp))) {
                     MarkdownBlockView(
                         block,
                         code,
                         link,
                         named,
                         run,
-                        spoken?.takeIf {
-                            it.block ==
-                                block.id
-                        }
+                        words,
+                        followSpoken,
+                        onSpokenTap
                     )
                 }
             }
@@ -164,24 +169,32 @@ private fun MarkdownBlockView(
     link: SpanStyle,
     named: ((String) -> LinkAnnotation?)?,
     run: ((String) -> Unit)?,
-    spoken: SpokenMark?
+    spoken: SpokenMark?,
+    follow: Int?,
+    onSpokenTap: ((block: Int, offset: Int) -> Unit)?
 ) {
     val type = LpmTheme.typography
     val colors = LpmTheme.colors
+
+    @Composable
+    fun Words(style: TextStyle, modifier: Modifier = Modifier) = MarkdownSpokenText(
+        text = rememberInline(block.text, code, link, named, spoken),
+        style = style,
+        block = block.id,
+        modifier = modifier,
+        sentence = spoken?.sentence,
+        follow = follow,
+        onSpokenTap = onSpokenTap
+    )
     when (val kind = block.kind) {
-        is Kind.Heading -> Text(
-            text = rememberInline(block.text, code, link, named, spoken),
-            style = headingStyle(kind.level),
-            modifier = Modifier
+        is Kind.Heading -> Words(
+            headingStyle(kind.level),
+            Modifier
                 .fillMaxWidth()
                 .padding(top = if (kind.level <= 2) 8.dp else 2.dp)
         )
 
-        Kind.Paragraph -> Text(
-            text = rememberInline(block.text, code, link, named, spoken),
-            style = type.callout,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Kind.Paragraph -> Words(type.callout, Modifier.fillMaxWidth())
 
         is Kind.ListItem -> Row(
             Modifier.padding(start = 16.dp * kind.depth),
@@ -193,10 +206,9 @@ private fun MarkdownBlockView(
                 color = colors.secondaryLabel,
                 modifier = Modifier.alignByBaseline()
             )
-            Text(
-                text = rememberInline(block.text, code, link, named, spoken),
-                style = type.callout,
-                modifier = Modifier
+            Words(
+                type.callout,
+                Modifier
                     .weight(1f)
                     .alignByBaseline()
             )

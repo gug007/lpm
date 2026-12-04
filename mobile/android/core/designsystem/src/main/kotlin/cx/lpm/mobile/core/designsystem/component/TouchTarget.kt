@@ -11,7 +11,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
-private val MinTouchTarget = 48.dp
+/** The smallest touch area a control gets, Android's 48 dp. */
+val MinTouchTarget = 48.dp
 
 /**
  * Lets a control keep the size iOS draws it at in layout while its touch (and

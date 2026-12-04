@@ -20,7 +20,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -37,16 +41,19 @@ import cx.lpm.mobile.feature.speech.R
 import kotlin.math.roundToInt
 
 /**
- * The timeline. A clip can be scrubbed, so it carries a knob and a track that
- * thickens under the finger, following it live so a scrub can be aimed (a plain tap
- * seeks too); the phone's voice gets the same shape without them.
+ * The full player's timeline, a gap in the [gap] color where each sentence starts
+ * ([marks], shares of the whole). A clip can be scrubbed, so it carries a knob and a
+ * track that thickens under the finger, following it live so a scrub can be aimed (a
+ * plain tap seeks too); the phone's voice gets the same shape without them.
  */
 @Composable
 fun SpeechScrubber(
     progress: Double,
     seekable: Boolean,
     onSeek: (Double) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    marks: List<Double> = emptyList(),
+    gap: Color = LpmTheme.colors.systemBackground
 ) {
     val colors = LpmTheme.colors
     val haptics = LocalHapticFeedback.current
@@ -56,9 +63,9 @@ fun SpeechScrubber(
         if (dragRatio ==
             null
         ) {
-            5.dp
+            6.dp
         } else {
-            8.dp
+            9.dp
         },
         tween(150),
         label = "track"
@@ -66,7 +73,7 @@ fun SpeechScrubber(
     val position = stringResource(R.string.speech_position)
     BoxWithConstraints(
         modifier
-            .height(22.dp)
+            .height(24.dp)
             .clearAndSetSemantics {
                 contentDescription = position
                 stateDescription = "${(progress * 100).roundToInt()}%"
@@ -104,13 +111,16 @@ fun SpeechScrubber(
             Modifier
                 .fillMaxWidth()
                 .height(track)
-                .background(colors.label.copy(alpha = 0.12f), CircleShape)
-        )
-        Box(
-            Modifier
-                .fillMaxWidth(ratio)
-                .height(track)
-                .background(colors.tint, CircleShape)
+                .clip(CircleShape)
+                .background(colors.label.copy(alpha = 0.12f))
+                .drawBehind {
+                    drawRect(colors.tint, size = Size(size.width * ratio, size.height))
+                    val gapWidth = 2.dp.toPx()
+                    for (i in 1 until marks.size) {
+                        val x = size.width * marks[i].toFloat()
+                        drawRect(gap, Offset(x - gapWidth / 2, 0f), Size(gapWidth, size.height))
+                    }
+                }
         )
         if (seekable) {
             val x = (maxWidth * ratio - Knob / 2).coerceIn(
@@ -131,4 +141,4 @@ fun SpeechScrubber(
     }
 }
 
-private val Knob = 12.dp
+private val Knob = 14.dp

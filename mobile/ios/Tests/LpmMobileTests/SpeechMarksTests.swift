@@ -66,4 +66,29 @@ final class SpeechMarksTests: XCTestCase {
         XCTAssertEqual(background(words + 6), MarkdownProse.spokenWord)
         XCTAssertEqual(background(words + 10), MarkdownProse.spokenSentence)
     }
+
+    func testATapReadsOnFromTheSentenceItLandsIn() {
+        let text = "First one here. Second one there.\n\n- An item"
+        let marks = SpeechMarks(text, segments: SpeechText.segments(text))
+        let page = MarkdownProse.plain("First one here. Second one there.") as NSString
+        XCTAssertEqual(marks.segment(block: 0, at: 0), 0)
+        XCTAssertEqual(marks.segment(block: 0, at: 5), 0)
+        XCTAssertEqual(marks.segment(block: 0, at: page.range(of: "Second").location), 1)
+        XCTAssertEqual(marks.segment(block: 0, at: page.length - 1), 1)
+        XCTAssertEqual(marks.segment(block: 1, at: 3), 2)
+        XCTAssertNil(marks.segment(block: 7, at: 0))
+    }
+
+    func testTheProseFindsEachBlocksWordsAndWhereATapLands() {
+        let blocks = MarkdownBlock.parse("Intro line.\n\n- Build the app")
+        let text = MarkdownProse.attributed(blocks, link: nil, traits: UITraitCollection())
+        let build = (text.string as NSString).range(of: "Build").location
+        let item = MarkdownProse.wordsRange(of: blocks[1].id, in: text)
+        XCTAssertEqual(item?.location, build)
+        XCTAssertEqual(item?.length, 13)
+        XCTAssertEqual(MarkdownProse.spot(at: build + 6, in: text)?.block, blocks[1].id)
+        XCTAssertEqual(MarkdownProse.spot(at: build + 6, in: text)?.offset, 6)
+        XCTAssertEqual(MarkdownProse.spot(at: 3, in: text)?.offset, 3)
+        XCTAssertNil(MarkdownProse.spot(at: build - 1, in: text))
+    }
 }

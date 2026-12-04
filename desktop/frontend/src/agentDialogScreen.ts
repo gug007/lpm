@@ -14,14 +14,16 @@ export function readAgentDialog(terminalId: string): AgentDialog | null {
 }
 
 /** Picks `option` with the keys the terminal takes for it — unless the screen no
- *  longer shows the dialog it was picked from. */
+ *  longer shows the dialog it was picked from. The keys are worked out from the
+ *  screen as it is now, where the highlight may have moved. */
 export async function answerAgentDialog(
   terminalId: string,
   shown: AgentDialog,
   option: AgentDialogOption,
 ): Promise<"sent" | "changed"> {
-  if (!sameDialog(readAgentDialog(terminalId), shown)) return "changed";
-  await sendTerminalInput(terminalId, answerKeys(shown, option));
+  const now = readAgentDialog(terminalId);
+  if (!now || !sameDialog(now, shown)) return "changed";
+  await sendTerminalInput(terminalId, answerKeys(now, option));
   return "sent";
 }
 

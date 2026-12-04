@@ -40,16 +40,23 @@ class SpeechMarks(markdown: String, segments: List<SpeechSegment>) {
         val shown = word?.let { said ->
             sentence.words.firstOrNull { said.first in it.spoken }?.shown
         }
-        return SpokenMark(
-            sentence.block,
-            sentence.shown,
-            shown?.let {
-                TextRange(
-                    it.first,
-                    it.last + 1
-                )
-            }
-        )
+        val letters = shown?.let { TextRange(it.first, it.last + 1) }
+        return SpokenMark(sentence.block, sentence.shown, letters)
+    }
+
+    /**
+     * The segment to read on from at [offset] in block [block]'s words: the last of its
+     * sentences that starts there or before, else its first; null where none of it is read.
+     */
+    fun segment(block: Int, offset: Int): Int? {
+        var first: Int? = null
+        var before: Int? = null
+        sentences.forEachIndexed { i, sentence ->
+            if (sentence == null || sentence.block != block) return@forEachIndexed
+            if (first == null) first = i
+            if (sentence.shown.min <= offset) before = i
+        }
+        return before ?: first
     }
 
     private companion object {

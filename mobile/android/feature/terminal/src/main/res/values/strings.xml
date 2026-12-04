@@ -93,7 +93,6 @@
     <string name="conversation_copy_markdown">Copy as Markdown</string>
     <string name="conversation_quote">Quote in Reply</string>
     <string name="conversation_read_aloud">Read aloud</string>
-    <string name="conversation_stop_reading">Stop reading</string>
     <string name="conversation_share">Share</string>
     <string name="conversation_fork">Fork Session</string>
     <string name="conversation_fork_copy">Fork into Copy</string>

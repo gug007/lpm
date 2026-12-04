@@ -3,7 +3,9 @@
 // and answer it. Claude Code and Codex both draw a numbered list with a marker
 // on the selected row, and both take the option's number as the answer — but
 // beside a preview the number only moves to the option, and in a pick-many
-// question it ticks the option's box (answerKeys).
+// question it ticks the option's box (answerKeys). Some of Claude Code's
+// dialogs (computer use, trusting a folder) draw no numbers: the arrow keys
+// move the marker to the answer, and Enter picks it.
 
 export interface AgentDialogOption {
   /** The key that picks it: its number. */
@@ -27,6 +29,9 @@ export interface AgentDialog {
   previews?: boolean;
   /** A pick-many question's way on, its "Submit" or "Next" row, taken with Tab. */
   submit?: AgentDialogOption;
+  /** Drawn without numbers: each option's key is its place, and the arrow keys
+   *  move the marker there before Enter. */
+  unnumbered?: boolean;
 }
 
 /** The key a pick-many question's `submit` types. */
@@ -54,6 +59,15 @@ const TIP = /^\s*Tip:/i;
 // The row an agent takes messages on, in the first column: the text box of a
 // dialog (Codex's notes) has the marker too, indented like the options.
 const PROMPT_ROW = /^[❯›](?:\s|$)/;
+// A dialog drawn without numbers: its highlighted row, and the hint under it.
+const MARKED = /^(\s*[❯›▶]\s+)\S/;
+const CONFIRM_HINT = /\benter to (?:confirm|select)\b/i;
+// How far in from the screen's edge such a dialog may wrap its rows.
+const EDGE_SLACK = 6;
+const UP = "\x1b[A";
+const DOWN = "\x1b[B";
+// An answer that says no: the agent then waits to hear what to do instead.
+const REFUSAL = /^(?:no|deny)\b/i;
 const MAX_FOOTER_LINES = 3;
 const MAX_BODY_LINES = 24;
 const MAX_DETAILS = 3;
@@ -233,12 +247,75 @@ function readDialog(lines: string[], cols: number): AgentDialog | null {
   return { ...splitBody(readBody(lines, first), cols), options, ...(submit && { submit }) };
 }
 
+/** A dialog without numbers says what it is in its top row ("Claude wants to
+ *  use Calculator"), and about it in the paragraphs under that. */
+function splitTitled(body: string[]): Pick<AgentDialog, "question" | "details"> {
+  const rows = body.map((row) => row.replace(GUTTER, "").trim());
+  const top = rows.findIndex(Boolean);
+  if (top < 0) return { question: "", details: [] };
+  const details = joinRows(rows.slice(top + 1)).split("\n").filter(Boolean);
+  return { question: rows[top], details: details.slice(0, MAX_DETAILS) };
+}
+
+/** Whether `text`, in a label's column under a row `above` wide, carries that
+ *  label on: its first word wouldn't have fit up there, and it starts no new
+ *  label, each of which starts with a capital. */
+function carriesOn(above: number, text: string, cols: number): boolean {
+  return above + 1 + text.split(/\s/, 1)[0].length > cols - EDGE_SLACK && !/^\p{Lu}/u.test(text);
+}
+
+/** A dialog drawn without numbers, over the hint that Enter confirms: the block
+ *  of rows above the hint, one of them marked, each option's label starting in
+ *  the column the marked row's does, where a label the CLI wrapped also carries
+ *  on. Rows indented further describe the option above. */
+function readUnnumbered(lines: string[], cols: number): AgentDialog | null {
+  const hint = lines.findLastIndex((line) => !isBlank(line));
+  if (hint < 0 || !CONFIRM_HINT.test(lines[hint])) return null;
+  const end = lines.findLastIndex((line, i) => i < hint && !isBlank(line));
+  if (end < 0) return null;
+  let start = end;
+  while (start > 0 && !isBlank(lines[start - 1])) start--;
+  const block = lines.slice(start, end + 1);
+  const marked = block.filter((line) => MARKED.test(line));
+  if (block.length < 2 || marked.length !== 1) return null;
+  const column = MARKED.exec(marked[0])![1].length;
+  const options: AgentDialogOption[] = [];
+  let above = 0;
+  for (const line of block) {
+    const mark = MARKED.exec(line);
+    const indent = line.search(/\S/);
+    const text = line.trim();
+    const option = options[options.length - 1];
+    if (mark ? mark[1].length !== column : indent < column) return null;
+    if (!mark && indent > column) {
+      if (!option) return null;
+      option.description = option.description ? `${option.description} ${text}` : text;
+    } else if (!mark && option && !option.description && carriesOn(above, text, cols)) {
+      option.label += ` ${text}`;
+    } else {
+      const label = mark ? line.slice(column).trim() : text;
+      options.push({ key: String(options.length + 1), label, description: "", selected: !!mark, typed: false });
+    }
+    above = line.trimEnd().length;
+  }
+  if (options.length < 2) return null;
+  return {
+    ...splitTitled(readBody(lines, start)),
+    options: options.map((option) => {
+      const label = option.label.replace(KEY_HINT, "");
+      return { ...option, label, typed: TYPED.test(label) };
+    }),
+    unnumbered: true,
+  };
+}
+
 /** The dialog at the bottom of `lines` (the screen's rows, top first), or null
  *  when the screen ends in anything else. `cols` is the screen's width. */
 export function parseAgentDialog(lines: string[], cols: number): AgentDialog | null {
   const cut = withoutPreview(lines);
   const dialog = cut && readDialog(cut, cols);
-  return dialog ? { ...dialog, previews: true } : readDialog(lines, cols);
+  if (dialog) return { ...dialog, previews: true };
+  return readDialog(lines, cols) ?? readUnnumbered(lines, cols);
 }
 
 /** Whether picking `option` ticks or clears its box instead of answering. */
@@ -251,8 +328,19 @@ export function keyLabel(option: AgentDialogOption): string {
   return option.key === SUBMIT_KEY ? "⇥" : option.key;
 }
 
-/** What to type to pick `option` of `dialog`. */
+/** Whether picking `option` says no to what the agent asked. */
+export function refuses(option: AgentDialogOption): boolean {
+  return REFUSAL.test(option.label);
+}
+
+/** What to type to pick `option` of `dialog`, as `dialog` shows on screen now:
+ *  without numbers, the arrow keys from the highlighted option to it, and Enter. */
 export function answerKeys(dialog: AgentDialog, option: AgentDialogOption): string {
+  if (dialog.unnumbered) {
+    const at = dialog.options.findIndex((o) => o.selected);
+    const steps = dialog.options.findIndex((o) => o.key === option.key) - at;
+    return (steps < 0 ? UP : DOWN).repeat(Math.abs(steps)) + "\r";
+  }
   return dialog.previews && !option.typed ? `${option.key}\r` : option.key;
 }
 

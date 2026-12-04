@@ -1935,8 +1935,9 @@ draw it) — `{ "id": "<AgentDialog id>", "question": "…", "details": ["…"],
 "allow": "<label of the highlighted choice>", "allowKey": "<its key>" }`
 (`question` cut to 300 characters, each of up to three `details` lines to 200,
 `allow` to 120). When the Mac can't read a plain choice there (nothing drawn
-yet, or the highlighted choice opens a text box) the alert carries no `dialog`
-and no Allow or Deny, so a tap only opens the tab. The phone shows the question
+yet, or the highlighted choice opens a text box or says no, as computer use's
+Deny does) the alert carries no `dialog` and no Allow or Deny, so a tap only
+opens the tab. The phone shows the question
 and its details in the notification, so nobody approves a command they never
 saw; an older Mac sends neither and keeps today's Allow and Deny.
 
@@ -1972,7 +1973,10 @@ question each option carries `checked`, and picking one ticks or clears its box
 rather than answering; `submit` (label "Submit", or "Next" when another
 question follows) is picked like an option to move on. Older Macs send neither.
 Beside a preview, picking an option also answers it: the Mac types its number
-and Enter.
+and Enter. Some of Claude Code's dialogs (computer use asking for an app,
+trusting a folder) draw no numbers: there `key` is the option's place, counted
+from 1, and the Mac moves the highlight to it with the arrow keys and presses
+Enter.
 
 The phone asks for a terminal's dialog when its report turns `Waiting` (and
 again, a few times, while none is drawn yet), drops it when the report moves on,

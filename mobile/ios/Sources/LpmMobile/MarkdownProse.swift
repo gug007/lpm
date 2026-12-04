@@ -12,6 +12,8 @@ enum MarkdownProse {
     /// washes a block, and the word deeper.
     static let spokenSentence = accent.withAlphaComponent(MarkdownText.speakingOpacity)
     static let spokenWord = accent.withAlphaComponent(0.4)
+    /// On each block's words, its id: where a sentence read aloud is, and what a tap lands in.
+    static let blockKey = NSAttributedString.Key("lpm.markdownBlock")
 
     /// `mark` is what's being read aloud, in its block's words.
     static func attributed(_ blocks: [MarkdownBlock], link: ((String) -> URL?)?,
@@ -45,6 +47,7 @@ enum MarkdownProse {
             if let marker { out.append(marker) }
             let words = out.length
             out.append(inline(block.text, font: font, body: body, link: link))
+            out.addAttribute(blockKey, value: block.id, range: NSRange(location: words, length: out.length - words))
             out.addAttribute(.paragraphStyle, value: style, range: NSRange(location: start, length: out.length - start))
             if let mark, mark.block == block.id {
                 let shown = NSRange(location: 0, length: out.length - words)
@@ -56,6 +59,26 @@ enum MarkdownProse {
             }
         }
         return out
+    }
+
+    /// Block `block`'s words in `text`, a string `attributed` made.
+    static func wordsRange(of block: Int, in text: NSAttributedString) -> NSRange? {
+        var found: NSRange?
+        text.enumerateAttribute(blockKey, in: NSRange(location: 0, length: text.length)) { value, range, stop in
+            guard value as? Int == block else { return }
+            found = range
+            stop.pointee = true
+        }
+        return found
+    }
+
+    /// The block whose words hold character `index` of `text`, and how far into them it is.
+    static func spot(at index: Int, in text: NSAttributedString) -> (block: Int, offset: Int)? {
+        guard index >= 0, index < text.length else { return nil }
+        var range = NSRange()
+        guard let block = text.attribute(blockKey, at: index, longestEffectiveRange: &range,
+                                         in: NSRange(location: 0, length: text.length)) as? Int else { return nil }
+        return (block, index - range.location)
     }
 
     /// A block's words as `attributed` draws them, without their styles.

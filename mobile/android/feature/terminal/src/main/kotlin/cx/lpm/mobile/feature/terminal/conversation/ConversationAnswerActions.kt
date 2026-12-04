@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -26,21 +27,23 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
+import cx.lpm.mobile.core.designsystem.component.ReadingMode
+import cx.lpm.mobile.core.designsystem.component.ReadingPill
 import cx.lpm.mobile.core.designsystem.component.markdownPlainText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.terminal.R
 
 /**
  * What a turn's reply offers under it, as the desktop's row does: Copy, which answers
- * with a check, Read aloud, which stops the reading it started, Quote in Reply, and
- * More with the rest.
+ * with a check, Read aloud, which while it reads ([reading]) says how the reading
+ * stands and stops it, Quote in Reply, and More with the rest.
  */
 @Composable
 internal fun ConversationAnswerActions(
     text: String,
     onCompose: (String) -> Unit,
     modifier: Modifier = Modifier,
-    reading: Boolean = false,
+    reading: ReadingMode? = null,
     onRead: (() -> Unit)? = null,
     onFork: (() -> Unit)? = null,
     onForkCopy: (() -> Unit)? = null
@@ -51,7 +54,7 @@ internal fun ConversationAnswerActions(
     val colors = LpmTheme.colors
     var menuOpen by remember { mutableStateOf(false) }
     // The first icon lines up with the words above it.
-    Row(modifier.offset(x = (-8).dp)) {
+    Row(modifier.offset(x = (-8).dp), verticalAlignment = Alignment.CenterVertically) {
         ActionIcon(
             icon = flash.icon,
             label = stringResource(
@@ -60,22 +63,15 @@ internal fun ConversationAnswerActions(
             tint = if (flash.copied) colors.green else colors.secondaryLabel
         ) { flash.copy(markdownPlainText(text)) }
         onRead?.let {
-            ActionIcon(
-                icon = if (reading) {
-                    DesignR.drawable.ic_stop_circle
-                } else {
-                    DesignR.drawable.ic_volume_up
-                },
-                label = stringResource(
-                    if (reading) {
-                        R.string.conversation_stop_reading
-                    } else {
-                        R.string.conversation_read_aloud
-                    }
-                ),
-                tint = if (reading) colors.tint else colors.secondaryLabel,
-                onClick = it
-            )
+            if (reading != null) {
+                ReadingPill(reading, onClick = it, modifier = Modifier.padding(horizontal = 4.dp))
+            } else {
+                ActionIcon(
+                    DesignR.drawable.ic_volume_up,
+                    stringResource(R.string.conversation_read_aloud),
+                    onClick = it
+                )
+            }
         }
         ActionIcon(DesignR.drawable.ic_reply, stringResource(R.string.conversation_quote)) {
             onCompose(quoted(markdownPlainText(text)))

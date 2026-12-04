@@ -180,11 +180,12 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `square.and.arrow.up` | `ios_share` | 24 dp | file preview toolbar share (`ShareLink`) | "Share…" |
 | `doc` (40 pt light) | `description` | 48 dp loading, 56 dp empty state | file preview loading, "Empty file", "No preview" | |
 | `doc.questionmark` | `unknown_document` | 56 dp | "Couldn't open the file" | |
-| `speaker.wave.2` / `stop.circle` (message) | `volume_up` / `stop_circle` | 18 dp | automation message read aloud / stop | "Read aloud" / "Stop reading" |
-| `backward.end.fill` / `forward.end.fill` | `skip_previous` / `skip_next` (fill) | 30 dp | reader bar sentence skips, media notification | "Previous sentence" / "Next sentence" |
-| `gobackward.15` / `goforward.15` | `replay` (mirrored for forward) with "15" drawn inside | 26 dp | reader bar skips on the Mac's clip | "Back 15 seconds" / "Forward 15 seconds" |
-| `play.fill` / `pause.fill` (reader) | `play_arrow` / `pause` (fill) | 28 dp in a 46 dp circle | reader bar play / pause | "Play" / "Pause" |
-| `xmark` (reader) | `close` | 22 dp | reader bar stop | "Stop reading" |
+| `speaker.wave.2` (message) | `volume_up` | 18 dp | automation message read aloud (a message being read shows the "Reading" pill) | "Read aloud" |
+| `backward.end.fill` / `forward.end.fill` | `skip_previous` / `skip_next` (fill) | 38 dp | full player's sentence skips, media notification | "Previous sentence" / "Next sentence" |
+| `gobackward.15` / `goforward.15` | `replay` (mirrored for forward) with "15" drawn inside | 34 dp | full player's skips on the Mac's clip | "Back 15 seconds" / "Forward 15 seconds" |
+| `play.fill` / `pause.fill` (reader) | `play_arrow` / `pause` (fill) | 20 dp in the mini player's 38 dp circle, 34 dp in the full player's 64 dp one | reader play / pause | "Play" / "Pause" |
+| `xmark` (reader) | `close` | 20 dp | mini player stop | "Stop reading" |
+| `scope` | `my_location` | 16 dp | "Back to reading" over the mini player | |
 | `play.circle` (sample) | `play_circle` | 24 dp | Settings → Read aloud "Hear a sample" | |
 | `waveform.badge.exclamationmark` | `graphic_eq` | 24 dp | "Your installed voices are all basic ones…" | |
 | `arrow.clockwise` (service) | `refresh` | 17 dp | an ended service's Restart button and long-press Restart, "Reopened after lpm restarted" banner | "Restart <service>" |

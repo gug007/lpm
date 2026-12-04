@@ -15,6 +15,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.BlockReading
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -24,8 +25,9 @@ import cx.lpm.mobile.feature.automations.R
 /**
  * One run of an automation as a conversation (iOS `AutomationConversationView`): its
  * turns top to bottom, a reply on its way or the run's live output at the end, the
- * reader's bar under the navigation bar ([speechBar], with the block it's speaking
- * highlighted through [speakingBlock]) and the reply box ([composer]) for an agent's run.
+ * reader's mini player over the reply box ([speechBar], with the block it's speaking
+ * highlighted and followed through [reading]; [onUserScroll] hears the reader drag the
+ * conversation) and the reply box ([composer]) for an agent's run.
  */
 @Composable
 fun AutomationConversationScreen(
@@ -33,7 +35,8 @@ fun AutomationConversationScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     speechBar: @Composable () -> Unit = {},
-    speakingBlock: @Composable (MessageUi) -> Int? = { null },
+    reading: @Composable (MessageUi) -> BlockReading? = { null },
+    onUserScroll: () -> Unit = {},
     askCard: @Composable (AutomationAsk) -> Unit = {},
     readAloud: @Composable (MessageUi) -> Unit = {},
     composer: @Composable () -> Unit = {}
@@ -54,12 +57,12 @@ fun AutomationConversationScreen(
                 )
             }
         )
-        speechBar()
         FollowingColumn(
             returnToEnd = state.pendingMessage != null,
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
+                .fillMaxWidth(),
+            onUserDrag = onUserScroll
         ) {
             Column(
                 Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp),
@@ -69,7 +72,7 @@ fun AutomationConversationScreen(
                     key(message.at) {
                         AutomationMessage(
                             message = message,
-                            speakingBlock = speakingBlock(message),
+                            reading = reading(message),
                             readAloud = { readAloud(message) },
                             askCard = askCard
                         )
@@ -90,6 +93,7 @@ fun AutomationConversationScreen(
                 state.runAsks.forEach { ask -> key(ask.id) { askCard(ask) } }
             }
         }
+        speechBar()
         if (state.showsComposer) composer()
     }
 }

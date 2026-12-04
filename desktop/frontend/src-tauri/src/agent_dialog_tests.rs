@@ -2,9 +2,9 @@
 use super::fixtures::*;
 use super::*;
 
-const COLS: usize = 100;
+pub(super) const COLS: usize = 100;
 
-fn option(
+pub(super) fn option(
     key: &str,
     label: &str,
     description: &str,
@@ -21,7 +21,7 @@ fn option(
     }
 }
 
-fn labels(dialog: &AgentDialog) -> Vec<&str> {
+pub(super) fn labels(dialog: &AgentDialog) -> Vec<&str> {
     dialog.options.iter().map(|o| o.label.as_str()).collect()
 }
 
@@ -56,6 +56,7 @@ fn reads_claude_codes_bash_prompt_with_a_wrapped_label() {
             ],
             previews: false,
             submit: None,
+            unnumbered: false,
         })
     );
 }
@@ -166,6 +167,7 @@ fn reads_codexs_command_approval() {
             ],
             previews: false,
             submit: None,
+            unnumbered: false,
         })
     );
 }
@@ -194,13 +196,22 @@ fn reads_a_pick_many_questions_boxes_and_submit_row() {
     let dialog = parse(CLAUDE_ASK_MANY, COLS).unwrap();
     assert_eq!(dialog.question, "Which colors do you like?");
     assert!(!dialog.previews);
-    assert_eq!(labels(&dialog), ["Red", "Green", "Blue", "Type something", "Chat about this"]);
+    assert_eq!(
+        labels(&dialog),
+        ["Red", "Green", "Blue", "Type something", "Chat about this"]
+    );
     let checked: Vec<_> = dialog.options.iter().map(|o| o.checked).collect();
-    assert_eq!(checked, [Some(false), Some(true), Some(false), Some(false), None]);
+    assert_eq!(
+        checked,
+        [Some(false), Some(true), Some(false), Some(false), None]
+    );
     assert!(dialog.options[3].typed);
     assert_eq!(dialog.options[3].description, "");
     let submit = dialog.submit.unwrap();
-    assert_eq!((submit.key.as_str(), submit.label.as_str(), submit.selected), (SUBMIT_KEY, "Submit", false));
+    assert_eq!(
+        (submit.key.as_str(), submit.label.as_str(), submit.selected),
+        (SUBMIT_KEY, "Submit", false)
+    );
 }
 
 #[test]
@@ -225,8 +236,14 @@ fn types_the_number_enter_beside_a_preview_and_tab_for_submit() {
 #[test]
 fn a_ticked_box_changes_the_fingerprint() {
     let ticked = parse(CLAUDE_ASK_MANY, COLS).unwrap();
-    let clear: Vec<String> = CLAUDE_ASK_MANY.iter().map(|row| row.replace("[✔]", "[ ]")).collect();
-    assert_ne!(fingerprint(&ticked), fingerprint(&parse(&clear, COLS).unwrap()));
+    let clear: Vec<String> = CLAUDE_ASK_MANY
+        .iter()
+        .map(|row| row.replace("[✔]", "[ ]"))
+        .collect();
+    assert_ne!(
+        fingerprint(&ticked),
+        fingerprint(&parse(&clear, COLS).unwrap())
+    );
 }
 
 #[test]

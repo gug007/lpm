@@ -2,6 +2,8 @@ package cx.lpm.mobile.feature.automations
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import cx.lpm.mobile.core.designsystem.component.BlockReading
+import cx.lpm.mobile.core.designsystem.component.ReadingFollow
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.feature.automations.conversation.ReplyBar
 
@@ -39,10 +41,15 @@ data class ReadAloudRequest(
 class AutomationsSlots(
     /** The reply box under a prompt automation's run (`:feature:composer`). */
     val followupComposer: @Composable (FollowupComposer) -> Unit = { ReplyBar(it) },
-    /** "Read aloud" / "Stop reading" beside a message's copy button (`:feature:speech`). */
+    /** "Read aloud" beside a message's copy button, the "Reading" pill while it reads (`:feature:speech`). */
     val readAloudButton: @Composable (ReadAloudRequest) -> Unit = {},
-    /** The reader's bar under the navigation bar while it speaks (`:feature:speech`). */
+    /** The reader's mini player at the conversation's foot while it speaks (`:feature:speech`). */
     val speechBar: @Composable () -> Unit = {},
-    /** The block of a message (by its read-aloud source id) being spoken, for its highlight. */
-    val speakingBlock: @Composable (sourceId: String) -> Int? = { null }
+    /**
+     * A message (by its read-aloud source id) being read: the block spoken, for its
+     * highlight, kept in view, and a tap on its words reading on from there.
+     */
+    val blockReading: @Composable (sourceId: String) -> BlockReading? = { null },
+    /** Whether the reader left what's read aloud, and the drag that leaves it. */
+    val readingFollow: @Composable () -> ReadingFollow? = { null }
 )
