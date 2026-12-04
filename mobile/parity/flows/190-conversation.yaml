@@ -65,7 +65,8 @@ tags: [demo, terminal, conversation]
 - extendedWaitUntil:
     visible: "Update the cart badge to match.*"
     timeout: 60000
-- assertVisible: ".*4 of 4 done"
+# Every item done, the list folds to its line, which opens to the items.
+- assertVisible: ".*4 of 4 done.*"
 # While the agent asks, its question's card answers it: the key bar offers no replies.
 - assertVisible: "Control C"
 - assertNotVisible: "Yes"

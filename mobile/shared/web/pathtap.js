@@ -12,23 +12,29 @@
 // A tap on an http(s) URL opens it in the browser; it is read the same way, so
 // a URL the agent wrapped onto the next row still opens whole.
 (function () {
-  const SEG = String.raw`(?:[\w.@+-]|\[{1,2}[\w.-]+\]{1,2}|\([\w.-]+\))`;
+  // A name takes any letter, digit or mark. Chinese, Japanese and Thai prose
+  // runs straight into a path (`在/tmp/a.md`), so a path may start right after
+  // such a word, and a relative path's first name and a root folder never
+  // start with one.
+  const GLUED = String.raw`[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]`;
+  const WORD = String.raw`\p{L}\p{N}\p{M}_`;
+  const SEG = String.raw`(?:[${WORD}.@+-]|\[{1,2}[${WORD}.-]+\]{1,2}|\([${WORD}.-]+\))`;
   const PATH_RE = new RegExp(
-    String.raw`(?<![\w./~-])(?<!:(?=[\d/]))(?:file:\/\/(?=\/))?` +
-      String.raw`((?:~\/|\.{1,2}\/|\/|(?![@+])${SEG}+\/)(?:${SEG}|\/)*\.[a-zA-Z]\w{0,9})(?![\w/])` +
+    String.raw`(?:(?<=${GLUED})|(?<![${WORD}./~-]))(?<!:(?=[\d/]))(?:file:\/\/(?=\/))?` +
+      String.raw`((?:~\/|\.{1,2}\/|\/(?!${GLUED})|(?![@+])(?:(?!${GLUED})${SEG})+\/)(?:${SEG}|\/)*\.[a-zA-Z]\w{0,9})(?![\w/])` +
       String.raw`(?::(\d+)(?::(\d+))?|\((\d+)(?:,\s?(\d+))?\)|#L(\d+)(?:C(\d+))?(?:-L?\d+)?)?`,
-    'g',
+    'gu',
   );
-  const PATH_CHAR = /[\w./~@+()[\]-]/;
+  const PATH_CHAR = String.raw`[${WORD}./~@+()[\]-]`;
   const URL_RE = /\bhttps?:\/\/[^\s"'`<>{}|\\^]*[^\s"'`<>{}|\\^.,:;!?)\]]/g;
   const MAX_ROWS = 64;
   const MAX_CHARS = 2048;
   // How close to the right edge a row must end to read as cut off there, and
-  // which characters may sit either side of the cut.
-  const PATH_JOIN = { char: PATH_CHAR, slack: 4 };
+  // which characters may end the row and start the next.
+  const PATH_JOIN = { tail: new RegExp(`${PATH_CHAR}$`, 'u'), head: new RegExp(`^${PATH_CHAR}`, 'u'), slack: 4 };
   // Claude Code breaks a long URL at the last column, so any looser and a URL
   // that merely ends near the edge would swallow the next row's first word.
-  const URL_JOIN = { char: /[^\s"'`<>{}|\\^]/, slack: 1 };
+  const URL_JOIN = { tail: /[^\s"'`<>{}|\\^]$/, head: /^[^\s"'`<>{}|\\^]/, slack: 1 };
 
   // One row's characters and the cells they sit in (a wide glyph is one char
   // over two cells), trailing blanks dropped.
@@ -72,10 +78,9 @@
       const a = rowAt(y), b = rowAt(y + 1);
       if (!a || !b || !a.text) return false;
       const lastCol = a.x[a.x.length - 1] + a.w[a.w.length - 1];
-      const head = b.text.trimStart();
       return lastCol >= cols - join.slack
-        && join.char.test(a.text[a.text.length - 1])
-        && head.length > 0 && join.char.test(head[0]);
+        && join.tail.test(a.text)
+        && join.head.test(b.text.trimStart());
     };
 
     const win = { text: '', x: [], y: [], w: [] };

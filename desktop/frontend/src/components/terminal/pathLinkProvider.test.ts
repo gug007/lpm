@@ -78,6 +78,14 @@ describe("findPathMatches", () => {
     expect(m.range).toEqual({ start: { x: 4, y: 1 }, end: { x: 14, y: 1 } });
   });
 
+  it("covers every cell of wide names", () => {
+    const buf = fakeBuffer([row("/a/文档/b.md", { wide: ["文", "档"] })]);
+    const [m] = findPathMatches(buf, 1);
+    expect(m.raw).toBe("/a/文档/b.md");
+    expect(m.range).toEqual({ start: { x: 1, y: 1 }, end: { x: 12, y: 1 } });
+    expect(phoneTap.pathsAt(buf, 40, 0, 4).map((t) => t.path)).toEqual(["/a/文档/b.md"]);
+  });
+
   it("carries :line:col through", () => {
     const [m] = findPathMatches(fakeBuffer([row("at src/App.tsx:42:7 ok")]), 1);
     expect(m.raw).toBe("src/App.tsx");
@@ -132,6 +140,17 @@ const CASES: [string, { raw: string; text?: string; line?: number; col?: number 
   ["+dist/bundle.js", { raw: "dist/bundle.js" }],
   ["+./scripts/build.sh --prod", { raw: "./scripts/build.sh" }],
   ["lib/c++/vector.hpp", { raw: "lib/c++/vector.hpp" }],
+  ["open /Users/me/文档/报告.md", { raw: "/Users/me/文档/报告.md" }],
+  ["见 ~/OCR项目/计划.md:3", { raw: "~/OCR项目/计划.md", line: 3 }],
+  ["docs/设计/草稿.ts", { raw: "docs/设计/草稿.ts" }],
+  ["写到 /tmp/a.md文件里", { raw: "/tmp/a.md", text: "/tmp/a.md" }],
+  ["改了docs/a.md和", { raw: "docs/a.md", text: "docs/a.md" }],
+  ["~/ドキュメント/計画書.md", { raw: "~/ドキュメント/計画書.md" }],
+  ["/tmp/a.md를 열었습니다", { raw: "/tmp/a.md", text: "/tmp/a.md" }],
+  ["~/Документы/отчёт.md", { raw: "~/Документы/отчёт.md" }],
+  ["résumé/notes.md", { raw: "résumé/notes.md" }],
+  ["~/Café/menu.md", { raw: "~/Café/menu.md" }],
+  ["设计/草稿.ts", null],
   ["see https://example.com/a/b.js now", null],
   ["open http://localhost:3000/api/items.json", null],
   ["loaded webpack:///src/a.ts", null],
@@ -181,6 +200,7 @@ describe("phone rejoin", () => {
   it.each([
     [["  app/marketing/abc/", "  [id]/page.tsx"], "app/marketing/abc/[id]/page.tsx"],
     [["  node_modules/aaa/", "  @types/node/a.d.ts"], "node_modules/aaa/@types/node/a.d.ts"],
+    [["  ~/我的文档/项目代码/设计", "  稿/a.md"], "~/我的文档/项目代码/设计稿/a.md"],
   ])("rejoins %j", (rows, want) => {
     const buf = fakeBuffer(rows.map((r) => row(r)), 20);
     expect(phoneTap.pathsAt(buf, 20, 0, 4).map((m) => m.path)).toContain(want);
@@ -296,6 +316,13 @@ describe("paths an agent cut at the right edge", () => {
     expect(m).toMatchObject({ text: "/Users/me/app/src/components/App.tsx:12:3", line: 12, col: 3 });
   });
 
+  it("rejoins a path cut inside a wide name", () => {
+    const wide = { wide: [..."文档计划"] };
+    const rows = [row("  at /Users/me/文档/计", wide), row("  划/a.md now", wide)];
+    const [m] = offered(rows, rows[0].cells.length, 2).filter((c) => c.raw === "/Users/me/文档/计划/a.md");
+    expect(m?.range).toEqual({ start: { x: 6, y: 1 }, end: { x: 9, y: 2 } });
+  });
+
   it("still links a whole path that merely ends at the edge", () => {
     const rows = [row("  edit /Users/me/app/a.ts"), row("  src/b.ts too")];
     const s = scanLine(fakeBuffer(rows, rows[0].cells.length), 1, rows[0].cells.length);
@@ -328,6 +355,10 @@ const WIN_CASES: [string, { raw: string; text?: string; line?: number; col?: num
   ["src\\components\\App.tsx:7 warning", { raw: "src\\components\\App.tsx", line: 7 }],
   ["C:\\PROGRA~1\\tool\\run.ps1", { raw: "C:\\PROGRA~1\\tool\\run.ps1" }],
   ["/c/Users/me/app/a.ts:5", { raw: "/c/Users/me/app/a.ts", line: 5 }],
+  ["C:\\Users\\张三\\文档\\报告.md:3", { raw: "C:\\Users\\张三\\文档\\报告.md", line: 3 }],
+  ["保存到C:\\x\\报告.md了", { raw: "C:\\x\\报告.md", text: "C:\\x\\报告.md" }],
+  ["src\\设计\\草稿.ts", { raw: "src\\设计\\草稿.ts" }],
+  ["设计\\草稿.ts", null],
   ["see https://example.com/a/b.js now", null],
   ["loaded webpack:///src/a.ts", null],
 ];

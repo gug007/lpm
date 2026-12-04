@@ -115,6 +115,13 @@ export function sentenceRange(speech: PageSpeech, word: PageWord): Range {
 /** The word that starts at or before `at` in the spoken text. */
 export const wordAtChar = (words: PageWord[], at: number) => lastAtOrBefore(words, (w) => w.start, at);
 
+/** The word shown at a point on the screen, if one is read there. */
+export function wordAtPoint(speech: PageSpeech, x: number, y: number): PageWord | null {
+  const caret = document.caretRangeFromPoint?.(x, y);
+  if (!caret) return null;
+  return speech.words.find((w) => w.range.isPointInRange(caret.startContainer, caret.startOffset)) ?? null;
+}
+
 // How a word is said: links are skipped, decoration dropped, and a file path
 // is just its file — "src/components/App.tsx" reads as "App.tsx".
 function spokenForm(raw: string): string | null {

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// What a turn's reply offers under it, as the desktop's row does: Copy, which
 /// answers with a check, Read aloud, which while it reads says how the reading stands
-/// and stops it, Quote in Reply, and More with the rest.
+/// and stops it, Quote in Reply, and More with the rest. A button left out of the row
+/// in Customize Footer moves into More.
 struct ConversationAnswerActions: View {
     let text: String
     /// This reply is being read aloud.
@@ -11,29 +12,43 @@ struct ConversationAnswerActions: View {
     let onCompose: (String) -> Void
     let onFork: (() -> Void)?
     let onForkCopy: (() -> Void)?
+    /// This reply's own details, said beside their switches in Customize Footer.
+    var samples: [ReplyFooterItem: String] = [:]
+    @AppStorage(ReplyFooter.storageKey) private var footerRaw = ""
     @State private var copied = false
+    @State private var customizing = false
 
     var body: some View {
+        let footer = ReplyFooter(raw: footerRaw)
         HStack(spacing: 0) {
-            Button {
-                UIPasteboard.general.string = MarkdownText.plainText(text)
-                Haptics.tap()
-                copied = true
-            } label: {
-                icon(copied ? "checkmark" : "doc.on.doc", tint: copied ? .green : .secondary)
+            if footer.shows(.copy) {
+                Button(action: copy) {
+                    icon(copied ? "checkmark" : "doc.on.doc", tint: copied ? .green : .secondary)
+                }
+                .accessibilityLabel(copied ? "Copied" : "Copy")
             }
-            .accessibilityLabel(copied ? "Copied" : "Copy")
             if let onRead {
                 if reading {
                     SpeechReadingPill(action: onRead)
-                } else {
+                } else if footer.shows(.read) {
                     Button(action: onRead) { icon("speaker.wave.2") }
                         .accessibilityLabel("Read aloud")
                 }
             }
-            Button { onCompose(quoted) } label: { icon("arrowshape.turn.up.left") }
-                .accessibilityLabel("Quote in Reply")
+            if footer.shows(.quote) {
+                Button { onCompose(quoted) } label: { icon("arrowshape.turn.up.left") }
+                    .accessibilityLabel("Quote in Reply")
+            }
             Menu {
+                if !footer.shows(.copy) {
+                    Button(action: copy) { Label("Copy", systemImage: "doc.on.doc") }
+                }
+                if let onRead, !reading, !footer.shows(.read) {
+                    Button(action: onRead) { Label("Read Aloud", systemImage: "speaker.wave.2") }
+                }
+                if !footer.shows(.quote) {
+                    Button { onCompose(quoted) } label: { Label("Quote in Reply", systemImage: "arrowshape.turn.up.left") }
+                }
                 Button { UIPasteboard.general.string = text } label: {
                     Label("Copy as Markdown", systemImage: "doc.plaintext")
                 }
@@ -49,10 +64,18 @@ struct ConversationAnswerActions: View {
                 if let onForkCopy {
                     Button(action: onForkCopy) { Label("Fork into Copy", systemImage: "plus.square.on.square") }
                 }
+                Divider()
+                Button { customizing = true } label: {
+                    Label("Customize Footer…", systemImage: "slider.horizontal.3")
+                }
             } label: {
                 icon("ellipsis")
             }
             .accessibilityLabel("More")
+        }
+        .sheet(isPresented: $customizing) {
+            ReplyFooterSheet(footer: Binding(get: { ReplyFooter(raw: footerRaw) }, set: { footerRaw = $0.raw }),
+                             canRead: onRead != nil, samples: samples)
         }
         .buttonStyle(.plain)
         // The first icon lines up with the words above it.
@@ -62,6 +85,12 @@ struct ConversationAnswerActions: View {
             try? await Task.sleep(for: .seconds(1.5))
             copied = false
         }
+    }
+
+    private func copy() {
+        UIPasteboard.general.string = MarkdownText.plainText(text)
+        Haptics.tap()
+        copied = true
     }
 
     private func icon(_ name: String, tint: Color = .secondary) -> some View {

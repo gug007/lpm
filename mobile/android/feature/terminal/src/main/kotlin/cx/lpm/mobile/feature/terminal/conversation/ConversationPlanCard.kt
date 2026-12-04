@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +19,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -31,15 +38,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationTodo
 import cx.lpm.mobile.feature.terminal.R
 
 private val BAR_WIDTH = 60.dp
 
-/** An agent's to-do list: what's done, what it's on, and what's left. */
+/**
+ * An agent's to-do list: what's done, what it's on, and what's left. Once every item is
+ * done the list has nothing left to tell, so it folds to its line.
+ */
 @Composable
 internal fun ConversationPlanCard(todos: List<ConversationTodo>, modifier: Modifier = Modifier) {
+    val done = todos.count { it.state == ConversationTodo.State.Done }
+    val finished = todos.isNotEmpty() && done == todos.size
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier
             .fillMaxWidth()
@@ -47,23 +61,47 @@ internal fun ConversationPlanCard(todos: List<ConversationTodo>, modifier: Modif
             .padding(vertical = 10.dp, horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Header(done = todos.count { it.state == ConversationTodo.State.Done }, total = todos.size)
-        todos.forEach { TodoLine(it) }
+        Header(
+            done = done,
+            total = todos.size,
+            expanded = expanded.takeIf { finished },
+            onToggle = { expanded = !expanded }
+        )
+        if (!finished || expanded) todos.forEach { TodoLine(it) }
     }
 }
 
+/** The list's line: a heading, or the button that opens a finished list ([expanded] set). */
 @Composable
-private fun Header(done: Int, total: Int) {
+private fun Header(done: Int, total: Int, expanded: Boolean?, onToggle: () -> Unit) {
     val colors = LpmTheme.colors
     val style = LpmTheme.typography.subheadline
     val spoken = stringResource(R.string.conversation_plan_spoken, done, total)
+    val state = stringResource(
+        if (expanded == true) R.string.conversation_expanded else R.string.conversation_collapsed
+    )
+    val semantics = if (expanded == null) {
+        Modifier.clearAndSetSemantics {
+            contentDescription = spoken
+            heading()
+        }
+    } else {
+        Modifier
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Button,
+                onClick = onToggle
+            )
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                stateDescription = state
+            }
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .clearAndSetSemantics {
-                contentDescription = spoken
-                heading()
-            },
+            .then(semantics),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -100,6 +138,7 @@ private fun Header(done: Int, total: Int) {
                 )
             }
         }
+        if (expanded != null) DisclosureChevron(Modifier.rotate(if (expanded) 90f else 0f))
     }
 }
 

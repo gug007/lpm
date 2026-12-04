@@ -16,6 +16,7 @@ struct ConversationReading: Equatable {
 /// again each time another entry changes.
 struct ConversationAnswer: View, Equatable {
     @Environment(AppModel.self) private var model
+    @AppStorage(ReplyFooter.storageKey) private var footerRaw = ""
     let text: String
     let links: ConversationFileLinks
     var reply = false
@@ -42,7 +43,10 @@ struct ConversationAnswer: View, Equatable {
 
     var body: some View {
         let read = isRead
-        let said = meta?.parts(provider: provider, options: model.agentLaunch.options).joined(separator: " · ")
+        let footer = ReplyFooter(raw: footerRaw)
+        let parts = meta?.tagged(provider: provider, options: model.agentLaunch.options) ?? []
+        let said = meta.map { _ in parts.filter { footer.shows($0.item) }.map(\.text).joined(separator: " · ") }
+        let samples = Dictionary(parts.map { ($0.item, $0.text) }, uniquingKeysWith: { first, _ in first })
         VStack(alignment: .leading, spacing: 6) {
             SelectableMarkdownText(text, link: links.url, run: onRunCommand, mark: read ? model.speech.mark : nil,
                                    follow: read ? model.speech.follow.token : nil,
@@ -65,25 +69,25 @@ struct ConversationAnswer: View, Equatable {
                     // Beside the actions where the row has room for both, else under them.
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 4) {
-                            actions(read)
+                            actions(read, samples)
                             ConversationReplyMetaLine(text: said).fixedSize()
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            actions(read)
+                            actions(read, samples)
                             ConversationReplyMetaLine(text: said)
                         }
                     }
                 } else {
-                    actions(read)
+                    actions(read, samples)
                 }
             }
         }
     }
 
-    private func actions(_ read: Bool) -> some View {
+    private func actions(_ read: Bool, _ samples: [ReplyFooterItem: String]) -> some View {
         ConversationAnswerActions(text: text, reading: read, onRead: reading.map { reading in
             { model.speech.toggle(id: reading.id, title: reading.title, subtitle: reading.subtitle, markdown: text) }
-        }, onCompose: onCompose, onFork: onFork, onForkCopy: onForkCopy)
+        }, onCompose: onCompose, onFork: onFork, onForkCopy: onForkCopy, samples: samples)
     }
 
     private var isRead: Bool { reading.map { model.speech.isReading($0.id) } ?? false }

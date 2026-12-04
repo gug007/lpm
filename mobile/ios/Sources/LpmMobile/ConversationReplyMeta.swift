@@ -24,15 +24,20 @@ struct ConversationReplyMeta: Equatable {
     /// "Fable 5.2", "High", "18k tokens", "$0.42", "8:05 PM", each left out when
     /// unknown. `options` are the Mac's agents, for Codex's model and the levels' names.
     func parts(provider: String, options: [AgentOption]? = nil) -> [String] {
-        var parts: [String] = []
+        tagged(provider: provider, options: options).map(\.text)
+    }
+
+    /// The parts, each with the reply footer item that says it.
+    func tagged(provider: String, options: [AgentOption]? = nil) -> [(item: ReplyFooterItem, text: String)] {
+        var parts: [(item: ReplyFooterItem, text: String)] = []
         let model = turn?.model ?? ""
-        if !model.isEmpty { parts.append(Self.modelName(provider, model, options: options)) }
+        if !model.isEmpty { parts.append((.model, Self.modelName(provider, model, options: options))) }
         if let effort = turn?.effort, !effort.isEmpty {
-            parts.append(Self.effortName(provider, model, effort, options: options))
+            parts.append((.effort, Self.effortName(provider, model, effort, options: options)))
         }
-        if let tokens = turn?.tokens, tokens.outputTokens > 0 { parts.append(tokensLabel(tokens.outputTokens)) }
-        if let cost = turn.flatMap({ Self.cost(provider, $0) }), cost > 0 { parts.append(formatCost(cost)) }
-        if let at { parts.append(at.formatted(date: .omitted, time: .shortened)) }
+        if let tokens = turn?.tokens, tokens.outputTokens > 0 { parts.append((.tokens, tokensLabel(tokens.outputTokens))) }
+        if let cost = turn.flatMap({ Self.cost(provider, $0) }), cost > 0 { parts.append((.cost, formatCost(cost))) }
+        if let at { parts.append((.time, at.formatted(date: .omitted, time: .shortened))) }
         return parts
     }
 

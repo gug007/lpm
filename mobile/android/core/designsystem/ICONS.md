@@ -264,3 +264,5 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `terminal` / `text.alignleft` / `link` / `doc.text` (step) | `terminal` / `format_align_left` / `link` / `description` | 22 dp | a step's long-press Copy Command, Copy Output, Copy Path, Open File | |
 | `photo` (prompt image) | `image` | 22 dp | a prompt's image that couldn't load | |
 | `chevron.up` / `chevron.down` (find) | `keyboard_arrow_up` / `keyboard_arrow_down` | 24 dp | a step's output sheet: Previous Match, Next Match | "Previous Match", "Next Match" |
+| `doc.on.doc` / `speaker.wave.2` / `arrowshape.turn.up.left` / `slider.horizontal.3` (reply More) | `content_copy` / `volume_up` / `reply` / `tune` | 22 dp | a reply's More: Copy, Read Aloud and Quote in Reply when the footer leaves them out of the row, Customize Footer… | |
+| `lock.fill` (subheadline) | `lock` (fill) | 16 dp | Reply Footer's More row, "Always Shown" | |

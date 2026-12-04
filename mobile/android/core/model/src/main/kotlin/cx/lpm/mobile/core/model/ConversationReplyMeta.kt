@@ -15,17 +15,30 @@ data class ConversationReplyMeta(val turn: ConversationTurnStats?, val at: Long?
         provider: String,
         options: List<AgentOption>? = null,
         clock: (Long) -> String
-    ): List<String> = buildList {
+    ): List<String> = tagged(provider, options, clock).map { it.text }
+
+    /** The [parts], each with the reply footer item that says it. */
+    fun tagged(
+        provider: String,
+        options: List<AgentOption>? = null,
+        clock: (Long) -> String
+    ): List<Part> = buildList {
         val model = turn?.model.orEmpty()
-        if (model.isNotEmpty()) add(modelName(provider, model, options))
+        if (model.isNotEmpty()) {
+            add(Part(ReplyFooterItem.MODEL, modelName(provider, model, options)))
+        }
         val effort = turn?.effort.orEmpty()
-        if (effort.isNotEmpty()) add(effortName(provider, model, effort, options))
+        if (effort.isNotEmpty()) {
+            add(Part(ReplyFooterItem.EFFORT, effortName(provider, model, effort, options)))
+        }
         val output = turn?.tokens?.outputTokens ?: 0
-        if (output > 0) add(tokensLabel(output))
+        if (output > 0) add(Part(ReplyFooterItem.TOKENS, tokensLabel(output)))
         val cost = turn?.let { cost(provider, it) }
-        if (cost != null && cost > 0) add(formatCost(cost))
-        at?.let { add(clock(it)) }
+        if (cost != null && cost > 0) add(Part(ReplyFooterItem.COST, formatCost(cost)))
+        at?.let { add(Part(ReplyFooterItem.TIME, clock(it))) }
     }
+
+    data class Part(val item: ReplyFooterItem, val text: String)
 
     companion object {
         /** Null when there's nothing to say: a reply with no time and a prompt that names no turn. */

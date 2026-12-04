@@ -2,13 +2,14 @@ import { useEffect, type RefObject } from "react";
 import { LoaderCircle, Square, Volume2 } from "lucide-react";
 import { useSettingsStore } from "../../store/settings";
 import { useTTSStore } from "../../store/tts";
-import { pageSpeech, sentenceRange, wordAtChar, type PageSpeech } from "../../tts/pageSpeech";
+import { pageSpeech, sentenceRange, wordAtChar, wordAtPoint, type PageSpeech } from "../../tts/pageSpeech";
 import { followReading } from "../../tts/followReading";
 import { clearSpeech, markSpeech } from "../../tts/speechMarks";
 import type { EntryAction } from "./ConversationEntryActions";
 
 // Reads an answer aloud as it shows on the page, marking the sentence and the
-// word being heard and keeping them in view until the reader scrolls away.
+// word being heard and keeping them in view until the reader scrolls away. A
+// double-click on a word of the answer being read goes on from that word.
 // Null until reading aloud is turned on in Settings.
 export function useReadAloud(
   shown: RefObject<HTMLElement | null>,
@@ -45,12 +46,22 @@ export function useReadAloud(
       sentence = -1;
     });
     watcher.observe(root, { subtree: true, childList: true, characterData: true });
+    const readFromWord = (e: MouseEvent) => {
+      speech ??= pageSpeech(root);
+      const word = wordAtPoint(speech, e.clientX, e.clientY);
+      if (!word) return;
+      window.getSelection()?.removeAllRanges();
+      follow?.resume();
+      useTTSStore.getState().readFrom(word.start);
+    };
+    root.addEventListener("dblclick", readFromWord);
     mark(useTTSStore.getState().at);
     const unsubscribe = useTTSStore.subscribe((s, prev) => {
       if (s.source === source && s.at !== prev.at) mark(s.at);
     });
     return () => {
       unsubscribe();
+      root.removeEventListener("dblclick", readFromWord);
       watcher.disconnect();
       follow?.stop();
       clearSpeech(me);

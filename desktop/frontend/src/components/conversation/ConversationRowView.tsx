@@ -27,7 +27,7 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
     case "agents":
       return <ConversationAgents items={row.items} />;
     case "plan":
-      return <ConversationPlan todos={row.todos} />;
+      return <ConversationPlan id={row.id} todos={row.todos} />;
     case "work":
       return (
         <ConversationWork id={row.id} work={row.work}>
@@ -46,6 +46,7 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
             text={item.text}
             lead={row.lead?.map((piece) => piece.text)}
             reply={row.reply}
+            latest={row.latest}
             meta={row.meta}
             media={[...(row.lead ?? []), item].flatMap((piece) => piece.media ?? [])}
           />

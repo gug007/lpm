@@ -53,7 +53,8 @@ internal fun ConversationRoute(
         hiltViewModel<ConversationViewModel, ConversationViewModel.Factory>(
             key = "conversation:${target.session}:${target.terminal}",
             creationCallback = { it.create(target) }
-        )
+        ),
+    footerModel: ReplyFooterViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleStartEffect(viewModel) {
@@ -78,6 +79,7 @@ internal fun ConversationRoute(
     LaunchedEffect(meterModel) { meterModel.loadOptions() }
     val (provider, agentOptions) = meterState.provider to meterState.options
     val limitModel = conversationLimitViewModel(target)
+    val footer = footerModel.footer.collectAsStateWithLifecycle()
     val limitState by limitModel.state.collectAsStateWithLifecycle()
     val limitMove by rememberUpdatedState(limitState.move)
     val waiting = state.agent?.takeIf { it.state == AgentState.NeedsYou }
@@ -124,6 +126,7 @@ internal fun ConversationRoute(
         provider,
         agentOptions,
         limitModel,
+        footerModel,
         slots
     ) {
         ConversationActions(
@@ -156,6 +159,8 @@ internal fun ConversationRoute(
             reading = reading,
             provider = provider,
             agentOptions = agentOptions,
+            replyFooter = { footer.value },
+            onReplyFooter = footerModel::set,
             onContextCard = meterModel::loadLimits,
             limitMove = { limitMove },
             onMoveAccount = limitModel::move,

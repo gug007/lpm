@@ -18,6 +18,12 @@ describe("pathPieces", () => {
     ]);
   });
 
+  it("reads a path with Chinese names in Chinese prose", () => {
+    expect(pieces("已写到/Users/me/文档/计划.md里")).toEqual([
+      { text: "/Users/me/文档/计划.md", raw: "/Users/me/文档/计划.md", line: 0, col: 0, bare: false },
+    ]);
+  });
+
   it("leaves a URL's path alone", () => {
     expect(pieces("https://github.com/acme/app/blob/main/src/a.ts")).toEqual([]);
   });

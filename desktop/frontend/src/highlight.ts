@@ -100,8 +100,10 @@ export async function ensureLang(lang: string): Promise<boolean> {
   if (hl.getLoadedLanguages().includes(lang)) return true;
   const inflight = langLoads.get(lang);
   if (inflight) return inflight;
-  const load = hl
-    .loadLanguage(lang as BundledLanguage)
+  // loadLanguage throws synchronously for a name Shiki doesn't bundle (a
+  // ```figure fence), so start it inside the chain for .catch to see it.
+  const load = Promise.resolve()
+    .then(() => hl.loadLanguage(lang as BundledLanguage))
     .then(() => true)
     .catch(() => false)
     .finally(() => langLoads.delete(lang));

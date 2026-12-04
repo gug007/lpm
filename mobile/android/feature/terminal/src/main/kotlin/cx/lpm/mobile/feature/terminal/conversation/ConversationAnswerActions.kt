@@ -31,18 +31,26 @@ import cx.lpm.mobile.core.designsystem.component.ReadingMode
 import cx.lpm.mobile.core.designsystem.component.ReadingPill
 import cx.lpm.mobile.core.designsystem.component.markdownPlainText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ReplyFooter
+import cx.lpm.mobile.core.model.ReplyFooterItem
 import cx.lpm.mobile.feature.terminal.R
 
 /**
  * What a turn's reply offers under it, as the desktop's row does: Copy, which answers
  * with a check, Read aloud, which while it reads ([reading]) says how the reading
- * stands and stops it, Quote in Reply, and More with the rest.
+ * stands and stops it, Quote in Reply, and More with the rest. A button the [footer]
+ * leaves out of the row moves into More, which ends with Customize Footer: [onFooter]
+ * saves what it picks, and [samples] are this reply's own details, said beside their
+ * switches.
  */
 @Composable
 internal fun ConversationAnswerActions(
     text: String,
     onCompose: (String) -> Unit,
     modifier: Modifier = Modifier,
+    footer: ReplyFooter = ReplyFooter(),
+    onFooter: (ReplyFooter) -> Unit = {},
+    samples: Map<ReplyFooterItem, String> = emptyMap(),
     reading: ReadingMode? = null,
     onRead: (() -> Unit)? = null,
     onFork: (() -> Unit)? = null,
@@ -53,19 +61,25 @@ internal fun ConversationAnswerActions(
     val context = LocalContext.current
     val colors = LpmTheme.colors
     var menuOpen by remember { mutableStateOf(false) }
+    var customizing by remember { mutableStateOf(false) }
+    val copyPlain = { flash.copy(markdownPlainText(text)) }
+    val quote = { onCompose(quoted(markdownPlainText(text))) }
     // The first icon lines up with the words above it.
     Row(modifier.offset(x = (-8).dp), verticalAlignment = Alignment.CenterVertically) {
-        ActionIcon(
-            icon = flash.icon,
-            label = stringResource(
-                if (flash.copied) R.string.conversation_copied else R.string.conversation_copy
-            ),
-            tint = if (flash.copied) colors.green else colors.secondaryLabel
-        ) { flash.copy(markdownPlainText(text)) }
+        if (footer.shows(ReplyFooterItem.COPY)) {
+            ActionIcon(
+                icon = flash.icon,
+                label = stringResource(
+                    if (flash.copied) R.string.conversation_copied else R.string.conversation_copy
+                ),
+                tint = if (flash.copied) colors.green else colors.secondaryLabel,
+                onClick = copyPlain
+            )
+        }
         onRead?.let {
             if (reading != null) {
                 ReadingPill(reading, onClick = it, modifier = Modifier.padding(horizontal = 4.dp))
-            } else {
+            } else if (footer.shows(ReplyFooterItem.READ)) {
                 ActionIcon(
                     DesignR.drawable.ic_volume_up,
                     stringResource(R.string.conversation_read_aloud),
@@ -73,14 +87,39 @@ internal fun ConversationAnswerActions(
                 )
             }
         }
-        ActionIcon(DesignR.drawable.ic_reply, stringResource(R.string.conversation_quote)) {
-            onCompose(quoted(markdownPlainText(text)))
+        if (footer.shows(ReplyFooterItem.QUOTE)) {
+            ActionIcon(
+                DesignR.drawable.ic_reply,
+                stringResource(R.string.conversation_quote),
+                onClick = quote
+            )
         }
         Box {
             ActionIcon(DesignR.drawable.ic_more_horiz, stringResource(R.string.conversation_more)) {
                 menuOpen = true
             }
             ContextMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                if (!footer.shows(ReplyFooterItem.COPY)) {
+                    ContextMenuItem(
+                        title = stringResource(R.string.conversation_copy),
+                        onClick = copyPlain,
+                        icon = painterResource(DesignR.drawable.ic_content_copy)
+                    )
+                }
+                if (onRead != null && reading == null && !footer.shows(ReplyFooterItem.READ)) {
+                    ContextMenuItem(
+                        title = stringResource(R.string.conversation_read_aloud_menu),
+                        onClick = onRead,
+                        icon = painterResource(DesignR.drawable.ic_volume_up)
+                    )
+                }
+                if (!footer.shows(ReplyFooterItem.QUOTE)) {
+                    ContextMenuItem(
+                        title = stringResource(R.string.conversation_quote),
+                        onClick = quote,
+                        icon = painterResource(DesignR.drawable.ic_reply)
+                    )
+                }
                 ContextMenuItem(
                     title = stringResource(R.string.conversation_copy_markdown),
                     onClick = { copy(text) },
@@ -106,8 +145,23 @@ internal fun ConversationAnswerActions(
                         icon = painterResource(DesignR.drawable.ic_library_add)
                     )
                 }
+                ContextMenuDivider()
+                ContextMenuItem(
+                    title = stringResource(R.string.conversation_customize_footer),
+                    onClick = { customizing = true },
+                    icon = painterResource(DesignR.drawable.ic_tune)
+                )
             }
         }
+    }
+    if (customizing) {
+        ReplyFooterSheet(
+            footer = footer,
+            onChange = onFooter,
+            canRead = onRead != null,
+            samples = samples,
+            onDismiss = { customizing = false }
+        )
     }
 }
 

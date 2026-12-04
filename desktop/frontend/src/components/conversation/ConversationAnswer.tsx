@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Ellipsis, Reply } from "lucide-react";
 import { answerText } from "../../conversation/answerText";
+import { footerWaits } from "../../conversation/replyFooter";
 import { replyMedia } from "../../conversation/replyMedia";
 import type { ReplyMeta } from "../../conversation/replyMeta";
 import type { ReplyMedia } from "../../conversation/types";
@@ -15,30 +16,38 @@ import { MediaShots } from "./media/MediaShots";
 import { useMediaViewer } from "./media/useMediaViewer";
 import { useConversationScope } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
+import { useFooterPanel } from "./useFooterPanel";
 import { useReadAloud } from "./useReadAloud";
+import { useReplyFooter } from "./useReplyFooter";
 
 // What the agent said, as the Markdown it wrote, with the files it names
 // opening as they would from the terminal. A turn's reply keeps its
 // actions under it, and a reply written in pieces shows its `lead` first, its
 // actions taking it whole; the words before it show them while hovered. Their
 // ⋯ menu holds what the buttons don't; a right-click menu holds everything.
+// Which buttons and details a reply's row shows, and when, is the reader's
+// choice (replyFooter.ts), made from that ⋯ menu.
 // What lpm made for it shows large under its words, other pictures it names small after that.
 export function ConversationAnswer({
   text,
   lead,
   reply,
+  latest,
   meta,
   media = NO_MEDIA,
 }: {
   text: string;
   lead?: string[];
   reply?: boolean;
+  /** The conversation's newest reply. */
+  latest?: boolean;
   meta?: ReplyMeta;
   media?: ReplyMedia[];
 }) {
   const { quote, fork, forkCopy, scroller, resolve } = useConversationScope();
   const whole = answerText(text, lead);
   const shown = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
   const { onContextMenu, onMore, fromMore, menu } = useConversationMenu();
   const shownText = () => shown.current?.innerText.trim() || whole;
   const readAloud = useReadAloud(shown, whole, scroller);
@@ -51,6 +60,20 @@ export function ConversationAnswer({
     ...(fork ? [{ label: "Fork session", onClick: fork }] : []),
     ...(forkCopy ? [{ label: "Fork into copy", onClick: forkCopy }] : []),
   ].map((item, i) => (i === 0 ? { ...item, group: true } : item));
+  const footer = useReplyFooter();
+  const { openMore, customize, panel, open: customizing } = useFooterPanel({
+    row,
+    footer,
+    meta,
+    canRead: readAloud !== null,
+    onMore,
+  });
+  const inRow = { copy: !reply || footer.shown.copy, read: !reply || footer.shown.read, quote: !reply || footer.shown.quote };
+  const tucked = [...(inRow.copy ? [] : [copy]), ...(readAloud && !inRow.read ? [readAloud] : []), ...(inRow.quote ? [] : [quoteIt])];
+  const waits =
+    reply && footerWaits(footer.show, !!latest) && !fromMore && !customizing && !readAloud?.active
+      ? " opacity-0 transition-opacity group-focus-within/entry:opacity-100 group-hover/entry:opacity-100"
+      : "";
   return (
     <div
       onContextMenu={(e) => {
@@ -65,24 +88,25 @@ export function ConversationAnswer({
       {made.length > 0 && <MediaMade media={made} src={src} onOpen={open} />}
       {named.length > 0 && <MediaShots media={named} src={src} onOpen={(i) => open(made.length + i)} />}
       {viewer}
-      <div className={reply ? "-ml-1.5 mt-1.5 flex min-w-0 items-center gap-2" : undefined}>
+      <div ref={row} className={reply ? `-ml-1.5 mt-1.5 flex min-w-0 items-center gap-2${waits}` : undefined}>
         <ConversationEntryActions
           inline={reply}
           className={reply ? "shrink-0" : "-top-3.5 right-0"}
           actions={[
-            copyAction(shownText),
-            ...(readAloud ? [readAloud] : []),
-            { ...quoteIt, icon: Reply },
-            { label: "More", icon: Ellipsis, onClick: onMore, expanded: fromMore },
+            ...(inRow.copy ? [copyAction(shownText)] : []),
+            ...(readAloud && inRow.read ? [readAloud] : []),
+            ...(inRow.quote ? [{ ...quoteIt, icon: Reply }] : []),
+            { label: "More", icon: Ellipsis, onClick: openMore, expanded: fromMore || customizing },
           ]}
         />
-        {reply && meta && <ConversationReplyMeta meta={meta} />}
+        {reply && meta && <ConversationReplyMeta meta={meta} shown={footer.shown} />}
       </div>
       {menu(
         fromMore
-          ? [copyMarkdown, ...forks]
+          ? [...tucked, copyMarkdown, ...forks, ...(reply ? [customize] : [])]
           : [copy, copyMarkdown, ...(readAloud ? [readAloud] : []), quoteIt, ...forks],
       )}
+      {panel}
     </div>
   );
 }

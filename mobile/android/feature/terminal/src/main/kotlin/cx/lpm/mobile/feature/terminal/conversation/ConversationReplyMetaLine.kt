@@ -2,32 +2,20 @@ package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.AgentOption
-import cx.lpm.mobile.core.model.ConversationReplyMeta
 
 /**
  * Beside a finished turn's reply actions: the model and level that wrote it, the tokens
- * it took and what they'd cost at API prices, and when it came. [provider]: "claude" or
- * "codex"; [options] the Mac's agents, which name their models and levels.
+ * it took and what they'd cost at API prices, and when it came, as the reply footer
+ * chooses them ("Opus 5.5 · Extra High · 8:05 PM").
  */
 @Composable
-internal fun ConversationReplyMetaLine(
-    meta: ConversationReplyMeta,
-    provider: String,
-    options: List<AgentOption>?,
-    modifier: Modifier = Modifier
-) {
-    val time = rememberClockTime(meta.at)
-    val parts = remember(meta, provider, options, time) {
-        meta.parts(provider, options) { time.orEmpty() }
-    }
-    if (parts.isEmpty()) return
+internal fun ConversationReplyMetaLine(text: String, modifier: Modifier = Modifier) {
+    if (text.isEmpty()) return
     Text(
-        text = parts.joinToString(" · "),
+        text = text,
         modifier = modifier,
         style = LpmTheme.typography.caption1,
         color = LpmTheme.colors.tertiaryLabel,

@@ -65,6 +65,11 @@ export function followReading(scroller: HTMLElement) {
       word = at;
       if (following) bringIntoView(scroller, at, !prefersReducedMotion());
     },
+    /** Follows again from a word the reader picked, which is already in view. */
+    resume() {
+      following = true;
+      withdraw();
+    },
     stop() {
       scroller.removeEventListener("wheel", onWheel);
       scroller.removeEventListener("touchmove", leave);

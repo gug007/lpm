@@ -267,7 +267,7 @@ export function ConversationView({
                       <ConversationPendingPrompt key={prompt.id} prompt={prompt} />
                     ))}
                     {awaiting && <ConversationAwaiting />}
-                    {plan && <ConversationPlan todos={plan} />}
+                    {plan && <ConversationPlan id={plan.id} todos={plan.todos} />}
                     {status && busy && <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} />}
                     {status && needsYou && (
                       <ConversationAsk

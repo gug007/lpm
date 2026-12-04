@@ -35,25 +35,37 @@ import { openInDefaultApp } from "./openInDefaultApp";
 // and `HEAD:src/a.ts` still link; `file://` is taken as a prefix of the link,
 // not of the path. The Rust side expands `~/` to the user's home before
 // stat/read/write. Kept in step with the phone's copy in mobile/shared/web/pathtap.js.
-const SEG = String.raw`(?:[\w.@+-]|\[{1,2}[\w.-]+\]{1,2}|\([\w.-]+\))`;
+//
+// A name takes any letter, digit or mark (`~/文档/报告.md`). Chinese, Japanese
+// and Thai are written without spaces, so prose runs straight into a path
+// (`在/tmp/a.md`): a path may start right after such a word, while a relative
+// path's first name and a root folder never start with one, so `设计/草稿.ts`
+// isn't read as `/草稿.ts`. A word in any other script is part of the path it
+// touches. The extension and what follows it stay ASCII, so `a.md文件` and
+// `a.md를` end at `.md`.
+const GLUED = String.raw`[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]`;
+const WORD = String.raw`\p{L}\p{N}\p{M}_`;
+const after = (chars: string) => String.raw`(?:(?<=${GLUED})|(?<![${WORD}${chars}]))`;
+const firstName = (seg: string) => String.raw`(?![@+])(?:(?!${GLUED})${seg})+`;
+const SEG = String.raw`(?:[${WORD}.@+-]|\[{1,2}[${WORD}.-]+\]{1,2}|\([${WORD}.-]+\))`;
 export const POSITION = String.raw`(?::(\d+)(?::(\d+))?|\((\d+)(?:,\s?(\d+))?\)|#L(\d+)(?:C(\d+))?(?:-L?\d+)?)?`;
 export const PATH_RE = new RegExp(
-  String.raw`(?<![\w./~-])(?<!:(?=[\d/]))(?:file:\/\/(?=\/))?` +
-    String.raw`((?:~\/|\.{1,2}\/|\/|(?![@+])${SEG}+\/)(?:${SEG}|\/)*\.[a-zA-Z]\w{0,9})(?![\w/])` +
+  String.raw`${after("./~-")}(?<!:(?=[\d/]))(?:file:\/\/(?=\/))?` +
+    String.raw`((?:~\/|\.{1,2}\/|\/(?!${GLUED})|${firstName(SEG)}\/)(?:${SEG}|\/)*\.[a-zA-Z]\w{0,9})(?![\w/])` +
     POSITION,
-  "g",
+  "gu",
 );
 
 // Windows only: drive (`C:\x\a.ts`, `C:/x/a.ts`, `file:///C:/x/a.ts`) and
 // share (`\\srv\share\a.ts`) paths, and relative ones written with backslashes
 // (`src\a.ts`), with the same positions. Git Bash's `/c/x/a.ts` is a POSIX
 // path to PATH_RE and is mapped to its drive when opened.
-const WIN_SEG = String.raw`(?:[\w.@+~-]|\[{1,2}[\w.-]+\]{1,2}|\([\w.-]+\))`;
+const WIN_SEG = String.raw`(?:[${WORD}.@+~-]|\[{1,2}[${WORD}.-]+\]{1,2}|\([${WORD}.-]+\))`;
 export const WIN_PATH_RE = new RegExp(
-  String.raw`(?<![\w./\\~-])(?:file:\/\/\/(?=[A-Za-z]:))?` +
-    String.raw`((?:[A-Za-z]:[\\/]|\\\\${WIN_SEG}+\\${WIN_SEG}+\\|(?![@+])${WIN_SEG}+\\)(?:${WIN_SEG}|[\\/])*\.[a-zA-Z]\w{0,9})(?![\w/\\])` +
+  String.raw`${after(String.raw`./\\~-`)}(?:file:\/\/\/(?=[A-Za-z]:))?` +
+    String.raw`((?:[A-Za-z]:[\\/]|\\\\${WIN_SEG}+\\${WIN_SEG}+\\|${firstName(WIN_SEG)}\\)(?:${WIN_SEG}|[\\/])*\.[a-zA-Z]\w{0,9})(?![\w/\\])` +
     POSITION,
-  "g",
+  "gu",
 );
 
 // A bare file name (`FileViewer.tsx`, `.env.local`), with the same positions.

@@ -5,8 +5,11 @@ const MAX_WINDOW_ROWS = 64;
 // How near the right edge a row must end, after room for the next row's first
 // word, to read as an agent's renderer having pushed that word down a row.
 const EDGE_SLACK = 4;
-// What may sit either side of a cut in the middle of a path.
-const CUT_CHAR = /[\w./\\~@+()[\]-]/;
+// What may sit either side of a cut in the middle of a path: any name's
+// character, `文` as much as `a`.
+const CUT_CHAR = String.raw`[\p{L}\p{N}\p{M}_./\\~@+()[\]-]`;
+const CUT_TAIL = new RegExp(`${CUT_CHAR}$`, "u");
+const CUT_HEAD = new RegExp(`^${CUT_CHAR}`, "u");
 
 // One logical (possibly wrapped) buffer line as it reads on screen, plus the
 // buffer coordinates every character came from. String offsets are not column
@@ -61,9 +64,8 @@ function wordWrapped(a: LineWindow, b: LineWindow, cols: number): boolean {
 // blank at the cut, and indents the rest.
 function cutAtEdge(a: LineWindow, b: LineWindow, cols: number): boolean {
   const n = a.text.length;
-  const head = b.text.trimStart();
-  if (n === 0 || head.length === 0) return false;
-  return a.x[n - 1] + a.width[n - 1] >= cols - EDGE_SLACK && CUT_CHAR.test(a.text[n - 1]) && CUT_CHAR.test(head[0]);
+  if (n === 0) return false;
+  return a.x[n - 1] + a.width[n - 1] >= cols - EDGE_SLACK && CUT_TAIL.test(a.text) && CUT_HEAD.test(b.text.trimStart());
 }
 
 // The logical line around a row: the rows xterm soft-wrapped into it and, given

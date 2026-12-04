@@ -484,6 +484,7 @@ export function TelegramDisconnect(...args: any[]): Promise<any>;
 export function ClearOpenAIKey(...args: any[]): Promise<any>;
 export function OpenAIVoices(...args: any[]): Promise<any>;
 export function OpenAITTSSpeak(...args: any[]): Promise<any>;
+export function AudioOutputLatency(...args: any[]): Promise<any>;
 export function StartTTS(...args: any[]): Promise<any>;
 export function StartTerminal(...args: any[]): Promise<any>;
 export function ListShells(projectName?: string): Promise<{ shells: { id: string; label: string; detail: string; login: boolean }[]; default: string }>;

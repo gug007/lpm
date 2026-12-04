@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -19,8 +20,8 @@ import cx.lpm.mobile.core.model.ConversationReplyMeta
  * opening. What lpm made for it shows large under the words, other pictures it names
  * small after that ([media], loaded through [actions]). A turn's [reply] keeps its actions under
  * it, with [meta], what the turn ran on and took, beside them where the row has room and
- * else under them, and with [reading] marks the sentence and word it's read aloud at, keeps
- * it in view, and reads on from a sentence tapped.
+ * else under them, both as the reply footer chooses, and with [reading] marks the sentence
+ * and word it's read aloud at, keeps it in view, and reads on from a sentence tapped.
  */
 @Composable
 internal fun ConversationAnswer(
@@ -55,6 +56,11 @@ internal fun ConversationAnswer(
             ConversationMediaShots(media.named, actions, Modifier.padding(top = 8.dp))
         }
         if (reply) {
+            val footer = actions.replyFooter()
+            val time = rememberClockTime(meta?.at)
+            val parts = remember(meta, actions.provider, actions.agentOptions, time) {
+                meta?.tagged(actions.provider, actions.agentOptions) { time.orEmpty() }.orEmpty()
+            }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically
@@ -62,12 +68,19 @@ internal fun ConversationAnswer(
                 ConversationAnswerActions(
                     text,
                     onCompose,
+                    footer = footer,
+                    onFooter = actions.onReplyFooter,
+                    samples = remember(parts) { parts.associate { it.item to it.text } },
                     reading = reading?.mode,
                     onRead = reading?.toggle,
                     onFork = onFork,
                     onForkCopy = onForkCopy
                 )
-                meta?.let { ConversationReplyMetaLine(it, actions.provider, actions.agentOptions) }
+                if (meta != null) {
+                    ConversationReplyMetaLine(
+                        parts.filter { footer.shows(it.item) }.joinToString(" · ") { it.text }
+                    )
+                }
             }
         }
     }

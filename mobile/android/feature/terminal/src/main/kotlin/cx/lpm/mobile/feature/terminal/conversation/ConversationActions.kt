@@ -11,6 +11,7 @@ import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationLimitMove
+import cx.lpm.mobile.core.model.ReplyFooter
 import cx.lpm.mobile.core.model.TerminalInfo
 
 /** What a conversation's rows do beyond showing themselves. */
@@ -57,6 +58,9 @@ internal class ConversationActions(
     val provider: String = "claude",
     /** The Mac's agents, for Codex's models and every agent's levels by name. */
     val agentOptions: List<AgentOption>? = null,
+    /** Which buttons and details replies show under them, on every conversation. */
+    val replyFooter: () -> ReplyFooter = { ReplyFooter() },
+    val onReplyFooter: (ReplyFooter) -> Unit = {},
     /** The context card came up: it reads the plan's limits when nothing has yet. */
     val onContextCard: () -> Unit = {},
     /** Where a usage limit's error card can carry the conversation; null when the tab can't move. */

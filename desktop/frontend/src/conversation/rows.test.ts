@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedFiles, commandsLabel, conversationRows, dayLabel, gapLabel, livePlan, lookupsLabel, rowHolds, sameRow, workParts } from "./rows";
+import { changedFiles, commandsLabel, conversationRows, dayLabel, gapLabel, livePlan, lookupsLabel, rowHolds, sameRow, workParts, type ConversationRow } from "./rows";
 import type { ConversationItem, ToolItem } from "./types";
 
 const now = new Date(2026, 11, 2, 12, 0, 0).getTime();
@@ -103,6 +103,13 @@ describe("conversationRows", () => {
     expect(conversationRows(items, true, { now }).find((row) => row.id === "t")).not.toHaveProperty("meta");
   });
 
+  it("marks the newest reply, and none while its turn is still going", () => {
+    const items = [prompt("p1"), text("t1"), prompt("p2"), text("t2")];
+    const latest = (rows: ConversationRow[]) => rows.filter((row) => row.kind === "item" && row.latest).map((row) => row.id);
+    expect(latest(conversationRows(items, false, { now }))).toEqual(["t2"]);
+    expect(latest(conversationRows(items, true, { now }))).toEqual(["t1"]);
+  });
+
   it("breaks a run where the reader's new entries start", () => {
     const items = [prompt("p"), tool("e1", "edit"), tool("e2", "edit"), tool("e3", "edit")];
     expect(conversationRows(items, true, { now, splitAt: "e2" }).map((row) => row.id)).toEqual(["p", "steps:e1", "steps:e2"]);
@@ -167,7 +174,7 @@ describe("conversationRows", () => {
     const todos = (n: number) => [{ text: `step ${n}`, state: "active" as const }];
     const items = [prompt("p"), tool("d1", "other", { todos: todos(1) }), tool("e1", "edit"), tool("d2", "other", { todos: todos(2) }), tool("e2", "edit")];
     expect(kinds(items, true)).toEqual(["p", "steps:e1"]);
-    expect(livePlan(items)).toEqual(todos(2));
+    expect(livePlan(items)).toEqual({ id: "d2", todos: todos(2) });
     expect(livePlan([...items, prompt("p2")])).toBeNull();
     const done = conversationRows([...items, text("t")], false, { now });
     const work = done[1].kind === "work" ? done[1].work : null;

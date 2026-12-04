@@ -1,43 +1,20 @@
-import { ListChecks } from "lucide-react";
 import type { Todo } from "../../conversation/types";
-import { ConversationTodoMark } from "./ConversationTodoMark";
-import { FAINT_FILL, SURFACE } from "./conversationScope";
-
-const TEXT = {
-  done: "text-[var(--text-muted)] line-through",
-  active: "font-semibold text-[var(--text-primary)]",
-  pending: "text-[var(--text-primary)]",
-} as const;
+import { ConversationPlanDone } from "./ConversationPlanDone";
+import { ConversationPlanHeading } from "./ConversationPlanHeading";
+import { ConversationPlanItems } from "./ConversationPlanItems";
+import { SURFACE } from "./conversationScope";
 
 // The agent's to-do list as a checklist: what's done, what it's on, what's left.
-export function ConversationPlan({ todos }: { todos: Todo[] }) {
+// Once every item is done the list has nothing left to tell, so it folds to its line.
+export function ConversationPlan({ id, todos }: { id: string; todos: Todo[] }) {
   const done = todos.filter((todo) => todo.state === "done").length;
+  if (todos.length > 0 && done === todos.length) return <ConversationPlanDone id={id} todos={todos} />;
   return (
     <section aria-label="Plan" className={`flex flex-col gap-1.5 rounded-xl px-3 py-2.5 ${SURFACE}`}>
       <div className="flex items-center gap-2 text-[13px]">
-        <ListChecks size={14} aria-hidden="true" className="shrink-0 text-[var(--text-secondary)]" />
-        <span className="font-semibold text-[var(--text-primary)]">Plan</span>
-        <span className="tabular-nums text-[var(--text-muted)]">
-          {done} of {todos.length} done
-        </span>
-        <span
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={todos.length}
-          aria-valuenow={done}
-          className={`ml-auto h-[5px] w-[60px] shrink-0 overflow-hidden rounded-full ${FAINT_FILL}`}
-        >
-          <span className="block h-full rounded-full bg-[var(--accent-green)]" style={{ width: `${(done / todos.length) * 100}%` }} />
-        </span>
+        <ConversationPlanHeading done={done} total={todos.length} />
       </div>
-      <ul className="flex flex-col gap-1">
-        {todos.map((todo, i) => (
-          <li key={i} className="flex items-center gap-2 text-[13px] leading-[1.4]">
-            <ConversationTodoMark state={todo.state} />
-            <span className={`min-w-0 select-text ${TEXT[todo.state]}`}>{todo.text}</span>
-          </li>
-        ))}
-      </ul>
+      <ConversationPlanItems todos={todos} />
     </section>
   );
 }

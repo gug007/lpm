@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { toast } from "../notifications/toast";
 import { EventsOn } from "../../bridge/runtime";
-import { StartTTS, StopTTS, PauseTTS, ResumeTTS } from "../../bridge/commands";
+import { AudioOutputLatency, StartTTS, StopTTS, PauseTTS, ResumeTTS } from "../../bridge/commands";
 import { getSettings, saveSettings, useSettingsStore } from "./settings";
 import { preprocessForTTS, resumeOffset } from "../tts/textProcessor";
 import { createTTSPlayer, type TTSPlayer } from "../tts/audioPlayer";
@@ -30,6 +30,8 @@ interface TTSState {
   togglePause: () => void;
   seekBack: (seconds: number) => void;
   seekTo: (seconds: number) => void;
+  /** Goes on from the word at `char` in `text`, at once when its audio is already here. */
+  readFrom: (char: number) => void;
   setSpeed: (speed: number) => void;
 }
 
@@ -120,13 +122,21 @@ function fail(err: unknown) {
   toast.error(`TTS failed: ${String(err)}`);
 }
 
+// Seconds into the audio the player holds where the word at `char` is heard, or
+// null when that word's audio isn't there to jump to.
+function decodedTime(char: number): number | null {
+  return char >= segChar && !restartOnResume ? (timeline?.timeOf(char - segChar) ?? null) : null;
+}
+
+// Where in the text to start again so the voice picks up at `fraction` of it.
+const resumeAt = (fraction: number) => resumeOffset(fullText, fraction);
+
 /**
- * Synthesize `fullText` from `fraction` onward and play it. Every reading goes
- * through here — a fresh one from 0, a speed change or a seek outside what's
- * been synthesized from wherever the voice had reached.
+ * Synthesize `fullText` from `offset` onward and play it. Every reading goes
+ * through here — a fresh one from 0, a speed change, a seek outside what's been
+ * synthesized, or a word picked to read from.
  */
-async function speakFrom(fraction: number) {
-  const offset = resumeOffset(fullText, fraction);
+async function speakFrom(offset: number) {
   const rest = fullText.slice(offset);
   const segment = rest.trim();
   if (!segment) {
@@ -140,6 +150,10 @@ async function speakFrom(fraction: number) {
   kokoro = getSettings().ttsEngine !== "openai";
   restartOnResume = false;
   getPlayer().start();
+  // Asked each time: the listener may have put headphones on since the last reading.
+  void AudioOutputLatency()
+    .then((seconds: number) => getPlayer().setDelay(Number(seconds) || 0))
+    .catch(() => {});
   if (!frame) frame = requestAnimationFrame(tick);
   useTTSStore.setState({ status: "loading", text: fullText, progress: (segChar / fullText.length) * 100 });
 
@@ -204,14 +218,26 @@ export const useTTSStore = create<TTSState>((set, get) => ({
     const { duration, status } = get();
     if (duration <= 0 || !fullText) return;
     const fraction = Math.max(0, Math.min(1, seconds / duration));
-    const char = Math.floor(fraction * fullText.length);
-    const time = char >= segChar && !restartOnResume ? (timeline?.timeOf(char - segChar) ?? null) : null;
+    const time = decodedTime(Math.floor(fraction * fullText.length));
     if (time === null) {
-      void speakFrom(fraction);
+      void speakFrom(resumeAt(fraction));
       return;
     }
     getPlayer().seekTo(time);
     if (status === "paused") unpause();
+  },
+
+  // Unlike a seek, starts on the word itself rather than at its sentence.
+  readFrom: (char: number) => {
+    if (!fullText || get().status === "idle") return;
+    const at = Math.max(0, Math.min(fullText.length - 1, char));
+    const time = decodedTime(at);
+    if (time === null) void speakFrom(at);
+    else {
+      getPlayer().seekTo(time);
+      if (get().status === "paused") unpause();
+    }
+    set({ at, progress: (at / fullText.length) * 100 });
   },
 
   // Saving is the whole action: the engine is asked again at the new speed by
@@ -231,7 +257,7 @@ export const useTTSStore = create<TTSState>((set, get) => ({
       set({ status: "paused" });
     } else if (status === "paused") {
       if (restartOnResume) {
-        void speakFrom(progress / 100);
+        void speakFrom(resumeAt(progress / 100));
         return;
       }
       getPlayer().resume();
@@ -244,7 +270,7 @@ export function initTTSEvents() {
   useSettingsStore.subscribe((s, prev) => {
     if (s.ttsSpeed === prev.ttsSpeed) return;
     const { status, progress } = useTTSStore.getState();
-    if (status === "playing" || status === "loading") void speakFrom(progress / 100);
+    if (status === "playing" || status === "loading") void speakFrom(resumeAt(progress / 100));
     else if (status === "paused") restartOnResume = true;
   });
   // Kokoro's own "tts-state" isn't followed: it says "playing" seconds before

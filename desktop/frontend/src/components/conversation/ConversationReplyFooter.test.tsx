@@ -1,0 +1,109 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReplyMeta } from "../../conversation/replyMeta";
+import { useSettingsStore } from "../../store/settings";
+import { ConversationAnswer } from "./ConversationAnswer";
+import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
+
+const saved = vi.hoisted(() => [] as Record<string, unknown>[]);
+
+vi.mock("../../store/tts", async () => {
+  const { create } = await import("zustand");
+  return { useTTSStore: create<{ status: string; source: string | null }>(() => ({ status: "idle", source: null })) };
+});
+vi.mock("../../../bridge/commands", async (original) => ({
+  ...(await original<object>()),
+  LoadSettings: async () => ({}),
+  SaveSettings: async (settings: Record<string, unknown>) => {
+    saved.push(settings);
+  },
+}));
+vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: () => {}, EventsOn: () => () => {} }));
+vi.mock("../useMediaHttpBase", () => ({ useMediaHttpBase: () => ({ base: null, ready: true }) }));
+vi.mock("./ConversationMarkdown", () => ({ ConversationMarkdown: ({ text }: { text: string }) => <p>{text}</p> }));
+
+let container: HTMLDivElement;
+let root: Root;
+const scope = {
+  quote: vi.fn(),
+  scroller: { current: null },
+  session: { provider: "claude", sessionId: "s" },
+  projectName: "app",
+  resolve: (path: string) => path,
+} as unknown as ConversationScope;
+
+const meta: ReplyMeta = {
+  turn: {
+    model: "claude-fable-5-2",
+    effort: "high",
+    tokens: {
+      inputTokens: 1_201_000,
+      cachedInputTokens: 1_200_000,
+      cacheCreationInputTokens: 0,
+      cacheReadInputTokens: 1_200_000,
+      outputTokens: 18_400,
+      reasoningTokens: 0,
+      totalTokens: 1_219_400,
+    },
+  },
+};
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  saved.length = 0;
+  useSettingsStore.setState({ replyFooter: undefined });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  document.body.innerHTML = "";
+});
+
+function show() {
+  act(() =>
+    root.render(
+      <ConversationScopeContext.Provider value={scope}>
+        <ConversationAnswer text="Done." reply latest meta={meta} />
+      </ConversationScopeContext.Provider>,
+    ),
+  );
+}
+
+const button = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+const byText = (text: string) =>
+  [...container.querySelectorAll<HTMLElement>("button")].find((el) => el.textContent?.trim() === text);
+const click = (el: HTMLElement | null | undefined) => act(() => el?.click());
+
+describe("a reply's footer", () => {
+  it("leaves tokens and cost out until they're turned on", () => {
+    show();
+    expect(container.textContent).toContain("Fable 5.2");
+    expect(container.textContent).not.toContain("tokens");
+    act(() => useSettingsStore.setState({ replyFooter: { items: { tokens: true } } }));
+    expect(container.textContent).toContain("18k tokens");
+  });
+
+  it("moves a hidden button into the ⋯ menu, which opens the footer panel", async () => {
+    useSettingsStore.setState({ replyFooter: { items: { copy: false } } });
+    show();
+    expect(button("Copy")).toBeNull();
+    click(button("More"));
+    expect(byText("Copy")).toBeTruthy();
+    click(byText("Customize footer…"));
+    expect(container.querySelector('[role="dialog"][aria-label="Reply footer"]')).toBeTruthy();
+    await act(async () => button("Copy")?.click());
+    expect(saved.at(-1)).toHaveProperty("replyFooter", undefined);
+  });
+
+  it("waits for the pointer under On hover", () => {
+    useSettingsStore.setState({ replyFooter: { show: "hover" } });
+    show();
+    expect(button("More")?.closest(".opacity-0")).toBeTruthy();
+  });
+});

@@ -13,6 +13,8 @@ export interface TTSPlayer {
   seekTo(seconds: number): void;
   /** The clip being heard and how far into it, or null when nothing is being read. */
   position(): { clip: number; time: number } | null;
+  /** Seconds the output device takes to sound what's played, which `position` allows for. */
+  setDelay(seconds: number): void;
   /** Each clip once decoded, by its index in the reading. */
   onDecoded(cb: (clip: number, audio: AudioBuffer) => void): void;
   onEnd(cb: () => void): void;
@@ -38,6 +40,7 @@ export function createTTSPlayer(): TTSPlayer {
   let clip = 0;
   let offset = 0;
   let startedAt = 0;
+  let delay = 0;
   let decodedCb: ((clip: number, audio: AudioBuffer) => void) | null = null;
   let endCb: (() => void) | null = null;
 
@@ -185,8 +188,21 @@ export function createTTSPlayer(): TTSPlayer {
       void playFrom(index, Math.min(rest, clips[index].duration));
     },
 
+    // Behind what's being played by the output's delay: at the start of a clip
+    // the end of the one before it is still being heard.
     position() {
-      return active ? { clip, time: heard() } : null;
+      if (!active) return null;
+      let at = clip;
+      let time = heard() - (paused || !source ? 0 : delay + (getAudioCtx().outputLatency || 0));
+      while (time < 0 && at > 0) {
+        at--;
+        time += clips[at].duration;
+      }
+      return { clip: at, time: Math.max(0, time) };
+    },
+
+    setDelay(seconds) {
+      delay = Math.max(0, seconds);
     },
 
     onDecoded(cb) {

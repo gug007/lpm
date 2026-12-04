@@ -131,7 +131,27 @@ describe("createTTSPlayer", () => {
     expect(player.position()).toEqual({ clip: 1, time: 1.5 });
   });
 
-  it("drops clips still decoding when the reading is replaced", async () => {
+  it("allows for the output's delay, back into the clip before", async () => {
+    const player = createTTSPlayer();
+    player.setDelay(0.5);
+    player.start();
+    player.enqueue(clip(2));
+    player.enqueue(clip(3));
+    await settle();
+    expect(player.position()).toEqual({ clip: 0, time: 0 });
+    audio.ctx.currentTime = 1.5;
+    expect(player.position()).toEqual({ clip: 0, time: 1 });
+
+    await endClip();
+    audio.ctx.currentTime = 1.75;
+    const { clip: heard, time } = player.position()!;
+    expect(heard).toBe(0);
+    expect(time).toBeCloseTo(1.75);
+    audio.ctx.currentTime = 2.5;
+    expect(player.position()).toEqual({ clip: 1, time: 0.5 });
+  });
+
+    it("drops clips still decoding when the reading is replaced", async () => {
     const player = createTTSPlayer();
     const decoded = vi.fn();
     player.onDecoded(decoded);

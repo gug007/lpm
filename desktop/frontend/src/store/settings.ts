@@ -19,6 +19,7 @@ import { normalizeSidebarNav, type NavItemId } from "../sidebarNav";
 import { normalizeRowLayout, type SidebarRowLayout } from "../sidebarRowLayout";
 import { normalizePaneToolbar, type PaneActionId } from "../paneActions";
 import { normalizeComposerToolbar, type ComposerToolId } from "../composerTools";
+import { normalizeReplyFooter, type ReplyFooterSetting } from "../conversation/replyFooter";
 import type { PeerRowOrder } from "../components/peerRowOrder";
 import { normalizeRecapTheme, type RecapTheme } from "../components/recap/recapCardTheme";
 import { normalizeRecapRows, type RecapRow } from "../components/recap/weeklyRecapModel";
@@ -123,6 +124,8 @@ export interface Settings {
   // read from the agent's transcript. One choice for every agent tab, as in
   // lpm Link. Unset means the terminal.
   agentTabView?: AgentTabView;
+  // What a finished reply shows under it, and when. Unset is the default row.
+  replyFooter?: ReplyFooterSetting;
   autoGenerateCommitMessage?: boolean;
   autoGeneratePRDescription?: boolean;
   claudeLimitsEnabled?: boolean;
@@ -299,6 +302,7 @@ function normalize(s: main.Settings): Settings {
     savedLayouts: normalizeSavedLayouts(s.savedLayouts),
     filesTreeSide: s.filesTreeSide === "left" || s.filesTreeSide === "right" ? s.filesTreeSide : undefined,
     agentTabView: s.agentTabView === "conversation" || s.agentTabView === "terminal" ? s.agentTabView : undefined,
+    replyFooter: normalizeReplyFooter(s.replyFooter),
     autoGenerateCommitMessage: s.autoGenerateCommitMessage,
     autoGeneratePRDescription: s.autoGeneratePRDescription,
     claudeLimitsEnabled: s.claudeLimitsEnabled,

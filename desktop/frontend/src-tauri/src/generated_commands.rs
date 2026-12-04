@@ -586,6 +586,7 @@ macro_rules! all_command_handlers {
             telegram_disconnect,
             openai_voices,
             openai_tts_speak,
+            audio_output_latency,
             start_watching_project,
             stop_all,
             stop_log_streaming,

@@ -199,6 +199,21 @@ class ConversationCardsTest {
     }
 
     @Test
+    fun `a plan with every item done folds to its line, which opens to the items`() {
+        val todos = listOf(
+            ConversationTodo("Read the tests", ConversationTodo.State.Done),
+            ConversationTodo("Ship it", ConversationTodo.State.Done)
+        )
+        show(items(ConversationItem("p", Kind.Prompt("Go", 0))).copy(plan = todos))
+        val line = compose.onNodeWithContentDescription("Plan, 2 of 2 done")
+        line.assert(SemanticsMatcher.expectValue(StateDescription, "Collapsed"))
+        compose.onNodeWithContentDescription("Ship it").assertDoesNotExist()
+        line.performClick()
+        line.assert(SemanticsMatcher.expectValue(StateDescription, "Expanded"))
+        compose.onNodeWithContentDescription("Ship it").assertExists()
+    }
+
+    @Test
     fun `a gap, a new day and a compaction read as rules and a band`() {
         val nine = LocalDate.now().atTime(9, 0).atZone(ZoneId.systemDefault())
             .toInstant().toEpochMilli()

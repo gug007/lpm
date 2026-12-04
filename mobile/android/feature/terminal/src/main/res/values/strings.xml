@@ -96,6 +96,14 @@
     <string name="conversation_share">Share</string>
     <string name="conversation_fork">Fork Session</string>
     <string name="conversation_fork_copy">Fork into Copy</string>
+    <string name="conversation_read_aloud_menu">Read Aloud</string>
+    <string name="conversation_customize_footer">Customize Footer…</string>
+    <string name="reply_footer_title">Reply Footer</string>
+    <string name="reply_footer_buttons">Buttons</string>
+    <string name="reply_footer_details">Details</string>
+    <string name="reply_footer_always_shown">Always Shown</string>
+    <string name="reply_footer_note">Applies to every conversation on this phone.</string>
+    <string name="reply_footer_reset">Reset to Default</string>
     <string name="conversation_edit_resend">Edit and Resend</string>
     <string name="conversation_copy_command">Copy Command</string>
     <string name="conversation_copy_output">Copy Output</string>

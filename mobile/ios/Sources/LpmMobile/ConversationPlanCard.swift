@@ -1,16 +1,38 @@
 import SwiftUI
 
-/// An agent's to-do list: what's done, what it's on, and what's left.
+/// An agent's to-do list: what's done, what it's on, and what's left. Once every
+/// item is done the list has nothing left to tell, so it folds to its line.
 struct ConversationPlanCard: View {
     let todos: [ConversationTodo]
+    @State private var expanded = false
 
     private var done: Int { todos.filter { $0.state == .done }.count }
+    private var finished: Bool { !todos.isEmpty && done == todos.count }
+    private var spoken: String { "Plan, \(done) of \(todos.count) done" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            header
-            ForEach(Array(todos.enumerated()), id: \.offset) { _, todo in
-                ConversationTodoLine(todo: todo)
+            if finished {
+                Button { expanded.toggle() } label: {
+                    HStack(alignment: .center, spacing: 6) {
+                        line
+                        ConversationChevron(expanded: expanded)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(spoken)
+                .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            } else {
+                line
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(spoken)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if !finished || expanded {
+                ForEach(Array(todos.enumerated()), id: \.offset) { _, todo in
+                    ConversationTodoLine(todo: todo)
+                }
             }
         }
         .padding(.vertical, 10)
@@ -19,7 +41,7 @@ struct ConversationPlanCard: View {
         .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private var header: some View {
+    private var line: some View {
         HStack(alignment: .center, spacing: 6) {
             Image(systemName: "checklist")
                 .foregroundStyle(.secondary)
@@ -38,9 +60,6 @@ struct ConversationPlanCard: View {
                 }
         }
         .font(.subheadline)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Plan, \(done) of \(todos.count) done")
-        .accessibilityAddTraits(.isHeader)
     }
 }
 

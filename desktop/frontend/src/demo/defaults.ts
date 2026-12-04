@@ -109,7 +109,7 @@ const EMPTY_STRING: string[] = [
 ];
 
 const ZERO: string[] = [
-  "git_commit_count", "peer_port_forward",
+  "audio_output_latency", "git_commit_count", "peer_port_forward",
 ];
 
 const EMPTY_MAP: string[] = [

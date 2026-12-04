@@ -1,7 +1,10 @@
 // When each word of a clip is heard. Kokoro says when it speaks each token;
-// OpenAI says nothing, so its words are spread over the part of the clip that
-// has sound in it, by how long each takes to say. Its clips are a sentence or
-// two (see speechPieces), which keeps that guess from drifting far.
+// OpenAI says nothing, so its words are spread between the pauses heard in the
+// clip (see pauseAnchors), by how long each takes to say. Its clips are a few
+// sentences at most (see speechPieces), which keeps that guess from drifting far.
+
+import { anchorPauses, type WordCost } from "./pauseAnchors";
+import { syllables } from "./syllables";
 
 export interface Span {
   start: number;
@@ -19,10 +22,14 @@ export type SpokenToken = [text: string, start: number, end: number];
 export const SPEAKABLE = /[\p{L}\p{N}]/u;
 // A token found further on than this belongs to some other word.
 const MAX_TOKEN_SKIP = 80;
-// A pause further than this from where the estimate puts a comma is some other pause.
-const MAX_PAUSE_OFF = 0.9;
 export const STOP = /[.!?…]["')\]”’]*$/;
 const COMMA = /[,;:]["')\]”’]*$/;
+const OPENS = /["'(\[“‘]/;
+const CLOSES = /["')\]”’]$/;
+const BRACKET_PAUSE = 0.3;
+const PLAIN_PAUSE = 1.5;
+const MISSED_STOP = 1;
+const MISSED_COMMA = 0.3;
 
 export function wordsIn(text: string, from: number, to: number): Span[] {
   const out: Span[] = [];
@@ -60,8 +67,8 @@ export function timesFromTokens(text: string, words: Span[], tokens: SpokenToken
 
 /**
  * Words spread over the clip's sound, anchored at its pauses: each pause is
- * matched, in order, to the punctuation the estimate puts nearest it, so the
- * guess starts afresh after every comma rather than drifting through a sentence.
+ * laid after the word it most likely follows (see pauseAnchors), so the guess
+ * starts afresh after every pause rather than drifting through a clip.
  */
 export function estimateWithPauses(
   text: string,
@@ -69,20 +76,8 @@ export function estimateWithPauses(
   [from, to]: [number, number],
   pauses: [number, number][],
 ): TimedWord[] {
-  const plain = estimateTimes(text, words, from, to);
-  const anchors: { word: number; start: number; end: number }[] = [];
-  let next = 0;
-  for (const [start, end] of pauses) {
-    let best = -1;
-    for (let i = next; i < words.length - 1; i++) {
-      if (!pauseAfter(text, words[i])) continue;
-      const off = Math.abs(plain[i + 1].at - (start + end) / 2);
-      if (off <= MAX_PAUSE_OFF && (best < 0 || off < Math.abs(plain[best + 1].at - (start + end) / 2))) best = i;
-    }
-    if (best < 0) continue;
-    anchors.push({ word: best, start, end });
-    next = best + 1;
-  }
+  const costs = words.map((w, i) => wordCost(text, w, words[i + 1]));
+  const anchors = anchorPauses(costs, [from, to], pauses);
   const out: TimedWord[] = [];
   let first = 0;
   let t = from;
@@ -147,13 +142,19 @@ function fillGaps(text: string, words: Span[], at: (number | null)[], end: numbe
 
 // Roughly syllables, then the pause a speaker leaves after the word.
 function sayingWeight(text: string, w: Span, last: boolean): number {
+  return saying(text.slice(w.start, w.end)) + (last ? 0 : pauseAfter(text, w));
+}
+
+const saying = (word: string) => 0.6 + (SPEAKABLE.test(word) ? Math.max(1, syllables(word)) : 0);
+
+// A heard pause is cheap after punctuation or at a bracket or quote, dear
+// anywhere else; no pause at the end of a sentence is dear too.
+function wordCost(text: string, w: Span, next: Span | undefined): WordCost {
+  const rest = pauseAfter(text, w);
   const word = text.slice(w.start, w.end);
-  const letters = word.match(/\p{L}/gu)?.length ?? 0;
-  const digits = word.match(/\p{N}/gu)?.length ?? 0;
-  const vowels = word.match(/[aeiouy]+/gi)?.length ?? 0;
-  const spelled = /^\p{Lu}{2,5}s?$/u.test(word.replace(/[^\p{L}]/gu, ""));
-  const syllables = spelled ? letters : vowels > 0 ? vowels : Math.ceil(letters / 3);
-  return 0.6 + Math.max(letters > 0 ? 1 : 0, syllables) + digits + (last ? 0 : pauseAfter(text, w));
+  const opens = next !== undefined && OPENS.test(text[next.start]);
+  const pause = rest > 0 ? 0 : opens || CLOSES.test(word) ? BRACKET_PAUSE : PLAIN_PAUSE;
+  return { say: saying(word), rest, pause, noPause: rest >= 2 ? MISSED_STOP : rest > 0 ? MISSED_COMMA : 0 };
 }
 
 // The pause after a word, in the same units: a stop or line end, a comma, or none.

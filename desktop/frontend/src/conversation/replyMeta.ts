@@ -5,6 +5,7 @@ import { capitalized } from "../generate";
 import { formatCost } from "../jobsFormat";
 import { clockLabel } from "../sendLater/time";
 import type { TokenUsage } from "../types";
+import type { ReplyDetail } from "./replyFooter";
 import { opensTurn } from "./teammates";
 import type { ConversationItem, TextItem, TurnStats } from "./types";
 
@@ -37,6 +38,9 @@ export const tokensLabel = (n: number) => `${tokenCount(n)} tokens`;
 
 export type MetaProvider = "claude" | "codex";
 
+export const metaProviderOf = (provider: string | undefined): MetaProvider =>
+  provider === "codex" ? "codex" : "claude";
+
 function modelOf(provider: MetaProvider, model: string): string {
   if (provider === "claude") return claudeModelName(model) || model;
   return modelLabel("codex", model);
@@ -54,6 +58,7 @@ export function turnCost(provider: MetaProvider, turn: TurnStats): number | unde
 }
 
 export interface MetaPart {
+  item: ReplyDetail;
   text: string;
   /** What the part means, for its tooltip. */
   title?: string;
@@ -63,16 +68,16 @@ export interface MetaPart {
 export function metaParts(provider: MetaProvider, meta: ReplyMeta): MetaPart[] {
   const parts: MetaPart[] = [];
   const turn = meta.turn ?? {};
-  if (turn.model) parts.push({ text: modelOf(provider, turn.model), title: turn.model });
-  if (turn.effort) parts.push({ text: effortOf(provider, turn.model ?? "", turn.effort), title: "Reasoning level" });
+  if (turn.model) parts.push({ item: "model", text: modelOf(provider, turn.model), title: turn.model });
+  if (turn.effort) parts.push({ item: "effort", text: effortOf(provider, turn.model ?? "", turn.effort), title: "Reasoning level" });
   if (turn.tokens && turn.tokens.outputTokens > 0) {
-    parts.push({ text: tokensLabel(turn.tokens.outputTokens), title: tokensTitle(turn.tokens) });
+    parts.push({ item: "tokens", text: tokensLabel(turn.tokens.outputTokens), title: tokensTitle(turn.tokens) });
   }
   const cost = turnCost(provider, turn);
   if (cost !== undefined && cost > 0) {
-    parts.push({ text: formatCost(cost), title: "What this turn would cost at API prices" });
+    parts.push({ item: "cost", text: formatCost(cost), title: "What this turn would cost at API prices" });
   }
-  if (meta.at !== undefined) parts.push({ text: clockLabel(meta.at) });
+  if (meta.at !== undefined) parts.push({ item: "time", text: clockLabel(meta.at) });
   return parts;
 }
 

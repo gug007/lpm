@@ -1498,6 +1498,9 @@ export function OpenAIVoices() {
 export function OpenAITTSSpeak(text) {
   return invoke("openai_tts_speak", { text });
 }
+export function AudioOutputLatency() {
+  return invoke("audio_output_latency", {});
+}
 export function StartTTS(text, reading) {
   return invoke("start_tts", { text, reading });
 }

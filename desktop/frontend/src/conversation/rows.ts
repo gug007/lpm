@@ -36,6 +36,8 @@ export type ConversationRow =
       lead?: TextItem[];
       /** A finished turn's reply: what it ran on and took. */
       meta?: ReplyMeta;
+      /** The conversation's newest reply. */
+      latest?: true;
     }
   | { kind: "steps"; id: string; steps: StepEntry[] }
   | { kind: "agent"; id: string; item: ToolItem }
@@ -110,6 +112,8 @@ export function conversationRows(
     }
     lastAt = turn.findLast((item) => item.at !== undefined)?.at ?? lastAt;
   });
+  const newest = rows.findLastIndex((row) => row.kind === "item" && row.reply);
+  if (newest !== -1) rows[newest] = { ...rows[newest], latest: true } as ConversationRow;
   return rows;
 }
 
@@ -241,12 +245,12 @@ function foldOf(turn: ConversationItem[], words: TextItem[] | undefined): number
 }
 
 // The to-do list the live turn last left, pinned under the list while the
-// agent works on it.
-export function livePlan(items: ConversationItem[]): Todo[] | null {
+// agent works on it, with the entry the finished turn's plan row takes its id from.
+export function livePlan(items: ConversationItem[]): { id: string; todos: Todo[] } | null {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
     if (opensTurn(item)) return null;
-    if (isPlan(item)) return item.todos.length ? item.todos : null;
+    if (isPlan(item)) return item.todos.length ? { id: item.id, todos: item.todos } : null;
   }
   return null;
 }
