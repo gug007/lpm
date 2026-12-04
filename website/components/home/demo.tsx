@@ -194,6 +194,10 @@ const LESSON_CAPTION: Record<
     heading: "Read Claude Code's work as a chat",
     blurb: "A short video: start a prompt in the terminal, switch the tab to Chat, answer Claude's question with a click, and see the same chat on your phone.",
   },
+  "lpm-read-aloud": {
+    heading: "Hear Claude Code's answers read aloud",
+    blurb: "A short video: click Read aloud under an answer in the chat, follow the marked sentence and word, pause, and read on from any word.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

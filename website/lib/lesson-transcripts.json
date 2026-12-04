@@ -5496,5 +5496,135 @@
    128.6,
    "the session never stopped."
   ]
+ ],
+ "lpm-read-aloud": [
+  [
+   1,
+   "lpm can read an agent's answer out loud, right in the chat."
+  ],
+  [
+   5,
+   "Here's how to start a reading, follow along, and control it."
+  ],
+  [
+   8.9,
+   "Here, Claude Code has just finished in the docs-site project."
+  ],
+  [
+   13.5,
+   "Click Chat, at the right of the tab bar,"
+  ],
+  [
+   15.5,
+   "to see its work as a conversation."
+  ],
+  [
+   18.2,
+   "Claude's answer is at the bottom,"
+  ],
+  [
+   20.3,
+   "with a row of buttons under it. Click the speaker, Read aloud."
+  ],
+  [
+   24.4,
+   "Regenerated the API reference from the current routes,"
+  ],
+  [
+   28.1,
+   "authentication now documents header auth,"
+  ],
+  [
+   30.7,
+   "webhooks gets its own page,"
+  ],
+  [
+   32.4,
+   "and both render through a shared ApiEndpoint component."
+  ],
+  [
+   36.7,
+   "That's lpm reading, in a voice made right on your Mac."
+  ],
+  [
+   41.3,
+   "Click Pause to stop it there."
+  ],
+  [
+   43.6,
+   "As it reads, lpm marks the sentence,"
+  ],
+  [
+   47,
+   "and the word you're hearing, and scrolls to keep them in view."
+  ],
+  [
+   51.2,
+   "The player sits on top of the message box,"
+  ],
+  [
+   54,
+   "so it never covers what you type."
+  ],
+  [
+   56,
+   "It shows the sentence being read,"
+  ],
+  [
+   57.7,
+   "the time and the speed, with a button that goes back five seconds."
+  ],
+  [
+   61.2,
+   "To hear part of it again,"
+  ],
+  [
+   62.9,
+   "double-click a word, and it reads from there."
+  ],
+  [
+   65.9,
+   "webhooks gets its own page,"
+  ],
+  [
+   67.6,
+   "and both render through a shared ApiEndpoint component."
+  ],
+  [
+   71.9,
+   "The dev server hot-reloaded;"
+  ],
+  [
+   73.8,
+   "the updated pages are live under /docs/api."
+  ],
+  [
+   78.4,
+   "At the end of the answer,"
+  ],
+  [
+   80.4,
+   "the player goes away by itself."
+  ],
+  [
+   82.9,
+   "To start over, click Read aloud again."
+  ],
+  [
+   86.3,
+   "Regenerated the API reference from the current routes,"
+  ],
+  [
+   90.1,
+   "And click the X to stop it at any time."
+  ],
+  [
+   94.2,
+   "So under any answer in the chat, click Read aloud,"
+  ],
+  [
+   97.8,
+   "and hear what your agent said while you get on with something else."
+  ]
  ]
 }

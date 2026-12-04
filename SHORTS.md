@@ -88,3 +88,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Claude Code in the terminal, or as a chat
 - Claude does my to-do list now
 - Watch Claude while you work elsewhere
+- Claude reads its answers out loud

@@ -282,6 +282,13 @@ const LESSONS = {
       "lpm can show a Claude Code tab as a chat instead of a terminal: start a prompt in the terminal, switch to the chat mid-run, send the next prompt and answer Claude's question with a click, then read the same kind of chat on your phone in lpm Link.",
     uploadDate: "2026-12-03T09:00:00+00:00",
   },
+  "lpm-read-aloud": {
+    id: "udCe4e3vP3k",
+    name: "Read Aloud in lpm: Hear Claude Code's Answers in the Chat",
+    description:
+      "lpm can read a coding agent's answer out loud in its chat view: click Read aloud under Claude Code's reply, and lpm reads it in a voice made on your Mac, marking the sentence and the word you're hearing.",
+    uploadDate: "2026-12-04T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

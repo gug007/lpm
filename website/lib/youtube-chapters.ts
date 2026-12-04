@@ -433,4 +433,13 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [100, "On your phone"],
     ],
   },
+  "lpm-read-aloud": {
+    seconds: 106,
+    chapters: [
+      [0, "Start a reading"],
+      [36, "Follow along"],
+      [61, "Read from any word"],
+      [82, "Stop"],
+    ],
+  },
 };
