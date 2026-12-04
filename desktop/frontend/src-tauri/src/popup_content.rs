@@ -107,6 +107,7 @@ pub(crate) fn content(
             return Ok(saved.clone());
         }
     }
+    crate::label_probes::refresh_with_page(project, action);
     let made = make(project, action, &site);
     let kept = popup_cache::keep_last_good(last.map(|(_, saved)| saved), made);
     popup_cache::remember(key, config, kept.clone());

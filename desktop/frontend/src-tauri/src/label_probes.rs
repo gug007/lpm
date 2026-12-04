@@ -178,6 +178,12 @@ pub(crate) fn refresh_for_change(project: &str, action: &str) -> bool {
     settled
 }
 
+/// An action's popup or app running its commands again: its button's label
+/// runs again beside it, so the button reads what the page does.
+pub(crate) fn refresh_with_page(project: &str, action: &str) {
+    refresh_action(project, action, Duration::ZERO);
+}
+
 /// Hovering a `labelRefreshOnHover` button.
 #[tauri::command]
 pub fn refresh_action_label(project_name: String, action_name: String) {

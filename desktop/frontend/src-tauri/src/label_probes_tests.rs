@@ -221,3 +221,26 @@ fn markup_keeps_every_line_from_the_first_tag() {
         ""
     );
 }
+
+#[test]
+fn a_page_run_reruns_its_buttons_label_even_one_that_just_ran() {
+    let key = "\n/tmp/pg\necho page-label";
+    read(
+        ("pg", "usage"),
+        None,
+        "/tmp/pg".into(),
+        "echo page-label".into(),
+        Duration::from_secs(900),
+        false,
+    );
+    {
+        let mut probes = probes().lock().unwrap();
+        let probe = probes.get_mut(key).unwrap();
+        probe.due = false;
+        probe.ran_at = Some(Instant::now());
+    }
+    refresh_with_page("pg", "other");
+    assert!(!probes().lock().unwrap()[key].due);
+    refresh_with_page("pg", "usage");
+    assert!(probes().lock().unwrap()[key].due);
+}
