@@ -92,13 +92,13 @@ struct ConversationWork: Equatable {
     let rows: [ConversationRow]
     /// Calls still failed when the turn ended, shown without opening it.
     var failed: [ConversationItem] = []
-    /// Failed calls a later run of the same step put right.
+    /// Failed calls a later run of the same step put right: retried.
     var fixed = 0
 
     /// "1 failed", while a call is.
     var failedLabel: String? { failed.isEmpty ? nil : "\(failed.count) failed" }
-    /// "1 failed, then passed": failures a later run of the same step put right.
-    var fixedLabel: String? { fixed == 0 ? nil : "\(fixed) failed, then passed" }
+    /// "1 retried": failures a later run of the same step put right.
+    var fixedLabel: String? { fixed == 0 ? nil : "\(fixed) retried" }
 }
 
 /// "An hour later", "3 hours later".

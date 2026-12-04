@@ -151,14 +151,14 @@ data class ConversationTurnWork(
     val rows: List<ConversationRow> = emptyList(),
     /** Calls still failed when the turn ended, shown without opening it. */
     val failed: List<ConversationStep.Call> = emptyList(),
-    /** Failed calls a later run of the same step put right. */
+    /** Failed calls a later run of the same step put right: retried. */
     val fixed: Int = 0
 ) {
     /** "1 failed", while a call is. */
     val failedLabel: String? get() = if (failed.isEmpty()) null else "${count(failed.size)} failed"
 
-    /** "1 failed, then passed": failures a later run of the same step put right. */
-    val fixedLabel: String? get() = if (fixed == 0) null else "${count(fixed)} failed, then passed"
+    /** "1 retried": failures a later run of the same step put right. */
+    val fixedLabel: String? get() = if (fixed == 0) null else "${count(fixed)} retried"
 
     private fun count(n: Int) = NumberFormat.getIntegerInstance().format(n)
 }

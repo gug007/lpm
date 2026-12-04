@@ -96,6 +96,7 @@ pub(crate) fn finished(call: &mut ToolCall, result: &Value, detail: Option<&Valu
     let tests = ran.then(|| test_summary(&text)).flatten();
     if failed {
         call.over(ToolState::Failed);
+        tried(call);
         call.note = tests.unwrap_or_else(|| failure(&text));
         return;
     }
@@ -109,6 +110,20 @@ pub(crate) fn finished(call: &mut ToolCall, result: &Value, detail: Option<&Valu
     if call.note.is_empty() {
         call.note = tests.unwrap_or_default();
     }
+}
+
+/// A file call that failed left the file as it was: "Tried to write", not "Wrote".
+pub(crate) fn tried(call: &mut ToolCall) {
+    if !matches!(call.what, What::Edit | What::Read) {
+        return;
+    }
+    let verb = match call.verb.as_str() {
+        "Wrote" => "Tried to write",
+        "Edited" => "Tried to edit",
+        "Read" => "Tried to read",
+        _ => return,
+    };
+    call.verb = verb.into();
 }
 
 /// What a call's result says it did.

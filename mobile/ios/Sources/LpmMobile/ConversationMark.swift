@@ -1,17 +1,19 @@
 import SwiftUI
 
 /// How a call went, told by its shape as well as its colour, as on the desktop:
-/// a spinner while it runs, then a check, a cross, or a dash for one its agent
-/// stopped before it came back.
+/// a spinner while it runs, then a check, a cross, a turning arrow for a failure a
+/// later run of the same step put right, or a dash for one its agent stopped before
+/// it came back.
 struct ConversationMark: View {
     enum Tone {
-        case running, done, failed, stopped
+        case running, done, failed, retried, stopped
 
         var word: String {
             switch self {
             case .running: "Running"
             case .done: "Done"
             case .failed: "Failed"
+            case .retried: "Retried"
             case .stopped: "Stopped"
             }
         }
@@ -19,14 +21,14 @@ struct ConversationMark: View {
 
     let tone: Tone
 
-    init(state: ConversationTool.State, running: Bool) {
-        tone = Self.tone(state: state, running: running)
+    init(state: ConversationTool.State, running: Bool, retried: Bool = false) {
+        tone = Self.tone(state: state, running: running, retried: retried)
     }
 
-    static func tone(state: ConversationTool.State, running: Bool) -> Tone {
+    static func tone(state: ConversationTool.State, running: Bool, retried: Bool = false) -> Tone {
         if running { return .running }
         switch state {
-        case .failed: return .failed
+        case .failed: return retried ? .retried : .failed
         case .done: return .done
         case .running: return .stopped
         }
@@ -38,6 +40,7 @@ struct ConversationMark: View {
             case .running: ConversationSpinner()
             case .done: symbol("checkmark", .green)
             case .failed: symbol("xmark", .red)
+            case .retried: symbol("arrow.counterclockwise", .secondary)
             case .stopped: symbol("minus", .secondary)
             }
         }

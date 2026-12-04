@@ -1,4 +1,5 @@
 import { HOUR, startOfDay } from "../sendLater/time";
+import { markRetried } from "./failures";
 import { replyMetaOf, type ReplyMeta } from "./replyMeta";
 import { turnEnd, workedOf, type TurnEnd } from "./turnEnd";
 import { tally, type WorkTally } from "./workTally";
@@ -65,6 +66,8 @@ const isPlan = (item: ConversationItem): item is PlanItem => item.kind === "tool
 //   it happened, while the live turn's newest is pinned under the list (`livePlan`);
 // - a finished turn's closing words are its reply, which stays out of the fold
 //   and keeps its actions under it, drawn as one entry when written in pieces;
+// - a failed call that a later run of the same step in its turn put right is
+//   retried, the live turn's too, so it reads the same everywhere;
 // - a day divider where the date changes, and a gap where a prompt comes over
 //   an hour after what came before.
 // The last turn counts as finished only once the agent isn't `live`. A run of
@@ -81,7 +84,7 @@ export function conversationRows(
   const starts = items.flatMap((item, i) => (i === 0 || opensTurn(item) ? [i] : []));
   let lastAt: number | undefined;
   starts.forEach((start, n) => {
-    const turn = items.slice(start, starts[n + 1] ?? items.length);
+    const turn = markRetried(items.slice(start, starts[n + 1] ?? items.length));
     const finished = n < starts.length - 1 || !live;
     const prompt = opensTurn(turn[0]) ? turn[0] : undefined;
     if (prompt?.at !== undefined && lastAt !== undefined) {

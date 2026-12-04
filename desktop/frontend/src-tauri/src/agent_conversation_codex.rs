@@ -8,7 +8,7 @@ use crate::agent_conversation::{
 };
 use crate::agent_conversation_outcome::test_summary;
 use crate::agent_conversation_thought as thought;
-use crate::agent_conversation_tools::{exited, files, last_line, one_line, short_command};
+use crate::agent_conversation_tools::{exited, files, last_line, one_line, short_command, tried};
 use crate::agent_conversation_turn::{Context, TurnTally};
 use crate::agent_usage::timestamp_millis;
 use serde_json::Value;
@@ -272,6 +272,7 @@ fn settle(call: &mut ToolCall, item: &Value) {
     match str_of(item, "status") {
         "failed" | "declined" => {
             call.over(ToolState::Failed);
+            tried(call);
             if let Some(reason) = last_line(error(item)) {
                 call.note = reason;
             }

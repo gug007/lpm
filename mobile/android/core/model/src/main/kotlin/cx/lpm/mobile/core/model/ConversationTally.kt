@@ -75,7 +75,11 @@ internal fun tally(
         }
         if (n > 0) ConversationWorkPart(kind, kind.text(n)) else null
     }
-    val (failed, fixed) = failures(calls)
+    val failed = calls.mapNotNull { item ->
+        item.tool?.takeIf { it.state == ConversationTool.State.Failed && !it.retried }
+            ?.let { ConversationStep.Call(item, it) }
+    }
+    val fixed = tools.count { it.retried }
     return ConversationTurnWork(
         turn = turn,
         worked = worked,
@@ -87,21 +91,20 @@ internal fun tally(
 }
 
 /**
- * A turn's failed calls: those still failed, and how many a later run of the same
- * step put right, so a fixed failure doesn't read as an open one.
+ * A turn's items, each failed call that a later run of the same step put right marked
+ * [ConversationTool.retried], so it draws as tried again rather than as a failure (the
+ * desktop's markRetried).
  */
-private fun failures(calls: List<ConversationItem>): Pair<List<ConversationStep.Call>, Int> {
-    val failed = mutableListOf<ConversationStep.Call>()
-    var fixed = 0
-    calls.forEachIndexed { i, item ->
-        val call =
-            item.tool?.takeIf { it.state == ConversationTool.State.Failed } ?: return@forEachIndexed
-        val putRight = calls.drop(i + 1).any { later ->
+internal fun markRetried(turn: List<ConversationItem>): List<ConversationItem> =
+    turn.mapIndexed { i, item ->
+        val call = item.tool
+            ?.takeIf { it.state == ConversationTool.State.Failed && !it.retried }
+            ?: return@mapIndexed item
+        val putRight = turn.subList(i + 1, turn.size).any { later ->
             val tool = later.tool ?: return@any false
             tool.state == ConversationTool.State.Done && tool.what == call.what &&
                 tool.subject == call.subject && tool.path == call.path
         }
-        if (putRight) fixed++ else failed += ConversationStep.Call(item, call)
+        if (!putRight) return@mapIndexed item
+        item.copy(kind = ConversationItem.Kind.Tool(call.copy(retried = true)))
     }
-    return failed to fixed
-}

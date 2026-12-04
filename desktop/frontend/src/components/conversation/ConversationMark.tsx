@@ -1,4 +1,4 @@
-import { Check, LoaderCircle, Minus, X } from "lucide-react";
+import { Check, LoaderCircle, Minus, RotateCcw, X } from "lucide-react";
 import type { ToolState } from "../../conversation/types";
 
 const MARKS = {
@@ -9,14 +9,16 @@ const MARKS = {
   },
   done: { Icon: Check, label: "Done", tone: "text-[var(--accent-green)]" },
   failed: { Icon: X, label: "Failed", tone: "text-[var(--accent-red)]" },
+  retried: { Icon: RotateCcw, label: "Retried", tone: "text-[var(--text-muted)]" },
   stopped: { Icon: Minus, label: "Stopped", tone: "text-[var(--text-muted)]" },
 } as const;
 
 export type MarkTone = keyof typeof MARKS;
 
-// A call that was running when its agent stopped will never finish.
-export function markTone(state: ToolState, live: boolean): MarkTone {
-  if (state === "failed") return "failed";
+// A call that was running when its agent stopped will never finish; a failed
+// one a later run of the same step put right was retried.
+export function markTone(state: ToolState, live: boolean, retried?: boolean): MarkTone {
+  if (state === "failed") return retried ? "retried" : "failed";
   if (state === "running") return live ? "running" : "stopped";
   return "done";
 }

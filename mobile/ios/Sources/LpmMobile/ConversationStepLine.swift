@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// A line of a steps card that opens to more below it, tinted red when it failed,
-/// or a call inside an opened line. In the compact chat the thought that came with
-/// the step sits at the line's end, a control of its own, its words opening under it.
+/// A line of a steps card that opens to more below it, tinted red when it failed and
+/// wasn't `retried`, or a call inside an opened line. In the compact chat the thought
+/// that came with the step sits at the line's end, a control of its own, its words
+/// opening under it.
 struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: View>: View {
     let state: ConversationTool.State
     let running: Bool
+    /// A failure a later run of the same step put right.
+    var retried = false
     let spoken: String
     var nested = false
     var thought: ConversationTool? = nil
@@ -19,7 +22,7 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
     @State private var thinking = false
 
     var body: some View {
-        ConversationStepBox(nested: nested, failed: state == .failed) {
+        ConversationStepBox(nested: nested, failed: state == .failed && !retried) {
             if let thought {
                 HStack(spacing: 0) {
                     button
@@ -38,7 +41,7 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
     private var button: some View {
         Button { expanded.toggle() } label: {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                ConversationMark(state: state, running: running)
+                ConversationMark(state: state, running: running, retried: retried)
                 line(expanded)
                 Spacer(minLength: 4)
                 trailing()
@@ -48,35 +51,35 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(ConversationMark.tone(state: state, running: running).word), \(spoken)")
+        .accessibilityLabel("\(ConversationMark.tone(state: state, running: running, retried: retried).word), \(spoken)")
         .accessibilityValue(expanded ? "Expanded" : "Collapsed")
     }
 }
 
 extension ConversationStepLine where Trailing == EmptyView {
-    init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false,
+    init(state: ConversationTool.State, running: Bool, retried: Bool = false, spoken: String, nested: Bool = false,
          thought: ConversationTool? = nil, @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
          @ViewBuilder detail: @escaping () -> Detail, @ViewBuilder folded: @escaping () -> Folded) {
-        self.init(state: state, running: running, spoken: spoken, nested: nested, thought: thought, line: line,
-                  trailing: { EmptyView() }, detail: detail, folded: folded)
+        self.init(state: state, running: running, retried: retried, spoken: spoken, nested: nested, thought: thought,
+                  line: line, trailing: { EmptyView() }, detail: detail, folded: folded)
     }
 }
 
 extension ConversationStepLine where Folded == EmptyView {
-    init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false,
+    init(state: ConversationTool.State, running: Bool, retried: Bool = false, spoken: String, nested: Bool = false,
          thought: ConversationTool? = nil, @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
          @ViewBuilder trailing: @escaping () -> Trailing, @ViewBuilder detail: @escaping () -> Detail) {
-        self.init(state: state, running: running, spoken: spoken, nested: nested, thought: thought, line: line,
-                  trailing: trailing, detail: detail, folded: { EmptyView() })
+        self.init(state: state, running: running, retried: retried, spoken: spoken, nested: nested, thought: thought,
+                  line: line, trailing: trailing, detail: detail, folded: { EmptyView() })
     }
 }
 
 extension ConversationStepLine where Trailing == EmptyView, Folded == EmptyView {
-    init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false,
+    init(state: ConversationTool.State, running: Bool, retried: Bool = false, spoken: String, nested: Bool = false,
          thought: ConversationTool? = nil, @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
          @ViewBuilder detail: @escaping () -> Detail) {
-        self.init(state: state, running: running, spoken: spoken, nested: nested, thought: thought, line: line,
-                  trailing: { EmptyView() }, detail: detail, folded: { EmptyView() })
+        self.init(state: state, running: running, retried: retried, spoken: spoken, nested: nested, thought: thought,
+                  line: line, trailing: { EmptyView() }, detail: detail, folded: { EmptyView() })
     }
 }
 

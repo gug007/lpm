@@ -139,6 +139,7 @@
     <string name="conversation_mark_running">Running</string>
     <string name="conversation_mark_done">Done</string>
     <string name="conversation_mark_failed">Failed</string>
+    <string name="conversation_mark_retried">Retried</string>
     <string name="conversation_mark_stopped">Stopped</string>
     <string name="conversation_step_stopped">stopped</string>
     <string name="conversation_show_report">Show the full report</string>
@@ -165,6 +166,10 @@
     <plurals name="conversation_failed">
         <item quantity="one">%d failed</item>
         <item quantity="other">%d failed</item>
+    </plurals>
+    <plurals name="conversation_retried">
+        <item quantity="one">%d retried</item>
+        <item quantity="other">%d retried</item>
     </plurals>
     <plurals name="conversation_agent_steps">
         <item quantity="one">%1$s step</item>

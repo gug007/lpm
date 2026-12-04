@@ -67,6 +67,8 @@ private val ConversationItem.isPlan: Boolean get() = tool?.todos != null
  *   happened, while the live turn's newest is pinned under the list ([livePlan]);
  * - a finished turn's closing words are its reply, which stays out of the fold and
  *   keeps its actions under it, drawn as one entry when written in pieces;
+ * - a failed call that a later run of the same step in its turn put right is retried,
+ *   the live turn's too, so it reads the same everywhere;
  * - a day divider where the date changes, the first only when it isn't [today], and a
  *   gap where a prompt comes over an hour after what came before.
  *
@@ -93,7 +95,7 @@ fun ConversationRow.Companion.rows(
     val starts = items.indices.filter { it == 0 || items[it].opensTurn }
     var lastAt: Long? = null
     starts.forEachIndexed { n, start ->
-        val turn = items.subList(start, starts.getOrElse(n + 1) { items.size })
+        val turn = markRetried(items.subList(start, starts.getOrElse(n + 1) { items.size }))
         val finished = n < starts.lastIndex || !live
         val prompt = turn.first().takeIf { it.opensTurn }
         val promptAt = prompt?.at

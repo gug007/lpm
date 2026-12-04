@@ -90,6 +90,8 @@ export interface ToolItem extends Entry {
   removed?: number;
   note?: string;
   state: ToolState;
+  /** On a failed call: a later run of the same step in its turn passed. */
+  retried?: true;
   /** On a to-do update: the whole list after it. */
   todos?: Todo[];
   /** On a subagent's call. */

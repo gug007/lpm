@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -44,10 +45,9 @@ internal fun ConversationToolRow(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-    val failed = tool.state == ConversationTool.State.Failed
     val added = tool.added
     val removed = tool.removed
-    val tone = MarkTone.of(tool.state, running = live && tool.isRunning)
+    val tone = MarkTone.of(tool.state, running = live && tool.isRunning, retried = tool.retried)
     val stopped = tone == MarkTone.Stopped
     val spoken = spoken(tool, stopped)
     // A command the agent is still running, timed and followed under its line.
@@ -57,7 +57,7 @@ internal fun ConversationToolRow(
     if (expanded) LaunchedEffect(item.id, tool.state) { actions.onLoadDetail(item) }
     StepBox(
         nested = nested,
-        failed = failed,
+        failed = tone == MarkTone.Failed,
         modifier = modifier,
         menu = {
             ConversationStepMenu(
@@ -113,7 +113,8 @@ internal fun ConversationToolRow(
 /**
  * A run of calls on one line, opening to each of them: reads and searches ("Read 3 files,
  * searched twice"), or commands that are over, the way the terminal shows them ("Ran 6
- * commands · 1 failed"). [aside] ends the line, a control of its own.
+ * commands · 1 failed · 1 retried": failures still open in red, those a later run of the
+ * same command put right in tertiary). [aside] ends the line, a control of its own.
  */
 @Composable
 internal fun ConversationCalls(
@@ -124,7 +125,11 @@ internal fun ConversationCalls(
     aside: (@Composable () -> Unit)? = null
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val failed = run.items.count { it.tool?.state == ConversationTool.State.Failed }
+    val failed = run.items.count {
+        it.tool?.let { tool -> tool.state == ConversationTool.State.Failed && !tool.retried } ==
+            true
+    }
+    val retried = run.items.count { it.tool?.retried == true }
     val running = run.items.lastOrNull {
         it.tool?.isThought == false
     }?.tool?.takeIf { it.isRunning }
@@ -144,10 +149,15 @@ internal fun ConversationCalls(
     } else {
         ""
     }
+    val tried = if (run is ConversationStep.Commands && retried > 0) {
+        pluralStringResource(R.plurals.conversation_retried, retried, retried)
+    } else {
+        ""
+    }
     StepBox(nested = false, failed = false, modifier = modifier) {
         StepLine(
             expanded = expanded,
-            spoken = listOf(label, note).filter { it.isNotEmpty() }.joinToString(", "),
+            spoken = listOf(label, note, tried).filter { it.isNotEmpty() }.joinToString(", "),
             onClick = { expanded = !expanded },
             onLongClick = null,
             tone = when {
@@ -159,7 +169,7 @@ internal fun ConversationCalls(
             aside = aside
         ) {
             Text(
-                text = stepWords(label, note = note, failed = true),
+                text = stepWords(label, note = note, failed = true, tried = tried),
                 modifier = Modifier.weight(1f, fill = false),
                 style = LpmTheme.typography.subheadline,
                 maxLines = stepLineLimit(),
@@ -187,31 +197,45 @@ private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString = s
     note = note(tool, stopped),
     failed = tool.state == ConversationTool.State.Failed,
     subject = tool.subject,
-    code = tool.code
+    code = tool.code,
+    retried = tool.retried
 )
 
-/** A step line's words: what was done, what on, and how it went, in red when that's a failure. */
+/**
+ * A step line's words: what was done, what on, and how it went, in red when that's a
+ * failure, then [tried], how many failures were put right. A [retried] line, a failure a
+ * later run of the same step put right, recedes: its subject secondary, the rest tertiary.
+ */
 @Composable
 private fun stepWords(
     lead: String,
     note: String,
     failed: Boolean,
     subject: String = "",
-    code: Boolean = false
+    code: Boolean = false,
+    retried: Boolean = false,
+    tried: String = ""
 ): AnnotatedString {
     val colors = LpmTheme.colors
+    val muted = if (retried) colors.tertiaryLabel else colors.secondaryLabel
     return buildAnnotatedString {
-        withStyle(SpanStyle(color = colors.secondaryLabel)) { append(lead) }
+        withStyle(SpanStyle(color = muted)) { append(lead) }
         if (subject.isNotEmpty()) {
             append(" ")
-            withStyle(SpanStyle(fontFamily = if (code) FontFamily.Monospace else null)) {
-                append(subject)
-            }
+            withStyle(
+                SpanStyle(
+                    color = if (retried) colors.secondaryLabel else Color.Unspecified,
+                    fontFamily = if (code) FontFamily.Monospace else null
+                )
+            ) { append(subject) }
         }
         if (note.isNotEmpty()) {
-            withStyle(SpanStyle(color = if (failed) colors.red else colors.secondaryLabel)) {
+            withStyle(SpanStyle(color = if (failed && !retried) colors.red else muted)) {
                 append(" · $note")
             }
+        }
+        if (tried.isNotEmpty()) {
+            withStyle(SpanStyle(color = colors.tertiaryLabel)) { append(" · $tried") }
         }
     }
 }

@@ -132,7 +132,8 @@ internal fun agentTime(agent: ConversationRow.Agent, tone: MarkTone, now: Long):
 
         MarkTone.Stopped -> stringResource(tone.word)
 
-        MarkTone.Done, MarkTone.Failed -> agent.run.took?.let { formatDuration(it.roundToLong()) }
+        MarkTone.Done, MarkTone.Failed, MarkTone.Retried ->
+            agent.run.took?.let { formatDuration(it.roundToLong()) }
     }
 }
 

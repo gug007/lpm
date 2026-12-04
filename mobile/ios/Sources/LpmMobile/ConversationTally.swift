@@ -51,7 +51,9 @@ extension ConversationWork {
         let calls = work.compactMap(\.tool).filter { $0.todos == nil && !$0.isThought }
         let edited = Set(calls.filter { $0.what == "edit" && $0.state == .done && !$0.path.isEmpty }.map(\.path))
         let of = { (what: String) in calls.filter { $0.what == what && $0.agent == nil }.count }
-        let (failed, fixed) = Self.failures(work.filter { $0.tool != nil && $0.tool?.todos == nil })
+        let steps = work.filter { $0.tool != nil && $0.tool?.todos == nil }
+        let failed = steps.filter { $0.tool?.state == .failed && $0.tool?.retried == false }
+        let fixed = steps.filter { $0.tool?.retried == true }.count
         let parts = [
             ConversationWorkPart(.agents, calls.filter { $0.agent != nil }.count),
             ConversationWorkPart(.read, of("read")),
@@ -63,21 +65,20 @@ extension ConversationWork {
         self.init(turn: turn, worked: worked, parts: parts, rows: rows, failed: failed, fixed: fixed)
     }
 
-    /// A turn's failed calls: those still failed, and how many a later run of the
-    /// same step put right, so a fixed failure doesn't read as an open one.
-    private static func failures(_ calls: [ConversationItem]) -> ([ConversationItem], Int) {
-        var failed: [ConversationItem] = []
-        var fixed = 0
-        for (i, item) in calls.enumerated() {
-            guard let call = item.tool, call.state == .failed else { continue }
-            let putRight = calls[(i + 1)...].contains { later in
-                guard let tool = later.tool else { return false }
-                return tool.state == .done && tool.what == call.what && tool.subject == call.subject
-                    && tool.path == call.path
-            }
-            if putRight { fixed += 1 } else { failed.append(item) }
+}
+
+/// A turn's items, each failed call that a later run of the same step put right
+/// marked `retried`, so it draws as tried again rather than as a failure (the
+/// desktop's markRetried).
+func markRetried(_ turn: [ConversationItem]) -> [ConversationItem] {
+    turn.enumerated().map { i, item in
+        guard let call = item.tool, call.state == .failed, !call.retried else { return item }
+        let putRight = turn[(i + 1)...].contains { later in
+            guard let tool = later.tool else { return false }
+            return tool.state == .done && tool.what == call.what && tool.subject == call.subject
+                && tool.path == call.path
         }
-        return (failed, fixed)
+        return putRight ? item.retried : item
     }
 }
 

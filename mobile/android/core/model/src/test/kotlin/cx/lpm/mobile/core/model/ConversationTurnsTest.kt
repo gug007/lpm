@@ -168,7 +168,51 @@ class ConversationTurnsTest {
         assertEquals(listOf("x2"), work.failed.map { it.item.id })
         assertEquals(1, work.fixed)
         assertEquals("1 failed", work.failedLabel)
-        assertEquals("1 failed, then passed", work.fixedLabel)
+        assertEquals("1 retried", work.fixedLabel)
+    }
+
+    @Test
+    fun `marks a failed call a later run of the same step put right as retried, live or not`() {
+        fun run(id: String, subject: String, state: ConversationTool.State) = ConversationItem(
+            id,
+            Kind.Tool(ConversationTool("run", "Ran", subject, true, "", null, null, "", state))
+        )
+        fun retried(rows: List<ConversationRow>): Map<String, Boolean> = rows.flatMap { row ->
+            when (row) {
+                is ConversationRow.Steps -> row.steps
+
+                is ConversationRow.Work -> row.work.rows.filterIsInstance<ConversationRow.Steps>()
+                    .flatMap { it.steps }
+
+                else -> emptyList()
+            }
+        }.flatMap { it.items }.associate { it.id to (it.tool?.retried == true) }
+        val failed = ConversationTool.State.Failed
+        val done = ConversationTool.State.Done
+        val items = listOf(
+            prompt("p"),
+            run("x1", "npm test", failed),
+            run("x2", "npm run lint", failed),
+            run("x3", "npm test", done)
+        )
+        assertEquals(
+            mapOf("x1" to true, "x2" to false, "x3" to false),
+            retried(rows(items, live = true))
+        )
+        // Only a later run in the same turn puts a failure right.
+        val later = listOf(
+            prompt("p"),
+            run("x1", "npm test", failed),
+            text("t"),
+            prompt("q"),
+            run("x2", "npm test", done)
+        )
+        assertEquals(false, retried(rows(later))["x1"])
+        // A call stays failed; only how it draws changes.
+        val marked = markRetried(items)
+        assertEquals(failed, marked[1].tool?.state)
+        assertEquals(true, marked[1].tool?.retried)
+        assertTrue(marked[2] === items[2])
     }
 
     @Test

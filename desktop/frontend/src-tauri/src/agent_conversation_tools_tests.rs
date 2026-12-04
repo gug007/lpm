@@ -69,6 +69,19 @@ fn a_new_file_is_created() {
 }
 
 #[test]
+fn a_failed_file_call_says_it_only_tried() {
+    let failed = |name: &str| {
+        let mut call = started(name, &json!({"file_path": "/p/video.json"})).unwrap();
+        let text = "<tool_use_error>File has not been read yet.</tool_use_error>";
+        finished(&mut call, &json!({"is_error": true, "content": text}), None);
+        call.verb
+    };
+    assert_eq!(failed("Write"), "Tried to write");
+    assert_eq!(failed("Edit"), "Tried to edit");
+    assert_eq!(failed("Read"), "Tried to read");
+}
+
+#[test]
 fn a_failure_says_how() {
     let failed = |text: &str| {
         let mut call = started("Bash", &json!({"command": "npm test"})).unwrap();

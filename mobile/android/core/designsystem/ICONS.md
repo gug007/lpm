@@ -254,6 +254,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `arrow.down.and.line.horizontal.and.arrow.up` | `compress` | 16 dp | "Context compacted." in a conversation | |
 | `cpu` / `doc.text` / `magnifyingglass` / `pencil` / `terminal` / `ellipsis` (work line) | `memory` / `description` / `search` / `edit` / `terminal` / `more_horiz` | 1 em, inline | a finished turn's work line before "1 agent", "read 3", "searched 1", "edited 5", "ran 2", "2 more" | |
 | `cpu` (agents card) | `memory` | 16 dp | the header of subagents sent off together, "3 agents · 2 running" | |
+| `arrow.counterclockwise` (step mark) | `replay` | 16 dp | a conversation step's mark when a later run of the same step put its failure right, in the "Stopped" mark's grey | "Retried" |
 | `person.2` (teammates) | `group` | 18 dp card, 16 dp header | a teammate's message card, in its color; the header of several, "3 teammate messages" | |
 | `checkmark` / `xmark` (teammate tag) | `check` / `close` | 12 dp | a teammate's "Finished" and "Stopped" tags | |
 | `doc.on.doc` / `checkmark` (teammate card) | `content_copy` / `check` | 16 dp | a teammate's card header: Copy, then "Copied"; an opened teammate line's Copy at 14 dp | "Copy" / "Copied" |

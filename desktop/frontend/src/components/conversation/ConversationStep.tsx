@@ -23,8 +23,9 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
   const { openFile } = useConversationScope();
   const live = useConversationState((state) => state.live);
   const previewed = useConversationState((state) => state.preview === item.id);
-  const failed = item.state === "failed";
-  const tone = markTone(item.state, live);
+  const tone = markTone(item.state, live, item.retried);
+  const failed = tone === "failed";
+  const retried = tone === "retried";
   const running = tone === "running" && item.what === "run";
   const verb = tone === "stopped" ? (item.past ?? item.verb) : item.verb;
   const note = tone === "stopped" ? [item.note, "stopped"].filter(Boolean).join(" · ") : item.note;
@@ -42,9 +43,13 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
     <div className={failed ? FAILED_TINT : undefined}>
       <ConversationFoldRow open={open} onToggle={() => setOpen(!open)} onContextMenu={onContextMenu} aside={aside}>
         <ConversationMark tone={tone} />
-        <span className="shrink-0 text-[var(--text-secondary)]">{verb}</span>
+        <span className={`shrink-0 ${retried ? "text-[var(--text-muted)]" : "text-[var(--text-secondary)]"}`}>{verb}</span>
         {item.subject && (
-          <span className={`min-w-0 truncate text-[var(--text-primary)] ${item.code ? MONO : ""}`}>{item.subject}</span>
+          <span
+            className={`min-w-0 truncate ${retried ? "text-[var(--text-secondary)]" : "text-[var(--text-primary)]"} ${item.code ? MONO : ""}`}
+          >
+            {item.subject}
+          </span>
         )}
         {note && (
           <span

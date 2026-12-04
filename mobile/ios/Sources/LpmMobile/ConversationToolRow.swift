@@ -46,8 +46,8 @@ struct ConversationToolRow: View, Equatable {
     }
 
     private var stepLine: some View {
-        ConversationStepLine(state: tool.state, running: tool.state == .running && live, spoken: spoken,
-                             nested: nested, thought: thought) { expanded in
+        ConversationStepLine(state: tool.state, running: tool.state == .running && live, retried: tool.retried,
+                             spoken: spoken, nested: nested, thought: thought) { expanded in
             words
                 // At the largest sizes one line holds only a few letters.
                 .lineLimit(expanded ? nil : typeSize.isAccessibilitySize ? 3 : 1)
@@ -79,7 +79,8 @@ struct ConversationToolRow: View, Equatable {
     private var note: String { stopped ? [tool.note, "stopped"].filter { !$0.isEmpty }.joined(separator: " · ") : tool.note }
 
     private var words: Text {
-        stepWords(verb, subject: tool.subject, code: tool.code, note: note, failed: tool.state == .failed)
+        stepWords(verb, subject: tool.subject, code: tool.code, note: note, failed: tool.state == .failed,
+                  retried: tool.retried)
     }
 
     private var spoken: String {
@@ -112,13 +113,16 @@ struct ConversationCalls: View, Equatable {
     }
 
     var body: some View {
-        let failed = items.lazy.filter { $0.tool?.state == .failed }.count
+        let failed = items.lazy.filter { $0.tool?.state == .failed && $0.tool?.retried == false }.count
+        let retried = items.lazy.filter { $0.tool?.retried == true }.count
         let lastRunning = items.last { $0.tool?.isThought == false }?.tool?.state == .running
         let label = commands ? commandsLabel(items) : lookupsLabel(items, live: live)
         let note = commands && failed > 0 ? "\(failed) failed" : nil
+        let tried = commands && retried > 0 ? "\(retried) retried" : nil
         ConversationStepLine(state: failed > 0 ? .failed : lastRunning ? .running : .done, running: live && lastRunning,
-                             spoken: [label, note].compactMap { $0 }.joined(separator: ", "), thought: thought) { _ in
-            stepWords(label, note: note ?? "", failed: true)
+                             spoken: [label, note, tried].compactMap { $0 }.joined(separator: ", "),
+                             thought: thought) { _ in
+            words(label, failed: note, retried: tried)
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
         } detail: {
             ForEach(items) { item in
@@ -131,18 +135,30 @@ struct ConversationCalls: View, Equatable {
             }
         }
     }
+
+    /// "Ran 4 commands · 1 failed · 1 retried": failures still open in red, those a
+    /// later run of the same command put right in tertiary.
+    private func words(_ label: String, failed: String?, retried: String?) -> Text {
+        let text = stepWords(label, note: failed ?? "", failed: true)
+        guard let retried else { return text }
+        return text + Text(" · \(retried)").font(.subheadline).foregroundStyle(.tertiary)
+    }
 }
 
 /// A step line's words: what was done in the secondary color, what on, and how it
-/// went, in red when that's a failure.
+/// went, in red when that's a failure. A `retried` one, a failure a later run of the
+/// same step put right, recedes: its subject secondary, the rest tertiary.
 private func stepWords(_ lead: String, subject: String = "", code: Bool = false, note: String,
-                       failed: Bool) -> Text {
-    var text = Text(lead).foregroundStyle(.secondary)
+                       failed: Bool, retried: Bool = false) -> Text {
+    var text = Text(lead).foregroundStyle(retried ? .tertiary : .secondary)
     if !subject.isEmpty {
-        text = text + Text(" ") + Text(subject).font(code ? .system(.subheadline, design: .monospaced) : .subheadline)
+        let words = Text(subject).font(code ? .system(.subheadline, design: .monospaced) : .subheadline)
+        text = text + Text(" ") + (retried ? words.foregroundStyle(.secondary) : words)
     }
     if !note.isEmpty {
-        text = text + Text(" · \(note)").foregroundStyle(failed ? Color.red : Color.secondary)
+        let tone: AnyShapeStyle = retried ? AnyShapeStyle(.tertiary)
+            : failed ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary)
+        text = text + Text(" · \(note)").foregroundStyle(tone)
     }
     return text.font(.subheadline)
 }

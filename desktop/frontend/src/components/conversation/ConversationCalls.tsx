@@ -24,8 +24,9 @@ export const ConversationCalls = memo(function ConversationCalls({
   const live = useConversationState((state) => state.live);
   const [open, toggle] = useFold(id);
   const last = calls.findLast((call) => call.what !== "think") ?? calls[0];
-  const failed = calls.filter((call) => call.state === "failed").length;
-  const tone = failed > 0 ? "failed" : markTone(last.state, live);
+  const failed = calls.filter((call) => call.state === "failed" && !call.retried).length;
+  const retried = calls.filter((call) => call.retried).length;
+  const tone = failed > 0 ? "failed" : last.retried ? "done" : markTone(last.state, live);
   return (
     <div>
       <ConversationFoldRow open={open} onToggle={toggle} aside={aside}>
@@ -36,6 +37,7 @@ export const ConversationCalls = memo(function ConversationCalls({
           <>
             <span className="shrink-0 text-[var(--text-secondary)]">{commandsLabel(calls)}</span>
             {failed > 0 && <span className="min-w-0 truncate text-[var(--accent-red-text)]">· {failed} failed</span>}
+            {retried > 0 && <span className="min-w-0 truncate text-[var(--text-muted)]">· {retried} retried</span>}
           </>
         )}
       </ConversationFoldRow>

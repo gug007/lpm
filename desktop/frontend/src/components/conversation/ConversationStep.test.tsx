@@ -144,5 +144,8 @@ describe("ConversationStep", () => {
     expect(container.querySelector("button")?.textContent).toMatch(/^Ran\s*npm test\s*· stopped$/);
     show({ ...command, verb: "Ran", state: "failed", note: "2 failing" }, true);
     expect(mark()).toBe("Failed");
+    show({ ...command, verb: "Ran", state: "failed", note: "2 failing", retried: true }, true);
+    expect(mark()).toBe("Retried");
+    expect(container.innerHTML).not.toContain("accent-red");
   });
 });

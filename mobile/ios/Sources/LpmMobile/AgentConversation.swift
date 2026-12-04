@@ -14,7 +14,7 @@ struct ConversationItem: Identifiable, Equatable {
     }
 
     let id: String
-    let kind: Kind
+    private(set) var kind: Kind
     /// When the agent wrote it, from Macs that say.
     let at: Date?
     /// On an answer: the pictures and videos it names that are files on the Mac.
@@ -44,6 +44,15 @@ struct ConversationItem: Identifiable, Equatable {
     var prompt: String? {
         if case .prompt(let text, _) = kind { return text }
         return nil
+    }
+
+    /// The same failed call, marked as one a later run of the same step put right.
+    var retried: ConversationItem {
+        guard case .tool(var tool) = kind else { return self }
+        tool.retried = true
+        var item = self
+        item.kind = .tool(tool)
+        return item
     }
 
     init?(_ o: [String: Any]) {
@@ -139,6 +148,9 @@ struct ConversationTool: Equatable {
     let command: String
     /// On a thought ("Thought for 31s"): its words, when the transcript kept them.
     let thinking: String
+    /// On a failed call: a later run of the same step in its turn passed, so it draws
+    /// as tried again rather than as a failure. The phone works it out; the Mac doesn't say.
+    var retried = false
 
     /// Reading or searching: a run of these folds into one line.
     var isLookup: Bool { what == "read" || what == "search" }

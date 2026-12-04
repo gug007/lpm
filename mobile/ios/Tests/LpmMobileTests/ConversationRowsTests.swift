@@ -137,7 +137,37 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertEqual(done?.failed.map(\.id), ["x2"])
         XCTAssertEqual(done?.fixed, 1)
         XCTAssertEqual(done?.failedLabel, "1 failed")
-        XCTAssertEqual(done?.fixedLabel, "1 failed, then passed")
+        XCTAssertEqual(done?.fixedLabel, "1 retried")
+    }
+
+    func testMarksAFailedCallALaterRunOfTheSameStepPutRightAsRetriedInTheLiveTurnToo() {
+        func run(_ id: String, _ subject: String, _ state: String) -> ConversationItem {
+            tool(id, "run", ["subject": subject, "state": state])
+        }
+        func retried(_ drawn: [ConversationRow]) -> [String: Bool] {
+            let calls = drawn.flatMap { row -> [ConversationItem] in
+                switch row {
+                case .steps(let steps): return steps.flatMap(\.calls)
+                case .work(let work): return work.rows.flatMap { row -> [ConversationItem] in
+                    if case .steps(let steps) = row { return steps.flatMap(\.calls) }
+                    return []
+                }
+                default: return []
+                }
+            }
+            return Dictionary(uniqueKeysWithValues: calls.compactMap { item in item.tool.map { (item.id, $0.retried) } })
+        }
+        let items = [prompt("p"), run("x1", "npm test", "failed"), run("x2", "npm run lint", "failed"),
+                     run("x3", "npm test", "done")]
+        XCTAssertEqual(retried(rows(items, live: true)), ["x1": true, "x2": false, "x3": false])
+        // Only a later run in the same turn puts a failure right.
+        let later = [prompt("p"), run("x1", "npm test", "failed"), text("t"), prompt("q"), run("x2", "npm test", "done")]
+        XCTAssertEqual(retried(rows(later))["x1"], false)
+        // A call stays failed; only how it draws changes.
+        let marked = markRetried(items)
+        XCTAssertEqual(marked[1].tool?.state, .failed)
+        XCTAssertEqual(marked[1].tool?.retried, true)
+        XCTAssertEqual(marked[2], items[2])
     }
 
     func testKeepsAReplyWrittenInPiecesOutOfTheFoldAsOneEntry() {

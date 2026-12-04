@@ -96,7 +96,12 @@ data class ConversationTool(
      * On a command still running whose subject is what the agent said it's for: the
      * command, on one line.
      */
-    val command: String = ""
+    val command: String = "",
+    /**
+     * On a failed call: a later run of the same step in its turn passed, so it draws as
+     * tried again rather than as a failure. The phone works it out; the Mac doesn't say.
+     */
+    val retried: Boolean = false
 ) {
     enum class State { Running, Done, Failed }
 

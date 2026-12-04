@@ -66,6 +66,8 @@ extension ConversationRow {
     ///   it happened, while the live turn's newest is pinned under the list (`livePlan`);
     /// - a finished turn's closing words are its reply, which stays out of the fold
     ///   and keeps its actions under it, drawn as one entry when written in pieces;
+    /// - a failed call that a later run of the same step in its turn put right is
+    ///   retried, the live turn's too, so it reads the same everywhere;
     /// - a day divider where the date changes, and a gap where a prompt comes over
     ///   an hour after what came before.
     /// The last turn counts as finished only once the agent isn't `live`. A run of
@@ -77,7 +79,7 @@ extension ConversationRow {
         let starts = items.indices.filter { $0 == 0 || items[$0].opensTurn }
         var lastAt: Date?
         for (n, start) in starts.enumerated() {
-            let turn = Array(items[start..<(n + 1 < starts.count ? starts[n + 1] : items.count)])
+            let turn = markRetried(Array(items[start..<(n + 1 < starts.count ? starts[n + 1] : items.count)]))
             let finished = n < starts.count - 1 || !live
             let prompt = turn[0].opensTurn ? turn[0] : nil
             if let prompt, let at = prompt.at, let lastAt {
