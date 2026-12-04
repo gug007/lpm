@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Ellipsis, Reply } from "lucide-react";
 import { answerText } from "../../conversation/answerText";
+import { useCompactChat } from "../../conversation/chatDensity";
 import { footerWaits } from "../../conversation/replyFooter";
 import { replyMedia } from "../../conversation/replyMedia";
 import type { ReplyMeta } from "../../conversation/replyMeta";
@@ -28,6 +29,8 @@ import { useReplyFooter } from "./useReplyFooter";
 // Which buttons and details a reply's row shows, and when, is the reader's
 // choice (replyFooter.ts), made from that ⋯ menu.
 // What lpm made for it shows large under its words, other pictures it names small after that.
+// In the compact chat, words in the middle of a turn keep one ⋯ in the column's
+// margin, holding the rest, so nothing covers their last line.
 export function ConversationAnswer({
   text,
   lead,
@@ -68,7 +71,11 @@ export function ConversationAnswer({
     canRead: readAloud !== null,
     onMore,
   });
-  const inRow = { copy: !reply || footer.shown.copy, read: !reply || footer.shown.read, quote: !reply || footer.shown.quote };
+  const compact = useCompactChat();
+  const gutter = compact && !reply;
+  const inRow = gutter
+    ? { copy: false, read: false, quote: false }
+    : { copy: !reply || footer.shown.copy, read: !reply || footer.shown.read, quote: !reply || footer.shown.quote };
   const tucked = [...(inRow.copy ? [] : [copy]), ...(readAloud && !inRow.read ? [readAloud] : []), ...(inRow.quote ? [] : [quoteIt])];
   const waits =
     reply && footerWaits(footer.show, !!latest) && !fromMore && !customizing && !readAloud?.active
@@ -79,7 +86,7 @@ export function ConversationAnswer({
       onContextMenu={(e) => {
         if (!window.getSelection()?.toString()) onContextMenu(e);
       }}
-      className="group/entry relative min-w-0 leading-[1.55] text-[var(--text-primary)]"
+      className={`group/entry relative min-w-0 text-[var(--text-primary)] ${compact ? "leading-normal" : "leading-[1.55]"}`}
     >
       <div ref={shown} className={lead ? "flex flex-col gap-2.5" : undefined}>
         {lead?.map((piece, i) => <ConversationMarkdown key={i} text={piece} />)}
@@ -91,7 +98,7 @@ export function ConversationAnswer({
       <div ref={row} className={reply ? `-ml-1.5 mt-1.5 flex min-w-0 items-center gap-2${waits}` : undefined}>
         <ConversationEntryActions
           inline={reply}
-          className={reply ? "shrink-0" : "-top-3.5 right-0"}
+          className={reply ? "shrink-0" : gutter ? "-top-1 left-full ml-0.5" : "-top-3.5 right-0"}
           actions={[
             ...(inRow.copy ? [copyAction(shownText)] : []),
             ...(readAloud && inRow.read ? [readAloud] : []),

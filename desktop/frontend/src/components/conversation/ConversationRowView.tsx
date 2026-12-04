@@ -1,5 +1,7 @@
 import { memo } from "react";
+import { useCompactChat } from "../../conversation/chatDensity";
 import { dayLabel, gapLabel, sameRow, type ConversationRow } from "../../conversation/rows";
+import { spaceAbove } from "../../conversation/stepLines";
 import { ConversationAgent } from "./ConversationAgent";
 import { ConversationAgents } from "./ConversationAgents";
 import { ConversationAnswer } from "./ConversationAnswer";
@@ -13,6 +15,7 @@ import { ConversationTurnEnd } from "./ConversationTurnEnd";
 import { ConversationWork } from "./ConversationWork";
 
 export const ConversationRowView = memo(function ConversationRowView({ row }: { row: ConversationRow }) {
+  const compact = useCompactChat();
   switch (row.kind) {
     case "day":
       return <ConversationRule label={dayLabel(row.day)} />;
@@ -31,8 +34,10 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
     case "work":
       return (
         <ConversationWork id={row.id} work={row.work}>
-          {row.work.rows.map((inner) => (
-            <ConversationRowView key={inner.id} row={inner} />
+          {row.work.rows.map((inner, i, rows) => (
+            <div key={inner.id} className={spaceAbove(rows[i - 1], inner, compact)}>
+              <ConversationRowView row={inner} />
+            </div>
           ))}
         </ConversationWork>
       );

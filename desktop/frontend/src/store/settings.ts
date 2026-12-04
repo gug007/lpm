@@ -42,6 +42,9 @@ export interface DetachedWindowState {
 
 export type FilesTreeSide = "left" | "right";
 export type AgentTabView = "terminal" | "conversation";
+// How tight the conversation view draws: steps on cards, or on plain lines
+// the way the terminal shows them.
+export type ChatDensity = "comfortable" | "compact";
 
 export type UpdateChannel = "stable" | "beta";
 function isGenerateApproval(v: unknown): v is GenerateApprovalMode {
@@ -126,6 +129,8 @@ export interface Settings {
   agentTabView?: AgentTabView;
   // What a finished reply shows under it, and when. Unset is the default row.
   replyFooter?: ReplyFooterSetting;
+  // How tight the conversation view draws. Unset is compact.
+  chatDensity?: ChatDensity;
   autoGenerateCommitMessage?: boolean;
   autoGeneratePRDescription?: boolean;
   claudeLimitsEnabled?: boolean;
@@ -303,6 +308,7 @@ function normalize(s: main.Settings): Settings {
     filesTreeSide: s.filesTreeSide === "left" || s.filesTreeSide === "right" ? s.filesTreeSide : undefined,
     agentTabView: s.agentTabView === "conversation" || s.agentTabView === "terminal" ? s.agentTabView : undefined,
     replyFooter: normalizeReplyFooter(s.replyFooter),
+    chatDensity: s.chatDensity === "compact" || s.chatDensity === "comfortable" ? s.chatDensity : undefined,
     autoGenerateCommitMessage: s.autoGenerateCommitMessage,
     autoGeneratePRDescription: s.autoGeneratePRDescription,
     claudeLimitsEnabled: s.claudeLimitsEnabled,

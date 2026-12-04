@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { commandsLabel, lookupsLabel, sameItems } from "../../conversation/rows";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationMark, markTone } from "./ConversationMark";
@@ -14,10 +14,12 @@ export const ConversationCalls = memo(function ConversationCalls({
   id,
   kind,
   calls,
+  aside,
 }: {
   id: string;
   kind: "lookups" | "commands";
   calls: ToolItem[];
+  aside?: ReactNode;
 }) {
   const live = useConversationState((state) => state.live);
   const [open, toggle] = useFold(id);
@@ -26,7 +28,7 @@ export const ConversationCalls = memo(function ConversationCalls({
   const tone = failed > 0 ? "failed" : markTone(last.state, live);
   return (
     <div>
-      <ConversationFoldRow open={open} onToggle={toggle}>
+      <ConversationFoldRow open={open} onToggle={toggle} aside={aside}>
         <ConversationMark tone={tone} />
         {kind === "lookups" ? (
           <span className="text-[var(--text-secondary)]">{lookupsLabel(calls, live)}</span>
@@ -50,4 +52,4 @@ export const ConversationCalls = memo(function ConversationCalls({
       )}
     </div>
   );
-}, (a, b) => a.kind === b.kind && sameItems(a.calls, b.calls));
+}, (a, b) => a.kind === b.kind && a.aside === b.aside && sameItems(a.calls, b.calls));

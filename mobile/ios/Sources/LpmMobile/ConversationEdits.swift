@@ -8,12 +8,16 @@ struct ConversationEdits: View, Equatable {
     let items: [ConversationItem]
     let live: Bool
     let onOpenPath: (String) -> Void
+    /// The thought that came with them, at the line's end in the compact chat.
+    var thought: ConversationTool?
 
-    static func == (a: Self, b: Self) -> Bool { a.items == b.items && a.live == b.live && a.source == b.source }
+    static func == (a: Self, b: Self) -> Bool {
+        a.items == b.items && a.live == b.live && a.source == b.source && a.thought == b.thought
+    }
 
     var body: some View {
         let sum = ConversationEditsSum(items)
-        ConversationStepLine(state: .done, running: false, spoken: spoken(sum)) { _ in
+        ConversationStepLine(state: .done, running: false, spoken: spoken(sum), thought: thought) { _ in
             Text(sum.label)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)

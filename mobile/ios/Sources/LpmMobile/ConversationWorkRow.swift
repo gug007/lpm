@@ -2,15 +2,18 @@ import SwiftUI
 
 /// A finished turn's work behind one line, "Worked 4m 12s" and then what it came
 /// to a part a kind, each with its icon and spaced apart: "1 agent", "read 3",
-/// "edited 5", "ran 2". It opens to its rows below it.
+/// "edited 5", "ran 2". It opens to its rows below it. The compact chat draws the
+/// line as a plain one, as it does steps.
 struct ConversationWorkRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
     let id: String
     let work: ConversationWork
     let live: Bool
     let actions: ConversationRowActions
 
     private var expanded: Bool { actions.opened.wrappedValue.contains(id) }
+    private var compact: Bool { density == .compact }
     private var worked: String {
         work.worked.map { "Worked \(formatDuration(Int($0.rounded())))" } ?? "Worked"
     }
@@ -42,9 +45,10 @@ struct ConversationWorkRow: View {
                     ConversationChevron(expanded: expanded)
                 }
                 .frame(minHeight: 24)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(.horizontal, compact ? 0 : 10)
+                .padding(.vertical, compact ? 3 : 7)
+                .background(compact ? Color.clear : Color.primary.opacity(0.05),
+                            in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -52,9 +56,10 @@ struct ConversationWorkRow: View {
                 .joined(separator: ", "))
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             if expanded {
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(work.rows) { row in
+                VStack(alignment: .leading, spacing: conversationRowGap) {
+                    ForEach(Array(work.rows.enumerated()), id: \.element.id) { index, row in
                         ConversationRowView(row: row, live: live, actions: actions).equatable()
+                            .spaced(spaceAbove(index > 0 ? work.rows[index - 1] : nil, row, compact: compact))
                     }
                 }
                 .padding(.leading, 12)

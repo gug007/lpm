@@ -34,6 +34,7 @@ extension AppearanceMode {
 struct TerminalViewMenu: View {
     @Binding var mode: TerminalViewMode
     @AppStorage(AppearanceMode.conversationKey) private var appearance = AppearanceMode.system
+    @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
 
     var body: some View {
         // Toggles rather than an inline picker, which would drop the heading.
@@ -48,6 +49,12 @@ struct TerminalViewMenu: View {
                     ForEach(AppearanceMode.allCases) { Text($0.label).tag($0) }
                 } label: {
                     Label("Appearance", systemImage: "circle.lefthalf.filled")
+                }
+                .pickerStyle(.menu)
+                Picker(selection: $density) {
+                    ForEach(ConversationDensity.allCases) { Text($0.label).tag($0) }
+                } label: {
+                    Label("Layout", systemImage: "rectangle.compress.vertical")
                 }
                 .pickerStyle(.menu)
             }

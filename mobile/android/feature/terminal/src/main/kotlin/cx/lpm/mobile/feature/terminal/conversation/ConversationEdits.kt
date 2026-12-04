@@ -18,14 +18,16 @@ import cx.lpm.mobile.feature.terminal.R
 
 /**
  * Edits made one after another in a finished turn, as one line: "Edited 5 files" +24 −2.
- * The turn's end lists the files; this opens to the edits.
+ * The turn's end lists the files; this opens to the edits. [aside] ends the line, a control
+ * of its own.
  */
 @Composable
 internal fun ConversationEdits(
     items: List<ConversationItem>,
     live: Boolean,
     actions: ConversationActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    aside: (@Composable () -> Unit)? = null
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val sum = remember(items) { ConversationEditsSum.of(items) }
@@ -42,7 +44,8 @@ internal fun ConversationEdits(
             spoken = spoken,
             onClick = { expanded = !expanded },
             onLongClick = null,
-            tone = MarkTone.Done
+            tone = MarkTone.Done,
+            aside = aside
         ) {
             Text(
                 text = sum.label,

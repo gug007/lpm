@@ -246,11 +246,13 @@ enum class TerminalViewMode(val id: String) {
 
 /**
  * The view an agent tab shows now, and picking another; with the conversation's
- * [appearance] while it shows the conversation.
+ * [appearance] and [density] while it shows the conversation.
  */
 class TerminalViewChoice(
     val mode: TerminalViewMode,
     val appearance: AppearanceMode = AppearanceMode.System,
     val onPickAppearance: (AppearanceMode) -> Unit = {},
+    val density: ConversationDensity = ConversationDensity.Compact,
+    val onPickDensity: (ConversationDensity) -> Unit = {},
     val onPick: (TerminalViewMode) -> Unit
 )

@@ -59,7 +59,7 @@ private const val LARGE_TEXT_LINES = 4
 /**
  * A finished turn's work behind one line, "Worked 4m 12s" and then what it came to a part
  * a kind, each with its icon and spaced apart: "1 agent", "read 3", "edited 5", "ran 2".
- * It opens to its rows below it.
+ * It opens to its rows below it. The compact chat draws the line plain, as it does steps.
  */
 @Composable
 internal fun ConversationWorkRow(
@@ -70,6 +70,7 @@ internal fun ConversationWorkRow(
 ) {
     val work = row.work
     val colors = LpmTheme.colors
+    val compact = compactChat()
     var expanded by rememberSaveable(row.id) { mutableStateOf(false) }
     val worked = work.worked?.let {
         stringResource(R.string.conversation_worked, formatDuration(it.roundToLong()))
@@ -81,7 +82,7 @@ internal fun ConversationWorkRow(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
         Row(
             Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .then(if (compact) Modifier else Modifier.clip(RoundedCornerShape(10.dp)))
                 .clickable(interactionSource = null, indication = null, role = Role.Button) {
                     expanded = !expanded
                 }
@@ -92,8 +93,13 @@ internal fun ConversationWorkRow(
                     stateDescription = state
                 }
                 .fillMaxWidth()
-                .background(colors.label.copy(alpha = 0.05f))
-                .padding(horizontal = 10.dp, vertical = 7.dp)
+                .then(
+                    if (compact) Modifier else Modifier.background(colors.label.copy(alpha = 0.05f))
+                )
+                .padding(
+                    horizontal = if (compact) 0.dp else 10.dp,
+                    vertical = if (compact) 3.dp else 7.dp
+                )
                 .heightIn(min = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -136,8 +142,17 @@ internal fun ConversationWorkRow(
                     .padding(start = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(ROW_GAP)
             ) {
-                work.rows.forEach { inner ->
-                    key(inner.id) { ConversationRowView(inner, live = live, actions = actions) }
+                work.rows.forEachIndexed { at, inner ->
+                    key(inner.id) {
+                        ConversationRowView(
+                            inner,
+                            live = live,
+                            actions = actions,
+                            modifier = Modifier.gapAbove(
+                                rowGapAbove(work.rows.getOrNull(at - 1), inner, compact)
+                            )
+                        )
+                    }
                 }
             }
         } else if (work.failed.isNotEmpty()) {

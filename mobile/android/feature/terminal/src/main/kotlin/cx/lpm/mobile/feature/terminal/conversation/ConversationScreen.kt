@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -39,16 +39,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
-import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.ReadingFollow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationAsk
@@ -108,7 +104,7 @@ internal fun ConversationScreen(
                         .readable()
                 )
             } else {
-                Placeholder(state, Modifier.align(Alignment.Center))
+                ConversationPlaceholder(state, Modifier.align(Alignment.Center))
             }
         }
         Rows(state, actions, meter, onReadUpTo, reading, readingRow)
@@ -235,6 +231,7 @@ private fun Rows(
         }
     }
     val lift = readingLift(reading)
+    val compact = compactChat()
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -275,8 +272,19 @@ private fun Rows(
             state.plan?.let { todos ->
                 item(key = "plan") { ConversationPlanCard(todos, Modifier.readable()) }
             }
-            items(state.rows.asReversed(), key = { it.id }, contentType = { it::class }) { row ->
-                Column(Modifier.readable(), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
+            val rows = state.rows
+            itemsIndexed(
+                rows.asReversed(),
+                key = { _, row -> row.id },
+                contentType = { _, row -> row::class }
+            ) { at, row ->
+                val above = rows.getOrNull(rows.lastIndex - at - 1)
+                Column(
+                    Modifier
+                        .readable()
+                        .gapAbove(rowGapAbove(above, row, compact && row.id != state.newRow)),
+                    verticalArrangement = Arrangement.spacedBy(ROW_GAP)
+                ) {
                     if (row.id == state.newRow) ConversationNewDivider()
                     // Only the row with the previewed edit is given it, so a new one
                     // leaves the others as they are.
@@ -364,37 +372,4 @@ private fun ShowEarlier(
             }
         )
     }
-}
-
-@Composable
-private fun Placeholder(state: ConversationUiState, modifier: Modifier = Modifier) {
-    val error = state.error
-    when {
-        error != null -> EmptyState(
-            title = stringResource(R.string.conversation_error),
-            icon = painterResource(DesignR.drawable.ic_warning),
-            modifier = modifier,
-            description = { PlaceholderText(error) }
-        )
-
-        // An agent at work shows that instead, under where its answer will land.
-        state.loaded && state.live -> Unit
-
-        state.loaded -> EmptyState(
-            title = stringResource(R.string.conversation_empty),
-            icon = painterResource(DesignR.drawable.ic_chat_bubble),
-            modifier = modifier,
-            description = { PlaceholderText(stringResource(R.string.conversation_empty_detail)) }
-        )
-    }
-}
-
-@Composable
-private fun PlaceholderText(text: String) {
-    Text(
-        text = text,
-        style = LpmTheme.typography.subheadline,
-        color = LpmTheme.colors.secondaryLabel,
-        textAlign = TextAlign.Center
-    )
 }

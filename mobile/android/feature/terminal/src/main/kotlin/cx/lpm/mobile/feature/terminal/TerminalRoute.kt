@@ -136,6 +136,8 @@ internal fun TerminalRoute(
             mode = state.viewMode,
             appearance = state.conversationAppearance,
             onPickAppearance = viewModel::setConversationAppearance,
+            density = state.conversationDensity,
+            onPickDensity = viewModel::setConversationDensity,
             onPick = viewModel::setViewMode
         )
             .takeIf { state.offersView }
@@ -243,7 +245,7 @@ internal fun TerminalRoute(
                 conversation = {
                     val git by rememberUpdatedState(state.git)
                     var forkingIntoCopy by remember { mutableStateOf(false) }
-                    ConversationTheme(state.conversationAppearance) {
+                    ConversationTheme(state.conversationAppearance, state.conversationDensity) {
                         ConversationRoute(
                             target = ConversationTarget(terminal.id, terminal.project, key.session),
                             background = state.look.theme.backgroundColor,

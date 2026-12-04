@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// Above what came in since the reader last looked.
+/// Above what came in since the reader last looked; fainter in the compact chat.
 struct ConversationNewDivider: View {
+    @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
+
     var body: some View {
+        let compact = density == .compact
         HStack(spacing: 8) {
-            Rectangle().fill(Color.blue).frame(height: 1)
+            Rectangle().fill(compact ? Color.blue.opacity(0.5) : Color.blue).frame(height: 1)
             Text("New")
-                .font(.caption.weight(.semibold))
+                .font((compact ? Font.caption2 : .caption).weight(.semibold))
                 .foregroundStyle(.blue)
         }
         .accessibilityElement(children: .combine)

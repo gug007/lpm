@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { copyToClipboard } from "../../copyToClipboard";
 import type { ToolItem } from "../../conversation/types";
 import { LineCounts } from "../LineCounts";
@@ -19,7 +19,7 @@ function stepText(item: ToolItem): string {
 
 // One thing the agent did, on one line of its card; a click opens what it was
 // given and what came back. A failed call stays shut: its note says why.
-export const ConversationStep = memo(function ConversationStep({ item }: { item: ToolItem }) {
+export const ConversationStep = memo(function ConversationStep({ item, aside }: { item: ToolItem; aside?: ReactNode }) {
   const { openFile } = useConversationScope();
   const live = useConversationState((state) => state.live);
   const previewed = useConversationState((state) => state.preview === item.id);
@@ -40,7 +40,7 @@ export const ConversationStep = memo(function ConversationStep({ item }: { item:
   }
   return (
     <div className={failed ? FAILED_TINT : undefined}>
-      <ConversationFoldRow open={open} onToggle={() => setOpen(!open)} onContextMenu={onContextMenu}>
+      <ConversationFoldRow open={open} onToggle={() => setOpen(!open)} onContextMenu={onContextMenu} aside={aside}>
         <ConversationMark tone={tone} />
         <span className="shrink-0 text-[var(--text-secondary)]">{verb}</span>
         {item.subject && (

@@ -1,12 +1,14 @@
 import SwiftUI
 
 /// A line of a steps card that opens to more below it, tinted red when it failed,
-/// or a call inside an opened line.
+/// or a call inside an opened line. In the compact chat the thought that came with
+/// the step sits at the line's end, a control of its own, its words opening under it.
 struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: View>: View {
     let state: ConversationTool.State
     let running: Bool
     let spoken: String
     var nested = false
+    var thought: ConversationTool? = nil
     @ViewBuilder let line: (_ expanded: Bool) -> Line
     /// What ends the line, before its chevron.
     @ViewBuilder let trailing: () -> Trailing
@@ -14,67 +16,93 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
     /// What shows under the line while it's shut.
     @ViewBuilder var folded: () -> Folded
     @State private var expanded = false
+    @State private var thinking = false
 
     var body: some View {
         ConversationStepBox(nested: nested, failed: state == .failed) {
-            Button { expanded.toggle() } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    ConversationMark(state: state, running: running)
-                    line(expanded)
-                    Spacer(minLength: 4)
-                    trailing()
-                    ConversationChevron(expanded: expanded)
+            if let thought {
+                HStack(spacing: 0) {
+                    button
+                    ConversationThoughtChip(tool: thought, open: $thinking)
                 }
-                .frame(minHeight: 24)
-                .contentShape(Rectangle())
+            } else {
+                button
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(ConversationMark.tone(state: state, running: running).word), \(spoken)")
-            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             if expanded { detail() } else { folded() }
+            if let thought, thinking, !thought.thinking.isEmpty {
+                ConversationThinking(text: thought.thinking)
+            }
         }
+    }
+
+    private var button: some View {
+        Button { expanded.toggle() } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                ConversationMark(state: state, running: running)
+                line(expanded)
+                Spacer(minLength: 4)
+                trailing()
+                ConversationChevron(expanded: expanded)
+            }
+            .frame(minHeight: 24)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(ConversationMark.tone(state: state, running: running).word), \(spoken)")
+        .accessibilityValue(expanded ? "Expanded" : "Collapsed")
     }
 }
 
 extension ConversationStepLine where Trailing == EmptyView {
     init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false,
-         @ViewBuilder line: @escaping (_ expanded: Bool) -> Line, @ViewBuilder detail: @escaping () -> Detail,
-         @ViewBuilder folded: @escaping () -> Folded) {
-        self.init(state: state, running: running, spoken: spoken, nested: nested, line: line,
+         thought: ConversationTool? = nil, @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
+         @ViewBuilder detail: @escaping () -> Detail, @ViewBuilder folded: @escaping () -> Folded) {
+        self.init(state: state, running: running, spoken: spoken, nested: nested, thought: thought, line: line,
                   trailing: { EmptyView() }, detail: detail, folded: folded)
     }
 }
 
 extension ConversationStepLine where Folded == EmptyView {
     init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false,
-         @ViewBuilder line: @escaping (_ expanded: Bool) -> Line, @ViewBuilder trailing: @escaping () -> Trailing,
-         @ViewBuilder detail: @escaping () -> Detail) {
-        self.init(state: state, running: running, spoken: spoken, nested: nested, line: line,
+         thought: ConversationTool? = nil, @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
+         @ViewBuilder trailing: @escaping () -> Trailing, @ViewBuilder detail: @escaping () -> Detail) {
+        self.init(state: state, running: running, spoken: spoken, nested: nested, thought: thought, line: line,
                   trailing: trailing, detail: detail, folded: { EmptyView() })
     }
 }
 
 extension ConversationStepLine where Trailing == EmptyView, Folded == EmptyView {
     init(state: ConversationTool.State, running: Bool, spoken: String, nested: Bool = false,
-         @ViewBuilder line: @escaping (_ expanded: Bool) -> Line, @ViewBuilder detail: @escaping () -> Detail) {
-        self.init(state: state, running: running, spoken: spoken, nested: nested, line: line,
+         thought: ConversationTool? = nil, @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
+         @ViewBuilder detail: @escaping () -> Detail) {
+        self.init(state: state, running: running, spoken: spoken, nested: nested, thought: thought, line: line,
                   trailing: { EmptyView() }, detail: detail, folded: { EmptyView() })
     }
 }
 
 /// A step's line and what opens under it, tinted red when it failed, or a call inside
-/// an opened line.
+/// an opened line. On a plain line, the compact chat's, its mark lines up with the
+/// words around it.
 struct ConversationStepBox<Content: View>: View {
+    @Environment(\.plainSteps) private var plain
     var nested = false
     let failed: Bool
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8, content: content)
-            .padding(.horizontal, nested ? 0 : 10)
-            .padding(.vertical, nested ? 2 : 7)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(nested || !failed ? Color.clear : Color.red.opacity(0.06))
+        if plain && !nested {
+            VStack(alignment: .leading, spacing: 8, content: content)
+                .padding(.vertical, 3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(failed ? Color.red.opacity(0.06) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        } else {
+            VStack(alignment: .leading, spacing: 8, content: content)
+                .padding(.horizontal, nested ? 0 : 10)
+                .padding(.vertical, nested ? 2 : 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(nested || !failed ? Color.clear : Color.red.opacity(0.06))
+        }
     }
 }
 

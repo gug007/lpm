@@ -4,6 +4,7 @@ import SwiftUI
 /// 31s", opening to the words when the transcript kept them. The desktop's
 /// ConversationThought.
 struct ConversationThoughtRow: View {
+    @Environment(\.plainSteps) private var plain
     let tool: ConversationTool
     var nested = false
     @State private var expanded = false
@@ -23,20 +24,11 @@ struct ConversationThoughtRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-                if expanded {
-                    MarkdownText(tool.thinking)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 10)
-                        .overlay(alignment: .leading) {
-                            Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 2)
-                        }
-                        .padding(.leading, 2)
-                }
+                if expanded { ConversationThinking(text: tool.thinking) }
             }
         }
-        .padding(.horizontal, nested ? 0 : 10)
-        .padding(.vertical, nested ? 2 : 7)
+        .padding(.horizontal, nested || plain ? 0 : 10)
+        .padding(.vertical, nested ? 2 : plain ? 3 : 7)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

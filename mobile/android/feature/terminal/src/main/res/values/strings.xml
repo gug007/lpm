@@ -45,6 +45,8 @@
     <string name="conversation_nothing_more">Nothing more to show.</string>
     <string name="conversation_expanded">Expanded</string>
     <string name="conversation_collapsed">Collapsed</string>
+    <string name="conversation_show_thinking">Show thinking, %1$s</string>
+    <string name="conversation_hide_thinking">Hide thinking, %1$s</string>
     <string name="conversation_changes">%1$s added, %2$s removed</string>
     <string name="conversation_reading">Reading…</string>
     <string name="conversation_searching">Searching…</string>

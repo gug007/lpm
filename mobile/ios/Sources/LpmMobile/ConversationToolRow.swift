@@ -5,6 +5,7 @@ import SwiftUI
 /// other lines as they are.
 struct ConversationToolRow: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.plainSteps) private var plain
     let source: AnswerSource
     let item: ConversationItem
     let tool: ConversationTool
@@ -16,22 +17,26 @@ struct ConversationToolRow: View, Equatable {
     /// It's the newest edit in the turn the agent is on: its diff shows under it.
     var previews = false
     var onReview: (String?) -> Void = { _ in }
+    /// The thought that came with it, at its line's end in the compact chat.
+    var thought: ConversationTool?
 
     /// A command the agent is still running, timed and followed under its line.
     private var command: Bool { live && tool.state == .running && tool.what == "run" }
 
     static func == (a: Self, b: Self) -> Bool {
         a.item == b.item && a.tool == b.tool && a.live == b.live && a.previews == b.previews
-            && a.nested == b.nested && a.source == b.source
+            && a.nested == b.nested && a.source == b.source && a.thought == b.thought
     }
 
     var body: some View {
+        // Under the line's words, which a plain line has no padding before.
+        let flush = nested || plain
         VStack(alignment: .leading, spacing: 0) {
             stepLine
             if command {
                 ConversationStepTail(command: tool.command, lines: tool.tail ?? [], onShowTerminal: onShowTerminal)
-                    .padding(.leading, nested ? 14 : 24)
-                    .padding(.trailing, nested ? 0 : 10)
+                    .padding(.leading, flush ? 14 : 24)
+                    .padding(.trailing, flush ? 0 : 10)
                     .padding(.bottom, 8)
             }
         }
@@ -42,7 +47,7 @@ struct ConversationToolRow: View, Equatable {
 
     private var stepLine: some View {
         ConversationStepLine(state: tool.state, running: tool.state == .running && live, spoken: spoken,
-                             nested: nested) { expanded in
+                             nested: nested, thought: thought) { expanded in
             words
                 // At the largest sizes one line holds only a few letters.
                 .lineLimit(expanded ? nil : typeSize.isAccessibilitySize ? 3 : 1)
@@ -98,9 +103,12 @@ struct ConversationCalls: View, Equatable {
     var commands = false
     let live: Bool
     let onOpenPath: (String) -> Void
+    /// The thought that came with them, at the line's end in the compact chat.
+    var thought: ConversationTool?
 
     static func == (a: Self, b: Self) -> Bool {
         a.items == b.items && a.commands == b.commands && a.live == b.live && a.source == b.source
+            && a.thought == b.thought
     }
 
     var body: some View {
@@ -109,7 +117,7 @@ struct ConversationCalls: View, Equatable {
         let label = commands ? commandsLabel(items) : lookupsLabel(items, live: live)
         let note = commands && failed > 0 ? "\(failed) failed" : nil
         ConversationStepLine(state: failed > 0 ? .failed : lastRunning ? .running : .done, running: live && lastRunning,
-                             spoken: [label, note].compactMap { $0 }.joined(separator: ", ")) { _ in
+                             spoken: [label, note].compactMap { $0 }.joined(separator: ", "), thought: thought) { _ in
             stepWords(label, note: note ?? "", failed: true)
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
         } detail: {

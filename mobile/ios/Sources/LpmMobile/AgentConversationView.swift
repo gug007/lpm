@@ -7,6 +7,7 @@ struct AgentConversationView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var systemScheme
     @AppStorage(AppearanceMode.conversationKey) private var appearance = AppearanceMode.system
+    @AppStorage(ConversationDensity.storageKey) private var density = ConversationDensity.standard
     let source: AnswerSource
     /// The terminal's, behind a dark conversation.
     let background: Color
@@ -88,9 +89,9 @@ struct AgentConversationView: View {
                             returnToEnd: !list.sending.isEmpty, entries: shown.entries, note: note,
                             start: newRow, onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
             VStack(alignment: .leading, spacing: 14) {
-                LazyVStack(alignment: .leading, spacing: 14) {
+                LazyVStack(alignment: .leading, spacing: conversationRowGap) {
                     if list.more { earlier(list) }
-                    ForEach(shown.rows) { row in
+                    ForEach(Array(shown.rows.enumerated()), id: \.element.id) { index, row in
                         VStack(alignment: .leading, spacing: 14) {
                             if row.id == newRow { ConversationNewDivider() }
                             // Only the row with the previewed edit is given it, so a new
@@ -101,6 +102,9 @@ struct AgentConversationView: View {
                                                 actions: actions)
                                 .equatable()
                         }
+                        // Steps under the "New" divider aren't right under the words.
+                        .spaced(spaceAbove(index > 0 ? shown.rows[index - 1] : nil, row,
+                                           compact: density == .compact && row.id != newRow))
                         .id(row.id)
                     }
                 }

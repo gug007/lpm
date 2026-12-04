@@ -1,0 +1,50 @@
+import type { ConversationRow, StepEntry } from "./rows";
+import type { ToolItem } from "./types";
+
+/** A line of a run of steps in the compact chat: a step, and the thought that
+ *  came with it, shown at the line's end rather than on a line of its own. */
+export interface StepLine {
+  entry: StepEntry;
+  thought?: ToolItem;
+}
+
+const isThought = (entry: StepEntry) => entry.kind === "tool" && entry.item.what === "think";
+
+// A thought joins the step it led to, or the one before it when it's last in
+// the run; one with no step to join, or one after another, keeps its line.
+export function stepLines(steps: StepEntry[]): StepLine[] {
+  const lines: StepLine[] = [];
+  for (let i = 0; i < steps.length; i++) {
+    const entry = steps[i];
+    if (entry.kind === "tool" && isThought(entry)) {
+      const next = steps[i + 1];
+      if (next && !isThought(next)) {
+        lines.push({ entry: next, thought: entry.item });
+        i++;
+        continue;
+      }
+      const before = lines.at(-1);
+      if (!next && before && !before.thought && !isThought(before.entry)) {
+        before.thought = entry.item;
+        continue;
+      }
+    }
+    lines.push({ entry });
+  }
+  return lines;
+}
+
+/** How long a thought took, from its "Thought for 24s"; none when it was too short to say. */
+export function thoughtTime(verb: string): string | undefined {
+  return /^Thought for (.+)$/.exec(verb)?.[1];
+}
+
+/** Steps right under the words that said they'd take them, which the compact chat keeps close. */
+export const hugsWords = (above: ConversationRow | undefined, row: ConversationRow) =>
+  row.kind === "steps" && above?.kind === "item" && above.item.kind === "text";
+
+/** The room above a row in the conversation's list. */
+export function spaceAbove(above: ConversationRow | undefined, row: ConversationRow, compact: boolean): string {
+  if (!above) return "";
+  return compact && hugsWords(above, row) ? "pt-0.5" : "pt-2.5";
+}

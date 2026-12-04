@@ -321,6 +321,7 @@ intents beyond the Token activity widget's pills, speech recognition, biometrics
 | Android only | `liveActivity.dismissed` | Macs whose agents-at-work card was swiped away, kept off until their agents are done (iOS's system ends a dismissed Live Activity) |
 | UserDefaults | `appearanceMode`, `terminalFontSize` (12, 8–24), `terminalTheme` (`claude-dark`), `terminal.view` (`conversation`; missing = terminal), `conversation.appearance` (`light` or `dark`; missing = `system`, the app's) | appearance |
 | UserDefaults | `conversation.replyFooter` (a JSON object of only the items turned away from their default, keys sorted: `{"time":false,"tokens":true}`; "" or missing = the defaults, everything shown but tokens and cost) | the buttons and details under every reply (More › Customize Footer…) |
+| UserDefaults | `conversation.density` (`comfortable` or `compact`; "" or missing = `compact`) | the chat's layout: compact draws steps as plain lines, each thought at the end of its step's line (… › View › Layout) |
 | UserDefaults | `conversation.seen` (`[terminal, entry]` pairs, the latest tab last, the newest 200 kept; Android: a JSON array string) | where the reader got to in each agent tab's conversation: the "New" divider, and where it opens |
 | UserDefaults | `speech.engine`, `speech.voiceId`, `speech.rate` | read aloud |
 | UserDefaults | `builtInTailscale.enabled`, `pairing.usesTailscaleApp` | Tailscale |

@@ -2,15 +2,18 @@ import { memo } from "react";
 import { Brain } from "lucide-react";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationFoldRow } from "./ConversationFoldRow";
-import { ConversationMarkdown } from "./ConversationMarkdown";
+import { ConversationThinking } from "./ConversationThinking";
 import { useKept } from "./useKept";
+import { useStepLine } from "./stepLine";
 
-const LINE = "flex h-8 w-full min-w-0 items-center gap-2 px-3 text-[13px]";
+const CARD_LINE = "flex h-8 w-full min-w-0 items-center gap-2 px-3 text-[13px]";
+const PLAIN_LINE = "flex h-[22px] w-full min-w-0 items-center gap-1.5 px-1.5 text-[12.5px]";
 
 // What the agent thought before it acted, quieter than its steps: "Thought for
 // 31s", opening to the words when the transcript kept them.
 export const ConversationThought = memo(function ConversationThought({ item }: { item: ToolItem }) {
   const [open, setOpen] = useKept(`thought:${item.id}`);
+  const plain = useStepLine();
   const line = (
     <>
       {/* As wide as a step's dot, so the words line up with theirs. */}
@@ -20,17 +23,13 @@ export const ConversationThought = memo(function ConversationThought({ item }: {
       <span className="min-w-0 truncate text-[var(--text-muted)]">{item.verb}</span>
     </>
   );
-  if (!item.thinking) return <div className={LINE}>{line}</div>;
+  if (!item.thinking) return <div className={plain ? PLAIN_LINE : CARD_LINE}>{line}</div>;
   return (
     <div>
       <ConversationFoldRow open={open} onToggle={() => setOpen(!open)}>
         {line}
       </ConversationFoldRow>
-      {open && (
-        <div className="mx-3 mb-3 border-l-2 border-[var(--border)] pl-3 text-[13px] text-[var(--text-secondary)]">
-          <ConversationMarkdown text={item.thinking} />
-        </div>
-      )}
+      {open && <ConversationThinking text={item.thinking} />}
     </div>
   );
 });

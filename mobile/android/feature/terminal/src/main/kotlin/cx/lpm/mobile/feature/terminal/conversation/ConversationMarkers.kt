@@ -25,20 +25,27 @@ import cx.lpm.mobile.feature.terminal.R
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/** Above what came in since the reader last looked. */
+/** Above what came in since the reader last looked; fainter in the compact chat. */
 @Composable
 internal fun ConversationNewDivider(modifier: Modifier = Modifier) {
     val colors = LpmTheme.colors
+    val compact = compactChat()
     val spoken = stringResource(R.string.conversation_new_spoken)
     Row(
         modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.weight(1f).height(1.dp).background(colors.blue))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(if (compact) colors.blue.copy(alpha = 0.5f) else colors.blue)
+        )
         Text(
             text = stringResource(R.string.conversation_new),
-            style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.SemiBold),
+            style = LpmTheme.typography.let { if (compact) it.caption2 else it.caption1 }
+                .copy(fontWeight = FontWeight.SemiBold),
             color = colors.blue
         )
     }

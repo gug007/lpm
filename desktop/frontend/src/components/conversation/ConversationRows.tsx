@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { holdsAnswer } from "../../conversation/answerText";
+import { useCompactChat } from "../../conversation/chatDensity";
 import type { ConversationRow } from "../../conversation/rows";
+import { spaceAbove } from "../../conversation/stepLines";
 import { useTTSStore } from "../../store/tts";
 import { ConversationNewDivider } from "./ConversationNewDivider";
 import { ConversationRowView } from "./ConversationRowView";
@@ -128,6 +130,7 @@ export function ConversationRows({
     [rows, zoom],
   );
   const getItemKey = useCallback((i: number) => rows[i].id, [rows]);
+  const compact = useCompactChat();
   const resized = useRef(onResize);
   useLayoutEffect(() => {
     resized.current = onResize;
@@ -289,7 +292,7 @@ export function ConversationRows({
               className="absolute left-0 w-full"
             >
               <div
-                className={`${COLUMN} flex flex-col gap-2.5 ${item.index > 0 ? "pt-2.5" : ""}`}
+                className={`${COLUMN} flex flex-col ${compact ? "gap-1.5" : "gap-2.5"} ${spaceAbove(rows[item.index - 1], row, compact && row.id !== newRow)}`}
                 style={{ zoom }}
               >
                 {row.id === newRow && <ConversationNewDivider />}
