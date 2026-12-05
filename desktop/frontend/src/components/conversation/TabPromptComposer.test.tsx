@@ -10,7 +10,6 @@ const calls = vi.hoisted(() => ({
   recorded: [] as unknown[],
   queued: [] as { kind: string; text: string }[],
   delivers: true,
-  sender: true,
 }));
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -30,7 +29,6 @@ vi.mock("../../store/messageHistory", () => ({
   saveDraft: async () => "d1",
 }));
 vi.mock("../../store/sendLater", () => ({
-  useSendLater: (pick: (s: { sender: boolean }) => boolean) => pick({ sender: calls.sender }),
   schedulePrompt: async (prompt: { kind: string; text: string }) => {
     calls.queued.push(prompt);
     return { id: "q1", ...prompt };
@@ -51,7 +49,6 @@ import { TabPromptComposer, type PromptComposerTab } from "./TabPromptComposer";
 
 let container: HTMLDivElement;
 let root: Root;
-let working: boolean;
 let away: boolean;
 const onDone = vi.fn();
 
@@ -62,7 +59,6 @@ const tab: PromptComposerTab = {
   cwd: "/app",
   label: () => "Claude",
   session: () => ({ provider: "claude", sessionId: "s" }),
-  working: () => working,
   agentAway: () => away,
 };
 
@@ -81,8 +77,6 @@ beforeEach(() => {
   calls.recorded = [];
   calls.queued = [];
   calls.delivers = true;
-  calls.sender = true;
-  working = false;
   away = false;
   onDone.mockClear();
 });
@@ -93,19 +87,11 @@ afterEach(() => {
 });
 
 describe("TabPromptComposer", () => {
-  it("sends the edited prompt to the tab and keeps it in its history", async () => {
+  it("sends the edited prompt to the tab, into a turn as the input's Send does, and keeps it in its history", async () => {
     await sendPrompt("make the icon 14 px");
     expect(calls.sent).toEqual(["make the icon 14 px"]);
     expect(calls.recorded).toEqual([expect.objectContaining({ text: "make the icon 14 px", terminalId: "tab" })]);
     expect(calls.queued).toEqual([]);
-    expect(onDone).toHaveBeenCalledOnce();
-  });
-
-  it("waits in the tray while the agent works, as the input's Send does", async () => {
-    working = true;
-    await sendPrompt("make the icon 14 px");
-    expect(calls.sent).toEqual([]);
-    expect(calls.queued).toEqual([expect.objectContaining({ kind: "done", text: "make the icon 14 px" })]);
     expect(onDone).toHaveBeenCalledOnce();
   });
 

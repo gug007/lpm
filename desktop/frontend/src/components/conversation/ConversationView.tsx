@@ -122,7 +122,7 @@ export function ConversationView({
   // until the agent writes something back.
   const awaiting =
     !status?.pause &&
-    (pending.some((prompt) => !prompt.queued) ||
+    (pending.some((prompt) => !prompt.queued && !prompt.failed) ||
       (pending.length === 0 && (status?.state === "working" || ahead) && (!last || opensTurn(last))));
   // A finished reply that ends on a question waits on the reader, and the
   // composer says it takes the answer.

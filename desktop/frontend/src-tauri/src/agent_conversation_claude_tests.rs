@@ -366,6 +366,18 @@ fn what_the_cli_says_in_the_agents_voice_is_a_notice_or_nothing() {
 }
 
 #[test]
+fn a_command_the_cli_runs_itself_reads_as_typed() {
+    let local = |uuid: &str, content: &str| json!({"type": "system", "subtype": "local_command", "uuid": uuid, "content": content});
+    let items = parse(&[
+        said("u1", None, "Fix it"),
+        answer("a1", "u1", text("Fixed.")),
+        local("c1", "<command-name>/context</command-name>\n            <command-message>context</command-message>\n            <command-args></command-args>"),
+        local("c2", "<local-command-stdout> \u{1b}[1mContext usage\u{1b}[22m</local-command-stdout>"),
+    ]);
+    assert_eq!(shown(&items), ["> Fix it", "Fixed.", "> /context"]);
+}
+
+#[test]
 fn a_huge_prompt_is_cut() {
     let items = parse(&[untold(&"x".repeat(PROMPT_CHARS + 10))]);
     match &items[0].body {

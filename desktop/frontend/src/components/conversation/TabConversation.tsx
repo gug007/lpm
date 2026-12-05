@@ -103,7 +103,6 @@ export function TabConversation({
       cwd,
       label: () => latest.current.label,
       session: () => latest.current.session,
-      working: () => latest.current.status?.state === "working",
       agentAway,
     };
     return {

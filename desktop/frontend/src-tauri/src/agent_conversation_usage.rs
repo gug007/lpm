@@ -55,10 +55,16 @@ fn claude(context: Context, live: LiveUsage, model: &str) -> Usage {
     } else {
         CLAUDE_WINDOW
     };
-    let window = live.window.filter(|w| *w > 0).unwrap_or(guessed);
-    let left = match live.left {
-        Some(left) => left.round().clamp(0.0, 100.0) as u8,
-        None => left_of(context.used, window),
+    let said = live.window.filter(|w| *w > 0).unwrap_or(guessed);
+    let (window, left) = match live.left {
+        Some(left) => {
+            let left = left.round().clamp(0.0, 100.0) as u8;
+            let window = live
+                .tokens
+                .map_or(said, |tokens| window_of(tokens, left, said));
+            (window, left)
+        }
+        None => (said, left_of(context.used, said)),
     };
     Usage {
         used: context.used,
@@ -66,6 +72,29 @@ fn claude(context: Context, live: LiveUsage, model: &str) -> Usage {
         left,
         cost: live.cost,
     }
+}
+
+/// The window a status line's percentage is of. Claude names the model's
+/// whole window but counts against the one it compacts at, 400k of a 1M
+/// model's, rounding `tokens` over it to a whole percent; where the two
+/// disagree, the window is the roundest one that rounding allows.
+fn window_of(tokens: u64, left: u8, said: u64) -> u64 {
+    let percent = f64::from(100 - left);
+    if tokens == 0 || !(1.0..100.0).contains(&percent) {
+        return said;
+    }
+    let tokens = tokens as f64 * 100.0;
+    let (low, high) = (tokens / (percent + 0.5), tokens / (percent - 0.5));
+    let fits = |window: f64| window >= low * (1.0 - 1e-9) && window <= high * (1.0 + 1e-9);
+    if fits(said as f64) {
+        return said;
+    }
+    let near = tokens / percent;
+    [100_000.0, 10_000.0, 1_000.0]
+        .iter()
+        .map(|step| (near / step).round() * step)
+        .find(|window| fits(*window))
+        .unwrap_or(near.round()) as u64
 }
 
 /// How much of a context window is left, in whole percent: what a Claude status
@@ -111,14 +140,55 @@ mod tests {
         let live = LiveUsage {
             left: Some(41.6),
             window: Some(400_000),
+            tokens: Some(233_600),
             cost: Some(2.5),
             at: 1,
         };
-        let usage = claude(context(60_000), live, "");
+        let usage = claude(context(233_600), live, "");
         assert_eq!(
             (usage.window, usage.left, usage.cost),
             (400_000, 42, Some(2.5))
         );
+    }
+
+    fn said(left: f64, tokens: Option<u64>) -> LiveUsage {
+        LiveUsage {
+            left: Some(left),
+            window: Some(1_000_000),
+            tokens,
+            cost: None,
+            at: 1,
+        }
+    }
+
+    #[test]
+    fn claude_names_the_window_its_percentage_is_of() {
+        let usage = claude(context(43_996), said(89.0, Some(43_996)), "");
+        assert_eq!((usage.window, usage.left), (400_000, 89));
+        let usage = claude(context(56_500), said(86.0, Some(56_500)), "");
+        assert_eq!((usage.window, usage.left), (400_000, 86));
+        let usage = claude(context(250_000), said(37.0, Some(250_000)), "");
+        assert_eq!(usage.window, 400_000);
+        let usage = claude(context(60_000), said(94.0, Some(60_000)), "");
+        assert_eq!((usage.window, usage.left), (1_000_000, 94));
+        let usage = claude(context(20_000), said(98.0, Some(20_000)), "");
+        assert_eq!(usage.window, 1_000_000);
+    }
+
+    #[test]
+    fn the_window_holds_while_the_transcript_runs_ahead() {
+        for used in [56_500, 60_000, 90_000, 12_000] {
+            let usage = claude(context(used), said(86.0, Some(56_500)), "");
+            assert_eq!(usage.window, 400_000, "transcript at {used}");
+        }
+    }
+
+    #[test]
+    fn without_its_tokens_the_window_is_the_one_claude_names() {
+        let usage = claude(context(56_500), said(86.0, None), "");
+        assert_eq!((usage.window, usage.left), (1_000_000, 86));
+        let usage = claude(context(0), said(100.0, Some(0)), "");
+        assert_eq!(usage.window, 1_000_000);
     }
 
     #[test]

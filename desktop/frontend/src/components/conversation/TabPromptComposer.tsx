@@ -11,7 +11,6 @@ import { DRAFT_FAILED, fileDraft, queueWhenDone } from "../../sendLater/actions"
 import { whenDoneCopy } from "../../sendLater/status";
 import { useAgentModelName, useAgentModelPicks } from "../../store/agentModelPicks";
 import { recordMessage } from "../../store/messageHistory";
-import { useSendLater } from "../../store/sendLater";
 import { useSettingsStore } from "../../store/settings";
 import { sendToTerminal } from "../../store/terminalTargets";
 import { ComposerModelButton } from "../ComposerModelButton";
@@ -29,7 +28,6 @@ export interface PromptComposerTab {
   cwd: string;
   label: () => string;
   session: () => AgentSessionRef;
-  working: () => boolean;
   /** True, and said, when the tab's agent isn't there to take a prompt. */
   agentAway: () => boolean;
 }
@@ -37,15 +35,14 @@ export interface PromptComposerTab {
 type Hand = (text: string, images: Record<string, string>) => Promise<boolean>;
 
 // The terminal input, drawn in a sent prompt's place and holding it: the same
-// field, tools, model and Send. Sent, it goes to the tab as the input would,
-// waiting in the tray while the agent works.
+// field, tools, model and Send. Sent, it goes to the tab as the input's Send
+// does, into the turn while the agent works.
 export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: PromptComposerTab }) {
   const { terminalId, historyKey, projectName, cwd } = tab;
   const session = tab.session();
   const [value, setValue] = useState(edit.seed);
   const [busy, setBusy] = useState(false);
   const fontSize = useSettingsStore((s) => composerFontSize(terminalFontSizeOf(s.terminalFontSize)));
-  const sender = useSendLater((s) => s.sender);
   const cli = switchableCLI(session.provider);
   const pick = useAgentModelPicks((s) => s.byTerminal[terminalId]) ?? EMPTY_PICK;
   const modelName = useAgentModelName(terminalId, pick.model);
@@ -77,12 +74,8 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
     if (gone) edit.onDone();
   };
 
-  const queue = (text: string, images: Record<string, string>, done: string | null) =>
-    queueWhenDone({ projectName, historyKey, terminalLabel: tab.label(), agent: session.provider, text, images }, done);
-
   const send: Hand = async (text, images) => {
     if (heldBySwitch(terminalId)) return false;
-    if (tab.working() && sender) return queue(text, images, null);
     if (tab.agentAway()) return false;
     const payload = await buildTerminalPayload(terminalId, text, images);
     if (!sendToTerminal(projectName, terminalId, payload)) {
@@ -93,7 +86,11 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
     return true;
   };
 
-  const whenDone: Hand = (text, images) => queue(text, images, copy.queued);
+  const whenDone: Hand = (text, images) =>
+    queueWhenDone(
+      { projectName, historyKey, terminalLabel: tab.label(), agent: session.provider, text, images },
+      copy.queued,
+    );
 
   const keepAsDraft: Hand = async (text, images) => {
     try {

@@ -89,6 +89,9 @@ impl ClaudeParser {
             "system" if str_of(&record, "subtype") == "compact_boundary" => {
                 self.notice(&record, NoticeKind::Compacted, "Conversation compacted");
             }
+            "system" if str_of(&record, "subtype") == "local_command" => {
+                self.local_command(&record)
+            }
             _ => {}
         }
         if let Some(uuid) = record.get("uuid").and_then(Value::as_str) {
@@ -149,6 +152,21 @@ impl ClaudeParser {
                 said.into_prompt()
             }
         };
+        self.take_prompt(record, body);
+    }
+
+    /// A command the CLI runs itself, such as /context, is a system record,
+    /// and what it printed comes in another.
+    fn local_command(&mut self, record: &Value) {
+        let Some(said) = record.get("content").and_then(prompt) else {
+            return;
+        };
+        if said.text.starts_with('/') {
+            self.take_prompt(record, said.into_prompt());
+        }
+    }
+
+    fn take_prompt(&mut self, record: &Value, body: Body) {
         self.drop_abandoned(record);
         self.stop_running();
         self.prompts.push(self.read);
@@ -331,6 +349,7 @@ fn matters(line: &str) -> bool {
         || line.contains("\"type\":\"user\"")
         || line.contains("\"queued_command\"")
         || line.contains("\"compact_boundary\"")
+        || line.contains("\"local_command\"")
 }
 
 struct Said {

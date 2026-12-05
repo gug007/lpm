@@ -154,7 +154,7 @@ fn forgets_the_oldest_session_past_the_cap() {
 fn keeps_context_and_cost_of_a_session() {
     let payload = json!({
         "session_id": "abc-1",
-        "context_window": {"remaining_percentage": 70.4, "context_window_size": 200000},
+        "context_window": {"remaining_percentage": 70.4, "context_window_size": 200000, "total_input_tokens": 59200},
         "cost": {"total_cost_usd": 0.1}
     });
     let mut m = map();
@@ -171,6 +171,7 @@ fn keeps_context_and_cost_of_a_session() {
         LiveUsage {
             left: Some(70.4),
             window: Some(200_000),
+            tokens: Some(59_200),
             cost: Some(0.1),
             at: 5
         }

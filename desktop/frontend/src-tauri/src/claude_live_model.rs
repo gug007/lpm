@@ -35,6 +35,8 @@ pub(crate) struct LiveUsage {
     /// Percent of the window left.
     pub left: Option<f64>,
     pub window: Option<u64>,
+    /// The tokens `left` was worked out from.
+    pub tokens: Option<u64>,
     /// Dollars, as Claude Code counts them.
     pub cost: Option<f64>,
     pub at: i64,
@@ -90,6 +92,7 @@ fn usage_of(payload: &Value) -> Option<LiveUsage> {
     let usage = LiveUsage {
         left: number("/context_window/remaining_percentage").map(|n| n.min(100.0)),
         window: number("/context_window/context_window_size").map(|n| n as u64),
+        tokens: number("/context_window/total_input_tokens").map(|n| n as u64),
         cost: number("/cost/total_cost_usd"),
         at: 0,
     };
