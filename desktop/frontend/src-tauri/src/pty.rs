@@ -1263,14 +1263,23 @@ pub fn remote_write(app: &AppHandle, id: &str, data: &str) -> Result<(), String>
 /// Resize a terminal from the remote server. One PTY has one geometry, so this
 /// fights the owner window — the mobile client only calls it when it is the sole
 /// interactive viewer.
-pub fn remote_resize(state: &PtyState, id: &str, cols: u16, rows: u16) -> Result<(), String> {
-    let sess = session(state, id).ok_or_else(|| format!("terminal not found: {id}"))?;
+///
+/// The windows here hear of it too: a pane that isn't sizing the PTY itself (its
+/// chat covers it, its tab is in the back) keeps its screen at the program's size,
+/// or what the program draws lands in the wrong rows and no dialog reads off it.
+pub fn remote_resize(app: &AppHandle, id: &str, cols: u16, rows: u16) -> Result<(), String> {
+    let sess = session(&app.state::<PtyState>(), id)
+        .ok_or_else(|| format!("terminal not found: {id}"))?;
     if *sess.closed.read().unwrap() {
         return Err(format!("terminal closed: {id}"));
     }
     sess.resize_pty(cols, rows)?;
     sess.cols.store(cols, Ordering::Relaxed);
     sess.rows.store(rows, Ordering::Relaxed);
+    let _ = app.emit(
+        &format!("pty-size-{id}"),
+        serde_json::json!({ "cols": cols, "rows": rows }),
+    );
     Ok(())
 }
 

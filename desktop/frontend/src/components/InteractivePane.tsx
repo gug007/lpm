@@ -33,6 +33,7 @@ import { isLinux, isMac, isWindows } from "../platform";
 import { ConsoleContextMenu } from "./terminal/ConsoleContextMenu";
 import { quoteSelectionInPrompt, quoteTarget } from "./terminal/quoteInPrompt";
 import { ArrowDownIcon } from "./terminal/icons";
+import { followPtySize } from "./terminal/followPtySize";
 import { applyFilterQuery, FilterMirror } from "./terminal/FilterMirror";
 import {
   clearFind,
@@ -1108,6 +1109,8 @@ function createInteractiveSession(
     useEndedTerminals.getState().mark(terminalId, null);
   });
 
+  const cleanupSize = followPtySize(term, terminalId, amOwner);
+
   const cleanupExit = EventsOn(
     "pty-exit-" + terminalId,
     (exitCode: number) => {
@@ -1308,6 +1311,7 @@ function createInteractiveSession(
     if (typeof cleanupOutput === "function") cleanupOutput();
     if (typeof cleanupExit === "function") cleanupExit();
     if (typeof cleanupGone === "function") cleanupGone();
+    if (typeof cleanupSize === "function") cleanupSize();
     window.removeEventListener("focus", onWinFocus);
     cleanupMirror?.();
   };

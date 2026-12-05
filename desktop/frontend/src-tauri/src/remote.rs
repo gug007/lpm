@@ -3201,7 +3201,7 @@ fn handle_msg(
                 Some(o) => o.kind == "mobile" && o.id == device_id,
             };
             if !id.is_empty() && cols > 0 && rows > 0 && may_resize {
-                let _ = pty::remote_resize(&app.state::<pty::PtyState>(), &id, cols, rows);
+                let _ = pty::remote_resize(app, &id, cols, rows);
             }
         }
         "start" => {

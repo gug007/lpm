@@ -780,7 +780,7 @@ fn nudge_repaint(hub: &PeerHub, app: &AppHandle, id: &str) {
         nudges.insert(id.to_string(), nudge);
         (cols, rows, grown, token)
     };
-    if pty::remote_resize(&state, id, cols, grown).is_err() {
+    if pty::remote_resize(app, id, cols, grown).is_err() {
         take_nudge(&mut hub.inner.nudges.lock().unwrap(), id, token);
         return;
     }
@@ -797,7 +797,7 @@ fn nudge_repaint(hub: &PeerHub, app: &AppHandle, id: &str) {
         // for is what stands here, and this leaves it alone.
         let state = app.state::<pty::PtyState>();
         if pty::remote_dims(&state, &id) == Some((cols, grown)) {
-            let _ = pty::remote_resize(&state, &id, cols, rows);
+            let _ = pty::remote_resize(&app, &id, cols, rows);
         }
     });
 }
@@ -2288,7 +2288,7 @@ fn fast_path(
                 return Some(Ok(Value::Null));
             }
             cancel_nudge(app, &id);
-            Some(pty::remote_resize(&state, &id, u16f("cols"), u16f("rows")).map(|_| Value::Null))
+            Some(pty::remote_resize(app, &id, u16f("cols"), u16f("rows")).map(|_| Value::Null))
         }
         "ack_terminal_data" => {
             // Args arrive with the frontend's camelCase keys — they bypass Tauri's
