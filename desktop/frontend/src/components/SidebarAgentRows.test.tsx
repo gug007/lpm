@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const app = vi.hoisted(() => ({
   projects: [],
@@ -423,7 +423,11 @@ describe("SidebarAgentRows seen agents", () => {
 });
 
 describe("SidebarAgentRows agent settings", () => {
-  // The panel loads on first open; awaiting a press lets it arrive.
+  // The panel loads on first open; awaiting a press lets it arrive. Loading it
+  // here first keeps a slow cold import (busy CI runners) out of that wait.
+  beforeAll(async () => {
+    await import("./SidebarAgentSettings");
+  });
   const press = async (button: HTMLElement | null | undefined) => {
     await act(async () => button?.click());
     await vi.waitFor(() => expect(panel()).not.toBeNull());
