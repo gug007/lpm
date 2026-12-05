@@ -45,6 +45,7 @@ import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.feature.terminal.composer.ComposerSessions
+import cx.lpm.mobile.feature.terminal.composer.addPictures
 import cx.lpm.mobile.feature.terminal.settings.TerminalLook
 import cx.lpm.mobile.feature.terminal.settings.conversationDensity
 import cx.lpm.mobile.feature.terminal.settings.setConversationDensity
@@ -244,6 +245,16 @@ class TerminalViewModel @AssistedInject constructor(
         session?.store<ComposerSessions>()
             ?.store(term.id, term.project, term.label)
             ?.appendParagraph(text)
+    }
+
+    /** Puts a prompt back in the composer to send again: its words, and its pictures attached. */
+    fun editPrompt(text: String, item: String, images: Int) {
+        val term = uiState.value.terminal ?: return
+        val composer =
+            session?.store<ComposerSessions>()?.store(term.id, term.project, term.label) ?: return
+        composer.appendParagraph(text)
+        val conversations = session.store<ConversationStore>().takeIf { it.showsImages } ?: return
+        composer.addPictures(images) { conversations.imageData(term.id, term.project, item, it) }
     }
 
     /** Focuses the composer, for what the agent should do instead of what it was told no to. */

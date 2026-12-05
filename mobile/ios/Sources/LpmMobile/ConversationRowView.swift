@@ -10,6 +10,8 @@ struct ConversationRowActions {
     var onReview: (String?) -> Void = { _ in }
     /// Puts text in the tab's composer.
     let onCompose: (String) -> Void
+    /// Puts a prompt back in the composer to send again, by its words, entry and picture count.
+    var onEditPrompt: ((String, String, Int) -> Void)?
     /// Continue the session in a new tab, or a copy of the project; nil where it can't fork.
     let onFork: (() -> Void)?
     let onForkCopy: (() -> Void)?
@@ -116,7 +118,10 @@ struct ConversationRowView: View, Equatable {
             case .prompt(let text, let images):
                 ConversationPrompt(text: text, images: images, at: item.at, origin: item.origin,
                                    image: (actions.source, item.id), links: actions.promptLinks(item.id),
-                                   onCompose: actions.onCompose,
+                                   onCompose: { text in
+                                       if let edit = actions.onEditPrompt { edit(text, item.id, images) }
+                                       else { actions.onCompose(text) }
+                                   },
                                    onRewind: actions.onRewind.map { rewind in { rewind(item) } },
                                    onFork: actions.onFork)
             case .text(let text):

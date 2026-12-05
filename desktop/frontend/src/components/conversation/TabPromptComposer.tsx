@@ -4,6 +4,7 @@ import type { AgentSessionRef } from "../../agentSession";
 import { buildTerminalPayload } from "../../composerPayload";
 import type { ComposerValue } from "../../composerValue";
 import { heldBySwitch, useAgentModelSwitch } from "../../hooks/useAgentModelSwitch";
+import { noteSentPrompt } from "../../hooks/useAgentStop";
 import { terminalFontSizeOf } from "../../hooks/useTerminalFontSize";
 import { isImeComposing } from "../../imeComposing";
 import { toast } from "../../notifications/toast";
@@ -83,6 +84,7 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
       return false;
     }
     recordMessage({ text, projectName, terminalId: historyKey, terminalLabel: tab.label(), images });
+    noteSentPrompt(terminalId, { text, images });
     return true;
   };
 

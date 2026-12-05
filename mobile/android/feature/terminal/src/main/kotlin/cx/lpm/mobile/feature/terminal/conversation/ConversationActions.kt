@@ -28,6 +28,12 @@ internal class ConversationActions(
     val projectPath: (String) -> String? = { null },
     /** Puts text in the tab's composer: a quote to answer, a prompt to send again. */
     val onCompose: (String) -> Unit = {},
+    /** Puts a prompt back in the composer to send again, by its words, entry and picture count. */
+    val onEditPrompt: (
+        text: String,
+        item: String,
+        images: Int
+    ) -> Unit = { text, _, _ -> onCompose(text) },
     /** Focuses the tab's composer: told no, the agent waits to hear what to do instead. */
     val onFocusComposer: () -> Unit = {},
     val onShowTerminal: () -> Unit = {},

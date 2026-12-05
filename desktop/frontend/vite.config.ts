@@ -8,11 +8,12 @@ import { sentrySourceMaps } from "./vite-sentry-sourcemaps.ts";
 
 export default defineConfig({
   // Tauri injects its IPC into the webview; no framework runtime plugin needed.
-  // The dev server port must match tauri.conf.json `build.devUrl`.
+  // The dev server port must match tauri.conf.json `build.devUrl`, unless
+  // `npm run tauri dev` found it taken and moved both (scripts/tauri.mjs).
   clearScreen: false,
   server: {
     host: "127.0.0.1",
-    port: 9245,
+    port: Number(process.env.LPM_DEV_PORT) || 9245,
     strictPort: true,
     // Don't let Rust build artifacts trigger HMR reload storms.
     watch: { ignored: ["**/src-tauri/**"] },

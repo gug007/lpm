@@ -13,6 +13,8 @@ struct AgentConversationView: View {
     let onOpenPath: (String) -> Void
     /// Puts text in the tab's composer: a quote to answer, a prompt to send again.
     let onCompose: (String) -> Void
+    /// Puts a prompt back in the composer to send again, by its words, entry and picture count.
+    var onEditPrompt: ((String, String, Int) -> Void)? = nil
     /// Shows the terminal, for what can only be answered there.
     let onShowTerminal: () -> Void
     /// Opens the project's review at a file, by its path in the project.
@@ -60,6 +62,7 @@ struct AgentConversationView: View {
         let named = agent.map { providerMeta($0.provider).short }
         let actions = ConversationRowActions(source: source, links: shown.links,
                                              onOpenPath: onOpenPath, onReview: onReview, onCompose: onCompose,
+                                             onEditPrompt: onEditPrompt,
                                              onFork: onFork, onForkCopy: onForkCopy, onRunCommand: onRunCommand,
                                              opened: $opened,
                                              agent: named ?? "the agent", agentName: named ?? "Agent",

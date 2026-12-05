@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 
 private const val UPLOAD_FAILED = "Upload failed"
 private const val UPLOAD_INTERRUPTED = "Upload interrupted"
+private const val PICTURE_FAILED = "Couldn't add the image."
 
 /**
  * Photos and videos from the picker, in the order they were picked: each gets its
@@ -35,6 +36,26 @@ fun ComposerStore.addImage(source: PickedUri) {
         if (encoded == null) return@launch removeAttachment(id)
         setThumbnail(id, encoded.thumbnail)
         dispatchUpload(id, encoded.b64, "image/jpeg", null)
+    }
+}
+
+/**
+ * A prompt's pictures, attached again to send it once more: their chips now, in
+ * the prompt's order, each filled in as [load] brings it from the Mac.
+ */
+fun ComposerStore.addPictures(count: Int, load: suspend (index: Int) -> ByteArray?) {
+    repeat(count) { index ->
+        val id = reserveImagePlaceholder()
+        scope.launch {
+            val encoded = load(index)?.let { withContext(io) { media.encodeImage(it) } }
+            if (encoded == null) {
+                removeAttachment(id)
+                update { it.copy(uploadError = PICTURE_FAILED) }
+                return@launch
+            }
+            setThumbnail(id, encoded.thumbnail)
+            dispatchUpload(id, encoded.b64, "image/jpeg", null)
+        }
     }
 }
 

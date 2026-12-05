@@ -66,7 +66,7 @@ internal fun ConversationRowView(
                 origin = row.item.origin,
                 attached = PromptImages(row.item.id, actions),
                 links = remember(actions, row.item.id) { actions.promptLinks(row.item.id) },
-                onCompose = actions.onCompose,
+                onCompose = { actions.onEditPrompt(it, row.item.id, kind.images) },
                 onRewind = actions.onRewind?.let { rewind -> { rewind(row.item) } },
                 onFork = actions.onFork
             )

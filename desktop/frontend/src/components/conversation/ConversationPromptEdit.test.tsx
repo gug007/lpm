@@ -9,6 +9,16 @@ import { ConversationScopeContext, type ConversationScope, type PromptEdit } fro
 import { ConversationKeptContext } from "./useKept";
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
+const commands = vi.hoisted(() => ({
+  AgentConversationImage: vi.fn(),
+  SaveClipboardImage: vi.fn(async (b64: string) => `/tmp/${b64}.png`),
+}));
+vi.mock("../../../bridge/commands", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../bridge/commands")>()),
+  ...commands,
+}));
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("../../notifications/toast", () => ({ toast: { error: toastError } }));
 
 const item: PromptItem = { id: "p1", kind: "prompt", text: "make the icon smaller", at: Date.UTC(2026, 11, 3, 20, 49) };
 
@@ -28,12 +38,12 @@ function composer(edit: PromptEdit) {
   );
 }
 
-function draw() {
+function draw(prompt = item) {
   act(() =>
     root.render(
       <ConversationScopeContext.Provider value={scope}>
         <ConversationKeptContext.Provider value={kept}>
-          <ConversationPrompt item={item} />
+          <ConversationPrompt item={prompt} />
         </ConversationKeptContext.Provider>
       </ConversationScopeContext.Provider>,
     ),
@@ -54,7 +64,14 @@ beforeEach(() => {
   root = createRoot(container);
   opened = [];
   kept = new Map();
+  commands.AgentConversationImage.mockImplementation(async (_p: string, _a: string, _s: string, id: string, index: number) => ({
+    mime: "image/png",
+    data: `${id}-${index}`,
+  }));
+  toastError.mockClear();
   scope = {
+    projectName: "app",
+    session: { provider: "claude", sessionId: "s1" },
     scroller: { current: null },
     drafts: new Map<string, ComposerValue>(),
     composer,
@@ -105,5 +122,32 @@ describe("ConversationPrompt editing", () => {
     act(() => opened.at(-1)!.onDone());
     expect(field()).toBeNull();
     expect(scope.drafts.size).toBe(0);
+  });
+
+  it("opens with the prompt's pictures as chips ahead of its words, to keep or remove", async () => {
+    draw({ ...item, id: "p2", images: 2 });
+    await act(async () => click(button("Edit and resend")));
+    expect(opened.at(-1)?.seed).toEqual({
+      text: "[Image #1] [Image #2] make the icon smaller",
+      images: [
+        { token: 1, path: "/tmp/p2-0.png" },
+        { token: 2, path: "/tmp/p2-1.png" },
+      ],
+      pending: false,
+    });
+    expect(container.querySelectorAll('button[aria-label^="Image "]')).toHaveLength(0);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("leaves out a picture it can't read, and says so", async () => {
+    commands.AgentConversationImage.mockImplementation(async (_p: string, _a: string, _s: string, id: string, index: number) => {
+      if (index === 0) throw new Error("Too large to show here.");
+      return { mime: "image/jpeg", data: `${id}-${index}` };
+    });
+    draw({ ...item, id: "p3", images: 2 });
+    await act(async () => click(button("Edit and resend")));
+    expect(opened.at(-1)?.seed.images).toEqual([{ token: 1, path: "/tmp/p3-1.png" }]);
+    expect(commands.SaveClipboardImage).toHaveBeenLastCalledWith("p3-1", "image/jpeg");
+    expect(toastError).toHaveBeenCalledWith("Couldn't add the image");
   });
 });

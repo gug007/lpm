@@ -434,6 +434,17 @@ fn going_back_to_a_prompt_takes_away_what_followed_it() {
 }
 
 #[test]
+fn a_prompt_with_no_parent_after_others_starts_over() {
+    let records = [
+        said("u1", None, "one, taken back before any answer"),
+        json!({"type": "attachment", "uuid": "t1", "parentUuid": "u1"}),
+        said("u2", None, "two"),
+        answer("a2", "u2", text("second")),
+    ];
+    assert_eq!(shown(&parse(&records)), ["> two", "second"]);
+}
+
+#[test]
 fn a_prompt_can_follow_a_record_that_shows_nothing() {
     let records = [
         said("u1", None, "one"),

@@ -248,6 +248,17 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         }
     }
 
+    /** Image [index] of the prompt [item], whole, to attach again; null when it can't be had. */
+    suspend fun imageData(terminal: String, project: String, item: String, index: Int): ByteArray? {
+        val shown = state.value.images[imageKey(terminal, item, index)]
+        if (shown is ConversationImage.Loaded) return shown.data
+        val client = client ?: return null
+        val answer = pictures.ask {
+            client.requestConversationImage(terminal, project, item, index, it)
+        }
+        return (answer as? MacAnswer.Reply)?.value?.data
+    }
+
     /**
      * Shows a prompt sent from here until the transcript has it: an agent at work
      * takes it only once it gets to it. Past that it never reached the agent, and

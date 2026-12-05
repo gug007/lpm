@@ -167,7 +167,8 @@ impl Feed {
         let Some(reader) = &self.reader else {
             return (Vec::new(), false);
         };
-        let mut items = rewound::kept(self.session.as_ref(), reader.items());
+        let kept = rewound::kept(self.session.as_ref(), reader.items());
+        let mut items: &[Item] = &kept;
         if let Some(until) = self.until {
             items = fork::before(items, until);
         }

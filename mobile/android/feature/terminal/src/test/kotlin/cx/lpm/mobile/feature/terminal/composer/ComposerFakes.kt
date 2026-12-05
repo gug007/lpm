@@ -97,6 +97,9 @@ class FakeMedia(private val dir: File) : ComposerMedia {
     override fun encodeImage(source: PickedUri): EncodedImage? =
         if (source.value.startsWith("bad:")) null else EncodedImage("b64-${source.value}", null)
 
+    override fun encodeImage(bytes: ByteArray): EncodedImage? =
+        if (bytes.isEmpty()) null else EncodedImage("b64-${bytes.decodeToString()}", null)
+
     override fun copyToScratch(source: PickedUri): File? {
         if (source.value.startsWith("bad:")) return null
         val name = displayName(source)

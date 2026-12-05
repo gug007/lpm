@@ -23,6 +23,9 @@ interface ComposerMedia {
     /** Downscale and JPEG-encode a picked or captured image; null if it can't be read. */
     fun encodeImage(source: PickedUri): EncodedImage?
 
+    /** The same for an image already in hand, such as one a prompt carried; null if it isn't one. */
+    fun encodeImage(bytes: ByteArray): EncodedImage?
+
     /**
      * Copy a pick into a scratch folder of its own, so a chunked upload can read it
      * piece by piece (and again on retry) after the picker's grant is gone.

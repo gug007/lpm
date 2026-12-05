@@ -20,6 +20,29 @@ export function showsSent(row: string, prompt: string): boolean {
   return bare(prompt).startsWith(bare(row));
 }
 
+/** Whether the chat's prompt `shown` is `sent`: the chat leaves out the marks
+ *  where images were, and ends one too long to keep whole with "…". */
+export function samePrompt(shown: string, sent: string): boolean {
+  const said = bare(shown);
+  const whole = bare(sent);
+  return said.endsWith("…") ? whole.startsWith(said.slice(0, -1).trimEnd()) : said === whole;
+}
+
+// The tab's chat, told what Claude handed back; null once another prompt went out.
+type HandedBack = (text: string | null) => void;
+const handedBack = new Map<string, HandedBack>();
+
+export function subscribeHandedBack(terminalId: string, cb: HandedBack): () => void {
+  handedBack.set(terminalId, cb);
+  return () => {
+    if (handedBack.get(terminalId) === cb) handedBack.delete(terminalId);
+  };
+}
+
+export function noteHandedBack(terminalId: string, text: string | null): void {
+  handedBack.get(terminalId)?.(text);
+}
+
 /** Claude Code stopped before it answers puts the prompt back in its input box,
  *  behind the chat, where the next message would be added to it. When that is
  *  `sent`, the prompt this composer sent, it comes out of the box and is

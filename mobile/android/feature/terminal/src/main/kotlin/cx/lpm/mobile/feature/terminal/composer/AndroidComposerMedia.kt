@@ -1,10 +1,12 @@
 package cx.lpm.mobile.feature.terminal.composer
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.net.toUri
 import cx.lpm.mobile.core.ui.decodeImage
@@ -50,8 +52,15 @@ class AndroidComposerMedia @Inject constructor(
         return name?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "file"
     }
 
-    override fun encodeImage(source: PickedUri): EncodedImage? {
-        val image = resolver.decodeImage(source.value.toUri(), UPLOAD_MAX_DIMENSION) ?: return null
+    override fun encodeImage(source: PickedUri): EncodedImage? =
+        resolver.decodeImage(source.value.toUri(), UPLOAD_MAX_DIMENSION)?.let(::encoded)
+
+    override fun encodeImage(bytes: ByteArray): EncodedImage? = decodeImage(
+        bytes,
+        UPLOAD_MAX_DIMENSION
+    )?.bitmap?.asAndroidBitmap()?.fitting(UPLOAD_MAX_DIMENSION)?.let(::encoded)
+
+    private fun encoded(image: Bitmap): EncodedImage? {
         val jpeg = image.toJpeg(JPEG_QUALITY) ?: return null
         return EncodedImage(
             b64 = Base64.getEncoder().encodeToString(jpeg),

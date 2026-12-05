@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { stopAgent } from "../agentStop";
 import { interactivePaneOutputAt } from "../components/InteractivePane";
-import { takeBackPrompt } from "../conversation/takeBack";
+import { noteHandedBack, takeBackPrompt } from "../conversation/takeBack";
 import { insertComposerText, type ComposerHistoryEntry } from "../store/composerDrafts";
 
 // The agent takes the first Esc as its stop and goes back to its prompt, where Esc
@@ -18,6 +18,14 @@ export interface AgentStop {
   sent: (prompt: ComposerHistoryEntry) => void;
 }
 
+const senders = new Map<string, AgentStop["sent"]>();
+
+/** A prompt delivered to the agent in `terminalId` from outside its input, such
+ *  as a sent one edited in its place: a stop hands it back like the input's own. */
+export function noteSentPrompt(terminalId: string, prompt: ComposerHistoryEntry): void {
+  senders.get(terminalId)?.(prompt);
+}
+
 /** Stops the agent in `terminalId`. With `takeBack`, a prompt Claude hands back
  *  as it stops goes to the composer: in the chat its own input isn't seen. */
 export function useAgentStop(terminalId: string, historyKey: string, working: boolean, takeBack: boolean): AgentStop {
@@ -32,11 +40,12 @@ export function useAgentStop(terminalId: string, historyKey: string, working: bo
     prompt.current = null;
   }, [working]);
 
-  return useMemo(
+  const agentStop = useMemo<AgentStop>(
     () => ({
       sent: (sent) => {
         prompt.current = sent;
         stoppedAt.current = null;
+        noteHandedBack(terminalId, null);
       },
       stop: () => {
         const now = performance.now();
@@ -47,10 +56,21 @@ export function useAgentStop(terminalId: string, historyKey: string, working: bo
         const sent = prompt.current;
         if (!sent || !backToComposer.current) return;
         void takeBackPrompt(terminalId, sent).then((back) => {
-          if (back) insertComposerText(terminalId, historyKey, back.text, true, back.images);
+          if (!back) return;
+          insertComposerText(terminalId, historyKey, back.text, true, back.images);
+          noteHandedBack(terminalId, back.text);
         });
       },
     }),
     [terminalId, historyKey],
   );
+
+  useEffect(() => {
+    senders.set(terminalId, agentStop.sent);
+    return () => {
+      if (senders.get(terminalId) === agentStop.sent) senders.delete(terminalId);
+    };
+  }, [terminalId, agentStop]);
+
+  return agentStop;
 }

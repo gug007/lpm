@@ -7,12 +7,13 @@ const stopAgent = vi.hoisted(() => vi.fn());
 const output = vi.hoisted(() => ({ at: 0 }));
 const takeBackPrompt = vi.hoisted(() => vi.fn());
 const insertComposerText = vi.hoisted(() => vi.fn());
+const noteHandedBack = vi.hoisted(() => vi.fn());
 vi.mock("../agentStop", () => ({ stopAgent }));
 vi.mock("../components/InteractivePane", () => ({ interactivePaneOutputAt: () => output.at }));
-vi.mock("../conversation/takeBack", () => ({ takeBackPrompt }));
+vi.mock("../conversation/takeBack", () => ({ takeBackPrompt, noteHandedBack }));
 vi.mock("../store/composerDrafts", () => ({ insertComposerText }));
 
-import { useAgentStop, type AgentStop } from "./useAgentStop";
+import { noteSentPrompt, useAgentStop, type AgentStop } from "./useAgentStop";
 
 let root: Root;
 let stop: AgentStop;
@@ -39,6 +40,7 @@ afterEach(() => {
   stopAgent.mockReset();
   takeBackPrompt.mockReset();
   insertComposerText.mockReset();
+  noteHandedBack.mockReset();
   output.at = 0;
 });
 
@@ -90,5 +92,33 @@ describe("useAgentStop", () => {
     await act(async () => stop.stop());
     expect(takeBackPrompt).toHaveBeenCalledWith("t1", sent);
     expect(insertComposerText).toHaveBeenCalledWith("t1", "h1", "fix the typo", true, {});
+  });
+
+  it("tells the chat what Claude handed back, and when a new prompt went since", async () => {
+    const sent = { text: "fix the typo", images: {} };
+    takeBackPrompt.mockResolvedValue(sent);
+    render(true, true);
+    stop.sent(sent);
+    expect(noteHandedBack).toHaveBeenLastCalledWith("t1", null);
+    await act(async () => stop.stop());
+    expect(noteHandedBack).toHaveBeenLastCalledWith("t1", "fix the typo");
+
+    takeBackPrompt.mockResolvedValue(null);
+    stop.sent(sent);
+    now += 3000;
+    output.at = now;
+    await act(async () => stop.stop());
+    expect(noteHandedBack).toHaveBeenLastCalledWith("t1", null);
+  });
+
+  it("takes back a prompt sent from outside the input, such as one edited in its place", async () => {
+    const sent = { text: "[Image #1] fix the typo", images: { 1: "/tmp/a.png" } };
+    takeBackPrompt.mockResolvedValue(sent);
+    render(true, true);
+    noteSentPrompt("t1", sent);
+    noteSentPrompt("other", { text: "elsewhere", images: {} });
+    await act(async () => stop.stop());
+    expect(takeBackPrompt).toHaveBeenCalledWith("t1", sent);
+    expect(insertComposerText).toHaveBeenCalledWith("t1", "h1", sent.text, true, sent.images);
   });
 });

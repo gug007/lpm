@@ -9,7 +9,7 @@ vi.mock("./agentScreen", () => ({
 }));
 vi.mock("../terminal-io", () => ({ sendTerminalInput }));
 
-const { showsSent, takeBackPrompt } = await import("./takeBack");
+const { noteHandedBack, samePrompt, showsSent, subscribeHandedBack, takeBackPrompt } = await import("./takeBack");
 
 const RULE = "─".repeat(80);
 const box = (input: string) => ["⏺ Bash(npm test)", "  ⎿  Interrupted · What should Claude do instead?", RULE, input, RULE, "  ⏵⏵ bypass permissions on"];
@@ -48,5 +48,32 @@ describe("takeBackPrompt", () => {
     screen.rows = box('❯ Try "how do I log an error?"');
     await expect(takeBackPrompt("t1", sent)).resolves.toBeNull();
     expect(sendTerminalInput).not.toHaveBeenCalled();
+  });
+});
+
+describe("samePrompt", () => {
+  it("reads the chat's prompt as sent, without the images' marks and cut short", () => {
+    expect(samePrompt("what is this", "[Image #1] what is this")).toBe(true);
+    expect(samePrompt("", "[Image #1] [Image #2]")).toBe(true);
+    expect(samePrompt("fix the typo in\nreadme", "fix the typo in readme")).toBe(true);
+    expect(samePrompt("fix the typo…", "fix the typo in readme")).toBe(true);
+  });
+
+  it("tells another prompt apart", () => {
+    expect(samePrompt("fix the typo", "fix the typo in readme")).toBe(false);
+    expect(samePrompt("what is this", "[Image #1] what is that")).toBe(false);
+  });
+});
+
+describe("noteHandedBack", () => {
+  it("reaches the chat of that terminal only, while it listens", () => {
+    const heard = vi.fn();
+    const stop = subscribeHandedBack("t1", heard);
+    noteHandedBack("t2", "other");
+    noteHandedBack("t1", "fix it");
+    noteHandedBack("t1", null);
+    stop();
+    noteHandedBack("t1", "late");
+    expect(heard.mock.calls).toEqual([["fix it"], [null]]);
   });
 });

@@ -207,6 +207,14 @@ final class ConversationStore {
         }
     }
 
+    /// Image `index` of the prompt `item` as the Mac keeps it, to attach again; nil when it can't be had.
+    func imageData(_ source: AnswerSource, item: String, index: Int) async -> Data? {
+        try? await pictures.request { [weak self] reqId in
+            self?.client?.requestConversationImage(id: source.terminal, project: source.project, item: item,
+                                                   index: index, reqId: reqId)
+        }
+    }
+
     private func imageKey(_ source: AnswerSource, _ item: String, _ index: Int) -> String {
         "\(source.terminal)/\(item)/\(index)"
     }

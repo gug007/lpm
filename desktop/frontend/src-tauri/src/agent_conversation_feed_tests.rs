@@ -163,7 +163,48 @@ fn a_rewound_conversation_stops_short_of_its_prompt() {
     feed.sent(now);
     rewound::rewound(&session("rewound").unwrap(), "gone");
     feed.read(session("rewound"));
-    assert_eq!(ids(&feed.frame().unwrap().1.items), ["a", "b", "c"]);
+    assert!(feed.frame().is_none());
+}
+
+#[test]
+fn prompts_handed_back_stay_away_once_the_conversation_goes_on_from_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("s.jsonl");
+    let prompt = |id: &str, parent: Option<&str>, at: &str| {
+        let record = json!({"type": "user", "uuid": id, "parentUuid": parent, "timestamp": at, "message": {"content": id}});
+        format!("{record}\n")
+    };
+    let long_ago = "2026-01-01T00:00:00Z";
+    let later = "2099-01-01T00:00:00Z";
+    std::fs::write(&path, [prompt("a", None, long_ago), prompt("b", Some("a"), long_ago)].concat()).unwrap();
+    let mut feed = Feed::new("t".into(), "app".into(), 9);
+    feed.session = session("handed back");
+    let transcript = crate::agent_conversation::Transcript {
+        provider: crate::agent_session_titles::AgentProvider::Claude,
+        path: path.clone(),
+    };
+    feed.reader = Some(Reader::open(transcript, 9).unwrap());
+    rewound::rewound(&session("handed back").unwrap(), "b");
+    feed.read(session("handed back"));
+    let (_, now) = feed.frame().unwrap();
+    assert_eq!(ids(&now.items), ["a"]);
+    feed.sent(now);
+
+    // Claude can make the prompt sent next a child of the one it handed back.
+    let add = |record: String| {
+        let all = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, [all, record].concat()).unwrap();
+    };
+    add(prompt("c", Some("b"), later));
+    feed.read(session("handed back"));
+    let (_, now) = feed.frame().unwrap();
+    assert_eq!(ids(&now.items), ["a", "c"]);
+    feed.sent(now);
+
+    rewound::rewound(&session("handed back").unwrap(), "c");
+    add(prompt("d", Some("c"), later));
+    feed.read(session("handed back"));
+    assert_eq!(ids(&feed.frame().unwrap().1.items), ["a", "d"]);
 }
 
 #[test]

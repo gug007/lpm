@@ -40,6 +40,12 @@ internal fun ConversationRoute(
     onCompose: (String) -> Unit,
     onShowTerminal: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Puts a prompt back in the composer to send again, by its words, entry and picture count. */
+    onEditPrompt: (
+        text: String,
+        item: String,
+        images: Int
+    ) -> Unit = { text, _, _ -> onCompose(text) },
     onFocusComposer: () -> Unit = {},
     onSend: (String) -> Boolean = { false },
     onReview: (String?) -> Unit = {},
@@ -120,6 +126,7 @@ internal fun ConversationRoute(
         showsImages,
         onOpenPath,
         onCompose,
+        onEditPrompt,
         onFocusComposer,
         onSend,
         onReview,
@@ -144,6 +151,7 @@ internal fun ConversationRoute(
             onReview = onReview,
             projectPath = projectPath,
             onCompose = onCompose,
+            onEditPrompt = onEditPrompt,
             onFocusComposer = onFocusComposer,
             onShowTerminal = onShowTerminal,
             onSend = onSend,

@@ -48,6 +48,7 @@ import {
 } from "./conversationScope";
 import { useConversationFind } from "./useConversationFind";
 import { useFindIntent } from "./useFindIntent";
+import { useHandedBack } from "./useHandedBack";
 import { useConversationScroll } from "./useConversationScroll";
 import { useEarlierNearTop } from "./useEarlierNearTop";
 import { ConversationKeptContext } from "./useKept";
@@ -90,6 +91,7 @@ export function ConversationView({
   const live = status?.state === "working" || status?.state === "needs-you";
   const feed = useConversationFeed(projectName, session, { active, live });
   const { list, loadingEarlier, loadEarlier } = feed;
+  useHandedBack(terminalId, list.items, projectName, session);
   const meter = useMemo<TerminalUsage | undefined>(() => {
     const metered = provider === "claude" || provider === "codex" ? provider : null;
     return list.usage && metered ? { usage: list.usage, provider: metered, projectName } : undefined;

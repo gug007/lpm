@@ -396,12 +396,20 @@ impl ClaudeParser {
     }
 
     fn drop_abandoned(&mut self, record: &Value) {
-        let Some(parent) = record.get("parentUuid").and_then(Value::as_str) else {
-            return;
-        };
-        let Some(mark) = self.records.get(parent).copied() else {
-            self.lost |= !self.records.is_empty();
-            return;
+        let mark = match record.get("parentUuid") {
+            Some(Value::String(parent)) => match self.records.get(parent) {
+                Some(mark) => *mark,
+                None => {
+                    self.lost |= !self.records.is_empty();
+                    return;
+                }
+            },
+            // Going back to before the first prompt starts the tree again.
+            Some(Value::Null) => Mark {
+                record: 0,
+                items: 0,
+            },
+            _ => return,
         };
         if !self.prompts.iter().any(|prompt| *prompt > mark.record) {
             return;

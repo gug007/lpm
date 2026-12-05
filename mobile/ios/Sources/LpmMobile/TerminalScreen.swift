@@ -128,6 +128,15 @@ struct TerminalScreen: View {
                                               model.composerStore(for: term.id, project: term.project, label: term.label)
                                                   .appendParagraph($0)
                                           },
+                                          onEditPrompt: { text, item, images in
+                                              let composer = model.composerStore(for: term.id, project: term.project,
+                                                                                 label: term.label)
+                                              composer.appendParagraph(text)
+                                              guard model.conversations.showsImages else { return }
+                                              composer.addPictures(images) {
+                                                  await model.conversations.imageData(conversation, item: item, index: $0)
+                                              }
+                                          },
                                           onShowTerminal: { viewMode = .terminal },
                                           onReview: { reviewing = ReviewFocus(path: $0) },
                                           onFocusComposer: {

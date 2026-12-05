@@ -40,8 +40,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
   if (editing && said) {
     return (
       <div className="flex flex-col items-end gap-1 pl-[18%]">
-        {pictures}
-        <ConversationPromptEdit item={item} onClose={() => setEditing(false)} />
+        <ConversationPromptEdit item={item} pictures={pictures} onClose={() => setEditing(false)} />
       </div>
     );
   }

@@ -1,14 +1,33 @@
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+import type { ComposerImage, ComposerValue } from "../../composerValue";
 import type { PromptItem } from "../../conversation/types";
 import { isImeComposing } from "../../imeComposing";
 import { clockLabel } from "../../sendLater/time";
 import { useConversationScope } from "./conversationScope";
+import { usePromptImages } from "./usePromptImages";
 
-// A sent prompt open in the tab's composer where its bubble was: sending it
-// goes out as a new prompt, and Esc or Cancel puts the bubble back.
-export function ConversationPromptEdit({ item, onClose }: { item: PromptItem; onClose: () => void }) {
+// The prompt as the composer holds it: each picture a chip ahead of the words.
+function promptSeed(text: string, images: ComposerImage[]): ComposerValue {
+  const chips = images.map((image) => `[Image #${image.token}]`);
+  return { text: [...chips, text].filter(Boolean).join(" "), images, pending: false };
+}
+
+// A sent prompt open in the tab's composer where its bubble was, its pictures
+// in it to keep or remove: sending it goes out as a new prompt, and Esc or
+// Cancel puts the bubble back. The pictures show as they were while they're
+// made ready.
+export function ConversationPromptEdit({
+  item,
+  pictures,
+  onClose,
+}: {
+  item: PromptItem;
+  pictures: ReactNode;
+  onClose: () => void;
+}) {
   const { composer, drafts } = useConversationScope();
   const kept = drafts.get(item.id);
+  const images = usePromptImages(item, !kept);
   const done = () => {
     drafts.delete(item.id);
     onClose();
@@ -20,11 +39,13 @@ export function ConversationPromptEdit({ item, onClose }: { item: PromptItem; on
     e.stopPropagation();
     done();
   };
+  const seed = kept ?? (images && promptSeed(item.text, images));
+  if (!seed) return pictures;
   return (
     <>
       <div onKeyDown={onKeyDown} className="w-full">
         {composer({
-          seed: kept ?? { text: item.text, images: [], pending: false },
+          seed,
           fresh: !kept,
           onChange: (value) => drafts.set(item.id, value),
           onDone: done,

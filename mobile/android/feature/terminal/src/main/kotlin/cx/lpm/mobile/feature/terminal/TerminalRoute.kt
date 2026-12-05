@@ -249,6 +249,7 @@ internal fun TerminalRoute(
                             background = state.look.theme.backgroundColor,
                             onOpenPath = { path -> openPaths(listOf(path), 0) },
                             onCompose = viewModel::compose,
+                            onEditPrompt = viewModel::editPrompt,
                             onFocusComposer = viewModel::focusComposer,
                             onSend = viewModel::submit,
                             rewindable = terminal.cli == "claude",
