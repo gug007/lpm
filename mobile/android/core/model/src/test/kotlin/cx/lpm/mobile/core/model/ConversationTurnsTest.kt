@@ -511,7 +511,7 @@ class ConversationTurnsTest {
     }
 
     @Test
-    fun `starts a turn where background work that ended wakes the agent, so the answer before it stays out`() {
+    fun `starts a turn where finished background work wakes the agent, after the answer before`() {
         val back = checkNotNull(
             ConversationItem.parse(
                 Json.parseToJsonElement(
