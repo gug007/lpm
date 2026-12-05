@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { resolveHotkey, type HotkeyId, type HotkeysConfig } from "../hotkeys";
 import { formatShortcut, parseShortcut } from "../shortcutParse";
+import { recordingShortcut } from "../shortcutRecord";
 import { useSettingsStore } from "../store/settings";
 import { actionTakes } from "./useActionShortcuts";
 import { useEventListener } from "./useEventListener";
@@ -10,7 +11,7 @@ const ROW_ATTR = "data-project-row";
 
 const MODIFIER_KEYS = new Set(["Meta", "Shift", "Alt", "Control", "CapsLock", "Fn"]);
 
-const modalOpen = () => document.querySelector("[data-modal-overlay]") !== null;
+const modalOpen = () => document.querySelector("[data-modal-overlay]") !== null || recordingShortcut();
 
 function isPlainDelete(e: KeyboardEvent): boolean {
   return (

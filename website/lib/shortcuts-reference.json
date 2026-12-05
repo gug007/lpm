@@ -200,6 +200,27 @@
           }
         },
         {
+          "id": "agent-view",
+          "macos": {
+            "id": "agent-view",
+            "label": "Terminal or chat",
+            "description": "Shows a Claude Code or Codex tab as a chat, or back as its terminal",
+            "keys": "⌘⇧Y"
+          },
+          "windows": {
+            "id": "agent-view",
+            "label": "Terminal or chat",
+            "description": "Shows a Claude Code or Codex tab as a chat, or back as its terminal",
+            "keys": "Ctrl+Alt+Shift+Y"
+          },
+          "linux": {
+            "id": "agent-view",
+            "label": "Terminal or chat",
+            "description": "Shows a Claude Code or Codex tab as a chat, or back as its terminal",
+            "keys": "Ctrl+Alt+Shift+Y"
+          }
+        },
+        {
           "id": "mini-view",
           "macos": {
             "id": "mini-view",
@@ -288,19 +309,19 @@
           "macos": {
             "id": "zoom",
             "label": "Bigger or smaller text",
-            "description": "In the terminal",
+            "description": "In the terminal or the chat",
             "keys": "⌘+  ⌘−"
           },
           "windows": {
             "id": "zoom",
             "label": "Bigger or smaller text",
-            "description": "In the terminal",
+            "description": "In the terminal or the chat",
             "keys": "Ctrl++  Ctrl+-"
           },
           "linux": {
             "id": "zoom",
             "label": "Bigger or smaller text",
-            "description": "In the terminal",
+            "description": "In the terminal or the chat",
             "keys": "Ctrl++  Ctrl+-"
           }
         },
@@ -906,6 +927,27 @@
         "label": "Delete project",
         "description": "Remove the project or duplicate selected in the sidebar, after a confirmation",
         "keys": "Ctrl+Shift+Backspace"
+      }
+    },
+    {
+      "id": "workStatusMenu",
+      "macos": {
+        "id": "workStatusMenu",
+        "label": "Status menu",
+        "description": "Open the Status menu for the project selected in the sidebar",
+        "keys": "⌘⌥S"
+      },
+      "windows": {
+        "id": "workStatusMenu",
+        "label": "Status menu",
+        "description": "Open the Status menu for the project selected in the sidebar",
+        "keys": "Ctrl+Alt+S"
+      },
+      "linux": {
+        "id": "workStatusMenu",
+        "label": "Status menu",
+        "description": "Open the Status menu for the project selected in the sidebar",
+        "keys": "Ctrl+Alt+S"
       }
     },
     {

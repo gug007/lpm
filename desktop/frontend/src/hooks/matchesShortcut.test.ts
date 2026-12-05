@@ -25,6 +25,12 @@ describe("matchesShortcut on macOS", () => {
     expect(mac(press("t"), t)).toBe(false);
   });
 
+  it("reads an ⌥ digit from its physical key only for a chord that names ⌥", () => {
+    const optionOne = press("¡", { meta: true, alt: true }, "Digit1");
+    expect(mac(optionOne, { key: "1", meta: true, alt: true })).toBe(true);
+    expect(mac(optionOne, { key: "1", meta: true })).toBe(false);
+  });
+
   it("honours explicit modifiers", () => {
     const e = { key: "e", meta: true, shift: false };
     expect(mac(press("e", { meta: true }), e)).toBe(true);

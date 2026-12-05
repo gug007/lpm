@@ -22,11 +22,11 @@ export function chordLetter(e: Pick<KeyboardEvent, "key" | "code">): string | nu
   return null;
 }
 
-// macOS reports the character ⌥ composes ("®" for ⌥R, "Dead" for ⌥E) in `key`,
-// so an ⌥ letter chord is read from the physical key.
+// macOS reports the character ⌥ composes ("®" for ⌥R, "Dead" for ⌥E, "¡" for
+// ⌥1) in `key`, so an ⌥ letter or digit chord is read from the physical key.
 export function optionLetter(e: Pick<KeyboardEvent, "altKey" | "code">): string | null {
-  const m = e.altKey ? /^Key([A-Z])$/.exec(e.code ?? "") : null;
-  return m ? m[1].toLowerCase() : null;
+  const m = e.altKey ? /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code ?? "") : null;
+  return m ? (m[1] ?? m[2]).toLowerCase() : null;
 }
 
 // Windows layouts type characters with AltGr, which arrives as Ctrl+Alt: "@",

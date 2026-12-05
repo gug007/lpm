@@ -104,6 +104,7 @@ describe("built-in chords on macOS", () => {
       duplicateProject: "cmd+n",
       pinProject: "cmd+alt+p",
       deleteProject: "cmd+shift+backspace",
+      workStatusMenu: "cmd+alt+s",
       dictate: "cmd+alt+v",
     });
   });

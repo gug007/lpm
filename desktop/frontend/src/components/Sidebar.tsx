@@ -119,6 +119,7 @@ import { followPause, followResume, followStop } from "../followApi";
 import { ProjectNameDisplay, findParentProject, projectDisplayName } from "./ProjectNameDisplay";
 import { WorkStatusMark } from "./WorkStatusMark";
 import { useWorkStatusDialogs } from "./useWorkStatusDialogs";
+import { SidebarWorkStatusKeys } from "./SidebarWorkStatusKeys";
 import { SidebarUpdateRow } from "./SidebarUpdateRow";
 import { useUpdateInstall } from "./useUpdateInstall";
 import { useWorkStatusesStore } from "../store/workStatuses";
@@ -2175,6 +2176,14 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         />
       )}
       {workStatusDialogs.dialogs}
+      <SidebarWorkStatusKeys
+        projects={projects}
+        selected={selected}
+        menuTarget={contextMenu?.name ?? null}
+        disabled={selectMode}
+        dialogs={workStatusDialogs}
+        onCloseContextMenu={() => setContextMenu(null)}
+      />
       <ProjectRenameModal
         open={renamingName !== null}
         projectName={renamingName ?? ""}

@@ -11,6 +11,7 @@ export type HotkeyId =
   | "duplicateProject"
   | "pinProject"
   | "deleteProject"
+  | "workStatusMenu"
   | "dictate";
 
 export interface HotkeyDef {
@@ -68,6 +69,12 @@ const MAC_HOTKEYS: HotkeyDef[] = [
     label: "Delete project",
     description: "Remove the project or duplicate selected in the sidebar, after a confirmation",
     default: "cmd+shift+backspace",
+  },
+  {
+    id: "workStatusMenu",
+    label: "Status menu",
+    description: "Open the Status menu for the project selected in the sidebar",
+    default: "cmd+alt+s",
   },
   {
     id: "dictate",
