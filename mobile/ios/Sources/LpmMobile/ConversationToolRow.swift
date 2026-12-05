@@ -13,7 +13,6 @@ struct ConversationToolRow: View, Equatable {
     /// Inside an opened run of calls, which is the line around it.
     var nested = false
     let onOpenPath: (String) -> Void
-    var onShowTerminal: () -> Void = {}
     /// It's the newest edit in the turn the agent is on: its diff shows under it.
     var previews = false
     var onReview: (String?) -> Void = { _ in }
@@ -33,8 +32,8 @@ struct ConversationToolRow: View, Equatable {
         let flush = nested || plain
         VStack(alignment: .leading, spacing: 0) {
             stepLine
-            if command {
-                ConversationStepTail(command: tool.command, lines: tool.tail ?? [], onShowTerminal: onShowTerminal)
+            if command && (!tool.command.isEmpty || tool.tail?.isEmpty == false) {
+                ConversationStepTail(command: tool.command, lines: tool.tail ?? [])
                     .padding(.leading, flush ? 14 : 24)
                     .padding(.trailing, flush ? 0 : 10)
                     .padding(.bottom, 8)

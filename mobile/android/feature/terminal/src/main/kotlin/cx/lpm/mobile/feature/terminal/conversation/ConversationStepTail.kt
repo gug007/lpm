@@ -12,61 +12,40 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.core.ui.tickingNow
-import cx.lpm.mobile.feature.terminal.R
 
 /**
  * Under a running command's line: the [command] when the line says what it's for, as the
- * terminal's ⎿ line does, the last lines it printed, and the way to the whole of it: the
- * desktop's ConversationStepTail.
+ * terminal's ⎿ line does, and the last lines it printed: the desktop's ConversationStepTail.
  */
 @Composable
 internal fun ConversationStepTail(
     lines: List<String>,
-    onShowTerminal: () -> Unit,
     modifier: Modifier = Modifier,
     command: String = ""
 ) {
+    if (command.isEmpty() && lines.isEmpty()) return
     val colors = LpmTheme.colors
-    val open = @Composable {
-        LinkButton(
-            text = stringResource(R.string.conversation_open_in_terminal),
-            onClick = onShowTerminal,
-            textStyle = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
-        )
-    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (command.isNotEmpty()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "⎿ $ $command",
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .semantics { contentDescription = command },
-                    style = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace),
-                    color = colors.secondaryLabel,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                open()
-            }
+            Text(
+                text = "⎿ $ $command",
+                modifier = Modifier.semantics { contentDescription = command },
+                style = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace),
+                color = colors.secondaryLabel,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         if (lines.isNotEmpty()) {
             Row(
@@ -96,7 +75,6 @@ internal fun ConversationStepTail(
                 }
             }
         }
-        if (command.isEmpty()) open()
     }
 }
 

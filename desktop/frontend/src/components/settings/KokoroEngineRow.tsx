@@ -1,13 +1,11 @@
-import { useEffect, useState } from "react";
-import { toast } from "../../notifications/toast";
+import { useEffect } from "react";
 import { useConfirmFlash } from "../../hooks/useConfirmFlash";
 import { SettingsRow } from "../SettingsRow";
 import { BTN_SECONDARY } from "../ui/buttons";
 import { ConfirmNote } from "../ui/ConfirmNote";
+import { checkKokoro, installKokoro, uninstallKokoro, useKokoroEngines, type KokoroStatus } from "./kokoroEngine";
 import { useSettingsTarget } from "./settingsTarget";
 import { Spinner } from "./Spinner";
-
-type KokoroStatus = "checking" | "installed" | "not-installed" | "installing" | "uninstalling";
 
 const KOKORO_DESCRIPTION: Record<KokoroStatus, string> = {
   checking: "Checking...",
@@ -19,38 +17,19 @@ const KOKORO_DESCRIPTION: Record<KokoroStatus, string> = {
 
 export function KokoroEngineRow() {
   const { commands } = useSettingsTarget();
-  const [status, setStatus] = useState<KokoroStatus>("checking");
+  const status = useKokoroEngines((state) => state.status.get(commands)) ?? "checking";
   const [confirmed, flashConfirmed] = useConfirmFlash();
 
   useEffect(() => {
-    commands
-      .kokoroInstalled()
-      .then((ok) => setStatus(ok ? "installed" : "not-installed"))
-      .catch(() => setStatus("not-installed"));
+    void checkKokoro(commands);
   }, [commands]);
 
   const handleInstall = async () => {
-    setStatus("installing");
-    try {
-      await commands.installKokoro();
-      setStatus("installed");
-      flashConfirmed();
-    } catch (err) {
-      toast.error(`Install failed: ${err}`);
-      setStatus("not-installed");
-    }
+    if (await installKokoro(commands)) flashConfirmed();
   };
 
   const handleUninstall = async () => {
-    setStatus("uninstalling");
-    try {
-      await commands.uninstallKokoro();
-      setStatus("not-installed");
-      flashConfirmed();
-    } catch (err) {
-      toast.error(`Uninstall failed: ${err}`);
-      setStatus("installed");
-    }
+    if (await uninstallKokoro(commands)) flashConfirmed();
   };
 
   return (

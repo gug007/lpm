@@ -81,9 +81,7 @@ describe("ConversationStep", () => {
     expect(container.textContent).toContain("❯ deploy.test.ts running 3 of 9…");
     act(() => vi.advanceTimersByTime(2000));
     expect(container.textContent).toContain("2m 50s");
-    const open = [...container.querySelectorAll("button")].find((b) => b.textContent === "Open in terminal");
-    act(() => open?.click());
-    expect(showTerminal).toHaveBeenCalledOnce();
+    expect(container.textContent).not.toContain("Open in terminal");
   });
 
   it("shows the first lines of the edit the live turn previews", async () => {
@@ -107,13 +105,8 @@ describe("ConversationStep", () => {
     const counting = { ...command, subject: "Count characters in X draft posts", code: false, tail: [] };
     show({ ...counting, command: "python3 count_chars.py x-drafts.md" }, true);
     expect(container.textContent).toContain("⎿ $ python3 count_chars.py x-drafts.md");
-    const links = () => [...container.querySelectorAll("button")].filter((b) => b.textContent === "Open in terminal");
-    expect(links()).toHaveLength(1);
-    act(() => links()[0].click());
-    expect(showTerminal).toHaveBeenCalledOnce();
     show(counting, true);
     expect(container.textContent).not.toContain("⎿");
-    expect(links()).toHaveLength(1);
   });
 
   it("keeps a failed command to its line, saying why, until it's clicked", async () => {
@@ -132,10 +125,10 @@ describe("ConversationStep", () => {
 
   it("goes back to one line once the command is over, or the turn is", () => {
     show({ ...command, verb: "Ran", state: "done", tail: undefined, note: "9 passed" }, true);
-    expect(container.textContent).not.toContain("Open in terminal");
+    expect(container.textContent).not.toContain("deploy.test.ts running");
     expect(container.textContent).toContain("9 passed");
     show(command, false);
-    expect(container.textContent).not.toContain("Open in terminal");
+    expect(container.textContent).not.toContain("deploy.test.ts running");
     expect(container.textContent).not.toContain("2m 48s");
   });
 

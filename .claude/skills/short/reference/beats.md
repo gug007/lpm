@@ -2,6 +2,8 @@
 
 Beats are written as in `lesson` ([its beats API](../../lesson/reference/beats-api.md) has the stage, the selectors and the kit). `exports.setup` seeds the folders and settings; then one beat per line id. This page is what a vertical take adds.
 
+In a demo take there is nothing to seed: `setup({ demo, page, lesson })` runs off camera on the loaded page (a Playwright page), and the beats work on the demo's sample projects. The clicks, keys and camera are the same calls. What reads the real machine doesn't apply: wait on the page (`verify`, `kit.until`) rather than on an agent's transcript (`kit.claudeDone`, `s.waitForAgentReply`), and `s.keys` presses go to the page.
+
 | Call | Notes |
 | --- | --- |
 | `s.focus(sel, { scale, at, ms, cue })` | Pushes the camera in on an element and stays. 1.4–1.6 for a whole terminal line or a settings preview, 1.8–2.2 for a button, a tab or a row. `at` aims inside the target. With `cue` the move finishes on that word; when its beat gets there too late the render starts it earlier, in the pause before the line, but never before the click or glide it came after. `s.zoom` is the same call |

@@ -17,6 +17,8 @@
 
 | Field | What it does |
 | --- | --- |
+| `source` | `"demo"` records the app's demo build headless (see SKILL.md); `"app"`, the default, the real app. `--demo` and `--app` override it for one run |
+| `demo` | For a demo take: `{ "query": "seed=sample&omit=docs-site", "colorScheme": "light" }`. `query` picks the demo's data (`seed=sample`, the default, is the sample workspace; `omit` leaves projects out); `colorScheme` defaults to the Mac's appearance |
 | `narration` | `[{ id, text, label?, headline?, caption? }]`, one beat per id. A line without `text` is a silent pause of `ms`. `label` is the step sticker until the next one, `caption: false` speaks a line with nothing written over its shot. No line is called `setup` |
 | `open` | How many lines play over the payoff (default 1; use 2). With 2 or more, only the last may do slow setup in its beat |
 | `headline` | The cover text, on the first line or here. `headlineMs` takes it down early |
@@ -30,13 +32,13 @@
 | `slam` | `{ a, b, colors? }`: two names slammed in over the dimmed payoff (short-race), the headline over them until 1.8 s |
 | `windowShiftY`, `stickerTop`, `slamTop` | Where the wide shot's window sits, the stickers' top (270) and the names' top (470) |
 
-`voice`, `style`, `heard`, `pronounce`, `hide`, `music`, `settings`, `env`, `limits` and `claudeStatusLine` are as in [lesson](../../lesson/reference/beats-api.md). A voice NOTE gives the `heard` entry to add; a new model name usually needs one.
+`voice`, `style`, `heard`, `pronounce`, `hide`, `music`, `settings`, `env`, `limits` and `claudeStatusLine` are as in [lesson](../../lesson/reference/beats-api.md). A demo take reads none of `settings`, `env`, `limits` and `claudeStatusLine`. A voice NOTE gives the `heard` entry to add; a new model name usually needs one.
 
 What only the render reads never needs a new recording: the keys of `RENDER_ONLY` in `scripts/dryrun.js`, and a line's `label`, `headline` and `caption`.
 
 ## Flags
 
-`take.sh <flags>`: `--speak-only`, `--no-audio`, `--mux-only` (with `--speak` to voice a reworded line and keep it only if it fits), `--fresh`, `--respeak` (voice every line again), `--dom-mouse` (no real pointer), `--keep-state`, `--no-music`, `--no-qa`.
+`take.sh <flags>`: `--speak-only`, `--no-audio`, `--mux-only` (with `--speak` to voice a reworded line and keep it only if it fits), `--fresh`, `--respeak` (voice every line again), `--demo` / `--app` (where it records, over `source`), `--dom-mouse` (no real pointer), `--keep-state`, `--no-music`, `--no-qa`.
 
 ## Output
 

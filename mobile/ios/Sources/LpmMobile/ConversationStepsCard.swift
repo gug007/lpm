@@ -39,7 +39,7 @@ struct ConversationStepsCard: View {
                 ConversationThoughtRow(tool: tool)
             } else if let tool = item.tool {
                 ConversationToolRow(source: actions.source, item: item, tool: tool, live: live,
-                                    onOpenPath: actions.onOpenPath, onShowTerminal: actions.onShowTerminal,
+                                    onOpenPath: actions.onOpenPath,
                                     previews: item.id == preview, onReview: actions.onReview, thought: thought)
                     .equatable()
             }

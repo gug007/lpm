@@ -63,7 +63,8 @@ class TikTokStage extends AppStage {
     this.moves.push({ startMs: this.now(), ms, x: p.x, y: p.y });
     await this.control.evaluate((x, y, ms) => window.__lc.moveTo(x, y, ms), p.x, p.y, ms);
     this.pointer = p;
-    if (this.mouse === "real") this.realMove(p.x, p.y);
+    if (this.app.input) await this.app.input.move(p.x, p.y);
+    else if (this.mouse === "real") this.realMove(p.x, p.y);
     else await this.control.evaluate((x, y) => window.__lc.hover(x, y), p.x, p.y);
     if (opts.after) await sleep(opts.after);
     return p;

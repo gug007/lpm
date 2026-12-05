@@ -1,22 +1,25 @@
 #!/usr/bin/env node
-// node new.js "<title>" [--slug <slug>] [--headline "<cover text>"]
+// node new.js "<title>" [--demo] [--slug <slug>] [--headline "<cover text>"]
 //             [--projects storefront,client-portal] [--window 860x1040] [--force]
 // Starts a vertical lesson in ~/Movies/lpm-lessons/tiktok/<slug>/
 // (LPM_TIKTOK_DIR): lesson.json with the lines to write, beats.js that seeds the
 // projects and ends on the payoff, and the take.sh stub. The placeholders fail
-// the lint until they are written.
+// the lint until they are written. `--demo` records the app's demo build
+// headless, on its sample projects (the first of `--projects` is opened).
 const path = require("path");
 const { parseArgs } = require("util");
 const { slugOf, projectsOf, kitLine, setupBeat, refuseExisting, writeLesson } = require("./shared")("scaffold");
 const ROOT = require("./root");
 
-const USAGE = 'usage: new.js "<title>" [--slug <slug>] [--headline "<cover text>"] [--projects storefront,client-portal] [--window 860x1040] [--force]';
+const USAGE = 'usage: new.js "<title>" [--demo] [--slug <slug>] [--headline "<cover text>"] [--projects storefront,client-portal] [--window 860x1040] [--force]';
+// The demo's sample workspace (desktop/frontend/src/demo/seed/sample).
+const DEMO_PROJECTS = ["saas-app", "auth-service", "docs-site", "ml-pipeline", "mobile-app"];
 
 let o, title;
 try {
   const parsed = parseArgs({
     args: process.argv.slice(2),
-    options: { slug: { type: "string" }, headline: { type: "string" }, projects: { type: "string" }, window: { type: "string" }, force: { type: "boolean" } },
+    options: { demo: { type: "boolean" }, slug: { type: "string" }, headline: { type: "string" }, projects: { type: "string" }, window: { type: "string" }, force: { type: "boolean" } },
     allowPositionals: true,
   });
   o = parsed.values;
@@ -32,10 +35,16 @@ if (!title || !size) {
 }
 const dir = path.join(ROOT, o.slug || slugOf(title));
 refuseExisting(dir, o.force);
-const projects = projectsOf(o.projects);
+const projects = projectsOf(o.projects || (o.demo ? DEMO_PROJECTS[0] : undefined));
+const unknown = o.demo && projects.filter((p) => !DEMO_PROJECTS.includes(p));
+if (unknown?.length) {
+  console.error(`the demo has no ${unknown.join(", ")}; its projects are ${DEMO_PROJECTS.join(", ")}`);
+  process.exit(2);
+}
 
 const lesson = {
   title,
+  ...(o.demo && { source: "demo" }),
   window: { w: Number(size[1]), h: Number(size[2]) },
   open: 2,
   narration: [
@@ -47,17 +56,21 @@ const lesson = {
   post: { caption: "TODO: one or two sentences people would search for.", hashtags: ["claude", "claudecode", "aicoding", "devtools", "lpm"] },
 };
 
+const demoSetup = `  // Headless, on the demo's sample projects (${DEMO_PROJECTS.join(", ")}):
+  // nothing to seed. Runs off camera once the page has loaded.
+  async setup({ page }) {},`;
+
 const beats = `// ${title}. Every call a beat can make: the skill's reference/beats.md.
 ${kitLine}
 
 module.exports = {
-${setupBeat(projects)}
+${o.demo ? demoSetup : setupBeat(projects)}
 
   // The opening lines' beats are never seen; the last of them does the setup.
   async hook() {},
 
   async tease(s) {
-    await s.click(kit.PROJECT(${JSON.stringify(projects[0])}), { at: [0.3, 0.5], ms: 300, verify: kit.HEADER("Claude") });
+    await s.click(kit.PROJECT(${JSON.stringify(projects[0])}), { at: [0.3, 0.5], ms: 300${o.demo ? "" : ', verify: kit.HEADER("Claude")'} });
     kit.park(s);
   },
 

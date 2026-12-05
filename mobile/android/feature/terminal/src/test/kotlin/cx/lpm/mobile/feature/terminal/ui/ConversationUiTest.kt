@@ -6,9 +6,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -198,7 +196,7 @@ class ConversationUiTest {
             )
         )
         compose.onNodeWithText("⎿ $ python3 count_chars.py x-drafts.md").assertExists()
-        compose.onAllNodesWithText("Open in Terminal").assertCountEquals(1)
+        compose.onNodeWithText("Open in Terminal").assertDoesNotExist()
     }
 
     @Test

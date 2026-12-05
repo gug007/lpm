@@ -1,5 +1,6 @@
 // The one flag table make.js (both skills) and preflight.js read, parsed
 // strictly: a mistyped flag stops the run instead of being ignored.
+const fs = require("fs");
 const path = require("path");
 const { parseArgs } = require("util");
 
@@ -11,8 +12,8 @@ const FLAGS = {
   "mux-only": "re-cut the last take (or --take) without recording",
   speak: "with --mux-only: speak lines whose text changed and check they still fit the take",
   respeak: "speak every line again (needs a new take)",
-  demo: "record the website demo instead of the app",
-  app: "record the app (the default)",
+  demo: "record headless: the website demo (lesson), the app's demo build (short)",
+  app: "record the real app (the default unless lesson.json says \"source\": \"demo\")",
   "keep-state": "keep the previous take's data directory",
   "dom-mouse": "dispatch pointer events in the page instead of the real pointer",
   "no-music": "leave the music bed out",
@@ -66,7 +67,26 @@ function lessonDir(arg, root) {
   return arg.includes("/") ? path.resolve(arg) : path.join(root, arg);
 }
 
-module.exports = { parseCli, lessonDir, usage, FLAGS, VALUES };
+// What a take records: "app" drives the real app on this Mac, "demo" a page
+// in headless Chromium that leaves the Mac alone.
+function sourceOf(o, lesson = {}) {
+  return o.demo ? "demo" : o.app ? "app" : lesson.source || "app";
+}
+
+module.exports = { parseCli, lessonDir, sourceOf, usage, FLAGS, VALUES };
+
+// node cli.js source <lesson dir> [flags]: what the take will record (take.sh
+// wraps only a take on the real app in its guards).
+if (require.main === module && process.argv[2] === "source") {
+  try {
+    const { o, lesson } = parseCli(process.argv.slice(3), { script: "take.sh" });
+    const file = path.join(path.resolve(lesson), "lesson.json");
+    console.log(sourceOf(o, fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {}));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
+}
 
 // node cli.js lpm-dir <lesson> [flags]: the data directory the take will run
 // on, resolved and checked the way make.js does (take.sh cleans up there).

@@ -1,24 +1,15 @@
-import { LINK_BUTTON, MONO, useConversationScope } from "./conversationScope";
+import { MONO } from "./conversationScope";
 
 // Under a running command's row: the command when the row says what it's for,
-// as the terminal's ⎿ line does, the last lines it printed, and the way to the
-// whole of it.
+// as the terminal's ⎿ line does, and the last lines it printed.
 export function ConversationStepTail({ command, lines }: { command?: string; lines: string[] }) {
-  const { showTerminal } = useConversationScope();
-  const open = (placed: string) => (
-    <button type="button" onClick={showTerminal} className={`${placed} ${LINK_BUTTON}`}>
-      Open in terminal
-    </button>
-  );
+  if (!command && lines.length === 0) return null;
   return (
     <div className="flex flex-col gap-1 pb-2 pl-[30px] pr-3">
       {command && (
-        <div className="flex min-w-0 items-center gap-3">
-          <span className={`min-w-0 truncate whitespace-pre text-[var(--text-muted)] ${MONO}`}>
-            <span aria-hidden="true">⎿ </span>$ {command}
-          </span>
-          {open("shrink-0")}
-        </div>
+        <span className={`min-w-0 truncate whitespace-pre text-[var(--text-muted)] ${MONO}`}>
+          <span aria-hidden="true">⎿ </span>$ {command}
+        </span>
       )}
       {lines.length > 0 && (
         <div
@@ -32,7 +23,6 @@ export function ConversationStepTail({ command, lines }: { command?: string; lin
           ))}
         </div>
       )}
-      {!command && open("self-start")}
     </div>
   );
 }

@@ -23,28 +23,31 @@ pub fn venv_python() -> PathBuf {
 
 pub fn install() -> Result<(), String> {
     let python = venv_python();
-    // A copy whose base Python was removed since has a python3 that no longer runs.
-    if !kokoro_python::runs(&python, "") {
-        let dir = venv_dir();
+    // A request that waited for another's install finds Kokoro there.
+    if kokoro_python::runs(&python, kokoro_python::IMPORTS) {
+        return Ok(());
+    }
+    // Anything else there is an install that didn't finish, or a copy whose
+    // base Python was removed since: pip would build on its half-written packages.
+    let dir = venv_dir();
+    let _ = std::fs::remove_dir_all(&dir);
+    let pythons: Vec<_> = kokoro_python::on_path()
+        .into_iter()
+        .map(|p| {
+            let version = kokoro_python::version(&p);
+            (p, version)
+        })
+        .collect();
+    let base = pick_base(&pythons).ok_or_else(no_python)?;
+    let out = crate::osproc::command(&base)
+        .arg("-m")
+        .arg("venv")
+        .arg(&dir)
+        .output()
+        .map_err(|e| format!("start {}: {e}", base.display()))?;
+    if !out.status.success() {
         let _ = std::fs::remove_dir_all(&dir);
-        let pythons: Vec<_> = kokoro_python::on_path()
-            .into_iter()
-            .map(|p| {
-                let version = kokoro_python::version(&p);
-                (p, version)
-            })
-            .collect();
-        let base = pick_base(&pythons).ok_or_else(no_python)?;
-        let out = crate::osproc::command(&base)
-            .arg("-m")
-            .arg("venv")
-            .arg(&dir)
-            .output()
-            .map_err(|e| format!("start {}: {e}", base.display()))?;
-        if !out.status.success() {
-            let _ = std::fs::remove_dir_all(&dir);
-            return Err(venv_failed(&combined(&out)));
-        }
+        return Err(venv_failed(&combined(&out)));
     }
     let out = crate::osproc::command(&python)
         .args([
@@ -58,6 +61,7 @@ pub fn install() -> Result<(), String> {
         .output()
         .map_err(|e| e.to_string())?;
     if !out.status.success() {
+        let _ = std::fs::remove_dir_all(&dir);
         return Err(format!(
             "pip install failed: {}\n{}",
             out.status,

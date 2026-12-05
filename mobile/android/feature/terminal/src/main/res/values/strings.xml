@@ -37,7 +37,6 @@
     <string name="conversation_ask_needs_you">%1$s needs you</string>
     <string name="conversation_ask_waiting">"· waiting "</string>
     <string name="conversation_ask_terminal">Terminal</string>
-    <string name="conversation_open_in_terminal">Open in Terminal</string>
     <string name="conversation_open_diff">Open Diff</string>
     <string name="conversation_queued">Queued · goes in after this turn</string>
     <string name="conversation_sending">Sending…</string>

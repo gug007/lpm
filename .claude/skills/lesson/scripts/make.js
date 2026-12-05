@@ -7,7 +7,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { parseCli, lessonDir } = require("./cli");
+const { parseCli, lessonDir, sourceOf } = require("./cli");
 const { OUT, FRAME, ZOOM } = require("./stage");
 const { recordDemo, recordApp, renderTimelineCards, GAP_MS } = require("./record");
 const { CARD_LOOK, renderThumbnail } = require("./cards");
@@ -62,7 +62,7 @@ try {
 }
 const lesson = JSON.parse(fs.readFileSync(takeScript && fs.existsSync(takeScript) ? takeScript : path.join(DIR, "lesson.json"), "utf8"));
 setHeard(lesson.heard);
-const source = o.demo ? "demo" : o.app ? "app" : lesson.source || "app";
+const source = sourceOf(o, lesson);
 const VOICE = o.voice || lesson.voice || DEFAULT_VOICE;
 const TTS_STYLE = o.style || lesson.style || DEFAULT_STYLE;
 const variant = o.variant || null;

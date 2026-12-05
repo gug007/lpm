@@ -92,7 +92,6 @@ internal fun ConversationToolRow(
         if (command) {
             ConversationStepTail(
                 tool.tail.orEmpty(),
-                actions.onShowTerminal,
                 Modifier.padding(start = 14.dp),
                 command = tool.command
             )

@@ -10,6 +10,8 @@
 # - however it ends, the lesson app, its services and agents, and the dev
 #   server it started are stopped (--keep-state keeps the services);
 # - caffeinate keeps the display awake through long agent waits.
+# A headless take (--demo, lesson.json "source": "demo") touches none of
+# these; only the demo's dev server it started is stopped afterwards.
 set -u
 [ $# -ge 1 ] || { echo "usage: take.sh <lesson-dir> [make.js flags]" >&2; exit 1; }
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
@@ -28,9 +30,17 @@ done
 
 node "$SCRIPTS/preflight.js" "$DIR" "$@" || exit 1
 
+STATE="$HOME/Library/Caches/lpm-video-lesson"
+DEMOPID="$STATE/demo-vite.pid"
+SOURCE="$(node "$SCRIPTS/cli.js" source "$DIR" "$@")" || exit 1
+DEMO=0
+if [ "$SOURCE" != app ]; then
+  DEMO="$RECORDING"
+  RECORDING=0
+fi
+
 if [ "$RECORDING" = 1 ]; then
   LPMDIR="$(node "$SCRIPTS/cli.js" lpm-dir "$DIR" "$@")" || exit 1
-  STATE="$HOME/Library/Caches/lpm-video-lesson"
   mkdir -p "$STATE"
   GUARD="$STATE/agent-settings.backup.json"
   CLIP="$STATE/clipboard.backup.plist"
@@ -54,6 +64,11 @@ if [ "$RECORDING" = 1 ]; then
 fi
 
 cleanup() {
+  if [ "$DEMO" = 1 ] && [ -f "$DEMOPID" ]; then
+    pid="$(cat "$DEMOPID")"
+    ps -p "$pid" -o command= 2>/dev/null | grep -q vite.demo.lesson && kill -TERM -- "-$pid" 2>/dev/null
+    rm -f "$DEMOPID"
+  fi
   [ "$RECORDING" = 1 ] || return 0
   node -e 'require(process.argv[1]).quitStale(process.argv[2], () => {})' "$SCRIPTS/app.js" "$LPMDIR/lesson.sock" 2>/dev/null
   # The second app of a two-Mac take (lesson.json "guest").

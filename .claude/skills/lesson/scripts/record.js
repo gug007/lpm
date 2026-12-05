@@ -324,4 +324,4 @@ async function renderTimelineCards(timeline, dir) {
   return renderCards(timeline.cards || [], cardsDir, OUT, { layout: APP_LAYOUT });
 }
 
-module.exports = { recordDemo, recordApp, renderTimelineCards, runBeats, GAP_MS };
+module.exports = { recordDemo, recordApp, renderTimelineCards, runBeats, waitForFrames, blinkTick, appStamp, GAP_MS, LEAD_MS, TAIL_MS };

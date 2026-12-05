@@ -8,9 +8,10 @@ const fs = require("fs");
 const path = require("path");
 const shared = require("./shared");
 const { recordApp } = shared("record");
+const { recordDemoApp } = shared("demoapp");
 const { makeVoice } = shared("voice");
 const { DEFAULT_BED } = shared("mix");
-const { parseCli, lessonDir } = shared("cli");
+const { parseCli, lessonDir, sourceOf } = shared("cli");
 const { beginTake, failTake, promote, finishDryTake, keptDryTake, useDryTake } = shared("takes");
 const { exitOnSignals, runTeardown, onTeardown } = shared("teardown");
 const { checkNarration, lintDir, refuseMistakes } = shared("lint");
@@ -29,7 +30,7 @@ try {
   const cli = parseCli(process.argv.slice(2), { script: "make.js" });
   o = cli.o;
   DIR = lessonDir(cli.lesson, ROOT);
-  const unsupported = ["demo", "variant", "take"].filter((k) => o[k]);
+  const unsupported = ["variant", "take"].filter((k) => o[k]);
   if (unsupported.length) throw new Error(`--${unsupported.join(", --")} is not available for vertical lessons`);
 } catch (e) {
   console.error(e.message);
@@ -45,6 +46,8 @@ const WINDOW = { w: 820, h: 1040 };
 const PACE = { gapMs: 140, leadMs: 120, tailMs: 700 };
 
 const lesson = JSON.parse(fs.readFileSync(path.join(DIR, "lesson.json"), "utf8"));
+// "demo" records the app's demo build headless (demoapp.js), "app" the real app.
+const source = sourceOf(o, lesson);
 const open = lesson.open ?? 1;
 setHeard(lesson.heard);
 const dry = !!o["no-audio"];
@@ -60,7 +63,10 @@ const MEDIA = ["record.mkv", "timeline.json", `${slug}.mp4`, "cut.json", "qa"];
 const dirs = { look: path.join(path.dirname(DIR), "_look"), overlay: path.join(DIR, "overlay") };
 // The current take and its video.
 const P = { home: DIR, raw: path.join(DIR, "record.mkv"), timeline: path.join(DIR, "timeline.json"), mp4: path.join(DIR, `${slug}.mp4`) };
-const mode = { mouse: o["dom-mouse"] ? "dom" : "real", keepState: !!o["keep-state"], lpmDir: o["lpm-dir"] || process.env.LPM_LESSON_DIR || DEFAULT_LPM_DIR };
+const mode =
+  source === "demo"
+    ? { source }
+    : { mouse: o["dom-mouse"] ? "dom" : "real", keepState: !!o["keep-state"], lpmDir: o["lpm-dir"] || process.env.LPM_LESSON_DIR || DEFAULT_LPM_DIR };
 
 // The last dry run as the take, when it recorded exactly this.
 function useDryRun(lines) {
@@ -90,7 +96,7 @@ async function record(lines) {
   const interrupted = onTeardown(() => failTake(take, new Error("interrupted (Ctrl-C or a kill signal)")));
   let timeline;
   try {
-    timeline = await recordApp({
+    timeline = await (source === "demo" ? recordDemoApp : recordApp)({
       lines,
       beats,
       raw: take.raw,

@@ -14,9 +14,9 @@ const APP_BIN =
 const DEV_URL = "http://127.0.0.1:9245/";
 const FRONTEND = path.join(REPO, "desktop/frontend");
 
-async function devServerUp() {
+async function devServerUp(url = DEV_URL) {
   try {
-    const r = await fetch(DEV_URL, { signal: AbortSignal.timeout(1500) });
+    const r = await fetch(url, { signal: AbortSignal.timeout(1500) });
     return r.ok;
   } catch {
     return false;
@@ -25,9 +25,9 @@ async function devServerUp() {
 
 // A cold server builds ~2000 modules on the app's first load, slowly enough
 // for the first control calls to time out; request them all up front.
-async function warmDevServer() {
+async function warmDevServer(url = DEV_URL, entry = "/src/main.tsx") {
   const seen = new Set();
-  const queue = ["/src/main.tsx"];
+  const queue = [entry];
   const spec = /(?:import|export)[^'"]*?from\s*["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)|import\s*["']([^"']+)["']/g;
   while (queue.length) {
     const p = queue.shift();
@@ -35,7 +35,7 @@ async function warmDevServer() {
     seen.add(p);
     let text;
     try {
-      text = await (await fetch(new URL(p, DEV_URL), { signal: AbortSignal.timeout(30000) })).text();
+      text = await (await fetch(new URL(p, url), { signal: AbortSignal.timeout(30000) })).text();
     } catch {
       continue;
     }
@@ -50,20 +50,21 @@ async function warmDevServer() {
 // The debug binary loads its UI from Vite; start it when nothing answers. The
 // one started here doesn't watch files, so edits during a take can't reload the
 // app; a `tauri dev` already serving the port still does (close it first).
-async function ensureDevServer(log, pidFile) {
-  if (await devServerUp()) {
-    log("using the running frontend dev server: an edit under desktop/frontend/src reloads the app mid-take");
+// `server` points this at another build of the UI (the demo, demoapp.js).
+async function ensureDevServer(log, pidFile, server = {}) {
+  const { url = DEV_URL, config = path.join(__dirname, "vite.lesson.config.mjs"), entry, name = "frontend dev server" } = server;
+  if (await devServerUp(url)) {
+    log(`using the running ${name}: an edit under desktop/frontend/src reloads the app mid-take`);
     return null;
   }
-  log("starting the frontend dev server (no file watching)");
-  const config = path.join(__dirname, "vite.lesson.config.mjs");
+  log(`starting the ${name} (no file watching)`);
   const vite = spawn("npx", ["vite", "--config", config], { cwd: FRONTEND, stdio: "ignore", detached: true });
   // take.sh stops it from this file if node itself is killed.
   if (pidFile) fs.writeFileSync(pidFile, String(vite.pid));
   for (let i = 0; i < 60; i++) {
     await sleep(500);
-    if (await devServerUp()) {
-      log(`warmed ${await warmDevServer()} frontend modules`);
+    if (await devServerUp(url)) {
+      log(`warmed ${await warmDevServer(url, entry)} frontend modules`);
       return vite;
     }
   }
@@ -73,7 +74,7 @@ async function ensureDevServer(log, pidFile) {
     // already gone
   }
   if (pidFile) fs.rmSync(pidFile, { force: true });
-  throw new Error(`the frontend dev server never answered at ${DEV_URL}`);
+  throw new Error(`the ${name} never answered at ${url}`);
 }
 
 class Control {
@@ -250,4 +251,4 @@ async function launchApp({ lpmDir, env = {}, log = () => {} }) {
   };
 }
 
-module.exports = { launchApp, quitStale, hostEnv, APP_BIN, FRONTEND, REPO };
+module.exports = { launchApp, quitStale, hostEnv, ensureDevServer, APP_BIN, FRONTEND, REPO };

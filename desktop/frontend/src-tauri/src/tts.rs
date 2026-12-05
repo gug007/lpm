@@ -310,13 +310,13 @@ fn freeze(pid: i32, stop: bool) -> std::io::Result<()> {
 
 #[tauri::command(async)]
 pub fn check_kokoro_installed() -> bool {
-    crate::kokoro_python::find().is_some_and(|python| {
-        crate::kokoro_python::runs(&python, "from kokoro import KPipeline; import soundfile")
-    })
+    crate::kokoro_python::find()
+        .is_some_and(|python| crate::kokoro_python::runs(&python, crate::kokoro_python::IMPORTS))
 }
 
 #[tauri::command(async)]
 pub fn install_kokoro() -> Result<(), String> {
+    let _changing = crate::kokoro_python::changing();
     #[cfg(unix)]
     {
         crate::kokoro_venv::install()
@@ -342,6 +342,7 @@ pub fn install_kokoro() -> Result<(), String> {
 /// Settings doesn't go on finding one.
 #[tauri::command(async)]
 pub fn uninstall_kokoro() -> Result<(), String> {
+    let _changing = crate::kokoro_python::changing();
     #[cfg(unix)]
     crate::kokoro_venv::uninstall()?;
     let Some(python) = crate::kokoro_python::find() else {

@@ -7,10 +7,22 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::{Mutex, MutexGuard};
 
 /// Finds both modules without importing them: importing Kokoro loads torch,
 /// which takes seconds.
 const PROBE: &str = "import importlib.util as u, sys; sys.exit(not (u.find_spec('kokoro') and u.find_spec('soundfile')))";
+
+/// What speaking imports: whether Kokoro runs, not only whether it's there.
+pub const IMPORTS: &str = "from kokoro import KPipeline; import soundfile";
+
+static CHANGING: Mutex<()> = Mutex::new(());
+
+/// Held while Kokoro is installed or removed. Two pips in one environment move
+/// the files the other is writing and both fail, so a second request waits.
+pub fn changing() -> MutexGuard<'static, ()> {
+    CHANGING.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// python.org's Windows installer puts `python` on PATH, not `python3`.
 pub const DEFAULT: &str = if cfg!(windows) { "python" } else { "python3" };

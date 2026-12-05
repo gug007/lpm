@@ -13,7 +13,7 @@ const { spawnSync } = require("child_process");
 const { DEFAULT_BED } = require("./mix");
 const { APP_BIN, FRONTEND } = require("./app");
 const { listScreenDevice } = require("./capture");
-const { parseCli } = require("./cli");
+const { parseCli, sourceOf } = require("./cli");
 const { lintDir } = require("./lint");
 const { helper } = require("./helpers");
 
@@ -36,8 +36,9 @@ const lesson = lessonFile && fs.existsSync(lessonFile) ? JSON.parse(fs.readFileS
 const muxOnly = flag("--mux-only");
 const speakOnly = flag("--speak-only");
 const audio = !flag("--no-audio");
-const source = flag("--demo") ? "demo" : flag("--app") ? "app" : lesson.source || "app";
+const source = sourceOf(cli.o, lesson);
 const onApp = !muxOnly && !speakOnly && source === "app";
+const onDemo = !muxOnly && !speakOnly && source === "demo";
 
 const done = [];
 const missing = [];
@@ -135,12 +136,17 @@ function trust() {
   }
 }
 
-function app() {
+// The app and its demo build both load the frontend from Vite.
+function frontendPackages() {
   const pkg = JSON.parse(fs.readFileSync(path.join(FRONTEND, "package.json"), "utf8"));
   const absent = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter(
     (name) => !fs.existsSync(path.join(FRONTEND, "node_modules", name, "package.json")),
   );
   if (absent.length) missing.push(`the frontend's packages (${absent.slice(0, 3).join(", ")}${absent.length > 3 ? "…" : ""} missing): npm install in ${FRONTEND}`);
+}
+
+function app() {
+  frontendPackages();
   if (!fs.existsSync(APP_BIN)) {
     missing.push(`the debug app ${APP_BIN}: run \`npm run tauri dev\` in ${FRONTEND} once, then quit it (or set LPM_APP)`);
   } else if (!process.env.LPM_APP) {
@@ -277,6 +283,7 @@ async function main() {
     phone();
     if (!missing.some((m) => m.startsWith("Xcode"))) permissions();
   }
+  if (onDemo) frontendPackages();
   for (const d of done) console.log(`preflight: ${d}`);
   for (const n of notes) console.log(`preflight: note: ${n}`);
   if (missing.length) {
