@@ -1288,10 +1288,12 @@ predates it). And one of:
   once `done`, otherwise "Not approved"), the plan's first lines with Show All past
   six, Copy Plan, and Open Plan, which shows it whole full screen. A Mac that predates
   it leaves `plan` out: the step stays a line.
-- `"kind": "notice"`, `"text"`, `"notice": "error"|"interrupted"|"compacted"` — what
+- `"kind": "notice"`, `"text"`, `"notice": "error"|"interrupted"|"compacted"|"warning"` — what
   happened to the conversation itself ("Interrupted", "Conversation compacted", an API
-  error). A Mac that predates `notice` leaves it out: read "Interrupted" and
-  "Conversation compacted" by their words. A failed request draws as a card, a stop as
+  error, or a `warning` the CLI gave in place of an answer, such as "Unknown command:
+  /x" after a slash command it doesn't have). A Mac that predates `notice` leaves it
+  out: read "Interrupted" and "Conversation compacted" by their words. A warning, or a
+  kind the phone doesn't know, draws as a plain centred line. A failed request draws as a card, a stop as
   "You stopped Claude after 1m 4s" (from its prompt's `at`); under the last entry, with
   the agent idle, they offer Try Again or Continue, which send `continue`. A failed
   request whose text reads as a usage limit ("You've hit your weekly limit · resets 5am"),

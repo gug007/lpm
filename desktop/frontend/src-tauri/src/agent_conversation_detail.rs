@@ -3,8 +3,9 @@
 use crate::agent_conversation::{capped, flag, list, str_of, Transcript};
 use crate::agent_conversation_claude::tool_results;
 use crate::agent_conversation_codex::{error, item_id, output, script};
+use crate::agent_conversation_plan as plan;
 use crate::agent_conversation_proposal::proposed;
-use crate::agent_conversation_tools::{result_text, subagent_report};
+use crate::agent_conversation_tools::{cut_short, result_text, subagent_report};
 use crate::agent_session_titles::AgentProvider;
 use serde::Serialize;
 use serde_json::Value;
@@ -45,6 +46,7 @@ pub(crate) fn read(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<P
 fn claude(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<Part>>> {
     let mut call: Option<(String, Vec<Part>)> = None;
     let mut proposal = None;
+    let mut approved = None;
     each_line_with(transcript, id, |line| {
         let Ok(record) = serde_json::from_str::<Value>(line) else {
             return true;
@@ -65,11 +67,24 @@ fn claude(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<Part>>> {
         let (Some(result), Some((name, parts))) = (result, &mut call) else {
             return true;
         };
-        claude_result(parts, name, result, record.get("toolUseResult"));
+        if !cut_short(&record) {
+            claude_result(parts, name, result, record.get("toolUseResult"));
+        }
+        approved = plan::approved(record.get("toolUseResult"));
         proposal = None;
         false
     })?;
-    Ok(call.map(|(_, parts)| parts.into_iter().chain(proposal).collect()))
+    let Some((name, mut parts)) = call else {
+        return Ok(None);
+    };
+    if name == "ExitPlanMode" {
+        let plan = match approved {
+            Some(plan) => plan,
+            None => plan::put_up(transcript, id)?,
+        };
+        parts.splice(0..0, part("", Style::Markdown, &plan));
+    }
+    Ok(Some(parts.into_iter().chain(proposal).collect()))
 }
 
 fn tool_use<'a>(content: Option<&'a Value>, id: &str) -> Option<(&'a str, &'a Value)> {
@@ -94,7 +109,7 @@ fn claude_input(name: &str, input: &Value) -> Option<Part> {
         "WebFetch" => part("Page", Style::Code, field("url")),
         "Agent" | "Task" => part("Task", Style::Markdown, field("prompt")),
         "SendMessage" => part("Message", Style::Markdown, field("message")),
-        "ExitPlanMode" => part("", Style::Markdown, field("plan")),
+        "ExitPlanMode" => None,
         "AskUserQuestion" => part("", Style::Markdown, &questions(input)),
         "TodoWrite" => part("", Style::Markdown, &todos(input)),
         "Skill" => part("Arguments", Style::Markdown, field("args")),

@@ -13,7 +13,7 @@ use serde_json::Value;
 const SHORT_COMMAND: usize = 48;
 const SUBJECT_CHARS: usize = 120;
 const DENIED: &str = "The user doesn't want to proceed";
-const PLAN_CHARS: usize = 20_000;
+pub(crate) const PLAN_CHARS: usize = 20_000;
 pub(crate) const REPORT_CHARS: usize = 600;
 
 /// The call as it starts. `None` for plumbing nobody reads a conversation for.
@@ -197,6 +197,18 @@ pub(crate) fn subagent_report(result: &Value, detail: Option<&Value>) -> String 
         .min()
         .unwrap_or(text.len());
     text[..end].trim().to_string()
+}
+
+/// Whether a call's result is the person stopping it as it ran. Claude writes
+/// that as it writes a refusal, telling them apart only by a refusal coming
+/// before the call ran.
+pub(crate) fn cut_short(record: &Value) -> bool {
+    str_of(record, "toolDenialKind") == "user-rejected"
+        && !flag(record, "toolDenialBeforeRun")
+        && record
+            .pointer("/permissionDecision/source")
+            .and_then(Value::as_str)
+            != Some("user_reject")
 }
 
 /// The call of a turn that ended without its result.

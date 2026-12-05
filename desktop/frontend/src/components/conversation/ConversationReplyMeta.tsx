@@ -6,6 +6,10 @@ import { Tooltip } from "../ui/Tooltip";
 import { ConversationReplyDetails } from "./ConversationReplyDetails";
 import { useConversationScope } from "./conversationScope";
 
+// In a narrow column the model and level give up room, the model first; the
+// short counts and the time keep theirs.
+const GIVES: Partial<Record<ReplyDetail, string>> = { model: "shrink-[3]", effort: "shrink" };
+
 // Beside a finished turn's reply actions, on one line: how long the turn took,
 // the files it changed, which open their list, the model and level that wrote
 // it, the tokens it took and what they'd cost at API prices, and when it came,
@@ -34,10 +38,17 @@ export function ConversationReplyMeta({
       delay={500}
       triggerClassName="flex min-w-0"
     >
-      <p data-find-skip className="flex min-w-0 items-center gap-1.5 truncate text-[11.5px] text-[var(--text-muted)]">
+      <p data-find-skip className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11.5px] text-[var(--text-muted)]">
         {parts.map((part, i) => (
-          <span key={part.item} className="flex shrink-0 items-center gap-1.5 last:shrink">
-            {i > 0 && <span aria-hidden="true">·</span>}
+          <span
+            key={part.item}
+            className={`flex min-w-0 items-center gap-1.5 ${GIVES[part.item] ?? "shrink-0"}`}
+          >
+            {i > 0 && (
+              <span aria-hidden="true" className="shrink-0">
+                ·
+              </span>
+            )}
             {part.item === "files" && onFiles ? (
               <button
                 type="button"
@@ -50,7 +61,7 @@ export function ConversationReplyMeta({
                 <ChevronDown size={11} aria-hidden="true" className={filesOpen ? "rotate-180" : ""} />
               </button>
             ) : (
-              <span>{part.text}</span>
+              <span className="min-w-0 truncate">{part.text}</span>
             )}
           </span>
         ))}

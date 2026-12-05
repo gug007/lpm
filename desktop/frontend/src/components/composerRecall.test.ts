@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recallRing, stepRecall, type RecallCursor } from "./composerRecall";
+import { ownFirst, recallRing, stepRecall, type RecallCursor } from "./composerRecall";
 import type { ComposerHistoryEntry } from "../store/composerDrafts";
 
 const HISTORY: ComposerHistoryEntry[] = [
@@ -88,5 +88,19 @@ describe("recallRing", () => {
 
   it("skips blank prompts", () => {
     expect(recallRing([field("  ")], [field("kept")]).map((e) => e.text)).toEqual(["kept"]);
+  });
+});
+
+describe("ownFirst", () => {
+  it("puts the prompts a tab sent before a restart ahead of newer ones from other tabs", () => {
+    const sent = (text: string, terminalId: string) => ({ ...field(text), terminalId });
+    const project = [sent("other tab, newest", "b"), sent("this tab, last", "a"), sent("shell", "c"), sent("this tab, first", "a")];
+    expect(ownFirst(project, "a").map((e) => e.text)).toEqual([
+      "this tab, last",
+      "this tab, first",
+      "other tab, newest",
+      "shell",
+    ]);
+    expect(ownFirst(project, "a")[0]).toEqual(field("this tab, last"));
   });
 });

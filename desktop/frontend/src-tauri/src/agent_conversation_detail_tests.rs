@@ -88,6 +88,19 @@ fn an_error_is_labelled() {
 }
 
 #[test]
+fn a_call_stopped_as_it_ran_shows_only_what_it_was_given() {
+    let (_dir, transcript) = written(
+        AgentProvider::Claude,
+        &[
+            json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "sleep 9"}}]}}),
+            json!({"type": "user", "toolUseResult": "User rejected tool use", "toolDenialKind": "user-rejected", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": true, "content": "The user doesn't want to proceed with this tool use."}]}}),
+        ],
+    );
+    let parts = read(&transcript, "t1").unwrap().unwrap();
+    assert_eq!(brief(&parts), [("Command", Style::Code, "sleep 9")]);
+}
+
+#[test]
 fn long_output_keeps_its_end() {
     let long = format!("{}END", "x".repeat(PART_CHARS * 2));
     let parts = claude_call(
@@ -163,5 +176,62 @@ fn a_subagent_shows_its_report_without_what_claude_code_adds() {
     assert_eq!(
         brief(&parts).last(),
         Some(&("Output", Style::Markdown, "Found 4 forms."))
+    );
+}
+
+fn planned(records: &[Value], id: &str) -> Vec<Part> {
+    let (_dir, transcript) = written(AgentProvider::Claude, records);
+    read(&transcript, id).unwrap().unwrap()
+}
+
+fn uses(id: &str, name: &str, input: Value) -> Value {
+    json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": id, "name": name, "input": input}]}})
+}
+
+const PLAN_FILE: &str = "/home/me/.claude/plans/a-plan.md";
+
+#[test]
+fn a_plan_waiting_on_approval_is_the_one_last_written_not_the_one_it_was_saved_with() {
+    let records = [
+        json!({"type": "attachment", "attachment": {"type": "plan_mode", "planFilePath": PLAN_FILE}}),
+        uses(
+            "w1",
+            "Write",
+            json!({"file_path": PLAN_FILE, "content": "# Old plan"}),
+        ),
+        uses("p1", "ExitPlanMode", json!({})),
+        json!({"type": "user", "toolUseResult": {"plan": "# Old plan"}, "message": {"content": [{"type": "tool_result", "tool_use_id": "p1", "content": "approved"}]}}),
+        uses(
+            "w2",
+            "Write",
+            json!({"file_path": PLAN_FILE, "content": "# New plan"}),
+        ),
+        uses("p2", "ExitPlanMode", json!({"plan": "# Old plan"})),
+    ];
+    assert_eq!(
+        brief(&planned(&records, "p2")),
+        [("", Style::Markdown, "# New plan")]
+    );
+    assert_eq!(
+        brief(&planned(&records, "p1"))[0],
+        ("", Style::Markdown, "# Old plan")
+    );
+}
+
+#[test]
+fn a_plan_put_up_without_writing_one_is_the_one_it_was_given() {
+    let records = [
+        json!({"type": "attachment", "attachment": {"type": "plan_mode", "planFilePath": PLAN_FILE}}),
+        uses(
+            "w1",
+            "Write",
+            json!({"file_path": PLAN_FILE, "content": "# Old plan"}),
+        ),
+        uses("p1", "ExitPlanMode", json!({})),
+        uses("p2", "ExitPlanMode", json!({"plan": "# Given plan"})),
+    ];
+    assert_eq!(
+        brief(&planned(&records, "p2")),
+        [("", Style::Markdown, "# Given plan")]
     );
 }

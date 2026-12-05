@@ -82,6 +82,9 @@ pub struct StatusEntry {
     /// A Running a manual /compact started, which its PostCompact takes back.
     #[serde(skip)]
     pub compact: bool,
+    /// The finish that Running stood in for, which comes back when it ends.
+    #[serde(skip)]
+    pub before: Option<Box<StatusEntry>>,
     /// When the user opened this finished agent, which made it seen (seen.rs).
     /// Zero on every entry `list` gives.
     #[serde(rename = "seenAt", skip_serializing_if = "is_zero")]
@@ -274,9 +277,15 @@ impl StatusStore {
         let existing = bucket.get(&entry.key);
         // A /compact of a session already working takes back only what it added.
         entry.compact &= !existing.is_some_and(|e| is_live(&e.value));
+        if entry.compact {
+            entry.before = existing.cloned().map(Box::new);
+        }
         carry_turn(existing, &mut entry);
         bucket.insert(entry.key.clone(), entry.clone());
-        self.forget_seen(project, &entry);
+        // A /compact is no new turn: the finish it follows stays seen.
+        if !entry.compact {
+            self.forget_seen(project, &entry);
+        }
         Some(entry)
     }
 
@@ -334,7 +343,8 @@ impl StatusStore {
     }
 
     /// Take back the Running a manual /compact started, and nothing else: a
-    /// session that was already working when it compacted still is.
+    /// session that was already working when it compacted still is, and one
+    /// that had finished is finished again, without announcing it twice.
     pub fn clear_compact(&self, project: &str, key: &str) -> bool {
         let mut m = self.entries.write().unwrap();
         let Some(bucket) = m.get_mut(project) else {
@@ -346,9 +356,15 @@ impl StatusStore {
         {
             return false;
         }
-        bucket.remove(key);
-        if bucket.is_empty() {
-            m.remove(project);
+        match bucket.remove(key).and_then(|e| e.before) {
+            Some(mut before) => {
+                before.revived = true;
+                bucket.insert(key.to_string(), *before);
+            }
+            None if bucket.is_empty() => {
+                m.remove(project);
+            }
+            None => {}
         }
         true
     }
@@ -1055,7 +1071,38 @@ mod tests {
         s.set("p", entry("k", STATUS_DONE, 0, 300, "p-1"));
         assert!(s.set("p", compacting()));
         assert!(s.clear_compact("p", "k"));
+        let back = s.list("p");
+        assert_eq!(back.len(), 1);
+        assert_eq!(
+            (back[0].value.as_str(), back[0].timestamp),
+            (STATUS_DONE, 300)
+        );
+        assert!(back[0].revived, "its finish was announced already");
+    }
+
+    #[test]
+    fn a_compact_of_a_seen_finish_leaves_it_seen() {
+        let s = StatusStore::new();
+        s.set("p", entry("k", STATUS_DONE, 0, 300, "p-1"));
+        assert!(s.mark_seen("p", &["k".to_string()], 400));
+        s.set(
+            "p",
+            StatusEntry {
+                compact: true,
+                ..entry("k", STATUS_RUNNING, 0, 500, "p-1")
+            },
+        );
+        assert!(s.clear_compact("p", "k"));
         assert!(s.list("p").is_empty());
+        let seen = s.seen_list("p");
+        assert_eq!(seen.len(), 1);
+        assert_eq!(
+            (seen[0].value.as_str(), seen[0].seen_at),
+            (STATUS_DONE, 400)
+        );
+
+        s.set("p", entry("k", STATUS_RUNNING, 0, 600, "p-1"));
+        assert!(s.seen_list("p").is_empty(), "a new turn moves on");
     }
 
     #[test]

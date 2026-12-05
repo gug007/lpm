@@ -60,7 +60,7 @@ export interface TextItem extends Entry {
   media?: ReplyMedia[];
 }
 
-export type NoticeKind = "error" | "interrupted" | "compacted";
+export type NoticeKind = "error" | "interrupted" | "compacted" | "warning";
 
 export interface NoticeItem extends Entry {
   kind: "notice";

@@ -544,7 +544,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // The ring a walk steps through, taken as it leaves the live draft so prompts
   // sent elsewhere in the project meanwhile don't shift it under the cursor.
   const walk = useRef<ComposerHistoryEntry[] | null>(null);
-  const projectRecall = useProjectRecall(projectName, !guest);
+  const projectRecall = useProjectRecall(projectName, historyKey, !guest);
   // [Image #N] index -> local file path, swapped back in when the draft is sent.
   const imagePaths = useRef<Map<number, string>>(new Map());
   const imgCounter = useRef(0);

@@ -81,6 +81,9 @@ pub(crate) enum NoticeKind {
     Error,
     Interrupted,
     Compacted,
+    /// Something the CLI said in place of an answer, such as that it doesn't
+    /// know a command. Drawn as a plain line, as a kind a client doesn't know is.
+    Warning,
 }
 
 /// One thing the agent did, worded to read as a line: "Edited CheckoutForm.tsx".

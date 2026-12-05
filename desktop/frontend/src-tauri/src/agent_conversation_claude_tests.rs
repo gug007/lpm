@@ -193,6 +193,57 @@ fn a_call_the_turn_ended_without_is_stopped() {
 }
 
 #[test]
+fn a_call_stopped_as_it_ran_is_stopped_and_one_refused_is_denied() {
+    let refusal = "The user doesn't want to proceed with this tool use. The tool use was rejected.";
+    let ended = |extra: Value| {
+        let mut record = result("t", refusal, json!("User rejected tool use"));
+        record["toolDenialKind"] = json!("user-rejected");
+        for (key, value) in extra.as_object().unwrap() {
+            record[key] = value.clone();
+        }
+        record["message"]["content"][0]["is_error"] = json!(true);
+        let items = parse(&[
+            answer("a", "u", call("t", "Bash", json!({"command": "sleep 9"}))),
+            record,
+            untold("[Request interrupted by user for tool use]"),
+        ]);
+        let call = only_call(&items);
+        (call.state, call.note.clone())
+    };
+    assert_eq!(ended(json!({})), (ToolState::Failed, "stopped".into()));
+    assert_eq!(
+        ended(json!({"toolDenialBeforeRun": true})),
+        (ToolState::Failed, "denied".into())
+    );
+    assert_eq!(
+        ended(json!({"permissionDecision": {"source": "user_reject"}})),
+        (ToolState::Failed, "denied".into())
+    );
+}
+
+#[test]
+fn a_plan_put_up_from_its_file_reads_as_the_plan() {
+    let file = "/home/me/.claude/plans/a-plan.md";
+    let items = parse(&[
+        json!({"type": "attachment", "uuid": "p", "attachment": {"type": "plan_mode", "reminderType": "full", "planFilePath": file}}),
+        answer(
+            "a",
+            "u",
+            call(
+                "w",
+                "Write",
+                json!({"file_path": file, "content": "# Validate clamp\n\n- [ ] guard\n"}),
+            ),
+        ),
+        answer("b", "a", call("x", "ExitPlanMode", json!({}))),
+    ]);
+    let Body::Tool(proposal) = &items.last().unwrap().body else {
+        panic!("not a call");
+    };
+    assert_eq!(proposal.plan, "# Validate clamp\n\n- [ ] guard");
+}
+
+#[test]
 fn a_subagent_sent_to_the_background_comes_back_into_its_card() {
     let notified = "<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>t</tool-use-id>\n<status>completed</status>\n<summary>Agent \"Count\" finished</summary>\n<result>Total: 39 lines</result>\n</task-notification>";
     let after_the_turn = json!({"type": "user", "uuid": "n", "origin": {"kind": "task-notification"}, "message": {"content": notified}});
@@ -366,6 +417,85 @@ fn what_the_cli_says_in_the_agents_voice_is_a_notice_or_nothing() {
 }
 
 #[test]
+fn a_compaction_belongs_to_the_prompt_after_the_turn_it_follows() {
+    let at = |mut record: Value, time: &str| {
+        record["timestamp"] = json!(format!("2026-12-05T15:{time}Z"));
+        record
+    };
+    let boundary = json!({"type": "system", "subtype": "compact_boundary", "uuid": "b", "parentUuid": null, "compactMetadata": {"trigger": "manual"}});
+    let summary = json!({"type": "user", "uuid": "s", "parentUuid": "b", "isCompactSummary": true, "message": {"role": "user", "content": "This session is being continued"}});
+    let caveat = json!({"type": "user", "uuid": "m", "parentUuid": "s", "isMeta": true, "message": {"role": "user", "content": "<local-command-caveat>Caveat</local-command-caveat>"}});
+    let command = json!({"type": "user", "uuid": "c", "parentUuid": "m", "message": {"role": "user", "content": "<command-name>/compact</command-name>\n            <command-message>compact</command-message>\n            <command-args></command-args>"}});
+    let items = parse(&[
+        at(said("u1", None, "Fix it"), "25:00.000"),
+        at(answer("a1", "u1", text("Fixed.")), "25:01.000"),
+        at(boundary.clone(), "34:18.562"),
+        at(summary, "34:18.466"),
+        at(caveat, "34:03.353"),
+        at(command.clone(), "34:03.353"),
+        at(
+            json!({"type": "system", "subtype": "compact_boundary", "uuid": "b2"}),
+            "40:18.000",
+        ),
+        at(
+            json!({"type": "user", "uuid": "c2", "parentUuid": "b2", "message": command["message"]}),
+            "40:03.000",
+        ),
+    ]);
+    assert_eq!(
+        shown(&items),
+        [
+            "> Fix it",
+            "Fixed.",
+            "> /compact",
+            "- Conversation compacted",
+            "> /compact",
+            "- Conversation compacted"
+        ]
+    );
+    assert_eq!(items[1].at, Some(1_796_484_301_000));
+
+    let items = parse(&[
+        said("u1", None, "Fix it"),
+        answer("a1", "u1", text("Fixed.")),
+        boundary.clone(),
+        said("u2", Some("b"), "Now the docs"),
+        answer("a2", "u2", text("Done.")),
+    ]);
+    assert_eq!(
+        shown(&items),
+        [
+            "> Fix it",
+            "Fixed.",
+            "> Now the docs",
+            "- Conversation compacted",
+            "Done."
+        ]
+    );
+
+    let items = parse(&[
+        said("u1", None, "Fix it"),
+        answer(
+            "a1",
+            "u1",
+            call("t", "Bash", json!({"command": "npm test"})),
+        ),
+        result("t", "ok", json!({})),
+        boundary,
+        answer("a2", "a1", text("Fixed.")),
+    ]);
+    assert_eq!(
+        shown(&items),
+        [
+            "> Fix it",
+            "* Ran npm test",
+            "- Conversation compacted",
+            "Fixed."
+        ]
+    );
+}
+
+#[test]
 fn a_command_the_cli_runs_itself_reads_as_typed() {
     let local = |uuid: &str, content: &str| json!({"type": "system", "subtype": "local_command", "uuid": uuid, "content": content});
     let items = parse(&[
@@ -375,6 +505,33 @@ fn a_command_the_cli_runs_itself_reads_as_typed() {
         local("c2", "<local-command-stdout> \u{1b}[1mContext usage\u{1b}[22m</local-command-stdout>"),
     ]);
     assert_eq!(shown(&items), ["> Fix it", "Fixed.", "> /context"]);
+}
+
+#[test]
+fn an_unknown_command_reads_as_typed_and_says_the_cli_did_not_know_it() {
+    let warning = |uuid: &str, content: &str| json!({"type": "system", "subtype": "informational", "level": "warning", "uuid": uuid, "content": content});
+    let items = parse(&[
+        said("u1", None, "Fix it"),
+        answer("a1", "u1", text("Fixed.")),
+        warning("w1", "Unknown command: /notarealcommand"),
+        warning("w2", "Args from unknown skill: hello there"),
+        warning("w3", "Unknown command: /contxt. Did you mean /context?"),
+        warning("w5", "Something else entirely"),
+        warning("w4", "Args from unknown skill: not after a command"),
+    ]);
+    assert_eq!(
+        shown(&items),
+        [
+            "> Fix it",
+            "Fixed.",
+            "> /notarealcommand hello there",
+            "- Unknown command: /notarealcommand",
+            "> /contxt",
+            "- Unknown command: /contxt. Did you mean /context?",
+        ]
+    );
+    let ids: std::collections::HashSet<_> = items.iter().map(|item| &item.id).collect();
+    assert_eq!(ids.len(), items.len());
 }
 
 #[test]

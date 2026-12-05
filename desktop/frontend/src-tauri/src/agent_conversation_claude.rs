@@ -10,6 +10,7 @@ use crate::agent_conversation::{
 };
 use crate::agent_conversation_artifact::Artifacts;
 use crate::agent_conversation_background as background;
+use crate::agent_conversation_plan::PlanFile;
 use crate::agent_conversation_teammate as teammate;
 use crate::agent_conversation_thought as thought;
 use crate::agent_conversation_todos::TodoList;
@@ -35,6 +36,7 @@ pub(crate) struct ClaudeParser {
     /// A prompt went back to before what was read, so what it took away isn't known.
     lost: bool,
     todos: TodoList,
+    plan: PlanFile,
     artifacts: Artifacts,
     /// When the record before the one being read was written: a thought took
     /// from then until it was written.
@@ -42,6 +44,9 @@ pub(crate) struct ClaudeParser {
     /// When a thought left out as too short began: one straight after it goes on
     /// from there.
     quiet: Option<i64>,
+    /// The prompt of an unknown slash command, while the words typed after it
+    /// may follow.
+    unknown: Option<usize>,
     turn: TurnTally,
 }
 
@@ -82,6 +87,7 @@ impl ClaudeParser {
         }
         self.read += 1;
         let quiet = self.quiet.take();
+        let unknown = self.unknown.take();
         match str_of(&record, "type") {
             "user" => self.user(&record),
             "assistant" => self.assistant(&record, quiet),
@@ -91,6 +97,9 @@ impl ClaudeParser {
             }
             "system" if str_of(&record, "subtype") == "local_command" => {
                 self.local_command(&record)
+            }
+            "system" if str_of(&record, "subtype") == "informational" => {
+                self.informational(&record, unknown)
             }
             _ => {}
         }
@@ -123,7 +132,7 @@ impl ClaudeParser {
         let content = record.get("message").and_then(|m| m.get("content"));
         if let Some(results) = tool_results(content) {
             for result in results {
-                self.settle(result, record.get("toolUseResult"));
+                self.settle(result, record);
             }
             return;
         }
@@ -166,11 +175,70 @@ impl ClaudeParser {
         }
     }
 
+    /// A slash command the CLI doesn't know is written as a warning in place of
+    /// the prompt, and the words typed after it as a second one.
+    fn informational(&mut self, record: &Value, unknown: Option<usize>) {
+        let text = str_of(record, "content");
+        if let Some(args) = text.strip_prefix(UNKNOWN_ARGS) {
+            if let Some(Body::Prompt { text, .. }) = unknown
+                .and_then(|at| self.items.get_mut(at))
+                .map(|item| &mut item.body)
+            {
+                *text = capped(&format!("{text} {}", args.trim()), PROMPT_CHARS);
+            }
+            return;
+        }
+        let Some(rest) = text.strip_prefix(UNKNOWN_COMMAND) else {
+            return;
+        };
+        let name = rest
+            .split_once(". Did you mean")
+            .map_or(rest, |(name, _)| name)
+            .trim();
+        if !name.starts_with('/') {
+            return;
+        }
+        let said = Said {
+            text: name.to_string(),
+            images: 0,
+        };
+        self.take_prompt(record, said.into_prompt());
+        self.unknown = Some(self.items.len() - 1);
+        let id = format!("{}:unknown", str_of(record, "uuid"));
+        let notice = Body::Notice {
+            text: capped(text.trim(), 300),
+            notice: NoticeKind::Warning,
+        };
+        self.push(record, id, notice);
+    }
+
     fn take_prompt(&mut self, record: &Value, body: Body) {
         self.drop_abandoned(record);
+        let compacted = self.compacted_since_turn();
         self.stop_running();
         self.prompts.push(self.read);
         self.open_turn(record, body);
+        self.items.extend(compacted);
+    }
+
+    /// Claude writes a compaction before the /compact that asked for it, and an
+    /// automatic one once the turn before it is over: either way it's the next
+    /// prompt's, not part of the finished turn and the time it took. One right
+    /// after a prompt is that prompt's.
+    fn compacted_since_turn(&mut self) -> Vec<Item> {
+        let from = match self.items.iter().rposition(|item| !is_compaction(item)) {
+            Some(at) if opens_turn(&self.items[at]) => at + 2,
+            Some(at) => at + 1,
+            None => 0,
+        };
+        let from = from.min(self.items.len());
+        if from == self.items.len() {
+            return Vec::new();
+        }
+        for mark in self.records.values_mut() {
+            mark.items = mark.items.min(from);
+        }
+        self.items.split_off(from)
     }
 
     /// A prompt typed while the agent worked, delivered into its turn. It's an
@@ -179,6 +247,7 @@ impl ClaudeParser {
         let Some(attachment) = record.get("attachment") else {
             return;
         };
+        self.plan.named(attachment);
         if str_of(attachment, "type") != "queued_command" {
             return;
         }
@@ -260,6 +329,7 @@ impl ClaudeParser {
                         continue;
                     };
                     self.todos.started(name, &id, input, &mut call);
+                    self.plan.started(name, &id, input, &mut call);
                     if let Some((server, tool)) = tools::mcp(name) {
                         self.artifacts.started(&id, server, tool, input, &mut call);
                     }
@@ -273,11 +343,17 @@ impl ClaudeParser {
     }
 
     /// A call's result: how it ended, and what it changed.
-    fn settle(&mut self, result: &Value, detail: Option<&Value>) {
+    fn settle(&mut self, result: &Value, record: &Value) {
+        let detail = record.get("toolUseResult");
         let id = str_of(result, "tool_use_id");
         self.todos.settled(id, detail);
         if let Some(call) = call_mut(&self.calls, &mut self.items, id) {
-            tools::finished(call, result, detail);
+            if tools::cut_short(record) {
+                tools::stopped(call);
+            } else {
+                tools::finished(call, result, detail);
+            }
+            self.plan.settled(id, detail, call);
             self.artifacts.settled(id, Some(result), call);
         }
     }
@@ -342,6 +418,20 @@ impl ClaudeParser {
     }
 }
 
+fn opens_turn(item: &Item) -> bool {
+    matches!(item.body, Body::Prompt { .. } | Body::Teammate { .. })
+}
+
+fn is_compaction(item: &Item) -> bool {
+    matches!(
+        item.body,
+        Body::Notice {
+            notice: NoticeKind::Compacted,
+            ..
+        }
+    )
+}
+
 /// Most of a transcript is bookkeeping, and some of it runs to megabytes, so a
 /// line is only parsed when it holds a kind of record that counts.
 fn matters(line: &str) -> bool {
@@ -350,7 +440,12 @@ fn matters(line: &str) -> bool {
         || line.contains("\"queued_command\"")
         || line.contains("\"compact_boundary\"")
         || line.contains("\"local_command\"")
+        || line.contains("\"informational\"")
+        || line.contains("\"planFilePath\"")
 }
+
+const UNKNOWN_COMMAND: &str = "Unknown command: ";
+const UNKNOWN_ARGS: &str = "Args from unknown skill: ";
 
 struct Said {
     text: String,

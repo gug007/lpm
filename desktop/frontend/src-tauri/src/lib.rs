@@ -19,6 +19,7 @@ mod agent_conversation_fork;
 mod agent_conversation_image;
 mod agent_conversation_media;
 mod agent_conversation_outcome;
+mod agent_conversation_plan;
 mod agent_conversation_proposal;
 mod agent_conversation_rewound;
 mod agent_conversation_search;

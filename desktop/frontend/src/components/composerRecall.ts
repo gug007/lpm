@@ -48,3 +48,15 @@ export function recallRing(
     return true;
   });
 }
+
+export interface RecalledPrompt extends ComposerHistoryEntry {
+  terminalId: string;
+}
+
+// The project's prompts, newest first, with those sent from `historyKey`'s tab
+// ahead of the rest.
+export function ownFirst(prompts: RecalledPrompt[], historyKey: string): ComposerHistoryEntry[] {
+  const own = prompts.filter((p) => p.terminalId === historyKey);
+  const rest = prompts.filter((p) => p.terminalId !== historyKey);
+  return [...own, ...rest].map(({ text, images }) => ({ text, images }));
+}
