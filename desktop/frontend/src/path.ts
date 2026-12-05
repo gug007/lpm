@@ -234,13 +234,18 @@ export function runsWhenOpened(p: string, win = isWindows): "binary" | "script" 
   return WIN_RUNS_SCRIPT_RE.test(p) ? "script" : null;
 }
 
-// The path part of a URI naming a local file (`lpm-file://…`): POSIX paths
-// already start with `/`; a Windows one becomes `/C:/…` so the URI keeps the
-// whole path, extension included.
+// What follows `lpm-file://` in a URI naming a local file, so Monaco's parse
+// gives back the whole path, extension included: a drive path becomes `/C:/…`,
+// a share's server (`\\server\share\…`) the authority, as Monaco's own file
+// URIs do, and `%`, `?` and `#` are escaped.
 export function uriPath(absPath: string, win = isWindows): string {
-  if (!windowsRules(absPath, win)) return absPath;
-  const slashed = toSlash(absPath, true);
-  return DRIVE_RE.test(absPath) ? `/${slashed}` : slashed;
+  let p = absPath;
+  if (windowsRules(absPath, win)) {
+    p = toSlash(absPath, true);
+    if (DRIVE_RE.test(p)) p = `/${p}`;
+  }
+  p = p.replace(/[%?#]/g, encodeURIComponent);
+  return p.startsWith("//") ? p.slice(2) : p;
 }
 
 // The program a command token runs (`/usr/local/bin/claude`, `claude.exe`).
