@@ -49,7 +49,8 @@ import { ComposerToolbar } from "./ComposerToolbar";
 import { readAgentDialog } from "../agentDialogScreen";
 import { takeAgentModeKey } from "../agentModeKey";
 import { useAgentAskFocus } from "../hooks/useAgentAskFocus";
-import { stopAgent, stopKeys } from "../agentStop";
+import { stopKeys } from "../agentStop";
+import { useAgentStop } from "../hooks/useAgentStop";
 import { EMPTY_PICK, switchableCLI } from "../agentModelSwitch";
 import type { AgentSessionRef } from "../agentSession";
 import { heldBySwitch, useAgentModelSwitch } from "../hooks/useAgentModelSwitch";
@@ -402,6 +403,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // agent); plain shells get no menu. Commands load lazily on focus.
   const slashCli = detectAICLI(launchCmd);
   const agentName = session?.provider ?? slashCli ?? "";
+  const agentStop = useAgentStop(terminalId, historyKey, agentWorking, inChat && session?.provider === "claude");
   const projectIsRemote = useAppStore((s) => s.projects.find((p) => p.name === projectName)?.isRemote ?? false);
   const projectChipLookup = useCallback(() => projectMentionChipsFor(useAppStore.getState().projects), []);
   const chipFieldMentions = useCallback(
@@ -1352,6 +1354,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       if (takeDictated(sentId)) notePromptOrigin(projectName, terminalId, payload, "dictated");
       noteSlashSent(text);
       rememberSent(text, images);
+      agentStop.sent({ text, images });
       recordMessage({
         text,
         projectName,
@@ -1417,6 +1420,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const payload = await buildPayloadForHere(text, images);
     if (!onSubmit(payload)) return;
     noteSlashSent(text);
+    agentStop.sent({ text, images });
     recordMessage({ text, projectName, terminalId: historyKey, terminalLabel: targetLabel, images });
     onFocusTerminal();
   };
@@ -2436,7 +2440,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       e.preventDefault();
       e.stopPropagation();
       if (!inChat) onFocusTerminal();
-      else if (agentWorking && !e.repeat && !isImeComposing(e)) stopAgent(terminalId);
+      else if (agentWorking && !e.repeat && !isImeComposing(e)) agentStop.stop();
       return;
     }
     // A single Backspace/Delete next to a chip removes the whole image at once —
@@ -2773,7 +2777,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             answer: answer.kind,
             subjects: videoIdle ? { items: videoSubjects, onPick: (s) => void sendVideoSubject(s) } : undefined,
           }}
-          stop={agentWorking ? { onStop: () => stopAgent(terminalId), keys: stopKeys(inChat) } : undefined}
+          stop={agentWorking ? { onStop: agentStop.stop, keys: stopKeys(inChat) } : undefined}
           draftsOpen={sendLater.draftsOpen}
           onDraftsClose={sendLater.closeDrafts}
         />

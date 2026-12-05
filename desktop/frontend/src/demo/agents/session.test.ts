@@ -181,6 +181,27 @@ describe("an agent session", () => {
     expect(a.last()?.value).toBe("Done");
   });
 
+  it("empties the prompt on two quick Escs, as Claude Code does", () => {
+    const running = (a: ReturnType<typeof agent>) => a.statuses.filter((s) => s?.value === "Running").length;
+    const a = agent({ prompt: "hello" });
+    a.session.input("run the tests\r");
+    a.session.input("\x1b");
+    a.session.input("\x1b");
+    vi.advanceTimersByTime(100);
+    a.session.input("\x1b");
+    a.session.input("\r");
+    expect(running(a)).toBe(1);
+
+    const b = agent({ prompt: "hello" });
+    b.session.input("run the tests\r");
+    b.session.input("\x1b");
+    b.session.input("\x1b");
+    vi.advanceTimersByTime(1000);
+    b.session.input("\x1b");
+    b.session.input("\r");
+    expect(running(b)).toBe(2);
+  });
+
   it("exits on a second Ctrl+C at an empty prompt, or on /exit", () => {
     const a = agent();
     a.session.input("draft\x03");

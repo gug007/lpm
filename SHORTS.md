@@ -89,3 +89,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Claude does my to-do list now
 - Watch Claude while you work elsewhere
 - Claude reads its answers out loud
+- Cloned a repo? Claude sets it up

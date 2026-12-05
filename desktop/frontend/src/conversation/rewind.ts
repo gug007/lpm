@@ -1,7 +1,6 @@
-import { interactiveSessions } from "../components/InteractivePane";
-import { bufferLines } from "../components/terminal/consoleActions";
 import { plural } from "../projectArchive";
 import { sendTerminalInput } from "../terminal-io";
+import { screenRows, sleep, until } from "./agentScreen";
 import {
   RESTORE_BOTH,
   RESTORE_CHAT,
@@ -18,7 +17,6 @@ import type { ConversationItem } from "./types";
 const UP = "\x1b[A";
 const ESC = "\x1b";
 const CLEAR_INPUT = "\x03";
-const POLL_MS = 60;
 const SHOWS_MS = 4000;
 const MOVES_MS = 1200;
 const RESTORES_MS = 20_000;
@@ -63,32 +61,13 @@ export function rewindPlan(items: ConversationItem[], id: string): RewindPlan | 
   return { prompt: target.text, skip, changed: new Set(paths).size, ran };
 }
 
-function screen(terminalId: string): string[] {
-  const term = interactiveSessions.get(terminalId)?.term;
-  if (!term) return [];
-  const top = term.buffer.active.baseY;
-  return bufferLines(term, top, top + term.rows);
-}
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function until<T>(read: () => T | null | undefined | false, within: number): Promise<T | null> {
-  const end = Date.now() + within;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > end) return null;
-    await sleep(POLL_MS);
-  }
-}
-
 /** Goes back to before the plan's prompt with Claude Code's own /rewind, driven
  *  as a person would from the keyboard, reading each step off the screen so the
  *  agent's memory and its file checkpoints go back together. `code` restores
  *  the files too. Throws with what went wrong. The phone's twin is
  *  src-tauri/src/remote/rewind.rs. */
 export async function rewindAgent(terminalId: string, plan: RewindPlan, code: boolean): Promise<void> {
-  const rows = () => screen(terminalId);
+  const rows = () => screenRows(terminalId);
   const send = (data: string) => sendTerminalInput(terminalId, data);
   const close = async () => {
     await send(ESC);

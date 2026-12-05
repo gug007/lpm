@@ -48,6 +48,7 @@ const KEEP_ALIVE_MS = 5200;
 const SETTLE_AFTER_MS = 32_000;
 const FRAME_MS = 120;
 const EXIT_ARM_MS = 2000;
+const CLEAR_ARM_MS = 800;
 // What a reopened turn that stopped on a question spent before it asked.
 const SEEDED_TURN_MS = 52_000;
 
@@ -107,6 +108,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
   let stepTimer: ReturnType<typeof setTimeout> | undefined;
   let frameTimer: ReturnType<typeof setInterval> | undefined;
   let exitTimer: ReturnType<typeof setTimeout> | undefined;
+  let clearTimer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
 
   const ctx = (): LookContext => ({
@@ -391,6 +393,20 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     }, EXIT_ARM_MS);
   }
 
+  // Esc mid-turn stops it. At Claude's prompt a second Esc soon after the first
+  // empties what's typed, as Claude Code's does: lpm sends two to take back a
+  // prompt Claude put there on a stop.
+  function escape() {
+    if (turn) return interrupt();
+    if (launch.kind !== "claude" || !editor.text) return;
+    if (clearTimer) {
+      clearTimeout(clearTimer);
+      clearTimer = undefined;
+      return editor.set("");
+    }
+    clearTimer = setTimeout(() => (clearTimer = undefined), CLEAR_ARM_MS);
+  }
+
   function handle(key: Key) {
     if (turn?.asking) return answer(turn, turn.asking, key);
     if (rewind.key(key)) return;
@@ -413,7 +429,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
       case "eof":
         return control("d");
       case "escape":
-        return interrupt();
+        return escape();
       case "delete":
         return editor.del();
       default:
@@ -446,6 +462,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
       closed = true;
       stopTimers();
       clearTimeout(exitTimer);
+      clearTimeout(clearTimer);
     },
   };
 }
