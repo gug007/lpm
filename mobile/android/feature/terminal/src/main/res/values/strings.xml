@@ -44,7 +44,6 @@
     <string name="conversation_proposal_declined">Not approved</string>
     <string name="conversation_proposal_copy">Copy Plan</string>
     <string name="conversation_proposal_open">Open Plan</string>
-    <string name="conversation_asked_answer">Answer…</string>
     <string name="conversation_asked_other">Something else…</string>
     <string name="conversation_ask_waiting">"· waiting "</string>
     <string name="conversation_ask_terminal">Terminal</string>

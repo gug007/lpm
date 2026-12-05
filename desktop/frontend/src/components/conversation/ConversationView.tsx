@@ -296,7 +296,7 @@ export function ConversationView({
                         onShowTerminal={onShowTerminal}
                       />
                     )}
-                    {asked && (
+                    {asked && asked.options.length > 0 && (
                       <ConversationAskedReply
                         agent={providerMeta(provider).short}
                         asked={asked}

@@ -22,9 +22,10 @@ import cx.lpm.mobile.core.model.ClosingQuestion
 import cx.lpm.mobile.feature.terminal.R
 
 /**
- * Under a finished reply that ends on a question: who's waiting on the reader, the
- * answers its words offer, sent as they are, and the way to write another. iOS
- * `ConversationAskedReply`, the desktop's ConversationAskedReply.
+ * Under a finished reply whose closing question offers answers: who's waiting on the
+ * reader, those answers, sent as they are, and the way to write another. A question that
+ * offers none gets no row. iOS `ConversationAskedReply`, the desktop's
+ * ConversationAskedReply.
  */
 @Composable
 internal fun ConversationAskedReply(
@@ -67,13 +68,8 @@ internal fun ConversationAskedReply(
                 textStyle = style.copy(fontWeight = FontWeight.Medium)
             )
         }
-        val other = if (asked.options.isEmpty()) {
-            R.string.conversation_asked_answer
-        } else {
-            R.string.conversation_asked_other
-        }
         LinkButton(
-            text = stringResource(other),
+            text = stringResource(R.string.conversation_asked_other),
             onClick = onAnswer,
             textStyle = style.copy(fontWeight = FontWeight.Medium)
         )

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Under a finished reply that ends on a question: who's waiting on the reader, the
-/// answers its words offer, sent as they are, and the way to write another. The
-/// desktop's ConversationAskedReply.
+/// Under a finished reply whose closing question offers answers: who's waiting on the
+/// reader, those answers, sent as they are, and the way to write another. A question
+/// that offers none gets no row. The desktop's ConversationAskedReply.
 struct ConversationAskedReply: View {
     let agent: String
     let asked: ClosingQuestion
@@ -23,7 +23,7 @@ struct ConversationAskedReply: View {
                     .controlSize(.small)
                     .tint(.primary)
             }
-            Button(asked.options.isEmpty ? "Answer…" : "Something else…", action: onAnswer)
+            Button("Something else…", action: onAnswer)
                 .fontWeight(.medium)
                 .buttonStyle(.borderless)
         }

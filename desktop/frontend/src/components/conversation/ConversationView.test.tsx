@@ -164,6 +164,36 @@ describe("ConversationView", () => {
     expect(awaiting()).toBe(false);
   });
 
+  it("puts a row under a closing question only when it offers answers, though the composer takes the answer either way", async () => {
+    const row = () => container.querySelector('[role="group"][aria-label="Claude asked you a question"]');
+    const endingOn = (text: string) => {
+      seen.list = { ...seen.list, items: [...seen.list.items, { id: "q", at: Date.UTC(2026, 11, 1, 12), kind: "text", text }] };
+    };
+    const { useConversationAsked } = await import("../../store/conversationAsked");
+    let composerAsked = false;
+    function Probe() {
+      composerAsked = useConversationAsked("tab");
+      return null;
+    }
+    const probe = createRoot(document.createElement("div"));
+
+    await settle(() => {
+      endingOn("Перенести всё в main? Старые ветки заодно почистить?");
+      draw();
+      probe.render(<Probe />);
+    });
+    expect(row()).toBeNull();
+    expect(composerAsked).toBe(true);
+
+    await settle(() => {
+      seen.list = { ...seen.list, items: seen.list.items.slice(0, -1) };
+      endingOn("Tests pass. Should I push it?");
+      draw();
+    });
+    expect([...row()!.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Yes", "No", "Something else…"]);
+    act(() => probe.unmount());
+  });
+
   it("leaves a prompt it opened on unanswered", async () => {
     const next: ConversationItem = { id: "p-next", at: Date.UTC(2026, 11, 1, 12), kind: "prompt", text: "And the tests" };
     act(() => root.unmount());

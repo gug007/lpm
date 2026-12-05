@@ -135,7 +135,7 @@ struct AgentConversationView: View {
                                    activity: WorkingActivity.of(list.items),
                                    tokens: WorkingActivity.tokens(list.items),
                                    onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer)
-                if let asked {
+                if let asked, !asked.options.isEmpty {
                     ConversationAskedReply(agent: named ?? "The agent", asked: asked, onSend: onSend,
                                            onAnswer: onFocusComposer)
                 }

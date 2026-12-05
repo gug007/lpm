@@ -238,13 +238,14 @@ private fun Rows(
     }
     val lift = readingLift(reading)
     val compact = compactChat()
-    // A finished reply that ends on a question waits on the reader.
+    // A finished reply that ends on a question waits on the reader: a row when its
+    // words offer answers to tap.
     val lastItem = state.items.lastOrNull()
     val quiet = !state.live && !state.ahead && state.sending.isEmpty()
     val asked = remember(lastItem, quiet) {
         (lastItem?.kind as? ConversationItem.Kind.Text)?.takeIf {
             quiet
-        }?.let { ClosingQuestion.of(it.text) }
+        }?.let { ClosingQuestion.of(it.text) }?.takeIf { it.options.isNotEmpty() }
     }
     val askedBy = actions.agent ?: stringResource(R.string.conversation_asked_agent)
     Box(Modifier.fillMaxSize()) {

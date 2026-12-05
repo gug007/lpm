@@ -2,8 +2,10 @@ import { MessageCircleQuestion } from "lucide-react";
 import type { ClosingQuestion } from "../../conversation/closingQuestion";
 import { LINK_BUTTON, PILL_BUTTON, useConversationScope } from "./conversationScope";
 
-// Under a finished reply that ends on a question: who's waiting on the reader,
-// the answers its words offer, sent as they are, and the way to write another.
+// Under a finished reply whose closing question offers answers: who's waiting
+// on the reader, those answers, sent as they are, and the way to write another.
+// A question that offers none gets no row: the reply already shows it, and the
+// composer already says it takes the answer.
 export function ConversationAskedReply({
   agent,
   asked,
@@ -26,7 +28,7 @@ export function ConversationAskedReply({
         </button>
       ))}
       <button type="button" onClick={onAnswer} className={LINK_BUTTON}>
-        {asked.options.length > 0 ? "Something else…" : "Answer…"}
+        Something else…
       </button>
     </div>
   );
