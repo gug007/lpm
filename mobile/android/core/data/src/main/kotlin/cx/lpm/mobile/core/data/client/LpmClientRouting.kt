@@ -168,6 +168,8 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
 
         is Inbound.AgentSessions -> onAgentSessions?.invoke(frame.page)
 
+        is Inbound.ChatSearch -> onChatSearch?.invoke(frame.page)
+
         is Inbound.ListDir -> onListDir?.invoke(frame.contents)
 
         is Inbound.LocatePath -> onLocatePath?.invoke(frame.located)

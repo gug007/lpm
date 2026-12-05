@@ -36,6 +36,8 @@ internal fun ConversationRowView(
 
         is ConversationRow.Plan -> ConversationPlanCard(row.todos, modifier)
 
+        is ConversationRow.Proposal -> ConversationProposalCard(row, live, modifier)
+
         is ConversationRow.Work -> ConversationWorkRow(row, live, actions, modifier)
 
         is ConversationRow.Day -> ConversationDayDivider(row.day, modifier)

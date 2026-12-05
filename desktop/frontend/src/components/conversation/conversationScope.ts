@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode, type RefObject } from "react
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { AgentSessionRef } from "../../agentSession";
+import type { AgentSessionSummary } from "../../agentSessions";
 import type { ComposerValue } from "../../composerValue";
 import type { PromptItem } from "../../conversation/types";
 import type { TerminalUsage } from "../../store/conversationUsage";
@@ -13,6 +14,8 @@ import { useKept } from "./useKept";
 // What a row can do outside the conversation: open a file, review the
 // changes, hand text to the tab's composer, or fork the session.
 export interface ConversationActions {
+  /** The project's other conversations, to find words in and open at them; absent where they can't be read. */
+  chats?: { label: string; open: (session: AgentSessionSummary, query: string) => void };
   openFile: (path: string) => void;
   /** What changed in a file, on the viewer's diff. */
   openDiff: (path: string) => void;

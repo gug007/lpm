@@ -1,12 +1,10 @@
 import { useMemo } from "react";
 import { AgentConversationRewound } from "../../../bridge/commands";
-import { rewindAgent, rewindPlan } from "../../conversation/rewind";
+import { rewindAgent, rewindPlan, rewindText } from "../../conversation/rewind";
 import type { ConversationItem, PromptItem } from "../../conversation/types";
 import { toast } from "../../notifications/toast";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useConversationScope } from "./conversationScope";
-
-const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 
 // Asks before going back to before a prompt, saying what that undoes, then has
 // Claude Code rewind and puts the prompt back in the composer.
@@ -41,11 +39,7 @@ export function ConversationRewind({
     <ConfirmDialog
       open={plan !== null}
       title="Rewind to before this prompt?"
-      body={
-        changed > 0
-          ? `${files(changed)} changed since then. Claude restores ${changed === 1 ? "it" : "them"} from its checkpoints, and forgets everything after the prompt.`
-          : "Claude forgets everything after the prompt. No files changed since then."
-      }
+      body={plan ? rewindText(plan) : ""}
       confirmLabel={changed > 0 ? "Code and chat" : "Rewind"}
       secondaryLabel={changed > 0 ? "Chat only" : undefined}
       onSecondary={() => run(false)}

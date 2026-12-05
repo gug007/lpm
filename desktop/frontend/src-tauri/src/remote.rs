@@ -190,6 +190,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_agents::SESSIONS_FEATURE,
     crate::remote_agents::ACTION_PROMPT_FEATURE,
     crate::remote_agents::TYPED_FEATURE,
+    crate::remote_chat_search::FEATURE,
     crate::remote_files::FEATURE,
     crate::remote_files::LOCATE_FEATURE,
     answer::FEATURE,
@@ -3575,6 +3576,10 @@ fn handle_msg(
         "agentSessions" => {
             let project = str_field("project").unwrap_or_default();
             crate::remote_agents::sessions(out, &v, open_agent_sessions(hub, &project));
+        }
+        "chatSearch" => {
+            let project = str_field("project").unwrap_or_default();
+            crate::remote_chat_search::chat_search(out, &v, open_agent_sessions(hub, &project));
         }
         // Continuing a past conversation opens a tab, which only the main
         // window's tab tree can do, so it takes the newTerminal relay.

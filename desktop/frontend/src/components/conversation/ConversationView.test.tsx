@@ -69,6 +69,7 @@ function draw(props: { status?: PaneAgentStatus | null; label?: string } = {}) {
       terminalId="term"
       historyKey="tab"
       projectName="app"
+      projectLabel="app"
       cwd="/app"
       sshRoot=""
       session={{ provider: "claude", sessionId: "s" }}

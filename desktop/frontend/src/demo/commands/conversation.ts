@@ -32,6 +32,8 @@ export const conversationCommands: CommandMap = {
   agent_conversation_rewound: () => null,
   note_prompt_origin: () => null,
   agent_conversation_page: () => ({ ok: true, items: [], more: false }),
+  // The demo keeps no past conversations on disk to search.
+  agent_conversation_search: () => ({ hits: [], searched: 0, more: false }),
   agent_conversation_detail: (args) => {
     const parts = demoStepParts(str(args.sessionId), str(args.item), project(str(args.projectName))?.git.changes);
     if (!parts) throw new Error("This isn't in the conversation any more.");

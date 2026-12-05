@@ -88,6 +88,13 @@ export const claudeLook: Look = {
             ...todoLines(step.todos, p, c.cols),
           ];
         }
+        if (step.label === "ExitPlanMode") {
+          return [
+            "",
+            ...hang(`${fg(p.green)}⏺${RESET} `, 2, [{ text: "User approved Claude's plan", style: BOLD }], c.cols),
+            ...step.result.split("\n").flatMap((line) => hang("     ", 5, inline(line, fg(p.muted), code(p)), c.cols)),
+          ];
+        }
         const tool = claudeTool(step);
         return [
           "",

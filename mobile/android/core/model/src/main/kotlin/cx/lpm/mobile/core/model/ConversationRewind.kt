@@ -5,8 +5,15 @@ object ConversationRewind {
     /**
      * [item]: the prompt's entry, which the conversation stops short of once rewound.
      * [skip]: later prompts that read the same, to pass on the way up Claude's list.
+     * [ran]: it ran commands since, and what they changed a rewind leaves.
      */
-    data class Plan(val item: String, val prompt: String, val skip: Int, val changed: Int)
+    data class Plan(
+        val item: String,
+        val prompt: String,
+        val skip: Int,
+        val changed: Int,
+        val ran: Boolean = false
+    )
 
     fun plan(items: List<ConversationItem>, id: String): Plan? {
         val at = items.indexOfFirst { it.id == id }
@@ -18,7 +25,8 @@ object ConversationRewind {
             item.tool?.takeIf { it.what == "edit" && it.state == ConversationTool.State.Done }
                 ?.path?.takeIf { it.isNotEmpty() }
         }
-        return Plan(id, prompt, skip, paths.toSet().size)
+        val ran = later.any { it.tool?.what == "run" }
+        return Plan(id, prompt, skip, paths.toSet().size, ran)
     }
 
     private fun firstLine(text: String): String =

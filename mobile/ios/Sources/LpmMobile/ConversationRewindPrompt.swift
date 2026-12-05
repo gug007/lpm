@@ -43,11 +43,15 @@ struct ConversationRewindPrompt: ViewModifier {
 
     static func message(_ plan: ConversationRewind.Plan) -> String {
         guard plan.changed > 0 else {
-            return "Claude forgets everything after the prompt. No files changed since then."
+            let left = plan.ran
+                ? "Files stay as they are, including anything its commands changed since then."
+                : "No files changed since then."
+            return "Claude forgets everything after the prompt. \(left)"
         }
         let files = plan.changed == 1 ? "1 file" : "\(plan.changed) files"
         let them = plan.changed == 1 ? "it" : "them"
-        return "\(files) changed since then. Claude restores \(them) from its checkpoints, and forgets everything after the prompt."
+        let restored = "\(files) changed since then. Claude restores \(them) from its checkpoints, and forgets everything after the prompt."
+        return plan.ran ? "\(restored) Anything its commands changed stays as it is." : restored
     }
 
     private var asking: Binding<Bool> {

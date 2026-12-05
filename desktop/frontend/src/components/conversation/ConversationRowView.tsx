@@ -9,6 +9,7 @@ import { ConversationRule } from "./ConversationRule";
 import { ConversationNotice } from "./ConversationNotice";
 import { ConversationPlan } from "./ConversationPlan";
 import { ConversationPrompt } from "./ConversationPrompt";
+import { ConversationProposal } from "./ConversationProposal";
 import { ConversationSteps } from "./ConversationSteps";
 import { ConversationTeammates } from "./ConversationTeammates";
 import { ConversationTurnEnd } from "./ConversationTurnEnd";
@@ -31,6 +32,8 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
       return <ConversationAgents items={row.items} />;
     case "plan":
       return <ConversationPlan id={row.id} todos={row.todos} />;
+    case "proposal":
+      return <ConversationProposal item={row.item} />;
     case "work":
       return (
         <ConversationWork id={row.id} work={row.work}>

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,9 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.data.agents.ChatSearchList
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
@@ -104,6 +107,56 @@ private fun Sessions(state: ResumeSessionUiState, actions: ResumeSessionActions)
             item(key = "older") {
                 ListSection(spacing = ListSectionSpacing.Compact) { OlderRow(state, actions) }
             }
+        }
+        val found = state.found
+        if (found != null && state.showsFound) {
+            item(key = "found") { FoundSection(found, state.foundRows, actions) }
+        }
+    }
+}
+
+/** The conversations that say the words, past those named by them. */
+@Composable
+private fun FoundSection(
+    found: ChatSearchList,
+    rows: List<FoundRow>,
+    actions: ResumeSessionActions
+) {
+    ListSection(
+        header = stringResource(R.string.resume_found),
+        footer = if (found.more && !found.loading) {
+            pluralStringResource(R.plurals.resume_found_more, found.searched, found.searched)
+        } else {
+            null
+        },
+        spacing = ListSectionSpacing.Compact
+    ) {
+        val error = found.error
+        if (error != null) {
+            ListRow {
+                Text(
+                    text = error,
+                    style = LpmTheme.typography.footnote,
+                    color = LpmTheme.colors.secondaryLabel
+                )
+            }
+        } else if (found.loading && rows.isEmpty()) {
+            ListRow(modifier = Modifier.heightIn(min = 44.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ActivityIndicator()
+                    Text(
+                        text = stringResource(R.string.resume_found_searching),
+                        style = LpmTheme.typography.body,
+                        color = LpmTheme.colors.secondaryLabel
+                    )
+                }
+            }
+        }
+        rows.forEach { row ->
+            key(row.chat.id) { ChatSearchRow(row, onOpen = { actions.open(row.chat.session) }) }
         }
     }
 }

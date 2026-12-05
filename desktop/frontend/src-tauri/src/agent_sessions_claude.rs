@@ -23,6 +23,12 @@ pub(crate) struct Candidate {
     account: Option<String>,
 }
 
+impl Candidate {
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
 /// Candidates from every account's transcript dir, newest first. A session id
 /// found in more than one dir (a fork copied across) keeps its newest file.
 pub(crate) fn candidates_in(dirs: impl IntoIterator<Item = (String, PathBuf)>) -> Vec<Candidate> {

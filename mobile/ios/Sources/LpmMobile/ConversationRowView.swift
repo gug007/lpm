@@ -93,6 +93,10 @@ struct ConversationRowView: View, Equatable {
             ConversationAgentsCard(source: actions.source, items: items, live: live, onOpenPath: actions.onOpenPath)
         case .plan(_, let todos):
             ConversationPlanCard(todos: todos)
+        case .proposal(let item):
+            if let tool = item.tool, let plan = tool.plan {
+                ConversationProposalCard(plan: plan, state: ConversationProposal.state(tool, live: live))
+            }
         case .work(let work):
             ConversationWorkRow(id: row.id, work: work, live: live, actions: actions)
         case .day(let day, _):
@@ -167,10 +171,12 @@ private extension ConversationItem {
 }
 
 /// A prompt sent from here that the transcript doesn't have yet: on its way,
-/// waiting for the turn under way, or, when it never showed up, a failure that can
-/// go again.
+/// typed into the turn under way for the agent to take at its next step, or, when
+/// it never showed up, a failure that can go again.
 struct ConversationPendingPrompt: View {
     let prompt: PendingPrompt
+    /// The agent, as the line names it.
+    let agent: String
     var links = ConversationPromptLinks()
     var onRetry: () -> Void = {}
     var onEdit: () -> Void = {}
@@ -193,7 +199,7 @@ struct ConversationPendingPrompt: View {
                 HStack(spacing: 4) {
                     if prompt.queued {
                         Image(systemName: "clock")
-                        Text("Queued · goes in after this turn")
+                        Text("Sent · \(agent) reads it at its next step")
                     } else {
                         ProgressView().controlSize(.mini)
                         Text("Sending…")

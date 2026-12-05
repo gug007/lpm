@@ -20,8 +20,13 @@ describe("rewindPlan", () => {
       edit("e2", "/a.ts"),
       edit("e3", "/b.ts"),
     ];
-    expect(rewindPlan(items, "p1")).toEqual({ prompt: "Fix it\nplease", skip: 1, changed: 2 });
-    expect(rewindPlan(items, "p2")).toEqual({ prompt: "Fix it", skip: 0, changed: 2 });
+    expect(rewindPlan(items, "p1")).toEqual({ prompt: "Fix it\nplease", skip: 1, changed: 2, ran: false });
+    expect(rewindPlan(items, "p2")).toEqual({ prompt: "Fix it", skip: 0, changed: 2, ran: false });
     expect(rewindPlan(items, "e1")).toBeNull();
+  });
+
+  it("says when commands ran since, which a rewind doesn't undo", () => {
+    const ran: ConversationItem = { id: "r1", kind: "tool", what: "run", verb: "Ran", subject: "touch tmp.txt", state: "done" };
+    expect(rewindPlan([prompt("p1", "Clean up"), ran], "p1")).toEqual({ prompt: "Clean up", skip: 0, changed: 0, ran: true });
   });
 });

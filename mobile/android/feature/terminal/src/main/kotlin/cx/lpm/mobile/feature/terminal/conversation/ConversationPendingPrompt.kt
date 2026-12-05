@@ -28,13 +28,15 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.terminal.R
 
 /**
- * A prompt sent from here that the transcript doesn't have yet: on its way, waiting for
- * the turn under way, or, when it never showed up, a failure that can go again.
+ * A prompt sent from here that the transcript doesn't have yet: on its way, typed into
+ * the turn under way for the agent to take at its next step, or, when it never showed
+ * up, a failure that can go again. [agent] names the agent on that line.
  */
 @Composable
 internal fun ConversationPendingPrompt(
     prompt: PendingPrompt,
     modifier: Modifier = Modifier,
+    agent: String? = null,
     links: ConversationPromptLinks = ConversationPromptLinks(),
     onRetry: () -> Unit = {},
     onEdit: () -> Unit = {},
@@ -102,13 +104,14 @@ internal fun ConversationPendingPrompt(
                     ActivityIndicator(size = ActivityIndicatorSize.Mini)
                 }
                 Text(
-                    text = stringResource(
-                        if (prompt.queued) {
-                            R.string.conversation_queued
-                        } else {
-                            R.string.conversation_sending
-                        }
-                    ),
+                    text = if (prompt.queued) {
+                        stringResource(
+                            R.string.conversation_queued,
+                            agent ?: stringResource(R.string.conversation_the_agent)
+                        )
+                    } else {
+                        stringResource(R.string.conversation_sending)
+                    },
                     style = caption,
                     color = colors.secondaryLabel
                 )

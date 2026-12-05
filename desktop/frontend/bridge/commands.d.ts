@@ -28,6 +28,7 @@ export function AgentConversationRewound(projectName: string, provider: "claude"
 export function AgentConversationPage(projectName: string, provider: "claude" | "codex", sessionId: string, before: string): Promise<import("../src/conversation/types").ConversationPage>;
 export function AgentConversationDetail(projectName: string, provider: "claude" | "codex", sessionId: string, item: string): Promise<import("../src/conversation/types").ConversationDetail>;
 export function AgentConversationImage(projectName: string, provider: "claude" | "codex", sessionId: string, item: string, index: number): Promise<import("../src/conversation/types").ConversationPicture>;
+export function AgentConversationSearch(projectName: string, query: string, exclude: string | null): Promise<import("../src/conversation/chatSearch").ChatSearch>;
 export function ListAgentSessions(projectName: string, limit: number, search: string): Promise<{ sessions: unknown[]; hasMore: boolean }>;
 export function ApplyClaudeLimits(...args: any[]): Promise<any>;
 export function GetClaudeStatuslineState(...args: any[]): Promise<any>;

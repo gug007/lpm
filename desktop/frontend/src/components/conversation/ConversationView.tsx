@@ -4,7 +4,8 @@ import type { AgentSessionRef } from "../../agentSession";
 import type { ComposerValue } from "../../composerValue";
 import { providerMeta } from "../../agentStatus";
 import { turnTokens, workingActivity } from "../../conversation/activity";
-import { waitingStep } from "../../conversation/ask";
+import { askedStep } from "../../conversation/ask";
+import { closingQuestion } from "../../conversation/closingQuestion";
 import { stoppedAfter } from "../../conversation/notices";
 import { previewedEdit } from "../../conversation/preview";
 import { entryLabel } from "../../conversation/plainText";
@@ -18,10 +19,13 @@ import { usePromptAhead } from "../../conversation/usePromptAhead";
 import { useContentZoom } from "../../hooks/useContentZoom";
 import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
+import { setConversationAsked } from "../../store/conversationAsked";
+import { focusComposer } from "../../store/composerDrafts";
 import { setConversationUsage, type TerminalUsage } from "../../store/conversationUsage";
 import { blockingDialogOpen } from "../ui/blockingDialog";
 import { EmptyState } from "../ui/EmptyState";
 import { ConversationAsk } from "./ConversationAsk";
+import { ConversationAskedReply } from "./ConversationAskedReply";
 import { ConversationAwaiting } from "./ConversationAwaiting";
 import { ConversationFindBar } from "./ConversationFindBar";
 import { ConversationBackToReading } from "./ConversationBackToReading";
@@ -43,6 +47,7 @@ import {
   type ConversationState,
 } from "./conversationScope";
 import { useConversationFind } from "./useConversationFind";
+import { useFindIntent } from "./useFindIntent";
 import { useConversationScroll } from "./useConversationScroll";
 import { useEarlierNearTop } from "./useEarlierNearTop";
 import { ConversationKeptContext } from "./useKept";
@@ -119,6 +124,14 @@ export function ConversationView({
     !status?.pause &&
     (pending.some((prompt) => !prompt.queued) ||
       (pending.length === 0 && (status?.state === "working" || ahead) && (!last || opensTurn(last))));
+  // A finished reply that ends on a question waits on the reader, and the
+  // composer says it takes the answer.
+  const asked = useMemo(
+    () => (!feed.live && !ahead && pending.length === 0 && last?.kind === "text" ? closingQuestion(last.text) : null),
+    [feed.live, ahead, pending.length, last],
+  );
+  useEffect(() => setConversationAsked(seenKey, asked !== null), [seenKey, asked]);
+  useEffect(() => () => setConversationAsked(seenKey, false), [seenKey]);
 
   const scroller = useRef<HTMLDivElement>(null);
   const zoom = useContentZoom(active && focused, ZOOM_KEY);
@@ -170,6 +183,8 @@ export function ConversationView({
   // ⌘F finds in the conversation, not in the terminal under it. Each press lands
   // in the field again.
   const [findFocus, setFindFocus] = useState(0);
+  const focusFind = useCallback(() => setFindFocus((n) => n + 1), []);
+  useFindIntent(find, sessionId, active, focusFind);
   useKeyboardShortcut(
     { key: "f", meta: true, shift: false, whileTyping: false },
     (event) => {
@@ -203,7 +218,8 @@ export function ConversationView({
   );
   const busy = status?.state === "working";
   const needsYou = status?.state === "needs-you" && !ahead;
-  const tailShown = pending.length > 0 || awaiting || Boolean(plan) || busy || needsYou || Boolean(list.error);
+  const tailShown =
+    pending.length > 0 || awaiting || Boolean(plan) || busy || needsYou || Boolean(asked) || Boolean(list.error);
 
   return (
     <ConversationScopeContext.Provider value={scope}>
@@ -276,11 +292,18 @@ export function ConversationView({
                         terminalId={terminalId}
                         agent={providerMeta(provider).short}
                         since={status.since}
-                        step={waitingStep(list.items)}
+                        step={askedStep(list.items)}
                         onShowTerminal={onShowTerminal}
                       />
                     )}
-                    {list.error && <p className="text-xs text-[var(--accent-red-text)]">{list.error}</p>}
+                    {asked && (
+                      <ConversationAskedReply
+                        agent={providerMeta(provider).short}
+                        asked={asked}
+                        onAnswer={() => focusComposer(terminalId)}
+                      />
+                    )}
+                    {list.error &&<p className="text-xs text-[var(--accent-red-text)]">{list.error}</p>}
                   </div>
                 }
               />
@@ -293,6 +316,9 @@ export function ConversationView({
               more={list.more}
               loadingEarlier={loadingEarlier}
               onEarlier={loadEarlier}
+              projectName={projectName}
+              sessionId={sessionId}
+              chats={actions.chats}
             />
           )}
           <ConversationBackToReading scroller={scroller} lower={find.open} />

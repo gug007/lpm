@@ -12,8 +12,11 @@ final class AgentLaunchStore {
     var options: [AgentOption]?
     /// The Resume Session list per project.
     var sessions: [String: AgentSessionList] = [:]
+    /// What each project's conversations say of the words searched for.
+    var chatSearches: [String: ChatSearchList] = [:]
 
     @ObservationIgnored private let timeout = GenerationTimeout<String>()
+    @ObservationIgnored private let chatTimeout = GenerationTimeout<String>()
     private static let pageSize = 40
 
     func loadOptions() { client?.requestAgentOptions() }
@@ -51,9 +54,54 @@ final class AgentLaunchStore {
         sessions[page.project] = list
     }
 
+    /// Look for `query` in what was asked and answered in the project's
+    /// conversations; too few characters clears what was found.
+    func searchChats(_ project: String, query: String) {
+        guard query.count >= ChatSearchList.minQuery else {
+            chatTimeout.cancel(project)
+            chatSearches[project] = nil
+            return
+        }
+        var list = chatSearches[project] ?? ChatSearchList()
+        list.query = query
+        requestChats(project, list)
+    }
+
+    func applyChatSearch(_ page: ChatSearchPage) {
+        guard var list = chatSearches[page.project], list.loading, page.query == list.query else { return }
+        chatTimeout.cancel(page.project)
+        list.loading = false
+        if let chats = page.chats {
+            list.chats = chats
+            list.searched = page.searched
+            list.more = page.more
+            list.error = nil
+        } else {
+            list.chats = []
+            list.error = page.error
+        }
+        chatSearches[page.project] = list
+    }
+
     /// A list waiting on a reply the dropped link took with it asks again.
     func handleConnectionReset() {
         for (project, list) in sessions where list.loading { request(project, list) }
+        for (project, list) in chatSearches where list.loading { requestChats(project, list) }
+    }
+
+    private func requestChats(_ project: String, _ list: ChatSearchList) {
+        var list = list
+        list.loading = true
+        list.error = nil
+        chatSearches[project] = list
+        client?.requestChatSearch(project: project, query: list.query)
+        chatTimeout.arm(project, seconds: 30) { [weak self] in
+            guard let self, var list = self.chatSearches[project], list.loading else { return }
+            list.loading = false
+            list.chats = []
+            list.error = "The Mac didn't answer in time."
+            self.chatSearches[project] = list
+        }
     }
 
     private func request(_ project: String, _ list: AgentSessionList) {

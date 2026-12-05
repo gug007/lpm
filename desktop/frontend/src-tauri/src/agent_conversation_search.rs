@@ -1,0 +1,314 @@
+//! Words found across a project's past Claude Code and Codex conversations: what
+//! was asked and what the agent answered, read from the transcripts on disk,
+//! newest first. A busy project holds a gigabyte of them, so a search opens a
+//! bounded number, reads a bounded number of bytes, only parses a line whose raw
+//! text holds the words, and gives up as soon as a newer search starts.
+use crate::agent_last_answer_codex::codex_rollout_path;
+use crate::agent_session_titles::codex_home;
+use crate::agent_sessions::{content_text, AgentSessionSummary};
+use crate::agent_sessions_claude as claude;
+use crate::agent_sessions_codex as codex;
+use crate::config;
+use regex::bytes::{Regex as BytesRegex, RegexBuilder as BytesRegexBuilder};
+use regex::{Regex, RegexBuilder};
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
+const SESSION_CAP: usize = 200;
+const BYTE_CAP: u64 = 2048 * 1024 * 1024;
+const MAX_HITS: usize = 40;
+const HITS_PER_SESSION: usize = 3;
+const BEFORE_CHARS: usize = 60;
+const AFTER_CHARS: usize = 120;
+const MIN_QUERY_CHARS: usize = 2;
+
+static TICKETS: AtomicU64 = AtomicU64::new(0);
+/// The newest search each asker started, so the desktop's and a phone's don't
+/// stop each other.
+static LATEST: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
+
+/// One place a conversation says the words.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ConversationHit {
+    #[serde(flatten)]
+    pub session: AgentSessionSummary,
+    /// "prompt" for what the reader asked, "reply" for what the agent said.
+    pub said_by: &'static str,
+    /// The words around the match, on one line: before it, the match as written, after it.
+    pub before: String,
+    pub found: String,
+    pub after: String,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConversationSearch {
+    pub hits: Vec<ConversationHit>,
+    /// How many conversations were read.
+    pub searched: usize,
+    /// Older conversations were left unread: the search stopped at its bounds.
+    pub more: bool,
+}
+
+/// A transcript to read, and the row it belongs to.
+pub(crate) struct Transcript {
+    pub summary: AgentSessionSummary,
+    pub path: PathBuf,
+}
+
+#[tauri::command(async)]
+pub fn agent_conversation_search(
+    project_name: String,
+    query: String,
+    exclude: Option<String>,
+) -> Result<ConversationSearch, String> {
+    run("desktop", &project_name, &query, exclude.as_deref())
+}
+
+/// A search for `asker`, which stops the one it started before.
+pub(crate) fn run(
+    asker: &str,
+    project_name: &str,
+    query: &str,
+    exclude: Option<&str>,
+) -> Result<ConversationSearch, String> {
+    config::validate_name(project_name)?;
+    let project = config::spawn_info(project_name)?;
+    if project.is_remote {
+        return Err("Conversations of an SSH project live on its host.".into());
+    }
+    let stale = ticket(asker);
+    let needle = query.trim();
+    if needle.chars().count() < MIN_QUERY_CHARS {
+        return Ok(ConversationSearch::default());
+    }
+    let transcripts = transcripts(&project.root);
+    Ok(search(&transcripts, needle, exclude, &stale))
+}
+
+/// Starts `asker`'s newest search: true once it starts another.
+fn ticket(asker: &str) -> impl Fn() -> bool {
+    let ticket = TICKETS.fetch_add(1, Ordering::SeqCst) + 1;
+    let latest = || LATEST.lock().unwrap_or_else(|e| e.into_inner());
+    latest()
+        .get_or_insert_with(HashMap::new)
+        .insert(asker.to_string(), ticket);
+    let asker = asker.to_string();
+    move || latest().as_ref().and_then(|m| m.get(&asker)) != Some(&ticket)
+}
+
+/// Every Claude Code and Codex conversation in the project, newest first, each
+/// with its title and opening prompt.
+fn transcripts(root: &str) -> Vec<Transcript> {
+    let candidates = claude::candidates_in(
+        crate::claude_dirs::account_dirs()
+            .into_iter()
+            .map(|a| (a.id, crate::claude_dirs::sessions_dir(&a.dir, root))),
+    );
+    let mut all: Vec<Transcript> = candidates
+        .iter()
+        .take(SESSION_CAP)
+        .filter_map(|candidate| {
+            let summary = claude::summary(candidate)?;
+            Some(Transcript {
+                summary,
+                path: candidate.path().to_path_buf(),
+            })
+        })
+        .collect();
+    let home = codex_home();
+    for summary in codex::summaries(&home, root, "", SESSION_CAP) {
+        if let Some(path) = codex_rollout_path(&home, &summary.session_id) {
+            all.push(Transcript { summary, path });
+        }
+    }
+    all.sort_by_key(|t| std::cmp::Reverse(t.summary.updated_at));
+    all
+}
+
+/// Where `needle` shows in what was said, newest conversation first, skipping
+/// the one the reader has open.
+pub(crate) fn search(
+    transcripts: &[Transcript],
+    needle: &str,
+    exclude: Option<&str>,
+    stale: &dyn Fn() -> bool,
+) -> ConversationSearch {
+    let Some(matcher) = Matcher::new(needle) else {
+        return ConversationSearch::default();
+    };
+    let mut out = ConversationSearch::default();
+    let mut read = 0u64;
+    let mut opened = 0usize;
+    for transcript in transcripts {
+        if exclude == Some(transcript.summary.session_id.as_str()) {
+            continue;
+        }
+        if out.hits.len() >= MAX_HITS || opened >= SESSION_CAP || read >= BYTE_CAP {
+            out.more = true;
+            break;
+        }
+        if stale() {
+            break;
+        }
+        opened += 1;
+        let found = scan(transcript, &matcher, &mut read, stale);
+        let room = MAX_HITS - out.hits.len();
+        out.hits.extend(found.into_iter().take(room));
+    }
+    out.searched = opened;
+    out
+}
+
+struct Matcher {
+    /// The words as they'd sit inside a JSON string, for the raw line.
+    raw: BytesRegex,
+    words: Regex,
+}
+
+impl Matcher {
+    fn new(needle: &str) -> Option<Self> {
+        let quoted = serde_json::to_string(needle).ok()?;
+        let escaped = &quoted[1..quoted.len() - 1];
+        Some(Self {
+            raw: BytesRegexBuilder::new(&regex::escape(escaped))
+                .case_insensitive(true)
+                .build()
+                .ok()?,
+            words: RegexBuilder::new(&regex::escape(needle))
+                .case_insensitive(true)
+                .build()
+                .ok()?,
+        })
+    }
+}
+
+fn scan(
+    transcript: &Transcript,
+    matcher: &Matcher,
+    read: &mut u64,
+    stale: &dyn Fn() -> bool,
+) -> Vec<ConversationHit> {
+    let mut hits = Vec::new();
+    let Ok(file) = File::open(&transcript.path) else {
+        return hits;
+    };
+    let mut reader = BufReader::new(file);
+    let mut line = Vec::new();
+    let mut lines = 0u32;
+    loop {
+        line.clear();
+        match reader.read_until(b'\n', &mut line) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => *read += n as u64,
+        }
+        lines += 1;
+        if lines.is_multiple_of(4096) && (stale() || *read >= BYTE_CAP) {
+            break;
+        }
+        if !matcher.raw.is_match(&line) {
+            continue;
+        }
+        let Ok(record) = serde_json::from_slice::<Value>(&line) else {
+            continue;
+        };
+        let Some((said_by, text)) = said(transcript.summary.provider, &record) else {
+            continue;
+        };
+        let Some(at) = matcher.words.find(&text) else {
+            continue;
+        };
+        hits.push(hit(transcript, said_by, &text, at.start(), at.end()));
+        if hits.len() >= HITS_PER_SESSION {
+            break;
+        }
+    }
+    hits
+}
+
+/// Who said what in one transcript record: the reader's prompt or the agent's
+/// reply, leaving out tool calls and results, and what the CLI wraps in markup
+/// (slash commands, reminders, the instructions Codex sends ahead).
+fn said(provider: &str, record: &Value) -> Option<(&'static str, String)> {
+    let (role, content) = if provider == "codex" {
+        let payload = record.get("payload")?;
+        if payload.get("type").and_then(Value::as_str) != Some("message") {
+            return None;
+        }
+        (payload.get("role")?.as_str()?, payload.get("content")?)
+    } else {
+        let flagged = |key: &str| record.get(key).and_then(Value::as_bool) == Some(true);
+        if flagged("isMeta") || flagged("isSidechain") {
+            return None;
+        }
+        let message = record.get("message")?;
+        (message.get("role")?.as_str()?, message.get("content")?)
+    };
+    let said_by = match role {
+        "user" => "prompt",
+        "assistant" => "reply",
+        _ => return None,
+    };
+    let text = content_text(content, "\n")?;
+    let trimmed = text.trim_start();
+    if trimmed.is_empty() || trimmed.starts_with('<') || trimmed.starts_with("# AGENTS.md") {
+        return None;
+    }
+    Some((said_by, text))
+}
+
+fn hit(
+    transcript: &Transcript,
+    said_by: &'static str,
+    text: &str,
+    start: usize,
+    end: usize,
+) -> ConversationHit {
+    let (head, tail) = (&text[..start], &text[end..]);
+    let mut before = one_line(head);
+    let skipped = before.chars().count().saturating_sub(BEFORE_CHARS);
+    if skipped > 0 {
+        let kept: String = before.chars().skip(skipped).collect();
+        let word = kept.find(' ').filter(|&at| at < 16).map_or(0, |at| at + 1);
+        before = format!("…{}", &kept[word..]);
+    }
+    if head.ends_with(char::is_whitespace) && !before.is_empty() {
+        before.push(' ');
+    }
+    let mut after = one_line(tail);
+    if after.chars().count() > AFTER_CHARS {
+        after = format!(
+            "{}…",
+            after
+                .chars()
+                .take(AFTER_CHARS)
+                .collect::<String>()
+                .trim_end()
+        );
+    }
+    if tail.starts_with(char::is_whitespace) && !after.is_empty() {
+        after.insert(0, ' ');
+    }
+    ConversationHit {
+        session: transcript.summary.clone(),
+        said_by,
+        before,
+        found: text[start..end].to_string(),
+        after,
+    }
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(test)]
+#[path = "agent_conversation_search_tests.rs"]
+mod tests;

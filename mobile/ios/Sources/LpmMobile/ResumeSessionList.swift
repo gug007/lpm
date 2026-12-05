@@ -3,7 +3,8 @@ import SwiftUI
 /// The project's past agent conversations — Claude Code, Codex, Gemini,
 /// OpenCode and Cursor — newest first and grouped by day as the desktop's
 /// Resume session list shows them. Picking one
-/// continues it in a new tab, or opens the tab already holding it.
+/// continues it in a new tab, or opens the tab already holding it. Searching
+/// also lists the conversations that say the words, under those named by them.
 struct ResumeSessionList: View {
     @Environment(AppModel.self) private var model
     let project: Project
@@ -22,6 +23,20 @@ struct ResumeSessionList: View {
     }
     private var providers: [String] { sessionFilterProviders(list.rows.map(\.provider), selected: filter) }
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var found: ChatSearchList? {
+        query.count >= ChatSearchList.minQuery ? model.agentLaunch.chatSearches[project.name] : nil
+    }
+    /// What the found conversations add to the rows above, under the same filter.
+    private var foundChats: [ChatSearchChat] {
+        let listed = Set(rows.map(\.key))
+        return (found?.chats ?? []).filter {
+            !listed.contains($0.id) && (filter == nil || $0.session.provider == filter)
+        }
+    }
+    private var showsFound: Bool {
+        guard let found else { return false }
+        return found.loading || found.error != nil || !foundChats.isEmpty
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,12 +57,13 @@ struct ResumeSessionList: View {
                 if Task.isCancelled { return }
             }
             model.agentLaunch.loadSessions(project.name, search: query)
+            if model.canSearchChats(project) { model.agentLaunch.searchChats(project.name, query: query) }
         }
     }
 
     @ViewBuilder
     private var content: some View {
-        if rows.isEmpty && !list.hasMore {
+        if rows.isEmpty && !list.hasMore && !showsFound {
             if list.loading || !list.loaded {
                 skeleton
             } else if let error = list.error {
@@ -93,9 +109,40 @@ struct ResumeSessionList: View {
                     olderRow
                 }
             }
+            if let found, showsFound {
+                foundSection(found)
+            }
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
+    }
+
+    private func foundSection(_ found: ChatSearchList) -> some View {
+        Section {
+            if let error = found.error {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else if found.loading && foundChats.isEmpty {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Searching conversations…")
+                        .foregroundStyle(.secondary)
+                }
+                .frame(minHeight: 44)
+            }
+            ForEach(foundChats) { chat in
+                ChatSearchRow(chat: chat) { open(chat.session) }
+                    .compactRow()
+            }
+        } header: {
+            SectionTitle(text: "Found in Conversations")
+        } footer: {
+            if found.more && !found.loading {
+                Text(found.searched == 1 ? "Searched the latest conversation."
+                     : "Searched the latest \(found.searched) conversations.")
+            }
+        }
     }
 
     @ViewBuilder

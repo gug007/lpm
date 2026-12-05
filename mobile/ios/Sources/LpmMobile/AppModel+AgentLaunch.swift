@@ -21,6 +21,11 @@ extension AppModel {
         client?.hostFeatures.contains(LpmClient.agentSessionsFeature) == true && !project.isRemote
     }
 
+    /// The Mac finds words inside the project's past conversations (`chatSearch`).
+    func canSearchChats(_ project: Project) -> Bool {
+        canResumeSessions(project) && client?.hostFeatures.contains(LpmClient.chatSearchFeature) == true
+    }
+
     /// The Mac opens a terminal with a command typed at its prompt (`newTerminal`
     /// with `typed`), for a shell block's Run in Terminal.
     var canTypeInNewTerminal: Bool {
@@ -52,5 +57,6 @@ extension AppModel {
     func wireAgentLaunch(_ c: LpmClient) {
         c.onAgentOptions = { [weak self] agents in self?.agentLaunch.applyOptions(agents) }
         c.onAgentSessions = { [weak self] page in self?.agentLaunch.applySessions(page) }
+        c.onChatSearch = { [weak self] page in self?.agentLaunch.applyChatSearch(page) }
     }
 }

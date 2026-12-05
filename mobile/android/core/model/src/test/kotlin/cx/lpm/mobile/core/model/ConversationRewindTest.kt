@@ -34,4 +34,22 @@ class ConversationRewindTest {
         )
         assertNull(ConversationRewind.plan(items, "e1"))
     }
+
+    @Test
+    fun `a rewind says when commands ran since, which it doesn't undo`() {
+        val ran = ConversationItem(
+            "r1",
+            Kind.Tool(
+                ConversationTool(
+                    "run", "Ran", "touch tmp.txt", true, "", null, null, "",
+                    ConversationTool.State.Done
+                )
+            )
+        )
+        val items = listOf(ConversationItem("p1", Kind.Prompt("Clean up", 0)), ran)
+        assertEquals(
+            ConversationRewind.Plan("p1", "Clean up", 0, 0, ran = true),
+            ConversationRewind.plan(items, "p1")
+        )
+    }
 }

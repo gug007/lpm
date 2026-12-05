@@ -90,6 +90,7 @@ final class LpmClient: NSObject {
     var onActionFailed: ((_ project: String, _ message: String) -> Void)?
     var onAgentOptions: ((_ agents: [AgentOption]) -> Void)?
     var onAgentSessions: ((AgentSessionsPage) -> Void)?
+    var onChatSearch: ((ChatSearchPage) -> Void)?
     var onListDir: ((ProjectDirContents) -> Void)?
     var onLocatePath: ((LocatedPath) -> Void)?
     // Git review replies, one callback per request kind. `error` is nil on
@@ -323,6 +324,7 @@ final class LpmClient: NSObject {
     static let linkIconFeature = "linkIcon"
     static let agentLaunchFeature = "agentLaunch"
     static let agentSessionsFeature = "agentSessions"
+    static let chatSearchFeature = "chatSearch"
     static let actionPromptFeature = "actionPrompt"
     static let typedTerminalFeature = "terminalTyped"
     static let listDirFeature = "listDir"
@@ -627,6 +629,7 @@ final class LpmClient: NSObject {
                 "features": [ChunkedUpload.feature, Self.serviceLogsWatchFeature, Self.agentAnswersFeature,
                              Self.agentConversationFeature, Self.rewindAgentFeature,
                              Self.restartTerminalFeature, Self.agentLaunchFeature, Self.agentSessionsFeature,
+                             Self.chatSearchFeature,
                              Self.actionPromptFeature, Self.typedTerminalFeature, Self.listDirFeature, Self.locatePathFeature, Self.tabMenuFeature,
                              Self.moveTabFeature, Self.continueInAgentFeature, Self.closeWhenDoneFeature,
                              Self.tabAccountFeature,
@@ -1159,6 +1162,9 @@ final class LpmClient: NSObject {
     func requestAgentOptions() { send(Wire.agentOptions()) }
     func requestAgentSessions(project: String, search: String, limit: Int) {
         send(Wire.agentSessions(project: project, search: search, limit: limit))
+    }
+    func requestChatSearch(project: String, query: String) {
+        send(Wire.chatSearch(project: project, query: query))
     }
     func resumeSession(project: String, session: AgentSession) {
         send(Wire.resumeSession(project: project, provider: session.provider,
@@ -1838,6 +1844,7 @@ final class LpmClient: NSObject {
                 self.onActionFailed?(project, error)
             case .agentOptions(let agents): self.onAgentOptions?(agents)
             case .agentSessions(let page): self.onAgentSessions?(page)
+            case .chatSearch(let page): self.onChatSearch?(page)
             case .listDir(let contents): self.onListDir?(contents)
             case .locatePath(let located): self.onLocatePath?(located)
             case .serviceOp(let error):

@@ -126,6 +126,9 @@ pub(crate) struct ToolCall {
     /// The web page it made or changed, to open: an artifact Claude published.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) link: String,
+    /// On a plan put up for approval: the plan, as the Markdown the agent wrote.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) plan: String,
     /// On a thought: how long it took, which its verb says.
     #[serde(skip)]
     pub(crate) took_ms: u64,
@@ -181,6 +184,7 @@ impl ToolCall {
             command: String::new(),
             thinking: String::new(),
             link: String::new(),
+            plan: String::new(),
             took_ms: 0,
         }
     }
@@ -451,6 +455,18 @@ pub(crate) fn capped(text: &str, max: usize) -> String {
         Some((at, _)) => format!("{}…", text[..at].trim_end()),
         None => text.to_string(),
     }
+}
+
+/// What a user record says first, from its leading text.
+pub(crate) fn first_text(content: &Value) -> Option<&str> {
+    let text = match content {
+        Value::String(text) => text.as_str(),
+        Value::Array(blocks) => blocks
+            .iter()
+            .find_map(|block| block.get("text")?.as_str())?,
+        _ => return None,
+    };
+    Some(text.trim_start())
 }
 
 /// The last part of a path, written on either platform.

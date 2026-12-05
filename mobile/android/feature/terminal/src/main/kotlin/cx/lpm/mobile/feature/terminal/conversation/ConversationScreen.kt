@@ -47,6 +47,7 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.ReadingFollow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ClosingQuestion
 import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.WorkingActivity
@@ -237,6 +238,15 @@ private fun Rows(
     }
     val lift = readingLift(reading)
     val compact = compactChat()
+    // A finished reply that ends on a question waits on the reader.
+    val lastItem = state.items.lastOrNull()
+    val quiet = !state.live && !state.ahead && state.sending.isEmpty()
+    val asked = remember(lastItem, quiet) {
+        (lastItem?.kind as? ConversationItem.Kind.Text)?.takeIf {
+            quiet
+        }?.let { ClosingQuestion.of(it.text) }
+    }
+    val askedBy = actions.agent ?: stringResource(R.string.conversation_asked_agent)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -248,9 +258,20 @@ private fun Rows(
         ) {
             // What the list is held by while it's at its end.
             item(key = "end") { Spacer(Modifier.height(END_MARKER)) }
+            asked?.let { question ->
+                item(key = "asked") {
+                    ConversationAskedReply(
+                        askedBy,
+                        question,
+                        onSend = actions.onSend,
+                        onAnswer = actions.onFocusComposer,
+                        modifier = Modifier.readable()
+                    )
+                }
+            }
             state.agent?.let { agent ->
                 item(key = "status") {
-                    val step = remember(state.items) { ConversationAsk.waitingStep(state.items) }
+                    val step = remember(state.items) { ConversationAsk.askedStep(state.items) }
                     if (!state.ahead) {
                         ConversationStatus(
                             agent,
@@ -271,6 +292,7 @@ private fun Rows(
                 ConversationPendingPrompt(
                     prompt,
                     modifier = Modifier.readable(),
+                    agent = actions.agent,
                     links = remember(actions) { actions.promptLinks(null) },
                     onRetry = {
                         if (actions.onSend(prompt.text)) actions.onDismissSending(prompt.id)

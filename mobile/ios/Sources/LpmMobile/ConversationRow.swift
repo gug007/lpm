@@ -15,6 +15,8 @@ enum ConversationRow: Identifiable, Equatable {
     case agent(ConversationItem)
     /// Subagents sent off together, one after another with nothing between.
     case agents([ConversationItem])
+    /// A plan the agent put up for approval, as a document of its own.
+    case proposal(ConversationItem)
     /// The to-do list a to-do update left, by the update's id.
     case plan(id: String, todos: [ConversationTodo])
     /// A finished turn's work, behind one line.
@@ -29,7 +31,8 @@ enum ConversationRow: Identifiable, Equatable {
 
     var id: String {
         switch self {
-        case .item(let item), .reply(let item, _, _), .agent(let item), .stopped(let item, _): return item.id
+        case .item(let item), .reply(let item, _, _), .agent(let item), .proposal(let item), .stopped(let item, _):
+            return item.id
         case .agents(let items): return "agents:" + (items.first?.id ?? "")
         case .plan(let id, _): return id
         case .steps(let steps): return "steps:" + (steps.first?.firstCall?.id ?? "")
@@ -43,7 +46,7 @@ enum ConversationRow: Identifiable, Equatable {
     /// Whether entry `id` is in this row, folded away or not.
     func holds(_ id: String) -> Bool {
         switch self {
-        case .item(let item), .agent(let item), .stopped(let item, _): return item.id == id
+        case .item(let item), .agent(let item), .proposal(let item), .stopped(let item, _): return item.id == id
         case .reply(let item, let lead, _): return item.id == id || lead.contains { $0.id == id }
         case .agents(let items): return items.contains { $0.id == id }
         case .plan(let plan, _): return plan == id

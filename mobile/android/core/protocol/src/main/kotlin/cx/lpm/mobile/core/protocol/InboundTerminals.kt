@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.model.ActionPopupReply
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.AgentSessionsPage
 import cx.lpm.mobile.core.model.BackgroundRunSummary
+import cx.lpm.mobile.core.model.ChatSearchPage
 import cx.lpm.mobile.core.model.ControlOwner
 import cx.lpm.mobile.core.model.DictationEvent
 import cx.lpm.mobile.core.model.FileChunk
@@ -63,6 +64,7 @@ internal val terminalParsers = parsers {
     }
     put("agentOptions") { o -> Inbound.AgentOptions(o.list("agents", AgentOption::parse)) }
     put("agentSessions") { o -> Inbound.AgentSessions(AgentSessionsPage.parse(o)) }
+    put("chatSearch") { o -> Inbound.ChatSearch(ChatSearchPage.parse(o)) }
     put("listDir") { o -> Inbound.ListDir(ProjectDirContents.parse(o)) }
     put("locatePath") { o -> Inbound.LocatePath(LocatedPath.parse(o)) }
     put("actionPopup") { o -> Inbound.ActionPopup(ActionPopupReply.parse(o)) }

@@ -12,7 +12,7 @@
 //!
 //! with one or more messages, each markdown or a JSON notice, and a note to the
 //! model after them that the list leaves out.
-use crate::agent_conversation::{capped, str_of, TEXT_CHARS};
+use crate::agent_conversation::{capped, first_text, str_of, TEXT_CHARS};
 use crate::agentapprove::capitalized;
 use serde::Serialize;
 use serde_json::Value;
@@ -52,12 +52,7 @@ pub(crate) enum TeammateState {
 
 /// The messages a user record delivers, when teammates sent it.
 pub(crate) fn delivered(content: &Value) -> Option<Vec<TeammateMessage>> {
-    let text = match content {
-        Value::String(text) => text.as_str(),
-        Value::Array(blocks) => blocks.iter().find_map(|b| b.get("text")?.as_str())?,
-        _ => return None,
-    };
-    let text = text.trim_start();
+    let text = first_text(content)?;
     if !text.starts_with(OPENING) && !text.starts_with(OPEN) {
         return None;
     }

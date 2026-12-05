@@ -69,6 +69,8 @@ private val ConversationItem.isPlan: Boolean get() = tool?.todos != null
  *   a reply's own line says otherwise;
  * - to-do updates draw as the list they leave: a finished turn's last one where it
  *   happened, while the live turn's newest is pinned under the list ([livePlan]);
+ * - a plan put up for approval is a document of its own, kept out of the fold, under
+ *   its prompt;
  * - a finished turn's closing words are its reply, which stays out of the fold and
  *   keeps its actions under it, drawn as one entry when written in pieces;
  * - a turn the reader stopped says, at the stop, the to-dos it had done, the files it had
@@ -119,8 +121,10 @@ fun ConversationRow.Companion.rows(
         val meta = reply?.let { ConversationReplyMeta.of(prompt, it, turn, files = recap == null) }
         val fold = if (prompt != null && finished) foldOf(turn) else null
         if (prompt != null && fold != null) {
-            val work = turn.subList(1, fold)
+            val proposals = turn.subList(1, fold).filter { it.tool?.plan != null }
+            val work = turn.subList(1, fold).filter { it.tool?.plan == null }
             rows += draw(turn.subList(0, 1), plan)
+            rows += draw(proposals, plan)
             val inner = draw(work, plan, work = true)
             rows += ConversationRow.Work(tally(prompt.id, workedOf(turn), work, inner))
             rows += draw(turn.subList(fold, turn.size), plan, reply = reply, meta = meta)
@@ -246,6 +250,7 @@ private fun drawn(
         val tool = item.tool
         val todos = tool?.todos
         val agent = tool?.agent
+        val proposed = tool?.plan
         when {
             tool == null -> {
                 flush()
@@ -254,6 +259,11 @@ private fun drawn(
                 } else if (lead.none { it === item }) {
                     add(ConversationRow.Entry(item))
                 }
+            }
+
+            proposed != null -> {
+                flush()
+                add(ConversationRow.Proposal(item, tool, proposed))
             }
 
             todos != null -> if (item === plan && todos.isNotEmpty()) {

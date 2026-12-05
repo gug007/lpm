@@ -737,6 +737,9 @@ at(77100, 'runAction', project='storefront', action='fix-tests', prompt='')
 at(77200, 'resumeSession', project='storefront', provider='codex', sessionId='019a6c2e-zustand',
    title='Migrate cart store to Zustand')
 at(77300, 'agentSessions', project='storefront', search='zustand', limit=40)
+for q in ['coupon', 'FETCH', 'c', 'nothing says this']:
+    at(77300, 'chatSearch', project='storefront', query=q)
+at(77300, 'chatSearch', project='api-gateway', query='retry'); at(77300, 'chatSearch', project='blog', query='coupon')
 at(77300, 'terminals', project='storefront')
 # saving an edit: taken while the file is as opened, refused once it changed
 notes = '# notes.md\n\nNotes for the blog project.\n'

@@ -3,7 +3,9 @@
 use crate::agent_conversation::{
     base_name, capped, flag, list, str_of, AgentRun, ToolCall, ToolState, What,
 };
+use crate::agent_conversation_background as background;
 use crate::agent_conversation_outcome::{plain, test_summary};
+use crate::agent_conversation_thought::secs;
 use crate::agent_sessions::content_text;
 use serde_json::Value;
 
@@ -11,7 +13,8 @@ use serde_json::Value;
 const SHORT_COMMAND: usize = 48;
 const SUBJECT_CHARS: usize = 120;
 const DENIED: &str = "The user doesn't want to proceed";
-const REPORT_CHARS: usize = 600;
+const PLAN_CHARS: usize = 20_000;
+pub(crate) const REPORT_CHARS: usize = 600;
 
 /// The call as it starts. `None` for plumbing nobody reads a conversation for.
 pub(crate) fn started(name: &str, input: &Value) -> Option<ToolCall> {
@@ -61,7 +64,9 @@ pub(crate) fn started(name: &str, input: &Value) -> Option<ToolCall> {
         }
         "EnterPlanMode" => ToolCall::new(What::Other, "Planning", "").then("Started planning"),
         "ExitPlanMode" => {
-            ToolCall::new(What::Other, "Proposing a plan", "").then("Proposed a plan")
+            let mut call = ToolCall::new(What::Other, "Proposing a plan", "").then("Proposed a plan");
+            call.plan = capped(field("plan").trim(), PLAN_CHARS);
+            call
         }
         "TodoWrite" | "TaskCreate" | "TaskUpdate" => {
             let call = ToolCall::new(What::Other, "Updating the to-do list", "");
@@ -139,8 +144,9 @@ fn described(call: &mut ToolCall, detail: &Value) {
         }
     } else if flag(detail, "isAsync") {
         call.verb = "Started agent".into();
+        call.note = background::AWAY.into();
     } else if detail.get("backgroundTaskId").is_some() {
-        call.note = "in the background".into();
+        call.note = background::AWAY.into();
     } else if let Some(answers) = detail.get("answers").and_then(Value::as_object) {
         call.note = answers
             .values()
@@ -162,7 +168,7 @@ fn back(run: &mut AgentRun, result: &Value, detail: Option<&Value>) {
     run.took = detail
         .get("totalDurationMs")
         .and_then(Value::as_u64)
-        .map(|ms| (ms + 500) / 1000);
+        .map(secs);
     run.steps = detail.get("totalToolUseCount").and_then(Value::as_u64);
     run.report = capped(&subagent_report(result, Some(detail)), REPORT_CHARS);
 }
@@ -282,18 +288,56 @@ fn failure(text: &str) -> String {
     }
 }
 
-/// A command's exit code, then the last line it printed: "exit 1 · no such
-/// file", so a failed step says why without being opened.
+/// A command's exit code, then why it stopped: "exit 1 · ls: docs: No such
+/// file or directory", so a failed step says why without being opened. The
+/// line is the last one shaped like an error, else the last it printed: an
+/// error printed first is followed by whatever else the command listed.
 pub(crate) fn exited(code: impl std::fmt::Display, printed: &str) -> String {
-    match last_line(printed) {
+    match error_line(printed).or_else(|| last_line(printed)) {
         Some(line) => format!("exit {code} · {line}"),
         None => format!("exit {code}"),
     }
 }
 
+/// Words a line saying why a command failed carries after a "name: ".
+const ERROR_WORDS: &[&str] = &[
+    "error",
+    "fatal",
+    "no such file",
+    "not found",
+    "no matches found",
+    "denied",
+    "failed",
+    "cannot",
+    "can't",
+    "unable to",
+    "panicked",
+    "exception",
+];
+
+/// The last line shaped like an error ("ls: docs: No such file or directory",
+/// "fatal: not a git repository"): a name, a colon, then what went wrong. A
+/// file that merely has "error" in its name doesn't read as one.
+fn error_line(text: &str) -> Option<String> {
+    last_line_where(text, |line| {
+        line.split_once(": ").is_some_and(|(name, _)| !name.is_empty())
+            && ERROR_WORDS.iter().any(|word| says(line, word))
+    })
+}
+
+fn says(line: &str, word: &str) -> bool {
+    line.as_bytes()
+        .windows(word.len())
+        .any(|bytes| bytes.eq_ignore_ascii_case(word.as_bytes()))
+}
+
 /// The last line that says something, without the escapes that color it or the
 /// tags Claude wraps an error in, cut to what a line can hold.
 pub(crate) fn last_line(text: &str) -> Option<String> {
+    last_line_where(text, |_| true)
+}
+
+fn last_line_where(text: &str, wanted: impl Fn(&str) -> bool) -> Option<String> {
     text.lines().rev().find_map(|line| {
         let line = plain(line);
         let line = line
@@ -301,7 +345,7 @@ pub(crate) fn last_line(text: &str) -> Option<String> {
             .trim_start_matches("<tool_use_error>")
             .trim_end_matches("</tool_use_error>")
             .trim();
-        (!line.is_empty()).then(|| capped(line, SUBJECT_CHARS))
+        (!line.is_empty() && wanted(line)).then(|| capped(line, SUBJECT_CHARS))
     })
 }
 

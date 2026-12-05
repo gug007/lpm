@@ -1,17 +1,27 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Loader2, Search, X } from "lucide-react";
+import { chatGroups, chatSession, type ChatHit } from "../../conversation/chatSearch";
+import { useChatSearch } from "../../conversation/useChatSearch";
+import { getProjectTerminals } from "../../terminals";
 import { findResultsLabel } from "../terminal/terminalFind";
+import { ConversationChatHits, chatHitId } from "./ConversationChatHits";
 import { ConversationFindButton } from "./ConversationFindButton";
+import { ConversationFindScope, type FindScope } from "./ConversationFindScope";
+import type { ConversationActions } from "./conversationScope";
 import type { ConversationFind } from "./useConversationFind";
 
-// Find in the conversation, over its top right corner. `focusKey` changes each
-// time the shortcut asks again, to land in the field.
+// Find in the conversation, over its top right corner, or in every chat of the
+// project, listed under it. `focusKey` changes each time the shortcut asks
+// again, to land in the field.
 export function ConversationFindBar({
   find,
   focusKey,
   more,
   loadingEarlier,
   onEarlier,
+  projectName,
+  sessionId,
+  chats,
 }: {
   find: ConversationFind;
   focusKey: number;
@@ -19,56 +29,125 @@ export function ConversationFindBar({
   more: boolean;
   loadingEarlier: boolean;
   onEarlier: () => void;
+  projectName: string;
+  sessionId: string | undefined;
+  chats: ConversationActions["chats"];
 }) {
   const field = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const [scope, setScope] = useState<FindScope>("chat");
+  const [selected, setSelected] = useState(0);
+  const everywhere = !!chats && scope === "all";
+  const search = useChatSearch(projectName, find.query, sessionId, everywhere);
+  // The chats hidden from Resume session stay out of these results too.
+  const groups = useMemo(() => {
+    const hidden = new Set(getProjectTerminals(projectName).hiddenSessions ?? []);
+    return chatGroups(search.result.hits.filter((hit) => !hidden.has(`${hit.provider}:${hit.sessionId}`)));
+  }, [search.result.hits, projectName]);
+  const at = Math.min(selected, groups.length - 1);
   useEffect(() => {
     field.current?.focus();
     field.current?.select();
   }, [focusKey]);
+  const open = (hit: ChatHit | undefined) => {
+    if (!hit || !chats) return;
+    find.close();
+    chats.open(chatSession(hit), find.query.trim());
+  };
+  const pickScope = (next: FindScope) => {
+    setScope(next);
+    setSelected(0);
+    field.current?.focus();
+  };
+  const placeholder = everywhere ? `Find in ${chats.label} chats` : "Find in the chat";
   return (
     <div
       role="search"
-      className="absolute right-4 top-2 z-20 flex w-[min(380px,calc(100%-2rem))] items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] py-1 pl-2.5 pr-1 shadow-lg"
+      className={`absolute right-4 top-2 z-20 flex flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] shadow-lg ${
+        everywhere ? "w-[min(440px,calc(100%-2rem))]" : "w-[min(380px,calc(100%-2rem))]"
+      }`}
     >
-      <Search size={13} aria-hidden="true" className="shrink-0 text-[var(--text-muted)]" />
-      <input
-        ref={field}
-        value={find.query}
-        onChange={(e) => find.search(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            find.step(e.shiftKey ? -1 : 1);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            find.close();
-          }
-        }}
-        placeholder="Find in the chat"
-        aria-label="Find in the chat"
-        spellCheck={false}
-        className="h-6 min-w-0 flex-1 bg-transparent text-[13px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
-      />
-      {find.searching && (
-        <span aria-live="polite" className="shrink-0 px-1 text-xs tabular-nums text-[var(--text-muted)]">
-          {findResultsLabel({ index: find.current, count: find.count })}
-        </span>
-      )}
-      {find.searching && more && (
-        <ConversationFindButton label="Search earlier entries" onClick={onEarlier} disabled={loadingEarlier}>
-          {loadingEarlier ? <Loader2 size={12} className="animate-spin" /> : <span className="text-xs font-medium">Earlier</span>}
+      <div className="flex items-center gap-1 py-1 pl-2.5 pr-1">
+        <Search size={13} aria-hidden="true" className="shrink-0 text-[var(--text-muted)]" />
+        <input
+          ref={field}
+          value={find.query}
+          onChange={(e) => {
+            setSelected(0);
+            find.search(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              find.close();
+            } else if (everywhere && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+              e.preventDefault();
+              if (groups.length > 0) setSelected((at + (e.key === "ArrowDown" ? 1 : -1) + groups.length) % groups.length);
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              if (everywhere) open(groups[at]?.hits[0]);
+              else find.step(e.shiftKey ? -1 : 1);
+            }
+          }}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          aria-controls={everywhere ? listId : undefined}
+          aria-activedescendant={everywhere && at >= 0 ? chatHitId(listId, at) : undefined}
+          spellCheck={false}
+          className="h-6 min-w-0 flex-1 bg-transparent text-[13px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+        />
+        {!everywhere && find.searching && (
+          <span aria-live="polite" className="shrink-0 px-1 text-xs tabular-nums text-[var(--text-muted)]">
+            {findResultsLabel({ index: find.current, count: find.count })}
+          </span>
+        )}
+        {everywhere && search.searching && (
+          <Loader2 size={12} aria-label="Searching" className="mx-1 shrink-0 animate-spin text-[var(--text-muted)]" />
+        )}
+        {!everywhere && find.searching && more && (
+          <ConversationFindButton label="Search earlier entries" onClick={onEarlier} disabled={loadingEarlier}>
+            {loadingEarlier ? <Loader2 size={12} className="animate-spin" /> : <span className="text-xs font-medium">Earlier</span>}
+          </ConversationFindButton>
+        )}
+        {!everywhere && (
+          <>
+            <ConversationFindButton label="Previous match" onClick={() => find.step(-1)} disabled={find.count === 0}>
+              <ChevronUp size={14} />
+            </ConversationFindButton>
+            <ConversationFindButton label="Next match" onClick={() => find.step(1)} disabled={find.count === 0}>
+              <ChevronDown size={14} />
+            </ConversationFindButton>
+          </>
+        )}
+        <ConversationFindButton label="Close" onClick={find.close}>
+          <X size={13} />
         </ConversationFindButton>
+      </div>
+      {chats && (
+        <ConversationFindScope
+          scope={scope}
+          label={chats.label}
+          count={find.searching ? find.count : null}
+          onScope={pickScope}
+        />
       )}
-      <ConversationFindButton label="Previous match" onClick={() => find.step(-1)} disabled={find.count === 0}>
-        <ChevronUp size={14} />
-      </ConversationFindButton>
-      <ConversationFindButton label="Next match" onClick={() => find.step(1)} disabled={find.count === 0}>
-        <ChevronDown size={14} />
-      </ConversationFindButton>
-      <ConversationFindButton label="Close" onClick={find.close}>
-        <X size={13} />
-      </ConversationFindButton>
+      {everywhere && (
+        <div className="border-t border-[var(--border)] p-1">
+          <ConversationChatHits
+            listId={listId}
+            label={chats.label}
+            query={find.query}
+            groups={groups}
+            result={search.result}
+            searching={search.searching}
+            error={search.error}
+            selected={at}
+            onSelect={setSelected}
+            onOpen={open}
+          />
+        </div>
+      )}
     </div>
   );
 }

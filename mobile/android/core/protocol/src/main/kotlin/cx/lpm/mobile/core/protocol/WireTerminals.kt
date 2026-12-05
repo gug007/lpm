@@ -67,6 +67,11 @@ sealed interface WireTerminals {
             put("limit", limit)
         }
 
+    fun chatSearch(project: String, query: String): String = frame("chatSearch") {
+        put("project", project)
+        put("query", query)
+    }
+
     fun resumeSession(project: String, provider: String, sessionId: String, title: String): String =
         frame("resumeSession") {
             put("project", project)

@@ -1,0 +1,40 @@
+# Resume Session's search also finds the words inside past conversations: those
+# named by them first, then Found in Conversations with where each conversation
+# says them. Picking one continues it in a new tab.
+appId: cx.lpm.mobile
+name: 209-resume-search
+tags: [demo, terminal, agents]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Resume Session…"
+      - extendedWaitUntil:
+          visible: "Fix checkout tax rounding"
+          timeout: 10000
+- tapOn: "Search conversations"
+- inputText: "coupon"
+- extendedWaitUntil:
+    visible: "Migrate cart store to Zustand"
+    timeout: 10000
+- assertVisible: "(?i)found in conversations"
+- assertVisible: "Write e2e tests for coupons"
+- assertVisible: ".*fetch error in the coupon tests.*"
+- assertNotVisible: "Add Apple Pay to checkout"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-found
+- tapOn: "Why does CI fail on Node 22\\?"
+- extendedWaitUntil:
+    notVisible: "Search conversations"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 15000
+- assertVisible: "Why does CI fail on Node 22\\?"

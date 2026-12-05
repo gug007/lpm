@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { heldFromShell } from "../../agentAway";
 import type { AgentSessionRef } from "../../agentSession";
+import type { AgentSessionSummary } from "../../agentSessions";
 import { providerMeta } from "../../agentStatus";
 import { setAgentTabView } from "../../conversation/agentTabView";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
@@ -43,6 +44,10 @@ interface TabConversationProps {
   onForkCopy: (paneId: string, terminalId: string, label: string) => void;
   /** Moves a Claude tab to another account; absent where that isn't possible. */
   onSwitchAccount?: (terminalId: string, account: string, label: string) => void;
+  /** The project's name as shown, which a search across its conversations is named for. */
+  projectLabel: string;
+  /** Opens another of the project's conversations, at the words it was found by. */
+  onOpenChat?: (session: AgentSessionSummary, query: string) => void;
 }
 
 const showTerminal = () => setAgentTabView("terminal");
@@ -71,11 +76,14 @@ export function TabConversation({
   onFork,
   onForkCopy,
   onSwitchAccount,
+  projectLabel,
+  onOpenChat,
 }: TabConversationProps) {
   // Read when used, so a pane drawn again with new callbacks or a retitled tab
   // doesn't draw every answer again.
-  const latest = useRef({ paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, session, status, launchCmd });
-  latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, session, status, launchCmd };
+  const latest = useRef({ paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onOpenChat, session, status, launchCmd });
+  latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onOpenChat, session, status, launchCmd };
+  const canOpenChats = !!onOpenChat;
   const movable = !!onSwitchAccount && session.provider === "claude";
   const actions = useMemo<ConversationActions>(() => {
     const toComposer = (text: string) => {
@@ -128,8 +136,11 @@ export function TabConversation({
         ? { terminalId, move: (account, name) => latest.current.onSwitchAccount?.(terminalId, account, name) }
         : undefined,
       origin: () => ({ projectName, terminalId, label: latest.current.label }),
+      chats: canOpenChats
+        ? { label: projectLabel, open: (session, query) => latest.current.onOpenChat?.(session, query) }
+        : undefined,
     };
-  }, [terminalId, historyKey, projectName, cwd, sshRoot, canFork, canForkCopy, movable]);
+  }, [terminalId, historyKey, projectName, cwd, sshRoot, canFork, canForkCopy, movable, canOpenChats, projectLabel]);
 
   const { provider, sessionId } = session;
   const shown = useMemo(() => ({ provider, sessionId, forkedFrom }), [provider, sessionId, forkedFrom]);

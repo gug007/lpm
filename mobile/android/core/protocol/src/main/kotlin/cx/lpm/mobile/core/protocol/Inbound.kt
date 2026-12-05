@@ -14,6 +14,7 @@ import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.core.model.AutomationLiveOutput
 import cx.lpm.mobile.core.model.AutomationMachine
 import cx.lpm.mobile.core.model.BackgroundRunSummary
+import cx.lpm.mobile.core.model.ChatSearchPage
 import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.ClaudeAccounts as ClaudeAccountsReply
 import cx.lpm.mobile.core.model.CommitFile
@@ -272,6 +273,7 @@ sealed interface Inbound {
     // for Files, and where a path typed into Go to File leads.
     data class AgentOptions(val agents: List<AgentOption>) : Inbound
     data class AgentSessions(val page: AgentSessionsPage) : Inbound
+    data class ChatSearch(val page: ChatSearchPage) : Inbound
     data class ListDir(val contents: ProjectDirContents) : Inbound
     data class LocatePath(val located: LocatedPath) : Inbound
     data object ProjectsChanged : Inbound

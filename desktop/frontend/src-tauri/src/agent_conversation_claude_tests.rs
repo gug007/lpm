@@ -193,6 +193,37 @@ fn a_call_the_turn_ended_without_is_stopped() {
 }
 
 #[test]
+fn a_subagent_sent_to_the_background_comes_back_into_its_card() {
+    let notified = "<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>t</tool-use-id>\n<status>completed</status>\n<summary>Agent \"Count\" finished</summary>\n<result>Total: 39 lines</result>\n</task-notification>";
+    let after_the_turn = json!({"type": "user", "uuid": "n", "origin": {"kind": "task-notification"}, "message": {"content": notified}});
+    let during_it = json!({
+        "type": "attachment", "uuid": "n",
+        "attachment": {"type": "queued_command", "commandMode": "task-notification", "prompt": notified, "origin": {"kind": "task-notification"}},
+    });
+    for told in [after_the_turn, during_it] {
+        let items = parse(&[
+            said("p", None, "count the lines"),
+            answer(
+                "a",
+                "p",
+                call("t", "Agent", json!({"description": "Count"})),
+            ),
+            result("t", "Async agent launched", json!({"isAsync": true})),
+            told,
+        ]);
+        assert_eq!(
+            shown(&items),
+            ["> count the lines", "* Started agent Count"]
+        );
+        let Body::Tool(call) = &items[1].body else {
+            panic!("not a call")
+        };
+        assert_eq!(call.agent.as_ref().unwrap().report, "Total: 39 lines");
+        assert_eq!(call.note, "");
+    }
+}
+
+#[test]
 fn only_what_a_person_said_is_a_prompt() {
     let items = parse(&[
         untold("<task-notification>done</task-notification>"),

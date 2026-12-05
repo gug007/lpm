@@ -13,6 +13,8 @@ const WANTS: Record<string, string> = {
   "Using skill": "use",
 };
 
+const QUESTION_VERB = "Asking";
+
 /** The step an agent asking for approval waits on: the live turn's newest call
  *  still running. */
 export function waitingStep(items: ConversationItem[]): ToolItem | undefined {
@@ -22,6 +24,13 @@ export function waitingStep(items: ConversationItem[]): ToolItem | undefined {
     if (item.kind === "tool" && item.state === "running") return item;
   }
   return undefined;
+}
+
+/** The step the question card shows whole: the waiting step, unless it's the
+ *  agent's own question, which the card already reads off the screen. */
+export function askedStep(items: ConversationItem[]): ToolItem | undefined {
+  const step = waitingStep(items);
+  return step?.verb === QUESTION_VERB ? undefined : step;
 }
 
 /** "Claude wants to edit deploy.yml", or null when the step's verb doesn't say

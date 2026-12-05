@@ -49,6 +49,7 @@ extension DemoServer {
             self.world.sessionTabs["\(provider):\(sessionId)"] = id
             self.push(["t": "resumeSession", "ok": true])
         }
+        registerChatSearchHandler()
     }
 
     /// The tab a `newTerminal` with an agent opens, nil for a plain shell.
@@ -116,7 +117,7 @@ extension DemoServer {
         }
     }
 
-    private func sessionRow(_ s: DemoSession, project: String) -> [String: Any] {
+    func sessionRow(_ s: DemoSession, project: String) -> [String: Any] {
         let key = "\(s.provider):\(s.sessionId)"
         var row: [String: Any] = [
             "key": key, "provider": s.provider, "sessionId": s.sessionId, "title": s.title,
@@ -132,7 +133,7 @@ extension DemoServer {
 
     // MARK: fixtures
 
-    fileprivate struct DemoSession {
+    struct DemoSession {
         let provider: String
         let sessionId: String
         let title: String
@@ -146,7 +147,7 @@ extension DemoServer {
     private static let hour: TimeInterval = 3600
     private static let day: TimeInterval = 86_400
 
-    private static func demoSessions(_ project: String) -> [DemoSession] {
+    static func demoSessions(_ project: String) -> [DemoSession] {
         switch project {
         case "storefront":
             return [

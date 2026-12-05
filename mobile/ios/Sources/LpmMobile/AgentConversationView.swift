@@ -91,6 +91,8 @@ struct AgentConversationView: View {
             && (list.sending.contains { !$0.queued && !$0.failed }
                 || (list.loaded && !list.sending.contains { !$0.failed } && (agent?.state == .working || ahead)
                     && (list.items.last?.opensTurn ?? true)))
+        // A finished reply that ends on a question waits on the reader.
+        let asked = live || ahead || !list.sending.isEmpty ? nil : closingQuestion(list.items.last)
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
                             returnToEnd: list.sending.contains { !$0.failed }, entries: shown.entries, note: note,
                             start: newRow, reveal: reveal, onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
@@ -116,7 +118,7 @@ struct AgentConversationView: View {
                 }
                 if let plan = shown.plan { ConversationPlanCard(todos: plan) }
                 ForEach(list.sending) { prompt in
-                    ConversationPendingPrompt(prompt: prompt, links: actions.promptLinks(nil),
+                    ConversationPendingPrompt(prompt: prompt, agent: actions.agent, links: actions.promptLinks(nil),
                                               onRetry: {
                                                   if onSend(prompt.text) {
                                                       model.conversations.dismissSending(source.terminal, prompt.id)
@@ -129,10 +131,14 @@ struct AgentConversationView: View {
                                               onDismiss: { model.conversations.dismissSending(source.terminal, prompt.id) })
                 }
                 if awaiting { ConversationAwaiting() }
-                ConversationStatus(source: source, agent: ahead ? nil : agent, step: ConversationAsk.waitingStep(list.items),
+                ConversationStatus(source: source, agent: ahead ? nil : agent, step: ConversationAsk.askedStep(list.items),
                                    activity: WorkingActivity.of(list.items),
                                    tokens: WorkingActivity.tokens(list.items),
                                    onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer)
+                if let asked {
+                    ConversationAskedReply(agent: named ?? "The agent", asked: asked, onSend: onSend,
+                                           onAnswer: onFocusComposer)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
@@ -172,6 +178,11 @@ struct AgentConversationView: View {
             guard ready else { return }
             await model.conversations.follow(source)
         }
+    }
+
+    private func closingQuestion(_ last: ConversationItem?) -> ClosingQuestion? {
+        guard case .text(let text) = last?.kind else { return nil }
+        return ClosingQuestion.of(text)
     }
 
     /// Before the reader gets to the start, once for each first entry: after a

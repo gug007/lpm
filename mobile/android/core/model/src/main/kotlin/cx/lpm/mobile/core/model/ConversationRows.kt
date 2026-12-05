@@ -54,6 +54,12 @@ sealed interface ConversationRow {
         override val id: String get() = "agents:" + agents.first().item.id
     }
 
+    /** A plan the agent put up for approval, as a document of its own. */
+    data class Proposal(val item: ConversationItem, val tool: ConversationTool, val plan: String) :
+        ConversationRow {
+        override val id: String get() = item.id
+    }
+
     /** The to-do list an update left; [id] the update's. */
     data class Plan(override val id: String, val todos: List<ConversationTodo>) : ConversationRow
 
@@ -91,6 +97,7 @@ sealed interface ConversationRow {
         is Stopped -> item.id == entry
         is Reply -> item.id == entry || lead.any { it.id == entry }
         is Agent -> item.id == entry
+        is Proposal -> item.id == entry
         is Agents -> agents.any { it.item.id == entry }
         is Plan -> id == entry
         is Steps -> steps.any { step -> step.items.any { it.id == entry } }

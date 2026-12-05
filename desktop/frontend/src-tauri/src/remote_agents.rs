@@ -107,7 +107,7 @@ pub fn options_reply() -> Value {
     json!({ "t": "agentOptions", "agents": reported().lock().unwrap().clone() })
 }
 
-fn text(v: &Value, key: &str) -> String {
+pub(crate) fn text(v: &Value, key: &str) -> String {
     v.get(key)
         .and_then(Value::as_str)
         .map(str::trim)
@@ -195,14 +195,14 @@ pub fn sessions(out: &SyncSender<String>, v: &Value, open: HashMap<String, Strin
 }
 
 /// What the desktop keeps about a project's tabs that the list depends on.
-struct SavedTabs {
+pub(crate) struct SavedTabs {
     /// Closed tabs, with any name the user gave them.
-    history: Vec<Value>,
+    pub history: Vec<Value>,
     /// Rows hidden from the desktop's list, by row key.
-    hidden: Vec<String>,
+    pub hidden: Vec<String>,
 }
 
-fn saved_tabs(project: &str) -> SavedTabs {
+pub(crate) fn saved_tabs(project: &str) -> SavedTabs {
     let all = crate::commands_real::load_terminals();
     let state = &all["projects"][project];
     SavedTabs {
@@ -222,8 +222,8 @@ fn saved_tabs(project: &str) -> SavedTabs {
 /// user gave its tab, else the agent's title, else the opening prompt, else the
 /// closed tab's label. Closed tabs with no transcript behind them aren't listed,
 /// since nothing names the conversation they'd resume.
-struct SessionRow<'a> {
-    key: String,
+pub(crate) struct SessionRow<'a> {
+    pub key: String,
     session: &'a AgentSessionSummary,
     title: String,
     preview: String,
@@ -231,7 +231,7 @@ struct SessionRow<'a> {
 }
 
 impl<'a> SessionRow<'a> {
-    fn new(session: &'a AgentSessionSummary, history: &[Value]) -> Self {
+    pub fn new(session: &'a AgentSessionSummary, history: &[Value]) -> Self {
         let entry = history.iter().find(|e| {
             e["resumeCmd"]
                 .as_str()
@@ -257,7 +257,11 @@ impl<'a> SessionRow<'a> {
         }
     }
 
-    fn to_json(&self, open: &HashMap<String, String>, labels: &HashMap<String, String>) -> Value {
+    pub fn to_json(
+        &self,
+        open: &HashMap<String, String>,
+        labels: &HashMap<String, String>,
+    ) -> Value {
         let mut row = Map::new();
         row.insert("key".into(), json!(self.key));
         row.insert("provider".into(), json!(self.session.provider));

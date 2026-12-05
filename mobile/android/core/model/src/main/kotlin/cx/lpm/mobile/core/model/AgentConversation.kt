@@ -102,6 +102,8 @@ data class ConversationTool(
     val command: String = "",
     /** The web page it made or changed, to open: an artifact Claude published. */
     val link: String = "",
+    /** On a plan put up for approval: the plan, as the Markdown the agent wrote. */
+    val plan: String? = null,
     /**
      * On a failed call: a later run of the same step in its turn passed, so it draws as
      * tried again rather than as a failure. The phone works it out; the Mac doesn't say.
@@ -146,7 +148,8 @@ data class ConversationTool(
             thinking = o.string("thinking").orEmpty(),
             past = o.string("past").orEmpty(),
             command = o.string("command").orEmpty(),
-            link = o.string("link").orEmpty()
+            link = o.string("link").orEmpty(),
+            plan = o.string("plan")
         )
     }
 }

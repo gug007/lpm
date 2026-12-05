@@ -34,6 +34,14 @@ class ConversationAskTest {
     }
 
     @Test
+    fun `the card's step is none for the agent's own question, which the card already shows`() {
+        val done = ConversationTool.State.Done
+        val asking = tool("q", what = "other", verb = "Asking")
+        assertEquals("a", ConversationAsk.askedStep(listOf(prompt("p"), tool("a")))?.id)
+        assertNull(ConversationAsk.askedStep(listOf(prompt("p"), tool("a", done), asking)))
+    }
+
+    @Test
     fun `the title names what the step wants and its target`() {
         assertEquals(
             "Claude wants to edit deploy.yml",

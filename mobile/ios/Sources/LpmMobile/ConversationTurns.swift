@@ -64,6 +64,8 @@ extension ConversationRow {
     ///   files it changed, which a reply's own line says otherwise;
     /// - to-do updates draw as the list they leave: a finished turn's last one where
     ///   it happened, while the live turn's newest is pinned under the list (`livePlan`);
+    /// - a plan put up for approval is a document of its own, kept out of the fold,
+    ///   under its prompt;
     /// - a finished turn's closing words are its reply, which stays out of the fold
     ///   and keeps its actions under it, drawn as one entry when written in pieces;
     /// - a turn the reader stopped says, at the stop, the to-dos it had done, the
@@ -99,8 +101,10 @@ extension ConversationRow {
             }
             let fold = prompt != nil && finished ? foldOf(turn) : nil
             if let prompt, let fold {
-                let work = turn[1..<fold]
+                let proposals = turn[1..<fold].filter { $0.tool?.plan != nil }
+                let work = ArraySlice(turn[1..<fold].filter { $0.tool?.plan == nil })
                 rows += drawer.draw(turn[0..<1], plan: plan)
+                rows += proposals.map(ConversationRow.proposal)
                 let inner = drawer.draw(work, plan: plan, work: true)
                 let worked = workedOf(turn[...])
                 rows.append(.work(ConversationWork(turn: prompt.id, worked: worked, tally: work, rows: inner)))
@@ -256,7 +260,10 @@ private struct RowDrawer {
                 }
                 continue
             }
-            if let todos = tool.todos {
+            if tool.plan != nil {
+                flush()
+                rows.append(.proposal(item))
+            } else if let todos = tool.todos {
                 guard item.id == plan, !todos.isEmpty else { continue }
                 flush()
                 rows.append(.plan(id: item.id, todos: todos))

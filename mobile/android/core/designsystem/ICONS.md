@@ -121,6 +121,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `chevron.left` (key) | `chevron_left` | 22 dp | terminal key bar | "Left" |
 | `return` (⏎ cap) | `keyboard_return` | 17 dp | terminal key bar ⏎ (the platform font's ⏎ is thin) | "⏎" |
 | `terminal` / `text.bubble` (key bar) | `terminal` / `chat_bubble` | 15 dp | an agent tab's key bar, beside "Terminal" / "Chat" | |
+| `questionmark.bubble` | `contact_support` | 16 dp | a chat whose last reply asks you something, beside "… asked you a question" | |
 | `doc.on.clipboard` | `content_paste` | 22 dp | "Paste Image" | |
 | `keyboard.chevron.compact.down` | `keyboard_hide` | 22 dp | key bar, closes the keyboard | "Hide keyboard" |
 | `wand.and.stars` | `auto_fix_high` | 15–22 dp | "Rewrite", default rewrite action | |
@@ -267,7 +268,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `terminal` / `scroll` / `plusminus` / `smallcircle.filled.circle` / `arrow.triangle.pull` / `circle.circle` / `doc` / `folder` (prompt chip) | `terminal` / `receipt_long` / `exposure` / `adjust` / `merge` / `circle_circle` / `description` / `folder` | 14 dp on an 18 dp backing, 1 em inline | a sent prompt's captured blocks (terminal output, service logs, changes, a commit, a pull request, an issue) and its file and folder mentions | |
 | `arrowshape.turn.up.left` (prompt quote) | `reply` | 13 dp | a sent prompt's quote, naming the reply it came from | |
 | `chevron.down` / `chevron.up` (prompt) | `keyboard_arrow_down` / `keyboard_arrow_up` | 16 dp | a long prompt's "Show N More Lines" / "Show Less" | |
-| `clock` / `exclamationmark.circle` / `arrow.clockwise` / `pencil` / `xmark` (sending prompt) | `schedule` / `error` / `refresh` / `edit` / `close` | 14 dp | a prompt on its way: "Queued · goes in after this turn"; one that didn't reach the agent, its Retry, Edit and Dismiss | |
+| `clock` / `exclamationmark.circle` / `arrow.clockwise` / `pencil` / `xmark` (sending prompt) | `schedule` / `error` / `refresh` / `edit` / `close` | 14 dp | a prompt on its way: "Sent · Claude reads it at its next step"; one that didn't reach the agent, its Retry, Edit and Dismiss | |
 | `terminal` / `text.alignleft` / `link` / `doc.text` (step) | `terminal` / `format_align_left` / `link` / `description` | 22 dp | a step's long-press Copy Command, Copy Output, Copy Path, Open File, Copy Link | |
 | `arrow.up.right` (step) | `arrow_outward` | 12 dp | a step's Open pill, after its chevron, opening the page it made (an artifact) | |
 | `photo` (prompt image) | `image` | 22 dp | a prompt's image that couldn't load | |

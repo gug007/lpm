@@ -35,10 +35,21 @@
     <string name="conversation_show_terminal">Show Terminal</string>
     <string name="conversation_ask_asking">%1$s is asking</string>
     <string name="conversation_ask_needs_you">%1$s needs you</string>
+    <string name="conversation_asked_you">%1$s asked you a question</string>
+    <string name="conversation_asked_agent">The agent</string>
+    <string name="conversation_proposal">Proposed plan</string>
+    <string name="conversation_proposal_title">Proposed Plan</string>
+    <string name="conversation_proposal_waiting">Waiting for your approval</string>
+    <string name="conversation_proposal_approved">Approved</string>
+    <string name="conversation_proposal_declined">Not approved</string>
+    <string name="conversation_proposal_copy">Copy Plan</string>
+    <string name="conversation_proposal_open">Open Plan</string>
+    <string name="conversation_asked_answer">Answer…</string>
+    <string name="conversation_asked_other">Something else…</string>
     <string name="conversation_ask_waiting">"· waiting "</string>
     <string name="conversation_ask_terminal">Terminal</string>
     <string name="conversation_open_diff">Open Diff</string>
-    <string name="conversation_queued">Queued · goes in after this turn</string>
+    <string name="conversation_queued">Sent · %1$s reads it at its next step</string>
     <string name="conversation_sending">Sending…</string>
     <string name="conversation_not_reached">Didn\'t reach the agent</string>
     <string name="conversation_retry">Retry</string>
@@ -90,6 +101,8 @@
         <item quantity="other">%d files changed since then. Claude restores them from its checkpoints, and forgets everything after the prompt.</item>
     </plurals>
     <string name="conversation_rewind_unchanged">Claude forgets everything after the prompt. No files changed since then.</string>
+    <string name="conversation_rewind_ran">Claude forgets everything after the prompt. Files stay as they are, including anything its commands changed since then.</string>
+    <string name="conversation_rewind_commands_stay">%1$s Anything its commands changed stays as it is.</string>
     <string name="conversation_rewind_both">Code and Chat</string>
     <string name="conversation_rewind_chat">Chat Only</string>
     <string name="conversation_rewind">Rewind</string>

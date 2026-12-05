@@ -1,4 +1,5 @@
 import { AlertCircle, Clock3, Loader2, Pencil, RotateCw, X } from "lucide-react";
+import { providerMeta } from "../../agentStatus";
 import type { PendingPrompt } from "../../conversation/pending";
 import { useConversationScope } from "./conversationScope";
 import { ConversationPromptBubble } from "./ConversationPromptBubble";
@@ -7,10 +8,10 @@ const ACTION =
   "flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
 
 // A prompt sent from here that the conversation doesn't hold yet: on its way,
-// waiting for the turn under way, or, when it never showed up, a failure that
-// can go again.
+// typed into the turn under way for the agent to take at its next step, or,
+// when it never showed up, a failure that can go again.
 export function ConversationPendingPrompt({ prompt, onDismiss }: { prompt: PendingPrompt; onDismiss: (id: string) => void }) {
-  const { send, edit } = useConversationScope();
+  const { send, edit, session } = useConversationScope();
   const status = prompt.failed ? (
     <div role="alert" className="flex flex-wrap items-center justify-end gap-x-1 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
       <span className="mr-1 flex items-center gap-1 text-[var(--accent-red-text)]">
@@ -48,7 +49,7 @@ export function ConversationPendingPrompt({ prompt, onDismiss }: { prompt: Pendi
       {prompt.queued ? (
         <>
           <Clock3 size={11} aria-hidden="true" />
-          Queued · goes in after this turn
+          Sent · {providerMeta(session.provider).short} reads it at its next step
         </>
       ) : (
         <>

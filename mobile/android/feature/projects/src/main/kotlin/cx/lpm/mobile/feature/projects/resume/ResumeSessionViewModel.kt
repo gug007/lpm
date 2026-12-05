@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.agents.AgentSessionList
+import cx.lpm.mobile.core.data.agents.ChatSearchList
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.AgentSession
@@ -35,19 +36,27 @@ data class ResumeSessionUiState(
     val query: String = "",
     val list: AgentSessionList = AgentSessionList(),
     /** The rows [filter] lets through, under their day headings. */
-    val groups: List<AgentSessionGroup> = emptyList()
+    val groups: List<AgentSessionGroup> = emptyList(),
+    /** What the project's conversations say of the words searched for. */
+    val found: ChatSearchList? = null,
+    /** What [found] adds to the rows above, under the same filter. */
+    val foundRows: List<FoundRow> = emptyList()
 ) {
     val search: String get() = query.trimmingWhitespace()
 
+    val showsFound: Boolean
+        get() = found != null && (found.loading || found.error != null || foundRows.isNotEmpty())
+
     /** Nothing to list and nothing older to ask for: a placeholder takes the list's place. */
-    val showsPlaceholder: Boolean get() = groups.isEmpty() && !list.hasMore
+    val showsPlaceholder: Boolean get() = groups.isEmpty() && !list.hasMore && !showsFound
 }
 
 /**
  * The project's past agent conversations — Claude Code, Codex, Gemini, OpenCode and
  * Cursor (iOS `ResumeSessionList`),
  * newest first and grouped by day. Picking one continues it in a new tab, or opens the
- * tab already holding it.
+ * tab already holding it. Searching also lists the conversations that say the words,
+ * under those named by them.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = ResumeSessionViewModel.Factory::class)
@@ -70,12 +79,21 @@ class ResumeSessionViewModel @AssistedInject constructor(
         combine(s.store<AgentLaunchStore>().state, filter, query) { launch, filter, query ->
             val list = launch.sessions[project] ?: AgentSessionList()
             val rows = filter?.let { p -> list.rows.filter { it.provider == p } } ?: list.rows
+            val search = query.trimmingWhitespace()
+            val found = launch.chatSearches[project]
+                ?.takeIf { search.length >= ChatSearchList.MIN_QUERY }
+            val listed = rows.mapTo(HashSet()) { it.key }
+            val foundChats = found?.chats.orEmpty().filter {
+                it.id !in listed && (filter == null || it.session.provider == filter)
+            }
             ResumeSessionUiState(
                 filter = filter,
                 providers = sessionFilterProviders(list.rows.map { it.provider }, filter),
                 query = query,
                 list = list,
-                groups = agentSessionGroups(rows, clock.instant(), clock.zone)
+                groups = agentSessionGroups(rows, clock.instant(), clock.zone),
+                found = found,
+                foundRows = foundRows(foundChats, clock.instant(), clock.zone)
             )
         }
 
@@ -119,6 +137,7 @@ class ResumeSessionViewModel @AssistedInject constructor(
             val asked = store?.state?.value?.sessions?.get(project)?.search.orEmpty()
             if (q.isNotEmpty() || asked != q) delay(SEARCH_SETTLE_MS)
             store?.loadSessions(project, q)
+            store?.takeIf { it.canSearchChats }?.searchChats(project, q)
         }
     }
 

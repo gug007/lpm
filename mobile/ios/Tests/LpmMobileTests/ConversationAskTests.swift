@@ -19,6 +19,12 @@ final class ConversationAskTests: XCTestCase {
         XCTAssertNil(ConversationAsk.waitingStep([tool("a"), prompt("p"), tool("b", state: "done")]))
     }
 
+    func testTheCardsStepIsNoneForTheAgentsOwnQuestion() {
+        let asking = tool("q", what: "other", verb: "Asking")
+        XCTAssertEqual(ConversationAsk.askedStep([prompt("p"), tool("a")])?.id, "a")
+        XCTAssertNil(ConversationAsk.askedStep([prompt("p"), tool("a", state: "done"), asking]))
+    }
+
     func testTheTitleNamesWhatTheStepWantsAndItsTarget() {
         XCTAssertEqual(ConversationAsk.title(agent: "Claude", tool: tool("a").tool), "Claude wants to edit deploy.yml")
         XCTAssertEqual(ConversationAsk.title(agent: "Codex", tool: tool("a", what: "run", verb: "Running").tool),

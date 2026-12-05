@@ -134,11 +134,13 @@ describe("a sent prompt", () => {
 describe("a prompt on its way", () => {
   const pending = (more: Partial<PendingPrompt> = {}): PendingPrompt => ({ id: "q1", text: "Ship it", at: 0, queued: false, ...more });
 
-  it("says it's sending, or waiting for the turn", () => {
+  it("says it's sending, or that the agent takes it mid-turn, not after the turn", () => {
     show(<ConversationPendingPrompt prompt={pending()} onDismiss={vi.fn()} />);
     expect(container.querySelector("[role='status']")?.textContent).toBe("Sending…");
     show(<ConversationPendingPrompt prompt={pending({ queued: true })} onDismiss={vi.fn()} />);
-    expect(container.querySelector("[role='status']")?.textContent).toContain("Queued");
+    const status = container.querySelector("[role='status']")?.textContent;
+    expect(status).toBe("Sent · Claude reads it at its next step");
+    expect(status).not.toContain("after this turn");
   });
 
   it("says when it didn't reach the agent, and can go again", () => {

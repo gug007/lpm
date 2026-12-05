@@ -101,6 +101,14 @@ fn a_failure_says_how() {
         "exit 1 · (eval):1: no matches found: *.mp4"
     );
     assert_eq!(
+        failed("Exit code 1\nls: /app/docs: No such file or directory\n/app:\ntotal 16\n-rw-r--r--@ 1 me  staff  747 Dec  5 09:17 notes.js").1,
+        "exit 1 · ls: /app/docs: No such file or directory"
+    );
+    assert_eq!(
+        failed("Exit code 1\n./app/error.tsx\n./app/page.tsx\nbuild stopped").1,
+        "exit 1 · build stopped"
+    );
+    assert_eq!(
         failed("The user doesn't want to proceed with this").1,
         "denied"
     );
@@ -274,4 +282,13 @@ fn a_command_said_in_words_carries_the_command_while_it_runs() {
         (short.subject.as_str(), short.command.as_str()),
         ("npm test", "")
     );
+}
+
+#[test]
+fn a_proposed_plan_carries_its_markdown() {
+    let call = started("ExitPlanMode", &json!({"plan": "  # Ship it\n\n1. Build\n2. Test\n"})).unwrap();
+    assert_eq!(call.plan, "# Ship it\n\n1. Build\n2. Test");
+    assert_eq!(serde_json::to_value(&call).unwrap()["plan"], "# Ship it\n\n1. Build\n2. Test");
+    let read = started("Read", &json!({"file_path": "a.rs"})).unwrap();
+    assert!(serde_json::to_value(&read).unwrap().get("plan").is_none());
 }

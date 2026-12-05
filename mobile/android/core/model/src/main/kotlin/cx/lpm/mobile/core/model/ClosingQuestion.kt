@@ -1,0 +1,80 @@
+package cx.lpm.mobile.core.model
+
+/**
+ * A finished reply that ends on a question to the reader, and the answers it offers
+ * when they can be told from its words: yes or no, or the two ways it names ("Should I
+ * push it now, or wait for review?"). iOS `ClosingQuestion`, the desktop's
+ * src/conversation/closingQuestion.ts. [options] holds two answers to send as they
+ * are, or none when the reader has to write one.
+ */
+data class ClosingQuestion(val question: String, val options: List<String>) {
+    companion object {
+        private val lead = Regex(
+            "^(?:(?:so|ok(?:ay)?|now|then),?\\s+)?(?:do you want me to|would you like me to|" +
+                "want me to|should i|shall i|should we|shall we|do you want to|would you like to|" +
+                "do you want|would you like|do you prefer|would you prefer|prefer|i can|we can)\\s+",
+            RegexOption.IGNORE_CASE
+        )
+        private val yesNo = Regex(
+            "^(?:(?:so|ok(?:ay)?|now|then),?\\s+)?(?:should|shall|do|does|did|can|could|would|" +
+                "will|is|are|was|were|want|may|have|has|ready|ok(?:ay)?)\\b",
+            RegexOption.IGNORE_CASE
+        )
+        private val wh =
+            Regex("\\b(?:which|what|how|where|when|who|whom|whose|why)\\b", RegexOption.IGNORE_CASE)
+        private val notBlock = Regex("^(?:[-*+>#|]|\\d+[.)]\\s|```)")
+        private val listLine = Regex("^\\s*(?:[-*+]|\\d+[.)])\\s", RegexOption.MULTILINE)
+        private const val MAX_WORDS = 7
+        private const val MAX_CHARS = 400
+
+        /** Null for a reply that doesn't end on a question. */
+        fun of(text: String): ClosingQuestion? {
+            val trimmed = text.trim()
+            if (!trimmed.trim('*', '`', ')').endsWith("?")) return null
+            val blocks = trimmed.split(Regex("\\n\\s*\\n"))
+            val last = blocks.last().trim()
+            if (last.isEmpty() || last.length > MAX_CHARS ||
+                notBlock.containsMatchIn(last)
+            ) {
+                return null
+            }
+            val words = plain(last)
+            if (!words.endsWith("?")) return null
+            val question = words.split(Regex("(?<=[.!?])\\s+(?=\\S)")).last()
+            val afterList = blocks.size > 1 && listLine.containsMatchIn(blocks[blocks.size - 2])
+            return ClosingQuestion(question, if (afterList) emptyList() else optionsOf(question))
+        }
+
+        private fun optionsOf(question: String): List<String> {
+            val body = question.dropLast(1).trim()
+            val ors = body.split(Regex(",?\\s+or\\s+", RegexOption.IGNORE_CASE)).map { it.trim() }
+            if (ors.size != 2) return if (ors.size == 1) yesOrNo(body) else emptyList()
+            val (first, second) = ors
+            if (second.equals("not", ignoreCase = true)) return yesOrNo(first)
+            val a = lead.find(first)?.let { first.substring(it.range.last + 1) }.orEmpty()
+            val picks = a.isNotEmpty() && fits(a) && fits(second) && !wh.containsMatchIn(a)
+            return if (picks) listOf(capital(a), capital(second)) else emptyList()
+        }
+
+        private fun yesOrNo(body: String) = if (yesNo.containsMatchIn(body) &&
+            !wh.containsMatchIn(body)
+        ) {
+            listOf("Yes", "No")
+        } else {
+            emptyList()
+        }
+
+        private fun fits(part: String) =
+            part.isNotEmpty() && ',' !in part && part.split(Regex("\\s+")).size <= MAX_WORDS
+
+        private fun capital(part: String) =
+            part.take(1).uppercase() + part.drop(1).trimEnd('.', ',', ';', ':')
+
+        /** The words as read: no emphasis marks or code ticks, links as their text. */
+        private fun plain(markdown: String) = markdown
+            .replace(Regex("!?\\[([^\\]]*)\\]\\([^)]*\\)"), "$1")
+            .replace(Regex("(\\*\\*|\\*|`)(?=\\S)([\\s\\S]*?\\S)\\1"), "$2")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+}

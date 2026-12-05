@@ -13,6 +13,8 @@ enum ConversationAsk {
         "Using skill": "use",
     ]
 
+    private static let questionVerb = "Asking"
+
     /// The live turn's newest call still running: the step the question is about.
     static func waitingStep(_ items: [ConversationItem]) -> ConversationItem? {
         for item in items.reversed() {
@@ -20,6 +22,13 @@ enum ConversationAsk {
             if item.tool?.state == .running { return item }
         }
         return nil
+    }
+
+    /// The step the question card shows whole: the waiting step, unless it's the
+    /// agent's own question, which the card already reads off the screen.
+    static func askedStep(_ items: [ConversationItem]) -> ConversationItem? {
+        guard let step = waitingStep(items), step.tool?.verb != questionVerb else { return nil }
+        return step
     }
 
     /// "Claude wants to edit deploy.yml", or nil when the step doesn't say what it

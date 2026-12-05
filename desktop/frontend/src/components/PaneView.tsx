@@ -2,6 +2,7 @@ import { CommandsTab } from "./commands/CommandsTab";
 import { ProjectTodosTab } from "./todos/ProjectTodosTab";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import type { ITheme } from "@xterm/xterm";
+import type { AgentSessionSummary } from "../agentSessions";
 import { type InteractivePaneHandle } from "./InteractivePane";
 import { InteractiveTab } from "./InteractiveTab";
 import { BrowserPane } from "./BrowserPane";
@@ -265,6 +266,8 @@ export interface PaneViewProps {
   onAddCommands: (paneId: string) => void;
   onAddTodos: (paneId: string) => void;
   onResumeSession?: () => void;
+  // Opens another of the project's conversations, found by a search across them.
+  onOpenChat?: (session: AgentSessionSummary, query: string) => void;
   onCloseTerminal: (paneId: string, tabIdx: number) => void;
   onCloseOtherTerminals: (paneId: string, tabIdx: number) => void;
   onKeepOpen: (termId: string) => void;
@@ -376,6 +379,7 @@ function PaneViewImpl(props: PaneViewProps) {
     onAddCommands,
     onAddTodos,
     onResumeSession,
+    onOpenChat,
     onCloseTerminal,
     onCloseOtherTerminals,
     onKeepOpen,
@@ -1095,6 +1099,8 @@ function PaneViewImpl(props: PaneViewProps) {
                       onFork={onForkTerminal}
                       onForkCopy={onForkTerminalIntoCopy}
                       onSwitchAccount={isClaudeTab(t) ? switchAccount : undefined}
+                      projectLabel={projectLabel}
+                      onOpenChat={onOpenChat}
                     />
                   )}
                   {t.historyKey && <ClaudeSwitchOverlay tabKey={t.historyKey} />}

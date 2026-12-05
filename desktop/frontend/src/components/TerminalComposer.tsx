@@ -91,6 +91,7 @@ import { readBackendImage, readPasteContent, unlessNativePaste } from "./termina
 import { TERMINAL_FONT_FAMILY, composerFontSize } from "./terminal-utils";
 import { basename, joinAbs } from "../path";
 import { composerPlaceholder } from "../composerText";
+import { useConversationAsked } from "../store/conversationAsked";
 import {
   caretEdges,
   caretOffsetInSerialized,
@@ -362,6 +363,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // started before the composer was swapped out, or before the whole project
   // view was rebuilt around a new terminal id, is found again here.
   const rewrite = useComposerRewrite(historyKey);
+  const asked = useConversationAsked(historyKey);
   const [actionsModalOpen, setActionsModalOpen] = useState(false);
   // The target picker for "Send to another tab". Null while closed; open it with
   // the prompt, shown at its top, whose image count decides whether a tab on
@@ -2675,7 +2677,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             style={textStyle}
             className="pointer-events-none absolute left-3.5 right-3.5 top-1.5 truncate text-[var(--composer-fg-muted)]"
           >
-            {composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind })}
+            {composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, asked })}
           </div>
         )}
         </div>

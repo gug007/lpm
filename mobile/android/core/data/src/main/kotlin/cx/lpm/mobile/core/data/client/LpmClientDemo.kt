@@ -37,6 +37,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.RESTART_TERMINAL_FEATURE)
                 add(LpmClient.AGENT_LAUNCH_FEATURE)
                 add(LpmClient.AGENT_SESSIONS_FEATURE)
+                add(LpmClient.CHAT_SEARCH_FEATURE)
                 add(LpmClient.ACTION_PROMPT_FEATURE)
                 add(LpmClient.TYPED_TERMINAL_FEATURE)
                 add(LpmClient.LIST_DIR_FEATURE)

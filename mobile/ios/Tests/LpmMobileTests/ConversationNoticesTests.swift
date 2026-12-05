@@ -43,6 +43,12 @@ final class ConversationRewindTests: XCTestCase {
         XCTAssertEqual(ConversationRewind.plan(items, id: "p2"),
                        ConversationRewind.Plan(item: "p2", prompt: "Fix it", skip: 0, changed: 2))
         XCTAssertNil(ConversationRewind.plan(items, id: "e1"))
+        let ran = item(["id": "r1", "kind": "tool", "what": "run", "verb": "Ran", "subject": "touch tmp.txt",
+                        "state": "done"])
+        let plan = ConversationRewind.plan([item(["id": "p1", "kind": "prompt", "text": "Clean up"]), ran], id: "p1")
+        XCTAssertEqual(plan?.ran, true)
+        XCTAssertEqual(plan.map(ConversationRewindPrompt.message),
+                       "Claude forgets everything after the prompt. Files stay as they are, including anything its commands changed since then.")
     }
 }
 

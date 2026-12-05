@@ -3,13 +3,18 @@ import type { Virtualizer } from "@tanstack/react-virtual";
 
 // How long a held row is put back after each change to what's drawn.
 const HOLD_MS = 300;
+// A step the reader opened is held while what it shows loads.
+export const OPENED_MS = 1000;
 // Within this of the end the reader is at it, and it's the end that stays.
 const END_SLACK = 40;
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
 export interface HeldPlace {
-  /** The row `y` down the screen stays there through what the next moments reshape. */
-  hold(y?: number): void;
+  /**
+   * The row `y` down the screen stays there through what the next moments
+   * reshape. One the reader `opened` a step in stays even at the end.
+   */
+  hold(y?: number, opened?: boolean): void;
   /** Puts the held row back, after something changed. */
   keep(): void;
   /** Lets it go, for a move made on purpose. */
@@ -42,15 +47,16 @@ export function useHeldPlace(
     virtualizer.scrollOffset = el.scrollTop;
   };
 
-  const hold = (y = 0) => {
+  const hold = (y = 0, opened = false) => {
     const el = scroller.current;
     const rows = list.current;
-    if (!el || !rows || el.scrollHeight - el.scrollTop - el.clientHeight < END_SLACK) return;
+    if (!el || !rows || (!opened && el.scrollHeight - el.scrollTop - el.clientHeight < END_SLACK)) return;
     const box = el.getBoundingClientRect();
+    const until = performance.now() + (opened ? OPENED_MS : HOLD_MS);
     for (const row of rows.children) {
       const { top, bottom } = row.getBoundingClientRect();
       if (top - box.top > y || bottom - box.top <= y) continue;
-      held.current = { row: (row as HTMLElement).dataset.row ?? "", top: top - box.top, until: performance.now() + HOLD_MS };
+      held.current = { row: (row as HTMLElement).dataset.row ?? "", top: top - box.top, until };
       return;
     }
   };

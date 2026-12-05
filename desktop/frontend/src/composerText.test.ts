@@ -9,6 +9,11 @@ describe("composerPlaceholder", () => {
     ).toBe("Reply to Codex…");
   });
 
+  it("says the reply answers the agent's question", () => {
+    expect(composerPlaceholder({ label: "Claude", agent: "Claude", started: true, asked: true })).toBe("Answer Claude…");
+    expect(composerPlaceholder({ label: "Terminal 2", agent: null, asked: true })).toBe("Run a command in Terminal 2…");
+  });
+
   it("says a shell tab runs the line as a command", () => {
     expect(composerPlaceholder({ label: "Terminal 2", agent: null })).toBe("Run a command in Terminal 2…");
   });

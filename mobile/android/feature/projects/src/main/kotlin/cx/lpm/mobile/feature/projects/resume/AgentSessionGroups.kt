@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.projects.resume
 
 import cx.lpm.mobile.core.model.AgentSession
+import cx.lpm.mobile.core.model.ChatSearchChat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -30,6 +31,20 @@ sealed interface SessionDay {
 
 /** One past session with when it last ran, as its row shows it. */
 data class ResumeRow(val session: AgentSession, val time: String?)
+
+/** A conversation a search found the words in, with when it last ran. */
+data class FoundRow(val chat: ChatSearchChat, val time: String?)
+
+/** [chats] as their rows show them. */
+fun foundRows(
+    chats: List<ChatSearchChat>,
+    now: Instant,
+    zone: ZoneId,
+    locale: Locale = Locale.getDefault()
+): List<FoundRow> {
+    val today = now.atZone(zone).toLocalDate()
+    return chats.map { FoundRow(it, agentSessionTime(it.session.updatedAt, today, zone, locale)) }
+}
 
 /** A run of consecutive sessions under one day heading. */
 data class AgentSessionGroup(val id: Int, val day: SessionDay, val rows: List<ResumeRow>)

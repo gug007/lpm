@@ -2,11 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { markSeen } from "../../conversation/seen";
 import type { ConversationItem } from "../../conversation/types";
 import type { ConversationRowsPlace } from "./ConversationRows";
+import { OPENED_MS } from "./useHeldPlace";
 
 // Within this of the bottom counts as reading the newest entry.
 const END_SLACK = 40;
 // Reading it this long marks it read.
 const SEEN_AFTER_MS = 600;
+// What opens or shuts a step in place, as against a menu.
+const FOLD = "[data-rows] button[aria-expanded]:not([aria-haspopup])";
 
 export interface ConversationScroll {
   atEnd: boolean;
@@ -131,11 +134,32 @@ export function useConversationScroll(
     toEnd();
   }, [toEnd]);
 
-  // An entry that grows after it's drawn (a diff that loads, a step opened, an
-  // answer still being written) keeps the end in view.
+  // A step the reader opens or shuts stays where they clicked it, at the end
+  // too: it opens downward, and the end is let go once it's out of view.
+  const folded = useRef(0);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const clicked = (e: MouseEvent) => {
+      const fold = e.target instanceof Element ? e.target.closest(FOLD) : null;
+      if (!fold || !placed.current) return;
+      folded.current = performance.now() + OPENED_MS;
+      place.current?.hold(fold.getBoundingClientRect().top - el.getBoundingClientRect().top, true);
+    };
+    el.addEventListener("click", clicked, true);
+    return () => el.removeEventListener("click", clicked, true);
+  }, [scroller, place]);
+
+  // An entry that grows after it's drawn (a diff that loads, an answer still
+  // being written) keeps the end in view.
   const onRowsResize = useCallback(() => {
-    if (placed.current && following.current) toEnd();
-  }, [toEnd]);
+    const el = scroller.current;
+    if (!placed.current || !el) return;
+    if (performance.now() < folded.current) {
+      following.current = false;
+      onScroll();
+    } else if (following.current) toEnd();
+  }, [scroller, toEnd, onScroll]);
 
   const from = leftAt ? items.findIndex((item) => item.id === leftAt) : -1;
   const newCount = from === -1 ? 0 : items.length - 1 - from;

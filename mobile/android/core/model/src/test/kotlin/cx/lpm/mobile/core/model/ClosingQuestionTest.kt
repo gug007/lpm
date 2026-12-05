@@ -1,0 +1,88 @@
+package cx.lpm.mobile.core.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** The desktop's src/conversation/closingQuestion.test.ts. */
+class ClosingQuestionTest {
+    @Test
+    fun offersTheTwoWaysAQuestionNames() {
+        assertEquals(
+            ClosingQuestion(
+                "Should I push it now, or wait for review?",
+                listOf("Push it now", "Wait for review")
+            ),
+            ClosingQuestion.of("Tests pass.\n\nShould I push it now, or wait for review?")
+        )
+        assertEquals(
+            listOf("Keep the cache", "Drop it"),
+            ClosingQuestion.of("Want me to keep the cache or drop it?")?.options
+        )
+    }
+
+    @Test
+    fun offersYesAndNoToAQuestionThatTakesThem() {
+        assertEquals(
+            ClosingQuestion("Should I open a PR?", listOf("Yes", "No")),
+            ClosingQuestion.of("Done. Should I open a PR?")
+        )
+        assertEquals(
+            listOf("Yes", "No"),
+            ClosingQuestion.of("Want me to run the **full** suite?")?.options
+        )
+        assertEquals(listOf("Yes", "No"), ClosingQuestion.of("Should I push it or not?")?.options)
+    }
+
+    @Test
+    fun asksForWordsWhenTheAnswerCantBePicked() {
+        assertEquals(
+            ClosingQuestion("Which port should the server use?", emptyList()),
+            ClosingQuestion.of("Which port should the server use?")
+        )
+        assertEquals(
+            emptyList<String>(),
+            ClosingQuestion.of("Is this for iOS or Android?")?.options
+        )
+        assertEquals(
+            emptyList<String>(),
+            ClosingQuestion.of("Should I use Postgres, SQLite or keep the files?")?.options
+        )
+        assertEquals(
+            emptyList<String>(),
+            ClosingQuestion.of(
+                "Should I rewrite the whole parser from scratch using the new grammar, or patch it?"
+            )?.options
+        )
+    }
+
+    @Test
+    fun leavesAListOfNextStepsToItsOwnChips() {
+        val text = "Next steps:\n\n- Add tests\n- Update docs\n\nWant me to do any of these?"
+        assertEquals(
+            ClosingQuestion("Want me to do any of these?", emptyList()),
+            ClosingQuestion.of(text)
+        )
+    }
+
+    @Test
+    fun isNullForAReplyThatDoesntEndOnAQuestion() {
+        assertNull(ClosingQuestion.of("All done."))
+        assertNull(ClosingQuestion.of("Did it work?\n\nYes, it did."))
+        assertNull(ClosingQuestion.of("- What about `x`?"))
+        assertNull(ClosingQuestion.of("```\nwhy?\n```"))
+        assertNull(ClosingQuestion.of(""))
+    }
+
+    @Test
+    fun readsCodeAndLinksAsTheirWords() {
+        assertEquals(
+            "Should I rename user_id?",
+            ClosingQuestion.of("Should I rename `user_id`?")?.question
+        )
+        assertEquals(
+            "Should I follow the guide?",
+            ClosingQuestion.of("Should I follow [the guide](https://x.dev)?")?.question
+        )
+    }
+}

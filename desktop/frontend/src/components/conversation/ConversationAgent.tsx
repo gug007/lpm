@@ -45,7 +45,7 @@ export function ConversationAgent({ item }: { item: ToolItem }) {
           {report}
         </p>
       )}
-      <button type="button" onClick={() => setOpen(!open)} className={`self-start ${LINK_BUTTON}`}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`self-start ${LINK_BUTTON}`}>
         {`${open ? "Hide" : "Show"} ${report ? "the full report" : "details"}`}
       </button>
       {open && (

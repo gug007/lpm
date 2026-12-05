@@ -148,6 +148,7 @@ list (`conversationImage`); `"restartTerminal"` — running an ended
 terminal again in its tab (`restartTerminal`); `"agentLaunch"` — `agentOptions`, and
 `newTerminal` starting an agent; `"terminalTyped"` — `newTerminal` with a command `typed`
 at the new shell's prompt; `"agentSessions"` — `agentSessions` and `resumeSession`;
+`"chatSearch"` — `chatSearch`;
 `"actionPrompt"` — `runAction` with a `prompt`; `"gitConflicts"` — `git`'s `merge` and the
 requests that work through it (**Merge conflicts**); `"gitChecks"` — a branch's CI
 (`gitChecks`, `gitChecksRerun`) and the `ci` notify switch;
@@ -1057,7 +1058,8 @@ asked): `{ "t": "power", "state": MacPower }`. Always the whole state.
 
 What the phone's New Tab sheet, Resume Session list and Files screen read. Each
 needs its feature flag: `"agentLaunch"` (`agentOptions`, `newTerminal` with an
-`agent`), `"agentSessions"` (`agentSessions`, `resumeSession`), `"actionPrompt"`
+`agent`), `"agentSessions"` (`agentSessions`, `resumeSession`), `"chatSearch"`
+(`chatSearch`), `"actionPrompt"`
 (`runAction` with a `prompt`), `"listDir"` (`listDir`), `"locatePath"`
 (`locatePath`). Opening a tab, new or resumed, is the main window's job (the
 `runAction` relay), so those answer `ok: false` while it is closed. SSH projects
@@ -1117,6 +1119,7 @@ the title. Closed tabs with no transcript behind them aren't listed.
 |---|---|
 | `{ "t": "agentOptions" }` | `{ "t": "agentOptions", "agents": [AgentOption…] }` — the agents a tab can start, in the desktop's order, with the models and levels its launch picker lists (see AgentOption below). `[]` until the Mac's main window has started. Inline |
 | `{ "t": "agentSessions", "project": "<name>", "search"?: "<text>", "limit"?: N }` | `{ "t": "agentSessions", "project": "<name>", "search": "<as asked>", "limit": N, "ok": true, "sessions": [AgentSession…], "hasMore": bool }` / `{ "t": "agentSessions", "project": "<name>", "search": "<as asked>", "limit": N, "ok": false, "error": "…" }` — one page, newest first. `search` and `limit` echo the request (`""` and 40 when it left them out): replies can land out of order, so drop one whose `search` isn't the query on screen. `search` matches titles and opening prompts on the Mac; `limit` defaults to 40 (clamped 1–500). `hasMore` means older ones exist: ask again with a bigger `limit`. Reading transcripts takes a while, so the reply arrives on the out-queue |
+| `{ "t": "chatSearch", "project": "<name>", "query": "<words>" }` | `{ "t": "chatSearch", "project": "<name>", "query": "<as asked>", "ok": true, "chats": [ChatSearchHit…], "searched": N, "more": bool }` / `{ "t": "chatSearch", "project": "<name>", "query": "<as asked>", "ok": false, "error": "…" }` — the project's Claude Code and Codex conversations that say the words in what was asked or answered (case ignored; tool calls and their output aren't searched), newest first, at most 3 places in each and 40 in all. Fewer than 2 characters finds nothing. `searched` is how many conversations were read and `more` means older ones were left unread. Replies can land out of order, so drop one whose `query` isn't the words on screen; a newer `chatSearch` from the phone stops the one before it, which then answers with what it had found. It reads transcripts, so the reply arrives on the out-queue. Each conversation's `session` is its `agentSessions` row, so it resumes and opens like one |
 | `{ "t": "resumeSession", "project": "<name>", "provider": "claude"\|"codex"\|"gemini"\|"opencode"\|"cursor", "sessionId": "<id>", "title": "<row title>" }` | `{ "t": "resumeSession", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "Open the lpm app on your Mac to resume a session." }` — relay; continues the conversation in a new tab behind whatever the Mac shows, exactly as picking it in the desktop's Resume session does: the tab history's own resume command and name when the project closed that tab, else `claude --resume <id>` / `codex resume <id>` / `gemini --resume <id>` / `opencode --session <id>` / `cursor-agent --resume <id>` named `title`. A Mac older than the last three ignores them, so the phone sends one only from a row that Mac listed. A conversation already open in a tab (its row's `openIn`) gets no second one — open that tab instead. The new terminal appears on a subsequent `terminals` re-request |
 | `{ "t": "listDir", "project": "<name>", "dir": "<relative dir>" }` | `{ "t": "listDir", "project": "<name>", "dir": "<dir>", "ok": true, "root": "<abs project root>", "entries": [DirEntry…] }` / `{ …, "ok": false, "error": "…" }` — one folder (`""` = the project root), as the desktop's Files tab lists it: folders first, then names in natural order regardless of case; `.git` and other VCS folders never listed. The path is confined to the project (`..` is refused). A file opens with `fileChunk` at `<dir>/<name>`; `root` joined with that is its absolute path (Copy Path). With `"locatePath"`, `dir` can also be absolute: a folder outside the project, as `locatePath` gave it in `at`, or one under it. Its entries carry no Git marks, and `<dir>/<name>` is already the absolute path. Out-queue |
 | `{ "t": "locatePath", "project": "<name>", "path": "<as typed>" }` | `{ "t": "locatePath", "project": "<name>", "path": "<as typed>", "ok": true, "kind": "file"\|"dir"\|"missing", "at": "<abs path>", "rel": "<relative path>"\|null }` / `{ …, "ok": false, "error": "…" }` — where a typed path leads on the machine. `path` is absolute, under the home folder (`~/`), or relative to the project (`./`, `../`); `rel` is its place in the project (`""` is the project's own folder), `null` outside it. `"missing"` covers what nothing can open, such as a socket. Out-queue |
@@ -1277,6 +1280,14 @@ predates it). And one of:
   with an Open pill after its chevron, a control of its own, that opens the page in the
   browser (Safari, a Custom Tab), and its menu adds Copy Link. A Mac that predates it
   words the call as any other ("Used" "publish_files" · "claude-artifacts").
+  A plan Claude Code put up for approval (its ExitPlanMode, "Proposing a plan", then
+  "Proposed a plan") carries `"plan": "…"`, the plan as the markdown the agent wrote (at
+  most 20,000 characters). It draws as a card of its own rather than a step's line,
+  kept out of a finished turn's fold under its prompt: "Proposed plan", where it stands
+  ("Waiting for your approval" while `running` and the agent is at work, "Approved"
+  once `done`, otherwise "Not approved"), the plan's first lines with Show All past
+  six, Copy Plan, and Open Plan, which shows it whole full screen. A Mac that predates
+  it leaves `plan` out: the step stays a line.
 - `"kind": "notice"`, `"text"`, `"notice": "error"|"interrupted"|"compacted"` — what
   happened to the conversation itself ("Interrupted", "Conversation compacted", an API
   error). A Mac that predates `notice` leaves it out: read "Interrupted" and
@@ -2597,6 +2608,17 @@ account?: string      // the Claude account it resumes on, by name; absent for t
 openIn?: string       // the live tab already holding it (a Terminal id): for Claude and
                       // Codex the tab's live conversation; for the others, the one
                       // the tab was resumed into
+```
+
+**ChatSearchHit** — one conversation `chatSearch` found the words in:
+```
+session: AgentSession  // its row, as `agentSessions` lists it
+found: [{              // where it says them, in order, 1 to 3
+  saidBy: "prompt" | "reply"   // what was asked, or what the agent answered
+  before: string       // the words before the match on one line, "…" first when cut
+  found: string        // the match as written
+  after: string        // the words after it, "…" last when cut
+}]
 ```
 
 **DirEntry** — one row of `listDir`:

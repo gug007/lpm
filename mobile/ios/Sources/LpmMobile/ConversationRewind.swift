@@ -11,6 +11,8 @@ enum ConversationRewind {
         let skip: Int
         /// Files the agent changed since.
         let changed: Int
+        /// It ran commands since: what they changed, a rewind leaves.
+        var ran = false
     }
 
     static func plan(_ items: [ConversationItem], id: String) -> Plan? {
@@ -23,7 +25,8 @@ enum ConversationRewind {
             guard let tool = item.tool, tool.what == "edit", tool.state == .done, !tool.path.isEmpty else { return nil }
             return tool.path
         }
-        return Plan(item: id, prompt: prompt, skip: skip, changed: Set(paths).count)
+        let ran = later.contains { $0.tool?.what == "run" }
+        return Plan(item: id, prompt: prompt, skip: skip, changed: Set(paths).count, ran: ran)
     }
 
     private static func firstLine(_ text: String) -> String {

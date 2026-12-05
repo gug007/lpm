@@ -444,6 +444,13 @@
     <string name="resume_empty_message">Conversations with Claude Code, Codex, Gemini, OpenCode or Cursor in this project show up here.</string>
     <string name="resume_no_results">No Results for “%1$s”</string>
     <string name="resume_no_results_message">Check the spelling or try a new search.</string>
+    <string name="resume_found">Found in Conversations</string>
+    <string name="resume_found_searching">Searching conversations…</string>
+    <plurals name="resume_found_more">
+        <item quantity="one">Searched the latest conversation.</item>
+        <item quantity="other">Searched the latest %1$d conversations.</item>
+    </plurals>
+    <string name="resume_found_you">You</string>
 
     <!-- Tips -->
     <string name="tip_close">Close tip</string>

@@ -373,6 +373,9 @@ class LpmClient internal constructor(
         // `locatePath` for a path typed into Go to File.
         const val AGENT_LAUNCH_FEATURE = "agentLaunch"
         const val AGENT_SESSIONS_FEATURE = "agentSessions"
+
+        // `chatSearch`: words found inside the project's past conversations.
+        const val CHAT_SEARCH_FEATURE = "chatSearch"
         const val ACTION_PROMPT_FEATURE = "actionPrompt"
 
         // `newTerminal` with a command `typed` at the new shell's prompt.

@@ -18,6 +18,7 @@ cp "$ios"/Demo*.swift "$ios/WorkStatusModel.swift" "$ios/ActionInputDrafts.swift
 rm "$work/DemoDictation.swift"
 python3 "$here/patch.py" "$work"
 cp "$here/Stubs.swift" "$work/Stubs.swift"
+python3 "$here/lift.py" "$ios" > "$work/Lifted.swift"
 cp "$here/Harness.swift" "$work/main.swift"
 swiftc -O "$work"/*.swift -o "$work/demo-harness"
 

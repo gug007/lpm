@@ -114,6 +114,8 @@ export interface ToolItem extends Entry {
   thinking?: string;
   /** The web page it made or changed, to open: an artifact Claude published. */
   link?: string;
+  /** On a plan put up for approval: the plan, as the Markdown the agent wrote. */
+  plan?: string;
 }
 
 export type TeammateState = "message" | "finished" | "failed" | "idle";

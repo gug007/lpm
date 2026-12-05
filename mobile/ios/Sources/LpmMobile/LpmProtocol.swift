@@ -262,6 +262,9 @@ enum Wire {
     static func agentSessions(project: String, search: String, limit: Int) -> String {
         json(["t": "agentSessions", "project": project, "search": search, "limit": limit])
     }
+    static func chatSearch(project: String, query: String) -> String {
+        json(["t": "chatSearch", "project": project, "query": query])
+    }
     static func resumeSession(project: String, provider: String, sessionId: String, title: String) -> String {
         json(["t": "resumeSession", "project": project, "provider": provider,
               "sessionId": sessionId, "title": title])
@@ -996,6 +999,7 @@ enum Wire {
         // project folder for Files, and where a path typed into Go to File leads.
         case agentOptions([AgentOption])
         case agentSessions(AgentSessionsPage)
+        case chatSearch(ChatSearchPage)
         case listDir(ProjectDirContents)
         case locatePath(LocatedPath)
         case serviceOp(error: String?)
@@ -1441,6 +1445,7 @@ enum Wire {
             case "agentOptions":
                 return .agentOptions((obj["agents"] as? [[String: Any]] ?? []).map(AgentOption.init))
             case "agentSessions": return .agentSessions(AgentSessionsPage(obj))
+            case "chatSearch": return .chatSearch(ChatSearchPage(obj))
             case "listDir": return .listDir(ProjectDirContents(obj))
             case "locatePath": return .locatePath(LocatedPath(obj))
             case "projects-changed": return .projectsChanged

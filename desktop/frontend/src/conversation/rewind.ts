@@ -1,5 +1,6 @@
 import { interactiveSessions } from "../components/InteractivePane";
 import { bufferLines } from "../components/terminal/consoleActions";
+import { plural } from "../projectArchive";
 import { sendTerminalInput } from "../terminal-io";
 import {
   RESTORE_BOTH,
@@ -30,6 +31,20 @@ export interface RewindPlan {
   skip: number;
   /** Files the agent changed since. */
   changed: number;
+  /** It ran commands since: what they changed, a rewind leaves. */
+  ran: boolean;
+}
+
+/** What the dialog says a rewind to before the prompt undoes, and what it leaves. */
+export function rewindText({ changed, ran }: RewindPlan): string {
+  if (changed > 0) {
+    const restored = `${plural(changed, "file")} changed since then. Claude restores ${changed === 1 ? "it" : "them"} from its checkpoints, and forgets everything after the prompt.`;
+    return ran ? `${restored} Anything its commands changed stays as it is.` : restored;
+  }
+  const left = ran
+    ? "Files stay as they are, including anything its commands changed since then."
+    : "No files changed since then.";
+  return `Claude forgets everything after the prompt. ${left}`;
 }
 
 const firstLine = (text: string) => (text.split("\n").find((line) => line.trim()) ?? "").trim();
@@ -44,7 +59,8 @@ export function rewindPlan(items: ConversationItem[], id: string): RewindPlan | 
   const paths = later.flatMap((item) =>
     item.kind === "tool" && item.what === "edit" && item.state === "done" && item.path ? [item.path] : [],
   );
-  return { prompt: target.text, skip, changed: new Set(paths).size };
+  const ran = later.some((item) => item.kind === "tool" && item.what === "run");
+  return { prompt: target.text, skip, changed: new Set(paths).size, ran };
 }
 
 function screen(terminalId: string): string[] {

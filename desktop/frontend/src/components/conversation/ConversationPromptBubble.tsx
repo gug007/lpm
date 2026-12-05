@@ -48,7 +48,12 @@ export function ConversationPromptBubble({ id, text, prompt, images, failed, onC
       )}
       <span ref={line} aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0 h-[1.45em] w-px" />
       {hidden > 0 && (
-        <button type="button" onClick={toggle} className={`mt-1 flex items-center gap-0.5 ${LINK_BUTTON}`}>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={toggle}
+          className={`mt-1 flex items-center gap-0.5 ${LINK_BUTTON}`}
+        >
           {open ? "Show less" : `Show ${hidden} more lines`}
           {open ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
         </button>

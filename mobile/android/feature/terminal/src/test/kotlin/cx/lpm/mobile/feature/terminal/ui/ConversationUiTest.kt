@@ -303,9 +303,9 @@ class ConversationUiTest {
     }
 
     @Test
-    fun `a prompt sent mid-turn says it's queued`() {
+    fun `a prompt sent mid-turn says the agent reads it at its next step`() {
         show(items().copy(sending = listOf(PendingPrompt("s1", "next", queued = true))))
-        compose.onNodeWithText("Queued · goes in after this turn").assertExists()
+        compose.onNodeWithText("Sent · the agent reads it at its next step").assertExists()
         compose.onNodeWithText("Sending…").assertDoesNotExist()
     }
 

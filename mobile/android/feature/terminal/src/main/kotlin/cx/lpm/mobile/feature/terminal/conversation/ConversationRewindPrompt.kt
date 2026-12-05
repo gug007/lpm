@@ -22,10 +22,18 @@ internal fun ConversationRewindPrompt(
     val cancel = AlertButton(stringResource(R.string.conversation_cancel), AlertRole.Cancel)
     LpmAlert(
         title = stringResource(R.string.conversation_rewind_title),
-        message = if (plan.changed > 0) {
-            pluralStringResource(R.plurals.conversation_rewind_changed, plan.changed, plan.changed)
-        } else {
-            stringResource(R.string.conversation_rewind_unchanged)
+        message = when {
+            plan.changed > 0 -> pluralStringResource(
+                R.plurals.conversation_rewind_changed,
+                plan.changed,
+                plan.changed
+            ).let {
+                if (plan.ran) stringResource(R.string.conversation_rewind_commands_stay, it) else it
+            }
+
+            plan.ran -> stringResource(R.string.conversation_rewind_ran)
+
+            else -> stringResource(R.string.conversation_rewind_unchanged)
         },
         buttons = if (plan.changed > 0) {
             listOf(

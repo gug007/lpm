@@ -788,6 +788,12 @@
 {"at": 77100, "frame": {"t": "runAction", "project": "storefront", "action": "fix-tests", "prompt": ""}}
 {"at": 77200, "frame": {"t": "resumeSession", "project": "storefront", "provider": "codex", "sessionId": "019a6c2e-zustand", "title": "Migrate cart store to Zustand"}}
 {"at": 77300, "frame": {"t": "agentSessions", "project": "storefront", "search": "zustand", "limit": 40}}
+{"at": 77300, "frame": {"t": "chatSearch", "project": "storefront", "query": "coupon"}}
+{"at": 77300, "frame": {"t": "chatSearch", "project": "storefront", "query": "FETCH"}}
+{"at": 77300, "frame": {"t": "chatSearch", "project": "storefront", "query": "c"}}
+{"at": 77300, "frame": {"t": "chatSearch", "project": "storefront", "query": "nothing says this"}}
+{"at": 77300, "frame": {"t": "chatSearch", "project": "api-gateway", "query": "retry"}}
+{"at": 77300, "frame": {"t": "chatSearch", "project": "blog", "query": "coupon"}}
 {"at": 77300, "frame": {"t": "terminals", "project": "storefront"}}
 {"at": 77400, "frame": {"t": "writeFile", "project": "blog", "path": "docs/notes.md", "content": "# Notes\n", "base": "69bcdbba5912073bec7ad3aad491a31fe430e1661d68ba5a48839365f9f7f202", "reqId": "w1"}}
 {"at": 77500, "frame": {"t": "writeFile", "project": "blog", "path": "docs/notes.md", "content": "# Again\n", "base": "69bcdbba5912073bec7ad3aad491a31fe430e1661d68ba5a48839365f9f7f202", "reqId": "w2"}}

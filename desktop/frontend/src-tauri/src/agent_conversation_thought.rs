@@ -58,8 +58,13 @@ pub(crate) fn between(from: Option<i64>, to: Option<i64>) -> u64 {
     }
 }
 
+/// `ms` to the nearest second.
+pub(crate) fn secs(ms: u64) -> u64 {
+    (ms + 500) / 1000
+}
+
 fn verb(ms: u64) -> String {
-    let secs = (ms + 500) / 1000;
+    let secs = secs(ms);
     if secs == 0 {
         return "Thought".into();
     }

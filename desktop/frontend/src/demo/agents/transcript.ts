@@ -173,6 +173,8 @@ function toolLine(step: ToolStep): Omit<ToolItem, "id" | "at"> {
       return { ...line, what: "edit", verb: "Edited", subject: basename(arg), path: arg, ...counts };
     case "Bash":
       return { ...line, what: "run", verb: "Ran", subject: arg, note: result };
+    case "ExitPlanMode":
+      return { ...line, code: false, what: "other", verb: "Proposed a plan", subject: "", plan: result };
     default:
       return { ...line, what: "other", verb: "Used", subject: label, note: result };
   }
@@ -193,6 +195,7 @@ export function demoStepParts(
       { label: "Output", style: "markdown", text: step.agent.report ?? "" },
     ];
   }
+  if (step.label === "ExitPlanMode") return [{ label: "", style: "markdown", text: step.result }];
   if (step.label === "Bash") {
     return [
       { label: "Command", style: "code", text: step.arg },

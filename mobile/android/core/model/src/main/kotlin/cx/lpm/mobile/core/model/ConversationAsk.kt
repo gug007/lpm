@@ -15,6 +15,8 @@ object ConversationAsk {
         "Using skill" to "use"
     )
 
+    private const val QUESTION_VERB = "Asking"
+
     /** The live turn's newest call still running: the step the question is about. */
     fun waitingStep(items: List<ConversationItem>): ConversationItem? {
         for (item in items.asReversed()) {
@@ -23,6 +25,13 @@ object ConversationAsk {
         }
         return null
     }
+
+    /**
+     * The step the question card shows whole: the waiting step, unless it's the agent's
+     * own question, which the card already reads off the screen.
+     */
+    fun askedStep(items: List<ConversationItem>): ConversationItem? =
+        waitingStep(items)?.takeUnless { it.tool?.verb == QUESTION_VERB }
 
     /** "Claude wants to edit deploy.yml", or null when the step doesn't say what it wants approved. */
     fun title(agent: String, tool: ConversationTool?): String? {

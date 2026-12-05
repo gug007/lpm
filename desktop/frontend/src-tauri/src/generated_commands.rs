@@ -32,6 +32,7 @@ macro_rules! all_command_handlers {
             agent_last_answer,
             agent_recent_answers,
             agent_conversation_poll,
+            agent_conversation_search,
             agent_conversation_close,
             agent_conversation_rewound,
             agent_conversation_page,

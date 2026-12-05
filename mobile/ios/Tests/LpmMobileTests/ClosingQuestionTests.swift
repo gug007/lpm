@@ -1,0 +1,46 @@
+import XCTest
+@testable import LpmMobile
+
+/// The desktop's src/conversation/closingQuestion.test.ts.
+final class ClosingQuestionTests: XCTestCase {
+    func testOffersTheTwoWaysAQuestionNames() {
+        XCTAssertEqual(ClosingQuestion.of("Tests pass.\n\nShould I push it now, or wait for review?"),
+                       ClosingQuestion(question: "Should I push it now, or wait for review?",
+                                       options: ["Push it now", "Wait for review"]))
+        XCTAssertEqual(ClosingQuestion.of("Want me to keep the cache or drop it?")?.options, ["Keep the cache", "Drop it"])
+    }
+
+    func testOffersYesAndNoToAQuestionThatTakesThem() {
+        XCTAssertEqual(ClosingQuestion.of("Done. Should I open a PR?"),
+                       ClosingQuestion(question: "Should I open a PR?", options: ["Yes", "No"]))
+        XCTAssertEqual(ClosingQuestion.of("Want me to run the **full** suite?")?.options, ["Yes", "No"])
+        XCTAssertEqual(ClosingQuestion.of("Should I push it or not?")?.options, ["Yes", "No"])
+    }
+
+    func testAsksForWordsWhenTheAnswerCantBePicked() {
+        XCTAssertEqual(ClosingQuestion.of("Which port should the server use?"),
+                       ClosingQuestion(question: "Which port should the server use?", options: []))
+        XCTAssertEqual(ClosingQuestion.of("Is this for iOS or Android?")?.options, [])
+        XCTAssertEqual(ClosingQuestion.of("Should I use Postgres, SQLite or keep the files?")?.options, [])
+        XCTAssertEqual(
+            ClosingQuestion.of("Should I rewrite the whole parser from scratch using the new grammar, or patch it?")?.options, [])
+    }
+
+    func testLeavesAListOfNextStepsToItsOwnChips() {
+        let text = "Next steps:\n\n- Add tests\n- Update docs\n\nWant me to do any of these?"
+        XCTAssertEqual(ClosingQuestion.of(text), ClosingQuestion(question: "Want me to do any of these?", options: []))
+    }
+
+    func testIsNilForAReplyThatDoesntEndOnAQuestion() {
+        XCTAssertNil(ClosingQuestion.of("All done."))
+        XCTAssertNil(ClosingQuestion.of("Did it work?\n\nYes, it did."))
+        XCTAssertNil(ClosingQuestion.of("- What about `x`?"))
+        XCTAssertNil(ClosingQuestion.of("```\nwhy?\n```"))
+        XCTAssertNil(ClosingQuestion.of(""))
+    }
+
+    func testReadsCodeAndLinksAsTheirWords() {
+        XCTAssertEqual(ClosingQuestion.of("Should I rename `user_id`?")?.question, "Should I rename user_id?")
+        XCTAssertEqual(ClosingQuestion.of("Should I follow [the guide](https://x.dev)?")?.question, "Should I follow the guide?")
+    }
+}

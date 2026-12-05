@@ -9,7 +9,7 @@ export interface PendingPrompt {
   text: string;
   /** Epoch ms. */
   at: number;
-  /** Sent while the agent was busy with a turn: it takes it when it gets to it. */
+  /** Sent while the agent was busy with a turn: it takes it at its next step. */
   queued: boolean;
   /** Never showed up in the conversation: it didn't reach the agent. */
   failed?: boolean;

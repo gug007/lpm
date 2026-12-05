@@ -48,6 +48,8 @@ export type ConversationRow =
   /** Subagents sent off together, one after another with nothing between. */
   | { kind: "agents"; id: string; items: ToolItem[] }
   | { kind: "plan"; id: string; todos: Todo[] }
+  /** A plan the agent put up for approval, as a document of its own. */
+  | { kind: "proposal"; id: string; item: ToolItem }
   | { kind: "work"; id: string; work: TurnWork }
   | { kind: "day"; id: string; day: number }
   | { kind: "gap"; id: string; hours: number }
@@ -56,6 +58,8 @@ export type ConversationRow =
 type PlanItem = ToolItem & { todos: Todo[] };
 
 const isPlan = (item: ConversationItem): item is PlanItem => item.kind === "tool" && item.todos !== undefined;
+const isProposal = (item: ConversationItem): item is ToolItem => item.kind === "tool" && item.plan !== undefined;
+const proposalRow = (item: ToolItem): ConversationRow => ({ kind: "proposal", id: item.id, item });
 
 // The rows for `items`, oldest first, as lpm Link draws them:
 // - neighbouring steps share one card, reads and searches among them folding
@@ -67,6 +71,8 @@ const isPlan = (item: ConversationItem): item is PlanItem => item.kind === "tool
 //   files it changed, which a reply's own line says otherwise;
 // - to-do updates draw as the list they leave: a finished turn's last one where
 //   it happened, while the live turn's newest is pinned under the list (`livePlan`);
+// - a plan put up for approval is a document of its own, kept out of the fold,
+//   under its prompt;
 // - a finished turn's closing words are its reply, which stays out of the fold
 //   and keeps its actions under it, drawn as one entry when written in pieces;
 // - a turn the reader stopped says, at the stop, the to-dos it had done, the
@@ -105,8 +111,10 @@ export function conversationRows(
     const reply = words && { words, meta: replyMetaOf(turn, words, !recap) };
     const fold = prompt && finished ? foldOf(turn, words) : undefined;
     if (fold) {
-      const work = turn.slice(1, fold);
+      const proposals = turn.slice(1, fold).filter(isProposal);
+      const work = turn.slice(1, fold).filter((item) => !proposals.includes(item as ToolItem));
       rows.push(...draw(turn.slice(0, 1)));
+      rows.push(...proposals.map(proposalRow));
       rows.push({
         kind: "work",
         id: `work:${turn[0].id}`,
@@ -199,6 +207,9 @@ function drawn(part: ConversationItem[], { dayOf, plan, splitAt, reply, work }: 
           ...(reply?.meta ? { meta: reply.meta } : {}),
         });
       } else if (!lead?.some((piece) => piece === item)) rows.push({ kind: "item", id: item.id, item });
+    } else if (item.plan !== undefined) {
+      flush();
+      rows.push(proposalRow(item));
     } else if (item.todos) {
       if (item !== plan || item.todos.length === 0) continue;
       flush();

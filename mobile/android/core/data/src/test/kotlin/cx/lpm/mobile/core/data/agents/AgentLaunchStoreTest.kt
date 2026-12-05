@@ -214,4 +214,52 @@ class AgentLaunchStoreTest {
             h.session.alerts.alerts.value.actionError
         )
     }
+
+    @Test
+    fun `chats found by their words keep only the answer to the words on screen`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(features + LpmClient.CHAT_SEARCH_FEATURE)
+        val store = h.session.store<AgentLaunchStore>()
+        assertTrue(store.canSearchChats)
+        fun found(query: String) = socket.receive(
+            """{"t":"chatSearch","project":"storefront","query":"$query","ok":true,""" +
+                """"searched":12,"more":true,"chats":[{"session":{"key":"claude:a",""" +
+                """"provider":"claude","sessionId":"a","title":"Fix the queue","preview":"",""" +
+                """"updatedAt":5,"openIn":"t2"},"found":[{"saidBy":"prompt","before":"please ",""" +
+                """"found":"retry","after":" it"}]}]}"""
+        )
+
+        store.searchChats("storefront", "retry")
+        assertEquals(JsonPrimitive("retry"), socket.sentOf("chatSearch").single()["query"])
+        found("ret")
+        settle()
+        assertEquals(true, store.state.value.chatSearches["storefront"]?.loading)
+        found("retry")
+        settle()
+        val list = store.state.value.chatSearches.getValue("storefront")
+        assertFalse(list.loading)
+        assertEquals(listOf("Fix the queue"), list.chats.map { it.session.title })
+        assertEquals("t2", list.chats.single().session.openIn)
+        assertEquals(
+            "please retry it",
+            list.chats.single().found.single().let {
+                it.before +
+                    it.found +
+                    it.after
+            }
+        )
+        assertTrue(list.more && list.searched == 12)
+
+        store.searchChats("storefront", "retry it")
+        assertEquals(1, store.state.value.chatSearches["storefront"]?.chats?.size)
+        socket.receive(
+            """{"t":"chatSearch","project":"storefront","query":"retry it","ok":false,"error":"No."}"""
+        )
+        settle()
+        assertEquals("No.", store.state.value.chatSearches["storefront"]?.error)
+        assertEquals(0, store.state.value.chatSearches["storefront"]?.chats?.size)
+
+        store.searchChats("storefront", "r")
+        assertNull(store.state.value.chatSearches["storefront"])
+    }
 }

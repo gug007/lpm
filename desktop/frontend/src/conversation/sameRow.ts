@@ -18,6 +18,7 @@ export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
         sameRecap(a.recap, (b as typeof a).recap)
       );
     case "agent":
+    case "proposal":
       return a.item === (b as typeof a).item;
     case "agents":
       return sameItems(a.items, (b as typeof a).items);
@@ -63,6 +64,7 @@ export function rowHolds(row: ConversationRow, id: string): boolean {
     case "item":
       return row.item.id === id || !!row.lead?.some((piece) => piece.id === id);
     case "agent":
+    case "proposal":
       return row.item.id === id;
     case "agents":
       return row.items.some((item) => item.id === id);

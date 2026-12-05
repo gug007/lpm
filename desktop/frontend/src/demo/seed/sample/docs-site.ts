@@ -26,6 +26,13 @@ const TASK_CLAUDE: AgentTask = {
     },
     {
       kind: "tool",
+      label: "ExitPlanMode",
+      arg: "",
+      result:
+        "# Regenerate the API reference\n\nThe routes moved to header auth and gained webhooks, but the docs still describe query-string tokens.\n\n1. Update the authentication page for header auth\n2. Add a webhooks page with its payloads and retries\n3. Share one `ApiEndpoint` component across the pages\n4. Link the new pages from the docs index and the sidebar\n\n**Check:** run `pnpm build` and open /docs/api.",
+    },
+    {
+      kind: "tool",
       label: "TodoWrite",
       arg: "",
       result: "",

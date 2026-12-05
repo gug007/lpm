@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { closingQuestion } from "./closingQuestion";
+
+describe("closingQuestion", () => {
+  it("offers the two ways a question names", () => {
+    expect(closingQuestion("Tests pass.\n\nShould I push it now, or wait for review?")).toEqual({
+      question: "Should I push it now, or wait for review?",
+      options: ["Push it now", "Wait for review"],
+    });
+    expect(closingQuestion("Want me to keep the cache or drop it?")?.options).toEqual(["Keep the cache", "Drop it"]);
+  });
+
+  it("offers yes and no to a question that takes them", () => {
+    expect(closingQuestion("Done. Should I open a PR?")).toEqual({ question: "Should I open a PR?", options: ["Yes", "No"] });
+    expect(closingQuestion("Want me to run the **full** suite?")?.options).toEqual(["Yes", "No"]);
+    expect(closingQuestion("Should I push it or not?")?.options).toEqual(["Yes", "No"]);
+  });
+
+  it("asks for words when the answer can't be picked", () => {
+    expect(closingQuestion("Which port should the server use?")).toEqual({
+      question: "Which port should the server use?",
+      options: [],
+    });
+    expect(closingQuestion("Is this for iOS or Android?")?.options).toEqual([]);
+    expect(closingQuestion("Should I use Postgres, SQLite or keep the files?")?.options).toEqual([]);
+    expect(closingQuestion("Should I rewrite the whole parser from scratch using the new grammar, or patch it?")?.options).toEqual([]);
+  });
+
+  it("leaves a list of next steps to its own chips", () => {
+    const text = "Next steps:\n\n- Add tests\n- Update docs\n\nWant me to do any of these?";
+    expect(closingQuestion(text)).toEqual({ question: "Want me to do any of these?", options: [] });
+  });
+
+  it("is null for a reply that doesn't end on a question", () => {
+    expect(closingQuestion("All done.")).toBeNull();
+    expect(closingQuestion("Did it work?\n\nYes, it did.")).toBeNull();
+    expect(closingQuestion("- What about `x`?")).toBeNull();
+    expect(closingQuestion("```\nwhy?\n```")).toBeNull();
+    expect(closingQuestion("")).toBeNull();
+  });
+
+  it("reads code and links as their words", () => {
+    expect(closingQuestion("Should I rename `user_id`?")?.question).toBe("Should I rename user_id?");
+    expect(closingQuestion("Should I follow [the guide](https://x.dev)?")?.question).toBe("Should I follow the guide?");
+  });
+});

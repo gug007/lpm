@@ -6,9 +6,10 @@
 //! leaves the abandoned exchange in the file, so a prompt whose parent comes
 //! before another prompt takes everything after that parent away.
 use crate::agent_conversation::{
-    capped, flag, str_of, Body, Item, NoticeKind, ToolState, PROMPT_CHARS, TEXT_CHARS,
+    capped, flag, str_of, Body, Item, NoticeKind, ToolCall, ToolState, PROMPT_CHARS, TEXT_CHARS,
 };
 use crate::agent_conversation_artifact::Artifacts;
+use crate::agent_conversation_background as background;
 use crate::agent_conversation_teammate as teammate;
 use crate::agent_conversation_thought as thought;
 use crate::agent_conversation_todos::TodoList;
@@ -123,6 +124,10 @@ impl ClaudeParser {
             }
             return;
         }
+        if let Some(text) = content.and_then(background::notification) {
+            self.came_back(text);
+            return;
+        }
         if flag(record, "isMeta") || flag(record, "isCompactSummary") {
             return;
         }
@@ -156,8 +161,14 @@ impl ClaudeParser {
         let Some(attachment) = record.get("attachment") else {
             return;
         };
-        if str_of(attachment, "type") != "queued_command"
-            || str_of(attachment, "commandMode") != "prompt"
+        if str_of(attachment, "type") != "queued_command" {
+            return;
+        }
+        if let Some(text) = attachment.get("prompt").and_then(background::notification) {
+            self.came_back(text);
+            return;
+        }
+        if str_of(attachment, "commandMode") != "prompt"
             || flag(attachment, "isMeta")
             || !from_person(attachment)
         {
@@ -247,16 +258,17 @@ impl ClaudeParser {
     fn settle(&mut self, result: &Value, detail: Option<&Value>) {
         let id = str_of(result, "tool_use_id");
         self.todos.settled(id, detail);
-        let Some(at) = self.calls.get(id) else {
-            return;
-        };
-        if let Some(Item {
-            body: Body::Tool(call),
-            ..
-        }) = self.items.get_mut(*at)
-        {
+        if let Some(call) = call_mut(&self.calls, &mut self.items, id) {
             tools::finished(call, result, detail);
             self.artifacts.settled(id, Some(result), call);
+        }
+    }
+
+    /// Work a call sent to the background, over after the call was.
+    fn came_back(&mut self, text: &str) {
+        let id = background::call_id(text).unwrap_or_default();
+        if let Some(call) = call_mut(&self.calls, &mut self.items, id) {
+            background::came_back(call, text);
         }
     }
 
@@ -407,7 +419,7 @@ fn typed(text: &str) -> Option<String> {
     }
     // Past what `is_injected` already knows.
     const ALSO_WRITTEN_BY_THE_CLI: [&str; 6] = [
-        "<task-notification",
+        background::OPEN,
         teammate::OPEN,
         "<agent-message",
         "<bash-stdout",
@@ -423,7 +435,21 @@ fn typed(text: &str) -> Option<String> {
     (!text.is_empty()).then(|| text.to_string())
 }
 
-fn tagged<'a>(text: &'a str, tag: &str) -> Option<&'a str> {
+fn call_mut<'a>(
+    calls: &HashMap<String, usize>,
+    items: &'a mut [Item],
+    id: &str,
+) -> Option<&'a mut ToolCall> {
+    match items.get_mut(*calls.get(id)?) {
+        Some(Item {
+            body: Body::Tool(call),
+            ..
+        }) => Some(call),
+        _ => None,
+    }
+}
+
+pub(crate) fn tagged<'a>(text: &'a str, tag: &str) -> Option<&'a str> {
     let open = format!("<{tag}>");
     let start = text.find(&open)? + open.len();
     let end = text[start..].find(&format!("</{tag}>"))? + start;

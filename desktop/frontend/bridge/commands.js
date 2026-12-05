@@ -99,6 +99,9 @@ export function AgentConversationDetail(projectName, provider, sessionId, item) 
 export function AgentConversationImage(projectName, provider, sessionId, item, index) {
   return invoke("agent_conversation_image", { projectName, provider, sessionId, item, index });
 }
+export function AgentConversationSearch(projectName, query, exclude) {
+  return invoke("agent_conversation_search", { projectName, query, exclude });
+}
 export function ListAgentSessions(projectName, limit, search) {
   return invoke("list_agent_sessions", { projectName, limit, search });
 }

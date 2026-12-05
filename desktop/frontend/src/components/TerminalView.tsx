@@ -23,6 +23,10 @@ import {
   type AppTabSeed,
 } from "../paneTree";
 import { agentSessionOf, resumableSessionOf } from "../agentSession";
+import { resumeCmdFor, type AgentSessionSummary } from "../agentSessions";
+import { providerMeta } from "../agentStatus";
+import { cleanPrompt } from "../sessionText";
+import { setFindIntent } from "../store/conversationFindIntent";
 import { copyLastAnswer } from "../hooks/useCopyLastAnswer";
 import { remoteTabOf, sameRemoteTabs, type RemoteTab } from "../remoteTabs";
 import { useShallow } from "zustand/react/shallow";
@@ -752,6 +756,24 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     return live;
   }, [tree]);
 
+  // A conversation a search across the project's chats found: its tab when it's
+  // on screen, else resumed in a new one, which opens on the words it was found by.
+  const openChat = useCallback(
+    (session: AgentSessionSummary, query: string) => {
+      setFindIntent(session.sessionId, query);
+      const open = liveAgentSessions().get(session.sessionId);
+      if (open) return focusTerminalById(open);
+      const title = cleanPrompt(session.title) || cleanPrompt(session.preview) || undefined;
+      void resumeFromHistory({
+        label: providerMeta(session.provider).short,
+        sessionTitle: title,
+        resumeCmd: resumeCmdFor(session),
+        closedAt: session.updatedAt,
+      });
+    },
+    [liveAgentSessions, focusTerminalById, resumeFromHistory],
+  );
+
   useEffect(() => {
     if (!focusRequest || !tree) return;
     setFocusRequest(null);
@@ -1399,6 +1421,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             onAddTodos={openTodosInPane}
             onAddFiles={showFilesInPane}
             onResumeSession={onResumeSession}
+            onOpenChat={sessionsReachable ? openChat : undefined}
             onCloseTerminal={closeTerminal}
             onCloseOtherTerminals={closeOtherTerminals}
             onKeepOpen={keepOpen}

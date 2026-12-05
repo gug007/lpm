@@ -34,6 +34,7 @@ export function ConversationLimitActions({ accounts, onTryAgain }: ConversationL
       )}
       <button
         type="button"
+        aria-haspopup="menu"
         aria-expanded={!!menuAnchor}
         onClick={(e) => setMenuAnchor(menuAnchor ? null : e.currentTarget)}
         className={QUIET_BUTTON}

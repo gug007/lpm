@@ -153,6 +153,8 @@ struct ConversationTool: Equatable {
     let thinking: String
     /// The web page it made or changed, to open: an artifact Claude published.
     let link: String
+    /// On a plan put up for approval: the plan, as the Markdown the agent wrote.
+    let plan: String?
     /// On a failed call: a later run of the same step in its turn passed, so it draws
     /// as tried again rather than as a failure. The phone works it out; the Mac doesn't say.
     var retried = false
@@ -180,6 +182,7 @@ struct ConversationTool: Equatable {
         command = o["command"] as? String ?? ""
         thinking = o["thinking"] as? String ?? ""
         link = o["link"] as? String ?? ""
+        plan = o["plan"] as? String
     }
 }
 

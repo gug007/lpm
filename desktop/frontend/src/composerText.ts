@@ -12,15 +12,18 @@ export interface ComposerTarget {
   started?: boolean;
   // What the next prompt asks the agent for instead of a text answer.
   answer?: AnswerKind | null;
+  // The agent's newest reply ends on a question to the reader.
+  asked?: boolean;
 }
 
 // The composer's placeholder, shared by the live input and its closed-state
 // stand-in (ComposerReopenBar) so both always read the same and can't drift.
 // It names who the text goes to: the agent, or the shell a line will run in.
-export function composerPlaceholder({ label, agent, started = false, answer = null }: ComposerTarget): string {
+export function composerPlaceholder({ label, agent, started = false, answer = null, asked = false }: ComposerTarget): string {
   if (answer) return `Ask ${agent ? `${agent} ` : ""}for ${ANSWER_KINDS[answer].askedFor}…`;
   if (agent === undefined) return `Send to ${label}…`;
   if (agent === null) return `Run a command in ${label}…`;
+  if (asked) return `Answer ${agent}…`;
   return started ? `Reply to ${agent}…` : `Ask ${agent}…`;
 }
 

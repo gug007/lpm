@@ -14,6 +14,7 @@ import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.core.model.AutomationLiveOutput
 import cx.lpm.mobile.core.model.AutomationMachine
 import cx.lpm.mobile.core.model.BackgroundRunSummary
+import cx.lpm.mobile.core.model.ChatSearchPage
 import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.CiFixLoop
 import cx.lpm.mobile.core.model.ClaudeAccounts
@@ -191,6 +192,7 @@ abstract class LpmClientCallbacks {
     // The agents a new tab can start, past conversations to resume, one folder for Files.
     var onAgentOptions: ((agents: List<AgentOption>) -> Unit)? = null
     var onAgentSessions: ((page: AgentSessionsPage) -> Unit)? = null
+    var onChatSearch: ((page: ChatSearchPage) -> Unit)? = null
     var onListDir: ((contents: ProjectDirContents) -> Unit)? = null
     var onLocatePath: ((located: LocatedPath) -> Unit)? = null
 

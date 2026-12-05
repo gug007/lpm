@@ -115,6 +115,9 @@ fun LpmClient.requestAgentOptions() = send(Wire.agentOptions())
 fun LpmClient.requestAgentSessions(project: String, search: String, limit: Int) =
     send(Wire.agentSessions(project, search, limit))
 
+fun LpmClient.requestChatSearch(project: String, query: String) =
+    send(Wire.chatSearch(project, query))
+
 fun LpmClient.resumeSession(project: String, session: AgentSession) =
     send(Wire.resumeSession(project, session.provider, session.sessionId, session.title))
 

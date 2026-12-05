@@ -8,7 +8,7 @@ import { useTTSStore } from "../../store/tts";
 import { ConversationNewDivider } from "./ConversationNewDivider";
 import { ConversationRowView } from "./ConversationRowView";
 import { COLUMN } from "./conversationScope";
-import { useHeldPlace } from "./useHeldPlace";
+import { useHeldPlace, type HeldPlace } from "./useHeldPlace";
 import { useHeldRows, type HeldEnd } from "./useHeldRows";
 
 /**
@@ -26,7 +26,7 @@ export interface ConversationRowsPlace {
    */
   toOffset(offset: number): void;
   /** The row `y` down the screen stays there while what's drawn reshapes (`useHeldPlace`). */
-  hold(y?: number): void;
+  hold: HeldPlace["hold"];
   letGo(): void;
 }
 
@@ -56,6 +56,7 @@ const GUESS: Record<ConversationRow["kind"], number> = {
   agent: 72,
   agents: 120,
   plan: 120,
+  proposal: 240,
   work: 46,
   day: 34,
   gap: 34,

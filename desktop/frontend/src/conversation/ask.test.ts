@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askTitle, diffCounts, optionText, waitingStep } from "./ask";
+import { askedStep, askTitle, diffCounts, optionText, waitingStep } from "./ask";
 import type { ConversationItem, ToolItem } from "./types";
 
 const tool = (id: string, extra: Partial<ToolItem> = {}): ToolItem => ({
@@ -12,6 +12,14 @@ describe("waitingStep", () => {
     const items = [prompt("p"), tool("a"), tool("b", { state: "done" }), tool("c"), tool("d", { state: "done" })];
     expect(waitingStep(items)?.id).toBe("c");
     expect(waitingStep([tool("a"), prompt("p"), tool("b", { state: "done" })])).toBeUndefined();
+  });
+});
+
+describe("askedStep", () => {
+  it("is the waiting step, but none for the agent's own question, which the card already shows", () => {
+    const asking = tool("q", { what: "other", verb: "Asking", subject: "Which date format?" });
+    expect(askedStep([prompt("p"), tool("a")])?.id).toBe("a");
+    expect(askedStep([prompt("p"), tool("a", { state: "done" }), asking])).toBeUndefined();
   });
 });
 

@@ -36,7 +36,7 @@ class WireCoverageTest {
         "notesRenameChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
         "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesAttachment",
         "restartService", "stopService", "restartTerminal", "agentOptions", "agentSessions",
-        "resumeSession", "listDir", "locatePath",
+        "chatSearch", "resumeSession", "listDir", "locatePath",
         "answerAgent", "liveActivity", "weeklyRecap", "archiveStatus",
         "markStatusSeen", "markStatusUnread", "finishPaused", "sidebarPin", "gitHistory",
         "gitChecks",
@@ -58,7 +58,7 @@ class WireCoverageTest {
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(224, iosBuilders.toSet().size)
+        assertEquals(225, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

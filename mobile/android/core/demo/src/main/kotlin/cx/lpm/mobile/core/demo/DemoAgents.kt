@@ -61,6 +61,7 @@ internal fun DemoServer.registerAgentHandlers() {
         world.sessionTabs["$provider:$sessionId"] = id
         push(mapOf("t" to "resumeSession", "ok" to true))
     }
+    registerChatSearchHandler()
 }
 
 /** The tab a `newTerminal` with an agent opens, null for a plain shell. */
@@ -169,7 +170,7 @@ private fun agentBanner(agent: String, project: String, model: String, effort: S
     }
 }
 
-private class DemoSession(
+internal class DemoSession(
     val provider: String,
     val sessionId: String,
     val title: String,
@@ -180,7 +181,7 @@ private class DemoSession(
     val account: String? = null
 )
 
-private fun DemoServer.sessionRow(s: DemoSession, project: String): Dict {
+internal fun DemoServer.sessionRow(s: DemoSession, project: String): Dict {
     val key = "${s.provider}:${s.sessionId}"
     val row = mutableMapOf<String, Any?>(
         "key" to key,
@@ -200,7 +201,7 @@ private fun DemoServer.sessionRow(s: DemoSession, project: String): Dict {
 private const val HOUR = 3_600L
 private const val DAY = 86_400L
 
-private fun demoSessions(project: String): List<DemoSession> = when (project) {
+internal fun demoSessions(project: String): List<DemoSession> = when (project) {
     "storefront" -> listOf(
         DemoSession(
             "claude",
