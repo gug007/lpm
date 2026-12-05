@@ -29,7 +29,7 @@ struct ConversationNoticeView: View {
             case .compacted?: ConversationCompacted(meter: meter)
             case .error?: failed
             case .interrupted?: stopped
-            case nil:
+            case .background?, nil:
                 Text(text)
                     .font(.footnote)
                     .foregroundStyle(.secondary)

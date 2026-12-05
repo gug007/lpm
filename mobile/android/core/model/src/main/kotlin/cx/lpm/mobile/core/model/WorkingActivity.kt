@@ -21,6 +21,7 @@ data class WorkingActivity(val verb: String, val subject: String = "", val code:
          * it: kept on the entry that opened the turn, null until then.
          */
         fun tokens(items: List<ConversationItem>): Long? =
-            items.lastOrNull { it.opensTurn }?.turn?.tokens?.outputTokens?.takeIf { it > 0 }
+            items.lastOrNull { it.startsTurn }?.takeIf { it.opensTurn }?.turn?.tokens?.outputTokens
+                ?.takeIf { it > 0 }
     }
 }

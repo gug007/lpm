@@ -1,5 +1,5 @@
 import { folderName } from "../path";
-import { opensTurn } from "./teammates";
+import { startsTurn } from "./teammates";
 import type { ConversationItem, ToolItem } from "./types";
 
 // The files a turn changed, added up from its edits.
@@ -28,7 +28,7 @@ export function workedOf(turn: ConversationItem[]): number | undefined {
 
 export function turnEnd(turn: ConversationItem[], folded: boolean): TurnEnd | null {
   const prompt = turn[0];
-  if (!opensTurn(prompt) || turn.length < 2) return null;
+  if (!startsTurn(prompt) || turn.length < 2) return null;
   const worked = folded ? undefined : workedOf(turn);
   const files = changedFiles(turn);
   if (worked === undefined && !files) return null;

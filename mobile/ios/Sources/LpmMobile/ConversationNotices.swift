@@ -3,6 +3,8 @@ import Foundation
 /// What a notice says happened, so it's drawn by what it is rather than its words.
 enum ConversationNoticeKind: String {
     case error, interrupted, compacted
+    /// Work sent to the background is over, and the agent takes it up in a turn of its own.
+    case background
 
     private static let older = ["Conversation compacted": Self.compacted, "Interrupted": .interrupted]
 
@@ -20,8 +22,11 @@ enum ConversationNotices {
         var after: [String: Int] = [:]
         var asked: Date?
         for item in items {
+            if item.startsTurn {
+                asked = item.at
+                continue
+            }
             switch item.kind {
-            case .prompt, .teammate: asked = item.at
             case .notice(_, .interrupted?):
                 if let asked, let at = item.at {
                     after[item.id] = max(0, Int(at.timeIntervalSince(asked).rounded()))

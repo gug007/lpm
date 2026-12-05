@@ -1,6 +1,7 @@
 //! What one tool call was given and what came back, read when its line is opened:
 //! the list itself carries only the line.
 use crate::agent_conversation::{capped, flag, list, str_of, Transcript};
+use crate::agent_conversation_answers::answered;
 use crate::agent_conversation_claude::tool_results;
 use crate::agent_conversation_codex::{error, item_id, output, script};
 use crate::agent_conversation_plan as plan;
@@ -132,10 +133,10 @@ fn claude_result(parts: &mut Vec<Part>, name: &str, result: &Value, detail: Opti
         }
         return;
     }
-    if let Some(answers) = detail.and_then(|d| d.get("answers")?.as_object()) {
+    if let Some(answers) = detail.and_then(answered) {
         let text = answers
             .iter()
-            .map(|(question, answer)| format!("**{question}**\n{}", answer.as_str().unwrap_or("")))
+            .map(|a| format!("**{}**\n{}", a.question, a.answer))
             .collect::<Vec<_>>()
             .join("\n\n");
         *parts = part("", Style::Markdown, &text).into_iter().collect();

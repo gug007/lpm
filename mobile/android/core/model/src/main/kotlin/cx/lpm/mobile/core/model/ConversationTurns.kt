@@ -100,12 +100,12 @@ fun ConversationRow.Companion.rows(
         reply: List<ConversationItem>? = null,
         meta: ConversationReplyMeta? = null
     ) = drawn(part, marks, plan, splitAt, Drawn(work, reply, meta))
-    val starts = items.indices.filter { it == 0 || items[it].opensTurn }
+    val starts = items.indices.filter { it == 0 || items[it].startsTurn }
     var lastAt: Long? = null
     starts.forEachIndexed { n, start ->
         val turn = markRetried(items.subList(start, starts.getOrElse(n + 1) { items.size }))
         val finished = n < starts.lastIndex || !live
-        val prompt = turn.first().takeIf { it.opensTurn }
+        val prompt = turn.first().takeIf { it.startsTurn }
         val promptAt = prompt?.at
         val before = lastAt
         if (prompt != null && promptAt != null && before != null) {
@@ -149,7 +149,7 @@ fun ConversationRow.Companion.rows(
  */
 fun ConversationRow.Companion.livePlan(items: List<ConversationItem>): List<ConversationTodo>? {
     for (item in items.asReversed()) {
-        if (item.opensTurn) return null
+        if (item.startsTurn) return null
         item.tool?.todos?.let { return it.ifEmpty { null } }
     }
     return null
@@ -330,7 +330,7 @@ internal fun workedOf(turn: List<ConversationItem>): Double? {
 }
 
 private fun turnEnd(turn: List<ConversationItem>, folded: Boolean): ConversationTurnEnd? {
-    val prompt = turn.firstOrNull()?.takeIf { it.opensTurn && turn.size > 1 } ?: return null
+    val prompt = turn.firstOrNull()?.takeIf { it.startsTurn && turn.size > 1 } ?: return null
     val worked = if (folded) null else workedOf(turn)
     val changes = ConversationChanges.of(turn)
     if (worked == null && changes == null) return null

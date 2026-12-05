@@ -511,6 +511,36 @@ class ConversationTurnsTest {
     }
 
     @Test
+    fun `starts a turn where background work that ended wakes the agent, so the answer before it stays out`() {
+        val back = checkNotNull(
+            ConversationItem.parse(
+                Json.parseToJsonElement(
+                    """{"id":"b","kind":"notice","notice":"background",
+                        "text":"Background command finished","at":${at(4)}}"""
+                ).jsonObject
+            )
+        )
+        assertEquals(ConversationNoticeKind.Background, (back.kind as Kind.Notice).notice)
+        val items = listOf(
+            prompt("p1", 0),
+            text("started", 1),
+            prompt("p2", 2),
+            text("four", 3),
+            back,
+            tool("x1", "run"),
+            tool("x2", "run"),
+            text("t2", 5)
+        )
+        val done = rows(items)
+        assertEquals(listOf("p1", "started", "p2", "four", "b", "work:b", "t2"), done.map { it.id })
+        assertEquals(
+            listOf("started", "four", "t2"),
+            done.filterIsInstance<ConversationRow.Reply>().map { it.id }
+        )
+        assertEquals("b", ids(items.take(5), live = true).last())
+    }
+
+    @Test
     fun `an entry coming in keeps the rows it didn't change`() {
         val drawn = ConversationDrawnRows()
         val before = listOf(prompt("p1", 0), text("t1", 1), prompt("p2", 2), tool("e1", "edit"))

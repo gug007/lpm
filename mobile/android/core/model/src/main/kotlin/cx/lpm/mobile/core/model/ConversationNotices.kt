@@ -4,7 +4,10 @@ package cx.lpm.mobile.core.model
 enum class ConversationNoticeKind {
     Error,
     Interrupted,
-    Compacted;
+    Compacted,
+
+    /** Work sent to the background is over, and the agent takes it up in a turn of its own. */
+    Background;
 
     companion object {
         private val older = mapOf(
@@ -28,7 +31,7 @@ object ConversationNotices {
         var asked: Long? = null
         for (item in items) {
             val kind = item.kind
-            if (item.opensTurn) {
+            if (item.startsTurn) {
                 asked = item.at
             } else if (kind is ConversationItem.Kind.Notice &&
                 kind.notice == ConversationNoticeKind.Interrupted

@@ -104,7 +104,7 @@ internal fun ConversationNoticeView(
             }
         }
 
-        null -> Text(
+        ConversationNoticeKind.Background, null -> Text(
             text = notice.text,
             modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
             style = LpmTheme.typography.footnote,

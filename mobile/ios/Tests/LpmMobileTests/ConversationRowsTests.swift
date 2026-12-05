@@ -204,6 +204,21 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertEqual(messages[0].state, .message)
     }
 
+    func testStartsATurnWhereBackgroundWorkThatEndedWakesTheAgentSoTheAnswerBeforeItStaysOut() {
+        let back = entry(["id": "b", "kind": "notice", "notice": "background", "text": "Background command finished"], 4)
+        XCTAssertEqual(back.kind, .notice("Background command finished", .background))
+        let items = [prompt("p1", 0), text("started", 1), prompt("p2", 2), text("four", 3), back,
+                     tool("x1", "run"), tool("x2", "run"), text("t2", 5)]
+        let done = rows(items)
+        XCTAssertEqual(done.map(\.id), ["p1", "started", "p2", "four", "b", "work:b", "t2"])
+        let replies = done.compactMap { row -> String? in
+            if case .reply(let item, _, _) = row { return item.id }
+            return nil
+        }
+        XCTAssertEqual(replies, ["started", "four", "t2"])
+        XCTAssertEqual(ids(Array(items.prefix(5)), live: true).last, "b")
+    }
+
     func testMarksAFinishedTurnsLastWordsAsItsReplyAndTheLiveTurnsNone() {
         let items = [prompt("p1"), text("t0"), tool("e1", "edit"), text("t1"), prompt("p2"), text("t2")]
         func replies(live: Bool) -> [String] {

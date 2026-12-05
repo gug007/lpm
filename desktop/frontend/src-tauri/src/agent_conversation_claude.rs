@@ -138,6 +138,7 @@ impl ClaudeParser {
         }
         if let Some(text) = content.and_then(background::notification) {
             self.came_back(text);
+            self.background_done(record, text);
             return;
         }
         if flag(record, "isMeta") || flag(record, "isCompactSummary") {
@@ -366,15 +367,30 @@ impl ClaudeParser {
         }
     }
 
+    /// Work sent to the background ended while the agent waited: the CLI hands
+    /// it the notification as a turn of its own, which a line opens. Busy, the
+    /// agent gets it inside its turn instead, as an attachment.
+    fn background_done(&mut self, record: &Value, text: &str) {
+        let Some(said) = background::summary(text) else {
+            return;
+        };
+        let compacted = self.compacted_since_turn();
+        self.stop_running();
+        self.notice(record, NoticeKind::Background, &said);
+        self.turn.started(self.items.len() - 1);
+        self.items.extend(compacted);
+    }
+
     /// A call the turn ended without never gets a result.
     fn stop_running(&mut self) {
         for item in self.items.iter_mut().rev() {
-            match &mut item.body {
-                Body::Prompt { .. } | Body::Teammate { .. } => return,
-                Body::Tool(call) if call.state == ToolState::Running => {
+            if opens_turn(item) {
+                return;
+            }
+            if let Body::Tool(call) = &mut item.body {
+                if call.state == ToolState::Running {
                     tools::stopped(call);
                 }
-                _ => {}
             }
         }
     }
@@ -419,7 +435,15 @@ impl ClaudeParser {
 }
 
 fn opens_turn(item: &Item) -> bool {
-    matches!(item.body, Body::Prompt { .. } | Body::Teammate { .. })
+    matches!(
+        item.body,
+        Body::Prompt { .. }
+            | Body::Teammate { .. }
+            | Body::Notice {
+                notice: NoticeKind::Background,
+                ..
+            }
+    )
 }
 
 fn is_compaction(item: &Item) -> bool {

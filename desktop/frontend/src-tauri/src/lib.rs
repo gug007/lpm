@@ -8,6 +8,7 @@ mod agent_activity_codex;
 mod agent_caps;
 mod agent_command_tail;
 mod agent_conversation;
+mod agent_conversation_answers;
 mod agent_conversation_artifact;
 mod agent_conversation_background;
 mod agent_conversation_claude;

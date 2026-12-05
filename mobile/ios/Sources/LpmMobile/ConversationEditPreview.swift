@@ -35,7 +35,7 @@ extension ConversationEditPreview {
     /// a wrong change can be caught as it lands (the desktop's conversation/preview.ts).
     static func previewed(_ items: [ConversationItem]) -> String? {
         for item in items.reversed() {
-            if item.opensTurn { return nil }
+            if item.startsTurn { return nil }
             if let tool = item.tool, tool.what == "edit", !tool.path.isEmpty, tool.state != .failed {
                 return item.id
             }

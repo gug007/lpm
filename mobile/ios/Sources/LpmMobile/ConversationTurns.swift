@@ -80,12 +80,12 @@ extension ConversationRow {
                      splitAt: String? = nil, calendar: Calendar = .current) -> [ConversationRow] {
         var rows: [ConversationRow] = []
         var drawer = RowDrawer(calendar: calendar, today: calendar.startOfDay(for: now), splitAt: splitAt)
-        let starts = items.indices.filter { $0 == 0 || items[$0].opensTurn }
+        let starts = items.indices.filter { $0 == 0 || items[$0].startsTurn }
         var lastAt: Date?
         for (n, start) in starts.enumerated() {
             let turn = markRetried(Array(items[start..<(n + 1 < starts.count ? starts[n + 1] : items.count)]))
             let finished = n < starts.count - 1 || !live
-            let prompt = turn[0].opensTurn ? turn[0] : nil
+            let prompt = turn[0].startsTurn ? turn[0] : nil
             if let prompt, let at = prompt.at, let lastAt {
                 let away = at.timeIntervalSince(lastAt)
                 if away >= gapAfter, calendar.isDate(at, inSameDayAs: lastAt) {
@@ -152,7 +152,7 @@ extension ConversationRow {
     }
 
     private static func turnEnd(_ turn: ArraySlice<ConversationItem>, folded: Bool) -> ConversationTurnEnd? {
-        guard let prompt = turn.first, prompt.opensTurn, turn.count > 1 else { return nil }
+        guard let prompt = turn.first, prompt.startsTurn, turn.count > 1 else { return nil }
         let worked = folded ? nil : workedOf(turn)
         let changes = ConversationChanges(turn)
         guard worked != nil || changes != nil else { return nil }
@@ -164,7 +164,7 @@ extension ConversationRow {
 /// works on it: none once it's emptied.
 func livePlan(_ items: [ConversationItem]) -> [ConversationTodo]? {
     for item in items.reversed() {
-        if item.opensTurn { return nil }
+        if item.startsTurn { return nil }
         if let todos = item.tool?.todos { return todos.isEmpty ? nil : todos }
     }
     return nil

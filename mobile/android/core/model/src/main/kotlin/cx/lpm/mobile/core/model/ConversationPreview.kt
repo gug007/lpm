@@ -5,7 +5,7 @@ object ConversationPreview {
     /** The edit whose diff shows under its line: the newest, so a wrong change is caught as it lands. */
     fun edit(items: List<ConversationItem>): String? {
         for (item in items.asReversed()) {
-            if (item.opensTurn) return null
+            if (item.startsTurn) return null
             val tool = item.tool ?: continue
             if (tool.what == "edit" && tool.path.isNotEmpty() &&
                 tool.state != ConversationTool.State.Failed

@@ -43,6 +43,13 @@ struct ConversationItem: Identifiable, Equatable {
         }
     }
 
+    /// A turn starts at it: an entry that opens one, or the notice that work the
+    /// agent sent to the background is over, which the agent takes up on its own.
+    var startsTurn: Bool {
+        if case .notice(_, .background?) = kind { return true }
+        return opensTurn
+    }
+
     var prompt: String? {
         if case .prompt(let text, _) = kind { return text }
         return nil

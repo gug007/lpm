@@ -17,11 +17,11 @@ struct ConversationReplyMeta: Equatable {
     init?(prompt: ConversationItem?, reply: [ConversationItem], items: [ConversationItem] = [],
           files: Bool = true) {
         guard let last = reply.last else { return nil }
-        let opens = prompt?.opensTurn == true
-        turn = opens ? prompt?.turn : nil
+        let started = prompt?.startsTurn == true
+        turn = prompt?.opensTurn == true ? prompt?.turn : nil
         at = last.at
-        worked = opens ? ConversationRow.workedOf(items[...]) : nil
-        changes = opens && files ? ConversationChanges(items[...], least: 1) : nil
+        worked = started ? ConversationRow.workedOf(items[...]) : nil
+        changes = started && files ? ConversationChanges(items[...], least: 1) : nil
         guard turn != nil || at != nil || worked != nil || changes != nil else { return nil }
     }
 

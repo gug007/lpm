@@ -3,6 +3,7 @@
 use crate::agent_conversation::{
     base_name, capped, flag, list, str_of, AgentRun, ToolCall, ToolState, What,
 };
+use crate::agent_conversation_answers::{answered, answers_line};
 use crate::agent_conversation_background as background;
 use crate::agent_conversation_outcome::{plain, test_summary};
 use crate::agent_conversation_thought::secs;
@@ -147,12 +148,8 @@ fn described(call: &mut ToolCall, detail: &Value) {
         call.note = background::AWAY.into();
     } else if detail.get("backgroundTaskId").is_some() {
         call.note = background::AWAY.into();
-    } else if let Some(answers) = detail.get("answers").and_then(Value::as_object) {
-        call.note = answers
-            .values()
-            .filter_map(Value::as_str)
-            .collect::<Vec<_>>()
-            .join(", ");
+    } else if let Some(answers) = answered(detail) {
+        call.note = answers_line(&answers);
     }
 }
 

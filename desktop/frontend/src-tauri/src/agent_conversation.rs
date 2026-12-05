@@ -84,6 +84,9 @@ pub(crate) enum NoticeKind {
     /// Something the CLI said in place of an answer, such as that it doesn't
     /// know a command. Drawn as a plain line, as a kind a client doesn't know is.
     Warning,
+    /// Work sent to the background is over, and the agent takes it up in a turn
+    /// of its own, as it would a prompt.
+    Background,
 }
 
 /// One thing the agent did, worded to read as a line: "Edited CheckoutForm.tsx".

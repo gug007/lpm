@@ -230,6 +230,16 @@ describe("conversationRows", () => {
     expect(livePlan([...items, tool("d", "other", { todos: [] })])).toBeNull();
   });
 
+  it("starts a turn where background work that ended wakes the agent, so the answer before it stays out", () => {
+    const back: ConversationItem = { id: "b", kind: "notice", notice: "background", text: "Background command finished", at: at(4) };
+    const items = [prompt("p1", 0), text("started", 1), prompt("p2", 2), text("four", 3), back, tool("x1", "run"), tool("x2", "run"), text("t2", 5)];
+    const rows = conversationRows(items, false, { now });
+    expect(rows.map((row) => row.id)).toEqual(["p1", "started", "p2", "four", "b", "work:b", "t2"]);
+    const reply = (id: string) => rows.find((row) => row.id === id);
+    expect([reply("four"), reply("t2")].map((row) => row?.kind === "item" && row.reply)).toEqual([true, true]);
+    expect(kinds([...items.slice(0, 5)], true).at(-1)).toBe("b");
+  });
+
   it("marks a finished turn's last words as its reply, and the live turn's none", () => {
     const items = [prompt("p1"), text("t0"), tool("e1", "edit"), text("t1"), prompt("p2"), text("t2")];
     const replies = (live: boolean) =>

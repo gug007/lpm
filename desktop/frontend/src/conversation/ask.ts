@@ -1,5 +1,5 @@
 import type { AgentDialogOption } from "../agentDialog";
-import { opensTurn } from "./teammates";
+import { startsTurn } from "./teammates";
 import type { ConversationItem, ConversationPart, ToolItem } from "./types";
 
 // What the agent wants to do, by the verb its waiting step carries.
@@ -20,7 +20,7 @@ const QUESTION_VERB = "Asking";
 export function waitingStep(items: ConversationItem[]): ToolItem | undefined {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
-    if (opensTurn(item)) return undefined;
+    if (startsTurn(item)) return undefined;
     if (item.kind === "tool" && item.state === "running") return item;
   }
   return undefined;

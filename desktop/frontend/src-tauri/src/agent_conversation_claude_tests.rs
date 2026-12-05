@@ -251,7 +251,10 @@ fn a_subagent_sent_to_the_background_comes_back_into_its_card() {
         "type": "attachment", "uuid": "n",
         "attachment": {"type": "queued_command", "commandMode": "task-notification", "prompt": notified, "origin": {"kind": "task-notification"}},
     });
-    for told in [after_the_turn, during_it] {
+    for (told, line) in [
+        (after_the_turn, Some("- Agent \"Count\" finished")),
+        (during_it, None),
+    ] {
         let items = parse(&[
             said("p", None, "count the lines"),
             answer(
@@ -262,16 +265,71 @@ fn a_subagent_sent_to_the_background_comes_back_into_its_card() {
             result("t", "Async agent launched", json!({"isAsync": true})),
             told,
         ]);
-        assert_eq!(
-            shown(&items),
-            ["> count the lines", "* Started agent Count"]
-        );
+        let mut expected = vec!["> count the lines", "* Started agent Count"];
+        expected.extend(line);
+        assert_eq!(shown(&items), expected);
         let Body::Tool(call) = &items[1].body else {
             panic!("not a call")
         };
         assert_eq!(call.agent.as_ref().unwrap().report, "Total: 39 lines");
         assert_eq!(call.note, "");
     }
+}
+
+#[test]
+fn background_work_done_while_the_agent_waited_opens_a_turn_of_its_own() {
+    let notified = "<task-notification>\n<task-id>b1</task-id>\n<tool-use-id>t</tool-use-id>\n<status>completed</status>\n<summary>Background command \"Sleep\" completed (exit code 0)</summary>\n</task-notification>";
+    let items = parse(&[
+        said("p1", None, "sleep in the background"),
+        answer(
+            "a1",
+            "p1",
+            call(
+                "t",
+                "Bash",
+                json!({"command": "sleep 25", "run_in_background": true}),
+            ),
+        ),
+        result(
+            "t",
+            "Command running in background",
+            json!({"backgroundTaskId": "b1"}),
+        ),
+        answer("a2", "r-t", text("Started.")),
+        said("p2", Some("a2"), "What is 2+2?"),
+        answer("a3", "p2", text("4")),
+        json!({"type": "user", "uuid": "n", "parentUuid": "a3", "origin": {"kind": "task-notification"}, "message": {"content": notified}}),
+        answer("a4", "n", call("c", "Bash", json!({"command": "cat out"}))),
+        result("c", "slept", json!({})),
+        answer("a5", "r-c", text("It printed slept.")),
+    ]);
+    assert_eq!(
+        shown(&items),
+        [
+            "> sleep in the background",
+            "* Ran sleep 25",
+            "Started.",
+            "> What is 2+2?",
+            "4",
+            "- Background command \"Sleep\" completed (exit code 0)",
+            "* Ran cat out",
+            "It printed slept.",
+        ]
+    );
+    assert!(matches!(
+        items[5].body,
+        Body::Notice {
+            notice: NoticeKind::Background,
+            ..
+        }
+    ));
+    let summary =
+        |text: &str| background::summary(&format!("<task-notification>{text}</task-notification>"));
+    assert_eq!(
+        summary("<status>failed</status>").as_deref(),
+        Some("A background task failed")
+    );
+    assert_eq!(summary("done"), None);
 }
 
 #[test]

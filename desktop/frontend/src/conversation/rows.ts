@@ -4,7 +4,7 @@ import { replyMetaOf, type ReplyMeta } from "./replyMeta";
 import { stopRecap, type StopRecap } from "./stopRecap";
 import { turnEnd, workedOf, type TurnEnd } from "./turnEnd";
 import { tally, type WorkTally } from "./workTally";
-import { opensTurn } from "./teammates";
+import { startsTurn } from "./teammates";
 import type { ConversationItem, NoticeItem, PromptItem, TeammateItem, TextItem, Todo, ToolItem } from "./types";
 
 export { changedFiles, filesTotal, type ChangedFile, type TurnEnd } from "./turnEnd";
@@ -92,12 +92,12 @@ export function conversationRows(
   const day = dayMarks(now);
   const draw = (part: ConversationItem[], plan?: ToolItem, reply?: Reply, work = false) =>
     drawn(part, { dayOf: day, plan, splitAt, reply, work });
-  const starts = items.flatMap((item, i) => (i === 0 || opensTurn(item) ? [i] : []));
+  const starts = items.flatMap((item, i) => (i === 0 || startsTurn(item) ? [i] : []));
   let lastAt: number | undefined;
   starts.forEach((start, n) => {
     const turn = markRetried(items.slice(start, starts[n + 1] ?? items.length));
     const finished = n < starts.length - 1 || !live;
-    const prompt = opensTurn(turn[0]) ? turn[0] : undefined;
+    const prompt = startsTurn(turn[0]) ? turn[0] : undefined;
     if (prompt?.at !== undefined && lastAt !== undefined) {
       const away = prompt.at - lastAt;
       if (away >= HOUR && startOfDay(prompt.at) === startOfDay(lastAt)) {
@@ -274,7 +274,7 @@ function foldOf(turn: ConversationItem[], words: TextItem[] | undefined): number
 export function livePlan(items: ConversationItem[]): { id: string; todos: Todo[] } | null {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
-    if (opensTurn(item)) return null;
+    if (startsTurn(item)) return null;
     if (isPlan(item)) return item.todos.length ? { id: item.id, todos: item.todos } : null;
   }
   return null;

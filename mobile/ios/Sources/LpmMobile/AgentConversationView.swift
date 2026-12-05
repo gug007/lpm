@@ -90,7 +90,7 @@ struct AgentConversationView: View {
         let awaiting = agent?.pause == nil
             && (list.sending.contains { !$0.queued && !$0.failed }
                 || (list.loaded && !list.sending.contains { !$0.failed } && (agent?.state == .working || ahead)
-                    && (list.items.last?.opensTurn ?? true)))
+                    && (list.items.last?.startsTurn ?? true)))
         // A finished reply that ends on a question waits on the reader.
         let asked = live || ahead || !list.sending.isEmpty ? nil : closingQuestion(list.items.last)
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),

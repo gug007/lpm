@@ -77,7 +77,7 @@ data class ConversationUiState(
                 sending.any { !it.queued && !it.failed } ||
                     (
                         loaded && sending.all { it.failed } && (working || ahead) &&
-                            (items.lastOrNull()?.opensTurn ?: true)
+                            (items.lastOrNull()?.startsTurn ?: true)
                         )
                 )
 

@@ -41,6 +41,13 @@ data class ConversationItem(
 
     /** A turn starts at it: what the person asked, or what teammates sent. */
     val opensTurn: Boolean get() = kind is Kind.Prompt || kind is Kind.Teammate
+
+    /**
+     * A turn starts at it: an entry that opens one, or the notice that work the agent
+     * sent to the background is over, which the agent takes up on its own.
+     */
+    val startsTurn: Boolean
+        get() = opensTurn || (kind as? Kind.Notice)?.notice == ConversationNoticeKind.Background
     val prompt: String? get() = (kind as? Kind.Prompt)?.text
 
     companion object {

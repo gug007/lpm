@@ -1,4 +1,4 @@
-import { opensTurn } from "./teammates";
+import { startsTurn } from "./teammates";
 import type { ConversationItem, ConversationPart } from "./types";
 
 // The edit a turn the agent is still working on shows the diff of: its newest,
@@ -6,7 +6,7 @@ import type { ConversationItem, ConversationPart } from "./types";
 export function previewedEdit(items: readonly ConversationItem[]): string | undefined {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
-    if (opensTurn(item)) return undefined;
+    if (startsTurn(item)) return undefined;
     if (item.kind === "tool" && item.what === "edit" && item.path && item.state !== "failed") return item.id;
   }
   return undefined;

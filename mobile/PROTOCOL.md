@@ -1288,10 +1288,14 @@ predates it). And one of:
   once `done`, otherwise "Not approved"), the plan's first lines with Show All past
   six, Copy Plan, and Open Plan, which shows it whole full screen. A Mac that predates
   it leaves `plan` out: the step stays a line.
-- `"kind": "notice"`, `"text"`, `"notice": "error"|"interrupted"|"compacted"|"warning"` — what
+- `"kind": "notice"`, `"text"`, `"notice": "error"|"interrupted"|"compacted"|"warning"|"background"` — what
   happened to the conversation itself ("Interrupted", "Conversation compacted", an API
   error, or a `warning` the CLI gave in place of an answer, such as "Unknown command:
-  /x" after a slash command it doesn't have). A Mac that predates `notice` leaves it
+  /x" after a slash command it doesn't have). A `background` notice says work the agent
+  sent to the background ended while it waited ("Background command "Run the tests"
+  completed (exit code 0)"): the agent takes it up on its own, so the notice starts a
+  turn as a prompt does — the turn before it keeps its reply, and the work after it
+  folds under it — and draws as a plain centred line. A Mac that predates `notice` leaves it
   out: read "Interrupted" and "Conversation compacted" by their words. A warning, or a
   kind the phone doesn't know, draws as a plain centred line. A failed request draws as a card, a stop as
   "You stopped Claude after 1m 4s" (from its prompt's `at`); under the last entry, with

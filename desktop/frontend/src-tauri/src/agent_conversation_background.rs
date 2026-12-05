@@ -47,6 +47,22 @@ pub(crate) fn came_back(call: &mut ToolCall, text: &str) {
     }
 }
 
+/// What a notification says happened, as a line: "Background command "Run the
+/// tests" completed (exit code 0)". None when it says neither that nor how the
+/// work ended.
+pub(crate) fn summary(text: &str) -> Option<String> {
+    let said = tag(text, "summary");
+    if !said.is_empty() {
+        return Some(said.into());
+    }
+    Some(match tag(text, "status") {
+        "" => return None,
+        "failed" => "A background task failed".into(),
+        "killed" | "stopped" => "A background task was stopped".into(),
+        _ => "A background task finished".into(),
+    })
+}
+
 fn tag<'a>(text: &'a str, name: &str) -> &'a str {
     tagged(text, name).unwrap_or_default().trim()
 }

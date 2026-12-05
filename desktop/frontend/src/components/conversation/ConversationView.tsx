@@ -11,7 +11,7 @@ import { previewedEdit } from "../../conversation/preview";
 import { entryLabel } from "../../conversation/plainText";
 import { conversationRows, livePlan, rowHolds } from "../../conversation/rows";
 import { firstNew, seenEntry } from "../../conversation/seen";
-import { opensTurn } from "../../conversation/teammates";
+import { startsTurn } from "../../conversation/teammates";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
 import type { PromptItem } from "../../conversation/types";
 import { usePendingPrompts } from "../../conversation/usePendingPrompts";
@@ -123,7 +123,7 @@ export function ConversationView({
   const awaiting =
     !status?.pause &&
     (pending.some((prompt) => !prompt.queued && !prompt.failed) ||
-      (pending.length === 0 && (status?.state === "working" || ahead) && (!last || opensTurn(last))));
+      (pending.length === 0 && (status?.state === "working" || ahead) && (!last || startsTurn(last))));
   // A finished reply that ends on a question waits on the reader, and the
   // composer says it takes the answer.
   const asked = useMemo(

@@ -111,8 +111,15 @@ export const markdownComponents: Components = {
   ol({ children }) {
     return <ol className="my-1 list-decimal pl-5">{children}</ol>;
   },
-  li({ children, node }) {
-    return <li className={`my-0.5${speakingClass(node)}`}>{children}</li>;
+  li({ children, node, className }) {
+    // A task list item ("- [x] Done") is its checkbox, which hangs where the
+    // bullet would, so its words line up with the list's other items.
+    const task = className?.includes("task-list-item") ? " list-none" : "";
+    return <li className={`my-0.5${task}${speakingClass(node)}`}>{children}</li>;
+  },
+  input({ node: _node, ...props }) {
+    if (props.type !== "checkbox") return <input {...props} />;
+    return <input {...props} className="-ml-[18px] mr-[5px] align-[-1px] accent-[var(--accent-blue)]" />;
   },
   h1({ children, node }) {
     return <h1 className={`my-2 text-base font-semibold${speakingClass(node)}`}>{children}</h1>;

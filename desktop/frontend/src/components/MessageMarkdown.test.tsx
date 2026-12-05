@@ -33,6 +33,16 @@ afterEach(() => {
 });
 
 describe("MessageMarkdown", () => {
+  it("draws a task list item as its checkbox alone, in the bullet's place", async () => {
+    await show("- [x] Grind the beans\n- [ ] Heat the water\n- Plain item");
+    const items = [...host.querySelectorAll("li")];
+    const boxes = items.map((li) => li.querySelector<HTMLInputElement>("input[type=checkbox]"));
+    expect(items.map((li) => li.className.includes("list-none"))).toEqual([true, true, false]);
+    expect(boxes.map((box) => box?.checked)).toEqual([true, false, undefined]);
+    expect(boxes[0]!.className).toContain("mr-[5px]");
+    expect(items[0].textContent).toBe(" Grind the beans");
+  });
+
   it("wraps a block of plain text, such as a drafted reply, instead of scrolling it sideways", async () => {
     await show(`Draft reply to the customer:\n\n\`\`\`\n${draft}\n\`\`\``);
     expect(pre().className).toContain("whitespace-pre-wrap");

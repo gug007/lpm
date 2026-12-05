@@ -4,6 +4,11 @@ import type { ConversationItem, PromptItem, TeammateItem, TeammateMessage } from
 export const opensTurn = (item: ConversationItem | undefined): item is PromptItem | TeammateItem =>
   item?.kind === "prompt" || item?.kind === "teammate";
 
+/** A turn starts at it: an entry that opens one, or the notice that work the
+ *  agent sent to the background is over, which the agent takes up on its own. */
+export const startsTurn = (item: ConversationItem | undefined): boolean =>
+  opensTurn(item) || (item?.kind === "notice" && item.notice === "background");
+
 // The colors Claude gives teammates, each a theme accent.
 const ACCENTS = new Set(["blue", "green", "yellow", "purple", "orange", "cyan", "pink", "red"]);
 

@@ -1,4 +1,4 @@
-import { opensTurn } from "./teammates";
+import { startsTurn } from "./teammates";
 import type { ConversationItem, NoticeItem, NoticeKind } from "./types";
 
 const OLDER: Record<string, NoticeKind> = {
@@ -15,7 +15,7 @@ export function stoppedAfter(items: ConversationItem[]): Map<string, number> {
   const after = new Map<string, number>();
   let asked: number | undefined;
   for (const item of items) {
-    if (opensTurn(item)) asked = item.at;
+    if (startsTurn(item)) asked = item.at;
     else if (item.kind === "notice" && noticeKind(item) === "interrupted" && asked && item.at) {
       after.set(item.id, Math.max(0, Math.round((item.at - asked) / 1000)));
     }

@@ -60,7 +60,8 @@ export interface TextItem extends Entry {
   media?: ReplyMedia[];
 }
 
-export type NoticeKind = "error" | "interrupted" | "compacted" | "warning";
+// "background": work the agent sent off is over, and it takes it up in a turn of its own.
+export type NoticeKind = "error" | "interrupted" | "compacted" | "warning" | "background";
 
 export interface NoticeItem extends Entry {
   kind: "notice";
