@@ -1,0 +1,87 @@
+import SwiftUI
+
+/// Over a tab's chat, on a Mac that reads Claude Code's agents: the list of the
+/// agents Claude sent off pinned at the bottom, and the own chat of the one open.
+struct ConversationAgentsLayer: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let source: AnswerSource
+    let items: [ConversationItem]
+    let live: Bool
+    /// Claude itself is at work, so main's line says on what.
+    let busy: Bool
+    let surface: Color
+    let onOpenPath: (String) -> Void
+    let onCompose: (String) -> Void
+    @State private var tray = ConversationTrayCache()
+
+    private var shows: Bool {
+        model.conversations.showsAgents && model.conversationProvider(source) == "claude"
+    }
+
+    func body(content: Content) -> some View {
+        let shows = shows
+        let agents = shows ? tray.read(items, live: live, busy: busy) : []
+        let opened = shows ? open(agents) : nil
+        content
+            .overlay {
+                if let opened {
+                    ConversationAgentChat(source: AnswerSource(terminal: source.terminal, project: source.project,
+                                                               agent: opened.id),
+                                          agent: opened, surface: surface, onOpenPath: onOpenPath,
+                                          onCompose: onCompose, onBack: { openAgent(nil) })
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !agents.isEmpty {
+                    ConversationTray(agents: agents, open: opened?.id,
+                                     folded: model.conversations.foldedTrays.contains(source.terminal),
+                                     mainStep: tray.mainStep,
+                                     onOpen: { openAgent($0 == opened?.id ? nil : $0) },
+                                     onMain: { openAgent(nil) },
+                                     onFold: { model.conversations.foldTray(source.terminal, $0) })
+                        .background(surface)
+                }
+            }
+            // The composer reads the agent open from the store: its name and whether
+            // a message can still reach it. One whose call is gone closes.
+            .onChange(of: opened.map(OpenAgent.init)) { _, now in
+                model.conversations.openAgent(source.terminal, now)
+            }
+            .environment(\.openConversationAgent,
+                         shows ? OpenConversationAgent(terminal: source.terminal, open: openAgent) : nil)
+    }
+
+    private func openAgent(_ id: String?) {
+        let items = model.conversations.list(source.terminal).items
+        let agent = id.flatMap { ConversationAgentsTray.find(items, $0, live: live) }
+        model.conversations.openAgent(source.terminal, agent.map(OpenAgent.init))
+    }
+
+    /// The agent whose own chat shows, out or not.
+    private func open(_ agents: [TrayAgent]) -> TrayAgent? {
+        guard let id = model.conversations.openAgents[source.terminal]?.id else { return nil }
+        return agents.first { $0.id == id } ?? ConversationAgentsTray.find(items, id, live: live)
+    }
+}
+
+/// The list over the composer and what main is at, worked out again only when the
+/// entries or the tab's state change: the chat is drawn again for other tabs' frames too.
+private final class ConversationTrayCache {
+    private var items: [ConversationItem]?
+    private var live = false
+    private var busy = false
+    private var agents: [TrayAgent] = []
+    private(set) var mainStep = ""
+
+    func read(_ items: [ConversationItem], live: Bool, busy: Bool) -> [TrayAgent] {
+        // An unchanged list is the same array, which compares at once.
+        if let made = self.items, made == items, live == self.live, busy == self.busy { return agents }
+        agents = ConversationAgentsTray.agents(items, live: live)
+        let doing = WorkingActivity.of(items).map { [$0.verb, $0.subject].filter { !$0.isEmpty }.joined(separator: " ") }
+        mainStep = agents.isEmpty ? "" : ConversationAgentsTray.mainStep(agents, busy: busy, activity: doing)
+        self.items = items
+        self.live = live
+        self.busy = busy
+        return agents
+    }
+}

@@ -102,7 +102,7 @@ struct AgentConversationView: View {
                             start: newRow, reveal: reveal, onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
             VStack(alignment: .leading, spacing: 14) {
                 LazyVStack(alignment: .leading, spacing: conversationRowGap) {
-                    if list.more { earlier(list) }
+                    if list.more { ConversationEarlierButton(source: source, list: list, ready: ready) }
                     ForEach(Array(shown.rows.enumerated()), id: \.element.id) { index, row in
                         VStack(alignment: .leading, spacing: 14) {
                             if row.id == newRow { ConversationNewDivider() }
@@ -152,6 +152,9 @@ struct AgentConversationView: View {
             .background(SpeechDragWatcher { model.speech.follow.leave() })
         }
         .overlay { placeholder(list, live: live) }
+        .modifier(ConversationAgentsLayer(source: source, items: list.items, live: live,
+                                          busy: agent?.state == .working, surface: surface,
+                                          onOpenPath: onOpenPath, onCompose: onCompose))
         .modifier(ConversationRewindPrompt(plan: $rewinding, rewind: { await onRewind?($0, $1) ?? nil },
                                            onCompose: onCompose))
         .modifier(SpeechBarInset(store: model.speech, background: surface))
@@ -197,23 +200,6 @@ struct AgentConversationView: View {
               askedBefore != first else { return }
         askedBefore = first
         Task { await model.conversations.loadEarlier(source) }
-    }
-
-    private func earlier(_ list: ConversationList) -> some View {
-        Button {
-            Task { await model.conversations.loadEarlier(source) }
-        } label: {
-            HStack(spacing: 8) {
-                if list.loadingEarlier { ProgressView().controlSize(.small) }
-                Text("Show Earlier")
-            }
-            .font(.footnote.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: 32)
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
-        .tint(.primary)
-        .disabled(list.loadingEarlier || !ready)
     }
 
     @ViewBuilder
@@ -303,5 +289,30 @@ private struct ConversationStatus: View {
         .task(id: "\(agent.id)|\(agent.since ?? 0)") {
             await model.agentDialogs.follow(project: source.project, terminal: source.terminal, key: agent.id)
         }
+    }
+}
+
+/// Above a conversation's oldest entry shown, while there are earlier ones to load.
+struct ConversationEarlierButton: View {
+    @Environment(AppModel.self) private var model
+    let source: AnswerSource
+    let list: ConversationList
+    let ready: Bool
+
+    var body: some View {
+        Button {
+            Task { await model.conversations.loadEarlier(source) }
+        } label: {
+            HStack(spacing: 8) {
+                if list.loadingEarlier { ProgressView().controlSize(.small) }
+                Text("Show Earlier")
+            }
+            .font(.footnote.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: 32)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .tint(.primary)
+        .disabled(list.loadingEarlier || !ready)
     }
 }

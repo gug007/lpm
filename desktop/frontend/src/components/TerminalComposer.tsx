@@ -45,11 +45,14 @@ import {
 } from "../store/composerRewrites";
 import { ComposerActionsModal } from "./ComposerActionsModal";
 import { ComposerVariantsModal } from "./ComposerVariantsModal";
+import { ComposerAgentBanner } from "./ComposerAgentBanner";
 import { ComposerToolbar } from "./ComposerToolbar";
 import { readAgentDialog } from "../agentDialogScreen";
 import { takeAgentModeKey } from "../agentModeKey";
 import { useAgentAskFocus } from "../hooks/useAgentAskFocus";
 import { stopKeys } from "../agentStop";
+import { forwardedTo } from "../conversation/agentsTray";
+import { setOpenAgent, useOpenAgent } from "../store/agentTray";
 import { useAgentStop } from "../hooks/useAgentStop";
 import { EMPTY_PICK, switchableCLI } from "../agentModelSwitch";
 import type { AgentSessionRef } from "../agentSession";
@@ -448,6 +451,16 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     project: lpmProject,
   });
   const askAnswer = useComposerAskAnswer(terminalId, historyKey, (text, images) => buildPayloadForHere(text, images));
+  // The agent whose own chat shows over this tab's: a message for one at work
+  // goes through Claude.
+  const openAgent = useOpenAgent(inChat ? terminalId : "");
+  const forwardTo = openAgent?.working ? openAgent.name : undefined;
+  // Every way a prompt goes out from the input: to the agent open through
+  // Claude, or in the mode picked.
+  const wrapPrompt = useCallback(
+    (text: string) => (forwardTo ? forwardedTo(forwardTo, text) : answer.wrap(text)),
+    [forwardTo, answer.wrap],
+  );
   // Video on with nothing typed: Send asks for a video about one of these.
   const videoIdle = answer.kind === "video" && disabled;
   const videoSubjects = useVideoSubjects(videoIdle, cwd, projectName);
@@ -1417,8 +1430,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (onScreen && box && answerInComposer(terminalId, onScreen, box)) return deliverAnswer(value, images, false);
     // The mode covers one prompt: it ends once that prompt has gone out, and
     // stays for another try when it couldn't.
-    if (answer.kind) {
-      if (await deliverPrompt(answer.wrap(value), images)) answer.sent(value);
+    if (forwardTo || answer.kind) {
+      if ((await deliverPrompt(wrapPrompt(value), images)) && !forwardTo) answer.sent(value);
       return;
     }
     const run = slashCli ? lpmRun.match(value) : null;
@@ -1519,8 +1532,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     for (const [token, path] of imagePaths.current) {
       if (present.has(token)) images[token] = path;
     }
-    return { id: activeId.current, text: answer.wrap(text), images };
-  }, [answer.wrap]);
+    return { id: activeId.current, text: wrapPrompt(text), images };
+  }, [wrapPrompt]);
 
   // Bring a prompt back into the input: in place when the input is empty, as its
   // own prepared prompt when something is already being typed, so nothing there
@@ -2475,6 +2488,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       e.stopPropagation();
       if (askAnswer.target) askAnswer.cancel();
       else if (!inChat) onFocusTerminal();
+      else if (openAgent) setOpenAgent(terminalId, null);
       else if (agentWorking && !e.repeat && !isImeComposing(e)) agentStop.stop();
       return;
     }
@@ -2630,6 +2644,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         />
       )}
       <ComposerQueue historyKey={historyKey} label={targetLabel} />
+      {openAgent && !askAnswer.target && (
+        <ComposerAgentBanner agent={openAgent} onBack={() => setOpenAgent(terminalId, null)} />
+      )}
       {askAnswer.target && (
         <ComposerAskBanner
           target={askAnswer.target}
@@ -2731,7 +2748,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           >
             {askAnswer.target
               ? askAnswerPlaceholder(agent, askAnswer.target.option)
-              : composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, asked })}
+              : openAgent?.working
+                ? `Message ${openAgent.name}…`
+                : composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, asked })}
           </div>
         )}
         </div>

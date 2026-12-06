@@ -1,4 +1,4 @@
-import { Clock3, Mic, Smartphone, Zap, type LucideIcon } from "lucide-react";
+import { Bot, Clock3, Mic, Smartphone, Zap, type LucideIcon } from "lucide-react";
 import { originLabel } from "../../conversation/promptOrigin";
 import type { PromptOrigin, PromptVia } from "../../conversation/types";
 
@@ -7,6 +7,7 @@ const ICONS: Record<PromptVia, LucideIcon> = {
   automation: Zap,
   later: Clock3,
   dictated: Mic,
+  claude: Bot,
 };
 
 // Where a prompt lpm typed in came from, beside its time.

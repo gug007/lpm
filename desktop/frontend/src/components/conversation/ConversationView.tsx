@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
 import type { AgentSessionRef } from "../../agentSession";
 import type { ComposerValue } from "../../composerValue";
 import { providerMeta } from "../../agentStatus";
@@ -23,25 +22,26 @@ import { setConversationAsked } from "../../store/conversationAsked";
 import { focusComposer } from "../../store/composerDrafts";
 import { setConversationUsage, type TerminalUsage } from "../../store/conversationUsage";
 import { blockingDialogOpen } from "../ui/blockingDialog";
-import { EmptyState } from "../ui/EmptyState";
+import { AgentConversationView } from "./AgentConversationView";
 import { ConversationAsk } from "./ConversationAsk";
 import { ConversationAskedReply } from "./ConversationAskedReply";
 import { ConversationAwaiting } from "./ConversationAwaiting";
+import { ConversationEarlier } from "./ConversationEarlier";
 import { ConversationFindBar } from "./ConversationFindBar";
 import { ConversationBackToReading } from "./ConversationBackToReading";
 import { ConversationJumpButton } from "./ConversationJumpButton";
+import { ConversationLoading } from "./ConversationLoading";
 import { ConversationStart } from "./ConversationStart";
 import { ConversationPendingPrompt } from "./ConversationPendingPrompt";
 import { ConversationPlan } from "./ConversationPlan";
 import { ConversationRewind } from "./ConversationRewind";
 import { ConversationRows, type ConversationRowsPlace } from "./ConversationRows";
-import { ConversationSkeleton } from "./ConversationSkeleton";
 import { ConversationStateProvider } from "./ConversationStateProvider";
+import { ConversationTray } from "./ConversationTray";
 import { ConversationWorking } from "./ConversationWorking";
 import {
   COLUMN,
   ConversationScopeContext,
-  PILL_BUTTON,
   type ConversationActions,
   type ConversationScope,
   type ConversationState,
@@ -49,6 +49,7 @@ import {
 import { useConversationFind } from "./useConversationFind";
 import { useFindIntent } from "./useFindIntent";
 import { useHandedBack } from "./useHandedBack";
+import { useAgentTray } from "./useAgentTray";
 import { useConversationScroll } from "./useConversationScroll";
 import { useEarlierNearTop } from "./useEarlierNearTop";
 import { ConversationKeptContext } from "./useKept";
@@ -118,6 +119,10 @@ export function ConversationView({
     [rows, firstNewId],
   );
   const plan = useMemo(() => (working ? livePlan(list.items) : null), [working, list.items]);
+  const busy = status?.state === "working";
+  const activity = useMemo(() => workingActivity(list.items), [list.items]);
+  const tray = useAgentTray(terminalId, list.items, feed.live, busy, activity);
+  const agentOpen = tray.open !== null;
   const { pending, dismiss: dismissPending } = usePendingPrompts(terminalId, list, live);
   const ahead = usePromptAhead(last, status, newestAtOpen);
   // Grey lines where the answer will land, from the moment a prompt goes in
@@ -195,17 +200,26 @@ export function ConversationView({
       find.show();
       setFindFocus((n) => n + 1);
     },
-    active && focused,
+    active && focused && !agentOpen,
     true,
   );
   const quotes = usePromptQuotes(list.items, rows, rowsPlace, providerMeta(provider).short);
+  const { openAgent } = tray;
   const scope = useMemo<ConversationScope>(
-    () => ({ ...actions, ...quotes, projectName, terminalId, session: { provider, sessionId }, scroller, drafts }),
-    [actions, quotes, projectName, terminalId, provider, sessionId, drafts],
+    () => ({
+      ...actions,
+      ...quotes,
+      projectName,
+      terminalId,
+      session: { provider, sessionId },
+      scroller,
+      drafts,
+      openAgent: provider === "claude" ? openAgent : undefined,
+    }),
+    [actions, quotes, projectName, terminalId, provider, sessionId, drafts, openAgent],
   );
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
   const newest = last?.id;
-  const activity = useMemo(() => workingActivity(list.items), [list.items]);
   const tokens = useMemo(() => turnTokens(list.items), [list.items]);
   const [rewinding, setRewinding] = useState<PromptItem | null>(null);
   const rewind = provider === "claude" && !feed.live ? setRewinding : undefined;
@@ -218,7 +232,6 @@ export function ConversationView({
     () => ({ live: feed.live, revealed, newest, stopped, rewind, preview, meter, compaction }),
     [feed.live, revealed, newest, stopped, rewind, preview, meter, compaction],
   );
-  const busy = status?.state === "working";
   const needsYou = status?.state === "needs-you" && !ahead;
   const tailShown =
     pending.length > 0 || awaiting || Boolean(plan) || busy || needsYou || Boolean(asked) || Boolean(list.error);
@@ -230,25 +243,24 @@ export function ConversationView({
         <section
           ref={shell}
           aria-label="Chat"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !agentOpen || event.defaultPrevented) return;
+            event.preventDefault();
+            tray.close();
+          }}
           className="terminal-surface conversation-surface absolute inset-0 z-10 flex flex-col bg-[var(--terminal-bg)] text-[var(--text-primary)]"
         >
+          <div className="relative flex min-h-0 flex-1 flex-col">
           {/* Without anchoring off, Chromium would also keep the place when earlier entries go in, moving it twice. */}
           <div
             ref={scrollerRef}
             tabIndex={-1}
             onScroll={scroll.onScroll}
-            className="min-h-0 flex-1 overflow-y-auto outline-none [overflow-anchor:none]"
+            aria-hidden={agentOpen || undefined}
+            className={`min-h-0 flex-1 overflow-y-auto outline-none [overflow-anchor:none] ${agentOpen ? "invisible" : ""}`}
           >
             {!list.loaded ? (
-              list.error ? (
-                <div className={PLACEHOLDER}>
-                  <EmptyState title="Couldn't load the conversation" body={list.error} />
-                </div>
-              ) : (
-                <div className={`${COLUMN} h-full`} style={{ zoom: zoom.zoom }}>
-                  <ConversationSkeleton />
-                </div>
-              )
+              <ConversationLoading error={list.error} title="Couldn't load the conversation" zoom={zoom.zoom} />
             ) : list.items.length === 0 && !live && pending.length === 0 ? (
               <div className={PLACEHOLDER} style={{ zoom: zoom.zoom }}>
                 <ConversationStart terminalId={terminalId} agent={provider} active={active} onShowTerminal={onShowTerminal} />
@@ -263,21 +275,7 @@ export function ConversationView({
                 place={rowsPlace}
                 onResize={scroll.onRowsResize}
                 header={<div className={`${COLUMN} ${find.open ? "pt-12" : "pt-4"}`} style={{ zoom: zoom.zoom }} />}
-                earlier={
-                  list.more && (
-                    <div className={`${COLUMN} flex flex-col pb-2.5`} style={{ zoom: zoom.zoom }}>
-                      <button
-                        type="button"
-                        disabled={loadingEarlier}
-                        onClick={loadEarlier}
-                        className={`self-center ${PILL_BUTTON}`}
-                      >
-                        {loadingEarlier && <Loader2 size={12} className="animate-spin" />}
-                        Show earlier
-                      </button>
-                    </div>
-                  )
-                }
+                earlier={list.more && <ConversationEarlier loading={loadingEarlier} zoom={zoom.zoom} onLoad={loadEarlier} />}
                 footer={
                   <div
                     className={`${COLUMN} flex flex-col gap-2.5 pb-6 ${tailShown && rows.length > 0 ? "pt-2.5" : ""}`}
@@ -311,26 +309,55 @@ export function ConversationView({
               />
             )}
           </div>
-          {find.open && (
-            <ConversationFindBar
-              find={find}
-              focusKey={findFocus}
-              more={list.more}
-              loadingEarlier={loadingEarlier}
-              onEarlier={loadEarlier}
+          {tray.open ? (
+            <AgentConversationView
+              key={tray.open.id}
               projectName={projectName}
-              sessionId={sessionId}
-              chats={actions.chats}
+              session={session}
+              agent={tray.open}
+              active={active}
+              zoom={zoom.zoom}
+              actions={actions}
+              onBack={tray.close}
             />
+          ) : (
+            <>
+              {find.open && (
+                <ConversationFindBar
+                  find={find}
+                  focusKey={findFocus}
+                  more={list.more}
+                  loadingEarlier={loadingEarlier}
+                  onEarlier={loadEarlier}
+                  projectName={projectName}
+                  sessionId={sessionId}
+                  chats={actions.chats}
+                />
+              )}
+              <ConversationBackToReading scroller={scroller} lower={find.open} />
+              {!scroll.atEnd && (
+                <ConversationJumpButton
+                  count={scroll.newCount}
+                  latest={last && entryLabel(last)}
+                  terminalId={terminalId}
+                  needsYou={needsYou}
+                  onClick={scroll.jumpToEnd}
+                />
+              )}
+            </>
           )}
-          <ConversationBackToReading scroller={scroller} lower={find.open} />
-          {!scroll.atEnd && (
-            <ConversationJumpButton
-              count={scroll.newCount}
-              latest={last && entryLabel(last)}
-              terminalId={terminalId}
-              needsYou={needsYou}
-              onClick={scroll.jumpToEnd}
+          </div>
+          {tray.agents.length > 0 && (
+            <ConversationTray
+              agents={tray.agents}
+              open={tray.open?.id ?? null}
+              folded={tray.folded}
+              mainStep={tray.mainStep}
+              zoom={zoom.zoom}
+              onOpen={tray.openAgent}
+              onMain={tray.close}
+              onFold={tray.onFold}
+              onLeave={() => focusComposer(terminalId)}
             />
           )}
         </section>

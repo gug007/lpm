@@ -7,7 +7,7 @@ use crate::agent_conversation::{locate, Body, Item, Polled, Reader, ToolState, T
 use crate::agent_conversation_fork as fork;
 use crate::agent_conversation_media::Found;
 use crate::agent_conversation_rewound as rewound;
-use crate::agent_conversation_subagent::{any_running, Subagents};
+use crate::agent_conversation_subagent::Subagents;
 use crate::agent_conversation_usage::Usage;
 use crate::agent_conversation_whole::with_whole;
 use crate::agent_session_titles::AgentProvider;
@@ -40,6 +40,9 @@ pub(crate) struct Feed {
     project: String,
     limit: usize,
     session: Option<AgentSession>,
+    /// The call that started the subagent whose own conversation this is, in
+    /// place of the session's.
+    agent: Option<String>,
     reader: Option<Reader>,
     /// The reader stands in for a fork that saved nothing yet, up to this time.
     until: Option<i64>,
@@ -67,6 +70,7 @@ impl Feed {
             project,
             limit,
             session: None,
+            agent: None,
             reader: None,
             until: None,
             looked: None,
@@ -78,6 +82,12 @@ impl Feed {
             noted: crate::prompt_origin::noted(),
             subagents: Subagents::default(),
         }
+    }
+
+    /// The conversation of the subagent `call` started.
+    pub(crate) fn of_agent(mut self, call: Option<String>) -> Self {
+        self.agent = call;
+        self
     }
 
     pub(crate) fn read(&mut self, session: Option<AgentSession>) {
@@ -109,8 +119,8 @@ impl Feed {
         }
         // What a running command prints and a subagent does aren't in the
         // transcript: they're read again.
-        let live = |r: &Reader| running(r.items()).is_some() || any_running(r.items());
-        if self.reader.as_ref().is_some_and(live) {
+        let running = |r: &Reader| running(r.items()).is_some();
+        if self.subagents.moved() || self.reader.as_ref().is_some_and(running) {
             self.dirty = true;
         }
     }
@@ -146,7 +156,7 @@ impl Feed {
         }
         self.looked = Some(Instant::now());
         self.dirty = true;
-        let opened = fork::find(&self.project, session).and_then(|found| {
+        let opened = located(&self.project, session, self.agent.as_deref()).and_then(|found| {
             let reader = found.map(|found| {
                 Reader::open(found.transcript, self.limit).map(|reader| (reader, found.until))
             });
@@ -167,7 +177,9 @@ impl Feed {
         let Some(reader) = &self.reader else {
             return (Vec::new(), false);
         };
-        let kept = rewound::kept(self.session.as_ref(), reader.items());
+        // Only the session's own prompts are taken back.
+        let session = self.session.as_ref().filter(|_| self.agent.is_none());
+        let kept = rewound::kept(session, reader.items());
         let mut items: &[Item] = &kept;
         if let Some(until) = self.until {
             items = fork::before(items, until);
@@ -189,7 +201,9 @@ impl Feed {
             self.subagents.fill(&transcript.path, &mut kept);
         }
         self.media.fill(&mut kept);
-        crate::prompt_origin::fill(self.session.as_ref(), &mut kept);
+        if self.agent.is_none() {
+            crate::prompt_origin::fill(self.session.as_ref(), &mut kept);
+        }
         (kept, start > 0 || reader.partial())
     }
 
@@ -199,6 +213,9 @@ impl Feed {
     }
 
     fn usage(&self) -> Option<Usage> {
+        if self.agent.is_some() {
+            return None;
+        }
         crate::agent_conversation_usage::of(self.reader.as_ref()?, self.session.as_ref()?)
     }
 
@@ -236,6 +253,9 @@ impl Feed {
             usage: usage.clone(),
         };
         let mut frame = json!({ "t": "conversation", "id": self.id, "project": self.project });
+        if let Some(agent) = &self.agent {
+            frame["agent"] = json!(agent);
+        }
         if let Some(error) = &now.error {
             if self
                 .sent
@@ -347,11 +367,36 @@ fn transcript(project: &str, session: &AgentSession) -> Result<Option<Transcript
     locate(project, &session.provider, &session.session_id)
 }
 
-/// The session's transcript, or what stands in for it, or `gone` when there's
-/// none to read.
-fn found(project: &str, session: Option<AgentSession>, gone: &str) -> Result<Transcript, String> {
+/// Where a conversation is read from: the session's transcript or what stands
+/// in for it, or with `agent`, the transcript of the subagent that call started.
+fn located(
+    project: &str,
+    session: &AgentSession,
+    agent: Option<&str>,
+) -> Result<Option<fork::Found>, String> {
+    let found = fork::find(project, session)?;
+    let Some(call) = agent else {
+        return Ok(found);
+    };
+    Ok(found.and_then(|found| {
+        let path = crate::agent_conversation_subagent::find(&found.transcript.path, call)?;
+        let provider = found.transcript.provider;
+        Some(fork::Found {
+            transcript: Transcript { provider, path },
+            until: None,
+        })
+    }))
+}
+
+/// The conversation's transcript, or `gone` when there's none to read.
+fn found(
+    project: &str,
+    session: Option<AgentSession>,
+    agent: Option<&str>,
+    gone: &str,
+) -> Result<Transcript, String> {
     let session = session.ok_or_else(|| gone.to_string())?;
-    let found = fork::find(project, &session)?.ok_or_else(|| gone.to_string())?;
+    let found = located(project, &session, agent)?.ok_or_else(|| gone.to_string())?;
     Ok(found.transcript)
 }
 
@@ -359,12 +404,13 @@ fn found(project: &str, session: Option<AgentSession>, gone: &str) -> Result<Tra
 pub(crate) fn page(
     project: &str,
     session: Option<AgentSession>,
+    agent: Option<&str>,
     before: &str,
     limit: usize,
 ) -> Result<Value, String> {
     let gone = || "The conversation has moved on. Open it again.".to_string();
-    let asked = session.clone();
-    let transcript = found(project, session, &gone())?;
+    let asked = session.clone().filter(|_| agent.is_none());
+    let transcript = found(project, session, agent, &gone())?;
     with_whole(transcript, |reader| {
         let items = reader.items();
         let end = items
@@ -383,9 +429,10 @@ pub(crate) fn page(
 pub(crate) fn detail(
     project: &str,
     session: Option<AgentSession>,
+    agent: Option<&str>,
     item: &str,
 ) -> Result<Value, String> {
-    let transcript = found(project, session, NOT_THERE)?;
+    let transcript = found(project, session, agent, NOT_THERE)?;
     let parts = crate::agent_conversation_detail::read(&transcript, item)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| NOT_THERE.to_string())?;
@@ -396,10 +443,11 @@ pub(crate) fn detail(
 pub(crate) fn image(
     project: &str,
     session: Option<AgentSession>,
+    agent: Option<&str>,
     item: &str,
     index: usize,
 ) -> Result<Value, String> {
-    let transcript = found(project, session, NOT_THERE)?;
+    let transcript = found(project, session, agent, NOT_THERE)?;
     let picture = crate::agent_conversation_image::read(&transcript, item, index)?
         .ok_or_else(|| NOT_THERE.to_string())?;
     Ok(json!({ "ok": true, "mime": picture.mime, "data": picture.data }))

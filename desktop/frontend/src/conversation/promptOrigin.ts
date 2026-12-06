@@ -24,6 +24,8 @@ export function originLabel(origin: PromptOrigin): string {
       return origin.name ? `Automation · ${origin.name}` : "Automation";
     case "dictated":
       return "Dictated";
+    case "claude":
+      return "From Claude";
     case "later":
       if (origin.name === "done") return "Sent when done";
       if (origin.name === "limit") return "Sent after the limit reset";

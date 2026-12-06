@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,7 +15,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationAgentRun
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.formatDuration
@@ -117,6 +120,15 @@ internal fun ConversationAgentRow(
             }
         }
         if (expanded) {
+            actions.onOpenAgent?.let { open ->
+                LinkButton(
+                    text = stringResource(R.string.conversation_open_agent),
+                    onClick = { open(item.id) },
+                    modifier = Modifier.heightIn(min = 24.dp),
+                    color = colors.blue,
+                    textStyle = LpmTheme.typography.caption1
+                )
+            }
             ConversationToolDetail(actions.detail(item), tool.path, actions.onOpenPath)
         }
     }
@@ -135,6 +147,21 @@ internal fun agentTime(agent: ConversationRow.Agent, tone: MarkTone, now: Long):
         MarkTone.Done, MarkTone.Failed, MarkTone.Retried ->
             agent.run.took?.let { formatDuration(it.roundToLong()) }
     }
+}
+
+/** "Explore agent · 3m 5s · 31 steps", with the time [agentTime] gives. */
+@Composable
+internal fun agentMeta(run: ConversationAgentRun?, time: String?): String {
+    val kind = run?.kind.orEmpty().replaceFirstChar { it.uppercase() }
+    return listOfNotNull(
+        if (kind.isEmpty()) {
+            stringResource(R.string.conversation_agent)
+        } else {
+            stringResource(R.string.conversation_agent_kind, kind)
+        },
+        time,
+        run?.steps?.let { agentSteps(it) }
+    ).joinToString(" · ")
 }
 
 /** "31 steps". */

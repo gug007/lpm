@@ -7,11 +7,20 @@ extension DemoServer {
     func registerConversationHandlers() {
         register("conversationWatch") { [weak self] o in
             guard let self, let id = o["id"] as? String else { return }
+            if let agent = o["agent"] as? String, !agent.isEmpty {
+                self.world.agentConversationWatches.insert("\(id)/\(agent)")
+                self.push(self.agentConversationFrame(id, agent))
+                return
+            }
             self.world.conversationWatches.insert(id)
             self.push(self.conversationFrame(id, reset: true, items: self.world.conversations[id] ?? []))
         }
         register("conversationUnwatch") { [weak self] o in
             guard let self, let id = o["id"] as? String else { return }
+            if let agent = o["agent"] as? String, !agent.isEmpty {
+                self.world.agentConversationWatches.remove("\(id)/\(agent)")
+                return
+            }
             self.world.conversationWatches.remove(id)
         }
         register("conversationPage") { [weak self] o in
@@ -104,6 +113,10 @@ extension DemoServer {
         }
         guard !finished.isEmpty else { return }
         world.conversations[id] = items
+        for call in finished.compactMap({ $0["id"] as? String })
+        where world.agentConversationWatches.contains("\(id)/\(call)") {
+            push(agentConversationFrame(id, call))
+        }
         guard world.conversationWatches.contains(id) else { return }
         push(conversationFrame(id, reset: false, items: finished))
     }
@@ -118,6 +131,30 @@ extension DemoServer {
         let prompt = demoCountStep(id)
         guard world.conversationWatches.contains(id) else { return }
         push(conversationFrame(id, reset: false, items: (prompt.map { [$0] } ?? []) + [item]))
+    }
+
+    /// A subagent's own conversation: what Claude asked it, and what it's on or what
+    /// it came back with, as its call in the tab's says.
+    private func agentConversationFrame(_ id: String, _ call: String) -> [String: Any] {
+        var frame: [String: Any] = ["t": "conversation", "id": id, "agent": call, "ok": true, "reset": true,
+                                    "more": false]
+        // Before its transcript is there the Mac sends nothing yet, and keeps looking.
+        guard let item = world.conversations[id]?.last(where: { $0["id"] as? String == call }),
+              let run = item["agent"] as? [String: Any] else {
+            frame["items"] = [[String: Any]]()
+            return frame
+        }
+        let at = item["at"] as? Int ?? Int(Date().timeIntervalSince1970 * 1000)
+        var items: [[String: Any]] = [["id": "\(call)/asked", "at": at, "kind": "prompt",
+                                       "text": item["subject"] as? String ?? "", "origin": ["via": "claude"]]]
+        if let report = run["report"] as? String, !report.isEmpty {
+            items.append(["id": "\(call)/report", "at": at, "kind": "text", "text": report])
+        } else if let now = run["now"] as? String, !now.isEmpty {
+            items.append(["id": "\(call)/now", "at": at, "kind": "tool", "what": "search", "verb": "Searching",
+                          "subject": now, "code": true, "state": "running"])
+        }
+        frame["items"] = items
+        return frame
     }
 
     private func conversationFrame(_ id: String, reset: Bool, items: [[String: Any]]) -> [String: Any] {
@@ -158,7 +195,7 @@ extension DemoServer {
         1: ("look", ["kind": "text", "text": "I'll look at the current checkout implementation first."]),
         2: ("explore", ["kind": "tool", "what": "other", "verb": "Ran agent", "subject": "Find where checkout charges the card",
                         "code": false, "state": "done",
-                        "agent": ["kind": "Explore", "took": 41, "steps": 9, "report": exploreReport]]),
+                        "agent": ["kind": "Explore", "took": 41, "steps": 9, "tokens": 31_400, "report": exploreReport]]),
         3: ("read-page", tool("read", "Read", "page.tsx", path: "app/checkout/page.tsx")),
         4: ("read-form", tool("read", "Read", "CheckoutForm.tsx", path: "components/CheckoutForm.tsx")),
         5: ("plan", ["kind": "text", "text": "The form validates and charges the card inline. I'll extract that into a new `lib/payments.ts` module, then split the form into a shipping step and a payment step."]),
@@ -188,17 +225,17 @@ extension DemoServer {
         2: ("explore-tests",
             ["kind": "tool", "what": "other", "verb": "Running agent", "past": "Ran agent",
              "subject": "Find the tests that cover checkout", "code": false, "state": "running",
-             "agent": ["kind": "Explore", "steps": 2, "now": "Searching checkout.test"]],
+             "agent": ["kind": "Explore", "steps": 2, "tokens": 14_200, "now": "Searching checkout.test"]],
             ["kind": "tool", "what": "other", "verb": "Ran agent", "subject": "Find the tests that cover checkout",
              "code": false, "state": "done",
-             "agent": ["kind": "Explore", "took": 28, "steps": 6, "report": testsReport]]),
+             "agent": ["kind": "Explore", "took": 28, "steps": 6, "tokens": 22_800, "report": testsReport]]),
     ]
 
     /// Steps that come in still running, with what they've printed or done so far.
     private static let runningSteps: [Int: [String: Any]] = [
         2: ["kind": "tool", "what": "other", "verb": "Running agent", "past": "Ran agent",
             "subject": "Find where checkout charges the card", "code": false, "state": "running",
-            "agent": ["kind": "Explore", "steps": 4, "now": "Searching /api/charge"]],
+            "agent": ["kind": "Explore", "steps": 4, "tokens": 18_600, "now": "Searching /api/charge"]],
         11: ["kind": "tool", "what": "run", "verb": "Running", "past": "Ran", "subject": "npm test", "code": true, "state": "running",
              "tail": ["✓ lib/payments.test.ts (12 tests)", "✓ components/CheckoutForm.test.tsx (8 tests)",
                       "❯ app/checkout/page.test.tsx 2/3"]],

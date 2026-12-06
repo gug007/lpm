@@ -99,7 +99,12 @@ internal class ConversationActions(
     /** Brings an entry into view. */
     val onShowItem: ((String) -> Unit)? = null,
     /** Puts away a prompt that didn't reach the agent, by its id. */
-    val onDismissSending: (String) -> Unit = {}
+    val onDismissSending: (String) -> Unit = {},
+    /**
+     * Shows the own chat of the agent a call sent off, by the call's id; null where the
+     * Mac can't read it.
+     */
+    val onOpenAgent: ((String) -> Unit)? = null
 ) {
     /** What a prompt's body does with what it names; [prompt] is its entry. */
     fun promptLinks(prompt: String?): ConversationPromptLinks = ConversationPromptLinks(

@@ -144,7 +144,8 @@ ignores, so the phone sends them only where they will get a reply. Today:
 agent's answers for the copy key (`answers`); `"agentConversation"` — an agent tab's
 conversation as a list (`conversationWatch`, `conversationUnwatch`, `conversationPage`,
 `conversationDetail`); `"conversationImages"` — the pictures pasted with a prompt in that
-list (`conversationImage`); `"restartTerminal"` — running an ended
+list (`conversationImage`); `"conversationAgents"` — a Claude Code subagent's own
+conversation, named with `agent` on those requests (An agent's conversation); `"restartTerminal"` — running an ended
 terminal again in its tab (`restartTerminal`); `"agentLaunch"` — `agentOptions`, and
 `newTerminal` starting an agent; `"terminalTyped"` — `newTerminal` with a command `typed`
 at the new shell's prompt; `"agentSessions"` — `agentSessions` and `resumeSession`;
@@ -1145,6 +1146,21 @@ only for a local `claude` or `codex` tab; a tab whose agent hasn't started a
 conversation yet, or that the Mac knows none for, has an empty one. A forked Codex
 tab's starts at the fork: its rollout holds nothing from before it.
 
+When `features` has `"conversationAgents"`, `conversationWatch`, `conversationUnwatch`,
+`conversationPage`, `conversationDetail` and `conversationImage` take an optional
+`"agent": "<entry id>"`: the id of a subagent's call in the tab's conversation (one
+whose entry carries `agent`). The request is then about that subagent's own
+conversation, read from the transcript Claude Code writes for it
+(<session>/subagents/), and the replies and `conversation` frames carry the same
+`agent`. Its first entry is the prompt Claude gave it, with `origin.via` `"claude"`;
+a message a person sent it while it worked shows as a prompt of its own. A watch with
+`agent` is separate from the tab's: the phone keeps both while an agent's chat shows
+over the tab's. Until the Mac finds that transcript the list is empty, and it keeps
+looking while the watch lasts. Only Claude Code tabs have one. The phone can't send an agent a message
+directly: Claude Code has no way in for one typed at the prompt, so the phone sends
+the tab a prompt asking Claude to pass it on with SendMessage, word for word, as the
+desktop does.
+
 | Request | Reply |
 |---|---|
 | `{ "t": "conversationWatch", "id": "<termId>", "project": "<name>", "limit"?: N }` | Pushes `conversation` frames: the newest `limit` entries at once (80 when left out, clamped 1–200, fewer when they come to more than about 512 KiB; the newest always goes out), then what changes, checked every 500 ms — nothing while the conversation is quiet. Watching the same terminal again starts over with a whole list. The watch belongs to the connection: it ends on `conversationUnwatch` or when the socket closes, so the phone sends it again after a reconnect |
@@ -1153,7 +1169,7 @@ tab's starts at the fork: its rollout holds nothing from before it.
 | `{ "t": "conversationDetail", "id": "<termId>", "project": "<name>", "item": "<entry id>", "reqId": <any> }` | `{ "t": "conversationDetail", "id": "<termId>", "ok": true, "item": "<entry id>", "parts": [ConversationPart…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what one tool call was given and what came back, read when its line is opened. `parts` is empty when the line says it all. A call still running has its input alone, so ask again once its `state` changes. Worker thread |
 | `{ "t": "conversationImage", "id": "<termId>", "project": "<name>", "item": "<entry id>", "index": N, "reqId": <any> }` | `{ "t": "conversationImage", "id": "<termId>", "ok": true, "mime": "image/png"\|"image/jpeg"\|…, "data": "<base64>", "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — picture `index` (from 0, below the prompt's `images`) of a `"prompt"` entry, so the list's frames never carry them. It comes as it was pasted, not scaled down: one over 2 MB is refused with "Too large to show here.", so draw it at the size the row needs. Claude Code keeps it in its transcript and Codex in a file it saved, which can be gone ("The image is no longer on this Mac."). Refused once `item` is no longer in the conversation. Only when `features` has `"conversationImages"`. Worker thread |
 
-**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage }`,
+**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "agent"?: "<entry id>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage }`,
 or `{ …, "ok": false, "error": "…" }` when it can't be read. With `reset: true` the
 list is the conversation's newest entries, and `more` says whether earlier ones
 exist: it comes first, and again when the list isn't the same one further on (`/clear`
@@ -1197,7 +1213,7 @@ predates it). And one of:
   until a reply says them, and by a Mac that predates it. While the agent works, the
   working line ends with what the newest turn's entry has written so far, as the
   terminal counts it: "Working · 1m 21s · ↓ 7.1k tokens", from its `outputTokens`, left
-  off while that's 0 or missing. `"origin"?: { "via": "phone"|"automation"|"later"|"dictated",
+  off while that's 0 or missing. `"origin"?: { "via": "phone"|"automation"|"later"|"dictated"|"claude",
   "name"?: "<text>" }` says where a prompt lpm typed in came from: sent from lpm Link, by
   an automation (`name` is its label), by Send later (`name` is `"done"`, `"limit"` or
   `"time"`: when the agent was done, after a usage limit reset, at a time) or dictated in
@@ -1205,7 +1221,9 @@ predates it). And one of:
   prompt the agent writes down within 2 hours; it is left out for a prompt typed in the
   terminal, and by a Mac that predates it. A phone shows it before the prompt's time,
   as the desktop does ("lpm Link", "Automation · nightly", "Sent when done", "Sent after
-  the limit reset", "Sent later", "Dictated").
+  the limit reset", "Sent later", "Dictated"). In a subagent's own conversation (asked for
+  with `agent`), `"claude"` marks what Claude asked it or sent it while it worked, shown as
+  "From Claude"; what a person sent it carries none.
 - `"kind": "text"`, `"text"`, `"media"?: [{ "path", "kind": "image"\|"video", "made"?: true,
   "width"?: N, "height"?: N, "duration"?: N, "poster"? }…]` — what the agent said, as
   markdown, and the pictures and videos it names that are files on the Mac, in the order it
@@ -1249,7 +1267,21 @@ predates it). And one of:
   as they change; `now` goes once it's back. The card then shows how long it has been
   at it, from its `at`, its steps and `now` in the monospaced font. A Mac that
   predates them, a Claude that writes no such transcript and other agents leave them
-  out: the card says "Running".
+  out: the card says "Running". `"tokens": N` is how big its context is, what its
+  newest turn read and wrote (Claude Code's own count): read from that transcript while
+  it works, and from Claude Code's totals once it's back; a Mac that predates it and
+  other agents leave it out. `"ended": true` says its own transcript is over
+  before the session heard back from it, so it no longer counts as at work. While any
+  subagent of the newest turns is out, the phone pins a card of them over the composer:
+  main's line on top ("● main · Waiting on 2 agents", or Claude's own step while it
+  works; filled while main's chat shows) with, at its end, "2 working, 1 back" where
+  there's room, the time since the first agent was sent and an arrow that folds the card
+  to one line (whose chat shows, the tally and a mark per agent). Then a line per agent:
+  its mark, what it was asked, its time; where there's room also its kind when it
+  differs from the one most of them share, its `now` or "Back · N steps" / "Failed ·
+  note", and its tokens ("176k"). An agent's line opens its own conversation (`agent`
+  above); main's, or the open agent's again, goes back to main, and the Working line
+  says "Waiting on N agents".
   A Claude Code `"run"` still `running` carries `"tail": ["…"]`, up to the last three
   lines with something on them that the command has printed so far (escapes taken out,
   a line a progress bar redraws as it was last drawn, each at most 240 characters),

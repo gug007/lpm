@@ -12,7 +12,19 @@ struct WorkingActivity: Equatable {
         if items.last?.tool?.isThought == true { return WorkingActivity(verb: "Thinking") }
         guard let tool = ConversationAsk.waitingStep(items)?.tool else { return nil }
         if tool.isThought { return WorkingActivity(verb: "Thinking") }
+        if tool.agent != nil { return waitingOnAgents(items, subject: tool.subject) }
         return WorkingActivity(verb: tool.verb, subject: tool.subject, code: tool.code)
+    }
+
+    /// Claude only waits while its agents work: "Waiting on 3 agents", or on the one.
+    private static func waitingOnAgents(_ items: [ConversationItem], subject: String) -> WorkingActivity {
+        var n = 0
+        for item in items.reversed() {
+            if item.startsTurn { break }
+            if let tool = item.tool, let run = tool.agent, !run.ended, tool.state == .running { n += 1 }
+        }
+        let on = n > 1 ? "on \(n) agents" : subject.isEmpty ? "on an agent" : "on \(subject)"
+        return WorkingActivity(verb: "Waiting", subject: on)
     }
 
     /// What the live turn has written so far, as the terminal's "↓ 7.1k tokens"

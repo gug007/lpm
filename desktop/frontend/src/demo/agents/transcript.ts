@@ -170,6 +170,28 @@ export function demoConversation(sessionId: string): ConversationItem[] {
   return sessions.get(sessionId)?.items ?? NONE;
 }
 
+const agentChats = new Map<string, ConversationItem[]>();
+
+/** The own chat of the agent call `item` sent off: what Claude asked it and
+ *  the report it came back with. The same list each time, as a poll expects. */
+export function demoAgentConversation(sessionId: string, item: string): ConversationItem[] | null {
+  const step = sessions.get(sessionId)?.steps.get(item);
+  const owner = sessions.get(sessionId)?.items.find((entry) => entry.id === item);
+  if (!step?.agent || !owner) return null;
+  const key = `${sessionId}/${item}`;
+  let chat = agentChats.get(key);
+  if (!chat) {
+    const at = owner.at ?? Date.now();
+    chat = [{ id: `${item}-asked`, at, kind: "prompt", text: step.result, origin: { via: "claude" } }];
+    if (step.agent.report) {
+      const back = at + (step.agent.took ?? 0) * 1000;
+      chat.push({ id: `${item}-report`, at: back, kind: "text", text: step.agent.report });
+    }
+    agentChats.set(key, chat);
+  }
+  return chat;
+}
+
 function toolLine(step: ToolStep): Omit<ToolItem, "id" | "at"> {
   const { label, arg, result, todos, agent } = step;
   if (todos) return { kind: "tool", state: "done", what: "other", verb: "Updated the to-do list", subject: "", todos };

@@ -220,6 +220,10 @@ struct ConversationAgentRun: Equatable {
     let steps: Int?
     let report: String
     let now: String
+    /// How big its context is: what its newest turn read and wrote.
+    let tokens: Int?
+    /// Its own transcript says it's over, before the session heard back from it.
+    let ended: Bool
 
     init(_ o: [String: Any]) {
         kind = o["kind"] as? String ?? ""
@@ -227,6 +231,8 @@ struct ConversationAgentRun: Equatable {
         steps = (o["steps"] as? NSNumber)?.intValue
         report = o["report"] as? String ?? ""
         now = o["now"] as? String ?? ""
+        tokens = (o["tokens"] as? NSNumber)?.intValue
+        ended = o["ended"] as? Bool ?? false
     }
 
     /// "Explore" for the kind "explore"; nil for none.
@@ -240,6 +246,14 @@ extension ConversationTool {
         if running { return start.map { formatDuration(max(0, Int(date.timeIntervalSince($0)))) } ?? "Running" }
         if state == .running { return "Stopped" }
         return agent?.took.map { formatDuration(Int($0.rounded())) }
+    }
+
+    /// "Explore agent · 3m 5s · 31 steps", the time counted up to `date` while it works.
+    func agentMeta(since start: Date?, running: Bool, at date: Date = .now) -> String {
+        var parts = [agent?.kindName.map { "\($0) agent" } ?? "Agent"]
+        if let time = agentTime(since: start, running: running, at: date) { parts.append(time) }
+        if let steps = agent?.steps { parts.append(conversationCount(steps, "step", "steps")) }
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -274,6 +288,8 @@ extension [ConversationPart] {
 /// What the Mac pushes of a watched conversation.
 struct ConversationUpdate {
     let id: String
+    /// The subagent whose own conversation it is, when it's one's.
+    let agent: String?
     /// The newest entries rather than what changed since.
     let reset: Bool
     let items: [ConversationItem]
@@ -284,6 +300,7 @@ struct ConversationUpdate {
 
     init(_ o: [String: Any]) {
         id = o["id"] as? String ?? ""
+        agent = (o["agent"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         reset = o["reset"] as? Bool ?? false
         items = (o["items"] as? [[String: Any]] ?? []).compactMap(ConversationItem.init)
         more = o["more"] as? Bool ?? false
@@ -291,6 +308,9 @@ struct ConversationUpdate {
         error = o["ok"] as? Bool == true
             ? nil : (o["error"] as? String ?? "Couldn't read the conversation.")
     }
+
+    /// Its conversation's key in the store, as `AnswerSource.key`.
+    var key: String { AnswerSource.key(terminal: id, agent: agent) }
 }
 
 /// The entries before one, oldest first.
@@ -304,20 +324,30 @@ struct ConversationPage {
     }
 }
 
+/// A subagent's own conversation goes by the call that sent it off, under `agent`.
 extension Wire {
-    static func conversationWatch(id: String, project: String) -> String {
-        json(["t": "conversationWatch", "id": id, "project": project])
+    private static func named(_ o: [String: Any], _ agent: String?) -> String {
+        var o = o
+        if let agent { o["agent"] = agent }
+        return json(o)
     }
-    static func conversationUnwatch(id: String) -> String {
-        json(["t": "conversationUnwatch", "id": id])
+    static func conversationWatch(id: String, project: String, agent: String? = nil) -> String {
+        named(["t": "conversationWatch", "id": id, "project": project], agent)
     }
-    static func conversationPage(id: String, project: String, before: String, reqId: String) -> String {
-        json(["t": "conversationPage", "id": id, "project": project, "before": before, "reqId": reqId])
+    static func conversationUnwatch(id: String, agent: String? = nil) -> String {
+        named(["t": "conversationUnwatch", "id": id], agent)
     }
-    static func conversationDetail(id: String, project: String, item: String, reqId: String) -> String {
-        json(["t": "conversationDetail", "id": id, "project": project, "item": item, "reqId": reqId])
+    static func conversationPage(id: String, project: String, before: String, reqId: String,
+                                 agent: String? = nil) -> String {
+        named(["t": "conversationPage", "id": id, "project": project, "before": before, "reqId": reqId], agent)
     }
-    static func conversationImage(id: String, project: String, item: String, index: Int, reqId: String) -> String {
-        json(["t": "conversationImage", "id": id, "project": project, "item": item, "index": index, "reqId": reqId])
+    static func conversationDetail(id: String, project: String, item: String, reqId: String,
+                                   agent: String? = nil) -> String {
+        named(["t": "conversationDetail", "id": id, "project": project, "item": item, "reqId": reqId], agent)
+    }
+    static func conversationImage(id: String, project: String, item: String, index: Int, reqId: String,
+                                  agent: String? = nil) -> String {
+        named(["t": "conversationImage", "id": id, "project": project, "item": item, "index": index,
+               "reqId": reqId], agent)
     }
 }

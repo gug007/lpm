@@ -24,6 +24,35 @@ class WorkingActivityTest {
     private val running = ConversationTool.State.Running
 
     @Test
+    fun `waits on the agents Claude sent off while they work`() {
+        fun agent(id: String, subject: String) = ConversationItem(
+            id,
+            ConversationItem.Kind.Tool(
+                ConversationTool(
+                    "other",
+                    "Running",
+                    subject,
+                    false,
+                    "",
+                    null,
+                    null,
+                    "",
+                    running,
+                    agent = ConversationAgentRun()
+                )
+            )
+        )
+        assertEquals(
+            WorkingActivity("Waiting", "on Find callers"),
+            WorkingActivity.of(listOf(prompt, agent("a", "Find callers")))
+        )
+        assertEquals(
+            WorkingActivity("Waiting", "on 2 agents"),
+            WorkingActivity.of(listOf(prompt, agent("a", "Find callers"), agent("b", "Check docs")))
+        )
+    }
+
+    @Test
     fun `names the newest call still running`() {
         val items = listOf(
             prompt,

@@ -1,0 +1,45 @@
+# A subagent Claude sent off has a chat of its own: "Open its chat" under its line in
+# the agents' card shows what Claude asked it and what it came back with, under a bar
+# back to main, and the message box says a message goes to Claude now it's back.
+appId: cx.lpm.mobile
+name: 206-conversation-agent-chat
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "(.*, )?Find the tests that cover checkout.*"
+    timeout: 20000
+# Once it's back, its line holds still.
+- extendedWaitUntil:
+    visible: "(.*, )?Edited README.md.*"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "(.*, )?Find the tests that cover checkout.*"
+    direction: UP
+    centerElement: true
+- tapOn: "(.*, )?Find the tests that cover checkout.*"
+- extendedWaitUntil:
+    visible: "Open its chat"
+    timeout: 5000
+- tapOn: "Open its chat"
+- extendedWaitUntil:
+    visible: "From Claude"
+    timeout: 8000
+- assertVisible: "Checkout is covered by.*"
+- assertVisible: ".*its report went to Claude.*"
+- assertVisible: ".*is back · your message goes to Claude.*"
+- takeScreenshot: 1-agent-chat
+- tapOn: "Back to main"
+- extendedWaitUntil:
+    notVisible: "From Claude"
+    timeout: 5000
+- assertNotVisible: ".*your message goes to Claude.*"
+- takeScreenshot: 2-main

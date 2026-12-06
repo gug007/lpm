@@ -145,4 +145,5 @@ private val PromptOrigin.icon: Int
         PromptOrigin.Via.Automation -> DesignR.drawable.ic_bolt
         PromptOrigin.Via.Later -> DesignR.drawable.ic_schedule
         PromptOrigin.Via.Dictated -> DesignR.drawable.ic_mic
+        PromptOrigin.Via.Claude -> DesignR.drawable.ic_memory
     }

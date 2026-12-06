@@ -319,6 +319,8 @@ final class LpmClient: NSObject {
     static let agentAnswersFeature = "agentAnswers"
     static let agentConversationFeature = "agentConversation"
     static let conversationImagesFeature = "conversationImages"
+    /// The Mac reads a subagent's own conversation, named with `agent`.
+    static let conversationAgentsFeature = "conversationAgents"
     static let restartTerminalFeature = "restartTerminal"
     static let projectAboutFeature = "projectAbout"
     static let linkIconFeature = "linkIcon"
@@ -631,7 +633,7 @@ final class LpmClient: NSObject {
             self.injectInbound(Wire.json([
                 "t": "ready", "serverId": DemoServer.serverId, "serverName": DemoServer.serverName,
                 "features": [ChunkedUpload.feature, Self.serviceLogsWatchFeature, Self.agentAnswersFeature,
-                             Self.agentConversationFeature, Self.rewindAgentFeature,
+                             Self.agentConversationFeature, Self.conversationAgentsFeature, Self.rewindAgentFeature,
                              Self.restartTerminalFeature, Self.agentLaunchFeature, Self.agentSessionsFeature,
                              Self.chatSearchFeature,
                              Self.actionPromptFeature, Self.typedTerminalFeature, Self.listDirFeature, Self.locatePathFeature, Self.tabMenuFeature,
@@ -1052,18 +1054,24 @@ final class LpmClient: NSObject {
         send(Wire.answers(id: id, project: project, limit: limit, reqId: reqId))
     }
     /// Live like a subscription: worth nothing on a later link, which asks again.
-    func watchConversation(id: String, project: String) {
-        sendLive(Wire.conversationWatch(id: id, project: project))
+    func watchConversation(id: String, project: String, agent: String? = nil) {
+        sendLive(Wire.conversationWatch(id: id, project: project, agent: agent))
     }
-    func unwatchConversation(id: String) { sendLive(Wire.conversationUnwatch(id: id)) }
-    func requestConversationPage(id: String, project: String, before: String, reqId: String) {
-        sendLive(Wire.conversationPage(id: id, project: project, before: before, reqId: reqId))
+    func unwatchConversation(id: String, agent: String? = nil) {
+        sendLive(Wire.conversationUnwatch(id: id, agent: agent))
     }
-    func requestConversationDetail(id: String, project: String, item: String, reqId: String) {
-        sendLive(Wire.conversationDetail(id: id, project: project, item: item, reqId: reqId))
+    func requestConversationPage(id: String, project: String, before: String, reqId: String,
+                                 agent: String? = nil) {
+        sendLive(Wire.conversationPage(id: id, project: project, before: before, reqId: reqId, agent: agent))
     }
-    func requestConversationImage(id: String, project: String, item: String, index: Int, reqId: String) {
-        sendLive(Wire.conversationImage(id: id, project: project, item: item, index: index, reqId: reqId))
+    func requestConversationDetail(id: String, project: String, item: String, reqId: String,
+                                   agent: String? = nil) {
+        sendLive(Wire.conversationDetail(id: id, project: project, item: item, reqId: reqId, agent: agent))
+    }
+    func requestConversationImage(id: String, project: String, item: String, index: Int, reqId: String,
+                                  agent: String? = nil) {
+        sendLive(Wire.conversationImage(id: id, project: project, item: item, index: index, reqId: reqId,
+                                        agent: agent))
     }
     func uploadBlob(_ id: String, _ b64: String, mime: String, name: String?, reqId: String) {
         send(Wire.upload(id: id, data: b64, mime: mime, name: name, reqId: reqId))

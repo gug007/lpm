@@ -89,6 +89,32 @@ fn a_running_subagent_shows_its_steps_and_the_newest_as_it_works() {
 }
 
 #[test]
+fn a_running_subagent_counts_the_tokens_of_its_newest_turn() {
+    let dir = tempfile::tempdir().unwrap();
+    let (transcript, steps) = session(dir.path(), "toolu_1");
+    let mut items = vec![agent_call("toolu_1")];
+    let turn = |id: &str, read: u64, cached: u64, wrote: u64| {
+        let content =
+            [json!({"type": "tool_use", "id": id, "name": "Grep", "input": {"pattern": "x"}})];
+        let usage = json!({"input_tokens": read, "cache_read_input_tokens": cached, "output_tokens": wrote});
+        json!({"type": "assistant", "message": {"content": content, "usage": usage}}).to_string()
+            + "\n"
+    };
+    append(&steps, &turn("t1", 10, 4_000, 90));
+    append(&steps, &result("t1"));
+    append(&steps, &turn("t2", 20, 9_000, 180));
+    let mut subagents = Subagents::default();
+    subagents.fill(&transcript, &mut items);
+    assert_eq!(run(&items[0]).tokens, Some(9_200));
+
+    let text = json!({"type": "assistant", "message": {"content": [{"type": "text", "text": "Done."}],
+        "usage": {"input_tokens": 1, "cache_read_input_tokens": 9_500, "output_tokens": 40}}});
+    append(&steps, &(text.to_string() + "\n"));
+    subagents.fill(&transcript, &mut items);
+    assert_eq!(run(&items[0]).tokens, Some(9_541));
+}
+
+#[test]
 fn a_subagent_with_no_transcript_keeps_its_card() {
     let dir = tempfile::tempdir().unwrap();
     let (transcript, _) = session(dir.path(), "toolu_1");
@@ -118,4 +144,97 @@ fn a_line_too_long_to_read_at_once_is_passed_over() {
     }
     assert_eq!(run(&items[0]).steps, Some(1));
     assert_eq!(run(&items[0]).now, "Running npm test");
+}
+
+fn away(id: &str) -> Item {
+    let mut item = agent_call(id);
+    if let Body::Tool(call) = &mut item.body {
+        call.over(ToolState::Done);
+        call.note = AWAY.into();
+    }
+    item
+}
+
+fn prompt(id: &str) -> Item {
+    Item {
+        id: id.into(),
+        at: None,
+        body: Body::Prompt {
+            text: id.into(),
+            images: 0,
+            turn: None,
+            origin: None,
+        },
+    }
+}
+
+#[test]
+fn a_background_subagent_is_followed_past_the_turn_that_sent_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (transcript, steps) = session(dir.path(), "toolu_1");
+    append(
+        &steps,
+        &uses("t1", "Read", json!({"file_path": "src/app.ts"})),
+    );
+    let mut items = vec![prompt("p1"), away("toolu_1"), prompt("p2")];
+    let mut subagents = Subagents::default();
+    subagents.fill(&transcript, &mut items);
+    assert_eq!(run(&items[1]).steps, Some(1));
+    assert_eq!(run(&items[1]).now, "Reading app.ts");
+    assert!(!run(&items[1]).ended);
+    assert!(!subagents.moved());
+    append(&steps, &uses("t2", "Grep", json!({"pattern": "retry"})));
+    assert!(subagents.moved());
+}
+
+#[test]
+fn a_subagent_whose_meta_says_finished_has_ended() {
+    let dir = tempfile::tempdir().unwrap();
+    let (transcript, steps) = session(dir.path(), "toolu_1");
+    append(
+        &steps,
+        &uses("t1", "Read", json!({"file_path": "src/app.ts"})),
+    );
+    let meta = json!({"toolUseId": "toolu_1", "finished": true});
+    fs::write(steps.with_extension("meta.json"), meta.to_string()).unwrap();
+    let mut items = vec![away("toolu_1")];
+    let mut subagents = Subagents::default();
+    subagents.fill(&transcript, &mut items);
+    assert!(run(&items[0]).ended);
+    assert_eq!(run(&items[0]).steps, Some(1));
+    append(&steps, &uses("t2", "Grep", json!({"pattern": "retry"})));
+    assert!(!subagents.moved());
+}
+
+#[test]
+fn a_subagent_long_quiet_with_no_transcript_has_ended() {
+    let dir = tempfile::tempdir().unwrap();
+    let (transcript, _) = session(dir.path(), "toolu_1");
+    let long_ago = chrono::Utc::now().timestamp_millis() - 2 * 60 * 60 * 1000;
+    let mut items = vec![away("toolu_2"), away("toolu_3")];
+    items[0].at = Some(long_ago);
+    items[1].at = Some(chrono::Utc::now().timestamp_millis());
+    Subagents::default().fill(&transcript, &mut items);
+    assert!(run(&items[0]).ended);
+    assert!(!run(&items[1]).ended);
+}
+
+#[test]
+fn a_subagent_back_is_let_go() {
+    let dir = tempfile::tempdir().unwrap();
+    let (transcript, steps) = session(dir.path(), "toolu_1");
+    let mut subagents = Subagents::default();
+    subagents.fill(&transcript, &mut [away("toolu_1")]);
+    append(
+        &steps,
+        &uses("t1", "Read", json!({"file_path": "src/app.ts"})),
+    );
+    assert!(subagents.moved());
+    let mut back = agent_call("toolu_1");
+    if let Body::Tool(call) = &mut back.body {
+        call.over(ToolState::Done);
+    }
+    subagents.fill(&transcript, &mut [back]);
+    append(&steps, &uses("t2", "Grep", json!({"pattern": "retry"})));
+    assert!(!subagents.moved());
 }

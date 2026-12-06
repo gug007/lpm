@@ -277,6 +277,9 @@ internal class DemoWorld(val clock: Clock) {
     val conversations = mutableMapOf<String, MutableList<Dict>>()
     val conversationWatches = mutableSetOf<String>()
 
+    /** The subagents' own conversations watched, as "terminal/call". */
+    val agentConversationWatches = mutableSetOf<String>()
+
     // Jobs (automations)
 
     data class JobRun(

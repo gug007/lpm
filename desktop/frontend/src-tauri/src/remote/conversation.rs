@@ -23,12 +23,19 @@ use std::time::Duration;
 pub(crate) const FEATURE: &str = "agentConversation";
 /// The phone may send `conversationImage`.
 pub(crate) const IMAGES_FEATURE: &str = "conversationImages";
+/// The phone may name a subagent with `agent`, to read its own conversation.
+pub(crate) const AGENTS_FEATURE: &str = "conversationAgents";
 
 const POLL: Duration = Duration::from_millis(500);
 
-/// The connection's watch-map key for one terminal's conversation.
-pub(super) fn key(terminal: &str) -> String {
-    format!("conversation\u{0}{terminal}")
+/// The connection's watch-map key for one terminal's conversation, or one of
+/// its subagents'.
+pub(super) fn key(terminal: &str, agent: &str) -> String {
+    if agent.is_empty() {
+        format!("conversation\u{0}{terminal}")
+    } else {
+        format!("conversation\u{0}{terminal}\u{0}{agent}")
+    }
 }
 
 pub(super) fn watch(hub: &RemoteHub, out: SyncSender<String>, v: &Value) -> Arc<AtomicBool> {
@@ -40,8 +47,9 @@ pub(super) fn watch(hub: &RemoteHub, out: SyncSender<String>, v: &Value) -> Arc<
         str_arg(v, "project").to_string(),
     );
     let limit = limit(v);
+    let agent = agent_arg(v).map(str::to_string);
     std::thread::spawn(move || {
-        let mut feed = Feed::new(id.clone(), project, limit);
+        let mut feed = Feed::new(id.clone(), project, limit).of_agent(agent);
         while !stopped.load(Ordering::SeqCst) {
             let session = hub.inner.agent_sessions.lock().unwrap().get(&id).cloned();
             feed.read(session);
@@ -67,19 +75,28 @@ pub(super) fn handle(hub: &RemoteHub, out: &SyncSender<String>, t: &str, v: &Val
     let session = hub.inner.agent_sessions.lock().unwrap().get(&id).cloned();
     let (t, v, out) = (t.to_string(), v.clone(), out.clone());
     std::thread::spawn(move || {
+        let agent = agent_arg(&v);
         let answer = match t.as_str() {
-            "conversationPage" => page(&project, session, str_arg(&v, "before"), limit(&v)),
-            "conversationImage" => image(&project, session, str_arg(&v, "item"), index(&v)),
-            _ => detail(&project, session, str_arg(&v, "item")),
+            "conversationPage" => page(&project, session, agent, str_arg(&v, "before"), limit(&v)),
+            "conversationImage" => image(&project, session, agent, str_arg(&v, "item"), index(&v)),
+            _ => detail(&project, session, agent, str_arg(&v, "item")),
         };
         let mut reply = answer.unwrap_or_else(|e| json!({ "ok": false, "error": e }));
         reply["t"] = json!(t);
         reply["id"] = json!(id);
+        if let Some(agent) = agent {
+            reply["agent"] = json!(agent);
+        }
         if let Some(req_id) = v.get("reqId") {
             reply["reqId"] = req_id.clone();
         }
         let _ = out.try_send(reply.to_string());
     });
+}
+
+/// The subagent call a request is about, when it's about one's own conversation.
+fn agent_arg(v: &Value) -> Option<&str> {
+    Some(str_arg(v, "agent")).filter(|agent| !agent.is_empty())
 }
 
 fn index(v: &Value) -> usize {

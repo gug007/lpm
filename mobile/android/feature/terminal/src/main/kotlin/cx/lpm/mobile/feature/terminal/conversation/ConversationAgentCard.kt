@@ -128,13 +128,25 @@ internal fun ConversationAgentCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Box(Modifier.heightIn(min = 24.dp), contentAlignment = Alignment.CenterStart) {
+            Row(
+                Modifier.heightIn(min = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 LinkButton(
                     text = stringResource(link(expanded, report = report.isNotEmpty())),
                     onClick = { expanded = !expanded },
                     color = colors.blue,
                     textStyle = LpmTheme.typography.caption1
                 )
+                actions.onOpenAgent?.let { open ->
+                    LinkButton(
+                        text = stringResource(R.string.conversation_open_agent),
+                        onClick = { open(item.id) },
+                        color = colors.blue,
+                        textStyle = LpmTheme.typography.caption1
+                    )
+                }
             }
             if (expanded) {
                 ConversationToolDetail(actions.detail(item), tool.path, actions.onOpenPath)
@@ -166,19 +178,10 @@ private fun link(expanded: Boolean, report: Boolean): Int = when {
 private fun meta(row: ConversationRow.Agent, tone: MarkTone): AnnotatedString {
     val tool = row.tool
     val now = tickingNow(enabled = tone == MarkTone.Running && row.item.at != null)
-    val kind = row.run.kind.replaceFirstChar { it.uppercase() }
-    val parts = listOfNotNull(
-        if (kind.isEmpty()) {
-            stringResource(R.string.conversation_agent)
-        } else {
-            stringResource(R.string.conversation_agent_kind, kind)
-        },
-        agentTime(row, tone, now),
-        row.run.steps?.let { agentSteps(it) }
-    )
+    val meta = agentMeta(row.run, agentTime(row, tone, now))
     val red = LpmTheme.colors.red
     return buildAnnotatedString {
-        append(parts.joinToString(" · "))
+        append(meta)
         if (tool.state == ConversationTool.State.Failed && tool.note.isNotEmpty()) {
             withStyle(SpanStyle(color = red)) { append(" · ${tool.note}") }
         }

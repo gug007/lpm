@@ -24,8 +24,9 @@ export interface TurnStats {
 }
 
 // Who lpm typed a prompt in for (prompt_origin.rs): lpm Link, an automation,
-// Send later or dictation. `name` is the automation's, or which Send later.
-export type PromptVia = "phone" | "automation" | "later" | "dictated";
+// Send later or dictation, or in an agent's own chat, Claude. `name` is the
+// automation's, or which Send later.
+export type PromptVia = "phone" | "automation" | "later" | "dictated" | "claude";
 
 export interface PromptOrigin {
   via: PromptVia;
@@ -86,6 +87,10 @@ export interface AgentRun {
   steps?: number;
   report?: string;
   now?: string;
+  /** How big its context is: what its newest turn read and wrote. */
+  tokens?: number;
+  /** Its own transcript says it's over, before the session heard back from it. */
+  ended?: boolean;
 }
 
 export interface ToolItem extends Entry {

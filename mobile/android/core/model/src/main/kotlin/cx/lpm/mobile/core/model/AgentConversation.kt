@@ -188,7 +188,11 @@ data class ConversationAgentRun(
     val steps: Int? = null,
     val report: String = "",
     /** While it works: the newest step it has taken ("Searching retry"). */
-    val now: String = ""
+    val now: String = "",
+    /** How big its context is: what its newest turn read and wrote. */
+    val tokens: Long? = null,
+    /** Its own transcript says it's over, before the session heard back from it. */
+    val ended: Boolean = false
 ) {
     companion object {
         fun parse(o: JsonObject): ConversationAgentRun = ConversationAgentRun(
@@ -196,7 +200,9 @@ data class ConversationAgentRun(
             took = o.number("took"),
             steps = o.numberLong("steps")?.toInt(),
             report = o.string("report").orEmpty(),
-            now = o.string("now").orEmpty()
+            now = o.string("now").orEmpty(),
+            tokens = o.numberLong("tokens"),
+            ended = o.bool("ended") ?: false
         )
     }
 }
@@ -227,11 +233,17 @@ data class ConversationUpdate(
     val more: Boolean,
     val error: String?,
     /** How full the agent's context is; null in a frame that leaves it as it was. */
-    val usage: ConversationUsage? = null
+    val usage: ConversationUsage? = null,
+    /** The subagent whose own conversation it is, when it's one's. */
+    val agent: String? = null
 ) {
+    /** Its conversation's key in the store, as [conversationKey]. */
+    val key: String get() = conversationKey(id, agent)
+
     companion object {
         fun parse(o: JsonObject): ConversationUpdate = ConversationUpdate(
             id = o.string("id").orEmpty(),
+            agent = o.string("agent")?.takeIf { it.isNotEmpty() },
             reset = o.bool("reset") ?: false,
             items = o.objects("items").orEmpty().mapNotNull(ConversationItem::parse),
             more = o.bool("more") ?: false,
@@ -243,6 +255,19 @@ data class ConversationUpdate(
             usage = o.obj("usage")?.let(ConversationUsage::parse)
         )
     }
+}
+
+/**
+ * A conversation's key in the store: its terminal's, or for the own conversation of a
+ * subagent the tab's Claude sent off, the terminal's with the call that sent it after it.
+ */
+fun conversationKey(terminal: String, agent: String?): String =
+    if (agent.isNullOrEmpty()) terminal else "$terminal\u0000$agent"
+
+/** The terminal and the subagent's call a [conversationKey] names. */
+fun splitConversationKey(key: String): Pair<String, String?> {
+    val at = key.indexOf('\u0000')
+    return if (at < 0) key to null else key.substring(0, at) to key.substring(at + 1)
 }
 
 /** The entries before one, oldest first. */

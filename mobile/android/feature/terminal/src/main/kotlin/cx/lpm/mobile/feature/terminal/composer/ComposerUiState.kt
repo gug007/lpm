@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.data.dictation.DictationFailure
 import cx.lpm.mobile.core.data.dictation.DictationState
 import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.model.ComposerAction
+import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.SlashCommand
 
@@ -79,7 +80,9 @@ data class ComposerUiState(
     /** The agent's question the field writes an answer for, in place of a prompt. */
     val ask: ComposerAsk? = null,
     /** Why the last answer written here didn't go. */
-    val askProblem: AskAnswerProblem? = null
+    val askProblem: AskAnswerProblem? = null,
+    /** The agent whose own chat shows over the tab's, while the chat does. */
+    val openAgent: OpenAgent? = null
 ) {
     /**
      * What the next prompt asks the agent for instead of a text answer; nothing while the

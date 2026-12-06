@@ -12,7 +12,8 @@ data class PromptOrigin(
         Phone("phone"),
         Automation("automation"),
         Later("later"),
-        Dictated("dictated")
+        Dictated("dictated"),
+        Claude("claude")
     }
 
     /** What its mark says, as on the desktop. */
@@ -23,6 +24,8 @@ data class PromptOrigin(
             Via.Automation -> name?.let { "Automation · $it" } ?: "Automation"
 
             Via.Dictated -> "Dictated"
+
+            Via.Claude -> "From Claude"
 
             Via.Later -> when (name) {
                 "done" -> "Sent when done"

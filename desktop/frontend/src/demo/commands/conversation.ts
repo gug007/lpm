@@ -1,6 +1,6 @@
 import type { CommandMap } from "../backend";
 import type { ConversationItem } from "../../conversation/types";
-import { demoConversation, demoEdits, demoStepParts, forkConversation } from "../agents/transcript";
+import { demoAgentConversation, demoConversation, demoEdits, demoStepParts, forkConversation } from "../agents/transcript";
 import { demoUsage } from "../agents/turnTokens";
 import { project } from "./state";
 
@@ -9,11 +9,21 @@ import { project } from "./state";
 // since, as the Mac's feed does, and a list started afresh whole.
 const watched = new Map<string, { items: ConversationItem[]; sent: number; edit: number }>();
 
+// An agent whose transcript isn't there yet reads as empty, as on the Mac,
+// which keeps looking.
+const UNSEEN: ConversationItem[] = [];
+
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
 export const conversationCommands: CommandMap = {
   agent_conversation_poll: (args) => {
     const sessionId = str(args.sessionId);
+    if (args.agent) {
+      const items = demoAgentConversation(sessionId, str(args.agent)) ?? UNSEEN;
+      if (watched.get(str(args.watch))?.items === items) return null;
+      watched.set(str(args.watch), { items, sent: items.length, edit: 0 });
+      return { ok: true, reset: true, items: structuredClone(items), more: false };
+    }
     const items = demoConversation(sessionId);
     const last = watched.get(str(args.watch));
     const reset = last?.items !== items;

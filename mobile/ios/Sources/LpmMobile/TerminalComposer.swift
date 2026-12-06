@@ -459,6 +459,11 @@ struct TerminalComposer: View {
                              onSwitch: { store.switchTab($0) },
                              onClose: { store.closeTab($0) })
                 .equatable()
+            if askTarget == nil, let openAgent {
+                ComposerAgentBanner(agent: openAgent) { model.conversations.openAgent(termId, nil) }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+            }
             if let askTarget {
                 ComposerAskBanner(target: askTarget, canSend: canSend,
                                   onApprove: { sendComposed(approve: true) },
@@ -846,7 +851,8 @@ struct TerminalComposer: View {
                     .padding(.vertical, 8)
                     .allowsHitTesting(false)
             }
-            TextField(askTarget?.placeholder ?? answerKind?.placeholder ?? placeholder,
+            TextField(askTarget?.placeholder ?? answerKind?.placeholder
+                      ?? openAgent.flatMap { $0.working ? "Message \($0.name)…" : nil } ?? placeholder,
                       text: store.textBinding, axis: .vertical)
                 .font(.body)
                 .lineLimit(1...(isFull ? fullLineLimit : 5))
@@ -1116,7 +1122,14 @@ struct TerminalComposer: View {
             toast = ComposerToast(text: AskReply.waitTitle, detail: AskReply.waitDetail)
             return .held
         }
+        let text = openAgent.flatMap { $0.working ? ConversationAgentsTray.forwarded(to: $0.name, text) : nil } ?? text
         return model.submit(termId, text) ? .sent : .offline
+    }
+
+    /// The agent whose own chat shows over the tab's, while the chat does.
+    private var openAgent: OpenAgent? {
+        guard onSend == nil, viewMode?.wrappedValue == .conversation else { return nil }
+        return model.conversations.openAgents[termId]
     }
 
     private var notSentWarning: String {

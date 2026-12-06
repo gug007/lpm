@@ -110,7 +110,7 @@ export function useConversationScroll(
   }, [scroller, zoom, toEnd, place]);
 
   useEffect(() => {
-    if (!onScreen || !atEnd || !lastId) return;
+    if (!seenKey || !onScreen || !atEnd || !lastId) return;
     const timer = setTimeout(() => markSeen(seenKey, lastId), SEEN_AFTER_MS);
     return () => clearTimeout(timer);
   }, [onScreen, atEnd, lastId, seenKey]);

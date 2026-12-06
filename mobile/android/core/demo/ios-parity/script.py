@@ -146,6 +146,11 @@ at(3800, 'claim', id='demo-storefront-1')
 # claude
 at(3900, 'conversationWatch', id='demo-storefront-claude', project='storefront')
 at(4000, 'sub', id='demo-storefront-claude')
+# a subagent's own chat, watched from before Claude sends it off until it's back, and
+# one Claude never sent
+at(4050, 'conversationWatch', id='demo-storefront-claude', project='storefront', agent='demo-storefront-claude/explore-tests')
+at(4050, 'conversationWatch', id='demo-storefront-claude', project='storefront', agent='demo-storefront-claude/nope')
+at(4050, 'conversationUnwatch', id='demo-storefront-claude', agent='demo-storefront-claude/nope')
 at(4500, 'in', id='demo-storefront-claude', d='hi there\x7f\x7f\x7fe\r')
 at(42000, 'in', id='demo-storefront-claude', d='\x1b[200~Add tests\rand docs\x1b[201~')
 at(42100, 'in', id='demo-storefront-claude', d='\r')
@@ -176,6 +181,7 @@ at(47000, 'clearStatus', project='storefront', paneId='demo-storefront-claude', 
 at(47100, 'sub', id='demo-storefront-claude')
 at(47200, 'unsub', id='demo-storefront-claude')
 at(47200, 'conversationUnwatch', id='demo-storefront-claude')
+at(47200, 'conversationUnwatch', id='demo-storefront-claude', agent='demo-storefront-claude/explore-tests')
 # its conversation, followed until then and read back: a step's detail, one long gone
 at(47300, 'conversationWatch', id='demo-storefront-claude', project='storefront')
 at(47300, 'conversationUnwatch', id='demo-storefront-claude'); at(47300, 'conversationWatch')

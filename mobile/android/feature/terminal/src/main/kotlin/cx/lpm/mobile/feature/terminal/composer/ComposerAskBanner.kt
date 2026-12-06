@@ -43,7 +43,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.ui.answerName
 import cx.lpm.mobile.feature.terminal.R
 
-private val BannerShape = RoundedCornerShape(10.dp)
+internal val BannerShape = RoundedCornerShape(10.dp)
 private val ButtonShape = RoundedCornerShape(6.dp)
 
 /**
@@ -132,8 +132,9 @@ internal fun ComposerAskBanner(
     }
 }
 
+/** A button on a banner over the message box: dimmed while pressed or off. */
 @Composable
-private fun BannerButton(
+internal fun BannerButton(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

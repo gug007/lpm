@@ -10,6 +10,7 @@ struct ConversationAgentRow: View {
     let tool: ConversationTool
     let live: Bool
     let onOpenPath: (String) -> Void
+    @Environment(\.openConversationAgent) private var openAgent
 
     private var running: Bool { live && tool.state == .running }
     private var run: ConversationAgentRun? { tool.agent }
@@ -52,6 +53,10 @@ struct ConversationAgentRow: View {
                     .layoutPriority(1)
             }
         } detail: {
+            if let openAgent {
+                Button { openAgent(item.id) } label: { ConversationLinkLabel("Open its chat") }
+                .buttonStyle(.plain)
+            }
             ConversationToolDetail(source: source, item: item, tool: tool, onOpenPath: onOpenPath)
         }
     }

@@ -163,6 +163,27 @@
     <string name="conversation_mark_stopped">Stopped</string>
     <string name="conversation_step_stopped">stopped</string>
     <string name="conversation_show_report">Show the full report</string>
+    <string name="conversation_open_agent">Open its chat</string>
+    <string name="conversation_agents_list">Agents</string>
+    <string name="conversation_agents_main">main</string>
+    <string name="conversation_agents_tally">· %1$s</string>
+    <string name="conversation_agents_hide">Hide the agents: %1$s</string>
+    <string name="conversation_agents_unfold">Show the agents: %1$s</string>
+    <string name="conversation_agent_line_starting">Starting</string>
+    <string name="conversation_agent_line_back">Back</string>
+    <string name="conversation_agent_line_back_steps">Back · %1$s</string>
+    <string name="conversation_agent_line_failed">Failed</string>
+    <string name="conversation_agent_line_failed_note">Failed · %1$s</string>
+    <string name="conversation_agent_status_working">Working</string>
+    <string name="conversation_agent_status_failed">Failed</string>
+    <string name="conversation_agent_status_failed_note">Failed · %1$s</string>
+    <string name="conversation_agent_status_back">Back</string>
+    <string name="conversation_agent_status_back_after">Back after %1$s</string>
+    <string name="conversation_agent_status_report">its report went to Claude</string>
+    <string name="conversation_agent_back_main">Back to main</string>
+    <string name="composer_agent_working">%1$s · Claude passes your message on</string>
+    <string name="composer_agent_back">%1$s is back · your message goes to Claude</string>
+    <string name="composer_message_agent">Message %1$s…</string>
     <string name="conversation_hide_report">Hide the full report</string>
     <string name="conversation_show_details">Show details</string>
     <string name="conversation_hide_details">Hide details</string>
@@ -190,6 +211,26 @@
     <plurals name="conversation_retried">
         <item quantity="one">%d retried</item>
         <item quantity="other">%d retried</item>
+    </plurals>
+    <plurals name="conversation_agents_more_back">
+        <item quantity="one">Show %1$d more (back)</item>
+        <item quantity="other">Show %1$d more (back)</item>
+    </plurals>
+    <plurals name="conversation_agents_more">
+        <item quantity="one">Show %1$d more</item>
+        <item quantity="other">Show %1$d more</item>
+    </plurals>
+    <plurals name="conversation_agents_working">
+        <item quantity="one">%1$d working</item>
+        <item quantity="other">%1$d working</item>
+    </plurals>
+    <plurals name="conversation_agents_back">
+        <item quantity="one">%1$d back</item>
+        <item quantity="other">%1$d back</item>
+    </plurals>
+    <plurals name="conversation_agents_failed">
+        <item quantity="one">%1$d failed</item>
+        <item quantity="other">%1$d failed</item>
     </plurals>
     <plurals name="conversation_agent_steps">
         <item quantity="one">%1$s step</item>

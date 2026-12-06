@@ -169,6 +169,13 @@ pub(crate) struct AgentRun {
     pub(crate) report: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) now: String,
+    /// How big its context is: what its newest turn read and wrote.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tokens: Option<u64>,
+    /// Its own transcript says it's over, or went quiet long ago, before the
+    /// session heard back from it.
+    #[serde(skip_serializing_if = "is_false")]
+    pub(crate) ended: bool,
 }
 
 impl ToolCall {
@@ -257,6 +264,17 @@ pub(crate) struct Transcript {
     pub(crate) path: PathBuf,
 }
 
+impl Transcript {
+    /// One of Claude Code's subagents, kept beside its session's transcript in
+    /// `<session>/subagents/`.
+    pub(crate) fn subagent(&self) -> bool {
+        self.path
+            .parent()
+            .and_then(Path::file_name)
+            .is_some_and(|dir| dir == "subagents")
+    }
+}
+
 /// The transcript of a session, or `None` while the CLI hasn't started one.
 pub(crate) fn locate(
     project: &str,
@@ -276,8 +294,9 @@ enum Parser {
 }
 
 impl Parser {
-    fn new(provider: &AgentProvider) -> Self {
-        match provider {
+    fn new(transcript: &Transcript) -> Self {
+        match transcript.provider {
+            AgentProvider::Claude if transcript.subagent() => Parser::Claude(ClaudeParser::subagent()),
             AgentProvider::Claude => Parser::Claude(ClaudeParser::default()),
             AgentProvider::Codex => Parser::Codex(CodexParser::default()),
         }
@@ -359,7 +378,7 @@ impl Reader {
         let len = std::fs::metadata(&transcript.path)?.len();
         let start = len.saturating_sub(window);
         let mut reader = Self {
-            parser: Parser::new(&transcript.provider),
+            parser: Parser::new(&transcript),
             transcript,
             offset: start,
             seen: len,

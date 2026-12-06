@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationUpdate
 import cx.lpm.mobile.core.model.ConversationUsage
+import cx.lpm.mobile.core.model.OpenAgent
 
 /** One terminal's conversation as the phone has it. */
 data class ConversationList(
@@ -113,5 +114,12 @@ data class ConversationState(
      */
     val held: Map<String, ConversationDetail.Parts> = emptyMap(),
     /** Prompts' attached images by [ConversationStore.imageKey], fetched as they show. */
-    val images: Map<String, ConversationImage> = emptyMap()
+    val images: Map<String, ConversationImage> = emptyMap(),
+    /**
+     * The agent whose own chat shows over each tab's, by terminal, kept current by the
+     * tab's chat, which knows whether it's still at work.
+     */
+    val openAgents: Map<String, OpenAgent> = emptyMap(),
+    /** The tabs whose list of agents is folded to one line. */
+    val foldedTrays: Set<String> = emptySet()
 )

@@ -11,6 +11,8 @@ export interface AgentSessionRef {
   sessionId: string;
   /** A Claude fork that saved nothing yet: the session it branched from. */
   forkedFrom?: string;
+  /** The call that sent off a subagent: its own conversation, in place of the session's. */
+  agent?: string;
 }
 
 // Every agent whose past conversations Resume session lists. Claude and Codex

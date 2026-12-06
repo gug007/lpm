@@ -71,7 +71,9 @@ internal class ComposerCallbacks(
     /** The answer to the agent's question sent with a yes, from its banner. */
     val onApproveAsk: () -> Unit = {},
     /** The answer to the agent's question put away, from its banner. */
-    val onCancelAsk: () -> Unit = {}
+    val onCancelAsk: () -> Unit = {},
+    /** Back from an agent's own chat to the tab's, from its banner. */
+    val onBackToMain: () -> Unit = {}
 )
 
 /**
@@ -143,6 +145,13 @@ internal fun TerminalComposer(
             onSwitch = callbacks.onSwitchTab,
             onClose = callbacks.onCloseTab
         )
+        state.openAgent?.takeIf { state.ask == null }?.let { agent ->
+            ComposerAgentBanner(
+                agent = agent,
+                onBack = callbacks.onBackToMain,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
+            )
+        }
         state.ask?.let {
             ComposerAskBanner(
                 target = it.target,

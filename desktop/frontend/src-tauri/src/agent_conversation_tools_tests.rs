@@ -236,7 +236,7 @@ fn a_subagent_comes_back_with_its_run() {
     let content = json!([{"type": "text", "text": "Found 4 forms."}]);
     let detail = json!({
         "status": "completed", "agentType": "Explore", "content": content,
-        "totalDurationMs": 185_400, "totalToolUseCount": 31,
+        "totalDurationMs": 185_400, "totalToolUseCount": 31, "totalTokens": 41_250,
     });
     let result = json!({"content": "Found 4 forms.\nagentId: a1 (use SendMessage)\n<usage>tokens: 9</usage>"});
     let call = done_with("Agent", input.clone(), result.clone(), detail);
@@ -246,6 +246,7 @@ fn a_subagent_comes_back_with_its_run() {
         (run.kind.as_str(), run.took, run.steps),
         ("Explore", Some(185), Some(31))
     );
+    assert_eq!(run.tokens, Some(41_250));
     assert_eq!(run.report, "Found 4 forms.");
     let handed = json!({"isAsync": false, "handbackReport": {"text": "Sent back."}, "content": []});
     assert_eq!(

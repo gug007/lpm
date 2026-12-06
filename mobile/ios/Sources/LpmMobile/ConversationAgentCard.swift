@@ -10,6 +10,7 @@ struct ConversationAgentCard: View {
     let run: ConversationAgentRun
     let live: Bool
     let onOpenPath: (String) -> Void
+    @Environment(\.openConversationAgent) private var openAgent
     @State private var expanded = false
 
     private var running: Bool { live && tool.state == .running }
@@ -53,14 +54,14 @@ struct ConversationAgentCard: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
             }
-            Button { expanded.toggle() } label: {
-                Text(link(report: !report.isEmpty))
-                    .font(.caption)
-                    .foregroundStyle(.blue)
-                    .frame(minHeight: 24)
-                    .contentShape(Rectangle())
+            HStack(spacing: 16) {
+                Button { expanded.toggle() } label: { ConversationLinkLabel(link(report: !report.isEmpty)) }
+                    .buttonStyle(.plain)
+                if let openAgent {
+                    Button { openAgent(item.id) } label: { ConversationLinkLabel("Open its chat") }
+                        .buttonStyle(.plain)
+                }
             }
-            .buttonStyle(.plain)
             if expanded {
                 ConversationToolDetail(source: source, item: item, tool: tool, onOpenPath: onOpenPath)
             }
@@ -77,15 +78,13 @@ struct ConversationAgentCard: View {
 
     /// "Explore agent · 3m 5s · 31 steps", the time counted up to `date` while it works.
     private func meta(at date: Date) -> Text {
-        var parts = [run.kindName.map { "\($0) agent" } ?? "Agent"]
-        if let time = tool.agentTime(since: item.at, running: running, at: date) { parts.append(time) }
-        if let steps = run.steps { parts.append(conversationCount(steps, "step", "steps")) }
-        var text = Text(parts.joined(separator: " · "))
+        var text = Text(tool.agentMeta(since: item.at, running: running, at: date))
         if tool.state == .failed, !tool.note.isEmpty {
             text = text + Text(" · \(tool.note)").foregroundStyle(.red)
         }
         return text
     }
+
 
     private func link(report: Bool) -> String {
         "\(expanded ? "Hide" : "Show") \(report ? "the full report" : "details")"
@@ -93,5 +92,20 @@ struct ConversationAgentCard: View {
 
     private var spoken: String {
         [title, tool.note.isEmpty ? nil : tool.note].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// A link's words under an agent's card or row.
+struct ConversationLinkLabel: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.blue)
+            .frame(minHeight: 24)
+            .contentShape(Rectangle())
     }
 }

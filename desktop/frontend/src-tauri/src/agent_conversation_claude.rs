@@ -11,6 +11,7 @@ use crate::agent_conversation::{
 use crate::agent_conversation_artifact::Artifacts;
 use crate::agent_conversation_background as background;
 use crate::agent_conversation_plan::PlanFile;
+use crate::agent_conversation_sidechain as sidechain;
 use crate::agent_conversation_teammate as teammate;
 use crate::agent_conversation_thought as thought;
 use crate::agent_conversation_todos::TodoList;
@@ -48,6 +49,10 @@ pub(crate) struct ClaudeParser {
     /// may follow.
     unknown: Option<usize>,
     turn: TurnTally,
+    /// Reads a subagent's own transcript, every record of which is a sidechain.
+    sidechain: bool,
+    /// A subagent's transcript has had Claude's ask, its first prompt.
+    asked: bool,
 }
 
 #[derive(Deserialize)]
@@ -62,6 +67,13 @@ struct Mark {
 }
 
 impl ClaudeParser {
+    pub(crate) fn subagent() -> Self {
+        Self {
+            sidechain: true,
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn items(&self) -> &[Item] {
         &self.items
     }
@@ -82,7 +94,7 @@ impl ClaudeParser {
         let Ok(record) = serde_json::from_str::<Value>(line) else {
             return;
         };
-        if flag(&record, "isSidechain") {
+        if flag(&record, "isSidechain") && !self.sidechain {
             return;
         }
         self.read += 1;
@@ -144,6 +156,13 @@ impl ClaudeParser {
         if flag(record, "isMeta") || flag(record, "isCompactSummary") {
             return;
         }
+        if let Some(prompts) = content.filter(|_| self.sidechain).and_then(sidechain::prompts) {
+            self.asked = true;
+            for body in prompts {
+                self.take_prompt(record, body);
+            }
+            return;
+        }
         let body = match content.and_then(teammate::delivered) {
             Some(messages) => Body::Teammate {
                 messages,
@@ -159,7 +178,13 @@ impl ClaudeParser {
                     self.notice(record, NoticeKind::Interrupted, "Interrupted");
                     return;
                 }
-                said.into_prompt()
+                let mut body = said.into_prompt();
+                if self.sidechain && !std::mem::replace(&mut self.asked, true) {
+                    if let Body::Prompt { origin, .. } = &mut body {
+                        *origin = Some(sidechain::by_claude());
+                    }
+                }
+                body
             }
         };
         self.take_prompt(record, body);
@@ -326,6 +351,10 @@ impl ClaudeParser {
                     let id = str_of(block, "id").to_string();
                     let input = block.get("input").unwrap_or(&Value::Null);
                     let name = str_of(block, "name");
+                    if name == tools::HANDBACK {
+                        self.handback(record, id, input);
+                        continue;
+                    }
                     let Some(mut call) = tools::started(name, input) else {
                         continue;
                     };
@@ -341,6 +370,20 @@ impl ClaudeParser {
                 _ => {}
             }
         }
+    }
+
+    /// A subagent's report, handed back to the session that sent it: what it
+    /// says, as its own words would be.
+    fn handback(&mut self, record: &Value, id: String, input: &Value) {
+        let text = str_of(input, "message").trim();
+        if text.is_empty() {
+            return;
+        }
+        let body = Body::Text {
+            text: capped(text, TEXT_CHARS),
+            media: Vec::new(),
+        };
+        self.push(record, id, body);
     }
 
     /// A call's result: how it ended, and what it changed.

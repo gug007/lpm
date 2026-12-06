@@ -21,13 +21,13 @@ export function WriteHandoffMemory(project: string, provider: "claude" | "codex"
 export function ClaudeSessionState(projectName: string, sessionId: string): Promise<{ model: string; effort: string; at: number | null; modelAt?: number | null } | null>;
 export function ClaudeConversationUnsaved(projectName: string, sessionId: string): Promise<boolean>;
 export function AgentRecentAnswers(projectName: string, provider: "claude" | "codex", sessionId: string, limit: number): Promise<{ text: string; at: number | null }[]>;
-export function AgentConversationPoll(watch: string, projectName: string, provider: "claude" | "codex", sessionId: string, forkedFrom?: string): Promise<import("../src/conversation/types").ConversationFrame | null>;
+export function AgentConversationPoll(watch: string, projectName: string, provider: "claude" | "codex", sessionId: string, forkedFrom?: string, agent?: string): Promise<import("../src/conversation/types").ConversationFrame | null>;
 export function AgentConversationClose(watch: string, projectName: string): Promise<void>;
 export function NotePromptOrigin(projectName: string, terminalId: string, text: string, via: "automation" | "later" | "dictated", name: string | null): Promise<void>;
 export function AgentConversationRewound(projectName: string, provider: "claude" | "codex", sessionId: string, item: string): Promise<void>;
-export function AgentConversationPage(projectName: string, provider: "claude" | "codex", sessionId: string, before: string): Promise<import("../src/conversation/types").ConversationPage>;
-export function AgentConversationDetail(projectName: string, provider: "claude" | "codex", sessionId: string, item: string): Promise<import("../src/conversation/types").ConversationDetail>;
-export function AgentConversationImage(projectName: string, provider: "claude" | "codex", sessionId: string, item: string, index: number): Promise<import("../src/conversation/types").ConversationPicture>;
+export function AgentConversationPage(projectName: string, provider: "claude" | "codex", sessionId: string, before: string, agent?: string): Promise<import("../src/conversation/types").ConversationPage>;
+export function AgentConversationDetail(projectName: string, provider: "claude" | "codex", sessionId: string, item: string, agent?: string): Promise<import("../src/conversation/types").ConversationDetail>;
+export function AgentConversationImage(projectName: string, provider: "claude" | "codex", sessionId: string, item: string, index: number, agent?: string): Promise<import("../src/conversation/types").ConversationPicture>;
 export function AgentConversationSearch(projectName: string, query: string, exclude: string | null): Promise<import("../src/conversation/chatSearch").ChatSearch>;
 export function ListAgentSessions(projectName: string, limit: number, search: string): Promise<{ sessions: unknown[]; hasMore: boolean }>;
 export function ApplyClaudeLimits(...args: any[]): Promise<any>;

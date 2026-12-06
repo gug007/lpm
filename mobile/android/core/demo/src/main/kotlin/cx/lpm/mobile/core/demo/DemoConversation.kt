@@ -7,11 +7,20 @@ package cx.lpm.mobile.core.demo
 internal fun DemoServer.registerConversationHandlers() {
     register("conversationWatch") { o ->
         val id = o.string("id") ?: return@register
+        o.string("agent")?.takeIf { it.isNotEmpty() }?.let { agent ->
+            world.agentConversationWatches += "$id/$agent"
+            push(agentConversationFrame(id, agent))
+            return@register
+        }
         world.conversationWatches += id
         push(conversationFrame(id, reset = true, items = world.conversations[id].orEmpty()))
     }
     register("conversationUnwatch") { o ->
         val id = o.string("id") ?: return@register
+        o.string("agent")?.takeIf { it.isNotEmpty() }?.let { agent ->
+            world.agentConversationWatches -= "$id/$agent"
+            return@register
+        }
         world.conversationWatches -= id
     }
     register("conversationPage") { o ->
@@ -118,6 +127,9 @@ private fun DemoServer.finishRunning(id: String) {
         finished += item
     }
     if (finished.isEmpty()) return
+    for (call in finished.mapNotNull { it.string("id") }) {
+        if ("$id/$call" in world.agentConversationWatches) push(agentConversationFrame(id, call))
+    }
     if (id in world.conversationWatches) {
         push(conversationFrame(id, reset = false, items = finished))
     }
@@ -222,7 +234,12 @@ private val runningSteps: Map<Int, Dict> = mapOf(
         "subject" to "Find where checkout charges the card",
         "code" to false,
         "state" to "running",
-        "agent" to mapOf("kind" to "Explore", "steps" to 4, "now" to "Searching /api/charge")
+        "agent" to mapOf(
+            "kind" to "Explore",
+            "steps" to 4,
+            "tokens" to 18_600,
+            "now" to "Searching /api/charge"
+        )
     ),
     11 to mapOf(
         "kind" to "tool",
@@ -274,6 +291,7 @@ private val scriptSteps: Map<Int, Pair<String, Dict>> = mapOf(
                 "kind" to "Explore",
                 "took" to 41,
                 "steps" to 9,
+                "tokens" to 31_400,
                 "report" to EXPLORE_REPORT
             )
         )

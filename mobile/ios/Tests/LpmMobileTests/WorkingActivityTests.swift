@@ -21,6 +21,17 @@ final class WorkingActivityTests: XCTestCase {
         XCTAssertEqual(WorkingActivity.of(items), WorkingActivity(verb: "Running", subject: "npm test", code: true))
     }
 
+    func testWaitsOnTheAgentsClaudeSentOffWhileTheyWork() {
+        let agent = { (id: String, subject: String) in
+            ConversationItem(["id": id, "kind": "tool", "what": "other", "verb": "Running", "subject": subject,
+                              "state": "running", "agent": [String: Any]()])!
+        }
+        XCTAssertEqual(WorkingActivity.of([prompt, agent("a", "Find callers")]),
+                       WorkingActivity(verb: "Waiting", subject: "on Find callers"))
+        XCTAssertEqual(WorkingActivity.of([prompt, agent("a", "Find callers"), agent("b", "Check docs")]),
+                       WorkingActivity(verb: "Waiting", subject: "on 2 agents"))
+    }
+
     func testIsThinkingWhileTheNewestEntryIsAThought() {
         let items = [prompt, tool("b", verb: "Running", state: "running"), tool("c", what: "think", verb: "Thought")]
         XCTAssertEqual(WorkingActivity.of(items), WorkingActivity(verb: "Thinking"))

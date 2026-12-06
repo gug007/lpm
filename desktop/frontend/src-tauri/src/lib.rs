@@ -24,6 +24,7 @@ mod agent_conversation_plan;
 mod agent_conversation_proposal;
 mod agent_conversation_rewound;
 mod agent_conversation_search;
+mod agent_conversation_sidechain;
 mod agent_conversation_subagent;
 mod agent_conversation_teammate;
 mod agent_conversation_thought;

@@ -29,7 +29,7 @@ export function useStepParts(item: ToolItem | undefined): { parts: Part[] | null
     }
     let alive = true;
     setError(null);
-    AgentConversationDetail(projectName, session.provider, session.sessionId, id)
+    AgentConversationDetail(projectName, session.provider, session.sessionId, id, session.agent)
       .then((detail) => {
         if (!alive) return;
         const found = detail.ok ? detail.parts : [];
@@ -40,7 +40,7 @@ export function useStepParts(item: ToolItem | undefined): { parts: Part[] | null
     return () => {
       alive = false;
     };
-  }, [key, projectName, session.provider, session.sessionId, item?.id]);
+  }, [key, projectName, session.provider, session.sessionId, session.agent, item?.id]);
 
   return { parts: held && held.id === item?.id ? held.parts : null, error };
 }

@@ -27,15 +27,13 @@ fn session(provider: String, session_id: String) -> Option<AgentSession> {
     })
 }
 
-fn feed_for(watch: &str, project: &str) -> Arc<Mutex<Feed>> {
+fn feed_for(watch: &str, project: &str, agent: Option<String>) -> Arc<Mutex<Feed>> {
     let mut watches = WATCHES.lock().unwrap();
     watches.retain(|key, kept| key == watch || kept.asked.elapsed() < ABANDONED);
     let entry = watches.entry(watch.to_string()).or_insert_with(|| Watch {
-        feed: Arc::new(Mutex::new(Feed::new(
-            watch.to_string(),
-            project.to_string(),
-            DEFAULT_LIMIT,
-        ))),
+        feed: Arc::new(Mutex::new(
+            Feed::new(watch.to_string(), project.to_string(), DEFAULT_LIMIT).of_agent(agent),
+        )),
         asked: Instant::now(),
     });
     entry.asked = Instant::now();
@@ -44,7 +42,8 @@ fn feed_for(watch: &str, project: &str) -> Arc<Mutex<Feed>> {
 
 /// What changed in the conversation since this watch last asked: the newest
 /// entries the first time, `null` while nothing did. `forked_from` is the
-/// session a Claude fork tab branched from.
+/// session a Claude fork tab branched from. With `agent`, the call that sent a
+/// subagent off, it's that subagent's own conversation.
 #[tauri::command(async)]
 pub fn agent_conversation_poll(
     watch: String,
@@ -52,11 +51,12 @@ pub fn agent_conversation_poll(
     provider: String,
     session_id: String,
     forked_from: Option<String>,
+    agent: Option<String>,
 ) -> Option<Value> {
     if let Some(from) = forked_from.filter(|_| provider == "claude") {
         crate::agent_conversation_fork::forked(&session_id, &from);
     }
-    let feed = feed_for(&watch, &project_name);
+    let feed = feed_for(&watch, &project_name, agent);
     let mut feed = feed.lock().unwrap();
     feed.read(session(provider, session_id));
     let (frame, sent) = feed.frame()?;
@@ -94,10 +94,12 @@ pub fn agent_conversation_page(
     provider: String,
     session_id: String,
     before: String,
+    agent: Option<String>,
 ) -> Result<Value, String> {
     page(
         &project_name,
         session(provider, session_id),
+        agent.as_deref(),
         &before,
         DEFAULT_LIMIT,
     )
@@ -109,8 +111,9 @@ pub fn agent_conversation_detail(
     provider: String,
     session_id: String,
     item: String,
+    agent: Option<String>,
 ) -> Result<Value, String> {
-    detail(&project_name, session(provider, session_id), &item)
+    detail(&project_name, session(provider, session_id), agent.as_deref(), &item)
 }
 
 #[tauri::command(async)]
@@ -120,6 +123,7 @@ pub fn agent_conversation_image(
     session_id: String,
     item: String,
     index: usize,
+    agent: Option<String>,
 ) -> Result<Value, String> {
-    image(&project_name, session(provider, session_id), &item, index)
+    image(&project_name, session(provider, session_id), agent.as_deref(), &item, index)
 }

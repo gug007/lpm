@@ -17,7 +17,18 @@ export function workingActivity(items: ConversationItem[]): WorkingActivity | nu
   const step = waitingStep(items);
   if (!step) return null;
   if (step.what === "think") return { verb: "Thinking" };
+  if (step.agent) return waitingOnAgents(items, step.subject);
   return { verb: step.verb, subject: step.subject, code: step.code };
+}
+
+// Claude only waits while its agents work: "Waiting on 3 agents", or on the one.
+function waitingOnAgents(items: ConversationItem[], subject?: string): WorkingActivity {
+  let n = 0;
+  for (let i = items.length - 1; i >= 0 && !startsTurn(items[i]); i--) {
+    const item = items[i];
+    if (item.kind === "tool" && item.agent && !item.agent.ended && item.state === "running") n++;
+  }
+  return { verb: "Waiting", subject: n > 1 ? `on ${n} agents` : subject ? `on ${subject}` : "on an agent" };
 }
 
 /** What the live turn has written so far, as the terminal's "↓ 7.1k tokens"

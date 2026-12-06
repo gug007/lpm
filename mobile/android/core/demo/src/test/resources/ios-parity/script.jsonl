@@ -235,6 +235,9 @@
 {"at": 3900, "frame": {"t": "keepAwakeSet", "mode": "off"}}
 {"at": 4000, "frame": {"t": "sub", "id": "demo-storefront-claude"}}
 {"at": 4000, "frame": {"t": "keepAwakeSet", "mode": "agents"}}
+{"at": 4050, "frame": {"t": "conversationWatch", "id": "demo-storefront-claude", "project": "storefront", "agent": "demo-storefront-claude/explore-tests"}}
+{"at": 4050, "frame": {"t": "conversationWatch", "id": "demo-storefront-claude", "project": "storefront", "agent": "demo-storefront-claude/nope"}}
+{"at": 4050, "frame": {"t": "conversationUnwatch", "id": "demo-storefront-claude", "agent": "demo-storefront-claude/nope"}}
 {"at": 4100, "frame": {"t": "power"}}
 {"at": 4150, "frame": {"t": "lockScreen"}}
 {"at": 4200, "frame": {"t": "sleepWhenIdle", "on": true}}
@@ -389,6 +392,7 @@
 {"at": 47100, "frame": {"t": "sub", "id": "demo-storefront-claude"}}
 {"at": 47200, "frame": {"t": "unsub", "id": "demo-storefront-claude"}}
 {"at": 47200, "frame": {"t": "conversationUnwatch", "id": "demo-storefront-claude"}}
+{"at": 47200, "frame": {"t": "conversationUnwatch", "id": "demo-storefront-claude", "agent": "demo-storefront-claude/explore-tests"}}
 {"at": 47300, "frame": {"t": "conversationWatch", "id": "demo-storefront-claude", "project": "storefront"}}
 {"at": 47300, "frame": {"t": "conversationUnwatch", "id": "demo-storefront-claude"}}
 {"at": 47300, "frame": {"t": "conversationWatch"}}

@@ -6,6 +6,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
+import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
@@ -16,6 +17,7 @@ import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.MentionAgent
 import cx.lpm.mobile.core.model.MentionPlace
 import cx.lpm.mobile.core.model.QueuedPrompt
@@ -66,6 +68,10 @@ class ComposerViewModel @AssistedInject constructor(
     private val history = session?.store<HistoryStore>()
     private val serviceLogs = session?.store<ServiceLogsStore>()
     private val git = session?.store<GitStore>()
+    private val conversations = session?.store<ConversationStore>()
+
+    /** The tab's chat is on screen under this composer, so an agent's own chat can be. */
+    private val inChat = MutableStateFlow(false)
 
     // A "<service> logs" mention waiting for its reply, injected when it lands.
     private var pendingLog: PendingLog? = null
@@ -233,6 +239,13 @@ class ComposerViewModel @AssistedInject constructor(
         .combine(answers.state) { state, answer -> state.copy(answer = answer) }
         .combine(askAnswer.state) { state, ask -> state.copy(ask = ask) }
         .combine(askAnswer.problem) { state, problem -> state.copy(askProblem = problem) }
+        .combine(
+            combine(
+                conversations?.state?.map { it.openAgents[target.termId] }?.distinctUntilChanged()
+                    ?: flowOf(null),
+                inChat
+            ) { agent, chat -> agent.takeIf { chat } }.distinctUntilChanged()
+        ) { state, agent -> state.copy(openAgent = agent) }
         .combine(session?.link?.views ?: flowOf(null)) { state, view ->
             state.copy(noun = view?.noun ?: "Mac")
         }
@@ -456,7 +469,20 @@ class ComposerViewModel @AssistedInject constructor(
             onSend(text)
             return true
         }
-        return terminals?.submit(target.termId, text) == true
+        val agent = conversations?.state?.value?.openAgents?.get(target.termId)
+            ?.takeIf { inChat.value && it.working }
+        val sent = agent?.let { ConversationAgentsTray.forwarded(it.name, text) } ?: text
+        return terminals?.submit(target.termId, sent) == true
+    }
+
+    /** The tab's chat came on screen under this composer, or left it. */
+    fun chatShown(on: Boolean) {
+        inChat.value = on
+    }
+
+    /** Back from an agent's own chat to the tab's. */
+    fun backToMain() {
+        conversations?.openAgent(target.termId, null)
     }
 
     /** What a prompt that went out leaves behind: history, Most used, the prompt to recall. */

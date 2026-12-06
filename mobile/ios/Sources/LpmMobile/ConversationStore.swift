@@ -106,6 +106,21 @@ final class ConversationStore {
     private static let sendingLapse: Duration = .seconds(12)
 
     var available: Bool { client?.hostFeatures.contains(LpmClient.agentConversationFeature) == true }
+    /// The Mac reads the agents Claude sends off, so their own chats open here.
+    var showsAgents: Bool { client?.hostFeatures.contains(LpmClient.conversationAgentsFeature) == true }
+    /// The agent whose own chat shows over each tab's, by terminal, kept current by
+    /// the tab's chat, which knows whether it's still at work.
+    private(set) var openAgents: [String: OpenAgent] = [:]
+    /// The tabs whose list of agents is folded to one line.
+    private(set) var foldedTrays: Set<String> = []
+
+    func openAgent(_ terminal: String, _ agent: OpenAgent?) {
+        if openAgents[terminal] != agent { openAgents[terminal] = agent }
+    }
+
+    func foldTray(_ terminal: String, _ folded: Bool) {
+        if folded { foldedTrays.insert(terminal) } else { foldedTrays.remove(terminal) }
+    }
     var showsImages: Bool { client?.hostFeatures.contains(LpmClient.conversationImagesFeature) == true }
 
     func list(_ terminal: String) -> ConversationList { lists[terminal] ?? ConversationList() }
@@ -115,38 +130,40 @@ final class ConversationStore {
     /// Keeps a terminal's conversation current until cancelled. The Mac forgets a
     /// dropped connection's watch, so the screen asks again once the link is back.
     func follow(_ source: AnswerSource) async {
-        let id = source.terminal
+        let id = source.key
         watched[id] = (source, (watched[id]?.screens ?? 0) + 1)
-        client?.watchConversation(id: id, project: source.project)
+        client?.watchConversation(id: source.terminal, project: source.project, agent: source.agent)
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
         let left = (watched[id]?.screens ?? 1) - 1
         watched[id] = left > 0 ? (source, left) : nil
-        if left <= 0 { client?.unwatchConversation(id: id) }
+        if left <= 0 { client?.unwatchConversation(id: source.terminal, agent: source.agent) }
     }
 
     func apply(_ update: ConversationUpdate) {
         guard !update.id.isEmpty else { return }
-        var list = list(update.id)
+        let key = update.key
+        var list = list(key)
         list.error = update.error
         if update.error == nil {
             list.loaded = true
             if update.reset { list.reset(update) } else { list.apply(update.items) }
             if let usage = update.usage { list.usage = usage }
-            seen.arrived(update.id, newest: list.items.last?.id)
+            if update.agent == nil { seen.arrived(update.id, newest: list.items.last?.id) }
         }
-        guard lists[update.id] != list else { return }
-        lists[update.id] = list
+        guard lists[key] != list else { return }
+        lists[key] = list
     }
 
     // MARK: Earlier entries and opened calls
 
     func loadEarlier(_ source: AnswerSource) async {
-        let id = source.terminal
+        let id = source.key
         guard var list = lists[id], list.more, !list.loadingEarlier, let first = list.items.first else { return }
         list.loadingEarlier = true
         lists[id] = list
         let page = try? await pages.request { [weak self] reqId in
-            self?.client?.requestConversationPage(id: id, project: source.project, before: first.id, reqId: reqId)
+            self?.client?.requestConversationPage(id: source.terminal, project: source.project, before: first.id,
+                                                  reqId: reqId, agent: source.agent)
         }
         lists[id]?.loadingEarlier = false
         // Only what still goes before the list as it is now.
@@ -158,7 +175,7 @@ final class ConversationStore {
     func detail(_ source: AnswerSource, _ item: ConversationItem) -> ConversationDetail? {
         let found = details[key(source, item)]
         switch found {
-        case .loading, nil: return held["\(source.terminal)/\(item.id)"].map { .parts($0) } ?? found
+        case .loading, nil: return held["\(source.key)/\(item.id)"].map { .parts($0) } ?? found
         case .parts, .failed: return found
         }
     }
@@ -172,10 +189,10 @@ final class ConversationStore {
         do {
             let loaded = try await parts.request { [weak self] reqId in
                 self?.client?.requestConversationDetail(id: source.terminal, project: source.project,
-                                                        item: item.id, reqId: reqId)
+                                                        item: item.id, reqId: reqId, agent: source.agent)
             }
             details[key] = .parts(loaded)
-            held["\(source.terminal)/\(item.id)"] = loaded
+            held["\(source.key)/\(item.id)"] = loaded
         } catch {
             details[key] = .failed(error.localizedDescription)
         }
@@ -194,7 +211,7 @@ final class ConversationStore {
         do {
             let data = try await pictures.request { [weak self] reqId in
                 self?.client?.requestConversationImage(id: source.terminal, project: source.project, item: item,
-                                                       index: index, reqId: reqId)
+                                                       index: index, reqId: reqId, agent: source.agent)
             }
             guard let full = UIImage(data: data) else {
                 images[key] = .failed("Couldn't read the image.")
@@ -211,12 +228,12 @@ final class ConversationStore {
     func imageData(_ source: AnswerSource, item: String, index: Int) async -> Data? {
         try? await pictures.request { [weak self] reqId in
             self?.client?.requestConversationImage(id: source.terminal, project: source.project, item: item,
-                                                   index: index, reqId: reqId)
+                                                   index: index, reqId: reqId, agent: source.agent)
         }
     }
 
     private func imageKey(_ source: AnswerSource, _ item: String, _ index: Int) -> String {
-        "\(source.terminal)/\(item)/\(index)"
+        "\(source.key)/\(item)/\(index)"
     }
 
     /// Enough pixels to fill a prompt's thumbnail at 3×.
@@ -228,7 +245,7 @@ final class ConversationStore {
     }
 
     private func key(_ source: AnswerSource, _ item: ConversationItem) -> String {
-        "\(source.terminal)/\(item.id)/\(item.tool?.state.rawValue ?? "")"
+        "\(source.key)/\(item.id)/\(item.tool?.state.rawValue ?? "")"
     }
 
     // MARK: Prompts sent from here

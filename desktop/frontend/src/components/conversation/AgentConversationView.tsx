@@ -1,0 +1,109 @@
+import { useMemo, useRef, useState } from "react";
+import type { AgentSessionRef } from "../../agentSession";
+import type { ComposerValue } from "../../composerValue";
+import type { TrayAgent } from "../../conversation/agentsTray";
+import { conversationRows } from "../../conversation/rows";
+import { useConversationFeed } from "../../conversation/useConversationFeed";
+import { ConversationAgentBar } from "./ConversationAgentBar";
+import { ConversationAgentStatus } from "./ConversationAgentStatus";
+import { ConversationEarlier } from "./ConversationEarlier";
+import { ConversationLoading } from "./ConversationLoading";
+import { ConversationRows, type ConversationRowsPlace } from "./ConversationRows";
+import { ConversationStateProvider } from "./ConversationStateProvider";
+import {
+  COLUMN,
+  ConversationScopeContext,
+  type ConversationActions,
+  type ConversationScope,
+  type ConversationState,
+} from "./conversationScope";
+import { useConversationScroll } from "./useConversationScroll";
+import { useEarlierNearTop } from "./useEarlierNearTop";
+import { ConversationKeptContext } from "./useKept";
+
+interface AgentConversationViewProps {
+  projectName: string;
+  /** The tab's session, the one that sent the agent off. */
+  session: AgentSessionRef;
+  agent: TrayAgent;
+  active: boolean;
+  zoom: number;
+  actions: ConversationActions;
+  onBack: () => void;
+}
+
+const NONE = new Map<string, number>();
+
+// The chat of one agent Claude sent off, read from the agent's own transcript
+// over the tab's: what Claude asked it, each step it took and what it found.
+export function AgentConversationView({ projectName, session, agent, active, zoom, actions, onBack }: AgentConversationViewProps) {
+  const working = agent.state === "working";
+  const { provider, sessionId, forkedFrom } = session;
+  const shown = useMemo<AgentSessionRef>(
+    () => ({ provider, sessionId, forkedFrom, agent: agent.id }),
+    [provider, sessionId, forkedFrom, agent.id],
+  );
+  const { list, loadingEarlier, loadEarlier } = useConversationFeed(projectName, shown, { active, live: working });
+  const rows = useMemo(() => conversationRows(list.items, working), [list.items, working]);
+  const scroller = useRef<HTMLDivElement>(null);
+  const rowsPlace = useRef<ConversationRowsPlace | null>(null);
+  const [kept] = useState(() => new Map<string, boolean>());
+  const [drafts] = useState(() => new Map<string, ComposerValue>());
+  const scroll = useConversationScroll(scroller, "", list.items, list.loaded, agent.state, active, zoom, rowsPlace);
+  useEarlierNearTop(scroller, list.items[0]?.id, active && list.loaded && list.more && !loadingEarlier, loadEarlier);
+  const scope = useMemo<ConversationScope>(
+    () => ({
+      ...actions,
+      fork: undefined,
+      forkCopy: undefined,
+      openAgent: undefined,
+      accounts: undefined,
+      projectName,
+      session: shown,
+      scroller,
+      drafts,
+    }),
+    [actions, projectName, shown, drafts],
+  );
+  const newest = list.items[list.items.length - 1]?.id;
+  const state = useMemo<ConversationState>(() => ({ live: working, revealed: false, newest, stopped: NONE }), [working, newest]);
+
+  return (
+    <ConversationScopeContext.Provider value={scope}>
+      <ConversationKeptContext.Provider value={kept}>
+        <ConversationStateProvider value={state}>
+          <div className="absolute inset-0 flex flex-col bg-[var(--terminal-bg)]">
+            <ConversationAgentBar agent={agent} onBack={onBack} />
+            <div
+              ref={scroller}
+              tabIndex={-1}
+              onScroll={scroll.onScroll}
+              className="min-h-0 flex-1 overflow-y-auto outline-none [overflow-anchor:none]"
+            >
+              {!list.loaded ? (
+                <ConversationLoading error={list.error} title="Couldn't load this agent's chat" zoom={zoom} />
+              ) : (
+                <ConversationRows
+                  scroller={scroller}
+                  rows={rows}
+                  zoom={zoom}
+                  all={false}
+                  place={rowsPlace}
+                  onResize={scroll.onRowsResize}
+                  header={<div className={`${COLUMN} pt-4`} style={{ zoom }} />}
+                  earlier={list.more && <ConversationEarlier loading={loadingEarlier} zoom={zoom} onLoad={loadEarlier} />}
+                  footer={
+                    <div className={`${COLUMN} flex flex-col pb-6 pt-2.5`} style={{ zoom }}>
+                      <ConversationAgentStatus agent={agent} />
+                      {list.error && <p className="text-xs text-[var(--accent-red-text)]">{list.error}</p>}
+                    </div>
+                  }
+                />
+              )}
+            </div>
+          </div>
+        </ConversationStateProvider>
+      </ConversationKeptContext.Provider>
+    </ConversationScopeContext.Provider>
+  );
+}

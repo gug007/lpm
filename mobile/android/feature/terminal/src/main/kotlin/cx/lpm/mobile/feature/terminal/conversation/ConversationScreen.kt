@@ -337,7 +337,12 @@ private fun Rows(
             }
             if (state.more) {
                 item(key = "earlier") {
-                    ShowEarlier(state, actions.onLoadEarlier, Modifier.readable())
+                    ShowEarlier(
+                        state.loadingEarlier,
+                        state.connected,
+                        actions.onLoadEarlier,
+                        Modifier.readable()
+                    )
                 }
             }
         }
@@ -367,7 +372,7 @@ private const val AHEAD_SCREENS = 3
 private const val AHEAD_ROWS = 8
 
 /** A line a reader takes in at once, on a tablet or a phone on its side. */
-private fun Modifier.readable(): Modifier =
+internal fun Modifier.readable(): Modifier =
     widthIn(max = MAX_WIDTH - SIDE_MARGIN * 2).fillMaxWidth()
 
 /**
@@ -389,9 +394,11 @@ private fun unseen(items: List<ConversationItem>, leftAt: String?): Int {
     return if (at < 0) 0 else items.size - 1 - at
 }
 
+/** Above a conversation's oldest entry shown, while there are earlier ones to load. */
 @Composable
-private fun ShowEarlier(
-    state: ConversationUiState,
+internal fun ShowEarlier(
+    loading: Boolean,
+    enabled: Boolean,
     onLoad: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -399,9 +406,9 @@ private fun ShowEarlier(
         CapsuleButton(
             text = stringResource(R.string.conversation_show_earlier),
             onClick = onLoad,
-            enabled = !state.loadingEarlier && state.connected,
+            enabled = !loading && enabled,
             color = LpmTheme.colors.label,
-            leading = if (state.loadingEarlier) {
+            leading = if (loading) {
                 { ActivityIndicator(size = ActivityIndicatorSize.Small) }
             } else {
                 null

@@ -17,8 +17,10 @@ import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRewind
+import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.agentRow
+import cx.lpm.mobile.core.model.splitConversationKey
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
@@ -71,6 +73,23 @@ class ConversationStore(private val session: MacSession) : SessionStore {
 
     private val client: LpmClient? get() = session.client
 
+    /** The Mac reads the agents Claude sends off, so their own chats open here. */
+    val showsAgents: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.CONVERSATION_AGENTS_FEATURE) == true
+
+    /** Shows [agent]'s own chat over [terminal]'s; null goes back. */
+    fun openAgent(terminal: String, agent: OpenAgent?) = mutable.update {
+        when {
+            it.openAgents[terminal] == agent -> it
+            agent == null -> it.copy(openAgents = it.openAgents - terminal)
+            else -> it.copy(openAgents = it.openAgents + (terminal to agent))
+        }
+    }
+
+    fun foldTray(terminal: String, folded: Boolean) = mutable.update {
+        it.copy(foldedTrays = if (folded) it.foldedTrays + terminal else it.foldedTrays - terminal)
+    }
+
     /** The Mac sends the images attached to prompts. */
     val showsImages: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.CONVERSATION_IMAGES_FEATURE) == true
@@ -78,8 +97,8 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     override fun wire(client: LpmClient) {
         client.onConversation = { update ->
             if (update.id.isNotEmpty()) {
-                edit(update.id) { it.with(update) }
-                if (update.error == null) {
+                edit(update.key) { it.with(update) }
+                if (update.error == null && update.agent == null) {
                     seen.arrived(update.id, state.value.lists[update.id]?.items?.lastOrNull()?.id)
                 }
             }
@@ -98,7 +117,10 @@ class ConversationStore(private val session: MacSession) : SessionStore {
 
     /** The Mac forgets a dropped connection's watch. */
     override fun onReady(client: LpmClient) {
-        watched.forEach { (id, watch) -> client.watchConversation(id, watch.project) }
+        watched.forEach { (key, watch) ->
+            val (id, agent) = splitConversationKey(key)
+            client.watchConversation(id, watch.project, agent)
+        }
     }
 
     override fun onConnectionReset() {
@@ -150,10 +172,14 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         }
     }
 
-    /** A screen showing the conversation came up; [unwatch] when it goes. */
+    /**
+     * A screen showing the conversation came up; [unwatch] when it goes. [terminal] is a
+     * [cx.lpm.mobile.core.model.conversationKey], so a subagent's own conversation too.
+     */
     fun watch(terminal: String, project: String) {
         watched[terminal] = Watch(project, (watched[terminal]?.screens ?: 0) + 1)
-        client?.watchConversation(terminal, project)
+        val (id, agent) = splitConversationKey(terminal)
+        client?.watchConversation(id, project, agent)
     }
 
     fun unwatch(terminal: String) {
@@ -162,7 +188,8 @@ class ConversationStore(private val session: MacSession) : SessionStore {
             watched[terminal] = watch.copy(screens = watch.screens - 1)
         } else {
             watched.remove(terminal)
-            client?.unwatchConversation(terminal)
+            val (id, agent) = splitConversationKey(terminal)
+            client?.unwatchConversation(id, agent)
         }
     }
 
@@ -174,7 +201,8 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         edit(terminal) { it.copy(loadingEarlier = true) }
         session.scope.launch {
             val reply = pages.request {
-                client.requestConversationPage(terminal, project, first.id, it)
+                val (id, agent) = splitConversationKey(terminal)
+                client.requestConversationPage(id, project, first.id, it, agent)
             }
             val page = reply?.page
             if (state.value.lists[terminal]?.loadingEarlier != true) return@launch
@@ -204,7 +232,8 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         setDetail(key, ConversationDetail.Loading)
         session.scope.launch {
             val reply = parts.request {
-                client.requestConversationDetail(terminal, project, item.id, it)
+                val (id, agent) = splitConversationKey(terminal)
+                client.requestConversationDetail(id, project, item.id, it, agent)
             }
             if (state.value.details[key] != ConversationDetail.Loading) return@launch
             val loaded = reply?.parts?.let(ConversationDetail::Parts)
@@ -232,7 +261,8 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         setImage(key, ConversationImage.Loading)
         session.scope.launch {
             val answer = pictures.ask {
-                client.requestConversationImage(terminal, project, item, index, it)
+                val (id, agent) = splitConversationKey(terminal)
+                client.requestConversationImage(id, project, item, index, it, agent)
             }
             if (state.value.images[key] != ConversationImage.Loading) return@launch
             val reply = (answer as? MacAnswer.Reply)?.value
@@ -254,7 +284,8 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         if (shown is ConversationImage.Loaded) return shown.data
         val client = client ?: return null
         val answer = pictures.ask {
-            client.requestConversationImage(terminal, project, item, index, it)
+            val (id, agent) = splitConversationKey(terminal)
+            client.requestConversationImage(id, project, item, index, it, agent)
         }
         return (answer as? MacAnswer.Reply)?.value?.data
     }

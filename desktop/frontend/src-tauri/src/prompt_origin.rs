@@ -18,6 +18,8 @@ pub(crate) enum Via {
     Automation,
     Later,
     Dictated,
+    /// Claude, to an agent it sent off: read from the agent's own transcript.
+    Claude,
 }
 
 /// What a prompt item says of where it came from. `name` is the automation's,

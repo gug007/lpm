@@ -1,0 +1,161 @@
+package cx.lpm.mobile.core.model
+
+import cx.lpm.mobile.core.model.ConversationTool.State
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The desktop's src/conversation/agentsTray.test.ts, on the phone's list of agents. */
+class ConversationAgentsTrayTest {
+    private val away = "in the background"
+
+    private fun prompt(id: String) = ConversationItem(id, ConversationItem.Kind.Prompt("Go", 0))
+
+    private fun agent(
+        id: String,
+        state: State = State.Done,
+        note: String = "",
+        run: ConversationAgentRun = ConversationAgentRun()
+    ) = ConversationItem(
+        id,
+        ConversationItem.Kind.Tool(
+            ConversationTool(
+                "other",
+                "Started agent",
+                "Agent $id",
+                false,
+                "",
+                null,
+                null,
+                note,
+                state,
+                agent = run
+            )
+        )
+    )
+
+    @Test
+    fun `counts one in the background until it's back and one in the foreground while live`() {
+        assertTrue(ConversationAgentsTray.isOut(agent("a", note = away).tool!!, live = false))
+        assertFalse(ConversationAgentsTray.isOut(agent("a").tool!!, live = true))
+        assertTrue(ConversationAgentsTray.isOut(agent("a", State.Running).tool!!, live = true))
+        assertFalse(ConversationAgentsTray.isOut(agent("a", State.Running).tool!!, live = false))
+        val ended = agent("a", note = away, run = ConversationAgentRun(ended = true))
+        assertFalse(ConversationAgentsTray.isOut(ended.tool!!, live = true))
+    }
+
+    @Test
+    fun `lists every agent from the turn the earliest one out was sent in`() {
+        assertEquals(
+            emptyList<TrayAgent>(),
+            ConversationAgentsTray.agents(listOf(prompt("p"), agent("a")), true)
+        )
+        val items = listOf(
+            prompt("p0"),
+            agent("old"),
+            prompt("p1"),
+            agent("a"),
+            agent("b", note = away),
+            prompt("p2"),
+            agent("c", note = away),
+            agent("d", State.Failed)
+        )
+        val listed = ConversationAgentsTray.agents(items, live = true)
+        assertEquals(listOf("a", "b", "c", "d"), listed.map { it.id })
+        assertEquals(
+            listOf(
+                TrayAgent.State.Back,
+                TrayAgent.State.Working,
+                TrayAgent.State.Working,
+                TrayAgent.State.Failed
+            ),
+            listed.map { it.state }
+        )
+    }
+
+    @Test
+    fun `keeps the ones at work and the one open then fills with the ones back`() {
+        val states = listOf("b", "b", "w", "b", "b", "w", "b")
+        val agents = states.mapIndexed { i, s ->
+            TrayAgent(
+                "${i + 1}",
+                agent("${i + 1}").tool!!,
+                null,
+                if (s == "w") TrayAgent.State.Working else TrayAgent.State.Back
+            )
+        }
+        assertEquals(
+            listOf("1", "2", "3", "6", "7"),
+            ConversationAgentsTray.shown(agents, "7", false).map {
+                it.id
+            }
+        )
+        assertEquals(7, ConversationAgentsTray.shown(agents, null, true).size)
+    }
+
+    @Test
+    fun `counts from the first agent sent`() {
+        val agents = listOf(
+            TrayAgent("a", agent("a").tool!!, null, TrayAgent.State.Working),
+            TrayAgent("b", agent("b").tool!!, 2_000L, TrayAgent.State.Back),
+            TrayAgent("c", agent("c").tool!!, 3_000L, TrayAgent.State.Working)
+        )
+        assertEquals(2_000L, ConversationAgentsTray.since(agents))
+    }
+
+    @Test
+    fun `words a message for an agent`() {
+        assertEquals(
+            "Pass this message on to the \"Find callers\" agent with SendMessage, word for word:\n\nAlso tests",
+            ConversationAgentsTray.forwarded("Find callers", "Also tests")
+        )
+    }
+
+    @Test
+    fun `names the kind most agents share`() {
+        fun of(id: String, kind: String) = TrayAgent(
+            id,
+            agent(id, run = ConversationAgentRun(kind = kind)).tool!!,
+            null,
+            TrayAgent.State.Working
+        )
+        assertEquals(
+            "Explore",
+            ConversationAgentsTray.sharedKind(
+                listOf(of("a", "Explore"), of("b", "general-purpose"), of("c", "Explore"))
+            )
+        )
+        assertEquals(
+            "general-purpose",
+            ConversationAgentsTray.sharedKind(
+                listOf(of("a", "general-purpose"), of("b", "Explore"))
+            )
+        )
+        assertEquals(null, ConversationAgentsTray.sharedKind(listOf(of("a", ""))))
+    }
+
+    @Test
+    fun `says what main is at`() {
+        val agents = listOf(
+            TrayAgent("a", agent("a").tool!!, null, TrayAgent.State.Working),
+            TrayAgent("b", agent("b").tool!!, null, TrayAgent.State.Back)
+        )
+        assertEquals(
+            "Waiting on 3 agents",
+            ConversationAgentsTray.mainStep(agents, busy = true, activity = "Waiting on 3 agents")
+        )
+        assertEquals(
+            "Working",
+            ConversationAgentsTray.mainStep(agents, busy = true, activity = null)
+        )
+        assertEquals(
+            "Waiting on 1 agent",
+            ConversationAgentsTray.mainStep(agents, busy = false, activity = null)
+        )
+        assertEquals(
+            "All agents are back",
+            ConversationAgentsTray.mainStep(agents.drop(1), busy = false, activity = null)
+        )
+    }
+}

@@ -38,7 +38,7 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
   const paceRef = useRef(pace);
   paceRef.current = pace;
   const wake = useRef(() => {});
-  const { provider, sessionId, forkedFrom } = session;
+  const { provider, sessionId, forkedFrom, agent } = session;
 
   useEffect(() => {
     const watch = crypto.randomUUID();
@@ -54,7 +54,7 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       let wait = live ? POLL_MS : IDLE_MS;
       if (paceRef.current.active && document.visibilityState === "visible") {
         try {
-          const frame = await AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom);
+          const frame = await AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom, agent);
           if (frame && !stopped) setList((current) => applyFrame(current, frame));
         } catch (err) {
           if (!stopped) setList((current) => applyFrame(current, { ok: false, error: String(err) }));
@@ -74,7 +74,7 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       clearTimeout(timer);
       AgentConversationClose(watch, projectName).catch(() => {});
     };
-  }, [projectName, provider, sessionId, forkedFrom]);
+  }, [projectName, provider, sessionId, forkedFrom, agent]);
 
   // Shown again, or the agent just took a prompt: ask now, not at the next tick.
   useEffect(() => {
@@ -85,7 +85,7 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
     const first = list.items[0]?.id;
     if (!list.more || !first || loadingEarlier) return;
     setLoadingEarlier(true);
-    AgentConversationPage(projectName, provider, sessionId, first)
+    AgentConversationPage(projectName, provider, sessionId, first, agent)
       .then((page) => setList((now) => prependPage(now, first, page)))
       .catch((err) => toast.error(String(err)))
       .finally(() => setLoadingEarlier(false));

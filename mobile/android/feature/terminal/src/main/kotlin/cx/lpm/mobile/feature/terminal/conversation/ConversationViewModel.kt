@@ -28,6 +28,7 @@ import cx.lpm.mobile.core.model.ConversationPreview
 import cx.lpm.mobile.core.model.ConversationPromptAhead
 import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.ConversationRow
+import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.agentRow
@@ -53,6 +54,9 @@ import kotlinx.coroutines.flow.stateIn
 
 /** The terminal whose conversation is shown. */
 data class ConversationTarget(val terminal: String, val project: String, val session: SessionKey)
+
+/** Which agent's own chat shows over the tab's, and whether the list of agents is folded. */
+data class ConversationAgentsShown(val open: String? = null, val folded: Boolean = false)
 
 /** An agent tab's conversation: followed while its screen shows, with what it waits on. */
 @HiltViewModel(assistedFactory = ConversationViewModel.Factory::class)
@@ -222,6 +226,28 @@ class ConversationViewModel @AssistedInject constructor(
             ahead = promptAhead.read(list.items, list.loaded, agent),
             connected = !session.away
         )
+    }
+
+    val agentsShown: StateFlow<ConversationAgentsShown> = conversations?.state
+        ?.map {
+            ConversationAgentsShown(
+                it.openAgents[target.terminal]?.id,
+                target.terminal in it.foldedTrays
+            )
+        }
+        ?.distinctUntilChanged()
+        ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConversationAgentsShown())
+        ?: MutableStateFlow(ConversationAgentsShown())
+
+    /** The Mac reads the agents Claude sends off, so their own chats open here. */
+    val showsAgents: Boolean get() = conversations?.showsAgents == true
+
+    fun openAgent(agent: OpenAgent?) {
+        conversations?.openAgent(target.terminal, agent)
+    }
+
+    fun foldAgents(folded: Boolean) {
+        conversations?.foldTray(target.terminal, folded)
     }
 
     private fun agent(projects: ProjectsState): ProjectAgentRow? =

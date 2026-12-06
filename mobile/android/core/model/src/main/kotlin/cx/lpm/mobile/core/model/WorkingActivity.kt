@@ -13,7 +13,28 @@ data class WorkingActivity(val verb: String, val subject: String = "", val code:
             if (items.lastOrNull()?.tool?.isThought == true) return Thinking
             val tool = ConversationAsk.waitingStep(items)?.tool ?: return null
             if (tool.isThought) return Thinking
+            if (tool.agent != null) return waitingOnAgents(items, tool.subject)
             return WorkingActivity(tool.verb, tool.subject, tool.code)
+        }
+
+        /** Claude only waits while its agents work: "Waiting on 3 agents", or on the one. */
+        private fun waitingOnAgents(
+            items: List<ConversationItem>,
+            subject: String
+        ): WorkingActivity {
+            var n = 0
+            for (item in items.asReversed()) {
+                if (item.startsTurn) break
+                val tool = item.tool ?: continue
+                val run = tool.agent
+                if (run != null && !run.ended && tool.state == ConversationTool.State.Running) n++
+            }
+            val on = when {
+                n > 1 -> "on $n agents"
+                subject.isEmpty() -> "on an agent"
+                else -> "on $subject"
+            }
+            return WorkingActivity("Waiting", on)
         }
 
         /**

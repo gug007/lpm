@@ -23,7 +23,7 @@ export async function readPicture(
   const key = pictureKey(session, item, index);
   const had = seen.get(key);
   if (had) return had;
-  const picture = await AgentConversationImage(projectName, session.provider, session.sessionId, item, index);
+  const picture = await AgentConversationImage(projectName, session.provider, session.sessionId, item, index, session.agent);
   const url = `data:${picture.mime};base64,${picture.data}`;
   seen.set(key, url);
   return url;

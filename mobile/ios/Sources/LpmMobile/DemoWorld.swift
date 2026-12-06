@@ -195,6 +195,8 @@ struct DemoWorld {
     // phone watches.
     var conversations: [String: [[String: Any]]] = [:]
     var conversationWatches: Set<String> = []
+    /// The subagents' own conversations watched, as "terminal/call".
+    var agentConversationWatches: Set<String> = []
 
     struct ComposerDraft {
         var text: String

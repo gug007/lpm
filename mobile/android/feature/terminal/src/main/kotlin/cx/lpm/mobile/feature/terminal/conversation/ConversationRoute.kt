@@ -1,6 +1,8 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -19,7 +21,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.ConversationPace
+import cx.lpm.mobile.core.model.OpenAgent
+import cx.lpm.mobile.core.model.WorkingActivity
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.terminal.R
 import cx.lpm.mobile.feature.terminal.TerminalSlots
@@ -109,6 +114,30 @@ internal fun ConversationRoute(
     // A row a quote's reply is in, to bring into view.
     var reveal by remember { mutableStateOf<ConversationReveal?>(null) }
     val canRewind = rewindable && !state.paced && viewModel.canRewind()
+    val agentsShown by viewModel.agentsShown.collectAsStateWithLifecycle()
+    val showsAgents = provider == "claude" && viewModel.showsAgents
+    val tray = remember(state.items, live, showsAgents) {
+        if (showsAgents) ConversationAgentsTray.agents(state.items, live) else emptyList()
+    }
+    val opened = remember(agentsShown.open, showsAgents, tray, state.items, live) {
+        agentsShown.open?.takeIf { showsAgents }?.let { id ->
+            tray.firstOrNull { it.id == id } ?: ConversationAgentsTray.find(state.items, id, live)
+        }
+    }
+    // The composer reads the agent open from the store: its name and whether a
+    // message can still reach it. One whose call is gone closes.
+    LaunchedEffect(opened?.let(::OpenAgent)) {
+        if (agentsShown.open != null) viewModel.openAgent(opened?.let(::OpenAgent))
+    }
+    val isLive by rememberUpdatedState(live)
+    val openAgent = remember(viewModel) {
+        { id: String? ->
+            viewModel.openAgent(
+                id?.let { ConversationAgentsTray.find(items, it, isLive) }?.let(::OpenAgent)
+            )
+        }
+    }
+    BackHandler(enabled = opened != null) { openAgent(null) }
     val agent = state.agent?.provider?.let { providerMeta(it).short }
     val title = agent ?: stringResource(R.string.conversation_agent)
     val reading = remember(slots, target, title) {
@@ -136,6 +165,7 @@ internal fun ConversationRoute(
         onForkCopy,
         onRunCommand,
         reading,
+        showsAgents,
         provider,
         agentOptions,
         limitModel,
@@ -196,7 +226,8 @@ internal fun ConversationRoute(
             onShowItem = { id ->
                 rows.firstOrNull { it.holds(id) }?.let { reveal = ConversationReveal(it.id) }
             },
-            onDismissSending = viewModel::dismissSending
+            onDismissSending = viewModel::dismissSending,
+            onOpenAgent = if (showsAgents) openAgent else null
         )
     }
     val follow = slots.readingFollow()
@@ -214,7 +245,35 @@ internal fun ConversationRoute(
                     ?.removePrefix(readPrefix),
                 reveal = reveal
             )
+            opened?.let { agent ->
+                ConversationAgentChat(
+                    target = target,
+                    agent = agent,
+                    background = background,
+                    tab = actions,
+                    onBack = { openAgent(null) }
+                )
+            }
             rewind.Shown(Modifier.align(Alignment.BottomCenter))
+        }
+        if (tray.isNotEmpty()) {
+            val mainStep = remember(tray, state.working, state.items) {
+                val activity = WorkingActivity.of(state.items)
+                    ?.let {
+                        listOf(it.verb, it.subject).filter(String::isNotEmpty).joinToString(" ")
+                    }
+                ConversationAgentsTray.mainStep(tray, state.working, activity)
+            }
+            ConversationTray(
+                agents = tray,
+                open = opened?.id,
+                folded = agentsShown.folded,
+                mainStep = mainStep,
+                onOpen = { id -> openAgent(id.takeIf { it != opened?.id }) },
+                onMain = { openAgent(null) },
+                onFold = viewModel::foldAgents,
+                modifier = Modifier.background(conversationSurface(background))
+            )
         }
         slots.speechBar(conversationSurface(background))
     }

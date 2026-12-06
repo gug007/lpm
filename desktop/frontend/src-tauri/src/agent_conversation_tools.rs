@@ -19,12 +19,14 @@ const CLARIFY: &str = "The user wants to clarify these questions";
 const CHATTED: &str = "chose to chat";
 pub(crate) const PLAN_CHARS: usize = 20_000;
 pub(crate) const REPORT_CHARS: usize = 600;
+/// What a subagent hands its report back with.
+pub(crate) const HANDBACK: &str = "SubagentHandback";
 
 /// The call as it starts. `None` for plumbing nobody reads a conversation for.
 pub(crate) fn started(name: &str, input: &Value) -> Option<ToolCall> {
     let field = |key: &str| str_of(input, key);
     Some(match name {
-        "ToolSearch" | "ListMcpResourcesTool" => return None,
+        "ToolSearch" | "ListMcpResourcesTool" | HANDBACK => return None,
         "Bash" | "PowerShell" => command(field("command"), field("description")),
         "Read" => ToolCall::file(What::Read, "Reading", field("file_path")).then("Read"),
         "Edit" | "MultiEdit" => {
@@ -175,6 +177,7 @@ fn back(run: &mut AgentRun, result: &Value, detail: Option<&Value>) {
         .and_then(Value::as_u64)
         .map(secs);
     run.steps = detail.get("totalToolUseCount").and_then(Value::as_u64);
+    run.tokens = detail.get("totalTokens").and_then(Value::as_u64);
     run.report = capped(&subagent_report(result, Some(detail)), REPORT_CHARS);
 }
 

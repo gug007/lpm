@@ -21,6 +21,10 @@ struct ConversationMark: View {
 
     let tone: Tone
 
+    init(tone: Tone) {
+        self.tone = tone
+    }
+
     init(state: ConversationTool.State, running: Bool, retried: Bool = false) {
         tone = Self.tone(state: state, running: running, retried: retried)
     }

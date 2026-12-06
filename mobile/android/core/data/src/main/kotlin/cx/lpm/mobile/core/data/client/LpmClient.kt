@@ -487,6 +487,9 @@ class LpmClient internal constructor(
         // `conversationImage`: the images attached to a conversation's prompts.
         const val CONVERSATION_IMAGES_FEATURE = "conversationImages"
 
+        /** The Mac reads a subagent's own conversation, named with `agent`. */
+        const val CONVERSATION_AGENTS_FEATURE = "conversationAgents"
+
         // `agentDialog`, and `answerAgent` with `action: "pick"`.
         const val AGENT_DIALOG_FEATURE = "agentDialog"
 

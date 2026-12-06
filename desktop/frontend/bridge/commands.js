@@ -78,8 +78,8 @@ export function AgentRecentAnswers(projectName, provider, sessionId, limit) {
     limit,
   });
 }
-export function AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom) {
-  return invoke("agent_conversation_poll", { watch, projectName, provider, sessionId, forkedFrom });
+export function AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom, agent) {
+  return invoke("agent_conversation_poll", { watch, projectName, provider, sessionId, forkedFrom, agent });
 }
 export function AgentConversationClose(watch, projectName) {
   return invoke("agent_conversation_close", { watch, projectName });
@@ -90,14 +90,14 @@ export function NotePromptOrigin(projectName, terminalId, text, via, name) {
 export function AgentConversationRewound(projectName, provider, sessionId, item) {
   return invoke("agent_conversation_rewound", { projectName, provider, sessionId, item });
 }
-export function AgentConversationPage(projectName, provider, sessionId, before) {
-  return invoke("agent_conversation_page", { projectName, provider, sessionId, before });
+export function AgentConversationPage(projectName, provider, sessionId, before, agent) {
+  return invoke("agent_conversation_page", { projectName, provider, sessionId, before, agent });
 }
-export function AgentConversationDetail(projectName, provider, sessionId, item) {
-  return invoke("agent_conversation_detail", { projectName, provider, sessionId, item });
+export function AgentConversationDetail(projectName, provider, sessionId, item, agent) {
+  return invoke("agent_conversation_detail", { projectName, provider, sessionId, item, agent });
 }
-export function AgentConversationImage(projectName, provider, sessionId, item, index) {
-  return invoke("agent_conversation_image", { projectName, provider, sessionId, item, index });
+export function AgentConversationImage(projectName, provider, sessionId, item, index, agent) {
+  return invoke("agent_conversation_image", { projectName, provider, sessionId, item, index, agent });
 }
 export function AgentConversationSearch(projectName, query, exclude) {
   return invoke("agent_conversation_search", { projectName, query, exclude });

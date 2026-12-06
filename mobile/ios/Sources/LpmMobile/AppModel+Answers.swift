@@ -4,6 +4,15 @@ import Foundation
 struct AnswerSource: Equatable {
     let terminal: String
     let project: String
+    /// The call that sent off a subagent, to read that agent's own conversation.
+    var agent: String? = nil
+
+    /// Its conversation's key in `ConversationStore`.
+    var key: String { Self.key(terminal: terminal, agent: agent) }
+
+    static func key(terminal: String, agent: String?) -> String {
+        agent.map { "\(terminal)\u{0}\($0)" } ?? terminal
+    }
 }
 
 extension AppModel {

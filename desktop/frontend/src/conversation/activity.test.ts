@@ -29,6 +29,16 @@ describe("workingActivity", () => {
     expect(workingActivity(items)).toEqual({ verb: "Thinking" });
   });
 
+  it("waits on the agents Claude sent off while they work", () => {
+    const agent = (id: string, subject: string) =>
+      tool(id, { what: "other", verb: "Running", subject, state: "running", agent: {} });
+    expect(workingActivity([prompt, agent("a", "Find callers")])).toEqual({ verb: "Waiting", subject: "on Find callers" });
+    expect(workingActivity([prompt, agent("a", "Find callers"), agent("b", "Check docs")])).toEqual({
+      verb: "Waiting",
+      subject: "on 2 agents",
+    });
+  });
+
   it("says nothing when no call of this turn is running", () => {
     const earlier = tool("x", { verb: "Running", state: "running" });
     expect(workingActivity([earlier, prompt, tool("a", {})])).toBeNull();

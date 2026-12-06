@@ -30,6 +30,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.TerminalViewChoice
+import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.navigation.PresentationScope
 import cx.lpm.mobile.core.ui.dictation.DictationCancelButton
 import cx.lpm.mobile.core.ui.dictation.DictationGhostMic
@@ -106,6 +107,11 @@ internal fun ComposerHost(
     var full by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = full) { full = false }
     LaunchedEffect(Unit) { viewModel.onAppear() }
+    val inChat = mode.onSend == null && mode.view?.mode == TerminalViewMode.Conversation
+    DisposableEffect(viewModel, inChat) {
+        viewModel.chatShown(inChat)
+        onDispose { viewModel.chatShown(false) }
+    }
     DisposableEffect(viewModel) {
         viewModel.composerShown(true)
         onDispose {
@@ -257,7 +263,8 @@ internal fun ComposerHost(
                         full = false
                     }
                 },
-                onCancelAsk = viewModel::cancelAsk
+                onCancelAsk = viewModel::cancelAsk,
+                onBackToMain = viewModel::backToMain
             ),
             dictationStrip = { stripModifier ->
                 DictationStrip(

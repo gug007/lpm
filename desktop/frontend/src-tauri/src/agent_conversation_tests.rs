@@ -1,4 +1,5 @@
 use super::*;
+use crate::prompt_origin::Via;
 use serde_json::{json, Value};
 use std::io::Write;
 use tempfile::TempDir;
@@ -188,4 +189,45 @@ fn long_text_is_cut_on_a_character() {
     assert_eq!(base_name("/a/b/c.rs"), "c.rs");
     assert_eq!(base_name("C:\\a\\b.rs"), "b.rs");
     assert_eq!(base_name("plain"), "plain");
+}
+
+#[test]
+fn a_subagent_reads_as_a_conversation_of_its_own() {
+    let dir = TempDir::new().unwrap();
+    let subagents = dir.path().join("s").join("subagents");
+    std::fs::create_dir_all(&subagents).unwrap();
+    let side = |mut record: Value| {
+        record["isSidechain"] = json!(true);
+        record
+    };
+    let records = [
+        side(json!({"type": "user", "uuid": "p", "message": {"role": "user", "content": "Find the callers"}})),
+        side(json!({"type": "user", "uuid": "r", "message": {"role": "user", "content": "<system-reminder>\nReport back.\n</system-reminder>"}})),
+        side(json!({"type": "assistant", "uuid": "a", "message": {"content": [
+            {"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "src/app.ts"}},
+        ]}})),
+        side(json!({"type": "user", "uuid": "u", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "t1", "content": "ok"},
+        ]}})),
+        side(json!({"type": "assistant", "uuid": "h", "message": {"content": [
+            {"type": "tool_use", "id": "t2", "name": "SubagentHandback", "input": {"message": "Two callers."}},
+        ]}})),
+        side(json!({"type": "user", "uuid": "m", "origin": {"kind": "human"}, "message": {"role": "user", "content":
+            "The user sent a new message while you were working:\nAlso the tests\n\nThis is how Claude Code surfaces messages."}})),
+    ];
+    let path = subagents.join("agent-a1.jsonl");
+    std::fs::write(&path, lines(&records)).unwrap();
+    let reader = Reader::open(claude(&path), 10).unwrap();
+    assert_eq!(ids(&reader), ["p", "t1", "t2", "m"]);
+    let by = |at: usize| match &reader.items()[at].body {
+        Body::Prompt { text, origin, .. } => (text.clone(), origin.as_ref().map(|o| o.via)),
+        other => panic!("not a prompt: {other:?}"),
+    };
+    assert_eq!(by(0), ("Find the callers".into(), Some(Via::Claude)));
+    assert!(matches!(&reader.items()[2].body, Body::Text { text, .. } if text == "Two callers."));
+    assert_eq!(by(3), ("Also the tests".into(), None));
+
+    let elsewhere = dir.path().join("s.jsonl");
+    std::fs::write(&elsewhere, lines(&records)).unwrap();
+    assert!(Reader::open(claude(&elsewhere), 10).unwrap().items().is_empty());
 }

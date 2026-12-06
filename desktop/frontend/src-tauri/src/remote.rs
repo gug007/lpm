@@ -180,6 +180,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_answers::FEATURE,
     conversation::FEATURE,
     conversation::IMAGES_FEATURE,
+    conversation::AGENTS_FEATURE,
     RESTART_TERMINAL_FEATURE,
     tab_menu::FEATURE,
     tab_menu::MOVE_FEATURE,
@@ -5003,7 +5004,10 @@ fn handle_msg(
         // The conversation behind a terminal's Conversation view, kept in `watches`
         // beside the live logs. Watching again starts over with the whole list.
         "conversationWatch" | "conversationUnwatch" => {
-            let key = conversation::key(&str_field("id").unwrap_or_default());
+            let key = conversation::key(
+                &str_field("id").unwrap_or_default(),
+                &str_field("agent").unwrap_or_default(),
+            );
             if let Some(w) = watches.remove(&key) {
                 w.stop.store(true, Ordering::SeqCst);
             }

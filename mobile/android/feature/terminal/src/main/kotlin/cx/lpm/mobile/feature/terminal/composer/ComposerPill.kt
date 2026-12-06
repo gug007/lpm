@@ -165,6 +165,8 @@ internal fun ComposerPill(
             input = input,
             placeholder = state.ask?.let { it.target.option.answerPlaceholder(it.agent) }
                 ?: state.answerKind?.let { stringResource(it.placeholder) }
+                ?: state.openAgent?.takeIf { it.working }
+                    ?.let { stringResource(R.string.composer_message_agent, it.name) }
                 ?: look.placeholder,
             argumentHint = state.slashArgumentHint,
             enabled = look.enabled && !state.composer.transforming,
