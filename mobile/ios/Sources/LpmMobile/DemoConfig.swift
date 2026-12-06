@@ -32,6 +32,9 @@ extension DemoServer {
             case "form":
                 self?.answerDemoForm(o)
                 return
+            case "input":
+                self?.answerDemoInput(o)
+                return
             default:
                 break
             }

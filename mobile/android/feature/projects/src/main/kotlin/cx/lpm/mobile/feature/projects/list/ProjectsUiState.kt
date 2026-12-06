@@ -240,7 +240,9 @@ data class RowInputs(
     /** The Mac pins projects: rows offer Pin to top / Unpin. */
     val canPin: Boolean = false,
     /** What the live Mac read off its waiting agents' terminals; null when it can't. */
-    val dialogs: AgentDialogState? = null
+    val dialogs: AgentDialogState? = null,
+    /** The live Mac writes answers in its dialogs' text boxes. */
+    val dialogInput: Boolean = false
 )
 
 /**
@@ -319,15 +321,17 @@ private fun ProjectsState.projectEntry(
         keepsFinished = inputs.archivable && keepFinishedAgents,
         finishesPaused = inputs.finishesPaused,
         pinned = if (inputs.canPin) name in pins else null,
-        asks = inputs.dialogs?.let { agents.rows.asks(it) }
+        asks = inputs.dialogs?.let { agents.rows.asks(it, inputs.dialogInput) }
     )
 }
 
 /** The questions the waiting agents among these rows ask, by status key. */
-private fun List<ProjectAgentRow>.asks(dialogs: AgentDialogState): Map<String, AgentAsk> =
-    mapNotNull { row ->
-        row.waitingTerminal?.let { dialogs.ask(it, row.id) }?.let { row.id to it }
-    }.toMap()
+private fun List<ProjectAgentRow>.asks(
+    dialogs: AgentDialogState,
+    input: Boolean
+): Map<String, AgentAsk> = mapNotNull { row ->
+    row.waitingTerminal?.let { dialogs.ask(it, row.id) }?.let { row.id to it.copy(input = input) }
+}.toMap()
 
 /** The terminal of an agent waiting on the user, which may show a question to answer. */
 internal val ProjectAgentRow.waitingTerminal: String?

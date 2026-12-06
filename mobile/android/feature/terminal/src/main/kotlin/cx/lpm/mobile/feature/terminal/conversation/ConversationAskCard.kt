@@ -24,7 +24,8 @@ private val saysNo = Regex("^(?:no|deny)\\b", RegexOption.IGNORE_CASE)
  * The question a waiting agent asks, with the [step] it waits on shown whole — its
  * command, or the diff of its edit — so approving it is approving what it does: the
  * desktop's ConversationAsk. Saying no focuses the composer, for what to do instead, as
- * does ending a form of several questions, by its Submit or by cancelling it.
+ * do "Chat about this" and ending a form of several questions, by its Submit or by
+ * cancelling it. A text box's answer is written in the composer, which takes the focus.
  */
 @Composable
 internal fun ConversationAskCard(
@@ -53,7 +54,17 @@ internal fun ConversationAskCard(
             }
         },
         onOpen = actions.onShowTerminal,
+        agent = name,
         modifier = modifier,
+        onWrite = { option, text, approve ->
+            actions.onWrite(option, text, approve)
+            val dialog = ask.read.dialog
+            if (dialog?.tabs != null && dialog.ends(option)) actions.onFocusComposer()
+        },
+        onChat = actions.onFocusComposer,
+        onAnswerInComposer = actions.onAnswerInComposer?.let { inComposer ->
+            { option -> inComposer(option).also { if (it) actions.onFocusComposer() } }
+        },
         onForm = if (ask.form) {
             { action ->
                 actions.onForm(action)

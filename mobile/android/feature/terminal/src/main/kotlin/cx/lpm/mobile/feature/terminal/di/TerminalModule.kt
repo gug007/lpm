@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.terminal.di
 import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.feature.terminal.composer.AndroidComposerMedia
+import cx.lpm.mobile.feature.terminal.composer.AskAnswerStore
 import cx.lpm.mobile.feature.terminal.composer.ComposerSessions
 import cx.lpm.mobile.feature.terminal.history.HistoryStore
 import dagger.Module
@@ -27,4 +28,8 @@ object TerminalModule {
     @Provides
     @IntoSet
     fun historyStoreFactory(): SessionStore.Factory = SessionStore.Factory(::HistoryStore)
+
+    @Provides
+    @IntoSet
+    fun askAnswerStoreFactory(): SessionStore.Factory = SessionStore.Factory { AskAnswerStore() }
 }

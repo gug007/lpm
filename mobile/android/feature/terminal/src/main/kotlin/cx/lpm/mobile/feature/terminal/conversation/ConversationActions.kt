@@ -49,6 +49,17 @@ internal class ConversationActions(
     /** Opens a new terminal with a shell block's commands typed; null where the Mac can't. */
     val onRunCommand: ((String) -> Unit)? = null,
     val onPick: (AgentDialogOption) -> Unit = {},
+    /**
+     * Moves a dialog's text box to the tab's message box, to write its answer there; null,
+     * or false when no box is there to take it, keeps the field in the card.
+     */
+    val onAnswerInComposer: ((AgentDialogOption) -> Boolean)? = null,
+    /** An answer written in a dialog's text box, and whether it goes with a yes. */
+    val onWrite: (
+        option: AgentDialogOption,
+        text: String,
+        approve: Boolean
+    ) -> Unit = { _, _, _ -> },
     /** A question form's tab, step, move, note or cancel. */
     val onForm: (AgentFormAction) -> Unit = {},
     /** The files the steps touched, for the names answers give them. */

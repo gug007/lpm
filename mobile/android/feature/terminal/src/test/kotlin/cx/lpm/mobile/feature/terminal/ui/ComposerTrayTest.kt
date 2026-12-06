@@ -70,6 +70,7 @@ class ComposerTrayTest {
                         onDismissUploadError = { events += "dismiss-upload" },
                         onDismissRestore = { events += "dismiss-restore" },
                         onDismissSlowLink = { events += "dismiss-slow" },
+                        onDismissAskProblem = { events += "dismiss-ask" },
                         onOpenDrafts = { events += "drafts" },
                         onRestore = { events += "restore:${it.text}" }
                     )

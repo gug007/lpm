@@ -1,0 +1,124 @@
+// The rows of Claude Code's dialogs that aren't a plain answer: a text box,
+// whose answer is what's written in it (a question's "Type something.", a
+// plan's "Tell Claude what to change"), and "Chat about this", which ends the
+// question to talk it over in a message. Text typed into a box shows in place
+// of its label, so a box is also known by where it sits: over "Chat about
+// this", past the rule, or over the hint that Shift+Tab approves a plan with it.
+
+import type { AgentDialog, AgentDialogOption } from "./agentDialog";
+import { ANY_RULE, isBlank } from "./agentDialogBody";
+import { DOWN, UP } from "./agentDialogForm";
+
+const PLACEHOLDER = /^(?:type something\.?|tell \S+ what to change|yes, and tell \S+ what to do next)$/i;
+const CHAT = /^chat about this$/i;
+const APPROVE_HINT = /^\s*shift\+tab to approve with this feedback\s*$/i;
+// Beside a preview, "Chat about this" is drawn past a rule without a number.
+const CHAT_ROW = /^(\s*[❯›▶]\s*|\s*)chat about this\s*$/i;
+const CANCEL_HINT = /\besc to cancel\b/i;
+const OWN_ANSWER = "Type something.";
+const PLAN_CHANGE = "Tell Claude what to change";
+const CHAT_LABEL = "Chat about this";
+const CLEAR_LINE = "\x15";
+const SHIFT_TAB = "\x1b[Z";
+const SUBMIT_KEY = "\t";
+
+/** `options`, read top down (`ruled`: which had a rule drawn above them), with
+ *  their text boxes and "Chat about this" marked. A box holding text is named
+ *  by what it is, and holds the text. `below` is the rows under the last. */
+export function withInputs(options: AgentDialogOption[], ruled: boolean[], below: string[]): AgentDialogOption[] {
+  const plan = below.slice(0, 4).some((row) => APPROVE_HINT.test(row));
+  return options.map((option, i) => {
+    if (CHAT.test(option.label)) return { ...option, typed: true, chat: true };
+    const next = options[i + 1];
+    const placeholder = PLACEHOLDER.test(option.label);
+    const own = !!next && ruled[i + 1] && CHAT.test(next.label);
+    const approves = plan && i === options.length - 1;
+    if (!placeholder && !own && !approves) return { ...option, typed: false };
+    return {
+      ...option,
+      label: placeholder ? option.label : approves ? PLAN_CHANGE : OWN_ANSWER,
+      typed: true,
+      input: true,
+      text: placeholder ? "" : option.label,
+      ...(approves && { approves: true }),
+    };
+  });
+}
+
+/** The rows with a preview's numberless "Chat about this" blanked out, and
+ *  whether it is highlighted; null when the screen ends in no such row. */
+export function cutChatRow(lines: string[]): { rows: string[]; selected: boolean } | null {
+  const hint = lines.findLastIndex((line) => !isBlank(line));
+  if (hint < 0 || !CANCEL_HINT.test(lines[hint])) return null;
+  const at = lines.findLastIndex((line, i) => i < hint && !isBlank(line));
+  const row = at >= 0 ? CHAT_ROW.exec(lines[at]) : null;
+  const rule = lines.findLastIndex((line, i) => i < at && !isBlank(line));
+  if (!row || rule < 0 || !ANY_RULE.test(lines[rule])) return null;
+  return { rows: lines.map((line, i) => (i === at ? "" : line)), selected: !!row[1].trim() };
+}
+
+/** `dialog` with the numberless "Chat about this" under it, keyed after its
+ *  last option. While it's highlighted the options keep their marker, on the
+ *  one the preview shows, but Enter picks it. */
+export function withChatRow(dialog: AgentDialog, selected: boolean): AgentDialog {
+  if (dialog.options.some((option) => option.chat) || dialog.options.length >= 9) return dialog;
+  const options = selected ? dialog.options.map((option) => ({ ...option, selected: false })) : dialog.options;
+  const chat: AgentDialogOption = {
+    key: String(options.length + 1),
+    label: CHAT_LABEL,
+    description: "",
+    selected,
+    typed: true,
+    chat: true,
+    unnumbered: true,
+  };
+  return { ...dialog, options: [...options, chat] };
+}
+
+/** The rows the arrow keys move through, top down: a pick-many question's
+ *  Submit row sits under its boxes. */
+function rows(dialog: AgentDialog): AgentDialogOption[] {
+  if (!dialog.submit) return dialog.options;
+  const boxes = dialog.options.findIndex((option) => option.checked === undefined);
+  const end = boxes < 0 ? dialog.options.length : boxes;
+  return [...dialog.options.slice(0, end), dialog.submit, ...dialog.options.slice(end)];
+}
+
+/** The arrow keys from the highlighted row to `option`'s, or null when the
+ *  screen shows none highlighted. */
+export function arrowsTo(dialog: AgentDialog, option: AgentDialogOption): string | null {
+  const list = rows(dialog);
+  const from = list.findIndex((o) => o.selected);
+  const to = list.findIndex((o) => o.key === option.key);
+  if (from < 0 || to < 0) return null;
+  return (to < from ? UP : DOWN).repeat(Math.abs(to - from));
+}
+
+/** Whether a number key wouldn't pick from where the highlight is: a text box
+ *  takes it as text, and a preview's "Chat about this" ignores it. */
+export function offNumbers(dialog: AgentDialog): boolean {
+  return dialog.options.some((option) => option.selected && (option.input || option.unnumbered));
+}
+
+/** What to type to pick `option` where a number can't: the arrow keys to it and
+ *  Enter, or for a text box only the arrows, which put the cursor in it. Null
+ *  when a number can. */
+export function arrowAnswer(dialog: AgentDialog, option: AgentDialogOption): string | null {
+  if (option.input) return arrowsTo(dialog, option);
+  if (option.key === SUBMIT_KEY && dialog.submit?.selected) return "\r";
+  if (!option.unnumbered && !offNumbers(dialog)) return null;
+  const arrows = arrowsTo(dialog, option);
+  return arrows === null ? null : `${arrows}\r`;
+}
+
+/** The writes that leave `text` as the answer in `option`'s box: move there,
+ *  clear what it held, type, then send it with Enter, or with Shift+Tab to
+ *  approve a plan with it. A pick-many box is ticked by its text and waits for
+ *  Submit. Each is its own write, as a key the terminal reads apart. */
+export function inputWrites(dialog: AgentDialog, option: AgentDialogOption, text: string, approve = false): string[] {
+  const line = text.replace(/\s+/g, " ").trim();
+  const writes = [arrowsTo(dialog, option) ?? option.key, CLEAR_LINE, line].filter(Boolean);
+  if (approve && option.approves) writes.push(SHIFT_TAB);
+  else if (option.checked === undefined && line) writes.push("\r");
+  return writes;
+}

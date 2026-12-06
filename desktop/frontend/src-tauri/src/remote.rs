@@ -196,6 +196,7 @@ const PHONE_FEATURES: &[&str] = &[
     answer::FEATURE,
     dialog::FEATURE,
     dialog::FORM_FEATURE,
+    dialog::INPUT_FEATURE,
     rewind::FEATURE,
     GIT_DISCARD_FILES_FEATURE,
     conflicts::FEATURE,

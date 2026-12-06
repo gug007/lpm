@@ -67,6 +67,7 @@ class AgentAskFormTest {
                 ),
                 onPick = { picks += it.key },
                 onOpen = {},
+                agent = "Claude",
                 onForm = if (takesForm) {
                     { acts += it }
                 } else {

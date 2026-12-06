@@ -17,6 +17,9 @@ pub(super) const FEATURE: &str = "agentDialog";
 /// The dialog carries a form's tabs, preview and note, and `answerAgent` takes
 /// `action: "form"`.
 pub(super) const FORM_FEATURE: &str = "agentDialogForm";
+/// The dialog marks its text boxes and "Chat about this", and `answerAgent`
+/// takes `action: "input"`.
+pub(super) const INPUT_FEATURE: &str = "agentDialogInput";
 
 /// The report waiting on `terminal`, if any.
 fn waiting(app: &AppHandle, project: &str, terminal: &str) -> Option<StatusEntry> {
@@ -96,11 +99,57 @@ fn check_form(
     if agent_dialog::fingerprint(dialog) != shown {
         return Err("The question changed. Check it again before answering.".into());
     }
-    if matches!(action, FormAction::Note { .. }) && dialog.note.is_none() {
+    let note = matches!(action, FormAction::Note { .. });
+    if note && dialog.note.is_none() {
         return Err("This question takes no note.".into());
     }
-    agent_dialog::form_writes(dialog.tabs.as_deref(), action)
-        .ok_or_else(|| "That question isn't one the form has.".into())
+    let mut writes = agent_dialog::form_writes(dialog.tabs.as_deref(), action)
+        .ok_or_else(|| "That question isn't one the form has.".to_string())?;
+    if let Some(off) = agent_dialog::off_chat_row(dialog).filter(|_| note) {
+        writes.insert(0, off.into());
+    }
+    Ok(writes)
+}
+
+/// The writes that answer with `text` in the text box `option` names, while
+/// `terminal` still shows the dialog a phone was shown (`shown`, its id);
+/// `approve` sends it with a yes, where the box takes one.
+pub(super) fn input_still_shown(
+    hub: &RemoteHub,
+    app: &AppHandle,
+    terminal: &str,
+    shown: &str,
+    option: &str,
+    text: &str,
+    approve: bool,
+) -> Result<Vec<String>, String> {
+    let dialog = on_screen(hub, app, terminal)
+        .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
+    check_input(&dialog, shown, option, text, approve)
+}
+
+fn check_input(
+    dialog: &AgentDialog,
+    shown: &str,
+    option: &str,
+    text: &str,
+    approve: bool,
+) -> Result<Vec<String>, String> {
+    if agent_dialog::fingerprint(dialog) != shown {
+        return Err("The question changed. Check it again before answering.".into());
+    }
+    let found = dialog
+        .options
+        .iter()
+        .find(|o| o.key == option && o.input)
+        .ok_or("That choice takes no text.")?;
+    if approve && !found.approves {
+        return Err("That answer can't approve anything.".into());
+    }
+    if text.trim().is_empty() && found.checked.is_none() {
+        return Err("Write an answer first.".into());
+    }
+    Ok(agent_dialog::input_writes(dialog, found, text, approve))
 }
 
 /// A Waiting report can land before the agent has drawn its dialog.
@@ -176,141 +225,5 @@ fn check(dialog: &AgentDialog, shown: &str, option: &str) -> Result<String, Stri
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn dialog() -> AgentDialog {
-        agent_dialog::parse(&["Do you want to proceed?", " ❯ 1. Yes", "   2. No"], 60).unwrap()
-    }
-
-    #[test]
-    fn a_pick_needs_the_dialog_the_phone_was_shown() {
-        let shown = agent_dialog::fingerprint(&dialog());
-        assert_eq!(check(&dialog(), &shown, "2"), Ok("2".into()));
-        assert!(check(&dialog(), "0123456789abcdef", "2").is_err());
-    }
-
-    #[test]
-    fn an_alert_names_the_highlighted_choice() {
-        let alert = alert_json(&dialog()).unwrap();
-        assert_eq!(alert["question"], "Do you want to proceed?");
-        assert_eq!(alert["allow"], "Yes");
-        assert_eq!(alert["allowKey"], "1");
-        assert_eq!(alert["id"], agent_dialog::fingerprint(&dialog()));
-    }
-
-    #[test]
-    fn an_alert_offers_no_allow_where_enter_says_no() {
-        let deny = agent_dialog::parse(
-            &[
-                "Claude wants to use Calculator",
-                "",
-                "  ❯ Deny, and tell Claude what to do differently (esc)",
-                "    Allow for this session (1 app)",
-                "",
-                "Enter to confirm · Esc to cancel",
-            ],
-            60,
-        )
-        .unwrap();
-        assert!(alert_json(&deny).is_none());
-        let shown = agent_dialog::fingerprint(&deny);
-        assert_eq!(check(&deny, &shown, "2"), Ok("\x1b[B\r".into()));
-    }
-
-    #[test]
-    fn allow_needs_the_same_dialog_and_choice() {
-        let shown = agent_dialog::fingerprint(&dialog());
-        assert!(check_allow(&dialog(), &shown, "1").is_ok());
-        assert!(check_allow(&dialog(), &shown, "2").is_err());
-        assert!(check_allow(&dialog(), "0123456789abcdef", "1").is_err());
-    }
-
-    #[test]
-    fn a_pick_must_be_one_of_the_options() {
-        let shown = agent_dialog::fingerprint(&dialog());
-        assert!(check(&dialog(), &shown, "3").is_err());
-        assert!(check(&dialog(), &shown, "\r").is_err());
-        assert!(check(&dialog(), &shown, agent_dialog::SUBMIT_KEY).is_err());
-    }
-
-    #[test]
-    fn a_form_action_needs_the_tab_the_phone_was_shown() {
-        let form = agent_dialog::parse(
-            &[
-                "←  ☐ Layout  ☐ Size  ✔ Submit  →",
-                "",
-                "Which one?",
-                "❯ 1. Stacked   ┌──────┐",
-                "  2. Grid      │ a  b │",
-                "               └──────┘",
-                "               Notes: press n to add notes",
-            ],
-            60,
-        )
-        .unwrap();
-        let shown = agent_dialog::fingerprint(&form);
-        let step = FormAction::Step { by: 1 };
-        assert_eq!(check_form(&form, &shown, &step), Ok(vec!["\t".into()]));
-        let tab = FormAction::Tab { to: 1 };
-        assert!(check_form(&form, &shown, &tab).is_err());
-        let note = FormAction::Note {
-            text: "wide".into(),
-        };
-        assert_eq!(
-            check_form(&form, &shown, &note),
-            Ok(vec![
-                "n".into(),
-                "\x15".into(),
-                "wide".into(),
-                "\x1b".into()
-            ])
-        );
-
-        let mut on_layout = form.clone();
-        on_layout.tabs.as_mut().unwrap()[0].current = true;
-        assert!(check_form(&on_layout, &shown, &step).is_err());
-        let shown = agent_dialog::fingerprint(&on_layout);
-        assert_eq!(
-            check_form(&on_layout, &shown, &tab),
-            Ok(vec!["\x1b[C".into()])
-        );
-        assert!(check_form(&on_layout, &shown, &FormAction::Tab { to: 3 }).is_err());
-        assert!(check_form(&dialog(), &agent_dialog::fingerprint(&dialog()), &note).is_err());
-    }
-
-    #[test]
-    fn a_pick_types_what_the_dialog_takes() {
-        let preview = agent_dialog::parse(
-            &[
-                "Which one?",
-                "❯ 1. Stacked   ┌──────┐",
-                "  2. Grid      │ a  b │",
-                "               └──────┘",
-                "               Notes: press n to add notes",
-            ],
-            60,
-        )
-        .unwrap();
-        let shown = agent_dialog::fingerprint(&preview);
-        assert_eq!(check(&preview, &shown, "2"), Ok("2\r".into()));
-
-        let many = agent_dialog::parse(
-            &[
-                "Which ones?",
-                "❯ 1. [ ] Red",
-                "  2. [✔] Green",
-                "     Submit",
-                "  3. Chat about this",
-            ],
-            60,
-        )
-        .unwrap();
-        let shown = agent_dialog::fingerprint(&many);
-        assert_eq!(check(&many, &shown, "1"), Ok("1".into()));
-        assert_eq!(
-            check(&many, &shown, agent_dialog::SUBMIT_KEY),
-            Ok("\t".into())
-        );
-    }
-}
+#[path = "dialog_tests.rs"]
+mod tests;

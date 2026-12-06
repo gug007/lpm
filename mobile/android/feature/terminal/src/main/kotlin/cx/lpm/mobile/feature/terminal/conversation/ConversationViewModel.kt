@@ -35,6 +35,8 @@ import cx.lpm.mobile.core.model.livePlan
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.ask
+import cx.lpm.mobile.feature.terminal.composer.AskAnswerStore
+import cx.lpm.mobile.feature.terminal.composer.AskAnswerTarget
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -67,6 +70,7 @@ class ConversationViewModel @AssistedInject constructor(
     private val conversations = session?.store<ConversationStore>()
     private val dialogs = session?.store<AgentDialogStore>()
     private val projects = session?.store<ProjectsStore>()
+    private val answers = session?.store<AskAnswerStore>()
 
     /** The pictures and videos' stills answers name, fetched as their rows show. */
     internal val media = ConversationMediaPictures(
@@ -91,7 +95,13 @@ class ConversationViewModel @AssistedInject constructor(
                 combine(conversations.state, conversations.seen.visits, ::shown)
                     .distinctUntilChanged(),
                 conversations.state.map(::fetched).distinctUntilChanged(),
-                combine(projects.state, settled, ::Status),
+                combine(
+                    projects.state,
+                    settled,
+                    answers?.targets ?: flowOf(emptyMap()),
+                    answers?.composers ?: flowOf(emptyMap()),
+                    ::Status
+                ),
                 dialogs.state,
                 session.state,
                 ::build
@@ -102,7 +112,12 @@ class ConversationViewModel @AssistedInject constructor(
                     build(
                         shown(conversations.state.value, conversations.seen.visits.value),
                         fetched(conversations.state.value),
-                        Status(projects.state.value, settled.value),
+                        Status(
+                            projects.state.value,
+                            settled.value,
+                            answers?.targets?.value.orEmpty(),
+                            answers?.composers?.value.orEmpty()
+                        ),
                         dialogs.state.value,
                         session.state.value
                     )
@@ -146,8 +161,16 @@ class ConversationViewModel @AssistedInject constructor(
     private fun fetched(conversations: ConversationState) =
         Fetched(conversations.details, conversations.held, conversations.images)
 
-    /** The projects with the agents' status, and that status once it's held. */
-    private data class Status(val projects: ProjectsState, val settled: Boolean?)
+    /**
+     * The projects with the agents' status, that status once it's held, the questions
+     * message boxes write answers for, and the message boxes on screen.
+     */
+    private data class Status(
+        val projects: ProjectsState,
+        val settled: Boolean?,
+        val composing: Map<String, AskAnswerTarget>,
+        val composers: Map<String, Int>
+    )
 
     private fun build(
         shown: Shown,
@@ -160,7 +183,15 @@ class ConversationViewModel @AssistedInject constructor(
         val agent = agent(status.projects)
         val ask: AgentAsk? = agent?.takeIf { it.state == AgentState.NeedsYou }
             ?.let { dialogs.ask(target.terminal, it.id) }
-            ?.copy(form = this.dialogs?.formAvailable == true)
+            ?.let { ask ->
+                ask.copy(
+                    form = this.dialogs?.formAvailable == true,
+                    input = this.dialogs?.inputAvailable == true,
+                    composing = status.composing[target.terminal]
+                        ?.takeIf { it.dialog.id == ask.read.dialog?.id }?.option?.key,
+                    composer = target.terminal in status.composers
+                )
+            }
         val live = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou
         pace.read(list.items, live, status.settled)
         val working = pace.working
@@ -276,10 +307,19 @@ class ConversationViewModel @AssistedInject constructor(
     }
 
     fun pick(ask: AgentAsk, option: AgentDialogOption) {
+        answers?.clear(target.terminal)
         dialogs?.pick(option, ask.read)
     }
 
+    /** Writes the answer to [option] in the tab's message box; false when no box is there to take it. */
+    fun answerInComposer(ask: AgentAsk, option: AgentDialogOption): Boolean =
+        answers?.answerInComposer(ask.read, option) == true
+
     fun act(ask: AgentAsk, action: AgentFormAction) {
         dialogs?.act(action, ask.read)
+    }
+
+    fun write(ask: AgentAsk, option: AgentDialogOption, text: String, approve: Boolean) {
+        dialogs?.write(option, text, approve, ask.read)
     }
 }

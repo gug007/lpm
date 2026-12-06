@@ -1,10 +1,11 @@
 import Foundation
 
 /// Demo handlers for the dialog a waiting agent shows (`agentDialog`) and a pick
-/// from it (`answerAgent` with `action: "pick"`), or a form action (`"form"`).
-/// The storefront Claude tab ends its sample run asking whether to update the
-/// cart badge; answered here, it replies in the terminal as it does to a typed
-/// prompt, or on a yes asks its form of questions about the badge first.
+/// from it (`answerAgent` with `action: "pick"`), a form action (`"form"`), or
+/// an answer written in its text box (`"input"`). The storefront Claude tab ends
+/// its sample run asking whether to update the cart badge; answered here, it
+/// replies in the terminal as it does to a typed prompt, or on a yes asks its
+/// form of questions about the badge first.
 extension DemoServer {
     private static let dialogTerminal = "demo-storefront-claude"
 
@@ -16,7 +17,8 @@ extension DemoServer {
             AgentDialogOption(key: "1", label: "Yes, update it", description: "Show the step count in the badge",
                               typed: false, selected: true),
             AgentDialogOption(key: "2", label: "Not now", description: "", typed: false),
-            AgentDialogOption(key: "3", label: "Type something.", description: "", typed: true),
+            AgentDialogOption(key: "3", label: "Type something.", description: "", typed: true, input: true,
+                              text: ""),
         ])
 
     func registerAgentDialogHandlers() {
@@ -66,6 +68,35 @@ extension DemoServer {
             }
             return reply
         }
+    }
+
+    /// An answer written in the question's text box, which Claude takes as told.
+    func answerDemoInput(_ o: [String: Any]) {
+        let terminal = o["terminalId"] as? String ?? ""
+        let text = String((o["text"] as? String ?? "").components(separatedBy: .newlines).joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces).prefix(1000))
+        var reply: [String: Any] = ["t": "answerAgent", "ok": true]
+        reply["reqId"] = o["reqId"]
+        let shown = shownDialog(o)
+        if let error = shown.error ?? Self.inputError(shown.dialog, o, text: text) {
+            reply["ok"] = false
+            reply["error"] = error
+        }
+        pushAfter(0.3) { [weak self] in
+            guard let self else { return nil }
+            guard reply["ok"] as? Bool == true else { return reply }
+            self.world.answeredDialogs.insert(terminal)
+            self.claudeRespond(terminal, said: "Got it — I'll update the cart badge your way: \(text)")
+            return reply
+        }
+    }
+
+    private static func inputError(_ dialog: AgentDialog?, _ o: [String: Any], text: String) -> String? {
+        guard let box = dialog?.options.first(where: { $0.key == o["option"] as? String && $0.input }) else {
+            return "That choice takes no text."
+        }
+        if o["approve"] as? Bool == true && !box.approves { return "That answer can't approve anything." }
+        return text.isEmpty && box.checked == nil ? "Write an answer first." : nil
     }
 
     /// A form action: the keys Claude Code takes for a tab, the next question, the
@@ -139,6 +170,10 @@ extension DemoServer {
                                         "description": option.description, "typed": option.typed]
                 if option.chosen { o["chosen"] = true }
                 if option.selected { o["selected"] = true }
+                if option.input { o["input"] = true }
+                if let text = option.text { o["text"] = text }
+                if option.approves { o["approves"] = true }
+                if option.chat { o["chat"] = true }
                 return o
             },
         ]

@@ -209,12 +209,13 @@ pub fn form_writes(tabs: Option<&[AgentDialogTab]>, action: &FormAction) -> Opti
         FormAction::Note { text } => {
             let line: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
             let line: String = line.chars().take(MAX_NOTE_CHARS).collect();
-            let mut writes = vec!["n".to_string(), CLEAR_LINE.to_string()];
-            if !line.is_empty() {
-                writes.push(line);
-            }
-            writes.push(ESC.to_string());
-            return Some(writes);
+            // Esc goes with what comes before it: one written alone is the key
+            // that stops the agent (agentturn.rs).
+            return Some(if line.is_empty() {
+                vec!["n".into(), format!("{CLEAR_LINE}{ESC}")]
+            } else {
+                vec!["n".into(), CLEAR_LINE.into(), format!("{line}{ESC}")]
+            });
         }
     };
     Some(writes.into_iter().map(String::from).collect())

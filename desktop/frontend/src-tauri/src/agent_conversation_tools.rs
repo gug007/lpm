@@ -14,6 +14,9 @@ use serde_json::Value;
 const SHORT_COMMAND: usize = 48;
 const SUBJECT_CHARS: usize = 120;
 const DENIED: &str = "The user doesn't want to proceed";
+/// What a question answered with "Chat about this" comes back saying.
+const CLARIFY: &str = "The user wants to clarify these questions";
+const CHATTED: &str = "chose to chat";
 pub(crate) const PLAN_CHARS: usize = 20_000;
 pub(crate) const REPORT_CHARS: usize = 600;
 
@@ -100,6 +103,11 @@ pub(crate) fn finished(call: &mut ToolCall, result: &Value, detail: Option<&Valu
         String::new()
     };
     let tests = ran.then(|| test_summary(&text)).flatten();
+    if failed && text.starts_with(DENIED) && text.contains(CLARIFY) {
+        call.over(ToolState::Done);
+        call.note = CHATTED.into();
+        return;
+    }
     if failed {
         call.over(ToolState::Failed);
         tried(call);

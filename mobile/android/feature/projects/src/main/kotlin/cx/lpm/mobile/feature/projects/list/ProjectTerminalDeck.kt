@@ -50,6 +50,7 @@ import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.AgentAskCard
 import cx.lpm.mobile.core.ui.AgentToneText
+import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
 
@@ -134,12 +135,15 @@ private fun DeckRule() {
 /**
  * Answering a waiting agent's question from its row, on the live Mac's projects: the
  * question each row asks once the Mac has read one ([asks], by status key), asking for
- * it while the row is on screen ([follow]), and a pick from its options.
+ * it while the row is on screen ([follow]), a pick from its options, and an answer
+ * written in one of its text boxes ([write]).
  */
 class DeckAsking(
     val asks: Map<String, AgentAsk>,
     val follow: suspend (row: ProjectAgentRow, terminal: String) -> Unit,
-    val pick: (AgentDialogRead, AgentDialogOption) -> Unit
+    val pick: (AgentDialogRead, AgentDialogOption) -> Unit,
+    val write: (AgentDialogRead, AgentDialogOption, text: String, approve: Boolean) -> Unit =
+        { _, _, _, _ -> }
 )
 
 /**
@@ -163,7 +167,9 @@ private fun AskingAgentRow(
                 ask = ask,
                 onPick = { asking.pick(ask.read, it) },
                 onOpen = onOpen,
-                modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
+                agent = providerMeta(row.provider).short,
+                modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                onWrite = { option, text, approve -> asking.write(ask.read, option, text, approve) }
             )
         }
     }

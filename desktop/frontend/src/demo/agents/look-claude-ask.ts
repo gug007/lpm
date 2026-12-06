@@ -5,10 +5,10 @@ import type { AskLook } from "./look";
 const SELECTED = (pick: (dark: string, light: string) => string) => fg(pick("#b1b9f9", "#5769f7"));
 
 // Claude Code's AskUserQuestion: the question between two rules, its answers
-// numbered with a ❯ on the selected one, then "Type something." and, under a
-// rule of its own, "Chat about this".
+// numbered with a ❯ on the selected one, then "Type something." (or what's
+// written in it) and, under a rule of its own, "Chat about this".
 export const claudeAsk: AskLook = {
-  dialog({ ask, selected }: Asking, c) {
+  dialog({ ask, selected, typing }: Asking, c) {
     const p = c.palette;
     const edge = fg(p.faint);
     const rule = `${edge}${"─".repeat(c.cols)}${RESET}`;
@@ -28,7 +28,7 @@ export const claudeAsk: AskLook = {
       ...hang("", 0, [{ text: ask.question, style: BOLD }], c.cols),
       "",
       ...ask.options.flatMap((option, i) => row(i, option.label, option.description)),
-      ...row(typed, "Type something."),
+      ...row(typed, typing || "Type something."),
       rule,
       ...row(typed + 1, "Chat about this"),
       "",

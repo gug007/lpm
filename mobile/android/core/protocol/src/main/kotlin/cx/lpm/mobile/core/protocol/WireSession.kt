@@ -271,6 +271,29 @@ sealed interface WireSession {
         }
 
     /**
+     * Answer with [text] in the text box [option] names, sent with a yes when [approve]
+     * (a box that approves). Only for a Mac whose `features` has "agentDialogInput".
+     */
+    fun writeAgentDialog(
+        read: AgentDialogRead,
+        option: String,
+        text: String,
+        approve: Boolean,
+        reqId: String
+    ): String = frame("answerAgent") {
+        put("project", read.project)
+        put("terminalId", read.terminalId)
+        put("key", read.key)
+        put("ts", read.ts)
+        put("action", "input")
+        put("option", option)
+        put("dialog", read.dialog?.id.orEmpty())
+        put("text", text)
+        if (approve) put("approve", true)
+        put("reqId", reqId)
+    }
+
+    /**
      * Live updates on or off for this phone. An FCM phone names no token: the Mac
      * reaches it on its push token. Only for a Mac whose `features` has "liveActivity".
      */

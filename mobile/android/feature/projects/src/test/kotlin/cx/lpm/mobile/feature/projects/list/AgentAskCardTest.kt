@@ -56,7 +56,8 @@ class AgentAskCardTest {
             AgentAskCard(
                 ask = ask,
                 onPick = { events += "pick ${it.key}" },
-                onOpen = { events += "open" }
+                onOpen = { events += "open" },
+                agent = "Claude"
             )
         }
     }
@@ -88,7 +89,13 @@ class AgentAskCardTest {
         var ask by mutableStateOf(AgentAsk(read.copy(dialog = dialog.copy(details = listOf(long)))))
         compose.setContent {
             LpmTheme {
-                AgentAskCard(ask = ask, onPick = {}, onOpen = {}, modifier = Modifier.width(200.dp))
+                AgentAskCard(
+                    ask = ask,
+                    onPick = {},
+                    onOpen = {},
+                    agent = "Claude",
+                    modifier = Modifier.width(200.dp)
+                )
             }
         }
         val detail = compose.onNodeWithText(long)

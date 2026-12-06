@@ -276,6 +276,14 @@ fun LpmClient.pickAgentDialog(read: AgentDialogRead, option: String, reqId: Stri
 fun LpmClient.actOnAgentDialog(read: AgentDialogRead, form: AgentFormAction, reqId: String) =
     send(Wire.actOnAgentDialog(read, form, reqId))
 
+fun LpmClient.writeAgentDialog(
+    read: AgentDialogRead,
+    option: String,
+    text: String,
+    approve: Boolean,
+    reqId: String
+) = send(Wire.writeAgentDialog(read, option, text, approve, reqId))
+
 fun LpmClient.rewindAgent(
     project: String,
     terminalId: String,

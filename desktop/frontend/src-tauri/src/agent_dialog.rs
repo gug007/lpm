@@ -2,7 +2,9 @@
 // form, computer use asking for an app — read off the bottom of its terminal
 // screen, so a phone can show it and answer it with no lpm window open. The twin of src/agentDialog.ts, which the
 // desktop sidebar reads from its own xterm: keep the two in step. A form of
-// several questions adds tabs, a preview and a note (agent_dialog_form.rs).
+// several questions adds tabs, a preview and a note (agent_dialog_form.rs), and
+// Claude Code's questions and plans a text box to answer in
+// (agent_dialog_input.rs).
 use crate::termgrid::Grid;
 use crate::termvt::Parser;
 use regex::Regex;
@@ -19,7 +21,7 @@ pub struct AgentDialogOption {
     /// Highlighted: what Enter picks, and the option a preview shows.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub selected: bool,
-    /// Picking it opens a text box in the terminal instead of answering.
+    /// Picking it doesn't answer: a text box, or "Chat about this".
     pub typed: bool,
     /// In a pick-many question, whether its box is ticked: its key toggles it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -27,6 +29,21 @@ pub struct AgentDialogOption {
     /// In a form, the answer already given to this question.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub chosen: bool,
+    /// A text box: the answer is what's written in it (`input_writes`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub input: bool,
+    /// What the box holds now, written in the terminal ("" for nothing).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// Shift+Tab sends the box's text with a yes: a plan approved with feedback.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub approves: bool,
+    /// "Chat about this": ends the question, to talk it over in a message.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub chat: bool,
+    /// Drawn without a number, beside a preview: the arrow keys reach it.
+    #[serde(skip)]
+    pub unnumbered: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -58,6 +75,7 @@ pub struct AgentDialog {
 }
 
 pub use form::{form_writes, read_screen, AgentDialogTab, FormAction};
+pub use input::{input_writes, off_chat_row};
 
 /// The key a pick-many question's `submit` types.
 pub const SUBMIT_KEY: &str = "\t";
@@ -166,6 +184,8 @@ fn read_options<S: AsRef<str>>(
     cols: usize,
 ) -> (Vec<AgentDialogOption>, Option<AgentDialogOption>) {
     let mut options: Vec<AgentDialogOption> = Vec::new();
+    let mut ruled = Vec::new();
+    let mut rule = false;
     let mut submit = None;
     let mut above = 0;
     for line in &lines[first..=last] {
@@ -178,9 +198,11 @@ fn read_options<S: AsRef<str>>(
                 selected: m.get(2).is_some(),
                 ..Default::default()
             });
+            ruled.push(std::mem::take(&mut rule));
             above = width(line);
             continue;
         }
+        rule |= ANY_RULE.is_match(line);
         let Some(option) = options.last_mut() else {
             above = 0;
             continue;
@@ -222,93 +244,9 @@ fn read_options<S: AsRef<str>>(
         let boxed = CHECKBOX.captures(&label).map(|m| (&m[1] != " ", m[0].len()));
         option.checked = boxed.map(|(checked, _)| checked);
         option.label = boxed.map_or(label.clone(), |(_, len)| label[len..].to_string());
-        option.typed = TYPED.is_match(&option.label);
     }
+    let options = input::with_inputs(options, &ruled, &lines[last + 1..]);
     (options, submit)
-}
-
-/// The rows above the options that say what is being asked, top first, up to
-/// where the dialog starts: a full-width rule, or the transcript's last entry.
-/// Blank rows and rules come back as "", so paragraphs stay apart.
-fn read_body<S: AsRef<str>>(lines: &[S], first: usize) -> Vec<String> {
-    let mut body = Vec::new();
-    let mut filled = 0;
-    for line in lines[..first].iter().rev() {
-        if filled >= MAX_BODY_LINES {
-            break;
-        }
-        let line = line.as_ref();
-        if SOLID_RULE.is_match(line) || TRANSCRIPT_LINE.is_match(line) {
-            break;
-        }
-        if is_blank(line) || ANY_RULE.is_match(line) {
-            body.push(String::new());
-        } else if !TIP.is_match(line) && !form::FORM_TABS.is_match(line) {
-            body.push(line.trim_end().to_string());
-            filled += 1;
-        }
-    }
-    body.reverse();
-    body
-}
-
-/// Rows of one question back into its text: a paragraph's rows joined by
-/// spaces, its paragraphs by newlines.
-fn join_rows(rows: &[String]) -> String {
-    let mut paragraphs: Vec<Vec<&str>> = vec![Vec::new()];
-    for row in rows {
-        if !row.is_empty() {
-            paragraphs.last_mut().unwrap().push(row);
-        } else if !paragraphs.last().unwrap().is_empty() {
-            paragraphs.push(Vec::new());
-        }
-    }
-    paragraphs
-        .iter()
-        .filter(|p| !p.is_empty())
-        .map(|p| p.join(" "))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// Where the question sits in the body: the gutter's rows, or else the first
-/// row ending in "?" and the rows above it the CLI wrapped at the edge.
-fn question_rows(body: &[String], cols: usize) -> Option<(usize, usize)> {
-    if let Some(start) = body.iter().position(|row| GUTTER.is_match(row)) {
-        let mut end = start;
-        while end + 1 < body.len() && GUTTER.is_match(&body[end + 1]) {
-            end += 1;
-        }
-        return Some((start, end));
-    }
-    let end = body.iter().position(|row| row.ends_with('?'))?;
-    let mut start = end;
-    while start > 0 && body[start - 1].chars().count() + WRAP_MARGIN >= cols {
-        start -= 1;
-    }
-    Some((start, end))
-}
-
-fn split_body(body: &[String], cols: usize) -> (String, Vec<String>) {
-    let span = question_rows(body, cols);
-    let in_question = |i: usize| span.is_some_and(|(start, end)| i >= start && i <= end);
-    let question = span
-        .map(|(start, end)| {
-            let rows: Vec<String> = body[start..=end]
-                .iter()
-                .map(|row| GUTTER.replace(row, "").trim().to_string())
-                .collect();
-            join_rows(&rows)
-        })
-        .unwrap_or_default();
-    let details = body
-        .iter()
-        .enumerate()
-        .filter(|(i, row)| !row.is_empty() && !in_question(*i))
-        .map(|(_, row)| row.trim().to_string())
-        .take(MAX_DETAILS)
-        .collect();
-    (question, details)
 }
 
 fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
@@ -349,6 +287,15 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
 /// The dialog at the bottom of `lines` (the screen's rows, top first), or None
 /// when the screen ends in anything else. `cols` is the screen's width.
 pub fn parse<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
+    if let Some(chat) = input::cut_chat_row(lines) {
+        if let Some(dialog) = read_numbered(&chat.rows, cols) {
+            return Some(input::with_chat_row(dialog, chat.selected));
+        }
+    }
+    read_numbered(lines, cols).or_else(|| unnumbered::read(lines, cols))
+}
+
+fn read_numbered<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
     let beside = form::without_preview(lines)
         .and_then(|cut| read_dialog(&cut.rows, cols).map(|dialog| (dialog, cut)));
     match beside {
@@ -358,7 +305,7 @@ pub fn parse<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
             note: cut.note,
             ..dialog
         }),
-        None => read_dialog(lines, cols).or_else(|| unnumbered::read(lines, cols)),
+        None => read_dialog(lines, cols),
     }
 }
 
@@ -368,10 +315,14 @@ pub fn refuses(option: &AgentDialogOption) -> bool {
 }
 
 /// What to type to pick `option` of `dialog`, as `dialog` shows on screen now:
-/// without numbers, the arrow keys from the highlighted option to it, and Enter.
+/// without numbers, the arrow keys from the highlighted option to it, and Enter
+/// — as also where a number can't pick, from a text box or to a row drawn
+/// without one (`input::arrow_answer`).
 pub fn answer_keys(dialog: &AgentDialog, option: &AgentDialogOption) -> String {
     if dialog.unnumbered {
         unnumbered::answer_keys(dialog, option)
+    } else if let Some(keys) = input::arrow_answer(dialog, option) {
+        keys
     } else if dialog.previews && !option.typed {
         format!("{}\r", option.key)
     } else {
@@ -417,6 +368,13 @@ pub fn screen_rows(output: &str, cols: u16, rows: u16) -> Vec<String> {
 #[path = "agent_dialog_unnumbered.rs"]
 mod unnumbered;
 
+#[path = "agent_dialog_body.rs"]
+mod body;
+
+#[path = "agent_dialog_input.rs"]
+mod input;
+use body::{join_rows, read_body, split_body};
+
 #[path = "agent_dialog_form.rs"]
 mod form;
 
@@ -435,3 +393,7 @@ mod unnumbered_tests;
 #[cfg(test)]
 #[path = "agent_dialog_form_tests.rs"]
 mod form_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_input_tests.rs"]
+mod input_tests;

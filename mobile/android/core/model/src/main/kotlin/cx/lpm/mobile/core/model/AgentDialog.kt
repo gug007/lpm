@@ -7,17 +7,28 @@ data class AgentDialogOption(
     val key: String,
     val label: String,
     val description: String,
-    /** Picking it opens a text box in the terminal instead of answering. */
+    /** Picking it doesn't answer: a text box, or "Chat about this". */
     val typed: Boolean,
     /** In a pick-many question, whether its box is ticked; null elsewhere. */
     val checked: Boolean? = null,
     /** In a form, the answer its question already has. */
     val chosen: Boolean = false,
     /** The highlighted option: what Enter picks, and the one a form's preview shows. */
-    val selected: Boolean = false
+    val selected: Boolean = false,
+    /** A text box, answered with what's written in it (PROTOCOL.md, Answering in words). */
+    val input: Boolean = false,
+    /** What the box holds now, typed in the terminal; "" for nothing. */
+    val text: String? = null,
+    /** The box's text can also go with a yes: a plan approved with feedback. */
+    val approves: Boolean = false,
+    /** "Chat about this": ends the question, to talk it over in a reply. */
+    val chat: Boolean = false
 ) {
     /** Picking it ticks or clears its box rather than answering. */
     val toggles: Boolean get() = checked != null && !typed
+
+    /** It has a box in a pick-many question: one that toggles, or a text box whose text ticks it. */
+    val boxed: Boolean get() = checked != null && (!typed || input)
 
     companion object {
         /** The key a pick-many question's `submit` types: Tab, shown as ⇥. */
@@ -32,7 +43,11 @@ data class AgentDialogOption(
                 typed = o.bool("typed") ?: false,
                 checked = o.bool("checked"),
                 chosen = o.bool("chosen") ?: false,
-                selected = o.bool("selected") ?: false
+                selected = o.bool("selected") ?: false,
+                input = o.bool("input") ?: false,
+                text = o.string("text"),
+                approves = o.bool("approves") ?: false,
+                chat = o.bool("chat") ?: false
             )
         }
     }
@@ -59,11 +74,11 @@ data class AgentDialog(
     val note: String? = null
 ) {
     /**
-     * Whether picking [option] ends the question: a ticked box doesn't, nor a form's
-     * answer before its Submit step.
+     * Whether answering [option] ends the question: a ticked box doesn't, nor a form's
+     * answer before its Submit step. "Chat about this" ends it whole.
      */
     fun ends(option: AgentDialogOption): Boolean =
-        !option.toggles && tabs?.lastOrNull()?.current != false
+        option.chat || (!option.boxed && tabs?.lastOrNull()?.current != false)
 
     companion object {
         /** Null without an id, or with fewer than two options to pick from. */

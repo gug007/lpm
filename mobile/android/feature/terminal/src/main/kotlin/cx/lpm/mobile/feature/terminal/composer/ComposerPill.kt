@@ -162,7 +162,8 @@ internal fun ComposerPill(
     ) {
         ComposerField(
             input = input,
-            placeholder = state.answerKind?.let { stringResource(it.placeholder) }
+            placeholder = state.ask?.let { askAnswerPlaceholder(it.target, it.agent) }
+                ?: state.answerKind?.let { stringResource(it.placeholder) }
                 ?: look.placeholder,
             argumentHint = state.slashArgumentHint,
             enabled = look.enabled && !state.composer.transforming,
@@ -237,6 +238,7 @@ internal fun ComposerPill(
             )
         }
         val ring = when {
+            state.ask != null -> LpmTheme.colors.orange
             state.answerKind != null -> answerAccent
             shell -> shellAccent
             else -> null

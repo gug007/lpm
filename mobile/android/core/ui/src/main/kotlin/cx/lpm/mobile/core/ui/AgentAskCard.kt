@@ -51,7 +51,15 @@ data class AgentAsk(
     /** The Mac takes a question form's tabs, moves, notes and cancel. */
     val form: Boolean = false,
     /** A form action is on its way, until the Mac's screen is read again. */
-    val acting: Boolean = false
+    val acting: Boolean = false,
+    /** The Mac writes answers in the dialog's text boxes and marks "Chat about this". */
+    val input: Boolean = false,
+    /** The last answer written in a box that the Mac took, by its request id. */
+    val written: String? = null,
+    /** The text box whose answer the message box below is writing, by its key. */
+    val composing: String? = null,
+    /** A message box below is on screen to write a text box's answer. */
+    val composer: Boolean = false
 ) {
     val busy: Boolean get() = picking != null || answered
 }
@@ -64,15 +72,23 @@ fun AgentDialogState.ask(terminal: String, key: String): AgentAsk? {
         picking[terminal],
         isAnswered(read),
         errors[terminal],
-        acting = terminal in acting
+        acting = terminal in acting,
+        written = written[terminal]
     )
 }
+
+/** The box whose field is open, and the last written answer the Mac had taken as it opened. */
+private data class Writing(val key: String, val since: String?)
 
 /**
  * Under an agent waiting on a choice: what it asks, read off its terminal, with the
  * agent's own options to answer from the list — the desktop sidebar's card
  * (SidebarAgentAsk.tsx), in its amber. A typed option is answered in the tab, so it
- * opens the tab too ([onOpen]).
+ * opens the tab too ([onOpen]) — unless the Mac takes written answers ([AgentAsk.input]):
+ * then a text box opens a field in the card, sent with [onWrite], and "Chat about this"
+ * moves on to the reply ([onChat]) once picked. With [onAnswerInComposer], a text box is
+ * written in the message box instead, when it takes it: the card marks the box picked
+ * ([AgentAsk.composing]) and points there.
  *
  * In a conversation the card shows the step the agent waits on whole, as the desktop's
  * ConversationAsk does: [title] says what it wants, [counts] what its edit adds and
@@ -88,7 +104,11 @@ fun AgentAskCard(
     ask: AgentAsk,
     onPick: (AgentDialogOption) -> Unit,
     onOpen: () -> Unit,
+    agent: String,
     modifier: Modifier = Modifier,
+    onWrite: (option: AgentDialogOption, text: String, approve: Boolean) -> Unit = { _, _, _ -> },
+    onChat: () -> Unit = onOpen,
+    onAnswerInComposer: ((AgentDialogOption) -> Boolean)? = null,
     onForm: ((AgentFormAction) -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
     title: String? = null,
@@ -105,6 +125,7 @@ fun AgentAskCard(
     // the last detail is the command itself.
     var expanded by remember(dialog.id) { mutableStateOf(emptySet<Int>()) }
     var noting by remember(dialog.id) { mutableStateOf(false) }
+    var writing by remember(dialog.id) { mutableStateOf<Writing?>(null) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -173,22 +194,65 @@ fun AgentAskCard(
                 )
             }
         }
+        val composing = ask.composing
         val choice = @Composable { option: AgentDialogOption ->
             key(option.key) {
                 AgentAskOption(
-                    option = option,
+                    option = if (composing != null && option.checked == null &&
+                        option != dialog.submit
+                    ) {
+                        option.copy(selected = option.key == composing)
+                    } else {
+                        option
+                    },
                     inConversation = inConversation,
+                    writes = ask.input,
                     sending = ask.picking == option.key,
                     busy = ask.busy,
                     enabled = enabled,
+                    inComposer = onAnswerInComposer != null && ask.composer,
                     onClick = {
-                        onPick(option)
-                        if (option.typed) onOpen()
+                        if (ask.input && option.input) {
+                            writing = if (onAnswerInComposer?.invoke(option) == true) {
+                                null
+                            } else {
+                                Writing(option.key, ask.written)
+                            }
+                        } else {
+                            writing = null
+                            onPick(option)
+                            if (ask.input && option.chat) {
+                                onChat()
+                            } else if (option.typed) {
+                                onOpen()
+                            }
+                        }
                     }
                 )
             }
         }
         dialog.options.forEach { choice(it) }
+        if (composing != null) {
+            Text(
+                text = stringResource(R.string.ui_agent_ask_write_below),
+                style = typography.footnote,
+                color = colors.secondaryLabel
+            )
+        }
+        val box = writing?.takeIf { ask.input && !ask.answered && it.since == ask.written }
+            ?.let { open -> dialog.options.firstOrNull { it.input && it.key == open.key } }
+        if (box != null) {
+            key(dialog.question, box.key) {
+                AgentAskInput(
+                    agent = agent,
+                    option = box,
+                    enabled = enabled,
+                    sending = ask.picking == box.key,
+                    onSend = { text, approve -> onWrite(box, text, approve) },
+                    onClose = { writing = null }
+                )
+            }
+        }
         if (inConversation) dialog.preview?.let { AgentAskPreview(it) }
         dialog.submit?.let { choice(it) }
         if (onForm != null) {

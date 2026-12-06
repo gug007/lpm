@@ -67,7 +67,11 @@ internal class ComposerCallbacks(
     /** The tab's queued prompts: back into the field, off, or into the turn now. */
     val queued: QueuedPromptActions = QueuedPromptActions(),
     /** A reply from the key bar, sent as Send sends; null leaves the replies out. */
-    val onReply: ((String) -> Unit)? = null
+    val onReply: ((String) -> Unit)? = null,
+    /** The answer to the agent's question sent with a yes, from its banner. */
+    val onApproveAsk: () -> Unit = {},
+    /** The answer to the agent's question put away, from its banner. */
+    val onCancelAsk: () -> Unit = {}
 )
 
 /**
@@ -139,6 +143,15 @@ internal fun TerminalComposer(
             onSwitch = callbacks.onSwitchTab,
             onClose = callbacks.onCloseTab
         )
+        state.ask?.let {
+            ComposerAskBanner(
+                target = it.target,
+                canSend = state.canSend,
+                onApprove = callbacks.onApproveAsk,
+                onCancel = callbacks.onCancelAsk,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
+            )
+        }
         ComposerAttachments(
             attachments = composer.attachments,
             onRetry = callbacks.onRetryUpload,

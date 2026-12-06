@@ -5,7 +5,7 @@ struct AgentDialogOption: Identifiable, Equatable {
     let key: String
     let label: String
     let description: String
-    /// Picking it opens a text box in the terminal instead of answering.
+    /// Picking it doesn't answer: a text box, or "Chat about this".
     let typed: Bool
     /// In a pick-many question, whether its box is ticked; nil elsewhere.
     var checked: Bool? = nil
@@ -13,10 +13,20 @@ struct AgentDialogOption: Identifiable, Equatable {
     var chosen = false
     /// Highlighted: what Enter picks, and whose preview shows.
     var selected = false
+    /// A text box, answered with what's written in it (PROTOCOL.md, Answering in words).
+    var input = false
+    /// What the box holds now, typed in the terminal; "" for nothing.
+    var text: String? = nil
+    /// The box's text can also go with a yes: a plan approved with feedback.
+    var approves = false
+    /// "Chat about this": ends the question, to talk it over in a reply.
+    var chat = false
 
     var id: String { key }
     /// Picking it ticks or clears its box rather than answering.
     var toggles: Bool { checked != nil && !typed }
+    /// It has a box in a pick-many question: one that toggles, or a text box whose text ticks it.
+    var boxed: Bool { checked != nil && (!typed || input) }
 }
 
 /// One of a question form's tabs: a question, or the last one, Submit.
@@ -48,10 +58,11 @@ struct AgentDialog: Equatable {
     /// when it takes none.
     var note: String? = nil
 
-    /// Whether picking `option` ends the question: a ticked box doesn't, and a
-    /// form's answers move on to its next question, until Submit's.
+    /// Whether answering `option` ends the question: a ticked box doesn't, and a
+    /// form's answers move on to its next question, until Submit's. "Chat about
+    /// this" ends it whole.
     func ends(_ option: AgentDialogOption) -> Bool {
-        !option.toggles && (tabs.map { $0.last?.current == true } ?? true)
+        option.chat || (!option.boxed && (tabs.map { $0.last?.current == true } ?? true))
     }
 }
 
@@ -106,7 +117,11 @@ extension AgentDialogOption {
                   typed: o["typed"] as? Bool ?? false,
                   checked: o["checked"] as? Bool,
                   chosen: o["chosen"] as? Bool ?? false,
-                  selected: o["selected"] as? Bool ?? false)
+                  selected: o["selected"] as? Bool ?? false,
+                  input: o["input"] as? Bool ?? false,
+                  text: o["text"] as? String,
+                  approves: o["approves"] as? Bool ?? false,
+                  chat: o["chat"] as? Bool ?? false)
     }
 }
 

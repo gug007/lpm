@@ -131,7 +131,8 @@ fun ProjectListItem(
                         follow = { row, terminal ->
                             actions.followDialog(project, terminal, row.id)
                         },
-                        pick = actions.pickDialog
+                        pick = actions.pickDialog,
+                        write = actions.writeDialog
                     )
                 }
             }

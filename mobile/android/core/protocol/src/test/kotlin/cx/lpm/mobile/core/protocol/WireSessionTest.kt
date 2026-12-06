@@ -142,6 +142,39 @@ class WireSessionTest {
     }
 
     @Test
+    fun aWrittenAnswerNamesItsBoxAndSaysWhetherItApproves() {
+        val dialog = AgentDialog(
+            id = "0123456789abcdef",
+            question = "Ready to code?",
+            details = emptyList(),
+            options = listOf(
+                AgentDialogOption("1", "Yes", "", typed = false),
+                AgentDialogOption(
+                    "2",
+                    "Tell Claude what to change",
+                    "",
+                    typed = true,
+                    input = true,
+                    text = "",
+                    approves = true
+                )
+            )
+        )
+        val read = AgentDialogRead("api", "t-1", "claude_code_t-1", 1792089000123, dialog)
+        val head = """"t": "answerAgent", "project": "api", "terminalId": "t-1",
+            "key": "claude_code_t-1", "ts": 1792089000123, "action": "input", "option": "2",
+            "dialog": "0123456789abcdef", "text": "Use tabs""""
+        assertFrame(
+            """{ $head, "reqId": "r-4" }""",
+            Wire.writeAgentDialog(read, "2", "Use tabs", approve = false, reqId = "r-4")
+        )
+        assertFrame(
+            """{ $head, "approve": true, "reqId": "r-5" }""",
+            Wire.writeAgentDialog(read, "2", "Use tabs", approve = true, reqId = "r-5")
+        )
+    }
+
+    @Test
     fun aFormActionNamesItsReportDialogAndKind() {
         val dialog = AgentDialog(
             id = "0123456789abcdef",

@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The question a waiting agent asks, with the step it waits on shown whole — its
 /// command, or the diff of its edit — so approving it is approving what it does:
-/// the desktop's ConversationAsk. Saying no, or ending a form of questions,
-/// focuses the composer, for what to do instead.
+/// the desktop's ConversationAsk. Saying no, ending a form of questions, or
+/// "Chat about this" focuses the composer, for what to do instead; a text box's
+/// answer is written in it.
 struct ConversationAskCard: View {
     @Environment(AppModel.self) private var model
     let source: AnswerSource
@@ -21,7 +22,7 @@ struct ConversationAskCard: View {
         let parts = loaded.filter { !(title != nil && $0.label == "File") }
         let ext = ((tool?.path ?? "") as NSString).pathExtension
         let name = providerMeta(agent.provider).short
-        AgentAskCard(read: read, dialog: dialog, open: open,
+        AgentAskCard(read: read, dialog: dialog, agent: name, open: open,
                      header: AnyView(ConversationAskHeader(agent: name, asking: true, since: agent.since, open: open)),
                      title: title,
                      counts: ConversationAsk.counts(loaded), clampDetails: false,
@@ -32,13 +33,19 @@ struct ConversationAskCard: View {
                             }
                         }),
                      onPicked: { option in
-                         guard !option.typed, dialog.ends(option) else { return }
-                         if dialog.tabs != nil || option.label.range(of: #"^(?:no|deny)\b"#,
-                                                                     options: [.regularExpression, .caseInsensitive]) != nil {
+                         guard dialog.ends(option) else { return }
+                         if option.chat || dialog.tabs != nil
+                            || option.label.range(of: #"^(?:no|deny)\b"#,
+                                                  options: [.regularExpression, .caseInsensitive]) != nil {
                              onFocusComposer()
                          }
                      },
-                     onCancel: onFocusComposer)
+                     onCancel: onFocusComposer,
+                     answerInComposer: { option in
+                         guard model.agentDialogs.answers.start(option, of: read, agent: name) else { return false }
+                         onFocusComposer()
+                         return true
+                     })
             .task(id: "\(step?.id ?? "")|\(tool?.state.rawValue ?? "")") {
                 if let step { await model.conversations.loadDetail(source, step) }
             }

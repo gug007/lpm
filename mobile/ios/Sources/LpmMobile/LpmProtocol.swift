@@ -495,6 +495,18 @@ enum Wire {
               "dialog": read.dialog?.id ?? "", "reqId": reqId])
     }
 
+    /// Answer with `text` in the text box `option` names, sent with a yes when
+    /// `approve` (a box that approves). Only for a Mac whose `features` has
+    /// "agentDialogInput".
+    static func writeAgentDialog(_ read: AgentDialogRead, option: String, text: String, approve: Bool,
+                                 reqId: String) -> String {
+        var o: [String: Any] = ["t": "answerAgent", "project": read.project, "terminalId": read.terminalId,
+                                "key": read.key, "ts": read.ts, "action": "input", "option": option,
+                                "dialog": read.dialog?.id ?? "", "text": text, "reqId": reqId]
+        if approve { o["approve"] = true }
+        return json(o)
+    }
+
     /// Have Claude Code go back to before a prompt, passing `skip` later prompts
     /// that read the same; `code` restores its files too. Only for a Mac whose
     /// `features` has "rewindAgent".

@@ -1,0 +1,30 @@
+import SwiftUI
+
+/// A terminal's message box writing the answer to a question's text box
+/// (AskAnswer.swift): while it's on screen the card can hand it one, it starts from
+/// what the box already holds, and the answer ends when the question leaves the
+/// screen or the message box goes. The desktop's useComposerAskAnswer.
+struct ComposerAskAnswerWatch: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let store: ComposerStore
+
+    func body(content: Content) -> some View {
+        let answers = model.agentDialogs.answers
+        let terminal = store.termId
+        let target = answers.targets[terminal]
+        let stale = target.map { !model.stillAsks($0, in: store.project) } ?? false
+        content
+            .onAppear { answers.composerAppeared(terminal) }
+            .onDisappear { answers.composerGone(terminal) }
+            .onChange(of: target) { old, new in
+                let tabs = store.tabs
+                guard let new, new != old,
+                      let held = new.prefill(draft: tabs.map(\.text).joined(),
+                                             attachments: tabs.reduce(0) { $0 + $1.attachments.count }) else { return }
+                store.text = held
+            }
+            .onChange(of: stale, initial: true) { _, stale in
+                if stale { answers.clear(terminal) }
+            }
+    }
+}

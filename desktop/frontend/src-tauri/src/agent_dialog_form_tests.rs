@@ -125,7 +125,8 @@ fn reads_a_forms_tabs_the_preview_beside_the_options_and_the_note() {
         [
             ("Left sidebar", false),
             ("Tabs along the top", true),
-            ("Behind a menu", false)
+            ("Behind a menu", false),
+            ("Chat about this", false)
         ]
     );
 }
@@ -244,9 +245,12 @@ fn types_each_form_action() {
         Some(vec![
             "n".into(),
             "\x15".into(),
-            "keep it compact".into(),
-            "\x1b".into()
+            "keep it compact\x1b".into()
         ])
+    );
+    assert_eq!(
+        writes(FormAction::Note { text: "  ".into() }),
+        Some(vec!["n".into(), "\x15\x1b".into()])
     );
     assert_eq!(form_writes(None, &FormAction::Tab { to: 0 }), None);
 }

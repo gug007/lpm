@@ -16,13 +16,15 @@ internal class ComposerNoticeActions(
     val onDismissUploadError: () -> Unit,
     val onDismissRestore: () -> Unit,
     val onDismissSlowLink: () -> Unit,
+    val onDismissAskProblem: () -> Unit,
     val onOpenDrafts: () -> Unit,
     val onRestore: (ComposerRestore) -> Unit
 )
 
 /**
  * The composer's toast: a send problem, a saved draft, a History pick added after the
- * draft, an issue that couldn't be read, a failed rewrite, an attachment that can't go.
+ * draft, an issue that couldn't be read, a failed rewrite, an attachment that can't go,
+ * an answer to the agent's question that didn't.
  */
 @Composable
 internal fun ComposerNotices(
@@ -33,8 +35,16 @@ internal fun ComposerNotices(
     val warning = state.sendWarning
     val restore = state.restore
     val notice = state.commandNotice
+    val problem = state.askProblem
     val (text, dismiss) = when {
         warning != null -> stringResource(warning, state.noun) to actions.onDismissWarning
+
+        problem == AskAnswerProblem.Changed ->
+            stringResource(R.string.composer_ask_changed) to actions.onDismissAskProblem
+
+        problem is AskAnswerProblem.Failed ->
+            stringResource(R.string.composer_ask_failed, problem.error) to
+                actions.onDismissAskProblem
 
         restore != null ->
             stringResource(R.string.composer_added_after_draft) to actions.onDismissRestore

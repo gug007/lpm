@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentDialog } from "../../agentDialog";
+import { useAskAnswer } from "../../store/askAnswer";
 import { focusComposer } from "../../store/composerDrafts";
 import { ConversationAsk } from "./ConversationAsk";
 import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
@@ -10,10 +11,12 @@ import { ConversationScopeContext, type ConversationScope } from "./conversation
 const screen = vi.hoisted(() => ({
   dialog: null as AgentDialog | null,
   answer: vi.fn(async () => "sent" as const),
+  write: vi.fn(async () => "sent" as const),
 }));
 vi.mock("../../agentDialogScreen", () => ({
   useAgentDialog: () => screen.dialog,
   answerAgentDialog: screen.answer,
+  writeAgentDialog: screen.write,
 }));
 vi.mock("../../../bridge/commands", () => ({ AgentConversationDetail: vi.fn() }));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -31,7 +34,10 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   screen.answer.mockClear();
+  screen.write.mockClear();
   showTerminal.mockClear();
+  vi.mocked(focusComposer).mockReset();
+  useAskAnswer.setState({ targets: {} });
 });
 
 afterEach(() => {
@@ -56,11 +62,21 @@ const question: AgentDialog = {
   options: [
     { key: "1", label: "Yes, hide it elsewhere (Recommended)", description: "Checks ApplePaySession first", selected: true, typed: false },
     { key: "2", label: "Show it everywhere", description: "", selected: false, typed: false },
-    { key: "3", label: "Type something.", description: "", selected: false, typed: true },
+    { key: "3", label: "Type something.", description: "", selected: false, typed: true, input: true, text: "" },
+    { key: "4", label: "Chat about this", description: "", selected: false, typed: true, chat: true },
   ],
 };
 
 const buttons = () => [...container.querySelectorAll("button")];
+const button = (text: string) => buttons().find((b) => b.textContent === text)!;
+
+function typeIn(input: HTMLInputElement, text: string) {
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  act(() => {
+    set.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
 
 describe("ConversationAsk", () => {
   it("says who asks and for how long, over the question and its answers", () => {
@@ -68,18 +84,120 @@ describe("ConversationAsk", () => {
     expect(container.textContent).toContain("Claude is asking");
     expect(container.textContent).toContain("waiting 1m");
     expect(container.querySelector("section")?.getAttribute("aria-label")).toBe("Claude's question");
-    const [, first, second, third] = buttons();
+    const [, first, second, third, fourth] = buttons();
     expect(first.textContent).toBe("1Yes, hide it elsewhereRecommendedChecks ApplePaySession first");
     expect(second.textContent).toBe("2Show it everywhere");
-    expect(third.textContent).toBe("3Something elseType it in the terminal");
+    expect(third.textContent).toBe("3Something elseType your own answer");
+    expect(fourth.textContent).toBe("4Chat about thisClose the question and reply in a message");
   });
 
-  it("answers with the option's key, and opens the terminal for one typed there", async () => {
+  it("answers with the option's key", async () => {
+    show(question);
+    await act(async () => buttons()[2].click());
+    expect(screen.answer).toHaveBeenCalledWith("t", question, question.options[1]);
+    expect(showTerminal).not.toHaveBeenCalled();
+    expect(container.textContent).toBe("Sent");
+  });
+
+  it("writes an answer of one's own in the message box, until another answer is picked", async () => {
+    vi.mocked(focusComposer).mockReturnValue(true);
     show(question);
     await act(async () => buttons()[3].click());
-    expect(screen.answer).toHaveBeenCalledWith("t", question, question.options[2]);
-    expect(showTerminal).toHaveBeenCalled();
+    expect(focusComposer).toHaveBeenCalledWith("t");
+    expect(useAskAnswer.getState().targets.t).toEqual({ dialog: question, option: question.options[2] });
+    expect(container.querySelector("input")).toBeNull();
+    expect(container.textContent).toContain("Write it in the message box below.");
+    expect(buttons()[3].className).toContain("accent-amber)_55%");
+    expect(buttons()[1].className).not.toContain("accent-amber)_55%");
+    await act(async () => buttons()[1].click());
+    expect(useAskAnswer.getState().targets.t).toBeUndefined();
+    expect(screen.answer).toHaveBeenCalledWith("t", question, question.options[0]);
+  });
+
+  it("writes an answer of one's own in the card when there is no message box", async () => {
+    const held = { ...question, options: question.options.map((o) => (o.input ? { ...o, text: "Only on Safari" } : o)) };
+    show(held);
+    expect(buttons()[3].textContent).toBe("3Something else“Only on Safari”");
+    await act(async () => buttons()[3].click());
+    expect(screen.answer).not.toHaveBeenCalled();
+    expect(showTerminal).not.toHaveBeenCalled();
+    const field = container.querySelector<HTMLInputElement>('input[aria-label="Your answer"]')!;
+    expect(field.value).toBe("Only on Safari");
+    expect(document.activeElement).toBe(field);
+    typeIn(field, "Only where it's set up");
+    await act(async () => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(screen.write).toHaveBeenCalledWith("t", held, held.options[2], "Only where it's set up", false);
     expect(container.textContent).toBe("Sent");
+  });
+
+  it("sends nothing for an empty answer, and Cancel closes the field", async () => {
+    show(question);
+    await act(async () => buttons()[3].click());
+    expect((button("Send") as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => button("Cancel").click());
+    expect(container.querySelector("input")).toBeNull();
+    expect(screen.write).not.toHaveBeenCalled();
+  });
+
+  it("chats about the question by answering it, then moves to the message box", async () => {
+    show(question);
+    await act(async () => buttons()[4].click());
+    expect(screen.answer).toHaveBeenCalledWith("t", question, question.options[3]);
+    expect(showTerminal).not.toHaveBeenCalled();
+    expect(focusComposer).toHaveBeenCalledWith("t");
+    expect(container.textContent).toBe("Sent");
+  });
+
+  it("stays answered while the keys sent move the highlight, until another question", async () => {
+    show(question);
+    await act(async () => buttons()[4].click());
+    const moving = { ...question, options: question.options.map((o) => ({ ...o, selected: o.key === "2" })) };
+    show(moving);
+    expect(container.textContent).toBe("Sent");
+    show({ ...question, question: "Ship it today?" });
+    expect(container.textContent).toContain("Ship it today?");
+    await act(async () => buttons()[4].click());
+    show(null);
+    show(question);
+    expect(container.textContent).toContain(question.question);
+  });
+
+  it("tells a plan what to change, or approves it with that", async () => {
+    const plan: AgentDialog = {
+      question: "Would you like to proceed?",
+      details: [],
+      options: [
+        { key: "1", label: "Yes, and use auto mode", description: "", selected: true, typed: false },
+        { key: "2", label: "Yes, manually approve edits", description: "", selected: false, typed: false },
+        { key: "3", label: "Tell Claude what to change", description: "", selected: false, typed: true, input: true, text: "", approves: true },
+      ],
+    };
+    show(plan);
+    await act(async () => buttons()[3].click());
+    const field = container.querySelector<HTMLInputElement>('input[aria-label="What to change"]')!;
+    expect(field.placeholder).toBe("Tell Claude what to change");
+    typeIn(field, "Keep the old total");
+    await act(async () => button("Approve with this feedback").click());
+    expect(screen.write).toHaveBeenCalledWith("t", plan, plan.options[2], "Keep the old total", true);
+  });
+
+  it("adds an answer of one's own to a pick-many question, which Submit still sends", async () => {
+    const many: AgentDialog = {
+      question: "Which extras?",
+      details: [],
+      options: [
+        { key: "1", label: "Gift wrap", description: "", selected: true, typed: false, checked: false },
+        { key: "2", label: "Type something", description: "", selected: false, typed: true, checked: false, input: true, text: "" },
+      ],
+      submit: { key: "\t", label: "Submit", description: "", selected: false, typed: false },
+    };
+    show(many);
+    await act(async () => buttons()[2].click());
+    typeIn(container.querySelector("input")!, "Bow tie");
+    await act(async () => button("Add").click());
+    expect(screen.write).toHaveBeenCalledWith("t", many, many.options[1], "Bow tie", false);
+    expect(container.textContent).not.toBe("Sent");
+    expect(container.querySelector("input")).toBeNull();
   });
 
   it("ticks a pick-many question's boxes in place, and submits with Tab", async () => {

@@ -13,11 +13,16 @@ import SwiftUI
 /// question each answer shows its box, and `submit` moves on. A form of several
 /// questions has a tab for each, the preview of the highlighted answer, a note,
 /// and buttons for the terminal's keys; the answer a question already has is ticked,
-/// and the one Enter would pick is ringed.
+/// and the one Enter would pick is ringed. From a Mac that writes answers
+/// (`agentDialogInput`), a text box is written in a field here rather than in the
+/// tab, or in a conversation in the message box below (`answerInComposer`), and
+/// "Chat about this" moves on to the reply.
 struct AgentAskCard: View {
     @Environment(AppModel.self) private var model
     let read: AgentDialogRead
     let dialog: AgentDialog
+    /// The agent's short name, for what a plan's box asks.
+    let agent: String
     /// Opens the agent's tab: a typed option is answered there.
     let open: () -> Void
     var header: AnyView? = nil
@@ -29,10 +34,15 @@ struct AgentAskCard: View {
     var onPicked: ((AgentDialogOption) -> Void)? = nil
     /// After a form's Cancel is sent on its way.
     var onCancel: (() -> Void)? = nil
+    /// Moves the writing of a text box's answer to the message box; false when no
+    /// box is there to take it, and the card's own field opens instead.
+    var answerInComposer: ((AgentDialogOption) -> Bool)? = nil
     /// Details shown in full; the rest stop at three lines. For a command prompt
     /// the last detail is the command itself.
     @State private var expanded: Set<Int> = []
     @State private var noting = false
+    /// The text box whose field is open.
+    @State private var writing: String?
 
     private var store: AgentDialogStore { model.agentDialogs }
     private var picking: String? { store.picking[read.terminalId] }
@@ -43,6 +53,11 @@ struct AgentAskCard: View {
     private var inConversation: Bool { header != nil }
     /// The form's tabs, note and keys work here: in a conversation, on a Mac that reads them.
     private var formOn: Bool { inConversation && store.formAvailable }
+    /// Text boxes are written here and "Chat about this" picked: on a Mac that writes them.
+    private var writesHere: Bool { store.inputAvailable }
+    /// The text box whose answer the message box below is writing.
+    private var inBox: String? { inConversation ? store.answers.writing(dialog, in: read.terminalId) : nil }
+    private var composerTakes: Bool { answerInComposer != nil && store.answers.hasComposer(read.terminalId) }
     private var corner: CGFloat { inConversation ? 14 : 12 }
 
     var body: some View {
@@ -76,14 +91,29 @@ struct AgentAskCard: View {
                         .onTapGesture { expanded.formSymmetricDifference([index]) }
                 }
             }
+            let inBox = inBox
             ForEach(dialog.options) { option in
-                optionButton(option)
+                optionButton(option, inBox: inBox)
+            }
+            if inBox != nil {
+                Text("Write it in the message box below.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if writesHere, let box = dialog.options.first(where: { $0.input && $0.key == writing }) {
+                AgentAskInput(agent: agent, option: box, sending: picking == box.key) { text, approve in
+                    write(box, text, approve: approve)
+                } onClose: {
+                    writing = nil
+                }
+                .id("\(dialog.question)\u{0}\(box.key)")
+                .disabled(busy || acting)
             }
             if inConversation, let preview = dialog.preview {
                 ConversationAskPreview(rows: preview)
             }
             if let submit = dialog.submit {
-                optionButton(submit)
+                optionButton(submit, inBox: nil)
             }
             if formOn, let note = dialog.note {
                 ConversationAskNote(note: note, editing: $noting) { act(.note($0)) }
@@ -125,17 +155,67 @@ struct AgentAskCard: View {
         if action == .cancel { onCancel?() }
     }
 
-    private func optionButton(_ option: AgentDialogOption) -> some View {
+    /// A text box is written in the message box below, or else opens its field;
+    /// any other answer is sent. On an older Mac a typed one is then answered in
+    /// the tab, as is "Chat about this" from the project list.
+    private func pick(_ option: AgentDialogOption) {
+        if writesHere, option.input {
+            writing = answerInComposer?(option) == true ? nil : option.key
+            return
+        }
+        writing = nil
+        store.answers.clear(read.terminalId)
+        store.pick(option, of: read)
+        if option.typed, !(writesHere && option.chat && inConversation) {
+            open()
+        } else {
+            onPicked?(option)
+        }
+    }
+
+    private func write(_ option: AgentDialogOption, _ text: String, approve: Bool) {
+        store.write(option, text: text, approve: approve, of: read) {
+            writing = nil
+            onPicked?(option)
+        }
+    }
+
+    /// What an answer means, under its label: the agent's description, or for one
+    /// that isn't a plain pick, what picking it does.
+    private func meaning(_ option: AgentDialogOption) -> String {
+        guard inConversation, option.typed, option.description.isEmpty else { return option.description }
+        guard writesHere else { return "Type it in the terminal" }
+        if option.input, let text = option.text, !text.isEmpty { return "“\(text)”" }
+        if option.input { return option.approves ? "Write what should change" : "Type your own answer" }
+        return option.chat ? "Close the question and reply in a message" : "Type it in the terminal"
+    }
+
+    private func typedSymbol(_ option: AgentDialogOption) -> String {
+        if writesHere && option.input { return "pencil.line" }
+        if writesHere && option.chat { return "message" }
+        return inConversation ? "apple.terminal" : "keyboard"
+    }
+
+    private func hint(_ option: AgentDialogOption) -> String {
+        if writesHere && option.input {
+            return composerTakes ? "Writes the answer in the message box" : "Opens a field to write an answer"
+        }
+        if writesHere && option.chat {
+            return inConversation ? "Closes the question to reply in a message" : "Closes the question and opens the tab"
+        }
+        if option.typed { return "Opens the tab to type an answer" }
+        return option.toggles ? "Ticks or clears this answer" : "Sends this answer to the agent"
+    }
+
+    private func optionButton(_ option: AgentDialogOption, inBox: String?) -> some View {
         let words = inConversation ? ConversationAsk.optionText(option) : (label: option.label, recommended: false)
-        let meaning = inConversation && option.typed && option.description.isEmpty
-            ? "Type it in the terminal" : option.description
+        let meaning = self.meaning(option)
+        let option = Self.marking(option, inBox: inBox)
         // The answer Enter would pick carries the card's amber, or in a pick-many
         // question the ticked ones, as the desktop's card rings them.
-        let on = inConversation && (option.toggles ? option.checked == true : option.selected)
+        let on = inConversation && (option.boxed ? option.checked == true : option.selected)
         return Button {
-            store.pick(option, of: read)
-            if option.typed { open() }
-            onPicked?(option)
+            pick(option)
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 keyCap(option.key, on: on)
@@ -175,7 +255,7 @@ struct AgentAskCard: View {
                         .font(.body)
                         .foregroundStyle(checked ? Color.orange : Color.secondary)
                 } else if option.typed {
-                    Image(systemName: inConversation ? "apple.terminal" : "keyboard")
+                    Image(systemName: typedSymbol(option))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } else if inConversation && option.selected && option.key != Self.submitKey {
@@ -202,13 +282,21 @@ struct AgentAskCard: View {
         .disabled(busy || acting)
         .opacity(busy && picking != option.key ? 0.5 : 1)
         .accessibilityLabel(option.key == Self.submitKey ? words.label : "Option \(option.key): \(words.label)")
-        .accessibilityValue([option.toggles ? (option.checked == true ? "Ticked" : "Not ticked") : "",
+        .accessibilityValue([option.boxed ? (option.checked == true ? "Ticked" : "Not ticked") : "",
                              words.recommended ? "Recommended" : "",
                              inConversation && option.chosen ? "Your answer" : "",
                              inConversation && option.selected ? "Highlighted" : ""]
                                 .filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityHint(option.typed ? "Opens the tab to type an answer"
-                           : option.toggles ? "Ticks or clears this answer" : "Sends this answer to the agent")
+        .accessibilityHint(hint(option))
+    }
+
+    /// The text box the message box writes for stands as the one picked, outside a
+    /// pick-many question.
+    private static func marking(_ option: AgentDialogOption, inBox: String?) -> AgentDialogOption {
+        guard let inBox, option.checked == nil else { return option }
+        var marked = option
+        marked.selected = option.key == inBox
+        return marked
     }
 
     /// The key a pick-many question's `submit` types: Tab, shown as ⇥.

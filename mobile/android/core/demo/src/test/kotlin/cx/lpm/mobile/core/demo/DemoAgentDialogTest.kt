@@ -73,7 +73,9 @@ class DemoAgentDialogTest {
                     "key" to "3",
                     "label" to "Type something.",
                     "description" to "",
-                    "typed" to true
+                    "typed" to true,
+                    "input" to true,
+                    "text" to ""
                 )
             ),
             dialog.dictList("options")
@@ -135,6 +137,50 @@ class DemoAgentDialogTest {
         )
         assertEquals(false, demo.pick(read, "ts" to 5L)["ok"])
         assertEquals("Waiting", demo.claudeStatus())
+    }
+
+    private fun DemoHarness.write(read: Dict, vararg overrides: Pair<String, Any?>): Dict =
+        pick(read, "action" to "input", "option" to "3", "text" to "Show the step name", *overrides)
+
+    @Test
+    fun aWrittenAnswerGoesToClaude() = runTest {
+        val demo = DemoHarness(this)
+        val read = demo.waiting()
+
+        assertEquals(
+            mapOf("t" to "answerAgent", "ok" to true, "reqId" to "p-1"),
+            demo.write(read, "text" to "  Show the\nstep name  ")
+        )
+        assertEquals("Running", demo.claudeStatus())
+        demo.advance(1.1)
+        val said = demo.pushed.filter { it.t == "o" }.joinToString("") { it.frame.string("d")!! }
+        assertTrue(
+            said.contains("Got it — I'll update the cart badge your way: Show the step name")
+        )
+        assertEquals("Waiting", demo.claudeStatus())
+        assertEquals(JsonNull, demo.dialog()["dialog"])
+    }
+
+    @Test
+    fun aWrittenAnswerNeedsABoxAndSomeText() = runTest {
+        val demo = DemoHarness(this)
+        val read = demo.waiting()
+
+        assertEquals(
+            "That choice takes no text.",
+            demo.write(read, "option" to "1").string("error")
+        )
+        assertEquals(
+            "That answer can't approve anything.",
+            demo.write(read, "approve" to true).string("error")
+        )
+        assertEquals("Write an answer first.", demo.write(read, "text" to " \n ").string("error"))
+        assertEquals(
+            "This prompt was already answered.",
+            demo.write(read, "ts" to 5L).string("error")
+        )
+        assertEquals("Waiting", demo.claudeStatus())
+        assertEquals("demo-cart-badge", demo.dialog().sub("dialog").string("id"))
     }
 
     private companion object {

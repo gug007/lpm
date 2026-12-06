@@ -45,7 +45,14 @@ class ProjectRowActions(
     /** Asks for a waiting agent's dialog while its row is on screen. */
     val followDialog: suspend (Project, terminal: String, key: String) -> Unit = { _, _, _ -> },
     /** Answers a waiting agent's dialog with one of its options. */
-    val pickDialog: (AgentDialogRead, AgentDialogOption) -> Unit = { _, _ -> }
+    val pickDialog: (AgentDialogRead, AgentDialogOption) -> Unit = { _, _ -> },
+    /** Answers a waiting agent's dialog with text written in one of its boxes. */
+    val writeDialog: (
+        AgentDialogRead,
+        AgentDialogOption,
+        text: String,
+        approve: Boolean
+    ) -> Unit = { _, _, _, _ -> }
 )
 
 /**

@@ -18,6 +18,7 @@ internal fun DemoServer.registerConfigHandlers() {
         when (o.string("action")) {
             "pick" -> return@register answerDemoDialog(o)
             "form" -> return@register answerDemoForm(o)
+            "input" -> return@register answerDemoInput(o)
         }
         val reply = mutableMapOf<String, Any?>("t" to "answerAgent", "ok" to true)
         o["reqId"]?.let { reply["reqId"] = it }

@@ -116,10 +116,13 @@ struct TerminalComposer: View {
     }
     /// What the next prompt asks the agent for instead of a text answer.
     private var answerKind: AnswerKind? {
-        guard let picked = store.answer, let offer = answerOffers[picked], offer.offReason == nil else { return nil }
+        guard askTarget == nil, let picked = store.answer, let offer = answerOffers[picked],
+              offer.offReason == nil else { return nil }
         return picked
     }
     private var answerOn: Bool { answerKind != nil }
+    /// The agent's question this message box writes the answer for (AskAnswer.swift).
+    private var askTarget: AskAnswerTarget? { model.agentDialogs.answers.targets[termId] }
     /// The desktop's `--accent-violet`, which marks a prompt that comes back as
     /// something other than text.
     private static let answerAccent = ActionTint("violet")?.accent ?? .purple
@@ -306,7 +309,7 @@ struct TerminalComposer: View {
 
     /// The message starts with "!", which this tab's agent runs as a shell command.
     private var shellSign: Bool {
-        terminalTools && !store.transforming && answerKind == nil
+        terminalTools && !store.transforming && answerKind == nil && askTarget == nil
             && ComposerShell.runsAsShell(agent: terminalCli, text: store.text)
     }
     /// Room the one-line field leaves for the shell sign beside its buttons.
@@ -347,6 +350,7 @@ struct TerminalComposer: View {
             .animation(.easeOut(duration: 0.12), value: hasMentionContent)
             .animation(.easeOut(duration: 0.15), value: store.transforming)
             .animation(.easeOut(duration: 0.15), value: answerOn)
+            .animation(.easeOut(duration: 0.15), value: askTarget != nil)
             .animation(.easeOut(duration: 0.2), value: store.waiting)
             .onAppear {
                 if terminalTools {
@@ -411,6 +415,7 @@ struct TerminalComposer: View {
                                       uploadError: $store.uploadError, onOpenDrafts: { openHistory(.drafts) },
                                       onRestore: { store.restoreText($0.text, tabId: $0.tab) }))
             .modifier(SlowLinkToast(toast: $toast))
+            .modifier(ComposerAskAnswerWatch(store: store))
     }
 
     @ViewBuilder private func dupSheet(_ seed: DupSeed) -> some View {
@@ -454,6 +459,13 @@ struct TerminalComposer: View {
                              onSwitch: { store.switchTab($0) },
                              onClose: { store.closeTab($0) })
                 .equatable()
+            if let askTarget {
+                ComposerAskBanner(target: askTarget, canSend: canSend,
+                                  onApprove: { sendComposed(approve: true) },
+                                  onCancel: { model.agentDialogs.answers.clear(termId) })
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+            }
             ComposerAttachments(attachments: store.attachments,
                                 onRetry: { store.retryUpload($0) },
                                 onRemove: { store.removeAttachment($0) })
@@ -581,7 +593,10 @@ struct TerminalComposer: View {
             .background(fieldGround)
             .clipShape(RoundedRectangle(cornerRadius: composerCorner, style: .continuous))
             .overlay {
-                if answerOn {
+                if askTarget != nil {
+                    RoundedRectangle(cornerRadius: composerCorner, style: .continuous)
+                        .strokeBorder(Color.orange, lineWidth: 1)
+                } else if answerOn {
                     RoundedRectangle(cornerRadius: composerCorner, style: .continuous)
                         .strokeBorder(Self.answerAccent, lineWidth: 1)
                 }
@@ -831,7 +846,7 @@ struct TerminalComposer: View {
                     .padding(.vertical, 8)
                     .allowsHitTesting(false)
             }
-            TextField(answerKind?.placeholder ?? placeholder,
+            TextField(askTarget?.placeholder ?? answerKind?.placeholder ?? placeholder,
                       text: store.textBinding, axis: .vertical)
                 .font(.body)
                 .lineLimit(1...(isFull ? fullLineLimit : 5))
@@ -840,6 +855,11 @@ struct TerminalComposer: View {
                 .onChange(of: focused) { _, isFocused in store.isEditorFocused = isFocused }
                 .onChange(of: store.focusAsked) { _, _ in focused = true }
                 .hardwareReturnSends(focus: $focused, send: send)
+                .onKeyPress(.escape) {
+                    guard askTarget != nil else { return .ignored }
+                    model.agentDialogs.answers.clear(termId)
+                    return .handled
+                }
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .plainPunctuation(focused: focused)
@@ -887,7 +907,7 @@ struct TerminalComposer: View {
     }
 
     @ViewBuilder private func sendMenuItems(_ answerKind: AnswerKind?) -> some View {
-        if canQueue {
+        if canQueue && askTarget == nil {
             Button { sendComposed(whenDone: true) } label: { Label("Send when done", systemImage: "text.badge.plus") }
                 .disabled(!canSend)
         }
@@ -902,7 +922,7 @@ struct TerminalComposer: View {
 
         // A video or an image is made once, by this tab's agent: it
         // isn't run in copies.
-        if terminalTools && answerKind == nil {
+        if terminalTools && answerKind == nil && askTarget == nil {
             Menu {
                 ForEach(2...10, id: \.self) { n in
                     Button("\(n) copies") { dupSeed = DupSeed(count: n, prompt: store.text) }
@@ -955,7 +975,8 @@ struct TerminalComposer: View {
     /// instead, filled in by the Mac.
     private func send() {
         guard !expandingCommand, !takeActive else { return }
-        if !answerOn, lpmCommandsOn, let run = LpmCommandRules.parseRun(store.text), let cmd = lpmCommand(run.name) {
+        if !answerOn, askTarget == nil, lpmCommandsOn, let run = LpmCommandRules.parseRun(store.text),
+           let cmd = lpmCommand(run.name) {
             runLpmCommand(cmd.name, args: run.args)
             return
         }
@@ -980,18 +1001,35 @@ struct TerminalComposer: View {
         focused = true
     }
 
-    private func sendComposed(whenDone: Bool = false) {
+    private func sendComposed(whenDone: Bool = false, approve: Bool = false) {
         switch sendState {
         case .empty:
             if videoIdle { sendVideo(VideoSubject.defaultSubject) }
         case .pending:
             toast = ComposerToast(text: "Still uploading an attachment — try again in a moment.")
         case .ready(let body):
-            deliver(outgoing(body), whenDone: whenDone)
+            sendBody(body, whenDone: whenDone, approve: approve)
         case .droppedFailures(let body):
             toast = ComposerToast(text: "Some attachments failed to upload and were left out.")
-            deliver(outgoing(body), whenDone: whenDone)
+            sendBody(body, whenDone: whenDone, approve: approve)
         }
+    }
+
+    private func sendBody(_ body: String, whenDone: Bool, approve: Bool) {
+        if let askTarget { return deliverAnswer(askTarget, body, approve: approve) }
+        deliver(outgoing(body), whenDone: whenDone)
+    }
+
+    /// An answer written for the agent's question goes into the question, and is
+    /// remembered as a sent prompt is.
+    private func deliverAnswer(_ target: AskAnswerTarget, _ body: String, approve: Bool) {
+        let tab = store.activeTab.id
+        model.agentDialogs.answer(target, text: body, approve: approve) {
+            store.noteSent(body, label: label)
+            if store.activeTab.id == tab { store.afterSend() }
+            dictation.noteSent()
+            withAnimation(.easeOut(duration: 0.2)) { isFull = false }
+        } failed: { toast = ComposerToast(text: $0) }
     }
 
     /// The composed prompt as it goes out: an ask for a video or an image

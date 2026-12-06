@@ -120,6 +120,21 @@ class ComposerViewModel @AssistedInject constructor(
 
     private val queueError = MutableStateFlow<String?>(null)
 
+    private val askAnswer = ComposerAskAnswer(
+        target.termId,
+        target.project,
+        session,
+        store,
+        viewModelScope,
+        prefill = ::replaceText,
+        warn = { warning.value = it },
+        onSent = { body ->
+            noteSent(body)
+            historyPicks.dismiss()
+            dictation.noteSent()
+        }
+    )
+
     private val queue = ComposerQueue(
         session?.store<QueuedPromptsStore>(),
         projects,
@@ -216,6 +231,8 @@ class ComposerViewModel @AssistedInject constructor(
             state.copy(dictation = take, dictationOwner = dictationOwner)
         }
         .combine(answers.state) { state, answer -> state.copy(answer = answer) }
+        .combine(askAnswer.state) { state, ask -> state.copy(ask = ask) }
+        .combine(askAnswer.problem) { state, problem -> state.copy(askProblem = problem) }
         .combine(session?.link?.views ?: flowOf(null)) { state, view ->
             state.copy(noun = view?.noun ?: "Mac")
         }
@@ -298,10 +315,30 @@ class ComposerViewModel @AssistedInject constructor(
     fun send(onSend: ((String) -> Unit)? = null): Boolean {
         if (lpmCommands.expanding || dictation.state.value.isActive(dictationOwner)) return false
         pushInput(input.text.toString())
+        if (askAnswer.active) return answerAsk(approve = false)
         val runsCommand = answers.kind == null && lpmCommandsHere()
         if (runsCommand && lpmCommands.runTyped(slashRows(), terminalCli())) return true
         return sendComposed(onSend)
     }
+
+    /**
+     * Writes the active tab in the box of the agent's question the field answers, with a
+     * yes when [approve]; true once it's on its way.
+     */
+    fun answerAsk(approve: Boolean): Boolean {
+        if (dictation.state.value.isActive(dictationOwner)) return false
+        pushInput(input.text.toString())
+        val composer = store?.current ?: return false
+        return askAnswer.send(composer.sendState, composer.activeTab.id, approve)
+    }
+
+    /** Puts the answer away; what's written stays. */
+    fun cancelAsk() = askAnswer.cancel()
+
+    fun dismissAskProblem() = askAnswer.dismissProblem()
+
+    /** The composer came on screen or left it, where the chat's question card can write. */
+    fun composerShown(on: Boolean) = askAnswer.composerShown(on)
 
     /** Hold the active tab on the Mac until the agent at work is done. */
     fun sendWhenDone(): Boolean {

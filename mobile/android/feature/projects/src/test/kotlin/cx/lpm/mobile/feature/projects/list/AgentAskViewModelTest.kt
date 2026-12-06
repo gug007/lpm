@@ -76,6 +76,27 @@ class AgentAskViewModelTest {
     }
 
     @Test
+    fun `an answer written in the row's question box reaches Claude`() = runTest {
+        val t = demoSession()
+        val vm = subscribed(t)
+        t.claudeWaits()
+        val row = vm.storefront().agents.single { it.terminalId == TERMINAL }
+        backgroundScope.launch { vm.followDialog("storefront", TERMINAL, row.id) }
+        t.settle()
+        val ask = vm.storefront().asks!!.getValue(row.id)
+        assertTrue("the demo Mac writes answers", ask.input)
+        val box = ask.read.dialog!!.options.single { it.input }
+        assertEquals("3" to "", box.key to box.text)
+
+        vm.writeDialog(ask.read, box, "Show the step name", approve = false)
+        t.settle(0)
+        assertEquals("3", vm.storefront().asks!!.getValue(row.id).picking)
+        t.settle(5_000)
+        assertEquals(emptyMap<String, AgentAsk>(), vm.storefront().asks)
+        assertEquals(null, vm.uiState.value.dialogFeedback)
+    }
+
+    @Test
     fun `a Mac that reads no dialogs is never asked`() = runTest {
         val t = TestSession(this, ScreenStores)
         val socket = t.connectReady()

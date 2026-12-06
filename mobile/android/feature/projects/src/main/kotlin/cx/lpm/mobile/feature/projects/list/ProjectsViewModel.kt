@@ -173,7 +173,8 @@ class ProjectsViewModel @Inject constructor(
             archivable = projects.canArchiveAgents,
             finishesPaused = projects.canFinishPausedAgents,
             canPin = projects.canPinProjects,
-            dialogs = asks.takeIf { dialogs.available }
+            dialogs = asks.takeIf { dialogs.available },
+            dialogInput = dialogs.inputAvailable
         )
         val rows = p.listRows(inputs)
         val waiting = link.waitingCount
@@ -270,6 +271,13 @@ class ProjectsViewModel @Inject constructor(
         dialogs.follow(project, terminal, key)
 
     fun pickDialog(read: AgentDialogRead, option: AgentDialogOption) = dialogs.pick(option, read)
+
+    fun writeDialog(
+        read: AgentDialogRead,
+        option: AgentDialogOption,
+        text: String,
+        approve: Boolean
+    ) = dialogs.write(option, text, approve, read)
 
     /** Open one of the Mac's machines, or another saved here, in place of the live Mac. */
     fun switchToMachine(slug: String) {

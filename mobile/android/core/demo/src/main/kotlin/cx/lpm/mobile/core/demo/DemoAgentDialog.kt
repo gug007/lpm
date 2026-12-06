@@ -1,10 +1,11 @@
 package cx.lpm.mobile.core.demo
 
 // Demo handlers for the dialog a waiting agent shows (`agentDialog`) and a pick from it
-// (`answerAgent` with `action: "pick"`), or a form action (`"form"`). The storefront
-// Claude tab ends its sample run asking whether to update the cart badge; answered here,
-// it replies in the terminal as it does to a typed prompt, or on a yes asks its form of
-// questions about the badge first (DemoAskForm.kt).
+// (`answerAgent` with `action: "pick"`), a form action (`"form"`), or an answer written in
+// its text box (`"input"`). The storefront Claude tab ends its sample run asking whether
+// to update the cart badge; answered here, it replies in the terminal as it does to a
+// typed prompt, or on a yes asks its form of questions about the badge first
+// (DemoAskForm.kt).
 
 internal const val DIALOG_TERMINAL = "demo-storefront-claude"
 
@@ -14,7 +15,11 @@ internal data class DemoDialogOption(
     val description: String,
     val typed: Boolean,
     val chosen: Boolean = false,
-    val selected: Boolean = false
+    val selected: Boolean = false,
+    val input: Boolean = false,
+    val text: String? = null,
+    val approves: Boolean = false,
+    val chat: Boolean = false
 )
 
 internal data class DemoDialogTab(val label: String, val done: Boolean, val current: Boolean)
@@ -42,7 +47,7 @@ private val cartBadge = DemoDialog(
             selected = true
         ),
         DemoDialogOption("2", "Not now", "", typed = false),
-        DemoDialogOption("3", "Type something.", "", typed = true)
+        DemoDialogOption("3", "Type something.", "", typed = true, input = true, text = "")
     )
 )
 
@@ -100,6 +105,33 @@ internal fun DemoServer.answerDemoDialog(o: Dict) {
         }
         reply
     }
+}
+
+/** An answer written in the question's text box, which Claude takes as told. */
+internal fun DemoServer.answerDemoInput(o: Dict) {
+    val terminal = o.string("terminalId").orEmpty()
+    val text = DemoAskForm.oneLine(o.string("text").orEmpty())
+    val reply = mutableMapOf<String, Any?>("t" to "answerAgent", "ok" to true)
+    o["reqId"]?.let { reply["reqId"] = it }
+    val (shown, shownError) = shownDialog(o)
+    val error = shownError ?: inputError(shown, o, text)
+    if (error != null) {
+        reply["ok"] = false
+        reply["error"] = error
+    }
+    pushAfter(0.3) {
+        if (reply["ok"] != true) return@pushAfter reply
+        world.answeredDialogs = world.answeredDialogs + terminal
+        claudeRespond(terminal, said = "Got it — I'll update the cart badge your way: $text")
+        reply
+    }
+}
+
+private fun inputError(dialog: DemoDialog?, o: Dict, text: String): String? {
+    val box = dialog?.options?.firstOrNull { it.key == o.string("option") && it.input }
+        ?: return "That choice takes no text."
+    if (o["approve"] == true && !box.approves) return "That answer can't approve anything."
+    return if (text.isEmpty()) "Write an answer first." else null
 }
 
 /**
@@ -181,6 +213,10 @@ private fun DemoDialog.json(): Dict = buildMap {
                 put("typed", it.typed)
                 if (it.chosen) put("chosen", true)
                 if (it.selected) put("selected", true)
+                if (it.input) put("input", true)
+                it.text?.let { text -> put("text", text) }
+                if (it.approves) put("approves", true)
+                if (it.chat) put("chat", true)
             }
         }
     )

@@ -45,19 +45,23 @@ import cx.lpm.mobile.core.model.ConversationAsk
  * means, and a spinner while it goes to the Mac — or a keyboard when it is answered
  * in the tab. Every option dims while another is on its way or has gone through. In a
  * conversation its number is plain, the agent's pick says so, and one typed in the tab
- * shows the terminal. In a pick-many question it shows its box, and Submit its Tab. The
- * answer Enter would pick carries the card's amber there, or in a pick-many question the
- * ticked ones, as the desktop's card rings them; in a form, the answer its question
- * already has carries a green check.
+ * shows the terminal. Where the Mac takes written answers ([writes]), a text box shows a
+ * pen and what it holds, and "Chat about this" a bubble and that it moves to a reply. In a
+ * pick-many question it shows its box, and Submit its Tab. The answer Enter would pick
+ * carries the card's amber there, or in a pick-many question the ticked ones, as the
+ * desktop's card rings them; in a form, the answer its question already has carries a
+ * green check.
  */
 @Composable
 internal fun AgentAskOption(
     option: AgentDialogOption,
     inConversation: Boolean,
+    writes: Boolean,
     sending: Boolean,
     busy: Boolean,
     enabled: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    inComposer: Boolean = false
 ) {
     val colors = LpmTheme.colors
     val typography = LpmTheme.typography
@@ -69,10 +73,12 @@ internal fun AgentAskOption(
     } else {
         ConversationAsk.OptionText(option.label, false)
     }
-    val meaning = if (inConversation && option.typed && option.description.isEmpty()) {
-        stringResource(R.string.ui_agent_ask_type_in_terminal)
-    } else {
-        option.description
+    val written = writes && (option.input || option.chat)
+    val meaning = when {
+        !inConversation || option.description.isNotEmpty() -> option.description
+        written -> writtenMeaning(option)
+        option.typed -> stringResource(R.string.ui_agent_ask_type_in_terminal)
+        else -> ""
     }
     val submits = option.key == AgentDialogOption.SUBMIT_KEY
     val description = if (submits) {
@@ -82,11 +88,11 @@ internal fun AgentAskOption(
     }
     val chosen = inConversation && option.chosen
     val highlighted = inConversation && option.selected
-    val on = inConversation && if (option.toggles) option.checked == true else option.selected
+    val on = inConversation && if (option.boxed) option.checked == true else option.selected
     val recommended = stringResource(R.string.ui_agent_ask_recommended)
     val state = listOfNotNull(
         when {
-            !option.toggles -> null
+            !option.boxed -> null
             option.checked == true -> stringResource(R.string.ui_agent_ask_ticked)
             else -> stringResource(R.string.ui_agent_ask_not_ticked)
         },
@@ -107,7 +113,8 @@ internal fun AgentAskOption(
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     onClick()
-                }
+                },
+                onClickLabel = hint(option, writes, inConversation, inComposer)
             )
             .clearAndSetSemantics {
                 contentDescription = description
@@ -218,10 +225,11 @@ internal fun AgentAskOption(
                 modifier = Modifier.size(18.dp)
             )
         } else if (option.typed) {
-            val icon = if (inConversation) {
-                DesignR.drawable.ic_terminal
-            } else {
-                DesignR.drawable.ic_keyboard_alt
+            val icon = when {
+                written && option.input -> DesignR.drawable.ic_edit
+                written -> DesignR.drawable.ic_chat_bubble
+                inConversation -> DesignR.drawable.ic_terminal
+                else -> DesignR.drawable.ic_keyboard_alt
             }
             Icon(
                 painter = painterResource(icon),
@@ -237,5 +245,36 @@ internal fun AgentAskOption(
                 modifier = Modifier.size(16.dp)
             )
         }
+    }
+}
+
+/** What a tap on [option] does; a text box is written below when [inComposer]. */
+@Composable
+private fun hint(
+    option: AgentDialogOption,
+    writes: Boolean,
+    inConversation: Boolean,
+    inComposer: Boolean
+): String = stringResource(
+    when {
+        writes && option.input && inComposer -> R.string.ui_agent_ask_hint_composer
+        writes && option.input -> R.string.ui_agent_ask_hint_field
+        writes && option.chat && inConversation -> R.string.ui_agent_ask_hint_chat
+        writes && option.chat -> R.string.ui_agent_ask_hint_chat_tab
+        option.typed -> R.string.ui_agent_ask_hint_tab
+        option.toggles -> R.string.ui_agent_ask_hint_tick
+        else -> R.string.ui_agent_ask_hint_send
+    }
+)
+
+/** What a text box holds, or what it and "Chat about this" are for. */
+@Composable
+private fun writtenMeaning(option: AgentDialogOption): String {
+    val text = option.text.orEmpty()
+    return when {
+        option.input && text.isNotEmpty() -> stringResource(R.string.ui_agent_ask_box_text, text)
+        option.input && option.approves -> stringResource(R.string.ui_agent_ask_write_change)
+        option.input -> stringResource(R.string.ui_agent_ask_type_own_answer)
+        else -> stringResource(R.string.ui_agent_ask_chat_meaning)
     }
 }

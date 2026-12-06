@@ -159,6 +159,12 @@ for i, (k, v) in enumerate([('ts', 5), ('dialog', '0123456789abcdef'), ('option'
             'ts': 1792089044423, 'action': 'pick', 'option': '1', 'dialog': 'demo-cart-badge', 'reqId': 'k%d' % i}
     pick[k] = v
     at(44450, 'answerAgent', **pick)
+for i, (k, v) in enumerate([('option', '1'), ('approve', True), ('text', ' \n '), ('ts', 5)]):
+    write = {'project': 'storefront', 'terminalId': 'demo-storefront-claude', 'key': 'claude_code_demo-storefront-claude',
+             'ts': 1792089043823, 'action': 'input', 'option': '3', 'dialog': 'demo-cart-badge', 'text': 'Step names',
+             'reqId': 'w%d' % i}
+    write[k] = v
+    at(44450, 'answerAgent', **write)
 at(44500, 'answerAgent', project='storefront', terminalId='demo-storefront-claude', key='claude_code_demo-storefront-claude',
    ts=1792089044423, action='pick', option='1', dialog='demo-cart-badge', reqId='k9')
 at(44900, 'agentDialog', project='storefront', terminalId='demo-storefront-claude')

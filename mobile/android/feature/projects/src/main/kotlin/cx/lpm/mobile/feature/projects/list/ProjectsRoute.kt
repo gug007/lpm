@@ -151,7 +151,8 @@ fun ProjectsRoute(
                 followDialog = { project, terminal, key ->
                     viewModel.followDialog(project.name, terminal, key)
                 },
-                pickDialog = viewModel::pickDialog
+                pickDialog = viewModel::pickDialog,
+                writeDialog = viewModel::writeDialog
             ),
             folderActions = FolderActions(
                 toggle = viewModel::toggleFolder,

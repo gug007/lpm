@@ -24,32 +24,58 @@ export interface AgentAsk {
 export interface Asking {
   ask: AgentAsk;
   selected: number;
+  // What's written in "Type something.", the answer of your own.
+  typing: string;
   // Its line in the conversation.
   item: string;
 }
 
-// Under the agent's own answers, the two the CLI always adds: "Type something."
-// and "Chat about this", both handing the prompt back.
+// Under the agent's own answers, the two the CLI always adds: "Type something.",
+// a box to write an answer of your own in, and "Chat about this", which hands
+// the prompt back.
 export const askRows = (ask: AgentAsk) => ask.options.length + 2;
 
-export type AskMove = { selected: number } | { picked: AgentAskOption | null } | null;
+const CHATTED = "chose to chat";
+
+export type AskMove =
+  | { selected: number }
+  | { typing: string }
+  | { picked: AgentAskOption | null; own?: string; chat?: boolean }
+  | null;
 
 // What a key does to the question on screen: a number or Enter answers, the
-// arrows move the selection, Esc and Ctrl+C decline; anything else is ignored.
+// arrows move the selection, Esc and Ctrl+C decline. In the box, keys write
+// your answer, and its number or Enter sends it once it holds some.
 export function askKey(asking: Asking, key: Key): AskMove {
-  const rows = askRows(asking.ask);
-  const pick = (row: number) => ({ picked: asking.ask.options[row] ?? null });
+  const { ask, selected, typing } = asking;
+  const own = ask.options.length;
+  const row = (n: number): AskMove => {
+    if (n < own) return { picked: ask.options[n] };
+    if (n > own) return { picked: null, chat: true };
+    return typing ? { picked: null, own: typing } : { selected: own };
+  };
+  if (selected === own) {
+    switch (key.name) {
+      case "text":
+      case "paste":
+        return { typing: typing + key.text.replace(/\s+/g, " ") };
+      case "backspace":
+        return { typing: Array.from(typing).slice(0, -1).join("") };
+      case "killStart":
+        return { typing: "" };
+    }
+  }
   switch (key.name) {
     case "text": {
       const n = Number(key.text);
-      return Number.isInteger(n) && n >= 1 && n <= rows ? pick(n - 1) : null;
+      return Number.isInteger(n) && n >= 1 && n <= askRows(ask) ? row(n - 1) : null;
     }
     case "up":
-      return { selected: Math.max(0, asking.selected - 1) };
+      return { selected: Math.max(0, selected - 1) };
     case "down":
-      return { selected: Math.min(rows - 1, asking.selected + 1) };
+      return { selected: Math.min(own + 1, selected + 1) };
     case "enter":
-      return pick(asking.selected);
+      return selected === own && !typing ? null : row(selected);
     case "escape":
     case "interrupt":
       return { picked: null };
@@ -60,12 +86,13 @@ export function askKey(asking: Asking, key: Key): AskMove {
 
 // The question on screen, with its line in the conversation.
 export function putAsk(sessionId: string, ask: AgentAsk): Asking {
-  return { ask, selected: 0, item: recordAsk(sessionId, ask.question) };
+  return { ask, selected: 0, typing: "", item: recordAsk(sessionId, ask.question) };
 }
 
 export interface AskAnswer {
   picked: AgentAskOption | null;
-  // The answer as it reads, without the agent's "(Recommended)"; null for none.
+  // The answer as it reads, without the agent's "(Recommended)", or as you
+  // wrote it; null for none.
   label: string | null;
 }
 
@@ -78,7 +105,11 @@ export function answerAsk(sessionId: string, asking: Asking, key: Key): AskAnswe
     asking.selected = move.selected;
     return null;
   }
-  const label = move.picked?.label.replace(RECOMMENDED, "") ?? null;
-  recordAnswer(sessionId, asking.item, label);
+  if ("typing" in move) {
+    asking.typing = move.typing;
+    return null;
+  }
+  const label = move.own ?? move.picked?.label.replace(RECOMMENDED, "") ?? null;
+  recordAnswer(sessionId, asking.item, label ?? (move.chat ? CHATTED : null));
   return { picked: move.picked, label };
 }

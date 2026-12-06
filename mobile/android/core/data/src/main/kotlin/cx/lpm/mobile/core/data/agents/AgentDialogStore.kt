@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.actOnAgentDialog
 import cx.lpm.mobile.core.data.client.pickAgentDialog
 import cx.lpm.mobile.core.data.client.requestAgentDialog
+import cx.lpm.mobile.core.data.client.writeAgentDialog
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
@@ -32,6 +33,8 @@ data class AgentDialogState(
     val errors: Map<String, String> = emptyMap(),
     /** The dialog a pick that reached the Mac answered, until the agent moves on. */
     val answered: Map<String, String> = emptyMap(),
+    /** The last answer written in a box that the Mac took, by its request id: its field closes. */
+    val written: Map<String, String> = emptyMap(),
     /** A warning to feel each time the Mac turns a pick down. */
     val feedback: HapticCue? = null
 ) {
@@ -44,6 +47,17 @@ data class AgentDialogState(
         val id = read.dialog?.id ?: return false
         return answered[read.terminalId] == id
     }
+}
+
+/** What became of an answer written in a dialog's box. */
+sealed interface WriteOutcome {
+    data object Taken : WriteOutcome
+
+    /** The Mac turned it down, with why. */
+    data class Refused(val error: String) : WriteOutcome
+
+    /** The Mac never answered. */
+    data class Unreached(val error: String) : WriteOutcome
 }
 
 /**
@@ -63,8 +77,17 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     /** Terminals whose form action went through, waiting on the screen's next read. */
     private val redrawing = mutableSetOf<String>()
 
-    /** A pick or form action: its terminal, the dialog it was made in, and what it leaves. */
-    private data class Sent(val terminal: String, val dialog: String, val after: After)
+    /**
+     * A pick, written answer or form action: its terminal, the dialog it was made in, what
+     * it leaves, whether it was written, and who waits on the Mac's word.
+     */
+    private data class Sent(
+        val terminal: String,
+        val dialog: String,
+        val after: After,
+        val written: Boolean = false,
+        val done: ((WriteOutcome) -> Unit)? = null
+    )
 
     private enum class After {
         /** The dialog goes: the agent moves on. */
@@ -73,7 +96,10 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         /** A pick that leaves the dialog changed: a box ticked, a form's next question. */
         Changes,
 
-        /** A form action, which may leave the dialog's id as it was. */
+        /**
+         * A form action, or an answer written in a box that doesn't end the dialog, which
+         * may leave its id as it was.
+         */
         Redraws
     }
 
@@ -85,6 +111,10 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     /** The Mac takes a form's tabs, steps, moves, notes and cancel. */
     val formAvailable: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_FORM_FEATURE) == true
+
+    /** The Mac writes an answer in a dialog's text box, so the card does without the tab. */
+    val inputAvailable: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_INPUT_FEATURE) == true
 
     override fun wire(client: LpmClient) {
         client.onAgentDialog = ::apply
@@ -132,17 +162,54 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
 
     fun pick(option: AgentDialogOption, read: AgentDialogRead) {
         val dialog = read.dialog ?: return
-        val terminal = read.terminalId
-        if (terminal in state.value.picking || terminal in state.value.acting) return
-        val client = client ?: return
-        val reqId = UUID.randomUUID().toString()
         val after = if (dialog.ends(option)) After.Ends else After.Changes
-        sent[reqId] = Sent(terminal, dialog.id, after)
+        answer(option, read, after) { client, reqId ->
+            client.pickAgentDialog(read, option.key, reqId)
+        }
+    }
+
+    /**
+     * Answers with [text] in [option]'s text box, with a yes when [approve]. In a pick-many
+     * question the text ticks the box, and in a form it answers the question on screen;
+     * both leave the dialog to be read again. [done] hears what became of it. False, with
+     * nothing sent, when the answer can't go now.
+     */
+    fun write(
+        option: AgentDialogOption,
+        text: String,
+        approve: Boolean,
+        read: AgentDialogRead,
+        done: ((WriteOutcome) -> Unit)? = null
+    ): Boolean {
+        val dialog = read.dialog ?: return false
+        if (!inputAvailable || !option.input) return false
+        if (text.isBlank() && option.checked == null) return false
+        val after = if (dialog.ends(option)) After.Ends else After.Redraws
+        return answer(option, read, after, written = true, done = done) { client, reqId ->
+            client.writeAgentDialog(read, option.key, text, approve && option.approves, reqId)
+        }
+    }
+
+    private fun answer(
+        option: AgentDialogOption,
+        read: AgentDialogRead,
+        after: After,
+        written: Boolean = false,
+        done: ((WriteOutcome) -> Unit)? = null,
+        send: (LpmClient, String) -> Unit
+    ): Boolean {
+        val dialog = read.dialog ?: return false
+        val terminal = read.terminalId
+        if (terminal in state.value.picking || terminal in state.value.acting) return false
+        val client = client ?: return false
+        val reqId = UUID.randomUUID().toString()
+        sent[reqId] = Sent(terminal, dialog.id, after, written, done)
         mutable.update {
             it.copy(picking = it.picking + (terminal to option.key), errors = it.errors - terminal)
         }
-        client.pickAgentDialog(read, option.key, reqId)
+        send(client, reqId)
         expire(reqId, terminal)
+        return true
     }
 
     /** Works the form [read] shows the way its keys do. Cancel ends it, as an answer does. */
@@ -162,18 +229,22 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
 
     private fun expire(reqId: String, terminal: String) {
         timers.arm(reqId, PICK_TIMEOUT_MS) {
-            if (sent.remove(reqId) == null) return@arm
+            val gone = sent.remove(reqId) ?: return@arm
             mutable.update {
                 it.copy(
                     picking = it.picking - terminal,
                     acting = it.acting - terminal,
-                    errors = it.errors + (terminal to "Couldn't reach your Mac. Try again.")
+                    errors = it.errors + (terminal to UNREACHED_ERROR)
                 )
             }
+            gone.done?.invoke(WriteOutcome.Unreached(UNREACHED_ERROR))
         }
     }
 
-    /** The Mac's word on a pick or a form action. False when [reqId] isn't one of this store's. */
+    /**
+     * The Mac's word on a pick, a written answer or a form action. False when [reqId] isn't
+     * one of this store's.
+     */
     fun applyAnswer(reqId: String, error: String?): Boolean {
         val pick = sent.remove(reqId) ?: return false
         timers.cancel(reqId)
@@ -188,10 +259,20 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
                 )
             }
             refresh(terminal)
+            pick.done?.invoke(WriteOutcome.Refused(error))
             return true
         }
+        pick.done?.invoke(WriteOutcome.Taken)
+        val written = if (pick.written) mapOf(terminal to reqId) else emptyMap()
         if (pick.after == After.Redraws) {
             redrawing += terminal
+            mutable.update {
+                it.copy(
+                    picking = it.picking - terminal,
+                    acting = it.acting + terminal,
+                    written = it.written + written
+                )
+            }
             timers.arm("$reqId/redraw", REDRAW_MS) { refresh(terminal) }
             timers.arm("$reqId/late", LATE_REDRAW_MS) { refresh(terminal) }
             return true
@@ -200,7 +281,8 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
             it.copy(
                 picking = it.picking - terminal,
                 acting = it.acting - terminal,
-                answered = it.answered + (terminal to pick.dialog)
+                answered = it.answered + (terminal to pick.dialog),
+                written = it.written + written
             )
         }
         if (pick.after == After.Changes) {
@@ -240,5 +322,6 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         const val REDRAW_MS = 300L
         const val LATE_REDRAW_MS = 1_200L
         const val NO_EFFECT_ERROR = "The answer didn't reach the agent. Open the tab to check."
+        const val UNREACHED_ERROR = "Couldn't reach your Mac. Try again."
     }
 }

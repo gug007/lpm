@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.terminal.composer
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
+import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.dictation.DictationResult
 import cx.lpm.mobile.core.data.dictation.DictationStore
@@ -63,7 +64,9 @@ class ComposerViewModelTest {
                 SessionStore.Factory(::GitStore),
                 SessionStore.Factory(::GitExtrasStore),
                 SessionStore.Factory(::QueuedPromptsStore),
-                SessionStore.Factory(::LpmCommandsStore)
+                SessionStore.Factory(::LpmCommandsStore),
+                SessionStore.Factory(::AgentDialogStore),
+                SessionStore.Factory { AskAnswerStore() }
             )
         )
         val socket = t.connectReady(features = features)

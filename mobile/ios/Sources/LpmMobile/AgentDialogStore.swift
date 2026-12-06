@@ -16,6 +16,8 @@ final class AgentDialogStore {
     private(set) var acting: Set<String> = []
     /// Why the last pick didn't land, by terminal id.
     private(set) var errors: [String: String] = [:]
+    /// The answers being written in a message box (AskAnswer.swift).
+    let answers = AskAnswerStore()
     /// Picks and form actions sent, by request id: the terminal, the dialog they
     /// were made on, and whether they leave it on screen, changed.
     @ObservationIgnored private var sent: [String: Sent] = [:]
@@ -38,6 +40,10 @@ final class AgentDialogStore {
         let terminal: String
         let dialog: String
         let after: After
+        /// Once the Mac took it.
+        var done: (() -> Void)? = nil
+        /// Once the Mac refused it (`refused`) or couldn't be reached, with why.
+        var failed: ((_ error: String, _ refused: Bool) -> Void)? = nil
     }
 
     private enum After {
@@ -45,13 +51,16 @@ final class AgentDialogStore {
         case ends
         /// A pick that leaves the dialog changed: a box ticked, a form's next question.
         case changes
-        /// A form action, which may leave the dialog's id as it was.
+        /// A form action, or an answer written in a box that doesn't end the
+        /// dialog, which may leave its id as it was.
         case redraws
     }
 
     var available: Bool { client?.hostFeatures.contains(LpmClient.agentDialogFeature) == true }
     /// The Mac works a question form's tabs, preview, note and cancel.
     var formAvailable: Bool { client?.hostFeatures.contains(LpmClient.agentDialogFormFeature) == true }
+    /// The Mac writes an answer in a dialog's text box, so the card does without the tab.
+    var inputAvailable: Bool { client?.hostFeatures.contains(LpmClient.agentDialogInputFeature) == true }
 
     /// The dialog to show for a waiting agent's row, once the Mac has read one.
     func read(terminal: String, key: String) -> AgentDialogRead? {
@@ -80,6 +89,7 @@ final class AgentDialogStore {
         if let shown = answered[read.terminalId], read.key.isEmpty || read.dialog?.id != shown {
             answered[read.terminalId] = nil
         }
+        answers.apply(read)
         guard reads[read.terminalId] != read else { return }
         if reads[read.terminalId]?.dialog?.id != read.dialog?.id {
             errors[read.terminalId] = nil
@@ -101,6 +111,37 @@ final class AgentDialogStore {
             self.picking[read.terminalId] = nil
             self.errors[read.terminalId] = "Couldn't reach your Mac. Try again."
         }
+    }
+
+    /// Answers with `text` in `option`'s text box, with a yes when `approve`. In a
+    /// pick-many question the text ticks the box, and in a form it answers the
+    /// question on screen; both leave the dialog to be read again. False when it
+    /// wasn't sent.
+    @discardableResult
+    func write(_ option: AgentDialogOption, text: String, approve: Bool, of read: AgentDialogRead,
+               then done: @escaping () -> Void,
+               failed: ((_ error: String, _ refused: Bool) -> Void)? = nil) -> Bool {
+        guard let dialog = read.dialog, inputAvailable, option.input, picking[read.terminalId] == nil,
+              !acting.contains(read.terminalId), let client,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || option.checked != nil else {
+            return false
+        }
+        Haptics.tap()
+        let reqId = UUID().uuidString
+        sent[reqId] = Sent(terminal: read.terminalId, dialog: dialog.id,
+                           after: dialog.ends(option) ? .ends : .redraws, done: done, failed: failed)
+        picking[read.terminalId] = option.key
+        errors[read.terminalId] = nil
+        client.writeAgentDialog(read, option: option.key, text: text, approve: approve && option.approves,
+                                reqId: reqId)
+        timers.arm(reqId, seconds: 10) { [weak self] in
+            guard let self, let gone = self.sent.removeValue(forKey: reqId) else { return }
+            let why = "Couldn't reach your Mac. Try again."
+            self.picking[read.terminalId] = nil
+            self.errors[read.terminalId] = why
+            gone.failed?(why, false)
+        }
+        return true
     }
 
     /// Works a question form the way its keys do. Cancel ends it, as an answer does.
@@ -131,9 +172,12 @@ final class AgentDialogStore {
             acting.remove(pick.terminal)
             errors[pick.terminal] = error
             refresh(pick.terminal)
+            pick.failed?(error, true)
             return true
         }
+        pick.done?()
         if pick.after == .redraws {
+            acting.insert(pick.terminal)
             redrawing.insert(pick.terminal)
             timers.arm("\(reqId)/redraw", seconds: Self.redraw) { [weak self] in
                 self?.refresh(pick.terminal)

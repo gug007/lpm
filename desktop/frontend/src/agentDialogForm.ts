@@ -113,11 +113,12 @@ export function tabKeys(tabs: AgentDialogTab[] | undefined, to: number): string 
 }
 
 /** The writes that leave `text` as the question's note: open it, clear what
- *  it held, type, and close it, keeping it. Each is its own write, so the
- *  terminal reads n as the key that opens the note. */
+ *  it held, type, and close it, keeping it. n is its own write, so the terminal
+ *  reads it as the key that opens the note; Esc goes with what comes before it,
+ *  as an Esc written alone is the one that stops the agent (agentturn.rs). */
 export function noteWrites(text: string): string[] {
   const line = text.replace(/\s+/g, " ").trim();
-  return line ? ["n", CLEAR_LINE, line, ESC] : ["n", CLEAR_LINE, ESC];
+  return line ? ["n", CLEAR_LINE, line + ESC] : ["n", CLEAR_LINE + ESC];
 }
 
 /** What the form's keys do: move to a tab, to the next or previous question,
@@ -129,8 +130,12 @@ export type FormAction =
   | { kind: "note"; text: string }
   | { kind: "cancel" };
 
-/** The writes that do `action` on `dialog` as it shows now. */
-export function formWrites(dialog: { tabs?: AgentDialogTab[] }, action: FormAction): string[] {
+/** The writes that do `action` on `dialog` as it shows now. A note can't be
+ *  opened from a preview's "Chat about this", so the highlight leaves it first. */
+export function formWrites(
+  dialog: { tabs?: AgentDialogTab[]; options?: { selected: boolean; unnumbered?: boolean }[] },
+  action: FormAction,
+): string[] {
   switch (action.kind) {
     case "tab": {
       const keys = tabKeys(dialog.tabs, action.to);
@@ -141,7 +146,9 @@ export function formWrites(dialog: { tabs?: AgentDialogTab[] }, action: FormActi
     case "move":
       return [action.by > 0 ? DOWN : UP];
     case "note":
-      return noteWrites(action.text);
+      return dialog.options?.some((option) => option.selected && option.unnumbered)
+        ? [UP, ...noteWrites(action.text)]
+        : noteWrites(action.text);
     case "cancel":
       return [ESC];
   }

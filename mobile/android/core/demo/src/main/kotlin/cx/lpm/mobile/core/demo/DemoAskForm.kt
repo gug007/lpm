@@ -131,9 +131,7 @@ internal data class DemoAskForm(
 
             "note" -> {
                 if (dialog.note == null) return this to Outcome.Moved
-                val text = form.string("text").orEmpty().split(newlines).joinToString(" ")
-                copy(note = text.trim { it == '\t' || it.isSpaceSeparator() }.take(NOTE_LIMIT)) to
-                    Outcome.Moved
+                copy(note = oneLine(form.string("text").orEmpty())) to Outcome.Moved
             }
 
             "cancel" -> this to Outcome.Cancelled
@@ -176,7 +174,12 @@ internal data class DemoAskForm(
             )
         )
 
-        private const val NOTE_LIMIT = 1000
+        private const val TEXT_LIMIT = 1000
+
+        /** Text as the Mac types it into a box: newlines read as spaces, trimmed, capped. */
+        fun oneLine(text: String): String = text.split(newlines).joinToString(" ")
+            .trim { it == '\t' || it.isSpaceSeparator() }
+            .take(TEXT_LIMIT)
 
         // Foundation's CharacterSet.newlines.
         private val newlines = Regex("[\\n\\u000B\\u000C\\r\\u0085\\u2028\\u2029]")

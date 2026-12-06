@@ -25,6 +25,7 @@ describe("a question form", () => {
       { label: "Left sidebar", selected: false, chosen: undefined },
       { label: "Tabs along the top", selected: true, chosen: true },
       { label: "Behind a menu", selected: false, chosen: undefined },
+      { label: "Chat about this", selected: false, chosen: undefined },
     ]);
   });
 
@@ -111,7 +112,7 @@ describe("its keys", () => {
   });
 
   it("writes a note by opening it, clearing it, typing it on one line and closing it", () => {
-    expect(formWrites({}, { kind: "note", text: " keep it\ncompact " })).toEqual(["n", "\x15", "keep it compact", "\x1b"]);
-    expect(formWrites({}, { kind: "note", text: "  " })).toEqual(["n", "\x15", "\x1b"]);
+    expect(formWrites({}, { kind: "note", text: " keep it\ncompact " })).toEqual(["n", "\x15", "keep it compact\x1b"]);
+    expect(formWrites({}, { kind: "note", text: "  " })).toEqual(["n", "\x15\x1b"]);
   });
 });

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { interactivePaneOutputAt, interactiveSessions } from "./components/InteractivePane";
 import { answerKeys, sameDialog, type AgentDialog, type AgentDialogOption } from "./agentDialog";
 import { formWrites, type FormAction } from "./agentDialogForm";
+import { inputWrites } from "./agentDialogInput";
 import { screenDialog } from "./components/terminal/screenDialog";
 import { sendTerminalInput } from "./terminal-io";
 
@@ -15,7 +16,12 @@ export function sameScreen(a: AgentDialog | null, b: AgentDialog | null): boolea
   if (!a || !b || !sameDialog(a, b)) return sameDialog(a, b);
   return (
     a.submit?.selected === b.submit?.selected &&
-    a.options.every((option, i) => option.selected === b.options[i].selected && option.chosen === b.options[i].chosen) &&
+    a.options.every(
+      (option, i) =>
+        option.selected === b.options[i].selected &&
+        option.chosen === b.options[i].chosen &&
+        option.text === b.options[i].text,
+    ) &&
     a.preview?.join("\n") === b.preview?.join("\n") &&
     a.note === b.note
   );
@@ -52,12 +58,30 @@ export async function actOnAgentDialog(
 ): Promise<"sent" | "changed"> {
   const now = readAgentDialog(terminalId);
   if (!now || !sameDialog(now, shown)) return "changed";
-  const writes = formWrites(now, action);
+  await sendWrites(terminalId, formWrites(now, action));
+  return "sent";
+}
+
+/** Answers with `text` in `option`'s text box (inputWrites), Shift+Tab sending
+ *  it as `approve` asks — unless the screen no longer shows the dialog. */
+export async function writeAgentDialog(
+  terminalId: string,
+  shown: AgentDialog,
+  option: AgentDialogOption,
+  text: string,
+  approve = false,
+): Promise<"sent" | "changed"> {
+  const now = readAgentDialog(terminalId);
+  if (!now || !sameDialog(now, shown)) return "changed";
+  await sendWrites(terminalId, inputWrites(now, option, text, approve));
+  return "sent";
+}
+
+async function sendWrites(terminalId: string, writes: string[]): Promise<void> {
   for (const [i, data] of writes.entries()) {
     if (i) await new Promise((resolve) => setTimeout(resolve, WRITE_GAP_MS));
     await sendTerminalInput(terminalId, data);
   }
-  return "sent";
 }
 
 /** The dialog on a terminal's screen, kept current while it is open. */

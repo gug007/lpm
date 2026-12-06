@@ -106,7 +106,13 @@ internal fun ComposerHost(
     var full by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = full) { full = false }
     LaunchedEffect(Unit) { viewModel.onAppear() }
-    DisposableEffect(viewModel) { onDispose { viewModel.leaveDictation() } }
+    DisposableEffect(viewModel) {
+        viewModel.composerShown(true)
+        onDispose {
+            viewModel.leaveDictation()
+            viewModel.composerShown(false)
+        }
+    }
     val dictate = rememberDictationStart(
         needsMicrophone = viewModel.needsMicrophone,
         onStart = viewModel::startDictation,
@@ -164,7 +170,7 @@ internal fun ComposerHost(
         }
     }
 
-    Box(modifier) {
+    Box(modifier.escapePutsAnswerAway(state.ask != null, viewModel::cancelAsk)) {
         TerminalComposer(
             full = full,
             onToggleFull = { full = !full },
@@ -244,7 +250,14 @@ internal fun ComposerHost(
                     if (viewModel.sendReply(text)) {
                         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     }
-                }.takeIf { mode.replies }
+                }.takeIf { mode.replies },
+                onApproveAsk = {
+                    if (viewModel.answerAsk(approve = true)) {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        full = false
+                    }
+                },
+                onCancelAsk = viewModel::cancelAsk
             ),
             dictationStrip = { stripModifier ->
                 DictationStrip(
@@ -339,12 +352,13 @@ internal fun ComposerHost(
                             videoSubjects = state.videoSubjects.takeIf { state.videoIdle },
                             onVideo = sendVideo,
                             onQueue = sendWhenDone.takeIf {
-                                mode.onSend == null && state.queue.canQueue
+                                mode.onSend == null && state.queue.canQueue && state.ask == null
                             },
                             // A video or an image is made once, by this tab's agent: it
                             // isn't run in copies.
                             onRunInDuplicates = if (state.terminalTools &&
                                 state.answerKind == null &&
+                                state.ask == null &&
                                 mode.duplicateSheet != null
                             ) {
                                 { copies ->
@@ -370,6 +384,7 @@ internal fun ComposerHost(
                 onDismissUploadError = viewModel::dismissUploadError,
                 onDismissRestore = viewModel::dismissRestore,
                 onDismissSlowLink = viewModel::dismissSlowLink,
+                onDismissAskProblem = viewModel::dismissAskProblem,
                 onOpenDrafts = {
                     historyStart = HistoryFilter.Drafts
                     showHistory = true

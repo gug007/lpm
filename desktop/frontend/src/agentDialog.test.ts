@@ -64,8 +64,8 @@ describe("parseAgentDialog", () => {
       { key: "1", label: "Red", description: "Choose red", selected: true, typed: false },
       { key: "2", label: "Green", description: "Choose green", selected: false, typed: false },
       { key: "3", label: "Blue", description: "Choose blue", selected: false, typed: false },
-      { key: "4", label: "Type something.", description: "", selected: false, typed: true },
-      { key: "5", label: "Chat about this", description: "", selected: false, typed: true },
+      { key: "4", label: "Type something.", description: "", selected: false, typed: true, input: true, text: "" },
+      { key: "5", label: "Chat about this", description: "", selected: false, typed: true, chat: true },
     ]);
   });
 
@@ -189,6 +189,7 @@ describe("parseAgentDialog", () => {
       { key: "1", label: "More only", description: "", selected: true, typed: false },
       { key: "2", label: "Two full badges", description: "", selected: false, typed: false },
       { key: "3", label: "Compact badges", description: "", selected: false, typed: false },
+      { key: "4", label: "Chat about this", description: "", selected: false, typed: true, chat: true, unnumbered: true },
     ]);
   });
 

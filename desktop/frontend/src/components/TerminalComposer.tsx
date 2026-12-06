@@ -174,6 +174,7 @@ import { isLinux, isMac } from "../platform";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { useSlashCommands } from "../hooks/useSlashCommands";
 import { useComposerAnswer } from "../hooks/useComposerAnswer";
+import { askAnswerPlaceholder, useComposerAskAnswer } from "../hooks/useComposerAskAnswer";
 import { useVideoSubjects } from "../hooks/useVideoSubjects";
 import { DEFAULT_VIDEO_SUBJECT, type VideoSubject } from "../videoSubjects";
 import { VIDEO_SKILL } from "../videoRequest";
@@ -199,6 +200,7 @@ import { addTodo, openTodosView } from "../store/todos";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { SendLaterPopover } from "./SendLaterPopover";
 import { SendLaterStrip } from "./SendLaterStrip";
+import { ComposerAskBanner } from "./ComposerAskBanner";
 import { ComposerQueue } from "./ComposerQueue";
 import { isImeComposing } from "../imeComposing";
 import { MACHINE } from "../machineWords";
@@ -443,6 +445,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     ssh: projectIsRemote,
     project: lpmProject,
   });
+  const askAnswer = useComposerAskAnswer(terminalId, historyKey, (text, images) => buildPayloadForHere(text, images));
   // Video on with nothing typed: Send asks for a video about one of these.
   const videoIdle = answer.kind === "video" && disabled;
   const videoSubjects = useVideoSubjects(videoIdle, cwd, projectName);
@@ -1369,6 +1372,29 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }
   };
 
+  // An answer written for the agent's question goes into the question, and is
+  // remembered for ↑ as a sent message is.
+  const deliverAnswer = async (text: string, images: Record<string, string>, approve: boolean) => {
+    const editor = editorRef.current;
+    const sentId = activeId.current;
+    if (!editor || sending.current.has(sentId)) return;
+    sending.current.add(sentId);
+    try {
+      if (!(await askAnswer.send(text, images, approve))) return;
+      rememberSent(text, images);
+      recordMessage({ text, projectName, terminalId: historyKey, terminalLabel: targetLabel, images });
+      finishSend(sentId, editor);
+    } finally {
+      sending.current.delete(sentId);
+    }
+  };
+
+  const approveAnswer = () => {
+    const editor = editorRef.current;
+    const value = editor ? serializeEditor(editor) : "";
+    if (value.trim()) void deliverAnswer(value, Object.fromEntries(imagePaths.current), true);
+  };
+
   const send = async () => {
     const editor = editorRef.current;
     if (!editor || rewriting()) return;
@@ -1381,6 +1407,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // Snapshot the token→local-path map now (before it's cleared) — a plain-object
     // copy, so a concurrent send clearing the live map can't strip paths mid-upload.
     const images = Object.fromEntries(imagePaths.current);
+    if (askAnswer.target) return deliverAnswer(value, images, false);
     // The mode covers one prompt: it ends once that prompt has gone out, and
     // stays for another try when it couldn't.
     if (answer.kind) {
@@ -2417,7 +2444,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (e.key === "Enter" && e.altKey && !e.metaKey && !e.ctrlKey && !isImeComposing(e)) {
       e.preventDefault();
       e.stopPropagation();
-      if (guest) return;
+      if (guest || askAnswer.target) return;
       if (e.shiftKey) void sendLater.sendWhenDone();
       else sendLater.openForPrompt();
       return;
@@ -2439,7 +2466,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       // so it stops a working agent, as Esc in the agent's own terminal does.
       e.preventDefault();
       e.stopPropagation();
-      if (!inChat) onFocusTerminal();
+      if (askAnswer.target) askAnswer.cancel();
+      else if (!inChat) onFocusTerminal();
       else if (agentWorking && !e.repeat && !isImeComposing(e)) agentStop.stop();
       return;
     }
@@ -2576,7 +2604,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const textStyle = { fontSize: inputFontSize, lineHeight: 1.5, fontFamily: TERMINAL_FONT_FAMILY };
 
   const busy = rewrite !== null;
-  const shell = !busy && !answer.kind && !shellAtPrompt && runsAsShell(agentName, lead);
+  const shell = !busy && !answer.kind && !askAnswer.target && !shellAtPrompt && runsAsShell(agentName, lead);
+  // An answer to the agent's question goes into the question now: it isn't kept
+  // for later, sent elsewhere or run in copies.
+  const prompting = !guest && !askAnswer.target;
   const showActions = ai.anyAvailable && !guest;
 
   return (
@@ -2592,6 +2623,14 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         />
       )}
       <ComposerQueue historyKey={historyKey} label={targetLabel} />
+      {askAnswer.target && (
+        <ComposerAskBanner
+          target={askAnswer.target}
+          canSend={!blank}
+          onApprove={approveAnswer}
+          onCancel={askAnswer.cancel}
+        />
+      )}
       <div
         className={`rounded-xl p-px ${
           busy
@@ -2617,11 +2656,13 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         className={`relative rounded-xl bg-[var(--composer-surface)] transition-colors ${
           busy
             ? "border border-transparent"
-            : answer.kind
-              ? "border border-[var(--accent-violet)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-violet)_16%,transparent)]"
-              : shell
-                ? "border border-[var(--accent-pink)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-pink)_16%,transparent)]"
-                : "border border-[var(--composer-border)] focus-within:border-[var(--composer-border-focus)]"
+            : askAnswer.target
+              ? "border border-[var(--accent-amber)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-amber)_16%,transparent)]"
+              : answer.kind
+                ? "border border-[var(--accent-violet)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-violet)_16%,transparent)]"
+                : shell
+                  ? "border border-[var(--accent-pink)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-pink)_16%,transparent)]"
+                  : "border border-[var(--composer-border)] focus-within:border-[var(--composer-border-focus)]"
         }`}
       >
         {dragOver && <TerminalDropOverlay compact label="Drop files to add" />}
@@ -2681,7 +2722,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             style={textStyle}
             className="pointer-events-none absolute left-3.5 right-3.5 top-1.5 truncate text-[var(--composer-fg-muted)]"
           >
-            {composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, asked })}
+            {askAnswer.target
+              ? askAnswerPlaceholder(agent, !!askAnswer.target.option.approves, askAnswer.target.option.checked !== undefined)
+              : composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, asked })}
           </div>
         )}
         </div>
@@ -2755,16 +2798,16 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             onSend: () => void send(),
             onSaveDraft: () => void saveCurrentDraft(),
             // A video or an image is asked of this tab's agent, not kept for later.
-            saveTodo: guest || answer.kind
+            saveTodo: !prompting || answer.kind
               ? undefined
               : { run: () => void saveAsTodo(), hint: `For later, in ${todoProjectLabel}'s to-dos` },
-            sendWhenDone: guest
-              ? undefined
-              : { run: () => void sendLater.sendWhenDone(), hint: sendLater.whenDoneHint },
-            onSendLater: guest ? undefined : sendLater.openForPrompt,
+            sendWhenDone: prompting
+              ? { run: () => void sendLater.sendWhenDone(), hint: sendLater.whenDoneHint }
+              : undefined,
+            onSendLater: prompting ? sendLater.openForPrompt : undefined,
             // A video or an image is asked of this tab's agent and
             // made once: it isn't handed to another tab or run in copies.
-            onSendElsewhere: guest || answer.kind
+            onSendElsewhere: !prompting || answer.kind
               ? undefined
               : () => {
                   const editor = editorRef.current;
@@ -2773,7 +2816,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
                     imageCount: editor ? presentImageTokens(editor).size : 0,
                   });
                 },
-            onRunInDuplicates: guest || answer.kind ? undefined : runInDuplicates,
+            onRunInDuplicates: !prompting || answer.kind ? undefined : runInDuplicates,
             answer: answer.kind,
             subjects: videoIdle ? { items: videoSubjects, onPick: (s) => void sendVideoSubject(s) } : undefined,
           }}

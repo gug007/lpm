@@ -88,8 +88,15 @@ fn reads_a_question_form_with_descriptions_apart_from_labels() {
             option("1", "Red", "Choose red", true, false),
             option("2", "Green", "Choose green", false, false),
             option("3", "Blue", "Choose blue", false, false),
-            option("4", "Type something.", "", false, true),
-            option("5", "Chat about this", "", false, true),
+            AgentDialogOption {
+                input: true,
+                text: Some(String::new()),
+                ..option("4", "Type something.", "", false, true)
+            },
+            AgentDialogOption {
+                chat: true,
+                ..option("5", "Chat about this", "", false, true)
+            },
         ]
     );
 }
@@ -189,6 +196,11 @@ fn reads_options_with_a_preview_beside_them() {
             option("1", "More only", "", true, false),
             option("2", "Two full badges", "", false, false),
             option("3", "Compact badges", "", false, false),
+            AgentDialogOption {
+                chat: true,
+                unnumbered: true,
+                ..option("4", "Chat about this", "", false, true)
+            },
         ]
     );
 }

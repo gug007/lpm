@@ -1,4 +1,4 @@
-import { Check, CornerDownLeft, Square, SquareCheck, SquareTerminal } from "lucide-react";
+import { Check, CornerDownLeft, MessageSquare, PenLine, Square, SquareCheck } from "lucide-react";
 import { keyLabel, SUBMIT_KEY, toggles, type AgentDialogOption } from "../../agentDialog";
 import { optionText } from "../../conversation/ask";
 
@@ -18,9 +18,10 @@ const ICON = "shrink-0 text-[var(--text-muted)]";
 
 // One of the agent's answers, with the number key that also picks it. An answer
 // that explains itself is a row with its meaning under it; a plain one, a button.
-// One typed in the terminal says so. In a pick-many question the ticked answers
-// carry the amber, and Submit shows the Tab that takes it. In a form, the answer
-// a question already has is ticked.
+// One written as text says so, with what its box holds, and "Chat about this"
+// says it moves to a message. In a pick-many question the ticked answers carry
+// the amber, and Submit shows the Tab that takes it. In a form, the answer a
+// question already has is ticked.
 export function ConversationAskOption({
   option,
   listed,
@@ -32,7 +33,8 @@ export function ConversationAskOption({
 }) {
   const { label, recommended } = optionText(option);
   const ticks = toggles(option);
-  const on = ticks ? option.checked : option.selected;
+  const boxed = ticks || (!!option.input && option.checked !== undefined);
+  const on = boxed ? option.checked : option.selected;
   const tone = on ? ON : OFF;
   const submits = option.key === SUBMIT_KEY;
   const shortcut = submits ? "Tab" : option.key;
@@ -47,16 +49,17 @@ export function ConversationAskOption({
   );
   const Box = option.checked ? SquareCheck : Square;
   const icon =
-    (option.typed && <SquareTerminal size={14} aria-hidden="true" className={ICON} />) ||
+    (option.input && <PenLine size={14} aria-hidden="true" className={ICON} />) ||
+    (option.chat && <MessageSquare size={14} aria-hidden="true" className={ICON} />) ||
     (ticks && <Box size={14} aria-hidden="true" className={ICON} />);
   if (listed) {
-    const meaning = option.description || (option.typed ? "Type it in the terminal" : "");
+    const meaning = option.description || typedMeaning(option);
     return (
       <button
         type="button"
         onClick={() => onPick(option)}
         aria-keyshortcuts={shortcut}
-        aria-pressed={ticks ? option.checked : undefined}
+        aria-pressed={boxed ? option.checked : undefined}
         className={`flex min-h-11 w-full items-start gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-[var(--text-primary)] ${tone} ${HOVER}`}
       >
         {key}
@@ -81,7 +84,7 @@ export function ConversationAskOption({
       type="button"
       onClick={() => onPick(option)}
       aria-keyshortcuts={shortcut}
-      aria-pressed={ticks ? option.checked : undefined}
+      aria-pressed={boxed ? option.checked : undefined}
       className={`inline-flex min-h-9 max-w-full items-center gap-2 rounded-[9px] px-2.5 py-1 text-left text-[13px] font-medium text-[var(--text-primary)] ${tone} ${HOVER}`}
     >
       {key}
@@ -90,4 +93,10 @@ export function ConversationAskOption({
       {icon}
     </button>
   );
+}
+
+function typedMeaning(option: AgentDialogOption): string {
+  if (option.input && option.text) return `“${option.text}”`;
+  if (option.input) return option.approves ? "Write what should change" : "Type your own answer";
+  return option.chat ? "Close the question and reply in a message" : "";
 }

@@ -75,10 +75,17 @@ data class ComposerUiState(
     /** Answers other than text the terminal's agent can make, and the one picked. */
     val answer: ComposerAnswer = ComposerAnswer(),
     /** What an empty field can ask a video about; read only while the field is empty. */
-    val videoSubjects: VideoSubjects = VideoSubjects()
+    val videoSubjects: VideoSubjects = VideoSubjects(),
+    /** The agent's question the field writes an answer for, in place of a prompt. */
+    val ask: ComposerAsk? = null,
+    /** Why the last answer written here didn't go. */
+    val askProblem: AskAnswerProblem? = null
 ) {
-    /** What the next prompt asks the agent for instead of a text answer. */
-    val answerKind: AnswerKind? get() = answer.kind
+    /**
+     * What the next prompt asks the agent for instead of a text answer; nothing while the
+     * field answers the agent's question.
+     */
+    val answerKind: AnswerKind? get() = answer.kind.takeIf { ask == null }
 
     val hasText: Boolean get() = composer.text.isNotBlank()
 
@@ -133,10 +140,11 @@ data class ComposerUiState(
 
     /**
      * [text], sent now, runs as a shell command: the terminal's agent takes a message
-     * that starts with "!" as one, unless the next prompt asks for another answer.
+     * that starts with "!" as one, unless the next prompt asks for another answer or the
+     * field answers the agent's question.
      */
     fun runsAsShell(text: CharSequence): Boolean = terminalTools && answerKind == null &&
-        !composer.transforming && ComposerShell.runsAsShell(terminalCli, text)
+        ask == null && !composer.transforming && ComposerShell.runsAsShell(terminalCli, text)
 
     /** A terminal always offers its own output; a reply box only shows actual matches. */
     val showsMentionMenu: Boolean get() = mentionActive && (terminalTools || !mentions.isEmpty)

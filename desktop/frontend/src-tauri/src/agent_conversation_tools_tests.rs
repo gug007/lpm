@@ -139,6 +139,21 @@ fn an_answered_question_shows_its_answer() {
 }
 
 #[test]
+fn a_question_left_to_chat_about_says_so() {
+    let mut call = started(
+        "AskUserQuestion",
+        &json!({"questions": [{"question": "Which one?", "options": []}]}),
+    )
+    .unwrap();
+    let text = "The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said:\nThe user wants to clarify these questions.\n    This means they may have additional information.";
+    finished(&mut call, &json!({"is_error": true, "content": text}), None);
+    assert_eq!(
+        (call.note.as_str(), call.state),
+        ("chose to chat", ToolState::Done)
+    );
+}
+
+#[test]
 fn other_tools_read_as_words() {
     let shown = |name: &str, input: Value| {
         let call = started(name, &input).unwrap();

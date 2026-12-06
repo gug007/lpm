@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.terminal.composer
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
+import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
@@ -66,7 +67,9 @@ class ComposerVideoTest {
                 SessionStore.Factory(::GitStore),
                 SessionStore.Factory(::GitExtrasStore),
                 SessionStore.Factory(::QueuedPromptsStore),
-                SessionStore.Factory(::LpmCommandsStore)
+                SessionStore.Factory(::LpmCommandsStore),
+                SessionStore.Factory(::AgentDialogStore),
+                SessionStore.Factory { AskAnswerStore() }
             )
         )
         val mac = t.savedMac()

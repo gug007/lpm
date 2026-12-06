@@ -236,8 +236,11 @@ export function subscribeComposerFocus(terminalId: string, cb: () => void): () =
   };
 }
 
-export function focusComposer(terminalId: string): void {
-  focusSubs.get(terminalId)?.();
+/** False when no input is there to focus. */
+export function focusComposer(terminalId: string): boolean {
+  const focus = focusSubs.get(terminalId);
+  focus?.();
+  return !!focus;
 }
 
 // Each mapped token in `text` renumbered past the prompt's own images, so it
