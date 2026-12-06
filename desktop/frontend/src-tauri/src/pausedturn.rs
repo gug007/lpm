@@ -20,6 +20,7 @@ pub fn notice(app: &AppHandle, project: &str, key: &str, pane_id: &str, age: i64
         terminal: crate::remote::terminal_label(app, pane_id).unwrap_or_default(),
         elapsed_ms: Some(whole_minutes(age)),
         answer: Some(shells.join(" · ")),
+        ..StatusSound::default()
     };
     crate::statusroute::announce_news(app, project, pane_id, &news);
     crate::remote::push_pause_notice(app, project, key, pane_id, &news);

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { CalendarClock, Clock3, Gauge, Repeat2, Sun } from "lucide-react";
+import { CalendarClock, Gauge, Repeat2 } from "lucide-react";
 import type { SendLaterPicker } from "../hooks/useComposerSendLater";
 import { useLimitReset } from "../hooks/useLimitReset";
 import { useNow } from "../hooks/useNow";
@@ -9,13 +9,14 @@ import { clockChoice, type LastChoice } from "../sendLater/lastChoice";
 import type { LimitAgent } from "../sendLater/limitReset";
 import { promptPreview } from "../sendLater/preview";
 import { REPEAT_CHOICES, withRepeat } from "../sendLater/repeat";
-import { MINUTE, clockLabel, dayLabel, scheduleButtonLabel, shortWhenLabel } from "../sendLater/time";
+import { MINUTE, clockLabel, scheduleButtonLabel, shortWhenLabel } from "../sendLater/time";
 import { MIN_DELAY, buildScale, dayMarks, snapTime } from "../sendLater/timeline";
 import type { ScheduledPromptKind } from "../store/sendLater";
 import { SendLaterDatePanel } from "./SendLaterDatePanel";
 import { SendLaterFooterButton as FooterButton } from "./SendLaterFooterButton";
 import { SendLaterReadback } from "./SendLaterReadback";
 import { SendLaterTimeline, type TimelineFlag } from "./SendLaterTimeline";
+import { CHOICE_CHIP, CHOICE_CHIP_OFF, CHOICE_CHIP_ON, COMMIT_BUTTON, dayFlags } from "./sendLaterFlags";
 import { enterHint } from "../shortcutHints";
 
 interface SendLaterPopoverProps {
@@ -112,10 +113,9 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
 
   const marks = useMemo(() => dayMarks(now, scale), [now, scale]);
   const flags = useMemo(() => {
+    const { evening, morning } = dayFlags(marks, now);
     const list: (TimelineFlag & { kind: ScheduledPromptKind })[] = [];
-    if (marks.evening !== null) {
-      list.push({ key: "evening", t: marks.evening, label: clockLabel(marks.evening), icon: <Clock3 {...ICON} />, title: "End of the working day", kind: "time" });
-    }
+    if (evening) list.push({ ...evening, kind: "time" });
     if (limit && limit.at <= scale.end && limit.at > earliest) {
       list.push({
         key: "limit",
@@ -126,13 +126,7 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
         kind: "limit",
       });
     }
-    list.push({
-      key: "morning",
-      t: marks.morning,
-      label: `${dayLabel(marks.morning, now)} ${clockLabel(marks.morning)}`,
-      icon: <Sun {...ICON} />,
-      kind: "time",
-    });
+    list.push({ ...morning, kind: "time" });
     return list.filter((f) => f.t > earliest);
   }, [marks, limit, scale, now, earliest]);
 
@@ -230,11 +224,7 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
             role="radio"
             aria-checked={repeat === c.ms}
             onClick={() => setRepeat(c.ms)}
-            className={`flex h-6 shrink-0 items-center whitespace-nowrap rounded-md border px-2 text-[11px] transition-colors ${
-              repeat === c.ms
-                ? "border-[var(--accent-blue)] bg-[var(--accent-blue)]/15 text-[var(--text-primary)]"
-                : "border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-            }`}
+            className={`${CHOICE_CHIP} ${repeat === c.ms ? CHOICE_CHIP_ON : CHOICE_CHIP_OFF}`}
           >
             {c.label}
           </button>
@@ -265,7 +255,7 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
           type="button"
           onClick={commit}
           disabled={!ready}
-          className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent-blue)] px-3 text-[12px] font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-90 disabled:opacity-40"
+          className={COMMIT_BUTTON}
         >
           {ready
             ? withRepeat(scheduleButtonLabel(value, now), repeat)

@@ -7,6 +7,7 @@
 
 use crate::config;
 use crate::notifychannels::{self, NotificationChannel, NotificationEvent};
+use crate::projectnotify::{self, About};
 use crate::sound::StatusSound;
 use crate::statusbanner::Banner;
 use serde_json::Value;
@@ -33,8 +34,12 @@ fn can_show_banners() -> bool {
 
 /// The gates a banner about `event` passes: it can be shown here, the user
 /// wants that event's banners, and isn't already here.
-pub fn should_notify(app: &AppHandle, event: NotificationEvent) -> bool {
-    should_notify_in(app, event, &config::load_settings())
+/// Whether a banner for `event` should show now, under Settings' table and
+/// the setting of the project it's `about`.
+pub fn should_notify(app: &AppHandle, event: NotificationEvent, about: About) -> bool {
+    let settings = config::load_settings();
+    should_notify_in(app, event, &settings)
+        && projectnotify::allows(&settings, about, crate::status::now_millis())
 }
 
 fn should_notify_in(app: &AppHandle, event: NotificationEvent, settings: &Value) -> bool {
@@ -106,7 +111,7 @@ fn register_toast_app_id(app: &AppHandle) {
 /// scheduled prompt sent or missed while away, or a crashed service.
 #[tauri::command(async)]
 pub fn notify_unattended(app: AppHandle, title: String, body: String, event: String) {
-    if NotificationEvent::of_id(&event).is_some_and(|event| should_notify(&app, event)) {
+    if NotificationEvent::of_id(&event).is_some_and(|event| should_notify(&app, event, About::App)) {
         notify(&app, &title, &body);
     }
 }
@@ -136,11 +141,13 @@ pub fn notify_status(
 
 /// The same banner for a transition on a paired host, which already resolved
 /// what it wants said (an older host sends the bare status, or only names).
-pub fn notify_status_named(app: &AppHandle, news: &StatusSound) {
+/// The banner for news a paired computer handed over, once the project's
+/// setting has let it through.
+pub fn notify_status_named(app: &AppHandle, news: &StatusSound, settings: &Value) {
     let Some(event) = NotificationEvent::of_news(&news.value) else {
         return;
     };
-    if !should_notify(app, event) {
+    if !should_notify_in(app, event, settings) {
         return;
     }
     if let Some(banner) = Banner::of(news) {

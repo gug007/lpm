@@ -3605,6 +3605,72 @@
    "and your Mac stays awake until your agents are done, then sleeps on its own."
   ]
  ],
+ "switch-claude-account-mid-session": [
+  [
+   0.8,
+   "Claude Code running low in the middle of a task?"
+  ],
+  [
+   4.4,
+   "Move the tab to another account,"
+  ],
+  [
+   6.3,
+   "and the conversation keeps going."
+  ],
+  [
+   11.3,
+   "In storefront, open Claude from the header."
+  ],
+  [
+   15.8,
+   "Ask it to explain the project and plan some new features."
+  ],
+  [
+   21.8,
+   "Send it, and Claude gets to work."
+  ],
+  [
+   25,
+   "Hover the tab, and its card shows the account this conversation runs on: Work."
+  ],
+  [
+   30.6,
+   "Right-click the tab and open Claude account."
+  ],
+  [
+   34.8,
+   "Work is almost out of weekly usage,"
+  ],
+  [
+   37.4,
+   "and Claude is still working,"
+  ],
+  [
+   39.4,
+   "so lpm interrupts the turn and continues it on the account you pick."
+  ],
+  [
+   43.9,
+   "Pick Personal, which has plenty left."
+  ],
+  [
+   46.5,
+   "The conversation moves over to Personal,"
+  ],
+  [
+   49.4,
+   "and Claude picks up right where it stopped."
+  ],
+  [
+   55.8,
+   "Same tab, same conversation, now running on Personal."
+  ],
+  [
+   60.2,
+   "Whenever an account runs low, move the tab and keep going."
+  ]
+ ],
  "agents-other-computer": [
   [
    0.8,
@@ -3721,6 +3787,814 @@
   [
    104,
    "and your agent keeps going here."
+  ]
+ ],
+ "manage-claude-code-codex-skills": [
+  [
+   0.8,
+   "Claude Code and Codex each keep skills in their own folder."
+  ],
+  [
+   5.5,
+   "In lpm you write a skill once,"
+  ],
+  [
+   8.2,
+   "run it in both, and keep all of them in one list."
+  ],
+  [
+   15.9,
+   "Claude Code reads skills from one folder and Codex from another,"
+  ],
+  [
+   19.6,
+   "so they end up scattered."
+  ],
+  [
+   21.4,
+   "In lpm they come together in one tab."
+  ],
+  [
+   24.5,
+   "Click More options at the top of the pane, then Skills."
+  ],
+  [
+   27.9,
+   "Command Shift O opens it too."
+  ],
+  [
+   30.3,
+   "There are two lists."
+  ],
+  [
+   32.2,
+   "This project holds the skills that live in this repository,"
+  ],
+  [
+   35.3,
+   "so they travel with it in Git."
+  ],
+  [
+   37.7,
+   "Global holds the ones you want in every project."
+  ],
+  [
+   40.4,
+   "Let's write one. Click New and name it add-product,"
+  ],
+  [
+   44.4,
+   "which is what you'll type after the slash."
+  ],
+  [
+   46.6,
+   "The description is the line you'll see beside it in the menu."
+  ],
+  [
+   50,
+   "The Folder field sets where it lives:"
+  ],
+  [
+   53.4,
+   "this project or Global, in a folder you have or a new one."
+  ],
+  [
+   57.4,
+   "This one stays in the project."
+  ],
+  [
+   59.8,
+   "The prompt is what the agent gets,"
+  ],
+  [
+   62.3,
+   "written the way you'd write it yourself."
+  ],
+  [
+   64.5,
+   "Double braces mark a value you fill in each time,"
+  ],
+  [
+   67.6,
+   "here a product and a price."
+  ],
+  [
+   69.9,
+   "lpm colors them and lists them underneath. Values go in order after the name,"
+  ],
+  [
+   74.8,
+   "and the last one takes the rest of the line."
+  ],
+  [
+   77.6,
+   "Click Save. That writes a standard SKILL.md"
+  ],
+  [
+   80.7,
+   "file, the format every agent reads,"
+  ],
+  [
+   83.5,
+   "and Claude Code and Codex only run it when you ask."
+  ],
+  [
+   86.8,
+   "Now use it. Click Claude to open Claude Code."
+  ],
+  [
+   90.7,
+   "In the input, type a slash."
+  ],
+  [
+   92.8,
+   "Your skills come first, above Claude's own commands,"
+  ],
+  [
+   96.2,
+   "with the values each one asks for."
+  ],
+  [
+   98.6,
+   "Pick add-product, type the values,"
+  ],
+  [
+   101.8,
+   "Grinder and 89, and click Send."
+  ],
+  [
+   105.9,
+   "Claude Code runs it as one of its own skills, and the grinder is in the catalog."
+  ],
+  [
+   111.4,
+   "Here's the point of all this."
+  ],
+  [
+   113.4,
+   "Click Codex and type a slash here too."
+  ],
+  [
+   116.1,
+   "It's the same skill, and you didn't copy anything."
+  ],
+  [
+   119.8,
+   "Pick it, add a tamper for 25, and send it."
+  ],
+  [
+   123.7,
+   "lpm calls it the way Codex calls a skill, with a dollar sign."
+  ],
+  [
+   128.9,
+   "One file, two agents."
+  ],
+  [
+   131.4,
+   "In Gemini and OpenCode, lpm sends the prompt itself,"
+  ],
+  [
+   135.6,
+   "so the skill works there too."
+  ],
+  [
+   138,
+   "To change a prompt just this once,"
+  ],
+  [
+   140.7,
+   "press Tab on it in the menu instead of Return."
+  ],
+  [
+   143.9,
+   "The whole prompt lands in the input, ready to edit before you send it."
+  ],
+  [
+   148.2,
+   "A skill with no values still takes extra words:"
+  ],
+  [
+   151.7,
+   "whatever you type after its name goes along with it."
+  ],
+  [
+   154.7,
+   "And in Claude Code, a slash in the middle of a message drops a skill in right there."
+  ],
+  [
+   160,
+   "Sometimes you notice you keep typing the same thing."
+  ],
+  [
+   163.5,
+   "Type it in the input as usual, open the three dots underneath,"
+  ],
+  [
+   166.5,
+   "and click Save as skill."
+  ],
+  [
+   170.2,
+   "Skills opens with a new skill holding your prompt."
+  ],
+  [
+   174,
+   "Name it review-changes and"
+  ],
+  [
+   175.9,
+   "click Save. Your prompt history has the same button,"
+  ],
+  [
+   179.4,
+   "for something you sent last week."
+  ],
+  [
+   181.9,
+   "Some values fill themselves in."
+  ],
+  [
+   184.3,
+   "Type branch in double braces and it turns green:"
+  ],
+  [
+   187.1,
+   "lpm puts in the current branch."
+  ],
+  [
+   189.3,
+   "Project works the same way,"
+  ],
+  [
+   190.9,
+   "and D-I-R gives the skill's path on disk,"
+  ],
+  [
+   193,
+   "for a script you keep beside it."
+  ],
+  [
+   195.4,
+   "Click Preview to read it rendered, then Save."
+  ],
+  [
+   198.4,
+   "This one is useful everywhere,"
+  ],
+  [
+   200.7,
+   "so right-click it and choose Copy to Global."
+  ],
+  [
+   203.7,
+   "Now both lists have it."
+  ],
+  [
+   205.7,
+   "In lpm, when two skills share a name,"
+  ],
+  [
+   208.1,
+   "the project's one runs, so the global copy is crossed out,"
+  ],
+  [
+   211.2,
+   "and the note above the prompt says so."
+  ],
+  [
+   213.7,
+   "Switch to client-portal and press Command Shift O. Nothing in this project's"
+  ],
+  [
+   218.9,
+   "list, and the global skill is ready to run."
+  ],
+  [
+   221.7,
+   "Back in storefront, folders keep a growing list tidy."
+  ],
+  [
+   225.3,
+   "Click New folder and call it Checks, then drag review-changes onto it."
+  ],
+  [
+   229.7,
+   "Right-click a folder for the rest:"
+  ],
+  [
+   231.8,
+   "a new skill or folder inside it,"
+  ],
+  [
+   234.1,
+   "so folders can nest, Rename, and Delete,"
+  ],
+  [
+   237,
+   "which moves what's inside up a level."
+  ],
+  [
+   239.6,
+   "Folders show up in the slash menu too."
+  ],
+  [
+   242.6,
+   "Each one gets a heading, and typing its name lists just its skills."
+  ],
+  [
+   247.3,
+   "Manage skills, at the bottom of the menu, brings you straight back here."
+  ],
+  [
+   251.5,
+   "Skills you wrote by hand or installed elsewhere show up too,"
+  ],
+  [
+   255.8,
+   "under Other skills. Open the group."
+  ],
+  [
+   258.5,
+   "Click deploy-notes."
+  ],
+  [
+   260.7,
+   "It's read-only here, and Works in shows which agents can reach it."
+  ],
+  [
+   265.8,
+   "This one sits in Claude's own folder,"
+  ],
+  [
+   268.2,
+   "so Codex never sees it."
+  ],
+  [
+   270.5,
+   "write-tests is the opposite:"
+  ],
+  [
+   272.8,
+   "Codex reads it and Claude Code doesn't."
+  ],
+  [
+   275.5,
+   "That's usually why a skill seems to be missing in one agent."
+  ],
+  [
+   279,
+   "You can still file it in a folder,"
+  ],
+  [
+   281.1,
+   "from here or by dragging it."
+  ],
+  [
+   283.3,
+   "Its file stays where it is."
+  ],
+  [
+   285.6,
+   "To edit one in lpm, click Convert to lpm skill. It joins your own skills,"
+  ],
+  [
+   291.4,
+   "and lpm sends its prompt to the agents that can't read the file."
+  ],
+  [
+   296,
+   "Right-click it later to convert it back."
+  ],
+  [
+   298.2,
+   "Older custom commands can come along too."
+  ],
+  [
+   301.5,
+   "Click Import."
+  ],
+  [
+   303,
+   "Into this project brings in the project's own Claude Code commands,"
+  ],
+  [
+   306.7,
+   "and Into Global takes your Claude Code commands and Codex prompts."
+  ],
+  [
+   311,
+   "They become skills, in a folder called Imported."
+  ],
+  [
+   314.4,
+   "To find a skill, press Command F."
+  ],
+  [
+   317.7,
+   "Search reads names, descriptions and the prompts themselves,"
+  ],
+  [
+   320.6,
+   "and shows the line it matched."
+  ],
+  [
+   322.8,
+   "Up, down and Return open a result."
+  ],
+  [
+   325.6,
+   "The sort button lists skills by Recently run or Most run,"
+  ],
+  [
+   329.6,
+   "and a row shows how long ago it ran and how many times."
+  ],
+  [
+   333.6,
+   "Command click to pick several skills,"
+  ],
+  [
+   335.8,
+   "or Shift click a range."
+  ],
+  [
+   337.5,
+   "A bar opens at the bottom to move them,"
+  ],
+  [
+   339.6,
+   "copy them to the other list,"
+  ],
+  [
+   341.1,
+   "keep them out of Git or delete them."
+  ],
+  [
+   343.5,
+   "Right-click a skill for everything else:"
+  ],
+  [
+   346.7,
+   "copy its name, move it, open its file, or Duplicate it. Delete asks you first."
+  ],
+  [
+   353.6,
+   "Keep out of Git is for a skill that's only yours."
+  ],
+  [
+   356.7,
+   "It stays in the project folder and is never committed."
+  ],
+  [
+   359.7,
+   "If it's already committed,"
+  ],
+  [
+   361.4,
+   "lpm tells you what will happen before you save."
+  ],
+  [
+   364.5,
+   "Every skill is a plain file."
+  ],
+  [
+   367.3,
+   "Click the path at the bottom to reveal it in Finder,"
+  ],
+  [
+   370.3,
+   "copy its path, or open SKILL.md."
+  ],
+  [
+   373.7,
+   "Choose Source to see it: a name,"
+  ],
+  [
+   375.9,
+   "a description, a few settings and your prompt."
+  ],
+  [
+   379,
+   "lpm links it into Claude's folder too,"
+  ],
+  [
+   381.5,
+   "and that's how one file reaches both agents."
+  ],
+  [
+   384.8,
+   "Skills go with you, too."
+  ],
+  [
+   387.8,
+   "lpm Link on your phone lists,"
+  ],
+  [
+   390,
+   "edits and runs the same skills."
+  ],
+  [
+   392.7,
+   "Global lpm skills sync to your connected computers with your config,"
+  ],
+  [
+   396.7,
+   "and a project on another computer or over SSH"
+  ],
+  [
+   400.6,
+   "has its own Skills tab, working on that machine."
+  ],
+  [
+   404.6,
+   "That's skills in lpm: one list,"
+  ],
+  [
+   407.6,
+   "one file for each skill,"
+  ],
+  [
+   409.4,
+   "and it works in Claude Code,"
+  ],
+  [
+   411.6,
+   "Codex, Gemini and OpenCode."
+  ]
+ ],
+ "organize-claude-code-codex-skills-folders": [
+  [
+   0.8,
+   "One long list of skills is hard to scan."
+  ],
+  [
+   4.1,
+   "Sort them into folders in lpm,"
+  ],
+  [
+   6.1,
+   "and its slash menu shows them under clear headings,"
+  ],
+  [
+   8.7,
+   "in both Claude Code and Codex."
+  ],
+  [
+   15.3,
+   "Here's Claude Code in a project with a dozen skills."
+  ],
+  [
+   18.9,
+   "Type a slash and they're one long list,"
+  ],
+  [
+   21.2,
+   "in alphabetical order, whatever each one is for."
+  ],
+  [
+   24.2,
+   "To sort them out, click More options at the top of the pane, then Skills."
+  ],
+  [
+   30.1,
+   "Click New folder beside This project,"
+  ],
+  [
+   33.2,
+   "name it Catalog, and press Return."
+  ],
+  [
+   35.8,
+   "Drag add-product onto it, and it's filed."
+  ],
+  [
+   40.2,
+   "Several go just as fast. Command click remove-product"
+  ],
+  [
+   44.3,
+   "and update-price, or Shift click a run,"
+  ],
+  [
+   47.6,
+   "then drag any of them, and the rest come along."
+  ],
+  [
+   50.8,
+   "Make a second folder called Checks."
+  ],
+  [
+   53.9,
+   "If you'd rather not drag,"
+  ],
+  [
+   55.5,
+   "right-click review-changes,"
+  ],
+  [
+   57.4,
+   "open Move to, and pick Checks."
+  ],
+  [
+   59.9,
+   "With several picked, the bar at the bottom has Move to as well."
+  ],
+  [
+   64.8,
+   "The Folder field in a skill's editor works"
+  ],
+  [
+   67.9,
+   "too, and it can start a new folder on the spot."
+  ],
+  [
+   70.8,
+   "Open bump-version, click Folder,"
+  ],
+  [
+   73.4,
+   "choose New folder, type Release,"
+  ],
+  [
+   76.1,
+   "press Return, and click Save."
+  ],
+  [
+   78.5,
+   "Then pick tag-release and write-changelog,"
+  ],
+  [
+   81.4,
+   "and drag them in behind it."
+  ],
+  [
+   84.4,
+   "Folders nest."
+  ],
+  [
+   86.2,
+   "Make one called Shipping, and"
+  ],
+  [
+   87.9,
+   "drag Checks onto it. Everything inside goes with it,"
+  ],
+  [
+   91.2,
+   "and Release goes in the same way."
+  ],
+  [
+   94.1,
+   "Right-click a folder for the rest."
+  ],
+  [
+   96.5,
+   "New skill here starts a skill in that folder,"
+  ],
+  [
+   98.5,
+   "and New folder here adds one inside it."
+  ],
+  [
+   101.9,
+   "Delete folder keeps the skills and moves them up a level."
+  ],
+  [
+   105.2,
+   "Rename keeps them in place, so let's call this one Products."
+  ],
+  [
+   108.9,
+   "Skills you didn't make in lpm can go in folders too."
+  ],
+  [
+   114.1,
+   "Open Other skills and drag deploy-notes onto Release."
+  ],
+  [
+   118.3,
+   "Changed your mind?"
+  ],
+  [
+   119.8,
+   "Drag a skill onto the This project heading, and it's out of its folder."
+  ],
+  [
+   124.1,
+   "Global has folders of its own."
+  ],
+  [
+   126.9,
+   "Make one called Daily and drag standup into it."
+  ],
+  [
+   131,
+   "Click a folder to close it,"
+  ],
+  [
+   133,
+   "and the number beside it says how many skills are inside."
+  ],
+  [
+   136,
+   "Search reads folder names too."
+  ],
+  [
+   138.6,
+   "Type release and you get what's in that folder."
+  ],
+  [
+   141.2,
+   "A folder is only a label in lpm."
+  ],
+  [
+   144.4,
+   "No file moved, so every agent reads each skill from the same place."
+  ],
+  [
+   148.4,
+   "Look at Commit: after all that sorting,"
+  ],
+  [
+   150.7,
+   "there's nothing to commit."
+  ],
+  [
+   152.2,
+   "The one exception: moving a skill between This project and Global"
+  ],
+  [
+   156.1,
+   "does move its file."
+  ],
+  [
+   157.6,
+   "Now go back to Claude Code and type a slash."
+  ],
+  [
+   160.9,
+   "Each folder has its own heading,"
+  ],
+  [
+   162.6,
+   "with your lpm skills together."
+  ],
+  [
+   165.1,
+   "Skills made elsewhere stay under Claude Code."
+  ],
+  [
+   167.8,
+   "Type products, and the list narrows to that folder."
+  ],
+  [
+   171.4,
+   "For a nested folder, type the outer one."
+  ],
+  [
+   174.3,
+   "Pick add-product, type Grinder and 89,"
+  ],
+  [
+   178,
+   "and click Send."
+  ],
+  [
+   179.6,
+   "It still runs by the same name."
+  ],
+  [
+   183.4,
+   "Codex gets the same folders. Click Codex and type a slash."
+  ],
+  [
+   189.2,
+   "They go with you, too."
+  ],
+  [
+   191.4,
+   "Every duplicate and worktree of this project shares them,"
+  ],
+  [
+   194.4,
+   "lpm Link on your phone shows them,"
+  ],
+  [
+   196.4,
+   "a page for each level, and your connected computers get them when you sync."
+  ],
+  [
+   200.6,
+   "A teammate who pulls the repo gets the skills, but your folders stay yours."
+  ],
+  [
+   205.2,
+   "That's folders in lpm: make them,"
+  ],
+  [
+   208.2,
+   "file your skills, and the slash menu stays easy to read in both agents."
   ]
  ],
  "six-action-button-ideas": [
@@ -5625,6 +6499,136 @@
   [
    97.8,
    "and hear what your agent said while you get on with something else."
+  ]
+ ],
+ "project-notifications": [
+  [
+   0.5,
+   "When every project chimes,"
+  ],
+  [
+   2.8,
+   "the one you care about gets lost."
+  ],
+  [
+   5.4,
+   "Here's how to quiet a project in lpm."
+  ],
+  [
+   8.4,
+   "Each project can choose how much it tells you. Right-click one in the sidebar,"
+  ],
+  [
+   12.7,
+   "and open Notifications."
+  ],
+  [
+   14.7,
+   "All is everything your settings allow,"
+  ],
+  [
+   17.2,
+   "and Off silences it."
+  ],
+  [
+   19.4,
+   "Only when it needs me stays quiet when an agent finishes,"
+  ],
+  [
+   23.6,
+   "but still speaks up when one is waiting on you."
+  ],
+  [
+   26.7,
+   "The bell beside its name says so."
+  ],
+  [
+   29.3,
+   "Now give it a sound of its own,"
+  ],
+  [
+   31.5,
+   "like Marimba, so you know which project is calling before you look."
+  ],
+  [
+   35.2,
+   "There's more under Other sound:"
+  ],
+  [
+   37.3,
+   "every sound on your Mac,"
+  ],
+  [
+   38.9,
+   "and Choose a file, for one of your own."
+  ],
+  [
+   41.3,
+   "Pick one, like Submarine,"
+  ],
+  [
+   42.9,
+   "and it plays for every agent alert in that project."
+  ],
+  [
+   46.2,
+   "Need quiet for a while?"
+  ],
+  [
+   48.1,
+   "Under Mute, silence a project for an hour,"
+  ],
+  [
+   50.7,
+   "five hours, or until tomorrow morning."
+  ],
+  [
+   53.2,
+   "Or choose Custom, and pick any time."
+  ],
+  [
+   57.1,
+   "Drag the dot along the rest of the day,"
+  ],
+  [
+   59.6,
+   "or pick a length, like two hours."
+  ],
+  [
+   62.9,
+   "Or click the time and type one, like six PM. Then press Mute."
+  ],
+  [
+   68.4,
+   "No sounds, banners or toasts"
+  ],
+  [
+   70.8,
+   "until then, and the sidebar marks it."
+  ],
+  [
+   73.4,
+   "Its agents still show every state."
+  ],
+  [
+   75.8,
+   "Settings, under Notifications,"
+  ],
+  [
+   78.5,
+   "lists every project you changed,"
+  ],
+  [
+   80.5,
+   "to unmute it, change its sound, or reset it."
+  ],
+  [
+   83.5,
+   "A mute lifts by itself."
+  ],
+  [
+   85.9,
+   "While it's on, that project stays out of the count on lpm's app icon, too."
   ]
  ]
 }

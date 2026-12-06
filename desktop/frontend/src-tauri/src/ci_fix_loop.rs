@@ -366,7 +366,7 @@ fn end(app: &AppHandle, run: Run, state: Phase, reason: Option<String>) -> FixLo
     announce(app, &view);
     if state != Phase::Cancelled {
         let (title, body) = alert_text(&view);
-        if should_notify(app, NotificationEvent::Ci) {
+        if should_notify(app, NotificationEvent::Ci, crate::projectnotify::About::Project(&view.project)) {
             notify(app, &title, &body);
         }
         crate::remote::push_branch_ci_alert(app, &view.project, &view.branch, &title, &body);

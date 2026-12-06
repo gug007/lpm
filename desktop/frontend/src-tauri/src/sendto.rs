@@ -82,7 +82,7 @@ pub fn deliver(app: &AppHandle, ids: &[String], report: Report) {
                     "send-to-failed",
                     json!({ "destination": dest.label(), "title": report.title, "error": error }),
                 );
-                if crate::statusnotify::should_notify(&app, NotificationEvent::Automation) {
+                if crate::statusnotify::should_notify(&app, NotificationEvent::Automation, crate::projectnotify::About::App) {
                     crate::statusnotify::notify(
                         &app,
                         &format!("Couldn't send to {}", dest.label()),

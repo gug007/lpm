@@ -20,6 +20,7 @@ import {
 import type { CustomWorkStatus, ProjectGroup, WorkStatus } from "../types";
 import type { WorkStatusChoice } from "../workStatus";
 import { WorkStatusSubmenu } from "./WorkStatusSubmenu";
+import { ProjectNotifySubmenu } from "./ProjectNotifySubmenu";
 import { MACHINE } from "../machineWords";
 import { copyLink, projectLink } from "../openLinks";
 
@@ -41,6 +42,9 @@ interface ProjectContextMenuProps extends ProjectMoreSubmenuProps {
   y: number;
   duplicateDisabled: boolean;
   isWorktree: boolean;
+  // The project it was duplicated from, and what the sidebar calls it.
+  parentName: string | null;
+  parentLabel: string;
   // That Mac is reached over SSH, so a Remote-SSH editor can open the project.
   peerViaSsh: boolean;
   // Limits "Open with" to editors that can open a remote folder (VS Code-family
@@ -103,6 +107,8 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
     removeDisabled,
     isDuplicate,
     isWorktree,
+    parentName,
+    parentLabel,
     peerViaSsh,
     sshRemote,
     projectName,
@@ -214,6 +220,13 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
         onEdit={onEditWorkStatus}
         onRemove={onRemoveWorkStatus}
         onReorder={onReorderWorkStatuses}
+        onClose={onClose}
+      />
+      <ProjectNotifySubmenu
+        projectName={projectName}
+        projectLabel={projectLabel}
+        original={parentName}
+        originalLabel={parentLabel}
         onClose={onClose}
       />
       <ContextMenuSeparator />

@@ -3436,7 +3436,12 @@ fn notify_if_unattended(
     let Some((title, verb, _)) = outcome_words(result) else {
         return;
     };
-    if !crate::statusnotify::should_notify(app, NotificationEvent::Automation) {
+    let about = if result == ASKED {
+        crate::projectnotify::About::ProjectAsking(project)
+    } else {
+        crate::projectnotify::About::Project(project)
+    };
+    if !crate::statusnotify::should_notify(app, NotificationEvent::Automation, about) {
         return;
     }
     let mut body = format!("\"{label}\"{} {verb}.", project_suffix(project));

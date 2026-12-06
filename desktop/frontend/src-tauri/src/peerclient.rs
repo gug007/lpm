@@ -2817,10 +2817,9 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
                     // reaches someone already at the machine — which is the one
                     // case a headless host's agent doesn't need help reaching.
                     if let Some(sound) = crate::sound::StatusSound::from_payload(&payload) {
-                        let app = app.clone();
+                        let (app, slug) = (app.clone(), slug.to_string());
                         std::thread::spawn(move || {
-                            crate::sound::play_status_sound(&sound.value);
-                            crate::statusnotify::notify_status_named(&app, &sound);
+                            crate::statusroute::announce_from_peer(&app, &slug, &sound);
                         });
                     }
                 }

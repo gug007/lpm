@@ -31,6 +31,12 @@ export function selectedProject(): string | undefined {
   return typeof name === "string" && name ? name : undefined;
 }
 
+// What a Mac's /System/Library/Sounds holds, for the sound pickers.
+const SYSTEM_SOUNDS = [
+  "Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero",
+  "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink",
+];
+
 let quickTerminalOn = false;
 let openAtLogin = true;
 
@@ -38,6 +44,7 @@ const loginItem = () => ({ supported: true, enabled: openAtLogin, needsApproval:
 
 export const settingsCommands: CommandMap = {
   load_settings: () => ({ ...settings }),
+  list_system_sounds: () => [...SYSTEM_SOUNDS],
   save_settings: ({ s }) => {
     settings = { ...(s as Record<string, unknown>) };
     return null;

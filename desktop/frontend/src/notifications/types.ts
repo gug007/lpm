@@ -45,9 +45,20 @@ export interface ToastOptions {
   /** Rows of its own under the text, for toasts that list several things. */
   content?: ReactNode;
   event?: NotificationEvent;
+  /** The project it's about, which can quiet it (projectNotify.ts). */
+  project?: ToastProject;
+  /** Asks something of you, which a project set to "only when it needs me"
+   *  still shows. An agent waiting on you always does. */
+  needsYou?: boolean;
   /** Once the toast is gone: closed, timed out or dismissed, or not shown at
    *  all because its news is turned off in the app. */
   onClose?: () => void;
+}
+
+export interface ToastProject {
+  name: string;
+  // The project it was duplicated from, whose setting it may follow.
+  original?: string | null;
 }
 
 export interface ToastModel {

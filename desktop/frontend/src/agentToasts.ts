@@ -8,6 +8,7 @@ import { useGlobalAgentStatus } from "./store/globalAgentStatus";
 import { knownTabTitles, useTerminalTitles } from "./store/terminalTitles";
 import { inUseElsewhere, listenTerminalsInUse, useTerminalsInUse } from "./terminalInUse";
 import { GLOBAL_TERMINALS_KEY } from "./terminals";
+import { toastProject } from "./toastProject";
 
 type Notable = Extract<AgentState, "needs-you" | "done" | "error">;
 
@@ -80,6 +81,7 @@ function announceAgent({ project, row }: AgentArrival): boolean {
   toast[kind](`${row.title} ${verb}`, {
     id: agentToastId(project, row.key),
     event,
+    project: toastProject(project),
     description: `${projectLabel(project)} · ${row.provider}`,
     action: terminalId
       ? { label: "Open tab", onClick: () => useAppStore.getState().focusProjectTerminal(project, terminalId) }

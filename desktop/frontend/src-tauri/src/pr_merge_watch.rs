@@ -277,7 +277,7 @@ fn finish(app: &AppHandle, path: &str, id: u64, result: Result<bool, String>) {
         },
     };
     tell(app, &watch);
-    if should_notify(app, NotificationEvent::Ci) {
+    if should_notify(app, NotificationEvent::Ci, crate::projectnotify::About::App) {
         let (title, body) = banner_text(&watch);
         notify(app, &title, &body);
     }

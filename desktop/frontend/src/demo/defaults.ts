@@ -79,7 +79,7 @@ const EMPTY_LIST: string[] = [
   "check_port_conflicts_for_services", "duplicate_projects", "follow_list", "get_suggested_ports",
   "git_changed_files_staged", "git_discarded", "git_log_branch", "git_recent_commits", "git_merge_conflicts",
   "list_agent_commands", "list_detached_projects", "list_monospace_fonts", "list_terminal_looks", "list_open_in_targets",
-  "list_port_forwards", "list_system_sounds", "list_templates", "message_history_folders",
+  "list_port_forwards", "list_templates", "message_history_folders",
   "message_history_query",
   "openai_voices", "peer_agent_requests", "read_clipboard_files", "recent_folders", "remote_take_restore_requests",
   "remote_take_run_actions", "search_branches", "telegram_find_chats",

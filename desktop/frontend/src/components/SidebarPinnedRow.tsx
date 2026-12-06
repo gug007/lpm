@@ -17,6 +17,7 @@ import { useRowDataOf } from "../hooks/useRowDataOf";
 import { useSidebarRowLayout } from "../hooks/useSidebarRowLayout";
 import { rowLines } from "../sidebarRowDetails";
 import { WorkStatusMark } from "./WorkStatusMark";
+import { SidebarNotifyMark } from "./SidebarNotifyMark";
 import { DONE_STYLE, ROW_BASE_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
 
 const MUTED_STYLE = { color: "var(--text-muted)" } as const;
@@ -98,6 +99,7 @@ export function SidebarPinnedRow({
         {nameClass ? <span className={nameClass}>{name}</span> : name}
       </span>
       <SidebarSendLaterMark projectName={project.name} />
+      <SidebarNotifyMark projectName={project.name} original={project.parentName} />
       {opensIn !== "here" && <SidebarWindowMark opensIn={opensIn} />}
       <SidebarRowSide details={lines[0].left} place="firstLeft" {...detailProps} />
       <SidebarRowSide details={lines[0].right} place="firstRight" {...detailProps} />

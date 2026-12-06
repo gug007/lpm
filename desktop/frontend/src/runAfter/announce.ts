@@ -1,7 +1,8 @@
-import { NotifyUnattended } from "../../bridge/commands";
 import { toast } from "../notifications/toast";
 import type { NotificationEvent } from "../notifications/types";
+import { notifyUnattended } from "../projectNotifyGate";
 import { useAppStore } from "../store/app";
+import { toastProject } from "../toastProject";
 import type { RunAfterWait } from "./types";
 
 function projectTitle(projectName: string): string {
@@ -22,13 +23,18 @@ export function happenedText(wait: Pick<RunAfterWait, "on" | "label" | "target">
 // Away from the window, the news comes as a banner too.
 function banner(title: string, body: string, wait: RunAfterWait) {
   if (typeof document !== "undefined" && document.hasFocus()) return;
-  void NotifyUnattended(title, body, eventOf(wait)).catch(() => {});
+  notifyUnattended(title, body, eventOf(wait), toastProject(wait.project));
 }
 
 export function announceStarted(wait: RunAfterWait): void {
   const title = `${wait.actionLabel} started`;
   const body = happenedText(wait);
-  toast.success(title, { description: body, tag: projectTitle(wait.project), event: eventOf(wait) });
+  toast.success(title, {
+    description: body,
+    tag: projectTitle(wait.project),
+    event: eventOf(wait),
+    project: toastProject(wait.project),
+  });
   banner(`${title} · ${projectTitle(wait.project)}`, body, wait);
 }
 
@@ -42,6 +48,7 @@ export function announceFailed(
     description: reason,
     tag: projectTitle(wait.project),
     event: eventOf(wait),
+    project: toastProject(wait.project),
     action: ways.waitAgain ? { label: "Wait for the next run", onClick: ways.waitAgain } : undefined,
     actions: [{ label: "Run anyway", onClick: ways.runAnyway }],
   });

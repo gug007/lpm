@@ -7,10 +7,11 @@ import { accountMeters } from "../sidebarUsage";
 import { MAIN_POOL, poolForProjectKey } from "../store/claudePool";
 import type { ClaudeAccountChoice, ProjectInfo } from "../types";
 import { ClaudeAccountMenuRow } from "./ClaudeAccountMenuRow";
-import { CheckIcon, CornerUpLeftIcon, RefreshIcon, SettingsIcon, UserIcon } from "./icons";
+import { CornerUpLeftIcon, RefreshIcon, SettingsIcon, UserIcon } from "./icons";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 import { ContextMenuSubmenu } from "./ui/ContextMenuSubmenu";
+import { MenuCheck } from "./ui/MenuCheck";
 
 const MAIN_LOGIN = "default";
 
@@ -78,7 +79,6 @@ export function ClaudeAccountSubmenu({
     return pool.paused ? `Paused · ${name}` : name;
   })();
   const list = own?.claudeAccount === undefined ? own?.claudeAccounts ?? [] : [];
-  const check = (on: boolean) => <span className="flex w-3 justify-end">{on && <CheckIcon />}</span>;
 
   return (
     <ContextMenuSubmenu label="Claude account" icon={<UserIcon />}>
@@ -91,7 +91,7 @@ export function ClaudeAccountSubmenu({
               trailing={
                 <span className="flex items-center gap-2">
                   <span className="text-[10px]">{choiceText(parent)}</span>
-                  {check(followsParent(own))}
+                  <MenuCheck on={followsParent(own)} />
                 </span>
               }
               onClick={then(() => onPick({ kind: "parent" }))}
@@ -105,7 +105,7 @@ export function ClaudeAccountSubmenu({
           trailing={
             <span className="flex items-center gap-2">
               <span className="text-[10px]">{mainNow}</span>
-              {check(usesMainAccounts(own, isCopy))}
+              <MenuCheck on={usesMainAccounts(own, isCopy)} />
             </span>
           }
           onClick={then(() => onPick({ kind: "main" }))}
@@ -138,7 +138,7 @@ export function ClaudeAccountSubmenu({
           trailing={
             <span className="flex items-center gap-2">
               {list.length > 0 && <span className="max-w-24 truncate text-[10px]">{list.map(label).join(", ")}</span>}
-              {check(list.length > 0)}
+              <MenuCheck on={list.length > 0} />
             </span>
           }
           onClick={then(onChooseList)}

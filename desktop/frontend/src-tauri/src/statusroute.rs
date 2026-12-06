@@ -7,7 +7,7 @@
 // every transition to all of its Macs (sound.rs).
 use crate::notifychannels::NotificationEvent;
 use crate::sound::{StatusSound, STATUS_SOUND_EVENT};
-use crate::status::{StatusEntry, STATUS_RUNNING};
+use crate::status::{now_millis, StatusEntry, STATUS_RUNNING};
 use serde_json::json;
 use std::cell::OnceCell;
 use std::collections::HashMap;
@@ -95,17 +95,43 @@ fn deliver(
     stands_while: &str,
     news: &dyn Fn() -> StatusSound,
 ) {
+    // A Mac this is handed to quiets the project under its own settings.
+    let addressed = || news().addressed(project);
     if !crate::sys::headless() && !crate::statusnotify::window_attended(app) {
         if let Some(device) = with(|a| used_last(a).map(str::to_string)) {
-            let frame = json!({ "t": "evt", "name": STATUS_SOUND_EVENT, "payload": news() });
+            let frame = json!({ "t": "evt", "name": STATUS_SOUND_EVENT, "payload": addressed() });
             if crate::peer::send_to_device(app, &device, &frame.to_string()) {
                 return;
             }
         }
     }
     let settings = crate::config::load_settings();
-    crate::sound::announce_status(app, event, &settings, news);
+    let policy = crate::projectnotify::local_policy(&settings, project);
+    if !policy.allows(event, now_millis()) {
+        return;
+    }
+    crate::sound::announce_status(app, event, &settings, policy.sound.as_deref(), &addressed);
     crate::statusnotify::notify_status(app, event, &settings, project, pane_id, stands_while, news);
+}
+
+/// News a paired computer handed this Mac about one of its projects, heard and
+/// shown under this Mac's settings for that project (`peer-{slug}-{name}`). A
+/// host from before it named the project leaves it heard as every project is.
+pub fn announce_from_peer(app: &AppHandle, slug: &str, news: &StatusSound) {
+    let Some(event) = NotificationEvent::of_news(&news.value) else {
+        return;
+    };
+    let settings = crate::config::load_settings();
+    let policy = crate::projectnotify::policy(&settings, &crate::projectnotify::peer_name(slug, &news.project_id), || {
+        news.original_id
+            .as_deref()
+            .map(|original| crate::projectnotify::peer_name(slug, original))
+    });
+    if !policy.allows(event, now_millis()) {
+        return;
+    }
+    crate::sound::play_event_sound(event, &settings, policy.sound.as_deref());
+    crate::statusnotify::notify_status_named(app, news, &settings);
 }
 
 #[cfg(test)]

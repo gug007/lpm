@@ -160,6 +160,7 @@ mod tests {
             terminal: terminal.into(),
             elapsed_ms,
             answer: None,
+            ..StatusSound::default()
         }
     }
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { toast as sonner } from "sonner";
+import { projectAllows } from "../projectNotifyGate";
 import { allowsChannel } from "./channels";
 import { findLiveToast, useLiveToasts } from "./liveToasts";
 import { ToastCard } from "./ToastCard";
@@ -105,11 +106,17 @@ function toggleDetails(id: ToastId) {
   if (model) present({ ...model, detailsOpen: !model.detailsOpen });
 }
 
+// A project set quieter than usual keeps its news to itself; an agent waiting
+// on you is news that needs you.
+function quieted({ project, needsYou }: ToastOptions, event: ToastModel["event"]): boolean {
+  return !!project && !projectAllows(project, needsYou ?? event === "agentWaiting");
+}
+
 function show(kind: ToastKind, message: ReactNode, options: ToastOptions = {}): ToastId {
   const built = buildModel(kind, message, options);
   const model = options.id === undefined ? asRepeat(built) : built;
 
-  if (!allowsChannel(model.event, "inApp")) {
+  if (!allowsChannel(model.event, "inApp") || quieted(options, model.event)) {
     model.onClose?.();
     return model.id;
   }

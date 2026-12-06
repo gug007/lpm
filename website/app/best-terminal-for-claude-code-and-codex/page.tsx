@@ -24,6 +24,7 @@ import Faq from "./_components/faq";
 import Features from "./_components/features";
 import Hero from "./_components/hero";
 import Lesson from "./_components/lesson";
+import NotificationsLesson from "./_components/notifications-lesson";
 import RunCommandsLesson from "./_components/run-commands-lesson";
 import WhyParallel from "./_components/why-parallel";
 import Workflows from "./_components/workflows";
@@ -82,6 +83,7 @@ const structuredData = [
   ]),
   youtubeLessonJsonLd("run-any-ai-coding-agent"),
   youtubeLessonJsonLd("run-agent-commands-in-one-click"),
+  youtubeLessonJsonLd("project-notifications"),
 ];
 
 export default function BestTerminalForClaudeCodeAndCodexPage() {
@@ -97,6 +99,7 @@ export default function BestTerminalForClaudeCodeAndCodexPage() {
       <WhyParallel />
       <Features />
       <Alerts />
+      <NotificationsLesson />
       <Benefits />
       <Workflows />
       <RunCommandsLesson />

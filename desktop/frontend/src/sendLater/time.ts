@@ -74,6 +74,13 @@ export function addDays(at: number, days: number): number {
   return d.getTime();
 }
 
+/** The next working morning, 9 AM at least an hour away. */
+export function nextMorning(now: number): number {
+  let morning = atClock(startOfDay(now), 9, 0);
+  while (morning - now < HOUR) morning = addDays(morning, 1);
+  return morning;
+}
+
 const UNIT_MS: Record<string, number> = {
   d: DAY,
   day: DAY,

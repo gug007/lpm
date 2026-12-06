@@ -27,6 +27,13 @@ pub struct StatusSound {
     pub elapsed_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer: Option<String>,
+    /// The project's own name on the machine it runs on, and the one it was
+    /// duplicated from, so a Mac it is handed to can find its setting for the
+    /// project (projectnotify.rs). Empty from a host from before them.
+    #[serde(rename = "projectId", default, skip_serializing_if = "String::is_empty")]
+    pub project_id: String,
+    #[serde(rename = "originalId", default, skip_serializing_if = "Option::is_none")]
+    pub original_id: Option<String>,
 }
 
 /// A `StatusSound` value: news that a turn is still paused (pausedturn.rs),
@@ -57,7 +64,15 @@ impl StatusSound {
             terminal: crate::remote::terminal_label(app, &entry.pane_id).unwrap_or_default(),
             elapsed_ms: entry.turn_elapsed_ms(now_millis()),
             answer: None,
+            ..Self::default()
         }
+    }
+
+    /// This news, naming the project it is about as this machine knows it.
+    pub fn addressed(mut self, project: &str) -> Self {
+        self.project_id = project.to_string();
+        self.original_id = config::peek_parent(project);
+        self
     }
 }
 
@@ -107,6 +122,52 @@ const CHIME_DONE: &[u8] = include_bytes!("../assets/sounds/done.wav");
 const CHIME_WAITING: &[u8] = include_bytes!("../assets/sounds/waiting.wav");
 const CHIME_ERROR: &[u8] = include_bytes!("../assets/sounds/error.wav");
 
+/// The sets a project can sound with instead of Settings' sounds, each with
+/// its finished, needs-you and error chimes.
+const SOUND_SETS: &[(&str, [&[u8]; 3])] = &[
+    (
+        "bell",
+        [
+            include_bytes!("../assets/sounds/bell/done.wav"),
+            include_bytes!("../assets/sounds/bell/waiting.wav"),
+            include_bytes!("../assets/sounds/bell/error.wav"),
+        ],
+    ),
+    (
+        "marimba",
+        [
+            include_bytes!("../assets/sounds/marimba/done.wav"),
+            include_bytes!("../assets/sounds/marimba/waiting.wav"),
+            include_bytes!("../assets/sounds/marimba/error.wav"),
+        ],
+    ),
+    (
+        "soft",
+        [
+            include_bytes!("../assets/sounds/soft/done.wav"),
+            include_bytes!("../assets/sounds/soft/waiting.wav"),
+            include_bytes!("../assets/sounds/soft/error.wav"),
+        ],
+    ),
+];
+
+/// How a sound spec names one of the sets: `lpm:bell`. The colon keeps it apart
+/// from a system sound's name, which is_safe_name never lets have one.
+const SET_PREFIX: &str = "lpm:";
+
+fn is_sound_set(name: &str) -> bool {
+    SOUND_SETS.iter().any(|(set, _)| *set == name)
+}
+
+/// Whether `spec` names a sound a project can have in place of Settings': one
+/// of the sets, a system sound or an audio file, as play_spec plays them.
+pub fn is_sound_spec(spec: &str) -> bool {
+    match spec.strip_prefix(SET_PREFIX) {
+        Some(set) => is_sound_set(set),
+        None => std::path::Path::new(spec).is_absolute() || is_safe_name(spec),
+    }
+}
+
 /// The setting that picks an agent event's sound, and its built-in chime.
 fn sound_of(event: NotificationEvent) -> Option<(&'static str, &'static str)> {
     match event {
@@ -123,34 +184,33 @@ fn sound_of(event: NotificationEvent) -> Option<(&'static str, &'static str)> {
 /// has no one at it and no audio stack to assume, so instead it hands the
 /// transition to the Macs paired with it, which play it where the person actually
 /// is. Those Macs apply their own sound settings to it, which is the right owner
-/// of that choice: it's their speaker.
+/// of that choice: it's their speaker. `sound` is the project's own.
 pub fn announce_status(
     app: &AppHandle,
     event: NotificationEvent,
     settings: &Value,
+    sound: Option<&str>,
     news: &dyn Fn() -> StatusSound,
 ) {
     if cfg!(target_os = "macos") || !crate::sys::headless() {
-        play_event_sound(event, settings);
+        play_event_sound(event, settings, sound);
     } else {
         let _ = app.emit(STATUS_SOUND_EVENT, news());
     }
 }
 
-/// The sound for a paired host's agent status, under this Mac's settings.
-pub fn play_status_sound(value: &str) {
-    if let Some(event) = NotificationEvent::of_news(value) {
-        play_event_sound(event, &config::load_settings());
-    }
-}
-
-/// The sound for an agent event, when the user wants that event heard.
-fn play_event_sound(event: NotificationEvent, settings: &Value) {
+/// The sound for an agent event, when the user wants that event heard: the
+/// project's own when it has one (a set's chime for the event, or one sound for
+/// them all), else Settings' sound for the event.
+pub fn play_event_sound(event: NotificationEvent, settings: &Value, sound: Option<&str>) {
     let Some((key, chime)) = sound_of(event) else {
         return;
     };
     if !notifychannels::enabled_in(settings, event, NotificationChannel::Sound) {
         return;
+    }
+    if let Some(sound) = sound {
+        return play_spec(sound, chime);
     }
     let spec = settings
         .get(key)
@@ -166,7 +226,13 @@ fn play_spec(spec: &str, event: &str) {
         return;
     }
     if spec.eq_ignore_ascii_case("chime") {
-        if let Some(p) = chime_path(event) {
+        if let Some(p) = chime_path(None, event) {
+            play_file(&p);
+        }
+        return;
+    }
+    if let Some(set) = spec.strip_prefix(SET_PREFIX) {
+        if let Some(p) = chime_path(Some(set), event) {
             play_file(&p);
         }
         return;
@@ -257,20 +323,25 @@ fn is_safe_name(name: &str) -> bool {
         })
 }
 
-fn chime_bytes(event: &str) -> Option<&'static [u8]> {
-    match event {
-        "done" => Some(CHIME_DONE),
-        "waiting" => Some(CHIME_WAITING),
-        "error" => Some(CHIME_ERROR),
-        _ => None,
+fn chime_bytes(set: Option<&str>, event: &str) -> Option<&'static [u8]> {
+    let index = ["done", "waiting", "error"].iter().position(|e| *e == event)?;
+    match set {
+        None => Some([CHIME_DONE, CHIME_WAITING, CHIME_ERROR][index]),
+        Some(set) => SOUND_SETS
+            .iter()
+            .find(|(name, _)| *name == set)
+            .map(|(_, chimes)| chimes[index]),
     }
 }
 
 // The players need a real path, so extract the embedded chime to ~/.lpm/sounds once.
-fn chime_path(event: &str) -> Option<PathBuf> {
-    let bytes = chime_bytes(event)?;
+fn chime_path(set: Option<&str>, event: &str) -> Option<PathBuf> {
+    let bytes = chime_bytes(set, event)?;
     let dir = config::lpm_dir().join("sounds");
-    let path = dir.join(format!("{event}.wav"));
+    let path = dir.join(match set {
+        Some(set) => format!("{set}-{event}.wav"),
+        None => format!("{event}.wav"),
+    });
     let stale = std::fs::metadata(&path)
         .map(|m| m.len() as usize != bytes.len())
         .unwrap_or(true);
@@ -391,6 +462,7 @@ mod tests {
             terminal: "tests".into(),
             elapsed_ms: Some(61_000),
             answer: Some("All 42 tests pass.".into()),
+            ..StatusSound::default()
         };
         let payload = serde_json::to_value(&done).unwrap();
         assert_eq!(payload["elapsedMs"], 61_000);
@@ -428,12 +500,51 @@ mod tests {
 
     #[test]
     fn embedded_chimes_are_valid_wav() {
-        for ev in ["done", "waiting", "error"] {
-            let bytes = chime_bytes(ev).unwrap();
-            assert!(bytes.len() > 44, "{ev} chime too small");
-            assert_eq!(&bytes[0..4], b"RIFF", "{ev} not RIFF");
-            assert_eq!(&bytes[8..12], b"WAVE", "{ev} not WAVE");
+        let sets = [None, Some("bell"), Some("marimba"), Some("soft")];
+        for set in sets {
+            for ev in ["done", "waiting", "error"] {
+                let bytes = chime_bytes(set, ev).unwrap();
+                assert!(bytes.len() > 44, "{set:?} {ev} chime too small");
+                assert_eq!(&bytes[0..4], b"RIFF", "{set:?} {ev} not RIFF");
+                assert_eq!(&bytes[8..12], b"WAVE", "{set:?} {ev} not WAVE");
+            }
         }
-        assert!(chime_bytes("nope").is_none());
+        assert!(chime_bytes(None, "nope").is_none());
+        assert!(chime_bytes(Some("nope"), "done").is_none());
+    }
+
+    #[test]
+    fn a_set_differs_from_the_default_and_each_other() {
+        let done: Vec<_> = [None, Some("bell"), Some("marimba"), Some("soft")]
+            .into_iter()
+            .map(|set| chime_bytes(set, "done").unwrap())
+            .collect();
+        for (i, a) in done.iter().enumerate() {
+            for b in &done[i + 1..] {
+                assert_ne!(a, b);
+            }
+        }
+        assert!(is_sound_set("bell") && !is_sound_set("chime") && !is_sound_set("Glass"));
+        assert!(is_sound_spec("lpm:marimba") && !is_sound_spec("lpm:nope"));
+        assert!(is_sound_spec("Submarine"));
+        assert!(!is_sound_spec("../../bin/sh") && !is_sound_spec(""));
+        #[cfg(unix)]
+        assert!(is_sound_spec("/Users/me/Sounds/ding.aiff"));
+    }
+
+    #[test]
+    fn news_handed_on_names_its_project() {
+        let news = StatusSound {
+            value: "Done".into(),
+            project_id: "api".into(),
+            original_id: Some("web".into()),
+            ..StatusSound::default()
+        };
+        let payload = serde_json::to_value(&news).unwrap();
+        assert_eq!(payload["projectId"], "api");
+        assert_eq!(payload["originalId"], "web");
+        assert_eq!(StatusSound::from_payload(&payload), Some(news));
+        let bare = serde_json::to_value(StatusSound::default()).unwrap();
+        assert!(bare.get("projectId").is_none() && bare.get("originalId").is_none());
     }
 }

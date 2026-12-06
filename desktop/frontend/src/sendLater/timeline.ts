@@ -1,4 +1,4 @@
-import { HOUR, MINUTE, addDays, atClock, startOfDay } from "./time";
+import { HOUR, MINUTE, addDays, atClock, nextMorning, startOfDay } from "./time";
 
 // The Send later line runs from now to a morning at least half a day away. The
 // next few hours, where most picks land, are drawn wide and counted from now;
@@ -187,7 +187,5 @@ function nextHour(t: number): number {
 export function dayMarks(now: number, scale: TimelineScale): { evening: number | null; morning: number } {
   const five = atClock(startOfDay(now), 17, 0);
   const evening = five - now >= 20 * MINUTE ? five : null;
-  let morning = atClock(startOfDay(now), 9, 0);
-  while (morning - now < HOUR) morning = addDays(morning, 1);
-  return { evening, morning: Math.min(morning, scale.end) };
+  return { evening, morning: Math.min(nextMorning(now), scale.end) };
 }

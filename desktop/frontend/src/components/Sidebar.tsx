@@ -116,8 +116,9 @@ import { syncSupported } from "../syncApi";
 import { FollowIndicator } from "./FollowIndicator";
 import { useFollowState } from "../hooks/useFollowState";
 import { followPause, followResume, followStop } from "../followApi";
-import { ProjectNameDisplay, findParentProject, projectDisplayName } from "./ProjectNameDisplay";
+import { ProjectNameDisplay, displayNameForProjectName, findParentProject, projectDisplayName } from "./ProjectNameDisplay";
 import { WorkStatusMark } from "./WorkStatusMark";
+import { SidebarNotifyMark } from "./SidebarNotifyMark";
 import { useWorkStatusDialogs } from "./useWorkStatusDialogs";
 import { SidebarWorkStatusKeys } from "./SidebarWorkStatusKeys";
 import { SidebarUpdateRow } from "./SidebarUpdateRow";
@@ -1235,6 +1236,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           {nameClass ? <span className={nameClass}>{name}</span> : name}
         </span>
         <SidebarSendLaterMark projectName={project.name} />
+        <SidebarNotifyMark projectName={project.name} original={project.parentName} />
         {!selecting && opensIn !== "here" && <SidebarWindowMark opensIn={opensIn} />}
         {follow && (
           <FollowIndicator follow={follow} macName={peerAlias(peerState.peers, follow.slug)} />
@@ -1951,6 +1953,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
               duplicatingNames.includes(contextMenu.name)
             }
             isDuplicate={Boolean(contextProject?.parentName)}
+            parentName={contextProject?.parentName ?? null}
+            parentLabel={displayNameForProjectName(contextProject?.parentName ?? "", projects)}
             isWorktree={Boolean(contextProject?.worktree)}
             isDetached={detached.has(contextMenu.name)}
             canSelect={projects.length > 1}

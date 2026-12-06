@@ -126,8 +126,18 @@ const INSTRUCTION_COMMAND: Record<InstructionKind, string> = {
   branchName: "branch_name",
 };
 
+// This computer's system sounds, asked for once: a project's menu lists them
+// each time it opens.
+let systemSounds: Promise<string[]> | null = null;
+
 export const LOCAL_COMMANDS: MachineCommands = {
-  listSystemSounds: () => ListSystemSounds().then(strings),
+  listSystemSounds: () =>
+    (systemSounds ??= ListSystemSounds()
+      .then(strings)
+      .catch((error: unknown) => {
+        systemSounds = null;
+        throw error;
+      })),
   listMonospaceFonts,
   listShells: () => listShells().then((list) => list.shells),
   listTerminalLooks: () => ListTerminalLooks().then(looks),

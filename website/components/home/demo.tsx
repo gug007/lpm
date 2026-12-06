@@ -198,6 +198,10 @@ const LESSON_CAPTION: Record<
     heading: "Hear Claude Code's answers read aloud",
     blurb: "A short video: click Read aloud under an answer in the chat, follow the marked sentence and word, pause, and read on from any word.",
   },
+  "project-notifications": {
+    heading: "Quiet a noisy project",
+    blurb: "A short video: set a project to speak up only when it needs you, give it a sound of its own, and mute it until a time you pick.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

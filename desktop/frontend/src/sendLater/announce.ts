@@ -1,5 +1,5 @@
 import { toast } from "../notifications/toast";
-import { NotifyUnattended } from "../../bridge/commands";
+import { notifyUnattended } from "../projectNotifyGate";
 import { useAppStore } from "../store/app";
 import { isWhenDone, type ScheduledPrompt } from "../store/sendLater";
 import type { TerminalTargetInfo } from "../store/terminalTargets";
@@ -8,6 +8,7 @@ import { promptPreview } from "./preview";
 import { promptNoun } from "./status";
 import { whenLabel } from "./time";
 import { MACHINE } from "../machineWords";
+import { toastProject } from "../toastProject";
 
 function projectTitle(projectName: string): string {
   if (projectName === GLOBAL_TERMINALS_KEY) return "Terminals";
@@ -18,15 +19,17 @@ function projectTitle(projectName: string): string {
 export function announceSent(item: ScheduledPrompt, target: TerminalTargetInfo): void {
   const label = target.label || item.terminalLabel || "the terminal";
   const preview = promptPreview(item.text);
+  const project = item.projectName === GLOBAL_TERMINALS_KEY ? undefined : toastProject(item.projectName);
   toast.success(`Sent to ${label}`, {
     description: preview,
     event: "sendLater",
+    project,
     action: {
       label: "Open",
       onClick: () => useAppStore.getState().focusProjectTerminal(item.projectName, target.id),
     },
   });
-  void NotifyUnattended(`Sent to ${label} · ${projectTitle(item.projectName)}`, preview, "sendLater").catch(() => {});
+  notifyUnattended(`Sent to ${label} · ${projectTitle(item.projectName)}`, preview, "sendLater", project);
 }
 
 // Missed prompts already told about, so one left alone isn't announced again on
@@ -77,5 +80,5 @@ export function announceMissed(items: ScheduledPrompt[], atLaunch: boolean): voi
     description = `They came due while ${away}. Each is on hold in its terminal's prompt box and in History › Scheduled.`;
   }
   toast.warning(title, { description, duration: 10_000, event: "sendLater" });
-  void NotifyUnattended(title, description, "sendLater").catch(() => {});
+  notifyUnattended(title, description, "sendLater");
 }

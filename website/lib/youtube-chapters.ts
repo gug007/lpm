@@ -442,4 +442,13 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [82, "Stop"],
     ],
   },
+  "project-notifications": {
+    seconds: 95,
+    chapters: [
+      [0, "How much a project tells you"],
+      [26, "A sound of its own"],
+      [46, "Mute for a while"],
+      [75, "All in one place"],
+    ],
+  },
 };

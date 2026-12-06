@@ -56,7 +56,7 @@ fn reason_text(reason: &str) -> &'static str {
 }
 
 fn banner(app: &AppHandle, machine: &str, reason: &str, left_ms: i64) {
-    if should_notify(app, NotificationEvent::KeepAwake) {
+    if should_notify(app, NotificationEvent::KeepAwake, crate::projectnotify::About::App) {
         let body = format!("{} Open lpm to add an hour.", reason_text(reason));
         notify(app, &title(machine, left_ms), &body);
     }

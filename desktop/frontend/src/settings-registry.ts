@@ -297,6 +297,14 @@ export const ROWS = {
     description: "For each kind of news: a toast in the app, a sound, or a system banner",
     keywords: ["sound", "banner", "toast", "alert", "chime", "system", "desktop", "away", "agent", "automation", "ci", "checks", "github actions", "build failed"],
   },
+  "notifications.projects": {
+    kind: "row",
+    tab: "notifications",
+    id: "notifications.projects",
+    label: "Projects",
+    description: "The projects you made quieter or gave a sound of their own on this computer",
+    keywords: ["mute", "snooze", "quiet", "silence", "do not disturb", "per project", "sound", "bell", "marimba", "soft", "custom sound", "audio file", "system sound", "only when it needs me", "off"],
+  },
   "notifications.holdWhileTyping": {
     kind: "row",
     tab: "notifications",

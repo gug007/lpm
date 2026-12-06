@@ -11,6 +11,7 @@ import { TelegramRow } from "../TelegramRow";
 import { BTN_SECONDARY } from "../ui/buttons";
 import { Toggle } from "../ui/Toggle";
 import { NotificationChannelsTable } from "./NotificationChannelsTable";
+import { ProjectNotifySection } from "./ProjectNotifySection";
 import { useRowReach, useSettingsTarget } from "./settingsTarget";
 import { useMachineList } from "./useMachineList";
 
@@ -69,6 +70,7 @@ export function NotificationsPane() {
           )}
         </>
       )}
+      {shows("notifications.projects") && <ProjectNotifySection />}
       {shows("notifications.holdWhileTyping") && (
         <SettingsSection title="While you type">
           <SettingsRow {...rowProps("notifications.holdWhileTyping")}>

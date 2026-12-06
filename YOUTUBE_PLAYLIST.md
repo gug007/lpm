@@ -56,3 +56,4 @@ Manual order. Each published lesson is appended here and to the playlist in the 
 - Project About in lpm: Keep Each Copy's Ticket and Links in the Sidebar — https://youtu.be/Iwvyw-PbeRI
 - Chat Mode in lpm: Read Claude Code and Codex as a Conversation — https://youtu.be/oTP6osD_7K4
 - Read Aloud in lpm: Hear Claude Code's Answers in the Chat — https://youtu.be/udCe4e3vP3k
+- Quiet a Noisy Project in lpm: Per-Project Notifications, Timed Mutes and Custom Sounds — https://youtu.be/eJyedRCZsWs

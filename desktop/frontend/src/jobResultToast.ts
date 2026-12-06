@@ -1,6 +1,7 @@
 import { runJobNow } from "./hooks/useJobCommands";
 import { toast } from "./notifications/toast";
 import type { ToastAction, ToastOptions } from "./notifications/types";
+import { toastProject } from "./toastProject";
 
 export interface JobResult {
   jobId: string;
@@ -32,6 +33,8 @@ export function announceJobResult(job: JobResult, openAutomation?: OpenAutomatio
     tag: job.project || undefined,
     quote: job.detail || undefined,
     event: "automation",
+    project: job.project ? toastProject(job.projectKey) : undefined,
+    needsYou: job.result === "asked",
     action: open,
   };
   const again: ToastAction = { label: "Run again", onClick: () => runAgain(job) };

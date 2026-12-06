@@ -3,6 +3,8 @@ import { BrowserOpenURL, EventsOn } from "../../bridge/runtime";
 import { fixTabs, preferredFixOption, startFix } from "../ciFix";
 import { CI_RESULT_EVENT, PEER_CI_RESULT_EVENT, ciToast, type CiResult } from "../ciResult";
 import { toast } from "../notifications/toast";
+import { prefixName } from "../peer/markers";
+import { toastProject } from "../toastProject";
 
 /** A toast when CI finishes on a commit pushed from here or from a connected
  *  computer: failed, with the agent last used for a fix a click away, or
@@ -14,9 +16,10 @@ export function useCiResultToasts(): void {
       if (!result?.project || !result.branch) return;
       const id = `ci:${result.slug ?? ""}:${result.project}/${result.branch}`;
       const { title, description, tag } = ciToast(result);
+      const project = toastProject(result.slug ? prefixName(result.slug, result.project) : result.project);
       const open = result.url ? { label: "Open", onClick: () => BrowserOpenURL(`${result.url}/checks`) } : undefined;
       if (result.passed) {
-        toast.success(title, { id, description, tag, event: "ci", action: open });
+        toast.success(title, { id, description, tag, event: "ci", project, action: open });
         return;
       }
       const prompt = result.slug ? undefined : result.fixPrompt;
@@ -30,6 +33,7 @@ export function useCiResultToasts(): void {
         description,
         tag,
         event: "ci",
+        project,
         action: fix ?? open,
         actions: fix && open ? [open] : undefined,
       });

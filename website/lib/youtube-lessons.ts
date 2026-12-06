@@ -289,6 +289,13 @@ const LESSONS = {
       "lpm can read a coding agent's answer out loud in its chat view: click Read aloud under Claude Code's reply, and lpm reads it in a voice made on your Mac, marking the sentence and the word you're hearing.",
     uploadDate: "2026-12-04T09:00:00+00:00",
   },
+  "project-notifications": {
+    id: "eJyedRCZsWs",
+    name: "Quiet a Noisy Project in lpm: Per-Project Notifications, Timed Mutes and Custom Sounds",
+    description:
+      "Running agents in several projects at once? Choose how much each one tells you, mute a noisy one for a while, and give each a sound of its own, even your own file.",
+    uploadDate: "2026-12-06T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

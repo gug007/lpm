@@ -7,11 +7,12 @@ import { accountMeters } from "../sidebarUsage";
 import { useAppStore } from "../store/app";
 import { pickClaudeAccount } from "../store/claudeAccountPick";
 import { openClaudeAccountSettings } from "../store/claudeAccountPin";
-import { CheckIcon, SettingsIcon, StatsIcon, UserIcon } from "./icons";
+import { SettingsIcon, StatsIcon, UserIcon } from "./icons";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
+import { MenuCheck } from "./ui/MenuCheck";
 
 interface SidebarUsageAccountMenuProps {
   // The account's limits key; "default" is the main login.
@@ -70,7 +71,7 @@ export function SidebarUsageAccountMenu({
         label={`Switch to ${label}`}
         description={where ? `New sessions in ${where}` : "Select a local project first"}
         icon={<UserIcon />}
-        trailing={<span className="flex w-3 justify-end">{usedHere && <CheckIcon />}</span>}
+        trailing={<MenuCheck on={usedHere} />}
         disabled={!project || pinnedHere}
         onClick={then(() => {
           if (project)

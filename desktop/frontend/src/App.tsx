@@ -106,6 +106,7 @@ import { ClaudeAccountPoolDialog } from "./components/ClaudeAccountPoolDialog";
 import { SharedTabView } from "./components/share/SharedTabView";
 import { TabShareHosts } from "./components/share/TabShareHosts";
 import { IgnoredSyncHost } from "./components/ignored/IgnoredSyncHost";
+import { MuteProjectHost } from "./components/MuteProjectHost";
 import { useIgnoredSyncConflicts } from "./components/ignored/useIgnoredSyncConflicts";
 import { MACHINE } from "./machineWords";
 
@@ -469,6 +470,7 @@ export default function App() {
       <VideoSettingsModal />
       <VideoSetupModal />
       <IgnoredSyncHost />
+      <MuteProjectHost />
       <TerminalDropOverlayHost />
       <MiniViewHost />
       <TabSwitcher

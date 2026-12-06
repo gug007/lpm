@@ -59,6 +59,7 @@ const READING: Record<YouTubeLessonId, string[]> = {
   todos: [docsPath("agents"), docsPath("copies-and-worktrees"), PARALLEL_PATH],
   "chat-mode": [docsPath("agents"), AI_AGENTS_PATH, MOBILE_PATH],
   "lpm-read-aloud": [docsPath("agents"), AI_AGENTS_PATH],
+  "project-notifications": [AI_AGENTS_PATH, docsPath("agents")],
   "manage-claude-code-codex-skills": [SKILLS_PATH],
   "organize-claude-code-codex-skills-folders": [SKILLS_PATH],
   "multiple-accounts": [

@@ -462,15 +462,16 @@ fn summary(passed: bool, failed: &[FailedCheck]) -> String {
     }
 }
 
-fn banner(app: &AppHandle, result: &CiResult, machine: Option<&str>) {
-    if should_notify(app, NotificationEvent::Ci) {
+/// `project` is the result's project as this machine's sidebar names it.
+fn banner(app: &AppHandle, result: &CiResult, project: &str, machine: Option<&str>) {
+    if should_notify(app, NotificationEvent::Ci, crate::projectnotify::About::Project(project)) {
         notify(app, &result.headline(machine), &result.body());
     }
 }
 
 fn announce(app: &AppHandle, result: &CiResult) {
     let _ = app.emit(RESULT_EVENT, result);
-    banner(app, result, None);
+    banner(app, result, &result.project, None);
     crate::remote::push_ci_result(app, result);
 }
 
@@ -487,7 +488,8 @@ pub(crate) fn from_peer(app: &AppHandle, slug: &str, payload: &Value) {
     forwarded["slug"] = json!(slug);
     forwarded["machine"] = json!(machine);
     let _ = app.emit(PEER_RESULT_EVENT, forwarded);
-    banner(app, &result, Some(&machine));
+    let project = crate::projectnotify::peer_name(slug, &result.project);
+    banner(app, &result, &project, Some(&machine));
 }
 
 #[cfg(test)]

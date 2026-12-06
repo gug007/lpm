@@ -21,6 +21,8 @@ interface SendLaterTimelineProps {
   onPreview: (at: number | null) => void;
   onPickFlag: (flag: TimelineFlag) => void;
   onCommit: () => void;
+  // What a screen reader calls the handle.
+  label?: string;
 }
 
 const FLAG_ROW = 24;
@@ -60,6 +62,7 @@ export function SendLaterTimeline({
   onPreview,
   onPickFlag,
   onCommit,
+  label = "When to send",
 }: SendLaterTimelineProps) {
   const zoneRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -206,7 +209,7 @@ export function SendLaterTimeline({
         <div
           role="slider"
           tabIndex={0}
-          aria-label="When to send"
+          aria-label={label}
           aria-valuemin={scale.start}
           aria-valuemax={scale.end}
           aria-valuenow={value}

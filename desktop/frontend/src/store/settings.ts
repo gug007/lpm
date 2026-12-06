@@ -28,6 +28,7 @@ import { normalizeSavedLayouts, type SavedLayoutsConfig } from "../savedLayouts"
 import { normalizeAutoPullMode, type AutoPullMode } from "../autoPull";
 import { isArchiveAfter } from "../archiveAfter";
 import type { NotificationChannelPrefs } from "../notifications/channels";
+import { normalizeProjectNotify, type ProjectNotifyMap } from "../projectNotify";
 import { isTerminalThemeMode, type TerminalThemeMode } from "../terminalThemeChoice";
 import { isImportedTheme, type ImportedTerminalTheme } from "../importedTheme";
 import { setImportedTheme } from "../terminal-themes";
@@ -80,6 +81,8 @@ export interface Settings {
   doneSound?: string;
   waitingSound?: string;
   errorSound?: string;
+  // Each project's level, mute and sound on this computer (projectNotify.ts).
+  projectNotify?: ProjectNotifyMap;
   projectOrder?: string[];
   sidebarOrder?: string[];
   // Projects kept at the top of the sidebar, in their pinned order; ⌘1–⌘9
@@ -279,6 +282,7 @@ function normalize(s: main.Settings): Settings {
     doneSound: s.doneSound || undefined,
     waitingSound: s.waitingSound || undefined,
     errorSound: s.errorSound || undefined,
+    projectNotify: normalizeProjectNotify(s.projectNotify),
     projectOrder: s.projectOrder,
     sidebarOrder: s.sidebarOrder,
     pinnedProjects: Array.isArray(s.pinnedProjects)

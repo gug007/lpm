@@ -114,6 +114,7 @@ const LESSONS: Record<YouTubeLessonId, { topic: TopicId; title: string }> = {
   todos: { topic: "agents", title: "Save work for later, then run it" },
   "chat-mode": { topic: "agents", title: "Read an agent's work as a chat" },
   "lpm-read-aloud": { topic: "agents", title: "Hear an agent's answer read aloud" },
+  "project-notifications": { topic: "agents", title: "Quiet a noisy project" },
 };
 
 export type LessonCardData = { lesson: YouTubeLessonId; title: string };

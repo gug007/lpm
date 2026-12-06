@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { GetServiceLogs, NotifyUnattended } from "../../bridge/commands";
+import { GetServiceLogs } from "../../bridge/commands";
 import { isAttended } from "../attention";
 import { fixTabs, preferredFixOption, startFix } from "../ciFix";
 import { paneSessionText, serviceSessionKey } from "../components/Pane";
@@ -10,6 +10,8 @@ import type { LaunchpadOption } from "../launchpadAgentActions";
 import { toast } from "../notifications/toast";
 import { crashToastId, crashedServices, type ServiceCrash } from "../serviceCrashAlerts";
 import { useAppStore } from "../store/app";
+import { notifyUnattended } from "../projectNotifyGate";
+import { toastProject } from "../toastProject";
 
 // A stop or a restart passes through ended panes on its way, so a crash is
 // told only once it has stood this long.
@@ -32,9 +34,8 @@ function tell(crash: ServiceCrash): void {
   const app = useAppStore.getState();
   const label = displayNameForProjectName(crash.project, app.projects);
   const name = crash.service.name;
-  void NotifyUnattended(`${name} crashed · ${label}`, `Exited with code ${crash.exitCode}.`, "serviceCrash").catch(
-    () => {},
-  );
+  const project = toastProject(crash.project);
+  notifyUnattended(`${name} crashed · ${label}`, `Exited with code ${crash.exitCode}.`, "serviceCrash", project);
   const onScreen = app.view === "projects" && app.selected === crash.project && isAttended();
   if (onScreen) return;
   const agent = preferredFixOption(fixTabs(crash.project));
@@ -43,6 +44,7 @@ function tell(crash: ServiceCrash): void {
     tag: label,
     description: `Exited with code ${crash.exitCode}`,
     event: "serviceCrash",
+    project,
     action: { label: "Restart", onClick: () => void useAppStore.getState().restartService(crash.project, name) },
     actions: [
       ...(agent ? [{ label: `Fix with ${agent.label}`, onClick: () => void fixCrash(crash, agent) }] : []),

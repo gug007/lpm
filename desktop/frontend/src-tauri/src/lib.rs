@@ -351,6 +351,7 @@ mod project_labels;
 mod project_paths;
 mod project_size;
 mod projectmarks;
+mod projectnotify;
 mod projects_crud;
 mod prompt_origin;
 mod pty;
