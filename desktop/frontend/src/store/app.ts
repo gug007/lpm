@@ -363,6 +363,8 @@ interface AppState {
     order: string[];
     // The Claude account an "account" op moves the tab to.
     account?: string;
+    // The conversation entry a "fork" or "forkCopy" op forks from.
+    at?: string;
     nonce: number;
   } | null;
   // Mounts the project if it wasn't, without putting it on screen.
@@ -374,6 +376,7 @@ interface AppState {
     order: string[],
     emoji?: string,
     account?: string,
+    at?: string,
   ) => void;
   clearPendingRemoteTerminalOp: () => void;
   // A "put this terminal on screen" request from a cross-project view. Selects+
@@ -1388,7 +1391,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   pendingRemoteTerminalOp: null,
 
-  triggerRemoteTerminalOp: (projectName, op, id, label, order, emoji, account) =>
+  triggerRemoteTerminalOp: (projectName, op, id, label, order, emoji, account, at) =>
     set((s) => ({
       visited: s.visited.has(projectName) ? s.visited : new Set([...s.visited, projectName]),
       pendingRemoteTerminalOp: {
@@ -1399,6 +1402,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         emoji,
         order,
         account,
+        at,
         nonce: ++remoteRequestNonce,
       },
     })),

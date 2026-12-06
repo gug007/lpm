@@ -36,9 +36,9 @@ export interface ConversationActions {
   edit: (text: string) => void;
   /** The tab's composer, drawn where a sent prompt was to change it and send it again. */
   composer: (edit: PromptEdit) => ReactNode;
-  /** Into a new tab, or a copy of the project; absent for a session that can't fork. */
-  fork?: () => void;
-  forkCopy?: () => void;
+  /** Into a new tab, or a copy of the project, ending with the turn of entry `at`; absent for a session that can't fork there. */
+  fork?: (at: string) => void;
+  forkCopy?: (at: string) => void;
   /** Onto another Claude account; absent where the tab can't move. */
   accounts?: AccountMove;
   /** The tab a reply read aloud is from, for the player to name and go back to. */

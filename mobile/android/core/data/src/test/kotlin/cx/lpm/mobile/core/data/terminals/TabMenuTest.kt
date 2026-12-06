@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.data.terminals
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -200,6 +201,20 @@ class TabMenuTest {
         assertEquals(1, socket.sentOf("forkTerminalCopy").size)
         assertEquals(1, socket.sentOf("titleTerminal").size)
         assertEquals(true, "storefront" in store.state.value.creatingTerminals)
+    }
+
+    @Test
+    fun `a fork from a message names the message`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(listOf(LpmClient.TAB_MENU_FEATURE))
+        socket.terminals("t1:f")
+        settle()
+        val store = h.terminals
+        store.forkTerminal(store.tab("t1"), at = "u2")
+        store.forkTerminalIntoCopy(store.tab("t1"), at = "a1")
+        store.forkTerminal(store.tab("t1"))
+        assertEquals(listOf("u2", null), socket.sentOf("forkTerminal").map { it.string("at") })
+        assertEquals("a1", socket.sentOf("forkTerminalCopy").single().string("at"))
     }
 }
 

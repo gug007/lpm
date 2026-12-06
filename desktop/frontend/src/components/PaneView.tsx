@@ -272,12 +272,12 @@ export interface PaneViewProps {
   onCloseOtherTerminals: (paneId: string, tabIdx: number) => void;
   onKeepOpen: (termId: string) => void;
   onRestartTerminal: (terminalId: string) => void;
-  onForkTerminal: (paneId: string, termId: string) => void;
+  onForkTerminal: (paneId: string, termId: string, at?: string) => void;
   // Fork the tab's agent session into a fresh duplicate of the project.
   // Disabled (false) for peer-hosted and SSH-remote projects, whose sessions
   // this Mac can't duplicate.
   canForkIntoCopy: boolean;
-  onForkTerminalIntoCopy: (paneId: string, termId: string, label: string) => void;
+  onForkTerminalIntoCopy: (paneId: string, termId: string, label: string, at?: string) => void;
   // Moves a Claude tab to another Claude account of the machine the project is
   // on. Absent for SSH projects, whose agents use the server's own login.
   onSwitchClaudeAccount?: (terminalId: string, account: string, accountLabel: string) => void;

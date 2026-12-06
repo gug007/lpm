@@ -3639,6 +3639,7 @@ fn handle_msg(
                         "id": id,
                         "label": str_field(tab_menu::label_field(t)).unwrap_or_default(),
                         "account": str_field("account"),
+                        "at": str_field("at"),
                     }),
                 );
             }

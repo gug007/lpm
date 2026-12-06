@@ -60,9 +60,10 @@ struct CloseOtherTabsButton: View {
 extension View {
     /// The two tab menu items that ask first, as the desktop's do: a fork into a
     /// new copy of the project, and closing the other tabs.
+    /// `at`: the conversation entry a fork from a message ends with.
     func tabMenuConfirmations(forkingIntoCopy: Binding<TerminalInfo?>,
-                              closingOthers: Binding<TerminalInfo?>) -> some View {
-        modifier(TabMenuConfirmations(forkingIntoCopy: forkingIntoCopy, closingOthers: closingOthers))
+                              closingOthers: Binding<TerminalInfo?>, at: String? = nil) -> some View {
+        modifier(TabMenuConfirmations(forkingIntoCopy: forkingIntoCopy, closingOthers: closingOthers, at: at))
     }
 }
 
@@ -70,6 +71,7 @@ private struct TabMenuConfirmations: ViewModifier {
     @Environment(AppModel.self) private var model
     @Binding var forkingIntoCopy: TerminalInfo?
     @Binding var closingOthers: TerminalInfo?
+    let at: String?
 
     private var othersCount: Int { closingOthers.map { model.otherClosableTerminals($0).count } ?? 0 }
     private var othersNoun: String { othersCount == 1 ? "Tab" : "Tabs" }
@@ -92,7 +94,7 @@ private struct TabMenuConfirmations: ViewModifier {
                                 titleVisibility: .visible, presenting: forkingIntoCopy) { t in
                 Button("Create Copy") {
                     Haptics.tap()
-                    model.forkTerminalIntoCopy(t)
+                    model.forkTerminalIntoCopy(t, at: at)
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { t in

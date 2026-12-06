@@ -40,8 +40,8 @@ interface TabConversationProps {
   label: string;
   canFork: boolean;
   canForkCopy: boolean;
-  onFork: (paneId: string, terminalId: string) => void;
-  onForkCopy: (paneId: string, terminalId: string, label: string) => void;
+  onFork: (paneId: string, terminalId: string, at?: string) => void;
+  onForkCopy: (paneId: string, terminalId: string, label: string, at?: string) => void;
   /** Moves a Claude tab to another account; absent where that isn't possible. */
   onSwitchAccount?: (terminalId: string, account: string, label: string) => void;
   /** The project's name as shown, which a search across its conversations is named for. */
@@ -85,6 +85,8 @@ export function TabConversation({
   latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onOpenChat, session, status, launchCmd };
   const canOpenChats = !!onOpenChat;
   const movable = !!onSwitchAccount && session.provider === "claude";
+  // Only Claude's conversation can be cut at a message; a Codex fork takes it whole.
+  const forksAt = canFork && session.provider === "claude";
   const actions = useMemo<ConversationActions>(() => {
     const toComposer = (text: string) => {
       if (!insertComposerText(terminalId, historyKey, text, true)) useComposerStore.getState().setOpen(true);
@@ -127,10 +129,11 @@ export function TabConversation({
       quote: (text) => toComposer(formatQuote(text)),
       edit: toComposer,
       composer: (edit) => <TabPromptComposer edit={edit} tab={tab} />,
-      fork: canFork ? () => latest.current.onFork(latest.current.paneId, terminalId) : undefined,
-      forkCopy: canForkCopy
-        ? () => latest.current.onForkCopy(latest.current.paneId, terminalId, latest.current.label)
-        : undefined,
+      fork: forksAt ? (at) => latest.current.onFork(latest.current.paneId, terminalId, at) : undefined,
+      forkCopy:
+        forksAt && canForkCopy
+          ? (at) => latest.current.onForkCopy(latest.current.paneId, terminalId, latest.current.label, at)
+          : undefined,
       accounts: movable
         ? { terminalId, move: (account, name) => latest.current.onSwitchAccount?.(terminalId, account, name) }
         : undefined,
@@ -139,7 +142,7 @@ export function TabConversation({
         ? { label: projectLabel, open: (session, query) => latest.current.onOpenChat?.(session, query) }
         : undefined,
     };
-  }, [terminalId, historyKey, projectName, cwd, sshRoot, canFork, canForkCopy, movable, canOpenChats, projectLabel]);
+  }, [terminalId, historyKey, projectName, cwd, sshRoot, forksAt, canForkCopy, movable, canOpenChats, projectLabel]);
 
   const { provider, sessionId } = session;
   const shown = useMemo(() => ({ provider, sessionId, forkedFrom }), [provider, sessionId, forkedFrom]);

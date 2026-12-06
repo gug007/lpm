@@ -64,8 +64,8 @@ export interface UseTerminalsResult {
   takeInTerminal: (tab: TerminalInstance, root: string) => Promise<void>;
   moveTerminalOut: (termId: string, dest: string) => Promise<void>;
   resumeFromHistory: (entry: PersistedHistoryEntry, background?: boolean) => Promise<void>;
-  forkTerminal: (paneId: string, termId: string) => Promise<void>;
-  forkTerminalIntoCopy: (paneId: string, termId: string) => Promise<void>;
+  forkTerminal: (paneId: string, termId: string, at?: string) => Promise<void>;
+  forkTerminalIntoCopy: (paneId: string, termId: string, at?: string) => Promise<void>;
   addTerminalToPane: (paneId: string, shell?: string) => Promise<void>;
   addBrowserToPane: (paneId?: string, url?: string, label?: string) => void;
   addMemoryToPane: (paneId?: string) => void;
@@ -105,8 +105,8 @@ export interface UseTerminalsResult {
   toggleTabPinned: (paneId: string, tabIdx: number) => void;
   reorderTerminals: (paneId: string, order: string[]) => void;
   remoteCloseTerminal: (termId: string) => void;
-  remoteForkTerminal: (termId: string) => void;
-  remoteForkIntoCopy: (termId: string) => void;
+  remoteForkTerminal: (termId: string, at?: string) => void;
+  remoteForkIntoCopy: (termId: string, at?: string) => void;
   remoteCloseOthers: (termId: string) => void;
   remoteCloseWhenDone: (termId: string) => void;
   remoteCloseOthersWhenDone: (termId: string) => void;

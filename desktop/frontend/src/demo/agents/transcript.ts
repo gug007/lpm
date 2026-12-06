@@ -143,6 +143,25 @@ export function rewindConversation(sessionId: string, n: number): string | null 
   return prompt.text;
 }
 
+// A fork from the entry `at`: the session up to the end of that entry's turn,
+// as `forkId`, the way lpm writes a Claude fork from one message. Without
+// `forkId`, only whether it can.
+export function forkConversation(sessionId: string, at: string, forkId?: string): boolean {
+  const found = sessions.get(sessionId);
+  const from = found?.items.findIndex((item) => item.id === at) ?? -1;
+  if (!found || from < 0) return false;
+  if (!forkId) return true;
+  const next = found.items.findIndex((item, i) => i > from && item.kind === "prompt");
+  const items = structuredClone(next < 0 ? found.items : found.items.slice(0, next));
+  const kept = new Set(items.map((item) => item.id));
+  sessions.set(forkId, {
+    items,
+    steps: new Map([...found.steps].filter(([id]) => kept.has(id))),
+    edits: new Map(),
+  });
+  return true;
+}
+
 export function forgetSession(sessionId: string): void {
   sessions.delete(sessionId);
 }

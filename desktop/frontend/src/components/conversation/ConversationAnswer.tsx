@@ -44,7 +44,7 @@ export function ConversationAnswer({
   meta,
   media = NO_MEDIA,
 }: {
-  /** The row's, keeping whether its changed files are open. */
+  /** The entry's: keeps whether its changed files are open, and a fork from here ends with its turn. */
   id?: string;
   text: string;
   lead?: string[];
@@ -67,8 +67,8 @@ export function ConversationAnswer({
   const quoteIt: ConversationMenuItem = { label: "Quote in reply", onClick: () => quote(whole) };
   const copyMarkdown: ConversationMenuItem = { label: "Copy as Markdown", onClick: () => void copyToClipboard(whole) };
   const forks: ConversationMenuItem[] = [
-    ...(fork ? [{ label: "Fork session", onClick: fork }] : []),
-    ...(forkCopy ? [{ label: "Fork into copy", onClick: forkCopy }] : []),
+    ...(fork && id ? [{ label: "Fork session", onClick: () => fork(id) }] : []),
+    ...(forkCopy && id ? [{ label: "Fork into copy", onClick: () => forkCopy(id) }] : []),
   ].map((item, i) => (i === 0 ? { ...item, group: true } : item));
   const footer = useReplyFooter();
   const [filesOpen, setFilesOpen] = useKept(id && `files:${id}`);

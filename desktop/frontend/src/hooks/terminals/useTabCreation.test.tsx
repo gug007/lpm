@@ -17,8 +17,9 @@ vi.mock("../../mirror", () => ({ IS_MIRROR_WINDOW: false }));
 vi.mock("../../components/InteractivePane", () => ({ isInteractivePaneSessionDead: () => false }));
 vi.mock("../../terminal-io", () => ({ sendTerminalInput: vi.fn(), shellQuote: (s: string) => s }));
 vi.mock("../../diagnostics", () => ({ logDiagnostic: vi.fn() }));
-vi.mock("../../notifications/toast", () => ({ toast: { error: vi.fn() } }));
-vi.mock("../../store/app", () => ({ useAppStore: { getState: () => ({}) } }));
+vi.mock("../../notifications/toast", () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
+const app = vi.hoisted(() => ({ bulkDuplicate: vi.fn(async () => {}) }));
+vi.mock("../../store/app", () => ({ useAppStore: { getState: () => app } }));
 vi.mock("../../store/terminalCommands", () => ({
   useTerminalCommands: { getState: () => ({ byId: {} }) },
 }));
@@ -139,6 +140,68 @@ describe("useTabCreation", () => {
     expect(forkedSessionOf(tab("pty-3").startCmd)).toBe("src");
     expect(forkedSessionOf(tab("pty-4").startCmd)).toBe(ids[0]);
     expect(scheduleCmdInject).toHaveBeenCalledWith("pty-4", tab("pty-4").startCmd);
+  });
+
+  describe("a fork from one message", () => {
+    const claudeTab = () =>
+      act(() =>
+        core.applyTree(
+          makePaneLeaf("p1", [
+            makeTerminal("pty-1", "Claude", {
+              actionName: "claude",
+              startCmd: "claude --session-id src --permission-mode auto",
+              resumeCmd: "claude --resume src --permission-mode auto",
+            }),
+          ]),
+          "p1",
+        ),
+      );
+    const forked = () => collectTerminals(core.tree!).find((t) => t.id === "pty-2")!;
+
+    beforeEach(() => {
+      bridge.CopyClaudeSessionForFork.mockReset();
+      bridge.StartTerminalForRestore.mockReset().mockResolvedValue("pty-2");
+      vi.mocked(toast.info).mockClear();
+      app.bulkDuplicate.mockClear();
+    });
+
+    it("resumes the conversation lpm cut at that message's turn", async () => {
+      claudeTab();
+      bridge.CopyClaudeSessionForFork.mockResolvedValue(true);
+
+      await act(() => tabs.forkTerminal("p1", "pty-1", "u2"));
+
+      const [, , , , at, forkId] = bridge.CopyClaudeSessionForFork.mock.calls[0];
+      expect(at).toBe("u2");
+      expect(forked().resumeCmd).toBe(`claude --resume ${forkId} --permission-mode auto`);
+      expect(forked().startCmd).toBe(forked().resumeCmd);
+      expect(toast.info).not.toHaveBeenCalled();
+    });
+
+    it("forks the whole conversation, and says so, where lpm can't cut it", async () => {
+      claudeTab();
+      bridge.CopyClaudeSessionForFork.mockResolvedValue(null);
+
+      await act(() => tabs.forkTerminal("p1", "pty-1", "u2"));
+
+      expect(forkedSessionOf(forked().startCmd)).toBe("src");
+      expect(toast.info).toHaveBeenCalledTimes(1);
+    });
+
+    it("into a copy, checks the cut before the copy is made and cuts it there", async () => {
+      claudeTab();
+      bridge.CopyClaudeSessionForFork.mockResolvedValue(true);
+
+      await act(() => tabs.forkTerminalIntoCopy("p1", "pty-1", "a1"));
+
+      expect(bridge.CopyClaudeSessionForFork).toHaveBeenCalledWith("web", "web", "src", undefined, "a1");
+      const [[, , { tasksPerCopy }]] = app.bulkDuplicate.mock.calls as unknown as [
+        [string, number, { tasksPerCopy: { command: string; claudeSession: { at: string; forkId: string } }[][] }],
+      ];
+      const [[task]] = tasksPerCopy;
+      expect(task.claudeSession).toEqual({ sourceProject: "web", sessionId: "src", at: "a1", forkId: expect.any(String) });
+      expect(task.command).toBe(`claude --resume ${task.claudeSession.forkId} --permission-mode auto`);
+    });
   });
 
   it("keeps every tab when several launches open a project with none", async () => {

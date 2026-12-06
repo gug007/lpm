@@ -15,8 +15,9 @@ struct TerminalScreen: View {
     @State private var hasContent = false
     // A terminal spawned by running an action from this screen — pushed on top.
     @State private var switched: TerminalInfo?
-    // A fork into a copy of the project, waiting to be confirmed.
-    @State private var forkingIntoCopy: TerminalInfo?
+    // A fork into a copy of the project from this conversation entry, waiting
+    // to be confirmed.
+    @State private var forkingAt: String?
     // A file path tapped in the terminal, open in the preview sheet.
     @State private var preview: FilePreviewTarget?
     /// A file a conversation's turn changed, opened in the project's review.
@@ -147,10 +148,10 @@ struct TerminalScreen: View {
                                           onRewind: model.canRewind(cli: term.cli)
                                               ? { await model.rewind(project: term.project, terminal: term.id, plan: $0, code: $1) }
                                               : nil,
-                                          onFork: model.canUseTabMenu && term.canFork
-                                              ? { model.forkTerminal(term, onSpawn: openSpawned) } : nil,
-                                          onForkCopy: model.canUseTabMenu && term.canForkCopy
-                                              ? { forkingIntoCopy = term } : nil,
+                                          onFork: model.canUseTabMenu && term.canFork && term.cli == "claude"
+                                              ? { model.forkTerminal(term, at: $0, onSpawn: openSpawned) } : nil,
+                                          onForkCopy: model.canUseTabMenu && term.canForkCopy && term.cli == "claude"
+                                              ? { forkingAt = $0 } : nil,
                                           onRunCommand: model.canTypeInNewTerminal
                                               ? { model.typeInNewTerminal(term.project, $0, onSpawn: openSpawned) } : nil)
                         .id(term.id)
@@ -236,7 +237,9 @@ struct TerminalScreen: View {
                                 viewMode: views,
                                 onSpawnedTerminal: openSpawned)
             .navigationDestination(item: $switched) { TerminalScreen(term: $0, project: liveProject).environment(model) }
-            .tabMenuConfirmations(forkingIntoCopy: $forkingIntoCopy, closingOthers: .constant(nil))
+            .tabMenuConfirmations(forkingIntoCopy: Binding(get: { forkingAt.map { _ in term } },
+                                                           set: { if $0 == nil { forkingAt = nil } }),
+                                  closingOthers: .constant(nil), at: forkingAt)
             .sheet(item: $reviewing) { focus in
                 NavigationStack {
                     GitReviewView(project: liveProject, focus: focus.path)

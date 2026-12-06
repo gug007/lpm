@@ -11,7 +11,7 @@ import { sendTerminalInput } from "../../terminal-io";
 import { setBrowserStartUrl } from "../../browserStartUrls";
 import { logDiagnostic } from "../../diagnostics";
 import { terminalStartFailed } from "./terminalStartFailed";
-import { buildForkLaunch, claudeSessionIdOf } from "../../forkSession";
+import { buildForkLaunch, canForkSession, claudeSessionIdOf } from "../../forkSession";
 import { claudeResumeSessionId } from "../../agentSession";
 import { isInteractivePaneSessionDead } from "../../components/InteractivePane";
 import { useTerminalCommands } from "../../store/terminalCommands";
@@ -59,6 +59,9 @@ import { type StartedTab, type TerminalStartOpts } from "./types";
 import { pinLaunchCommand } from "../../agentLaunchModel";
 import { agentFolderRoots, withAgentFolders } from "../../agentFolders";
 import { DEFAULT_SHELL } from "../../shells";
+
+// An older lpm on a connected computer can't cut a conversation at a message.
+const FORKED_WHOLE = "Forked the whole conversation. Update lpm on that computer to fork from a message.";
 
 interface UseTabCreationProps {
   projectName: string;
@@ -346,23 +349,29 @@ export function useTabCreation({
 
   // Fork a live agent session into a sibling tab: the new terminal continues
   // the tab's conversation (Claude --fork-session / Codex resume) while the
-  // original keeps running. Id-addressed so a mirror-forwarded fork can't hit
-  // the wrong tab after a concurrent reorder/close.
+  // original keeps running. From the Claude conversation entry `at`, the fork
+  // holds the conversation up to the end of that entry's turn. Id-addressed so
+  // a mirror-forwarded fork can't hit the wrong tab after a concurrent
+  // reorder/close.
   const forkTerminal = useCallback(
-    async (paneId: string, termId: string) => {
-      if (IS_MIRROR_WINDOW) return forward("forkTerminal", paneId, termId);
+    async (paneId: string, termId: string, at?: string) => {
+      if (IS_MIRROR_WINDOW) return forward("forkTerminal", paneId, termId, at);
       const current = treeRef.current;
       if (!current) return;
       const tab = findPane(current, paneId)?.tabs.find((t) => t.id === termId);
-      if (!tab?.resumeCmd || !isTerminalTab(tab)) return;
-      const launch = buildForkLaunch(tab.resumeCmd);
-      if (!launch) return;
+      if (!tab?.resumeCmd || !isTerminalTab(tab) || !canForkSession(tab.resumeCmd)) return;
       let id: string;
+      let written: string | undefined;
       // The fork starts on the account this project's new sessions use, so
       // the conversation it branches from has to be there first.
       const source = claudeSessionIdOf(tab.resumeCmd);
       try {
-        if (source) await CopyClaudeSessionForFork(projectName, projectName, source);
+        if (source) {
+          const forkId = at ? crypto.randomUUID() : undefined;
+          const cut = await CopyClaudeSessionForFork(projectName, projectName, source, undefined, at, forkId);
+          if (cut === true) written = forkId;
+          else if (at) toast.info(FORKED_WHOLE);
+        }
         id = tab.actionName
           ? await StartTerminalForRestore(projectName, tab.actionName)
           : await StartTerminal(projectName);
@@ -370,6 +379,7 @@ export function useTabCreation({
         toast.error(`Couldn't fork the session: ${String(err)}`);
         return;
       }
+      const launch = buildForkLaunch(tab.resumeCmd, written)!;
       addTerminal(
         makeTerminal(id, forkLabel(tab.label), {
           startCmd: launch.startCmd ?? tab.startCmd,
@@ -392,26 +402,29 @@ export function useTabCreation({
   // one copy (working tree as-is — no pull, uncommitted kept) and queue a
   // "fork" spawn task that continues the conversation in the copy's terminal.
   const forkTerminalIntoCopy = useCallback(
-    async (paneId: string, termId: string) => {
+    async (paneId: string, termId: string, at?: string) => {
       if (IS_MIRROR_WINDOW)
-        return forward("forkTerminalIntoCopy", paneId, termId);
+        return forward("forkTerminalIntoCopy", paneId, termId, at);
       const current = treeRef.current;
       if (!current) return;
       const tab = findPane(current, paneId)?.tabs.find((t) => t.id === termId);
-      if (!tab?.resumeCmd || !isTerminalTab(tab)) return;
-      const launch = buildForkLaunch(tab.resumeCmd);
-      if (!launch) return;
+      if (!tab?.resumeCmd || !isTerminalTab(tab) || !canForkSession(tab.resumeCmd)) return;
       const sessionId = claudeSessionIdOf(tab.resumeCmd);
-      // The same copy a fork into a tab makes: it fails while Claude hasn't
-      // saved the conversation, before a duplicate is made for nothing.
+      let forkId: string | undefined;
+      // The same copy a fork into a tab makes, or from a message the same
+      // check: it fails while Claude hasn't saved the conversation, before a
+      // duplicate is made for nothing.
       if (sessionId) {
         try {
-          await CopyClaudeSessionForFork(projectName, projectName, sessionId);
+          const cut = await CopyClaudeSessionForFork(projectName, projectName, sessionId, undefined, at);
+          if (cut === true) forkId = crypto.randomUUID();
+          else if (at) toast.info(FORKED_WHOLE);
         } catch (err) {
           toast.error(`Couldn't fork the session: ${String(err)}`);
           return;
         }
       }
+      const launch = buildForkLaunch(tab.resumeCmd, forkId)!;
       await useAppStore.getState().bulkDuplicate(projectName, 1, {
         excludeUncommitted: false,
         reinstallDeps: false,
@@ -431,7 +444,7 @@ export function useTabCreation({
               // the forked conversation was working under is still valid there.
               ...(tab.memory ? { memory: tab.memory } : {}),
               ...(sessionId
-                ? { claudeSession: { sourceProject: projectName, sessionId } }
+                ? { claudeSession: { sourceProject: projectName, sessionId, ...(forkId ? { at, forkId } : {}) } }
                 : {}),
             },
           ],

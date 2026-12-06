@@ -83,18 +83,19 @@ extension AppModel {
     }
 
     /// Continue the tab's conversation in a new tab beside it, then open that tab.
-    func forkTerminal(_ term: TerminalInfo, onSpawn: ((TerminalInfo) -> Void)? = nil) {
+    /// From a Claude conversation's entry `at`, the fork ends with that entry's turn.
+    func forkTerminal(_ term: TerminalInfo, at: String? = nil, onSpawn: ((TerminalInfo) -> Void)? = nil) {
         guard canUseTabMenu, term.canFork else { return }
         spawnTerminal(term.project, verb: "Fork Session", onSpawn: onSpawn) {
-            $0.forkTerminal(project: term.project, id: term.id)
+            $0.forkTerminal(project: term.project, id: term.id, at: at)
         }
     }
 
     /// Continue the tab's conversation in a fresh copy of the project, which joins
     /// the projects list once the Mac has made it.
-    func forkTerminalIntoCopy(_ term: TerminalInfo) {
+    func forkTerminalIntoCopy(_ term: TerminalInfo, at: String? = nil) {
         guard canUseTabMenu, term.canForkCopy else { return }
-        client?.forkTerminalCopy(project: term.project, id: term.id)
+        client?.forkTerminalCopy(project: term.project, id: term.id, at: at)
     }
 
     /// The Mac continues a tab's conversation in another agent (`continueInAgent`).

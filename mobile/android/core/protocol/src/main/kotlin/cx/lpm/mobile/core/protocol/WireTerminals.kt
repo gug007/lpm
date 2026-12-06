@@ -125,11 +125,16 @@ sealed interface WireTerminals {
         put("id", id)
     }
 
-    /** The tab menu's fork / title / close-others. Only for a Mac whose `features` has "tabMenu". */
-    fun forkTerminal(project: String, id: String): String = frame("forkTerminal") {
-        put("project", project)
-        put("id", id)
-    }
+    /**
+     * The tab menu's fork / title / close-others. Only for a Mac whose `features` has
+     * "tabMenu". With [at], a Claude conversation's entry: the fork ends with its turn.
+     */
+    fun forkTerminal(project: String, id: String, at: String? = null): String =
+        frame("forkTerminal") {
+            put("project", project)
+            put("id", id)
+            if (at != null) put("at", at)
+        }
 
     /** A tab to another project on the Mac, only when `features` has "moveTab". */
     fun moveTerminal(project: String, id: String, to: String): String = frame("moveTerminal") {
@@ -138,10 +143,12 @@ sealed interface WireTerminals {
         put("to", to)
     }
 
-    fun forkTerminalCopy(project: String, id: String): String = frame("forkTerminalCopy") {
-        put("project", project)
-        put("id", id)
-    }
+    fun forkTerminalCopy(project: String, id: String, at: String? = null): String =
+        frame("forkTerminalCopy") {
+            put("project", project)
+            put("id", id)
+            if (at != null) put("at", at)
+        }
 
     /**
      * A tab's conversation continued by another agent, through session memory; only

@@ -24,7 +24,8 @@ import cx.lpm.mobile.core.model.ReplyFooterItem
  * them where the row has room and else under them, both as the reply footer chooses, and
  * the files it changed under them while [filesOpen] ([onFiles] toggles it); each next step
  * it ends on offers to be asked for in the composer. With [reading] it marks the sentence
- * and word it's read aloud at, keeps it in view, and reads on from a sentence tapped.
+ * and word it's read aloud at, keeps it in view, and reads on from a sentence tapped. A
+ * fork from it ends with the turn of the entry [at].
  */
 @Composable
 internal fun ConversationAnswer(
@@ -36,8 +37,7 @@ internal fun ConversationAnswer(
     media: ConversationMedia.Placed = ConversationMedia.Placed(emptyList(), emptyList()),
     actions: ConversationActions = ConversationActions(),
     reply: Boolean = false,
-    onFork: (() -> Unit)? = null,
-    onForkCopy: (() -> Unit)? = null,
+    at: String? = null,
     onRunCommand: ((String) -> Unit)? = null,
     reading: MessageReading? = null,
     meta: ConversationReplyMeta? = null,
@@ -80,8 +80,8 @@ internal fun ConversationAnswer(
                     samples = remember(parts) { parts.associate { it.item to it.text } },
                     reading = reading?.mode,
                     onRead = reading?.toggle,
-                    onFork = onFork,
-                    onForkCopy = onForkCopy
+                    onFork = at?.let { id -> actions.onFork?.let { fork -> { fork(id) } } },
+                    onForkCopy = at?.let { id -> actions.onForkCopy?.let { fork -> { fork(id) } } }
                 )
                 if (meta != null) {
                     ConversationReplyMetaLine(

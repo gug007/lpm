@@ -427,10 +427,13 @@ class TerminalViewModel @AssistedInject constructor(
         terminals?.continueInAgent(terminal, agent, onSpawn)
     }
 
-    /** Continue the tab's conversation in a new tab beside it, then hand that tab on. */
-    fun fork(onSpawn: (TerminalInfo) -> Unit) {
+    /**
+     * Continue the tab's conversation up to the end of entry [at]'s turn in a new tab
+     * beside it, then hand that tab on.
+     */
+    fun fork(at: String, onSpawn: (TerminalInfo) -> Unit) {
         val terminal = uiState.value.terminal ?: return
-        terminals?.forkTerminal(terminal, onSpawn)
+        terminals?.forkTerminal(terminal, onSpawn, at)
     }
 
     /** A new terminal in the tab's project with [command] typed at its prompt, then hand it on. */
@@ -439,10 +442,10 @@ class TerminalViewModel @AssistedInject constructor(
         terminals?.typeInNewTerminal(terminal.project, command, onSpawn)
     }
 
-    /** Continue the tab's conversation in a fresh copy of the project. */
-    fun forkIntoCopy() {
+    /** Continue the tab's conversation up to the end of entry [at]'s turn in a fresh copy of the project. */
+    fun forkIntoCopy(at: String) {
         val terminal = uiState.value.terminal ?: return
-        terminals?.forkTerminalIntoCopy(terminal)
+        terminals?.forkTerminalIntoCopy(terminal, at)
     }
 
     fun dismissLimitStop() {

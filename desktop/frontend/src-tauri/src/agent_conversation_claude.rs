@@ -442,7 +442,7 @@ impl ClaudeParser {
     }
 }
 
-fn opens_turn(item: &Item) -> bool {
+pub(crate) fn opens_turn(item: &Item) -> bool {
     matches!(
         item.body,
         Body::Prompt { .. }

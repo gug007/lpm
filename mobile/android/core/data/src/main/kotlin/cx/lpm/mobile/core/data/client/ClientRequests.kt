@@ -138,13 +138,14 @@ fun LpmClient.pinTerminal(project: String, id: String) = send(Wire.pinTerminal(p
 
 fun LpmClient.restartTerminal(project: String, id: String) = send(Wire.restartTerminal(project, id))
 
-fun LpmClient.forkTerminal(project: String, id: String) = send(Wire.forkTerminal(project, id))
+fun LpmClient.forkTerminal(project: String, id: String, at: String? = null) =
+    send(Wire.forkTerminal(project, id, at))
 
 fun LpmClient.moveTerminal(project: String, id: String, to: String) =
     send(Wire.moveTerminal(project, id, to))
 
-fun LpmClient.forkTerminalCopy(project: String, id: String) =
-    send(Wire.forkTerminalCopy(project, id))
+fun LpmClient.forkTerminalCopy(project: String, id: String, at: String? = null) =
+    send(Wire.forkTerminalCopy(project, id, at))
 
 fun LpmClient.continueInAgent(project: String, id: String, agent: String) =
     send(Wire.continueInAgent(project, id, agent))

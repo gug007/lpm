@@ -124,6 +124,12 @@ describe("a sent prompt", () => {
     }
   });
 
+  it("forks the conversation as it stood at this prompt's turn", () => {
+    show(<ConversationPrompt item={asked("Try the other way", { id: "p7" })} />);
+    act(() => button("Fork session")?.click());
+    expect(scope.fork).toHaveBeenCalledWith("p7");
+  });
+
   it("keeps its pictures in the bubble", () => {
     show(<ConversationPrompt item={asked("What's wrong here?", { images: 2 })} />);
     const bubble = container.querySelector(".rounded-\\[18px\\]");

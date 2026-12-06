@@ -1624,8 +1624,8 @@ export function HideBrowser(id) {
 export function CloseBrowser(id) {
   return invoke("close_browser", { id });
 }
-export function CopyClaudeSessionForFork(sourceProject, destProject, sessionId, account) {
-  return invoke("copy_claude_session_for_fork", { sourceProject, destProject, sessionId, account });
+export function CopyClaudeSessionForFork(sourceProject, destProject, sessionId, account, at, forkId) {
+  return invoke("copy_claude_session_for_fork", { sourceProject, destProject, sessionId, account, at, forkId });
 }
 export function SetBrowserTheme(id, dark) {
   return invoke("set_browser_theme", { id, dark });

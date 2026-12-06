@@ -92,6 +92,7 @@ mod claude_limit_hits;
 mod claude_limit_stops;
 mod claude_live_model;
 mod claude_login_cmd;
+mod claude_fork_at;
 mod claude_pool;
 mod claude_pool_members;
 mod claude_pool_pick;

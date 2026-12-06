@@ -68,7 +68,7 @@ internal fun ConversationRowView(
                 links = remember(actions, row.item.id) { actions.promptLinks(row.item.id) },
                 onCompose = { actions.onEditPrompt(it, row.item.id, kind.images) },
                 onRewind = actions.onRewind?.let { rewind -> { rewind(row.item) } },
-                onFork = actions.onFork
+                onFork = actions.onFork?.let { fork -> { fork(row.item.id) } }
             )
 
             is Kind.Text -> ConversationAnswer(
@@ -79,8 +79,7 @@ internal fun ConversationRowView(
                 modifier = modifier,
                 media = ConversationMedia.placed(listOf(row.item)),
                 actions = actions,
-                onFork = actions.onFork,
-                onForkCopy = actions.onForkCopy,
+                at = row.item.id,
                 onRunCommand = actions.onRunCommand
             )
 
@@ -123,8 +122,7 @@ private fun ReplyRow(
         media = ConversationMedia.placed(row.lead + row.item),
         actions = actions,
         reply = true,
-        onFork = actions.onFork,
-        onForkCopy = actions.onForkCopy,
+        at = row.item.id,
         onRunCommand = actions.onRunCommand,
         reading = actions.reading?.invoke(row.id, row.text),
         meta = row.meta,

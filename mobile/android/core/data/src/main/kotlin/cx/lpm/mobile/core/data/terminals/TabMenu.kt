@@ -76,19 +76,28 @@ fun TerminalsStore.keepTerminalOpen(term: TerminalInfo) {
     reloadTerminalsSoon(term.project)
 }
 
-/** Continue the tab's conversation in a new tab beside it, then hand that tab on. */
-fun TerminalsStore.forkTerminal(term: TerminalInfo, onSpawn: ((TerminalInfo) -> Unit)? = null) {
+/**
+ * Continue the tab's conversation in a new tab beside it, then hand that tab on. From a
+ * Claude conversation's entry [at], the fork ends with that entry's turn.
+ */
+fun TerminalsStore.forkTerminal(
+    term: TerminalInfo,
+    onSpawn: ((TerminalInfo) -> Unit)? = null,
+    at: String? = null
+) {
     if (!canUseTabMenu || !term.canFork) return
-    spawnTerminal(term.project, "Fork Session", onSpawn) { it.forkTerminal(term.project, term.id) }
+    spawnTerminal(term.project, "Fork Session", onSpawn) {
+        it.forkTerminal(term.project, term.id, at)
+    }
 }
 
 /**
  * Continue the tab's conversation in a fresh copy of the project, which joins the
  * projects list once the Mac has made it.
  */
-fun TerminalsStore.forkTerminalIntoCopy(term: TerminalInfo) {
+fun TerminalsStore.forkTerminalIntoCopy(term: TerminalInfo, at: String? = null) {
     if (!canUseTabMenu || !term.canForkCopy) return
-    client?.forkTerminalCopy(term.project, term.id)
+    client?.forkTerminalCopy(term.project, term.id, at)
 }
 
 /** The Mac continues a tab's conversation in another agent (`continueInAgent`). */

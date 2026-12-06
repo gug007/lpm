@@ -154,8 +154,8 @@ export interface TerminalViewHandle {
   // Terminal-tab ops relayed from a phone or a paired Mac, addressed by
   // terminal id.
   remoteCloseTerminal(id: string): void;
-  remoteForkTerminal(id: string): void;
-  remoteForkIntoCopy(id: string): void;
+  remoteForkTerminal(id: string, at?: string): void;
+  remoteForkIntoCopy(id: string, at?: string): void;
   // `agent` as the phone named it ("codex"); anything else does nothing.
   remoteContinueInAgent(id: string, agent: string): void;
   remoteCloseOthers(id: string): void;
@@ -1228,10 +1228,11 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     paneId: string;
     termId: string;
     label: string;
+    at?: string;
   } | null>(null);
   const requestForkIntoCopy = useCallback(
-    (paneId: string, termId: string, label: string) =>
-      setForkCopyRequest({ paneId, termId, label }),
+    (paneId: string, termId: string, label: string, at?: string) =>
+      setForkCopyRequest({ paneId, termId, label, at }),
     [],
   );
 
@@ -1498,7 +1499,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         onConfirm={() => {
           const req = forkCopyRequest;
           setForkCopyRequest(null);
-          if (req) void forkTerminalIntoCopy(req.paneId, req.termId);
+          if (req) void forkTerminalIntoCopy(req.paneId, req.termId, req.at);
         }}
       />
       {duplicateSeed !== null && (

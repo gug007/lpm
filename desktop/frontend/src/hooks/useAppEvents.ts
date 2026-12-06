@@ -240,6 +240,7 @@ export function useAppEvents(): void {
         emoji?: string | null;
         order?: string[];
         account?: string | null;
+        at?: string | null;
       }) => {
         const ok = payload?.op === "reorder" ? !!payload.order?.length : !!payload?.id;
         if (payload?.project && payload?.op && ok) {
@@ -251,6 +252,7 @@ export function useAppEvents(): void {
             payload.order ?? [],
             payload.emoji ?? undefined,
             payload.account ?? undefined,
+            payload.at ?? undefined,
           );
         }
       },

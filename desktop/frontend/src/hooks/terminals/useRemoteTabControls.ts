@@ -19,8 +19,8 @@ interface UseRemoteTabControlsProps {
   toggleTabPinned: (paneId: string, tabIdx: number) => void;
   reorderTerminals: (paneId: string, order: string[]) => void;
   closeTerminalsById: (ids: string[]) => void;
-  forkTerminal: (paneId: string, termId: string) => Promise<void>;
-  forkTerminalIntoCopy: (paneId: string, termId: string) => Promise<void>;
+  forkTerminal: (paneId: string, termId: string, at?: string) => Promise<void>;
+  forkTerminalIntoCopy: (paneId: string, termId: string, at?: string) => Promise<void>;
 }
 
 export function useRemoteTabControls({
@@ -124,15 +124,15 @@ export function useRemoteTabControls({
   );
 
   const remoteForkTerminal = useCallback(
-    (termId: string) => {
-      void locateTerminal(termId).then((hit) => hit && forkTerminal(hit.paneId, termId));
+    (termId: string, at?: string) => {
+      void locateTerminal(termId).then((hit) => hit && forkTerminal(hit.paneId, termId, at));
     },
     [locateTerminal, forkTerminal],
   );
   // The phone asked before sending this, the way the desktop's own menu does.
   const remoteForkIntoCopy = useCallback(
-    (termId: string) => {
-      void locateTerminal(termId).then((hit) => hit && forkTerminalIntoCopy(hit.paneId, termId));
+    (termId: string, at?: string) => {
+      void locateTerminal(termId).then((hit) => hit && forkTerminalIntoCopy(hit.paneId, termId, at));
     },
     [locateTerminal, forkTerminalIntoCopy],
   );

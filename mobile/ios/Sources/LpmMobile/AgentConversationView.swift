@@ -26,9 +26,10 @@ struct AgentConversationView: View {
     /// Has Claude Code rewind to before a prompt (`true`: its files too); nil for
     /// another agent or a Mac that can't. Gives what went wrong.
     var onRewind: ((ConversationRewind.Plan, Bool) async -> String?)? = nil
-    /// Continue the session in a new tab, or a copy of the project; nil where it can't fork.
-    var onFork: (() -> Void)? = nil
-    var onForkCopy: (() -> Void)? = nil
+    /// Continue the session up to the end of an entry's turn, by its id, in a new
+    /// tab or a copy of the project; nil where it can't fork there.
+    var onFork: ((String) -> Void)? = nil
+    var onForkCopy: ((String) -> Void)? = nil
     /// Opens a new terminal with a shell block's commands typed, ready to run;
     /// nil where the Mac can't.
     var onRunCommand: ((String) -> Void)? = nil

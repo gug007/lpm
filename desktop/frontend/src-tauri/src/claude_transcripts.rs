@@ -75,41 +75,64 @@ pub fn claude_conversation_unsaved(
     Ok(crate::claude_dirs::find_transcript(&project.root, &session_id).is_none())
 }
 
+/// With `at`, forks from that entry, and says it can with `true`: alone it only
+/// checks, with `fork_id` it writes `fork_id`'s transcript, the conversation up
+/// to the end of the turn `at` is in. An lpm that can't answers nothing, having
+/// copied the whole session.
 #[tauri::command(async)]
 pub fn copy_claude_session_for_fork(
     source_project: String,
     dest_project: String,
     session_id: String,
     account: Option<String>,
-) -> Result<(), String> {
-    if session_id.is_empty()
-        || !session_id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-')
+    at: Option<String>,
+    fork_id: Option<String>,
+) -> Result<bool, String> {
+    let valid = crate::socketsrv::valid_session_id;
+    if !valid(&session_id)
+        || fork_id
+            .as_deref()
+            .is_some_and(|id| !valid(id) || id == session_id)
     {
         return Err("invalid session id".into());
     }
     let src_root = crate::config::spawn_info(&source_project)?.root;
-    let dst_root = crate::config::spawn_info(&dest_project)?.root;
-    let file = format!("{session_id}.jsonl");
-    // A fork is a new session, so it runs on the account the destination's
-    // new sessions use, or the one its tab was moved to; the transcript has to
-    // be there for it to resume.
     let (_, src) = crate::claude_dirs::find_transcript(&src_root, &session_id).ok_or(
         "no saved conversation yet — Claude Code saves one only after its first message. \
          Send this tab a message, then fork it.",
     )?;
+    let at = at.filter(|at| !at.is_empty());
+    if let (Some(at), None) = (&at, &fork_id) {
+        crate::claude_fork_at::check(&src, at)?;
+        return Ok(true);
+    }
+    let dst_root = crate::config::spawn_info(&dest_project)?.root;
+    // A fork is a new session, so it runs on the account the destination's
+    // new sessions use, or the one its tab was moved to; the transcript has to
+    // be there for it to resume.
     let dest_env = match account {
         Some(id) => crate::claude_pool::chosen_spawn_env(&dest_project, &id)?.env,
         None => crate::claude_pool::spawn_env(&dest_project, None, true).env,
     };
-    let dst_dir = claude_sessions_dir(dest_env, &dst_root);
-    if dst_dir.join(&file) == src {
-        return Ok(());
+    let cut = at.zip(fork_id);
+    let id = cut.as_ref().map_or(&session_id, |(_, fork_id)| fork_id);
+    let dest = claude_transcript_path(dest_env, &dst_root, id);
+    if dest == src {
+        return Ok(false);
     }
-    std::fs::create_dir_all(&dst_dir).map_err(|e| e.to_string())?;
-    std::fs::copy(&src, dst_dir.join(&file)).map_err(|e| e.to_string())?;
-    Ok(())
+    if let Some(dir) = dest.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    match cut {
+        Some((at, fork_id)) => {
+            crate::claude_fork_at::write(&src, &dest, &session_id, &fork_id, &at)?;
+            Ok(true)
+        }
+        None => {
+            std::fs::copy(&src, &dest).map_err(|e| e.to_string())?;
+            Ok(false)
+        }
+    }
 }
 
 #[cfg(test)]

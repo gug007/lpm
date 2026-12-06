@@ -301,16 +301,21 @@ enum Wire {
         json(["t": "restartTerminal", "project": project, "id": id])
     }
     /// The tab menu's fork / title / close-others. Only for a Mac whose `features`
-    /// has "tabMenu".
-    static func forkTerminal(project: String, id: String) -> String {
-        json(["t": "forkTerminal", "project": project, "id": id])
+    /// has "tabMenu". With `at`, a Claude conversation's entry: the fork ends with its turn.
+    static func forkTerminal(project: String, id: String, at: String? = nil) -> String {
+        fork("forkTerminal", project: project, id: id, at: at)
+    }
+    private static func fork(_ t: String, project: String, id: String, at: String?) -> String {
+        var o: [String: Any] = ["t": t, "project": project, "id": id]
+        if let at { o["at"] = at }
+        return json(o)
     }
     /// A tab to another project on the Mac, only when `features` has "moveTab".
     static func moveTerminal(project: String, id: String, to: String) -> String {
         json(["t": "moveTerminal", "project": project, "id": id, "to": to])
     }
-    static func forkTerminalCopy(project: String, id: String) -> String {
-        json(["t": "forkTerminalCopy", "project": project, "id": id])
+    static func forkTerminalCopy(project: String, id: String, at: String? = nil) -> String {
+        fork("forkTerminalCopy", project: project, id: id, at: at)
     }
     /// A tab's conversation continued by another agent, through session memory;
     /// only when `features` has "continueInAgent".

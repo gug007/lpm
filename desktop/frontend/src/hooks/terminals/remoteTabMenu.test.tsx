@@ -124,12 +124,18 @@ describe("remote tab menu", () => {
   it("forks a tab in the pane that holds it", async () => {
     controls.remoteForkTerminal("t3");
     await settle();
-    expect(forkTerminal).toHaveBeenCalledWith("p2", "t3");
+    expect(forkTerminal).toHaveBeenCalledWith("p2", "t3", undefined);
+  });
+
+  it("forks a tab from the message the phone chose", async () => {
+    controls.remoteForkTerminal("t3", "u2");
+    await settle();
+    expect(forkTerminal).toHaveBeenCalledWith("p2", "t3", "u2");
   });
 
   it("forks a tab into a copy without asking again", async () => {
-    controls.remoteForkIntoCopy("t1");
+    controls.remoteForkIntoCopy("t1", "a1");
     await settle();
-    expect(forkTerminalIntoCopy).toHaveBeenCalledWith("p1", "t1");
+    expect(forkTerminalIntoCopy).toHaveBeenCalledWith("p1", "t1", "a1");
   });
 });

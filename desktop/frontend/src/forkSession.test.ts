@@ -99,6 +99,16 @@ describe("buildForkLaunch", () => {
   });
 });
 
+describe("buildForkLaunch from a written fork", () => {
+  it("resumes the fork lpm wrote, keeping the tab's flags", () => {
+    const launch = buildForkLaunch("claude --resume old-id --model opus", "new-id")!;
+    expect(launch.cmd).toBe("claude --resume new-id --model opus");
+    expect(launch.startCmd).toBe(launch.cmd);
+    expect(launch.resumeCmd).toBe(launch.cmd);
+    expect(forkedSessionOf(launch.startCmd)).toBeNull();
+  });
+});
+
 describe("forkedSessionOf", () => {
   it("names the session a claude fork launch branches from", () => {
     expect(forkedSessionOf("claude --resume src --permission-mode auto --fork-session --session-id f1")).toBe("src");

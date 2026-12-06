@@ -1,6 +1,6 @@
 import type { CommandMap } from "../backend";
 import type { ConversationItem } from "../../conversation/types";
-import { demoConversation, demoEdits, demoStepParts } from "../agents/transcript";
+import { demoConversation, demoEdits, demoStepParts, forkConversation } from "../agents/transcript";
 import { demoUsage } from "../agents/turnTokens";
 import { project } from "./state";
 
@@ -28,6 +28,8 @@ export const conversationCommands: CommandMap = {
     watched.delete(str(args.watch));
     return null;
   },
+  copy_claude_session_for_fork: (args) =>
+    !!args.at && forkConversation(str(args.sessionId), str(args.at), args.forkId ? str(args.forkId) : undefined),
   // The demo's /rewind cuts its transcript itself.
   agent_conversation_rewound: () => null,
   note_prompt_origin: () => null,

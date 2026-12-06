@@ -272,11 +272,15 @@ export function ProjectDetail({
         switchDetailView("terminal");
         // Claude keys transcripts by cwd, so the source session must land in
         // this copy's session directory before the fork command can resume it.
-        const ready = task.claudeSession
+        const session = task.claudeSession;
+        const ready = session
           ? CopyClaudeSessionForFork(
-              task.claudeSession.sourceProject,
+              session.sourceProject,
               project.name,
-              task.claudeSession.sessionId,
+              session.sessionId,
+              undefined,
+              session.at,
+              session.forkId,
             )
           : Promise.resolve();
         const forkTask = task;

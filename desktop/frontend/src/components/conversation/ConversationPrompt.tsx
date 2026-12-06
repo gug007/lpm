@@ -27,6 +27,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
   const said = item.text.trim() !== "";
   const edit = () => setEditing(true);
   const rewindHere = rewind && said ? () => rewind(item) : undefined;
+  const forkHere = fork && (() => fork(item.id));
   const saveAsSkill = () => useCommandsOpen.getState().request(projectName, item.text);
   const images = Array.from({ length: item.images ?? 0 }, (_, i) => i);
   const pictures = images.length > 0 && (
@@ -50,7 +51,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
         copyAction(() => item.text),
         { label: "Edit and resend", icon: Pencil, onClick: edit },
         ...(rewindHere ? [{ label: "Rewind to here", icon: History, onClick: rewindHere }] : []),
-        ...(fork ? [{ label: "Fork session", icon: GitFork, onClick: fork }] : []),
+        ...(forkHere ? [{ label: "Fork session", icon: GitFork, onClick: forkHere }] : []),
         { label: "Save as skill", icon: BookmarkPlus, onClick: saveAsSkill },
       ]
     : [];
@@ -74,7 +75,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
         { label: "Edit and resend", onClick: edit },
         ...(rewindHere ? [{ label: "Rewind to here", onClick: rewindHere }] : []),
         { label: "Save as skill", onClick: saveAsSkill, group: true },
-        ...(fork ? [{ label: "Fork session", onClick: fork }] : []),
+        ...(forkHere ? [{ label: "Fork session", onClick: forkHere }] : []),
       ])}
     </div>
   );

@@ -1183,14 +1183,18 @@ final class LpmClient: NSObject {
     }
     func pinTerminal(project: String, id: String) { send(Wire.pinTerminal(project: project, id: id)) }
     func restartTerminal(project: String, id: String) { send(Wire.restartTerminal(project: project, id: id)) }
-    func forkTerminal(project: String, id: String) { send(Wire.forkTerminal(project: project, id: id)) }
+    func forkTerminal(project: String, id: String, at: String? = nil) {
+        send(Wire.forkTerminal(project: project, id: id, at: at))
+    }
     func switchTerminalAccount(project: String, id: String, account: String) {
         send(Wire.switchTerminalAccount(project: project, id: id, account: account))
     }
     func dismissLimitStop(project: String, id: String) {
         send(Wire.dismissLimitStop(project: project, id: id))
     }
-    func forkTerminalCopy(project: String, id: String) { send(Wire.forkTerminalCopy(project: project, id: id)) }
+    func forkTerminalCopy(project: String, id: String, at: String? = nil) {
+        send(Wire.forkTerminalCopy(project: project, id: id, at: at))
+    }
     func continueInAgent(project: String, id: String, agent: String) {
         send(Wire.continueInAgent(project: project, id: id, agent: agent))
     }

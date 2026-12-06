@@ -50,8 +50,8 @@ internal fun ConversationRoute(
     onSend: (String) -> Boolean = { false },
     onReview: (String?) -> Unit = {},
     projectPath: (String) -> String? = { null },
-    onFork: (() -> Unit)? = null,
-    onForkCopy: (() -> Unit)? = null,
+    onFork: ((String) -> Unit)? = null,
+    onForkCopy: ((String) -> Unit)? = null,
     /** Opens a new terminal with a shell block's commands typed; null where the Mac can't. */
     onRunCommand: ((String) -> Unit)? = null,
     /** The tab runs Claude Code, which can go back to before a prompt. */

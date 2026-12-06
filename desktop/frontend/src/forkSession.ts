@@ -6,6 +6,7 @@
 // (`codex resume` would double-write the live rollout); the fork's real id
 // arrives later through the SessionStart hook -> `agent-session` event, the
 // same after-the-fact upgrade a normal Codex launch uses.
+import { buildClaudeResumeCmd } from "./agentSession";
 import { commandName } from "./path";
 
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
@@ -71,15 +72,16 @@ export function forkedFromOf(
   return at !== -1 && tokens[at + 1] === sessionId ? from : undefined;
 }
 
-export function buildForkLaunch(resumeCmd: string): ForkLaunch | null {
+// `written`: a Claude fork from one message, whose transcript lpm has already
+// written as that session, so it resumes like any saved one.
+export function buildForkLaunch(resumeCmd: string, written?: string): ForkLaunch | null {
   if (!canForkSession(resumeCmd)) return null;
   const { tokens, progIdx, prog } = parse(resumeCmd)!;
   if (prog === "claude") {
-    const newId = crypto.randomUUID();
-    const forkedResume = [...tokens];
-    forkedResume[tokens.indexOf("--resume") + 1] = newId;
-    const cmd = [...tokens, "--fork-session", "--session-id", newId].join(" ");
-    return { cmd, startCmd: cmd, resumeCmd: forkedResume.join(" ") };
+    const newId = written ?? crypto.randomUUID();
+    const forkedResume = buildClaudeResumeCmd(resumeCmd, newId);
+    const cmd = written ? forkedResume : [...tokens, "--fork-session", "--session-id", newId].join(" ");
+    return { cmd, startCmd: cmd, resumeCmd: forkedResume };
   }
   const forked = [...tokens];
   forked[progIdx + 1] = "fork";

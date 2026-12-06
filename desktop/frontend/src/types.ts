@@ -222,7 +222,9 @@ export type SpawnTask =
       emoji?: string;
       color?: string;
       memory?: TerminalMemoryRef;
-      claudeSession?: { sourceProject: string; sessionId: string };
+      // `at`: the entry a fork from one message ends its conversation with,
+      // written as session `forkId` there.
+      claudeSession?: { sourceProject: string; sessionId: string; at?: string; forkId?: string };
     };
 
 // What a duplicated copy runs once created: nothing, a project action, or an

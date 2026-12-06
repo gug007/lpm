@@ -12,9 +12,10 @@ struct ConversationRowActions {
     let onCompose: (String) -> Void
     /// Puts a prompt back in the composer to send again, by its words, entry and picture count.
     var onEditPrompt: ((String, String, Int) -> Void)?
-    /// Continue the session in a new tab, or a copy of the project; nil where it can't fork.
-    let onFork: (() -> Void)?
-    let onForkCopy: (() -> Void)?
+    /// Continue the session up to the end of an entry's turn, by its id, in a new
+    /// tab or a copy of the project; nil where it can't fork there.
+    let onFork: ((String) -> Void)?
+    let onForkCopy: ((String) -> Void)?
     /// Opens a new terminal with a shell block's commands typed; nil where the Mac can't.
     var onRunCommand: ((String) -> Void)?
     /// The finished turns' work rows opened, by row.
@@ -123,9 +124,9 @@ struct ConversationRowView: View, Equatable {
                                        else { actions.onCompose(text) }
                                    },
                                    onRewind: actions.onRewind.map { rewind in { rewind(item) } },
-                                   onFork: actions.onFork)
+                                   onFork: actions.onFork.map { fork in { fork(item.id) } })
             case .text(let text):
-                answer(text, reply: false, media: ConversationMedia.placed([item]))
+                answer(text, at: item.id, reply: false, media: ConversationMedia.placed([item]))
             case .tool:
                 ConversationStepsCard(steps: [.tool(item)], live: live, actions: actions)
             case .notice(let text, let kind):
@@ -135,12 +136,12 @@ struct ConversationRowView: View, Equatable {
                 ConversationTeammates(messages: messages, at: item.at)
             }
         case .reply(let item, let lead, let meta):
-            answer((lead + [item]).compactMap(\.answer).joined(separator: "\n\n"), reply: true,
+            answer((lead + [item]).compactMap(\.answer).joined(separator: "\n\n"), at: item.id, reply: true,
                    media: ConversationMedia.placed(lead + [item]), meta: meta)
         }
     }
 
-    private func answer(_ text: String, reply: Bool,
+    private func answer(_ text: String, at: String, reply: Bool,
                         media: (made: [ConversationMedia], named: [ConversationMedia]),
                         meta: ConversationReplyMeta? = nil) -> some View {
         ConversationAnswer(text: text, links: actions.links, reply: reply, project: actions.source.project, media: media,
@@ -150,8 +151,9 @@ struct ConversationRowView: View, Equatable {
                            meta: meta, provider: actions.provider,
                            filesOpen: reply && open, onFiles: { toggleOpen() }, onReview: actions.onReview,
                            onOpenPath: actions.onOpenPath,
-                           onCompose: actions.onCompose, onFork: actions.onFork,
-                           onForkCopy: actions.onForkCopy, onRunCommand: actions.onRunCommand)
+                           onCompose: actions.onCompose, onFork: actions.onFork.map { fork in { fork(at) } },
+                           onForkCopy: actions.onForkCopy.map { fork in { fork(at) } },
+                           onRunCommand: actions.onRunCommand)
             .equatable()
     }
 }

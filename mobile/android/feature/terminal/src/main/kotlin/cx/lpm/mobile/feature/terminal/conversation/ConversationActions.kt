@@ -43,9 +43,12 @@ internal class ConversationActions(
     val agent: String? = null,
     /** Asks to go back to before a prompt; null unless Claude Code is between turns. */
     val onRewind: ((ConversationItem) -> Unit)? = null,
-    /** Continue the session in a new tab, or a copy of the project; null where it can't fork. */
-    val onFork: (() -> Unit)? = null,
-    val onForkCopy: (() -> Unit)? = null,
+    /**
+     * Continue the session up to the end of an entry's turn, by its id, in a new tab or
+     * a copy of the project; null where it can't fork there.
+     */
+    val onFork: ((String) -> Unit)? = null,
+    val onForkCopy: ((String) -> Unit)? = null,
     /** Opens a new terminal with a shell block's commands typed; null where the Mac can't. */
     val onRunCommand: ((String) -> Unit)? = null,
     val onPick: (AgentDialogOption) -> Unit = {},

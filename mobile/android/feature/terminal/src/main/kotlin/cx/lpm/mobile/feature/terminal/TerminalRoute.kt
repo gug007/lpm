@@ -242,7 +242,7 @@ internal fun TerminalRoute(
                 },
                 conversation = {
                     val git by rememberUpdatedState(state.git)
-                    var forkingIntoCopy by remember { mutableStateOf(false) }
+                    var forkingIntoCopy by remember { mutableStateOf<String?>(null) }
                     ConversationTheme(state.conversationDensity) {
                         ConversationRoute(
                             target = ConversationTarget(terminal.id, terminal.project, key.session),
@@ -261,13 +261,13 @@ internal fun TerminalRoute(
                             },
                             projectPath = { path -> conversationProjectPath(path, git) },
                             onShowTerminal = { viewModel.setViewMode(TerminalViewMode.Terminal) },
-                            onFork = if (state.canFork) {
-                                { viewModel.fork(openSpawned) }
+                            onFork = if (state.canFork && terminal.cli == "claude") {
+                                { at -> viewModel.fork(at, openSpawned) }
                             } else {
                                 null
                             },
-                            onForkCopy = if (state.canForkCopy) {
-                                { forkingIntoCopy = true }
+                            onForkCopy = if (state.canForkCopy && terminal.cli == "claude") {
+                                { at -> forkingIntoCopy = at }
                             } else {
                                 null
                             },
@@ -278,11 +278,11 @@ internal fun TerminalRoute(
                             }
                         )
                     }
-                    if (forkingIntoCopy) {
+                    forkingIntoCopy?.let { at ->
                         ForkIntoCopyDialog(
                             title = terminal.title,
-                            onFork = viewModel::forkIntoCopy,
-                            onDismiss = { forkingIntoCopy = false }
+                            onFork = { viewModel.forkIntoCopy(at) },
+                            onDismiss = { forkingIntoCopy = null }
                         )
                     }
                 },
