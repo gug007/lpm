@@ -2,15 +2,23 @@
 // seconds. The webview's audio clock leaves it out — WebKit reports a few
 // milliseconds for AirPods that are about 0.17 s behind — so the word marked as
 // being read aloud would run ahead of the voice.
+//
+// The first ask also starts watching the default output: each change goes out
+// as "audio-output-changed", so a reading aloud moves to the new device rather
+// than play on to the old one. Not at launch: loading CoreAudio takes a moment
+// and some memory, and only read-aloud needs it.
 
 #[tauri::command(async)]
-pub fn audio_output_latency() -> f64 {
+pub fn audio_output_latency(app: tauri::AppHandle) -> f64 {
+    imp::watch(&app);
     imp::latency().unwrap_or(0.0)
 }
 
 #[cfg(target_os = "macos")]
 mod imp {
     use std::ffi::c_void;
+    use std::sync::OnceLock;
+    use tauri::{AppHandle, Emitter};
 
     #[repr(C)]
     struct PropertyAddress {
@@ -29,7 +37,15 @@ mod imp {
             data_size: *mut u32,
             data: *mut c_void,
         ) -> i32;
+        fn AudioObjectAddPropertyListener(
+            object: u32,
+            address: *const PropertyAddress,
+            listener: Listener,
+            client_data: *mut c_void,
+        ) -> i32;
     }
+
+    type Listener = extern "C" fn(u32, u32, *const PropertyAddress, *mut c_void) -> i32;
 
     const fn code(name: &[u8; 4]) -> u32 {
         u32::from_be_bytes(*name)
@@ -81,6 +97,41 @@ mod imp {
         }
         Some(f64::from(frames) / rate).filter(|s| *s < 2.0)
     }
+
+    static APP: OnceLock<AppHandle> = OnceLock::new();
+
+    extern "C" fn default_output_changed(
+        _object: u32,
+        _count: u32,
+        _addresses: *const PropertyAddress,
+        _client_data: *mut c_void,
+    ) -> i32 {
+        if let Some(app) = APP.get() {
+            let _ = app.emit("audio-output-changed", ());
+        }
+        0
+    }
+
+    pub fn watch(app: &AppHandle) {
+        if APP.set(app.clone()).is_err() {
+            return;
+        }
+        let address = PropertyAddress {
+            selector: DEFAULT_OUTPUT_DEVICE,
+            scope: SCOPE_GLOBAL,
+            element: 0,
+        };
+        // SAFETY: `address` is read during the call only, and the listener is a
+        // plain function that uses no client data.
+        unsafe {
+            AudioObjectAddPropertyListener(
+                SYSTEM_OBJECT,
+                &address,
+                default_output_changed,
+                std::ptr::null_mut(),
+            );
+        }
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -88,13 +139,15 @@ mod imp {
     pub fn latency() -> Option<f64> {
         None
     }
+
+    pub fn watch(_app: &tauri::AppHandle) {}
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
     fn the_delay_is_a_plausible_number_of_seconds() {
-        let seconds = super::audio_output_latency();
+        let seconds = super::imp::latency().unwrap_or(0.0);
         assert!((0.0..2.0).contains(&seconds), "{seconds}");
     }
 }

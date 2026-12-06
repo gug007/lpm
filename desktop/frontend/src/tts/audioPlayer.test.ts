@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface FakeSource {
   onended: (() => void) | null;
@@ -10,16 +10,52 @@ interface FakeSource {
   stop(): void;
 }
 
-const audio = vi.hoisted(() => {
-  const sources: FakeSource[] = [];
-  const ctx = {
+interface FakeContext {
+  currentTime: number;
+  state: string;
+  sampleRate: number;
+  destination: object;
+  resume(): Promise<void>;
+  suspend(): Promise<void>;
+  close(): Promise<void>;
+  decodeAudioData(data: ArrayBuffer): Promise<{ duration: number }>;
+  createBuffer(): { duration: number };
+  createBufferSource(): FakeSource;
+}
+
+const audio = {
+  sources: [] as FakeSource[],
+  contexts: [] as FakeContext[],
+  // Contexts made while set never start, as WebKit holds an interrupted one.
+  stuck: false,
+  /** The context made last. */
+  get ctx() {
+    return audio.contexts[audio.contexts.length - 1];
+  },
+};
+
+function FakeAudioContext(): FakeContext {
+  const ctx: FakeContext = {
     currentTime: 0,
-    state: "running",
+    state: audio.stuck ? "interrupted" : "suspended",
     sampleRate: 1000,
     destination: {},
-    resume: async () => {},
-    // A clip's first byte is its length in seconds.
-    decodeAudioData: async (data: ArrayBuffer) => ({ duration: new Uint8Array(data)[0] }),
+    resume: () => {
+      if (audio.stuck) return new Promise(() => {});
+      ctx.state = "running";
+      return Promise.resolve();
+    },
+    suspend: async () => {
+      ctx.state = "suspended";
+    },
+    close: async () => {
+      ctx.state = "closed";
+    },
+    // A clip's first byte is its length in seconds; 255 never finishes decoding.
+    decodeAudioData: (data: ArrayBuffer) => {
+      const seconds = new Uint8Array(data)[0];
+      return seconds === 255 ? new Promise(() => {}) : Promise.resolve({ duration: seconds });
+    },
     createBuffer: () => ({ duration: 0 }),
     createBufferSource() {
       const source: FakeSource = {
@@ -35,14 +71,15 @@ const audio = vi.hoisted(() => {
           source.stopped = true;
         },
       };
-      sources.push(source);
+      audio.sources.push(source);
       return source;
     },
   };
-  return { ctx, sources };
-});
+  audio.contexts.push(ctx);
+  return ctx;
+}
 
-vi.mock("../sounds", () => ({ getAudioCtx: () => audio.ctx }));
+vi.stubGlobal("AudioContext", FakeAudioContext);
 
 import { createTTSPlayer } from "./audioPlayer";
 
@@ -54,9 +91,14 @@ const endClip = async () => {
   await settle();
 };
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
   audio.sources.length = 0;
-  audio.ctx.currentTime = 0;
+  audio.contexts.length = 0;
+  audio.stuck = false;
 });
 
 describe("createTTSPlayer", () => {
@@ -132,8 +174,7 @@ describe("createTTSPlayer", () => {
   });
 
   it("allows for the output's delay, back into the clip before", async () => {
-    const player = createTTSPlayer();
-    player.setDelay(0.5);
+    const player = createTTSPlayer(async () => 0.5);
     player.start();
     player.enqueue(clip(2));
     player.enqueue(clip(3));
@@ -165,5 +206,93 @@ describe("createTTSPlayer", () => {
     player.enqueue(clip(4));
     await settle();
     expect(decoded).toHaveBeenCalledWith(0, { duration: 4 });
+  });
+
+  it("plays each reading through an output of its own, closed when it ends", async () => {
+    const player = createTTSPlayer();
+    const ended = vi.fn();
+    player.onEnd(ended);
+    player.start();
+    player.enqueue(clip(1));
+    await settle();
+    const first = audio.ctx;
+    expect(first.state).toBe("running");
+
+    player.start();
+    player.enqueue(clip(1));
+    await settle();
+    expect(audio.contexts).toHaveLength(2);
+    expect(first.state).toBe("closed");
+
+    player.finish();
+    await endClip();
+    expect(ended).toHaveBeenCalledOnce();
+    expect(audio.ctx.state).toBe("closed");
+  });
+
+  it("lets the output sleep while paused and goes on through a new one", async () => {
+    const player = createTTSPlayer();
+    player.start();
+    player.enqueue(clip(5));
+    await settle();
+    const before = audio.ctx;
+    before.currentTime = 2;
+    player.pause();
+    await settle();
+    expect(before.state).toBe("suspended");
+
+    player.resume();
+    await settle();
+    expect(before.state).toBe("closed");
+    expect(audio.contexts).toHaveLength(2);
+    expect(audio.ctx.state).toBe("running");
+    expect(playing().offset).toBe(2);
+  });
+
+  it("moves to a new output where the voice was when the device changes", async () => {
+    const player = createTTSPlayer();
+    player.start();
+    player.enqueue(clip(2));
+    player.enqueue(clip(5));
+    await settle();
+    await endClip();
+    const before = audio.ctx;
+    before.currentTime = 3;
+    const old = playing();
+
+    player.reroute();
+    await settle();
+    expect(old.stopped).toBe(true);
+    expect(before.state).toBe("closed");
+    expect(audio.contexts).toHaveLength(2);
+    expect(playing().offset).toBe(3);
+    expect(player.position()).toEqual({ clip: 1, time: 3 });
+  });
+
+  it("drops the reading with an error, not a silent one, when no output will start", async () => {
+    vi.useFakeTimers();
+    audio.stuck = true;
+    const player = createTTSPlayer();
+    const failed = vi.fn();
+    player.onError(failed);
+    player.start();
+    player.enqueue(clip(2));
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(failed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(failed).toHaveBeenCalledOnce();
+    expect(audio.sources).toHaveLength(0);
+    expect(player.position()).toBeNull();
+  });
+
+  it("doesn't let a clip that never decodes hold up the next reading", async () => {
+    const player = createTTSPlayer();
+    player.start();
+    player.enqueue(clip(255));
+    await settle();
+    player.start();
+    player.enqueue(clip(2));
+    await settle();
+    expect(audio.sources).toHaveLength(1);
   });
 });

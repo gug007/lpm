@@ -1,5 +1,3 @@
-import { getAudioCtx } from "../sounds";
-
 export interface TTSPlayer {
   /** Begin a reading whose audio is still to come, clip by clip through `enqueue`. */
   start(): void;
@@ -11,21 +9,37 @@ export interface TTSPlayer {
   stop(): void;
   /** Seconds from the start of the first clip, within what has been decoded. */
   seekTo(seconds: number): void;
-  /** The clip being heard and how far into it, or null when nothing is being read. */
+  /** Goes on from the same place through a new output, for when the output device changed. */
+  reroute(): void;
+  /** The clip being heard and how far into it, allowing for the output's delay; null when nothing is being read. */
   position(): { clip: number; time: number } | null;
-  /** Seconds the output device takes to sound what's played, which `position` allows for. */
-  setDelay(seconds: number): void;
   /** Each clip once decoded, by its index in the reading. */
   onDecoded(cb: (clip: number, audio: AudioBuffer) => void): void;
   onEnd(cb: () => void): void;
+  /** The reading was dropped because no audio output would start. */
+  onError(cb: (message: string) => void): void;
 }
+
+// How long an output gets to start before the reading gives up on it.
+const START_MS = 5000;
 
 // Plays a reading's clips back to back as they arrive. A clip is decoded as soon
 // as it's handed over, so its length is known before it plays; when the voice
 // catches up with the engine it waits for the next clip rather than ending,
 // until `finish` says there are no more.
-export function createTTSPlayer(): TTSPlayer {
+//
+// Every reading, and every return from a pause, plays through an AudioContext of
+// its own, closed when the reading ends. WebKit gives each context its own
+// output unit, and one that lived through the output device changing (AirPods
+// connecting or moving to another device) can go on playing where nobody hears
+// it: its clock runs and the page can't tell. A new context plays to the device
+// in use now, and none is left running, and waking the hardware, between readings.
+//
+// `outputDelay` says how many seconds the output device takes to sound what's
+// played. It's asked for each output: headphones may have gone on since the last.
+export function createTTSPlayer(outputDelay: () => Promise<number> = async () => 0): TTSPlayer {
   const clips: AudioBuffer[] = [];
+  let ctx: AudioContext | null = null;
   let decoding: Promise<void> = Promise.resolve();
   let pending = 0;
   let more = false;
@@ -43,11 +57,30 @@ export function createTTSPlayer(): TTSPlayer {
   let delay = 0;
   let decodedCb: ((clip: number, audio: AudioBuffer) => void) | null = null;
   let endCb: (() => void) | null = null;
+  let errorCb: ((message: string) => void) | null = null;
 
   function nudge() {
     const w = wake;
     wake = null;
     w?.();
+  }
+
+  function output(): AudioContext {
+    if (!ctx) {
+      ctx = new AudioContext();
+      outputDelay().then(
+        (seconds) => (delay = Math.max(0, Number(seconds) || 0)),
+        () => {},
+      );
+    }
+    return ctx;
+  }
+
+  // A clip still decoding on the closed context decodes all the same.
+  function closeOutput() {
+    const old = ctx;
+    ctx = null;
+    void old?.close().catch(() => {});
   }
 
   function stopSource() {
@@ -63,18 +96,33 @@ export function createTTSPlayer(): TTSPlayer {
   }
 
   function heard(): number {
-    if (!source) return offset;
+    if (!source || !ctx) return offset;
     const length = clips[clip]?.duration ?? 0;
-    return Math.min(length, offset + getAudioCtx().currentTime - startedAt);
+    return Math.min(length, offset + ctx.currentTime - startedAt);
   }
 
-  function playClip(index: number, from: number): Promise<void> {
-    const ctx = getAudioCtx();
+  // WebKit leaves resume() unsettled for as long as it holds a context
+  // interrupted, so it's given a while rather than awaited.
+  function started(out: AudioContext): Promise<boolean> {
+    if (out.state === "running") return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), START_MS);
+      out
+        .resume()
+        .then(() => true, () => false)
+        .then((ok) => {
+          clearTimeout(timer);
+          resolve(ok);
+        });
+    });
+  }
+
+  function playClip(out: AudioContext, index: number, from: number): Promise<void> {
     const buffer = clips[index];
     return new Promise((resolve) => {
-      const node = ctx.createBufferSource();
+      const node = out.createBufferSource();
       node.buffer = buffer;
-      node.connect(ctx.destination);
+      node.connect(out.destination);
       node.onended = () => {
         node.disconnect();
         if (source === node) {
@@ -84,7 +132,7 @@ export function createTTSPlayer(): TTSPlayer {
         resolve();
       };
       source = node;
-      startedAt = ctx.currentTime;
+      startedAt = out.currentTime;
       node.start(0, Math.min(from, buffer.duration));
     });
   }
@@ -96,7 +144,10 @@ export function createTTSPlayer(): TTSPlayer {
     paused = false;
     more = false;
     pending = 0;
+    // A decode that never settles holds up only the reading it was for.
+    decoding = Promise.resolve();
     stopSource();
+    closeOutput();
     clips.length = 0;
     clip = 0;
     offset = 0;
@@ -107,21 +158,30 @@ export function createTTSPlayer(): TTSPlayer {
     const mine = ++run;
     stopSource();
     const live = () => mine === run && active && !paused;
-    const ctx = getAudioCtx();
-    if (ctx.state === "suspended") await ctx.resume();
+    // One that isn't running, as a pause leaves it, is replaced: the device may
+    // have changed since it was opened.
+    if (ctx?.state !== "running") closeOutput();
+    const out = output();
+    if (!(await started(out))) {
+      if (live()) {
+        stop();
+        errorCb?.("the audio output didn't start");
+      }
+      return;
+    }
     for (let at = index, start = from; live(); at++, start = 0) {
       clip = at;
       offset = start;
       while (live() && at >= clips.length) {
         if (pending === 0 && !more) {
-          active = false;
+          stop();
           endCb?.();
           return;
         }
         await new Promise<void>((r) => (wake = r));
       }
       if (!live()) return;
-      await playClip(at, start);
+      await playClip(out, at, start);
     }
   }
 
@@ -138,13 +198,14 @@ export function createTTSPlayer(): TTSPlayer {
       const mine = reading;
       pending++;
       decoding = decoding.then(async () => {
-        const ctx = getAudioCtx();
+        if (mine !== reading) return;
+        const decoder = output();
         let audio: AudioBuffer;
         try {
-          audio = await ctx.decodeAudioData(audioData);
+          audio = await decoder.decodeAudioData(audioData);
         } catch {
           // A silent stand-in keeps every later clip at its index.
-          audio = ctx.createBuffer(1, 1, ctx.sampleRate);
+          audio = decoder.createBuffer(1, 1, decoder.sampleRate);
         }
         if (mine !== reading) return;
         pending--;
@@ -165,6 +226,8 @@ export function createTTSPlayer(): TTSPlayer {
       paused = true;
       run++;
       stopSource();
+      // Lets the output sleep; clips that arrive meanwhile still decode on it.
+      void ctx?.suspend().catch(() => {});
       nudge();
     },
 
@@ -188,21 +251,25 @@ export function createTTSPlayer(): TTSPlayer {
       void playFrom(index, Math.min(rest, clips[index].duration));
     },
 
+    reroute() {
+      if (!active || paused) return;
+      offset = heard();
+      stopSource();
+      closeOutput();
+      void playFrom(clip, offset);
+    },
+
     // Behind what's being played by the output's delay: at the start of a clip
     // the end of the one before it is still being heard.
     position() {
       if (!active) return null;
       let at = clip;
-      let time = heard() - (paused || !source ? 0 : delay + (getAudioCtx().outputLatency || 0));
+      let time = heard() - (paused || !source ? 0 : delay + (ctx?.outputLatency || 0));
       while (time < 0 && at > 0) {
         at--;
         time += clips[at].duration;
       }
       return { clip: at, time: Math.max(0, time) };
-    },
-
-    setDelay(seconds) {
-      delay = Math.max(0, seconds);
     },
 
     onDecoded(cb) {
@@ -211,6 +278,10 @@ export function createTTSPlayer(): TTSPlayer {
 
     onEnd(cb) {
       endCb = cb;
+    },
+
+    onError(cb) {
+      errorCb = cb;
     },
   };
 }

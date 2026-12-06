@@ -71,6 +71,9 @@ let generation = 0;
 // re-synthesizing under a paused reading would start it talking.
 let restartOnResume = false;
 let frame = 0;
+// The output device can change a few times in a row as it settles.
+const REROUTE_MS = 300;
+let reroute: ReturnType<typeof setTimeout> | undefined;
 
 function resetReading() {
   generation++;
@@ -84,7 +87,7 @@ function resetReading() {
 
 function getPlayer(): TTSPlayer {
   if (!player) {
-    player = createTTSPlayer();
+    player = createTTSPlayer(AudioOutputLatency);
     // The whole text's length, at the pace of what's been decoded so far.
     player.onDecoded((clip, audio) => {
       if (!timeline) return;
@@ -93,6 +96,10 @@ function getPlayer(): TTSPlayer {
       if (chars > 0) useTTSStore.setState({ duration: (seconds / chars) * fullText.length });
     });
     player.onEnd(goIdle);
+    player.onError((message) => {
+      StopTTS();
+      fail(message);
+    });
   }
   return player;
 }
@@ -158,10 +165,6 @@ async function speakFrom(offset: number) {
   kokoro = getSettings().ttsEngine !== "openai";
   restartOnResume = false;
   getPlayer().start();
-  // Asked each time: the listener may have put headphones on since the last reading.
-  void AudioOutputLatency()
-    .then((seconds: number) => getPlayer().setDelay(Number(seconds) || 0))
-    .catch(() => {});
   if (!frame) frame = requestAnimationFrame(tick);
   useTTSStore.setState({ status: "loading", text: fullText, progress: (segChar / fullText.length) * 100 });
 
@@ -295,5 +298,9 @@ export function initTTSEvents() {
   });
   EventsOn("tts-done", (reading: number) => {
     if (reading === generation) getPlayer().finish();
+  });
+  EventsOn("audio-output-changed", () => {
+    clearTimeout(reroute);
+    reroute = setTimeout(() => player?.reroute(), REROUTE_MS);
   });
 }
