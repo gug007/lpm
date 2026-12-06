@@ -23,6 +23,21 @@ final class ConversationAgentsTrayTests: XCTestCase {
         XCTAssertFalse(ConversationAgentsTray.isOut(agent("a", note: away, run: ["ended": true]).tool!, live: true))
     }
 
+    func testShowsOneInTheBackgroundAsRunningOnItsCardUntilItsBackUnlessItFailed() {
+        XCTAssertTrue(ConversationAgentsTray.working(agent("a", note: away).tool!, live: false))
+        XCTAssertFalse(ConversationAgentsTray.working(agent("a", state: "failed", note: away).tool!, live: true))
+        XCTAssertFalse(ConversationAgentsTray.working(agent("a").tool!, live: true))
+    }
+
+    func testAStartedAgentsReportFollowsWhatItWasAskedUnlessItsCallAnswered() {
+        let task = ConversationPart(label: "Task", style: .markdown, text: "List the exports")
+        let report = ConversationPart(label: "Report", style: .markdown, text: "4 exports")
+        XCTAssertEqual([task].reporting("4 exports"), [task, report])
+        XCTAssertEqual([task].reporting(""), [task])
+        let output = ConversationPart(label: "Output", style: .markdown, text: "Found 4")
+        XCTAssertEqual([task, output].reporting("4 exports"), [task, output])
+    }
+
     func testListsEveryAgentFromTheTurnTheEarliestOneOutWasSentIn() {
         XCTAssertEqual(ConversationAgentsTray.agents([prompt("p"), agent("a")], live: true), [])
         let items = [prompt("p0"), agent("old"), prompt("p1"), agent("a"), agent("b", note: away), prompt("p2"),

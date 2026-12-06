@@ -142,6 +142,12 @@ pub(crate) fn tried(call: &mut ToolCall) {
     call.verb = verb.into();
 }
 
+/// A teammate (Claude Code's agent teams) is started, not run: its call is back
+/// at once, and it works on until it tells the session how it went.
+pub(crate) fn teammate_started(detail: &Value) -> bool {
+    str_of(detail, "status") == "teammate_spawned"
+}
+
 /// What a call's result says it did.
 fn described(call: &mut ToolCall, detail: &Value) {
     if let Some(patch) = detail.get("structuredPatch").and_then(Value::as_array) {
@@ -153,7 +159,7 @@ fn described(call: &mut ToolCall, detail: &Value) {
             call.verb = "Edited".into();
             (call.added, call.removed) = (Some(added), Some(removed));
         }
-    } else if flag(detail, "isAsync") {
+    } else if flag(detail, "isAsync") || teammate_started(detail) {
         call.verb = "Started agent".into();
         call.note = background::AWAY.into();
     } else if detail.get("backgroundTaskId").is_some() {
@@ -166,7 +172,7 @@ fn described(call: &mut ToolCall, detail: &Value) {
 /// What a subagent came back with. One started in the background isn't back yet.
 fn back(run: &mut AgentRun, result: &Value, detail: Option<&Value>) {
     let detail = detail.unwrap_or(&Value::Null);
-    if flag(detail, "isAsync") {
+    if flag(detail, "isAsync") || teammate_started(detail) {
         return;
     }
     if run.kind.is_empty() {

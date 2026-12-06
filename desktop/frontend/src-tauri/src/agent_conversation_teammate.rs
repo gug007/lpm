@@ -12,7 +12,9 @@
 //!
 //! with one or more messages, each markdown or a JSON notice, and a note to the
 //! model after them that the list leaves out.
-use crate::agent_conversation::{capped, first_text, str_of, TEXT_CHARS};
+use crate::agent_conversation::{capped, first_text, str_of, ToolCall, TEXT_CHARS};
+use crate::agent_conversation_background::AWAY;
+use crate::agent_conversation_tools::{stopped, REPORT_CHARS};
 use crate::agentapprove::capitalized;
 use serde::Serialize;
 use serde_json::Value;
@@ -131,6 +133,28 @@ impl TeammateMessage {
         };
         self.state = state;
         self.text = capped(&text, TEXT_CHARS);
+    }
+}
+
+/// The call that started a teammate, once the teammate says how its turn went:
+/// back, with the report it ended on, or failed. A message along the way leaves
+/// it at work. A teammate woken again reports again, and its newest report wins.
+pub(crate) fn came_back(call: &mut ToolCall, message: &TeammateMessage) {
+    match message.state {
+        TeammateState::Message => {}
+        TeammateState::Failed if call.note == AWAY => {
+            stopped(call);
+            call.note = "failed".into();
+        }
+        TeammateState::Failed => {}
+        TeammateState::Finished | TeammateState::Idle => {
+            if call.note == AWAY {
+                call.note.clear();
+            }
+            if let Some(run) = call.agent.as_mut().filter(|_| !message.text.is_empty()) {
+                run.report = capped(&message.text, REPORT_CHARS);
+            }
+        }
     }
 }
 

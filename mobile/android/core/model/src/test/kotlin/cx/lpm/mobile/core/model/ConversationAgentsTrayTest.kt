@@ -36,6 +36,28 @@ class ConversationAgentsTrayTest {
     )
 
     @Test
+    fun `shows one in the background as running on its card until it's back, unless it failed`() {
+        assertTrue(ConversationAgentsTray.working(agent("a", note = away).tool!!, live = false))
+        assertFalse(
+            ConversationAgentsTray.working(
+                agent("a", State.Failed, note = away).tool!!,
+                live = true
+            )
+        )
+        assertFalse(ConversationAgentsTray.working(agent("a").tool!!, live = true))
+    }
+
+    @Test
+    fun `a started agent's report follows what it was asked, unless its call answered`() {
+        val task = ConversationPart("Task", ConversationPart.Style.Markdown, "List the exports")
+        val report = ConversationPart("Report", ConversationPart.Style.Markdown, "4 exports")
+        assertEquals(listOf(task, report), listOf(task).reporting("4 exports"))
+        assertEquals(listOf(task), listOf(task).reporting(""))
+        val output = ConversationPart("Output", ConversationPart.Style.Markdown, "Found 4")
+        assertEquals(listOf(task, output), listOf(task, output).reporting("4 exports"))
+    }
+
+    @Test
     fun `counts one in the background until it's back and one in the foreground while live`() {
         assertTrue(ConversationAgentsTray.isOut(agent("a", note = away).tool!!, live = false))
         assertFalse(ConversationAgentsTray.isOut(agent("a").tool!!, live = true))

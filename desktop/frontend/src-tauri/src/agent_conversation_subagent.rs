@@ -12,8 +12,9 @@ use crate::agent_conversation_tools::started;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// The most one look reads, so a long run is caught up over a few looks.
@@ -263,12 +264,47 @@ fn quiet_since(at: Option<SystemTime>) -> bool {
 /// The transcript of the subagent `call` started, in `transcript`'s session.
 pub(crate) fn find(transcript: &Path, call: &str) -> Option<PathBuf> {
     let dir = transcript.with_extension("").join("subagents");
-    fs::read_dir(dir).ok()?.flatten().find_map(|entry| {
+    let mut unnamed = false;
+    let found = fs::read_dir(&dir).ok()?.flatten().find_map(|entry| {
         let path = entry.path();
         let name = path.file_name()?.to_str()?;
         let stem = name.strip_suffix(".meta.json")?;
         let meta: Value = serde_json::from_slice(&fs::read(&path).ok()?).ok()?;
-        (str_of(&meta, "toolUseId") == call).then(|| path.with_file_name(format!("{stem}.jsonl")))
+        let started_by = str_of(&meta, "toolUseId");
+        unnamed |= started_by.is_empty();
+        (started_by == call).then(|| path.with_file_name(format!("{stem}.jsonl")))
+    });
+    found.or_else(|| unnamed.then(|| teammate(transcript, &dir, call)).flatten())
+}
+
+/// A teammate's meta doesn't name the call that started it. The call's result,
+/// in the session's transcript, names the teammate, and so its transcript. Kept
+/// once found, so a teammate followed while it works is looked up only once.
+fn teammate(transcript: &Path, dir: &Path, call: &str) -> Option<PathBuf> {
+    static FOUND: LazyLock<Mutex<HashMap<String, PathBuf>>> = LazyLock::new(Default::default);
+    if let Some(path) = FOUND.lock().unwrap().get(call) {
+        return Some(path.clone());
+    }
+    let lines = BufReader::new(File::open(transcript).ok()?).lines();
+    let id = lines.map_while(Result::ok).find_map(|line| {
+        if !line.contains(call) || !line.contains("teammate_spawned") {
+            return None;
+        }
+        let record: Value = serde_json::from_str(&line).ok()?;
+        let result = record.get("toolUseResult")?;
+        let answers = record
+            .pointer("/message/content")
+            .and_then(Value::as_array)?
+            .iter()
+            .any(|block| str_of(block, "tool_use_id") == call);
+        let id = str_of(result, "agentId");
+        let named = !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        (answers && named).then(|| id.to_string())
+    })?;
+    let path = dir.join(format!("agent-{id}.jsonl"));
+    path.exists().then(|| {
+        FOUND.lock().unwrap().insert(call.to_string(), path.clone());
+        path
     })
 }
 

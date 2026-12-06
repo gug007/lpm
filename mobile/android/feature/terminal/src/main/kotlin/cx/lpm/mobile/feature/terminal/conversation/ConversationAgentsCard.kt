@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.terminal.R
@@ -37,7 +38,12 @@ internal fun ConversationAgentsCard(
         }
     }
     // One clock for every line that counts up.
-    val now = tickingNow(enabled = agents.any { live && it.tool.isRunning && it.item.at != null })
+    val now = tickingNow(
+        enabled = agents.any {
+            ConversationAgentsTray.working(it.tool, live) &&
+                it.item.at != null
+        }
+    )
     ConversationGroupCard(
         icon = painterResource(DesignR.drawable.ic_memory),
         title = header,
@@ -53,7 +59,9 @@ internal fun ConversationAgentsCard(
  */
 @Composable
 private fun agentsStatus(agents: List<ConversationRow.Agent>, live: Boolean): String {
-    val tones = agents.map { MarkTone.of(it.tool.state, running = live && it.tool.isRunning) }
+    val tones = agents.map {
+        MarkTone.of(it.tool.state, running = ConversationAgentsTray.working(it.tool, live))
+    }
     val status = listOf(MarkTone.Running, MarkTone.Failed, MarkTone.Stopped).mapNotNull { tone ->
         val n = tones.count { it == tone }
         if (n > 0) "$n ${stringResource(tone.word).lowercase()}" else null

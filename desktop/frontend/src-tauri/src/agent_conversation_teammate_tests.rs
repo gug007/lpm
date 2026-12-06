@@ -1,4 +1,6 @@
 use super::*;
+use crate::agent_conversation::{Body, ToolState};
+use crate::agent_conversation_claude::ClaudeParser;
 use serde_json::json;
 
 const NOTE: &str = "\n\nThis came from another Claude session — not typed by your user, but very likely working on their behalf.";
@@ -136,4 +138,67 @@ fn an_attribute_is_found_by_its_whole_name() {
     assert_eq!(attribute(attributes, "color").as_deref(), Some("blue"));
     assert_eq!(attribute(attributes, "teammate_id").as_deref(), Some("x"));
     assert_eq!(attribute(attributes, "summary"), None);
+}
+
+fn record(kind: &str, content: Value) -> String {
+    json!({"type": kind, "uuid": format!("{kind}-{}", content.to_string().len()), "message": {"content": content}}).to_string()
+}
+
+fn started(parser: &mut ClaudeParser, id: &str, name: &str) {
+    let call = json!([{"type": "tool_use", "id": id, "name": "Agent", "input": {"description": format!("Run {name}"), "name": name}}]);
+    parser.feed(&record("assistant", call));
+    let result = json!({
+        "type": "user", "uuid": format!("r-{id}"),
+        "message": {"content": [{"type": "tool_result", "tool_use_id": id, "content": "Spawned successfully. (This tool result is internal metadata.)"}]},
+        "toolUseResult": {"status": "teammate_spawned", "agentId": format!("a{name}-1"), "name": name},
+    });
+    parser.feed(&result.to_string());
+}
+
+fn agent_call<'a>(parser: &'a ClaudeParser, id: &str) -> &'a ToolCall {
+    parser
+        .items()
+        .iter()
+        .find_map(|item| match &item.body {
+            Body::Tool(call) if item.id == id => Some(call),
+            _ => None,
+        })
+        .expect("the call")
+}
+
+#[test]
+fn a_teammate_is_out_until_it_reports_and_its_call_says_nothing_meant_for_claude() {
+    let mut parser = ClaudeParser::default();
+    parser.feed(&json!({"type": "user", "uuid": "p", "origin": {"kind": "human"}, "message": {"content": "start scout and counter"}}).to_string());
+    started(&mut parser, "t1", "scout");
+    started(&mut parser, "t2", "counter");
+    for id in ["t1", "t2"] {
+        let call = agent_call(&parser, id);
+        assert_eq!(call.verb, "Started agent");
+        assert_eq!(call.note, AWAY);
+        assert_eq!(call.agent.as_ref().unwrap().report, "");
+    }
+    let finished = delivery(&[
+        r#"<teammate-message teammate_id="scout" color="blue">
+{"type":"idle_notification","from":"scout","idleReason":"available","result":"4 exported functions"}
+</teammate-message>"#,
+    ]);
+    parser.feed(&json!({"type": "user", "uuid": "m1", "message": {"content": finished}}).to_string());
+    let scout = agent_call(&parser, "t1");
+    assert_eq!(scout.note, "");
+    assert_eq!(scout.agent.as_ref().unwrap().report, "4 exported functions");
+    assert_eq!(agent_call(&parser, "t2").note, AWAY);
+    let failed = delivery(&[
+        r#"<teammate-message teammate_id="counter" color="green">
+{"type":"idle_notification","from":"counter","idleReason":"failed","failureReason":"API Error"}
+</teammate-message>"#,
+    ]);
+    let during_a_turn = json!({
+        "type": "attachment", "uuid": "m2",
+        "attachment": {"type": "queued_command", "commandMode": "prompt", "prompt": failed},
+    });
+    parser.feed(&during_a_turn.to_string());
+    let counter = agent_call(&parser, "t2");
+    assert_eq!(counter.state, ToolState::Failed);
+    assert_eq!(counter.note, "failed");
 }

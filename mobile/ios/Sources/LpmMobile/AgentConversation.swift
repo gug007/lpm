@@ -281,6 +281,14 @@ struct ConversationPart: Equatable {
 }
 
 extension [ConversationPart] {
+    /// A subagent started to work on its own reports after its call is over.
+    func reporting(_ report: String) -> [ConversationPart] {
+        guard !report.isEmpty, !contains(where: { $0.label == "Output" }) else { return self }
+        return self + [ConversationPart(label: "Report", style: .markdown, text: report)]
+    }
+}
+
+extension [ConversationPart] {
     /// The part an edit's file heads: its diff, or what a new file holds.
     var changeIndex: Int? { firstIndex { $0.style == .diff } ?? firstIndex { $0.label == "Contents" } }
 }

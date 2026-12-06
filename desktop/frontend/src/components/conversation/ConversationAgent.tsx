@@ -3,7 +3,7 @@ import { Bot } from "lucide-react";
 import { agentMeta } from "../../conversation/agentsTray";
 import { plainText } from "../../conversation/plainText";
 import type { ToolItem } from "../../conversation/types";
-import { ConversationMark, markTone } from "./ConversationMark";
+import { agentTone, ConversationMark } from "./ConversationMark";
 import { ConversationStepDetail } from "./ConversationStepDetail";
 import { ConversationScopeContext, FAILED_RING, LINK_BUTTON, MONO, SURFACE, useConversationState } from "./conversationScope";
 import { useAgentTime } from "./useAgentTime";
@@ -18,7 +18,7 @@ export function ConversationAgent({ item }: { item: ToolItem }) {
   const openAgent = useContext(ConversationScopeContext)?.openAgent;
   const [open, setOpen] = useKept(`agent:${item.id}`);
   const run = item.agent ?? {};
-  const tone = markTone(item.state, live);
+  const tone = agentTone(item, live);
   const failed = item.state === "failed";
   const time = useAgentTime(item, tone);
   const report = run.report ? plainText(run.report) : "";

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationAgentRun
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.formatDuration
@@ -43,7 +44,7 @@ internal fun ConversationAgentRow(
     val run = agent.run
     val colors = LpmTheme.colors
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val tone = MarkTone.of(tool.state, running = live && tool.isRunning)
+    val tone = MarkTone.of(tool.state, running = ConversationAgentsTray.working(tool, live))
     val subject = tool.subject.ifEmpty { tool.verb }
     val kind = run.kind.takeIf { it.isNotEmpty() }?.replaceFirstChar { it.uppercase() }
     // The step it's on while it works, else how many it took.
@@ -129,7 +130,12 @@ internal fun ConversationAgentRow(
                     textStyle = LpmTheme.typography.caption1
                 )
             }
-            ConversationToolDetail(actions.detail(item), tool.path, actions.onOpenPath)
+            ConversationToolDetail(
+                actions.detail(item),
+                tool.path,
+                actions.onOpenPath,
+                report = run.report
+            )
         }
     }
 }

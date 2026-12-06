@@ -20,6 +20,7 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationPart
+import cx.lpm.mobile.core.model.reporting
 import cx.lpm.mobile.core.ui.diff.extension
 import cx.lpm.mobile.feature.terminal.R
 
@@ -34,7 +35,8 @@ internal fun ConversationToolDetail(
     path: String,
     onOpenPath: (String) -> Unit,
     modifier: Modifier = Modifier,
-    file: ConversationDiffFile? = null
+    file: ConversationDiffFile? = null,
+    report: String = ""
 ) {
     val change = (detail as? ConversationDetail.Parts)?.parts?.takeIf {
         file != null
@@ -55,7 +57,8 @@ internal fun ConversationToolDetail(
 
             is ConversationDetail.Parts -> {
                 val ext = remember(path) { extension(path) }
-                detail.parts.forEachIndexed { index, part ->
+                val parts = remember(detail.parts, report) { detail.parts.reporting(report) }
+                parts.forEachIndexed { index, part ->
                     if (index == change) {
                         ConversationPartView(
                             part.copy(label = ""),
@@ -67,7 +70,7 @@ internal fun ConversationToolDetail(
                         ConversationPartView(part, ext)
                     }
                 }
-                if (detail.parts.isEmpty() && path.isEmpty()) {
+                if (parts.isEmpty() && path.isEmpty()) {
                     Text(
                         text = stringResource(R.string.conversation_nothing_more),
                         style = LpmTheme.typography.footnote,

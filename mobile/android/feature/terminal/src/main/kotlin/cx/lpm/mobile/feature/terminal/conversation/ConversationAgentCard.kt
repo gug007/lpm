@@ -39,6 +39,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.markdownPlainText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.ui.tickingNow
@@ -64,7 +65,7 @@ internal fun ConversationAgentCard(
     var menuOpen by remember { mutableStateOf(false) }
     val title = tool.subject.ifEmpty { tool.verb }
     val report = remember(row.run.report) { markdownPlainText(row.run.report).trim() }
-    val tone = MarkTone.of(tool.state, running = live && tool.isRunning)
+    val tone = MarkTone.of(tool.state, running = ConversationAgentsTray.working(tool, live))
     if (expanded) LaunchedEffect(item.id, tool.state) { actions.onLoadDetail(item) }
     Box(modifier) {
         Column(
@@ -149,7 +150,12 @@ internal fun ConversationAgentCard(
                 }
             }
             if (expanded) {
-                ConversationToolDetail(actions.detail(item), tool.path, actions.onOpenPath)
+                ConversationToolDetail(
+                    actions.detail(item),
+                    tool.path,
+                    actions.onOpenPath,
+                    report = row.run.report
+                )
             }
         }
         ConversationStepMenu(

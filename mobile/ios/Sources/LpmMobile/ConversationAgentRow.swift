@@ -12,7 +12,7 @@ struct ConversationAgentRow: View {
     let onOpenPath: (String) -> Void
     @Environment(\.openConversationAgent) private var openAgent
 
-    private var running: Bool { live && tool.state == .running }
+    private var running: Bool { ConversationAgentsTray.working(tool, live: live) }
     private var run: ConversationAgentRun? { tool.agent }
     private var subject: String { tool.subject.isEmpty ? tool.verb : tool.subject }
     /// The step it's on while it works, else how many it took.

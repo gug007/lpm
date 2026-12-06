@@ -103,7 +103,7 @@ struct ConversationEditsSum: Equatable {
 /// Subagents sent off together: how many still work, failed or were stopped
 /// ("2 running", "1 failed, 1 stopped"), or "all done".
 func agentsStatus(_ items: [ConversationItem], live: Bool) -> String {
-    let tones = items.compactMap(\.tool).map { ConversationMark.tone(state: $0.state, running: live && $0.state == .running) }
+    let tones = items.compactMap(\.tool).map { ConversationMark.tone(state: $0.state, running: ConversationAgentsTray.working($0, live: live)) }
     let status: [String] = [ConversationMark.Tone.running, .failed, .stopped].compactMap { tone in
         let n = tones.filter { $0 == tone }.count
         return n > 0 ? "\(n) \(tone.word.lowercased())" : nil

@@ -1,6 +1,6 @@
 import { Bot } from "lucide-react";
 import type { ToolItem } from "../../conversation/types";
-import { markTone, type MarkTone } from "./ConversationMark";
+import { agentTone, type MarkTone } from "./ConversationMark";
 import { ConversationAgentRow } from "./ConversationAgentRow";
 import { ConversationGroupCard } from "./ConversationGroupCard";
 import { useConversationState } from "./conversationScope";
@@ -10,7 +10,7 @@ import { useConversationState } from "./conversationScope";
 // it found.
 export function ConversationAgents({ items }: { items: ToolItem[] }) {
   const live = useConversationState((state) => state.live);
-  const tones = items.map((item) => markTone(item.state, live));
+  const tones = items.map((item) => agentTone(item, live));
   const of = (tone: MarkTone) => tones.filter((t) => t === tone).length;
   const status = (["running", "failed", "stopped"] as const)
     .map((tone) => of(tone) > 0 && `${of(tone)} ${tone}`)

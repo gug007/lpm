@@ -43,6 +43,10 @@ object ConversationAgentsTray {
         return tool.note == AWAY || (tool.state == ConversationTool.State.Running && live)
     }
 
+    /** Shows as running on its card: out, and not failed. */
+    fun working(tool: ConversationTool, live: Boolean): Boolean =
+        tool.state != ConversationTool.State.Failed && isOut(tool, live)
+
     fun agent(item: ConversationItem, live: Boolean): TrayAgent? {
         val tool = item.tool?.takeIf { it.agent != null } ?: return null
         val state = when {

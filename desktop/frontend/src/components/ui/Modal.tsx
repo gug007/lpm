@@ -11,6 +11,7 @@ import { useEventListener } from "../../hooks/useEventListener";
 import { useModalDrag } from "../../hooks/useModalDrag";
 import { useOverlay } from "../../store/overlay";
 import { coveredByLayer } from "./layers";
+import { clearCaretOutside, editorCaret, restoreCaret } from "./modalCaret";
 
 interface ModalProps {
   open: boolean;
@@ -72,12 +73,14 @@ export function Modal({
 
   const contentRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
+  const caretRef = useRef<Range | null>(null);
   const wasOpenRef = useRef(false);
 
   // Captured during render, not in the effect below: an autoFocus child takes
   // focus during the commit, so by effect time the opener is already lost.
   if (open && !wasOpenRef.current) {
     previousFocusRef.current = document.activeElement;
+    caretRef.current = editorCaret();
   }
   wasOpenRef.current = open;
 
@@ -85,7 +88,9 @@ export function Modal({
   useEventListener(
     "focusin",
     (e) => {
-      if (!contentRef.current?.contains(e.target as Node)) previousFocusRef.current = e.target as Element;
+      if (contentRef.current?.contains(e.target as Node)) return;
+      previousFocusRef.current = e.target as Element;
+      caretRef.current = null;
     },
     document,
     open && passive,
@@ -108,10 +113,12 @@ export function Modal({
         (active === document.body || (content?.contains(active) ?? false))
       ) {
         prev.focus();
+        restoreCaret(caretRef.current, prev);
       }
     };
     if (passive) handBack();
     else if (autoFocus && content && !content.contains(document.activeElement)) content.focus();
+    if (!passive && content?.contains(document.activeElement)) clearCaretOutside(content);
     return () => {
       // Still connected means a dev StrictMode effect re-run or a step aside,
       // not a close.

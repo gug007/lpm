@@ -1,4 +1,5 @@
 import { Check, LoaderCircle, Minus, RotateCcw, X } from "lucide-react";
+import { isOut } from "../../conversation/agentsTray";
 import type { ToolItem, ToolState } from "../../conversation/types";
 
 const MARKS = {
@@ -21,6 +22,12 @@ export function markTone(state: ToolState, live: boolean, retried?: boolean): Ma
   if (state === "failed") return retried ? "retried" : "failed";
   if (state === "running") return live ? "running" : "stopped";
   return "done";
+}
+
+// A subagent still out, at work or sent to the background and not back yet,
+// runs though the call that sent it off is over.
+export function agentTone(item: ToolItem, live: boolean): MarkTone {
+  return item.state !== "failed" && isOut(item, live) ? "running" : markTone(item.state, live);
 }
 
 // A run of steps failed only when none of them worked: one failure among steps

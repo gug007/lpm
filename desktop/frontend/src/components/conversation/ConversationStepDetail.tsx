@@ -9,7 +9,13 @@ import { useStepParts } from "./useStepParts";
 // that names its file, which then needs no part or button of its own.
 export function ConversationStepDetail({ item }: { item: ToolItem }) {
   const { openFile } = useConversationScope();
-  const { parts, error } = useStepParts(item);
+  const { parts: read, error } = useStepParts(item);
+  // A subagent started to work on its own reports after its call is over.
+  const report = item.agent?.report;
+  const parts =
+    read && report && !read.some((part) => part.label === "Output")
+      ? [...read, { label: "Report", style: "markdown" as const, text: report }]
+      : read;
   const change = item.what === "edit" && item.path && parts ? changeAt(parts) : -1;
   const headed = change !== -1;
   const file = headed ? { path: item.path!, added: item.added, removed: item.removed } : undefined;

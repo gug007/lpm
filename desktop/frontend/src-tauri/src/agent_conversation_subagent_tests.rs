@@ -238,3 +238,23 @@ fn a_subagent_back_is_let_go() {
     append(&steps, &uses("t2", "Grep", json!({"pattern": "retry"})));
     assert!(!subagents.moved());
 }
+
+#[test]
+fn a_teammate_is_found_by_the_id_its_call_came_back_with() {
+    let dir = tempfile::tempdir().unwrap();
+    let subagents = dir.path().join("s").join("subagents");
+    fs::create_dir_all(&subagents).unwrap();
+    let meta = json!({"agentType": "scout", "name": "scout", "taskKind": "in_process_teammate"});
+    fs::write(subagents.join("agent-ascout-1f2e.meta.json"), meta.to_string()).unwrap();
+    let steps = subagents.join("agent-ascout-1f2e.jsonl");
+    append(&steps, &uses("t1", "Read", json!({"file_path": "src/app.ts"})));
+    let transcript = dir.path().join("s.jsonl");
+    let spawned = json!({
+        "type": "user",
+        "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_9", "content": "Spawned successfully."}]},
+        "toolUseResult": {"status": "teammate_spawned", "agentId": "ascout-1f2e", "name": "scout"},
+    });
+    append(&transcript, &(spawned.to_string() + "\n"));
+    assert_eq!(find(&transcript, "toolu_9"), Some(steps));
+    assert_eq!(find(&transcript, "toolu_8"), None);
+}

@@ -199,7 +199,8 @@ struct ConversationToolDetail: View {
                 ProgressView().controlSize(.small).waitIn()
             case .failed(let error):
                 Text(error).font(.footnote).foregroundStyle(.red)
-            case .parts(let parts):
+            case .parts(let found):
+                let parts = found.reporting(tool.agent?.report ?? "")
                 ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
                     if index == change {
                         ConversationPartView(part: part.unlabeled, ext: (path as NSString).pathExtension, file: file,

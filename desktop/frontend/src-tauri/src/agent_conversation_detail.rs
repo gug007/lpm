@@ -6,7 +6,7 @@ use crate::agent_conversation_claude::tool_results;
 use crate::agent_conversation_codex::{error, item_id, output, script};
 use crate::agent_conversation_plan as plan;
 use crate::agent_conversation_proposal::proposed;
-use crate::agent_conversation_tools::{cut_short, result_text, subagent_report};
+use crate::agent_conversation_tools::{cut_short, result_text, subagent_report, teammate_started};
 use crate::agent_session_titles::AgentProvider;
 use serde::Serialize;
 use serde_json::Value;
@@ -142,8 +142,11 @@ fn claude_result(parts: &mut Vec<Part>, name: &str, result: &Value, detail: Opti
         *parts = part("", Style::Markdown, &text).into_iter().collect();
         return;
     }
-    // What a file holds is a tap away in the file itself.
-    if name == "Read" && !failed {
+    // What a file holds is a tap away in the file itself. A subagent started
+    // in the background or as a teammate answers its call at once, in words
+    // meant for Claude: what it reports comes later.
+    let started = detail.is_some_and(|d| flag(d, "isAsync") || teammate_started(d));
+    if (name == "Read" || started) && !failed {
         return;
     }
     let text = match detail {

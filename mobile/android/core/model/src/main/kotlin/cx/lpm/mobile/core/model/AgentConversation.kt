@@ -224,6 +224,14 @@ data class ConversationPart(val label: String, val style: Style, val text: Strin
     }
 }
 
+/** A subagent started to work on its own reports after its call is over. */
+fun List<ConversationPart>.reporting(report: String): List<ConversationPart> =
+    if (report.isEmpty() || any { it.label == "Output" }) {
+        this
+    } else {
+        this + ConversationPart("Report", ConversationPart.Style.Markdown, report)
+    }
+
 /** What the Mac pushes of a watched conversation. */
 data class ConversationUpdate(
     val id: String,

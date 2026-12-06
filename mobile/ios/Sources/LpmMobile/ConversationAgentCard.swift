@@ -13,7 +13,7 @@ struct ConversationAgentCard: View {
     @Environment(\.openConversationAgent) private var openAgent
     @State private var expanded = false
 
-    private var running: Bool { live && tool.state == .running }
+    private var running: Bool { ConversationAgentsTray.working(tool, live: live) }
     private var title: String { tool.subject.isEmpty ? tool.verb : tool.subject }
 
     var body: some View {

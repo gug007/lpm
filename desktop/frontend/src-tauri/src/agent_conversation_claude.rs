@@ -53,6 +53,8 @@ pub(crate) struct ClaudeParser {
     sidechain: bool,
     /// A subagent's transcript has had Claude's ask, its first prompt.
     asked: bool,
+    /// The calls that started teammates, by the teammate's name.
+    teammates: HashMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -164,10 +166,13 @@ impl ClaudeParser {
             return;
         }
         let body = match content.and_then(teammate::delivered) {
-            Some(messages) => Body::Teammate {
-                messages,
-                turn: None,
-            },
+            Some(messages) => {
+                self.teammates_back(&messages);
+                Body::Teammate {
+                    messages,
+                    turn: None,
+                }
+            }
             None if !from_person(record) => return,
             None => {
                 let Some(said) = content.and_then(prompt) else {
@@ -279,6 +284,10 @@ impl ClaudeParser {
         }
         if let Some(text) = attachment.get("prompt").and_then(background::notification) {
             self.came_back(text);
+            return;
+        }
+        if let Some(messages) = attachment.get("prompt").and_then(teammate::delivered) {
+            self.teammates_back(&messages);
             return;
         }
         if str_of(attachment, "commandMode") != "prompt"
@@ -397,8 +406,28 @@ impl ClaudeParser {
             } else {
                 tools::finished(call, result, detail);
             }
+            if let Some(name) = detail
+                .filter(|detail| tools::teammate_started(detail))
+                .map(|detail| str_of(detail, "name"))
+                .filter(|name| !name.is_empty())
+            {
+                self.teammates.insert(name.to_string(), id.to_string());
+            }
             self.plan.settled(id, detail, call);
             self.artifacts.settled(id, Some(result), call);
+        }
+    }
+
+    /// Teammates telling the session how their turn went: the calls that
+    /// started them are back.
+    fn teammates_back(&mut self, messages: &[teammate::TeammateMessage]) {
+        for message in messages {
+            let Some(id) = self.teammates.get(&message.from) else {
+                continue;
+            };
+            if let Some(call) = call_mut(&self.calls, &mut self.items, id) {
+                teammate::came_back(call, message);
+            }
         }
     }
 

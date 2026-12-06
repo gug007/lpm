@@ -118,6 +118,10 @@ fn leaves_out_the_open_chat_tool_output_and_markup() {
             ),
             json!({ "type": "user", "isMeta": true, "message": { "role": "user", "content": "retry the queue" } }),
             claude(
+                "user",
+                json!("Another Claude session sent a message:\n<teammate-message teammate_id=\"scout\" color=\"blue\">\n{\"type\":\"idle_notification\",\"from\":\"scout\",\"result\":\"I'll retry the queue.\\n\\n**Done**\"}\n</teammate-message>"),
+            ),
+            claude(
                 "assistant",
                 json!([{ "type": "tool_use", "name": "Bash", "input": { "command": "retry the queue" } }]),
             ),

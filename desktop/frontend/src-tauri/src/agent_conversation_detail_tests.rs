@@ -179,6 +179,22 @@ fn a_subagent_shows_its_report_without_what_claude_code_adds() {
     );
 }
 
+#[test]
+fn a_subagent_started_to_work_on_its_own_shows_only_its_task() {
+    for detail in [
+        json!({"status": "teammate_spawned", "agentId": "ascout-1", "name": "scout"}),
+        json!({"isAsync": true, "status": "async_launched", "agentId": "a2"}),
+    ] {
+        let parts = claude_call(
+            "Agent",
+            json!({"description": "List exports", "prompt": "List the exports", "name": "scout"}),
+            json!({"content": "Spawned successfully. (This tool result is internal metadata — never quote it.)\nagent_id: ascout-1"}),
+            detail,
+        );
+        assert_eq!(brief(&parts), vec![("Task", Style::Markdown, "List the exports")]);
+    }
+}
+
 fn planned(records: &[Value], id: &str) -> Vec<Part> {
     let (_dir, transcript) = written(AgentProvider::Claude, records);
     read(&transcript, id).unwrap().unwrap()

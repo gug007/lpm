@@ -75,6 +75,8 @@ final class ConversationGroupsTests: XCTestCase {
         XCTAssertEqual(agentsStatus([agent("a1", "running"), agent("a2", "running")], live: true), "2 running")
         XCTAssertEqual(agentsStatus([agent("a1", "running"), agent("a2", "failed")], live: false), "1 failed, 1 stopped")
         XCTAssertEqual(agentsStatus([agent("a1"), agent("a2")], live: false), "all done")
+        let away = tool("a3", "other", ["note": "in the background", "agent": ["kind": "Explore"]])
+        XCTAssertEqual(agentsStatus([away, agent("a1")], live: false), "1 running")
     }
 
     func testTalliesATurnsWorkByKindCountingAgentsAndEditedFiles() {

@@ -3,7 +3,7 @@ import { count } from "../../count";
 import { capitalized } from "../../generate";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationFoldRow } from "./ConversationFoldRow";
-import { ConversationMark, markTone } from "./ConversationMark";
+import { agentTone, ConversationMark } from "./ConversationMark";
 import { ConversationStepDetail } from "./ConversationStepDetail";
 import { ConversationScopeContext, FAILED_TINT, MONO, useConversationState } from "./conversationScope";
 import { useAgentTime } from "./useAgentTime";
@@ -17,7 +17,7 @@ export const ConversationAgentRow = memo(function ConversationAgentRow({ item }:
   const openAgent = useContext(ConversationScopeContext)?.openAgent;
   const [open, setOpen] = useKept(`agent:${item.id}`);
   const run = item.agent ?? {};
-  const tone = markTone(item.state, live);
+  const tone = agentTone(item, live);
   const time = useAgentTime(item, tone);
   const doing =
     tone === "running" ? run.now : run.steps !== undefined ? count(run.steps, "step", "steps") : undefined;

@@ -41,6 +41,11 @@ enum ConversationAgentsTray {
         return tool.note == away || (tool.state == .running && live)
     }
 
+    /// Shows as running on its card: out, and not failed.
+    static func working(_ tool: ConversationTool, live: Bool) -> Bool {
+        tool.state != .failed && isOut(tool, live: live)
+    }
+
     static func agent(_ item: ConversationItem, live: Bool) -> TrayAgent? {
         guard let tool = item.tool, tool.agent != nil else { return nil }
         let state: TrayAgent.State = isOut(tool, live: live) ? .working : tool.state == .failed ? .failed : .back

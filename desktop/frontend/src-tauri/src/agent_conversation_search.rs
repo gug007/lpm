@@ -235,7 +235,8 @@ fn scan(
 
 /// Who said what in one transcript record: the reader's prompt or the agent's
 /// reply, leaving out tool calls and results, and what the CLI wraps in markup
-/// (slash commands, reminders, the instructions Codex sends ahead).
+/// (slash commands, reminders, a teammate's message, the instructions Codex
+/// sends ahead).
 fn said(provider: &str, record: &Value) -> Option<(&'static str, String)> {
     let (role, content) = if provider == "codex" {
         let payload = record.get("payload")?;
@@ -249,7 +250,11 @@ fn said(provider: &str, record: &Value) -> Option<(&'static str, String)> {
             return None;
         }
         let message = record.get("message")?;
-        (message.get("role")?.as_str()?, message.get("content")?)
+        let content = message.get("content")?;
+        if crate::agent_conversation_teammate::delivered(content).is_some() {
+            return None;
+        }
+        (message.get("role")?.as_str()?, content)
     };
     let said_by = match role {
         "user" => "prompt",
