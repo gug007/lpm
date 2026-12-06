@@ -8,8 +8,12 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
-        mavenCentral()
+        // Maven Central answers CI's shared runner addresses with 429 Too Many Requests, and
+        // the plugin portal redirects there. Google's copy of Central is asked first, and
+        // mavenCentral() last, for anything the copy hasn't synced yet.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         gradlePluginPortal()
+        mavenCentral()
     }
 }
 
@@ -21,6 +25,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
     }
 }
