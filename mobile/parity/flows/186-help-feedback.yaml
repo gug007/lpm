@@ -1,4 +1,5 @@
-# Settings' Help: feedback to the lpm team, the video guides, what's new and a rating.
+# Settings' Help: feedback to the lpm team, the video guides, what's new, a rating and
+# telling a friend.
 # Send Feedback reads the text's kind and its title, and opens a filled-in GitHub
 # issue or discussion (not tapped here).
 appId: cx.lpm.mobile
@@ -12,8 +13,12 @@ tags: [demo, settings]
     element: "Send Feedback"
     direction: DOWN
     timeout: 10000
+- scrollUntilVisible:
+    element: "lpm Link .*Demo Mode"
+    direction: DOWN
+    timeout: 10000
 - assertVisible: "Rate lpm Link"
-- assertVisible: ".*Demo Mode"
+- assertVisible: "Tell a Friend"
 - takeScreenshot: 1-help
 - tapOn: "Send Feedback"
 - extendedWaitUntil:

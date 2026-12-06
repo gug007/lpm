@@ -3,12 +3,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const bridge = vi.hoisted(() => ({ open: vi.fn() }));
+const bridge = vi.hoisted(() => ({ open: vi.fn(), copy: vi.fn() }));
 
 vi.mock("../../bridge/commands", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   GetVersion: () => Promise.resolve("0.7.32"),
   GetPlatform: () => Promise.resolve("darwin/arm64"),
+  SetClipboardText: bridge.copy,
 }));
 vi.mock("../../bridge/runtime", () => ({
   BrowserOpenURL: bridge.open,
@@ -20,6 +21,7 @@ import { FeedbackModal } from "./FeedbackModal";
 import { useAppStore } from "../store/app";
 import { LESSONS, MAKER_LINKEDIN_URL, MAKER_X_URL, lessonDate, lessonUrl } from "../lessons";
 import { TUTORIAL_PLAYLIST_URL } from "../sidebarNav";
+import { TELL_FRIEND_POST, TELL_FRIEND_URL } from "../tellFriend";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -27,6 +29,7 @@ let root: Root;
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   bridge.open.mockClear();
+  bridge.copy.mockReset().mockResolvedValue(undefined);
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -158,6 +161,43 @@ describe("FeedbackModal", () => {
       MAKER_X_URL,
       MAKER_LINKEDIN_URL,
     ]);
+  });
+
+  describe("Tell a friend", () => {
+    const buttons = () => [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        "[aria-label='Tell a friend about lpm'] button",
+      ),
+    ];
+
+    it("copies the link, says so, and keeps what was typed", async () => {
+      type("The terminal crashes when I paste a long line");
+      const copy = buttons()[0];
+      expect(copy.textContent).toBe("Copy link");
+      await act(async () => copy.click());
+      expect(bridge.copy).toHaveBeenCalledWith(TELL_FRIEND_URL);
+      expect(copy.textContent).toBe("Copied");
+      expect(bridge.open).not.toHaveBeenCalled();
+      expect(box().value).toBe("The terminal crashes when I paste a long line");
+      expect(useAppStore.getState().feedbackOpen).toBe(true);
+    });
+
+    it("doesn't say Copied when the copy failed", async () => {
+      bridge.copy.mockRejectedValue(new Error("no clipboard"));
+      await act(async () => buttons()[0].click());
+      expect(buttons()[0].textContent).toBe("Copy link");
+    });
+
+    it("opens a post on X and LinkedIn with the link in it", () => {
+      const [, x, linkedin] = buttons();
+      act(() => x.click());
+      act(() => linkedin.click());
+      const posts = bridge.open.mock.calls.map((call) => new URL(call[0] as string));
+      expect(posts.map((url) => url.hostname)).toEqual(["x.com", "www.linkedin.com"]);
+      expect(TELL_FRIEND_POST).toContain(TELL_FRIEND_URL);
+      for (const post of posts) expect(post.searchParams.get("text")).toBe(TELL_FRIEND_POST);
+      expect(useAppStore.getState().feedbackOpen).toBe(true);
+    });
   });
 });
 

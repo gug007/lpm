@@ -77,6 +77,8 @@
     <string name="settings_video_guides">Video Guides</string>
     <string name="settings_whats_new">What\'s New in lpm</string>
     <string name="settings_rate">Rate lpm Link</string>
+    <string name="settings_tell_friend">Tell a Friend</string>
+    <string name="settings_tell_friend_message">I use lpm to run my dev projects and AI coding agents in one window. It\'s free and open source.</string>
     <string name="feedback_header">What\'s on your mind?</string>
     <string name="feedback_placeholder">What happened, what you\'d like, or what you want to know…</string>
     <string name="feedback_title_line">Title: %1$s</string>

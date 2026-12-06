@@ -26,7 +26,8 @@ import cx.lpm.mobile.feature.settings.R
 
 /**
  * Settings' Help (iOS `HelpSection`): feedback to the lpm team, the video lessons,
- * what changed in lpm, and a rating, with which versions are talking at the foot.
+ * what changed in lpm, a rating, and telling a friend, with which versions are talking
+ * at the foot.
  */
 @Composable
 fun HelpSection(
@@ -36,6 +37,7 @@ fun HelpSection(
 ) {
     val demo by viewModel.demo.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val tellFriendMessage = stringResource(R.string.settings_tell_friend_message)
     ListSection(
         header = stringResource(R.string.settings_help),
         headerStyle = ListHeaderStyle.Title,
@@ -61,6 +63,11 @@ fun HelpSection(
             onClick = { context.open(PLAY_LISTING_URL) },
             leading = { HelpIcon(DesignR.drawable.ic_star) }
         )
+        NavigationRow(
+            title = stringResource(R.string.settings_tell_friend),
+            onClick = { context.share("$tellFriendMessage\n\n$TELL_FRIEND_URL") },
+            leading = { HelpIcon(DesignR.drawable.ic_ios_share) }
+        )
     }
 }
 
@@ -83,6 +90,14 @@ internal fun Context.open(url: String) {
     }
 }
 
+private fun Context.share(text: String) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, text)
+    startActivity(Intent.createChooser(send, null))
+}
+
 private const val LESSONS_URL = "https://lpm.cx/lessons"
 private const val CHANGELOG_URL = "https://lpm.cx/changelog"
 private const val PLAY_LISTING_URL = "https://play.google.com/store/apps/details?id=cx.lpm.mobile"
+private const val TELL_FRIEND_URL = "https://lpm.cx"

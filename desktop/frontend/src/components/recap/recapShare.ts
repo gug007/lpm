@@ -2,17 +2,10 @@ import { SavePngImage, SharePngImage } from "../../../bridge/commands";
 import { BrowserOpenURL } from "../../../bridge/runtime";
 import { blobBase64, copyPng } from "../../copyPng";
 import { toWindowPoints } from "../../interfaceZoom";
+import { socialPostUrl, type SocialNetwork } from "../../socialPost";
 import type { RecapTheme } from "./recapCardTheme";
 import { recapImage } from "./recapImage";
 import { recapCaption, type RecapView } from "./weeklyRecapModel";
-
-export type RecapNetwork = "x" | "linkedin";
-
-const COMPOSE: Record<RecapNetwork, (caption: string) => string> = {
-  x: (caption) => `https://x.com/intent/post?text=${encodeURIComponent(caption)}`,
-  linkedin: (caption) =>
-    `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(caption)}`,
-};
 
 const fileName = (view: RecapView) => `${view.title} ${view.range}`;
 
@@ -39,6 +32,6 @@ export async function shareRecapImage(
 /** Opens a new post with the caption. The networks' share links take text,
  *  never an image, so the card goes in by hand: pasted on X, attached as a
  *  file on LinkedIn, whose post box ignores a pasted image. */
-export function openRecapPost(view: RecapView, network: RecapNetwork): void {
-  BrowserOpenURL(COMPOSE[network](recapCaption(view)));
+export function openRecapPost(view: RecapView, network: SocialNetwork): void {
+  BrowserOpenURL(socialPostUrl(network, recapCaption(view)));
 }

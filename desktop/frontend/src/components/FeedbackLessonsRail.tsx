@@ -7,14 +7,14 @@ import {
   lessonUrl,
 } from "../lessons";
 import { TUTORIAL_PLAYLIST_URL } from "../sidebarNav";
+import type { SocialNetwork } from "../socialPost";
 import { PlayIcon, YoutubeIcon } from "./icons";
 import { LessonThumbnail } from "./LessonThumbnail";
 import { CAPS_LABEL } from "./settings/sectionStyles";
 import { BTN_SECONDARY, TEXT_ACTION } from "./ui/buttons";
 import { NetworkLogo } from "./recap/NetworkLogo";
-import type { RecapNetwork } from "./recap/recapShare";
 
-const NEWS: { network: RecapNetwork; name: string; url: string }[] = [
+const NEWS: { network: SocialNetwork; name: string; url: string }[] = [
   { network: "x", name: "X", url: MAKER_X_URL },
   { network: "linkedin", name: "LinkedIn", url: MAKER_LINKEDIN_URL },
 ];

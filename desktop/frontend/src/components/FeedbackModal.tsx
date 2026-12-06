@@ -5,6 +5,7 @@ import { GetPlatform, GetVersion } from "../../bridge/commands";
 import { useAppStore } from "../store/app";
 import { FeedbackKindPicker } from "./FeedbackKindPicker";
 import { FeedbackLessonsRail } from "./FeedbackLessonsRail";
+import { FeedbackTellFriend } from "./FeedbackTellFriend";
 import { XIcon } from "./icons";
 import { Modal } from "./ui/Modal";
 import { BTN_PRIMARY } from "./ui/buttons";
@@ -157,6 +158,8 @@ export function FeedbackModal() {
             </div>
             <FeedbackLessonsRail />
           </div>
+
+          <FeedbackTellFriend />
 
           <div className="flex min-h-[60px] shrink-0 items-center justify-between gap-4 border-t border-[var(--border)] px-6 py-3">
             <p className="flex items-center gap-1.5 text-[12px] leading-snug text-[var(--text-muted)]">

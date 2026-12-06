@@ -2,12 +2,16 @@ import SwiftUI
 import UIKit
 
 /// Settings' Help: feedback to the lpm team, the video lessons, what changed in
-/// lpm, and a rating, with which versions are talking at the foot.
+/// lpm, a rating, and telling a friend, with which versions are talking at the foot.
 struct HelpSection: View {
     @Environment(AppModel.self) private var model
     let onSendFeedback: () -> Void
 
     static let appStoreReview = URL(string: "https://apps.apple.com/app/id6788396977?action=write-review")!
+
+    // The link and words of the desktop's Tell a friend (`tellFriend.ts`).
+    static let tellFriendLink = URL(string: "https://lpm.cx")!
+    static let tellFriendMessage = "I use lpm to run my dev projects and AI coding agents in one window. It's free and open source."
 
     var body: some View {
         Section {
@@ -22,6 +26,9 @@ struct HelpSection: View {
             }
             Link(destination: Self.appStoreReview) {
                 Label("Rate lpm Link", systemImage: "star")
+            }
+            ShareLink(item: Self.tellFriendLink, message: Text(Self.tellFriendMessage)) {
+                Label("Tell a Friend", systemImage: "square.and.arrow.up")
             }
         } header: {
             Text("Help")
