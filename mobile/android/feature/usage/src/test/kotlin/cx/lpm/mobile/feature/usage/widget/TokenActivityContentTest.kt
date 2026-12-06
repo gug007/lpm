@@ -3,7 +3,6 @@ package cx.lpm.mobile.feature.usage.widget
 import android.content.Context
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.testing.unit.hasText
 import androidx.glance.testing.unit.hasTextEqualTo
 import androidx.test.core.app.ApplicationProvider
@@ -29,22 +28,21 @@ class TokenActivityContentTest {
     )
 
     @Test
-    fun `medium shows the totals, the price per million and the axis`() =
-        runGlanceAppWidgetUnitTest {
-            setAppWidgetSize(DpSize(340.dp, 160.dp))
-            setContext(context)
-            provideComposable { TokenActivityContent(7, week, launch = null) }
+    fun `medium shows the totals, the price per million and the axis`() = runWidgetTest {
+        setAppWidgetSize(DpSize(340.dp, 160.dp))
+        setContext(context)
+        provideComposable { TokenActivityContent(7, week, launch = null) }
 
-            onNode(hasText("Token activity")).assertExists()
-            onNode(hasTextEqualTo("176M")).assertExists()
-            onNode(hasTextEqualTo("$156")).assertExists()
-            onNode(hasText("/ 1M")).assertExists()
-            onNode(hasTextEqualTo("Today")).assertExists()
-            onNode(hasTextEqualTo("30D")).assertExists()
-        }
+        onNode(hasText("Token activity")).assertExists()
+        onNode(hasTextEqualTo("176M")).assertExists()
+        onNode(hasTextEqualTo("$156")).assertExists()
+        onNode(hasText("/ 1M")).assertExists()
+        onNode(hasTextEqualTo("Today")).assertExists()
+        onNode(hasTextEqualTo("30D")).assertExists()
+    }
 
     @Test
-    fun `small keeps the totals and the pills`() = runGlanceAppWidgetUnitTest {
+    fun `small keeps the totals and the pills`() = runWidgetTest {
         setAppWidgetSize(DpSize(160.dp, 180.dp))
         setContext(context)
         provideComposable { TokenActivityContent(7, week, launch = null) }
@@ -59,7 +57,7 @@ class TokenActivityContentTest {
     }
 
     @Test
-    fun `small with nothing saved asks to open the app`() = runGlanceAppWidgetUnitTest {
+    fun `small with nothing saved asks to open the app`() = runWidgetTest {
         setAppWidgetSize(DpSize(160.dp, 180.dp))
         setContext(context)
         provideComposable { TokenActivityContent(7, null, launch = null) }

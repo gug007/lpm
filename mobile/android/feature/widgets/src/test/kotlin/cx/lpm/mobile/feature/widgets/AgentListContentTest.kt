@@ -3,7 +3,6 @@ package cx.lpm.mobile.feature.widgets
 import android.content.Context
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.testing.unit.hasContentDescription
 import androidx.glance.testing.unit.hasText
 import androidx.glance.testing.unit.hasTextEqualTo
@@ -49,7 +48,7 @@ class AgentListContentTest {
 
     @Test
     fun `medium lists each tab with its state's mark and how long it has been at it`() =
-        runGlanceAppWidgetUnitTest {
+        runWidgetTest {
             setAppWidgetSize(DpSize(340.dp, 160.dp))
             setContext(context)
             provideComposable { AgentListContent(agents, now) }
@@ -67,7 +66,7 @@ class AgentListContentTest {
         }
 
     @Test
-    fun `small shows the count instead of the summary`() = runGlanceAppWidgetUnitTest {
+    fun `small shows the count instead of the summary`() = runWidgetTest {
         setAppWidgetSize(DpSize(160.dp, 160.dp))
         setContext(context)
         provideComposable { AgentListContent(agents, now) }
@@ -77,7 +76,7 @@ class AgentListContentTest {
     }
 
     @Test
-    fun `with no Mac it asks to pair one`() = runGlanceAppWidgetUnitTest {
+    fun `with no Mac it asks to pair one`() = runWidgetTest {
         setAppWidgetSize(DpSize(340.dp, 160.dp))
         setContext(context)
         provideComposable { AgentListContent(emptyList(), now) }
@@ -90,7 +89,7 @@ class AgentListContentTest {
 
     @Test
     fun `medium with nothing running names the Mac and when it last heard from it`() =
-        runGlanceAppWidgetUnitTest {
+        runWidgetTest {
             setAppWidgetSize(DpSize(340.dp, 160.dp))
             setContext(context)
             provideComposable { AgentListContent(quiet, now) }
@@ -101,7 +100,7 @@ class AgentListContentTest {
         }
 
     @Test
-    fun `small with nothing running says where`() = runGlanceAppWidgetUnitTest {
+    fun `small with nothing running says where`() = runWidgetTest {
         setAppWidgetSize(DpSize(160.dp, 160.dp))
         setContext(context)
         provideComposable {

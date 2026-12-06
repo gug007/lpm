@@ -107,8 +107,14 @@ mod tests {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
         assert!(passes(&Probe::Port(port), None, None, ""));
-        drop(listener);
-        assert!(!passes(&Probe::Port(port), None, None, ""));
+    }
+
+    // Port 1 rather than one a listener just let go of: a child process another
+    // test is starting holds a copy of that listener until it execs, and the
+    // port keeps accepting meanwhile.
+    #[test]
+    fn a_port_nothing_listens_on_does_not_accept() {
+        assert!(!passes(&Probe::Port(1), None, None, ""));
     }
 
     #[test]

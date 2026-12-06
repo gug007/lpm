@@ -3,7 +3,6 @@ package cx.lpm.mobile.feature.usage.widget
 import android.content.Context
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.testing.unit.hasText
 import androidx.glance.testing.unit.hasTextEqualTo
 import androidx.test.core.app.ApplicationProvider
@@ -52,7 +51,7 @@ class UsageWidgetContentTest {
     )
 
     @Test
-    fun `medium shows each row's name, tag, reset and share`() = runGlanceAppWidgetUnitTest {
+    fun `medium shows each row's name, tag, reset and share`() = runWidgetTest {
         setAppWidgetSize(DpSize(340.dp, 160.dp))
         setContext(context)
         provideComposable { UsageWidgetContent(mac, now, launch = null) }
@@ -68,7 +67,7 @@ class UsageWidgetContentTest {
     }
 
     @Test
-    fun `small keeps the name and the share`() = runGlanceAppWidgetUnitTest {
+    fun `small keeps the name and the share`() = runWidgetTest {
         setAppWidgetSize(DpSize(160.dp, 160.dp))
         setContext(context)
         provideComposable { UsageWidgetContent(mac, now, launch = null) }
@@ -80,7 +79,7 @@ class UsageWidgetContentTest {
     }
 
     @Test
-    fun `with nothing saved it asks to open the app`() = runGlanceAppWidgetUnitTest {
+    fun `with nothing saved it asks to open the app`() = runWidgetTest {
         setAppWidgetSize(DpSize(340.dp, 160.dp))
         setContext(context)
         provideComposable { UsageWidgetContent(null, now, launch = null) }
