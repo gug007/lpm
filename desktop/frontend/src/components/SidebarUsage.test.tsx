@@ -428,6 +428,24 @@ describe("SidebarUsage", () => {
         expect(container.textContent).toContain("New Claude sessions in api on Mac mini use this account");
       });
 
+      it("names that machine on the hover card", async () => {
+        pairedMachine();
+        mocks.peerInvoke.mockImplementation(async (_slug: string, cmd: string) =>
+          cmd === "agent_limits" ? weekly({ default: 73 }) : { accounts: [], statuses: [], usage: {}, pool: null },
+        );
+        mocks.app.selected = API;
+        mocks.app.projects = [{ name: API, label: "api", isRemote: false }];
+        await render();
+
+        const row = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("73%"))!;
+        await act(async () => {
+          row.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+          vi.advanceTimersByTime(300);
+        });
+
+        expect(document.body.querySelector('[role="tooltip"]')!.textContent).toContain("on Mac mini");
+      });
+
       it("asks for the login its project runs on", async () => {
         twoAccounts();
         pairedMachine({

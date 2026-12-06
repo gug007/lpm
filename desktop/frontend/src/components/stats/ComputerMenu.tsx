@@ -3,8 +3,7 @@ import { Check, ChevronDown, Layers } from "lucide-react";
 import type { UsageMachine } from "../../types";
 import { formatTokenCount } from "../../agentUsageFormat";
 import { isLinuxHost } from "../../peer/platform";
-import { ServerIcon } from "../icons";
-import { LaptopIcon } from "../connections/LaptopIcon";
+import { MachineIcon } from "../MachineIcon";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
@@ -20,10 +19,6 @@ interface ComputerMenuProps {
   machines: UsageMachine[];
   selected: string;
   onSelect: (id: string) => void;
-}
-
-function MachineIcon({ machine }: { machine: UsageMachine }) {
-  return isLinuxHost(machine) ? <ServerIcon /> : <LaptopIcon size={14} />;
 }
 
 function Trailing({ tokens, checked }: { tokens?: number; checked: boolean }) {
@@ -69,7 +64,7 @@ export function ComputerMenu({ machines, selected, onSelect }: ComputerMenuProps
         className="flex h-8 max-w-[220px] items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] pl-2.5 pr-2 text-xs font-medium text-[var(--text-secondary)] transition-colors duration-[120ms] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-blue)]"
       >
         <span className="flex shrink-0 items-center">
-          {current ? <MachineIcon machine={current} /> : <Layers size={14} />}
+          {current ? <MachineIcon server={isLinuxHost(current)} /> : <Layers size={14} />}
         </span>
         <span className="truncate">{current ? machineLabel(current) : allLabel}</span>
         <ChevronDown size={13} className="shrink-0 text-[var(--text-muted)]" />
@@ -91,7 +86,7 @@ export function ComputerMenu({ machines, selected, onSelect }: ComputerMenuProps
           {machines.map((machine) => (
             <ContextMenuItem
               key={machine.id}
-              icon={<MachineIcon machine={machine} />}
+              icon={<MachineIcon server={isLinuxHost(machine)} />}
               label={machineLabel(machine)}
               description={machineStatus(machine)}
               title={machine.error}

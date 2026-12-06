@@ -1,13 +1,17 @@
 "use client";
 
-import { useRef, useState, type ReactNode, type Ref } from "react";
+import { useRef, type ReactNode, type Ref } from "react";
 import { DemoHintPill } from "./demo-hint-pill";
-import { DemoInvite } from "./demo-invite";
 import { WINDOW_FRAME } from "./demo-window";
 import type { Tour, TourHandle, TourState } from "./tour";
 import { useDemoFrame, type TurnEnd } from "./use-demo-frame";
-import { useParked } from "./use-parked";
+import { useOnScreen } from "./use-on-screen";
+import { useScrolled } from "./use-scrolled";
 import { useHintExpiry, useTourHint } from "./use-tour-hint";
+
+// How far down the page a visitor scrolls to say they're reading on, and the
+// demo in the first screen may start.
+const SCROLL_CUE_PX = 48;
 
 type Props = {
   height: string;
@@ -47,26 +51,26 @@ export function DemoFrame({
 }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const parked = useParked(frameRef) && !cover;
+  const onScreen = useOnScreen(frameRef);
+  // A cover takes the window over, so the tour waits behind it.
+  const seen = onScreen.seen && !cover;
+  const parked = onScreen.parked && !cover;
+  const scrolled = useScrolled(SCROLL_CUE_PX);
   const pill = useTourHint(tour);
-  // Up until the visitor does anything in the window or the step list.
-  const [invited, setInvited] = useState(Boolean(tour?.invite));
-  const opening = tour?.opening ?? 0;
   const { shown, progress } = useDemoFrame({
     iframeRef,
     tour,
-    parked,
+    // The visitor is looking: the window is in view and they have scrolled
+    // toward it, or they arrived with most of it on screen already.
+    cued: seen && (scrolled || parked),
+    seen,
     tourRef,
-    onTour,
     onTurnEnd,
-    onStage: (stage) => {
-      pill.advance(stage);
-      if (stage > opening) setInvited(false);
+    onState: (next) => {
+      onTour?.(next);
+      pill.advance(next.stage);
     },
-    onInteract: () => {
-      pill.hide();
-      setInvited(false);
-    },
+    onInteract: pill.hide,
   });
   useHintExpiry(pill, shown && parked);
 
@@ -91,13 +95,6 @@ export function DemoFrame({
             </span>
           )}
         </div>
-      )}
-      {tour?.invite && (
-        <DemoInvite
-          iframeRef={iframeRef}
-          invite={tour.invite}
-          hidden={!shown || !parked || !invited}
-        />
       )}
       {pill.hint.text && (
         <DemoHintPill

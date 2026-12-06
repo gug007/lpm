@@ -14,6 +14,8 @@ interface MachineClaudeStore {
   machines: Record<string, MachineClaudeAccounts>;
   // The connected machines' names, by slug.
   aliases: Record<string, string>;
+  // The connected machines that are servers rather than desktops, by slug.
+  servers: Record<string, boolean>;
   // Per machine, pool key -> the suggestion ("current>pick") put off here.
   dismissed: Record<string, Record<string, string>>;
   load: (slug: string) => Promise<MachineClaudeAccounts>;
@@ -38,6 +40,7 @@ function unchangedParts(prev: MachineClaudeAccounts | undefined, next: MachineCl
 export const useMachineClaudeStore = create<MachineClaudeStore>((set, get) => ({
   machines: {},
   aliases: {},
+  servers: {},
   dismissed: {},
 
   load: async (slug) => {
@@ -74,9 +77,10 @@ export const useMachineClaudeStore = create<MachineClaudeStore>((set, get) => ({
 // A machine is read when it connects, and afresh when it comes back.
 const offPeers = watchConnectedPeers((peers) => {
   const aliases = Object.fromEntries(peers.map((p) => [p.slug, p.alias]));
+  const servers = Object.fromEntries(peers.map((p) => [p.slug, !!p.server]));
   const { machines, load } = useMachineClaudeStore.getState();
   const kept = Object.fromEntries(Object.entries(machines).filter(([slug]) => slug in aliases));
-  useMachineClaudeStore.setState({ aliases, machines: kept });
+  useMachineClaudeStore.setState({ aliases, servers, machines: kept });
   for (const { slug } of peers) {
     if (!(slug in kept)) load(slug).catch(() => {});
   }

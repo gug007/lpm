@@ -84,6 +84,30 @@ export function reveal(el: HTMLElement): void {
   }
 }
 
+// Resolves once at least half of an element is in the visitor's view, or
+// after `timeoutMs`. An observer in a frame measures against the page's own
+// viewport, so on the website this waits for the visitor to scroll the page to
+// the element; nothing here scrolls it for them.
+export function onScreen(el: Element, timeoutMs: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      resolve();
+    };
+    // A hair under the threshold: the ratio a crossing reports is the
+    // threshold itself, and floating point does not always agree.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting && e.intersectionRatio >= 0.49)) done();
+      },
+      { threshold: 0.5 },
+    );
+    const timer = window.setTimeout(done, timeoutMs);
+    observer.observe(el);
+  });
+}
+
 export function click(el: HTMLElement, button: 0 | 2 = 0): void {
   reveal(el);
   const { x, y } = center(el);

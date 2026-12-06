@@ -243,8 +243,9 @@ export function trackTokenUsageDemo(action: TokenUsageDemoAction): void {
   window.gtag("event", "token_usage_demo", { action });
 }
 
-// "watch" is choosing the video over a slow load.
-export type DemoAction = "window" | "step" | "replay" | "watch";
+// "watch" is choosing the video over a slow load, and "autoplay" the tour
+// starting by itself.
+export type DemoAction = "window" | "step" | "replay" | "watch" | "autoplay";
 
 const demoReported = new Set<string>();
 

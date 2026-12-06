@@ -4,8 +4,8 @@ import { useState, type ReactNode } from "react";
 import { StateLegend } from "./before-after-state-legend";
 
 // The phone layout: dragging a line sideways fights the page's scroll, so a
-// two-way switch swaps the pictures instead. They share one stage, so the Claude
-// prompt stays in place across the fade.
+// two-way switch swaps the pictures instead. They share one stage, so each
+// window fades into its own spot in lpm.
 type Side = "before" | "after";
 
 const OPTIONS: { side: Side; label: string }[] = [
@@ -49,7 +49,7 @@ export function BeforeAfterSwitch({
           ))}
         </div>
         <div className="@container">
-          <div className="relative h-[42em] overflow-hidden rounded-[14px] text-[calc(100cqw/39)] ring-1 ring-black/[0.06] shadow-[0_24px_60px_-30px_rgba(0,0,0,0.45)] dark:ring-white/10 dark:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.9)]">
+          <div className="relative h-[36em] overflow-hidden rounded-[14px] text-[calc(100cqw/39)] ring-1 ring-black/[0.06] shadow-[0_24px_60px_-30px_rgba(0,0,0,0.45)] dark:ring-white/10 dark:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.9)]">
             <div className={`${LAYER} ${side === "before" ? "" : "invisible opacity-0"}`}>{before}</div>
             <div className={`${LAYER} ${side === "after" ? "" : "invisible opacity-0"}`}>{after}</div>
           </div>

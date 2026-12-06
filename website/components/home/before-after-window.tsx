@@ -49,13 +49,15 @@ export function PileWindowCard({ win, layout }: { win: PileWindow; layout: Layou
       {/* A too-long line fades off the edge the way it would in a real pane;
           a hard cut is what makes a replica look like clip art. */}
       <div className="overflow-hidden px-[0.75em] py-[0.5em] font-mono [mask-image:linear-gradient(to_right,#000_93%,transparent)] [-webkit-mask-image:linear-gradient(to_right,#000_93%,transparent)]">
+        {/* A window shows the tail of its scrollback, so its top row never
+            opens on a blank line. */}
         {lines.map((l, i) => (
           <TerminalLine
             key={i}
-            line={l}
-            size={`text-[0.95em] ${win.session ? "leading-[1.5]" : "leading-[1.45]"}`}
+            line={i === 0 ? { ...l, gap: false } : l}
+            size="text-[0.95em] leading-[1.45]"
             fallback="text-[#9a9a9a]"
-            gapClass={win.session ? "mt-[1.5em]" : "mt-[1.45em]"}
+            gapClass="mt-[1.45em]"
           />
         ))}
       </div>

@@ -23,7 +23,7 @@ type TourStepCopy = {
   title: string;
   body: string;
   // How long after the previous step lands this one does, on a clock that
-  // starts as the frame parks in the viewport.
+  // starts as the tour starts playing.
   leadMs: number;
   // Replaces the pill's line once this step has happened.
   hint?: TourHint;
@@ -31,23 +31,14 @@ type TourStepCopy = {
 
 export type TourStep = TourAction &
   TourStepCopy & {
-    // When the opening tour lands this step.
+    // When the mimed tour does this step.
     beatMs: number;
   };
-
-// A control the visitor is asked to click first, named by its label on screen,
-// and the line that asks. A tour with one waits for the visitor instead of
-// playing itself.
-export type TourInvite = { button: string; hint: string };
 
 export type Tour = {
   steps: TourStep[];
   // The pill's opening line, up while the tour gets going.
   hint: TourHint;
-  invite?: TourInvite;
-  // How many steps the frame lands, unmimed, before it is shown, so the window
-  // opens on a project already at work rather than an empty pane.
-  opening?: number;
   // Seeded projects this frame leaves out, so a tour can add one of those
   // folders as a new project.
   omitProjects?: string[];
@@ -187,8 +178,6 @@ export function defineTour(
   steps: TourStepInput[],
   opts: {
     hint?: TourHint;
-    invite?: TourInvite;
-    opening?: number;
     omitProjects?: string[];
     done?: string;
   } = {},
@@ -197,8 +186,6 @@ export function defineTour(
   return {
     hint: opts.hint ?? OPENING_HINT,
     done: opts.done ?? DONE_LINE,
-    ...(opts.invite ? { invite: opts.invite } : {}),
-    ...(opts.opening ? { opening: opts.opening } : {}),
     ...(opts.omitProjects ? { omitProjects: opts.omitProjects } : {}),
     steps: steps.map((input) => {
       const step: TourAction & Partial<TourStepCopy> =
@@ -210,31 +197,25 @@ export function defineTour(
   };
 }
 
-// The home page's tour: boot a project, then put both agents to work on it.
-// The window opens with saas-app already up and Claude Code on a task, so the
-// first thing a visitor sees is the product at work; the next click, Codex, is
-// theirs, so they try instead of watch.
+// The home page's tour: boot a project, then put both agents to work on it,
+// with shorter pauses than the catalog's between the first steps, as the
+// visitor has only just started watching.
 export const HOME_TOUR = defineTour(
-  ["start", "agent", "prompt", "codex", "codexPrompt"],
+  [
+    "start",
+    { id: "agent", leadMs: 2600 },
+    { id: "prompt", leadMs: 1400 },
+    "codex",
+    "codexPrompt",
+  ],
   {
     done: "You ran the whole loop: services up, two agents on one project.",
-    opening: 3,
-    invite: {
-      button: "Codex",
-      hint: "Claude Code is on a task. Click Codex to put a second agent on it.",
-    },
   },
 );
 
 // How many steps have happened in the window, whoever did them, and whether
 // the mimed tour is still doing them.
 export type TourState = { stage: number; playing: boolean };
-
-// The step list starts where the window opens: past the opening steps, which
-// land behind the placeholder rather than tick by while the demo loads.
-export function tourStart(tour: Tour): TourState {
-  return { stage: tour.opening ?? 0, playing: false };
-}
 
 // Runs the demo up to and including a step — by its place in the tour, since a
 // tour can take the same kind of step twice — the way a visitor clicking

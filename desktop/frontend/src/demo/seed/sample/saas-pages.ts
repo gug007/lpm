@@ -9,57 +9,6 @@ const BASE_STYLE = `
   .muted { color: var(--lpm-muted); }
 `;
 
-export const DEPLOYS_PAGE: SeedPage = {
-  data: {
-    days: [
-      { day: "Sun", deploys: 1, failed: 0 },
-      { day: "Mon", deploys: 3, failed: 0 },
-      { day: "Tue", deploys: 2, failed: 0 },
-      { day: "Wed", deploys: 4, failed: 0 },
-      { day: "Thu", deploys: 2, failed: 0 },
-      { day: "Fri", deploys: 3, failed: 1 },
-      { day: "Sat", deploys: 1, failed: 0 },
-    ],
-    last: "2 h ago",
-    failure: "Fri: migration timed out, rolled back",
-  },
-  html: `<!doctype html>
-<style>${BASE_STYLE}
-  .wrap { padding: 12px 14px; }
-  .top { display: flex; justify-content: space-between; align-items: baseline; }
-  .total { font-size: 15px; font-weight: 600; }
-  .bars { display: flex; align-items: flex-end; gap: 6px; height: 84px; margin-top: 10px;
-    border-bottom: 1px solid var(--lpm-border); }
-  .bar { flex: 1; border-radius: 3px 3px 0 0; background: var(--lpm-accent); }
-  .bar.failed { background: var(--lpm-red); }
-  .days { display: flex; gap: 6px; margin-top: 4px; font-size: 10px; }
-  .days span { flex: 1; text-align: center; }
-  .note { margin-top: 10px; }
-</style>
-<div class="wrap">
-  <div class="top"><span class="total" id="total"></span><span class="muted" id="last"></span></div>
-  <div class="bars" id="bars"></div>
-  <div class="days muted" id="days"></div>
-  <div class="note muted" id="note"></div>
-</div>
-<script>
-  function draw(d) {
-    if (!d) return;
-    var total = 0, most = 1;
-    d.days.forEach(function (x) { total += x.deploys; most = Math.max(most, x.deploys); });
-    document.getElementById("total").textContent = total + " deploys this week";
-    document.getElementById("last").textContent = "last " + d.last;
-    document.getElementById("bars").innerHTML = d.days.map(function (x) {
-      return '<span class="bar' + (x.failed ? " failed" : "") + '" style="height:' + (x.deploys / most) * 100 + '%"></span>';
-    }).join("");
-    document.getElementById("days").innerHTML = d.days.map(function (x) { return "<span>" + x.day + "</span>"; }).join("");
-    document.getElementById("note").textContent = d.failure;
-  }
-  draw(lpm.data);
-  lpm.onData(draw);
-</script>`,
-};
-
 export const REVENUE_PAGE: SeedPage = {
   data: {
     mrr: 48210,

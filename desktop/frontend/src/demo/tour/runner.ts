@@ -1,7 +1,7 @@
 import { wait } from "../wait";
 import * as cursor from "./cursor";
 import { doneCheck, stepDone, stepProject } from "./done";
-import { center, click, reveal, type, waitFor } from "./dom";
+import { center, click, onScreen, reveal, type, waitFor } from "./dom";
 import type { TourStepWire } from "./protocol";
 import { STEPS, type StepContext } from "./steps";
 
@@ -10,6 +10,9 @@ const LAND_MS = 6000;
 // Even a step done without the pointer waits a beat, as a person would, for
 // the menu or dialog the last one closed to go.
 const QUIET_GAP_MS = 250;
+// How long the pointer waits for the visitor to scroll a control into view
+// before it clicks it anyway.
+const SEEN_MS = 2500;
 
 type Report = (stage: number, playing: boolean) => void;
 
@@ -75,13 +78,12 @@ export class TourRunner {
     });
   }
 
-  // Lands whatever is left, or every step up to `last`, without miming it, as
-  // when the frame scrolls away or opens on a tour already under way.
-  settle(last = this.steps.length - 1): void {
+  // Lands whatever is left without miming it, as when the frame scrolls away
+  // mid-tour.
+  settle(): void {
     const token = this.cancel();
-    const end = Math.min(last, this.steps.length - 1);
     this.enqueue(async () => {
-      for (let i = this.stage(); i <= end; i++) if (!(await this.perform(i, true, token))) break;
+      for (let i = this.stage(); i < this.steps.length; i++) if (!(await this.perform(i, true, token))) break;
     });
   }
 
@@ -114,8 +116,11 @@ export class TourRunner {
         if (quiet) await wait(QUIET_GAP_MS);
         else if (token === this.run) {
           reveal(el);
-          await cursor.moveTo(center(el));
-          await cursor.tap();
+          await onScreen(el, SEEN_MS);
+          if (token === this.run) {
+            await cursor.moveTo(center(el));
+            await cursor.tap();
+          }
         }
         click(el, button);
       },

@@ -30,21 +30,19 @@ export type TourAction =
   | { id: "runAction"; action: string }
   | { id: "copy"; project: string; mode: CopyMode };
 
-// A step as it crosses the frame: the action, and when the opening tour plays
-// it (ms from the moment the frame parks in view).
+// A step as it crosses the frame: the action, and when the mimed tour does it
+// (ms from the moment the tour starts playing).
 export type TourStepWire = TourAction & { beatMs: number };
 
 export type HostMessage =
   | { source: typeof SOURCE; type: "tour"; steps: TourStepWire[] }
-  // The frame is parked in view: mime the tour on its beats.
+  // The visitor is looking at the frame: mime the tour on its beats.
   | { source: typeof SOURCE; type: "play" }
   // A step pill was clicked: carry out every step up to and including it.
   | { source: typeof SOURCE; type: "run"; index: number }
-  // The frame left the screen mid-tour: land the remaining steps quietly.
+  // The frame left the screen mid-tour, or the visitor prefers less motion:
+  // land the remaining steps quietly.
   | { source: typeof SOURCE; type: "settle" }
-  // Before the frame is shown: land every step up to and including this one
-  // quietly, so the window opens with them already done.
-  | { source: typeof SOURCE; type: "land"; index: number }
   // A config preview's project is now this file, as if it had just been saved.
   | { source: typeof SOURCE; type: "config"; yaml: string };
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bell, Check } from "lucide-react";
 import type { AgentState } from "./before-after-project-row";
-import { ROWS } from "./before-after-sidebar";
+import { SHOT_AGENTS } from "./before-after-shot";
 
 const PILL =
   "inline-flex h-6 cursor-pointer items-center gap-[5px] rounded-full border px-2.5 text-xs font-medium transition-[border-color,background-color,box-shadow] duration-150";
@@ -23,18 +23,10 @@ const PILL_TONE: Record<AgentState, { idle: string; on: string }> = {
   },
 };
 
-const CLI_NAME: Record<string, string> = { claude: "Claude", codex: "Codex" };
-
 function describe(state: AgentState): string {
-  const row = ROWS.find((r) => r.agent?.state === state);
-  if (!row?.agent) return "";
-  const cli = CLI_NAME[row.agent.name] ?? row.agent.name;
-  const what = {
-    waiting: `${cli} asks to run npm run db:migrate`,
-    working: `${cli} has been working for ${row.agent.elapsed}`,
-    done: `${cli} finished in ${row.agent.elapsed}`,
-  }[state];
-  return `${row.name}: ${what}`;
+  return SHOT_AGENTS.filter((a) => a.state === state)
+    .map((a) => `${a.project}: ${a.cli} ${a.doing}`)
+    .join(" · ");
 }
 
 const CHIPS: { state: AgentState; label: ReactNode }[] = [

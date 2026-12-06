@@ -1,5 +1,5 @@
+import { LpmShot } from "./before-after-app-shot";
 import { STAGES, WINDOWS, type Layout } from "./before-after-data";
-import { LpmReplica } from "./before-after-replica";
 import { PileWindowCard } from "./before-after-window";
 
 // Both pictures stand on the same desk, so the divider only ever changes what is
@@ -25,7 +25,7 @@ export function LpmLayer({ layout }: { layout: Layout }) {
         className="absolute"
         style={{ left: `${lpm.x}em`, top: `${lpm.y}em`, width: `${lpm.w}em`, height: `${lpm.h}em` }}
       >
-        <LpmReplica compact={layout === "phone"} />
+        <LpmShot />
       </div>
     </div>
   );

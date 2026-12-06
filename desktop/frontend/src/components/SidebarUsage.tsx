@@ -213,6 +213,8 @@ export function SidebarUsage({ onOpen }: { onOpen: () => void }) {
           </button>
         );
         const spent = spentLine(row);
+        // Another machine's logins are not this Mac's, so its card says whose they are.
+        const subtitle = [row.subtitle, machineName && `on ${machineName}`].filter(Boolean).join(" · ") || undefined;
 
         // Only a row backed by a usage snapshot has a card to show; one that
         // knows nothing but the day's spend keeps the plain tooltip.
@@ -227,7 +229,7 @@ export function SidebarUsage({ onOpen }: { onOpen: () => void }) {
               content={
                 <span className="flex flex-col gap-0.5">
                   <span className="font-medium">{row.label}</span>
-                  {row.subtitle && <span className="opacity-70">{row.subtitle}</span>}
+                  {subtitle && <span className="opacity-70">{subtitle}</span>}
                   {note && <span>{note.text}</span>}
                   {spent && <span className="tabular-nums">{spent}</span>}
                   <span className="opacity-70">No usage window reported yet.</span>
@@ -248,7 +250,7 @@ export function SidebarUsage({ onOpen }: { onOpen: () => void }) {
                   data={row.data}
                   now={now}
                   title={row.label}
-                  subtitle={row.subtitle}
+                  subtitle={subtitle}
                   stacked
                   fiveHourFirst={row.windowShort === "5h"}
                   footer={

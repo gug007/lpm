@@ -5,7 +5,6 @@ import {
   HOME_TOUR,
   type TourHandle,
   type TourState,
-  tourStart,
 } from "@/components/home/tour";
 import { DemoFrame } from "@/components/home/demo-frame";
 import { DemoAlertsToggle } from "@/components/home/demo-alerts-toggle";
@@ -40,9 +39,7 @@ export function DemoWorkspace() {
   // matches the server HTML at every width.
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
   const [start, setStart] = useState<DemoStart | null>(null);
-  const [tour, setTour] = useState<TourState>(() =>
-    tourStart(HOME_TOUR),
-  );
+  const [tour, setTour] = useState<TourState>({ stage: 0, playing: false });
   const tourRef = useRef<TourHandle>(null);
   const alerts = useDemoAlerts();
   const runStep = useCallback(
@@ -52,7 +49,7 @@ export function DemoWorkspace() {
   // A fresh key remounts the sample at its first frame, tour and all.
   const [sampleRun, setSampleRun] = useState(0);
   const pick = useCallback((next: DemoStart) => {
-    setTour(tourStart(HOME_TOUR));
+    setTour({ stage: 0, playing: false });
     setSampleRun((n) => n + 1);
     setStart(next);
   }, []);

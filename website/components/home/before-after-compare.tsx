@@ -5,8 +5,8 @@ import { MoveHorizontal } from "lucide-react";
 import { MAX, MIN, useSplitSlider } from "./before-after-slider";
 
 // One desk, two pictures laid out on the same spots: dragging the line trades
-// each window for its place in lpm, and the buried Claude prompt comes to the
-// front where it lay. The stage sets 1em to 1% of its width, so the drawings
+// each window for its place in lpm, and the buried Codex question turns into a
+// bell in the sidebar. The stage sets 1em to 1% of its width, so the drawings
 // scale with the column instead of by breakpoint.
 const STAGE =
   "relative isolate h-[47.5em] cursor-ew-resize touch-pan-y overflow-hidden rounded-2xl text-[1cqw] ring-1 ring-black/[0.06] shadow-[0_24px_60px_-30px_rgba(0,0,0,0.45)] dark:ring-white/10 dark:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.9)]";

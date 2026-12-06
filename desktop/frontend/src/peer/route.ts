@@ -23,6 +23,7 @@ import {
   translateResult,
 } from "./router";
 import { MACHINE } from "../machineWords";
+import { isLinuxHost } from "./platform";
 
 export { GLOBAL_PEER_EVENTS };
 
@@ -30,9 +31,10 @@ interface PeerMeta {
   slug: string;
   connected: boolean;
   alias: string;
+  server: boolean;
 }
 
-export type ConnectedPeer = Pick<PeerMeta, "slug" | "alias">;
+export type ConnectedPeer = Pick<PeerMeta, "slug" | "alias" | "server">;
 
 let peers: PeerMeta[] = [];
 // Last good translated project list per peer and when it came, served when a
@@ -71,11 +73,14 @@ async function refreshPeers(): Promise<void> {
       connected: boolean;
       alias?: string;
       host?: string;
+      platform?: string;
+      headless?: boolean;
     }[];
     peers = list.map((p) => ({
       slug: p.slug,
       connected: !!p.connected,
       alias: p.alias || p.host || MACHINE.anotherMachine,
+      server: isLinuxHost(p),
     }));
     const present = new Set(peers.map((p) => p.slug));
     for (const cache of [peerListCache, peerJobsCache]) {
@@ -322,7 +327,7 @@ export function subscribePeerGlobalEvent(
 // whenever they change.
 export function watchConnectedPeers(callback: (peers: ConnectedPeer[]) => void): () => void {
   const notify = () =>
-    callback(peers.filter((p) => p.connected).map(({ slug, alias }) => ({ slug, alias })));
+    callback(peers.filter((p) => p.connected).map(({ slug, alias, server }) => ({ slug, alias, server })));
   const off = onPeersChanged(notify);
   if (registryLoaded) notify();
   return off;

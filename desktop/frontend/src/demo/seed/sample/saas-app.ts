@@ -1,11 +1,11 @@
 import type { AgentTask, SeedAction, SeedProject, SeedService } from "../types";
 import { claudeAction, codexAction } from "./agents";
 import type { ChangeSpec } from "./changes";
-import { CALVER, DAY, HOUR, MINUTE, YMD } from "./clock";
+import { CALVER, DAY, HOUR, MINUTE } from "./clock";
 import { defineProject } from "./define";
 import { SAAS_APP_FILES } from "./saas-app-files";
 import { SAAS_APP_ISSUES } from "./saas-app-issues";
-import { DEPLOYS_PAGE, REVENUE_PAGE } from "./saas-pages";
+import { REVENUE_PAGE } from "./saas-pages";
 
 // Mirrors the seeded working-tree diff, so the Review tab shows exactly the
 // changes the visitor just watched Claude make.
@@ -150,38 +150,6 @@ const ACTIONS: SeedAction[] = [
       { text: "", at: 1000 },
       { text: " Test Files  3 passed (3)", color: "default", at: 1100 },
       { text: "      Tests  9 passed (9)", color: "default", at: 1150 },
-    ],
-  },
-  {
-    name: "migrate",
-    label: "Migrate",
-    emoji: "🗄️",
-    cmd: "bin/rails db:migrate",
-    display: "",
-    type: "",
-    confirm: true,
-    durationMs: 900,
-    output: [
-      { text: "$ bin/rails db:migrate", color: "green", at: 50 },
-      { text: `== ${YMD}090100 AddIndexToUsers: migrating =======`, color: "muted", at: 200 },
-      { text: "-- add_index(:users, :email, {:unique=>true})", color: "muted", at: 400 },
-      { text: "   -> 0.0182s", color: "muted", at: 600 },
-      { text: `== ${YMD}090100 AddIndexToUsers: migrated (0.0184s)`, color: "green", at: 850 },
-    ],
-  },
-  {
-    name: "deploys",
-    label: "Deploys",
-    emoji: "📈",
-    cmd: "./scripts/deploy-log.sh",
-    display: "",
-    type: "",
-    popup: { format: "html", title: "Deploys this week", width: 300, height: 196 },
-    page: DEPLOYS_PAGE,
-    durationMs: 600,
-    output: [
-      { text: "$ ./scripts/deploy-log.sh", color: "green", at: 50 },
-      { text: "16 deploys this week, 1 failed (Fri, rolled back)", color: "default", at: 400 },
     ],
   },
   {

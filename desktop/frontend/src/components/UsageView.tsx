@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { StartClaudeLogin } from "../../bridge/commands";
 import { LoaderCircle, RefreshCw, X } from "lucide-react";
-import { toast } from "../notifications/toast";
-import { setClaudeLimitsEnabled } from "../claudeLimits";
 import { useAgentLimits, pickProvider } from "../hooks/useAgentLimits";
+import { useUsageMachine } from "../hooks/useUsageMachine";
+import { useEditableHostSettings } from "../peer/useHostSettings";
+import type { MachineClaudeAccounts } from "../peer/hostClaude";
 import { useUsageReads } from "../hooks/useUsageReads";
 import { useLimitReminders } from "../hooks/useLimitReminders";
 import type { ProviderLimits } from "../hooks/useAgentLimits";
@@ -18,9 +18,13 @@ import { UsageEmptyPanel } from "./UsageEmptyPanel";
 import { UsageAccountWaiting } from "./UsageAccountWaiting";
 import { UsageSkeleton } from "./UsageSkeleton";
 import { UsageSidebarSection } from "./UsageSidebarSection";
+import { UsageMachineMenu } from "./UsageMachineMenu";
+import { MACHINE } from "../machineWords";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { UsageSameLoginCard } from "./UsageSameLoginCard";
 import { ClaudeLoginModal } from "./ClaudeLoginModal";
+import { useClaudeAccountsSource } from "./settings/useClaudeAccountsSource";
+import { useClaudeReadingsOn } from "./settings/useClaudeReadings";
 import type { ClaudeAccount } from "../types";
 
 interface ClaudeCard {
@@ -32,6 +36,7 @@ interface ClaudeCard {
 }
 
 const MAIN_TITLE = "Claude";
+const NO_CLAUDE: MachineClaudeAccounts = { accounts: [], statuses: {}, usage: {}, pool: null };
 
 function titleOf(id: string, accounts: ClaudeAccount[]): string {
   return id === "default" ? MAIN_TITLE : accounts.find((a) => a.id === id)?.label || id;
@@ -48,24 +53,39 @@ interface UsageViewProps {
   onClose?: () => void;
 }
 
+// One computer's plan usage at a time: accounts, their limits and the setting
+// that collects them all belong to a computer.
 export function UsageView({ onClose }: UsageViewProps) {
-  const { limits: map, loading, error, refresh } = useAgentLimits();
-  const reminders = useLimitReminders();
+  const machine = useUsageMachine();
+  const { host } = machine;
+  const { limits: map, loading, error, refresh } = useAgentLimits(host);
+  const localReminders = useLimitReminders();
+  // Reminders fire on this Mac for its own windows.
+  const reminders = host ? undefined : localReminders;
   const now = useNow(true, 30_000);
-  const enabled = useSettingsStore((s) => s.claudeLimitsEnabled ?? false);
-  const { stats: todayStats } = useTokensToday();
-  const accounts = useAccountsStore((s) => s.accounts);
-  const statuses = useAccountsStore((s) => s.statuses);
-  const pinned = useAccountsStore((s) => s.usage);
+  const localEnabled = useSettingsStore((s) => s.claudeLimitsEnabled ?? false);
+  const [hostSettings, updateHost] = useEditableHostSettings(host);
+  const turnReadings = useClaudeReadingsOn(host, host ? updateHost : undefined);
+  const { stats: todayStats } = useTokensToday(true, host);
+  const claude = useClaudeAccountsSource(host);
+  const { accounts, statuses, usage: pinned } = claude ?? NO_CLAUDE;
   const hydrateAccounts = useAccountsStore((s) => s.hydrate);
   const [busy, setBusy] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [loginAccount, setLoginAccount] = useState<ClaudeAccount | null>(null);
-  const reads = useUsageReads(map, refresh);
+  const reads = useUsageReads(map, refresh, host);
+
+  // A machine too old to share its settings is taken as collecting usage once
+  // a reading from it arrives.
+  const enabled = host
+    ? (hostSettings?.claudeLimitsEnabled ?? Object.values(map).some((v) => v.provider === "claude"))
+    : localEnabled;
+
+  const hydrate = () => (host ? claude?.refresh() : hydrateAccounts());
 
   useEffect(() => {
-    void hydrateAccounts();
-  }, [hydrateAccounts]);
+    if (!host) void hydrateAccounts();
+  }, [host, hydrateAccounts]);
 
   const claudeCards = useMemo<ClaudeCard[]>(() => {
     if (!enabled) return [];
@@ -134,9 +154,7 @@ export function UsageView({ onClose }: UsageViewProps) {
     if (busy) return;
     setBusy(true);
     try {
-      await setClaudeLimitsEnabled(next);
-    } catch (err) {
-      toast.error(String(err));
+      await turnReadings(next);
     } finally {
       setBusy(false);
     }
@@ -148,9 +166,14 @@ export function UsageView({ onClose }: UsageViewProps) {
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold tracking-tight">Usage</h1>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-            Live plan usage for your AI coding tools
+            {machine.others.length > 0
+              ? `Live plan usage on ${machine.name ?? MACHINE.thisMachine}`
+              : "Live plan usage for your AI coding tools"}
           </p>
         </div>
+        {machine.others.length > 0 && (
+          <UsageMachineMenu host={host} name={machine.name} others={machine.others} onPick={machine.pick} />
+        )}
         {enabled && (
           <button
             type="button"
@@ -164,7 +187,7 @@ export function UsageView({ onClose }: UsageViewProps) {
         <button
           type="button"
           onClick={() => {
-            void hydrateAccounts();
+            void hydrate();
             void reads.refresh();
           }}
           disabled={loading}
@@ -304,17 +327,17 @@ export function UsageView({ onClose }: UsageViewProps) {
         )}
       </div>
 
-      {loginAccount && (
+      {loginAccount && claude && (
         <ClaudeLoginModal
           account={loginAccount}
-          startLogin={(id) => StartClaudeLogin(id)}
+          startLogin={claude.startLogin}
           status={{
             signedIn: statuses[loginAccount.id]?.signedIn ?? false,
             email: statuses[loginAccount.id]?.email ?? "",
             planLabel: "",
             sameAsName: sameAsNameOf(loginAccount.id),
           }}
-          refresh={hydrateAccounts}
+          refresh={claude.refresh}
           onClose={() => {
             setLoginAccount(null);
             void reads.refresh();

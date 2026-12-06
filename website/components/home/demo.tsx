@@ -7,7 +7,6 @@ import {
   type Tour,
   type TourHandle,
   type TourState,
-  tourStart,
 } from "@/components/home/tour";
 import { DemoCaption } from "@/components/home/demo-caption";
 import { DemoFrame } from "@/components/home/demo-frame";
@@ -236,7 +235,7 @@ function DemoStage({
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
   const { ref, inView } = useInView<HTMLDivElement>("600px 0px");
   const idle = useIdle();
-  const [tour, setTour] = useState<TourState>(() => tourStart(script));
+  const [tour, setTour] = useState<TourState>({ stage: 0, playing: false });
   const tourRef = useRef<TourHandle>(null);
   const alerts = useDemoAlerts();
   // The video a visitor picked over waiting for the demo.
@@ -249,10 +248,10 @@ function DemoStage({
   // reset that cannot leave a stray tab or a half-run cursor behind.
   const [demoRun, setDemoRun] = useState(0);
   const restart = useCallback(() => {
-    setTour(tourStart(script));
+    setTour({ stage: 0, playing: false });
     setWatching(false);
     setDemoRun((n) => n + 1);
-  }, [script]);
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 768px)");

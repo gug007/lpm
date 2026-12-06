@@ -41,7 +41,6 @@ export function connectTour(): void {
     else if (message.type === "play") runner.play();
     else if (message.type === "run") runner.runTo(message.index);
     else if (message.type === "settle") runner.settle();
-    else if (message.type === "land") runner.settle(message.index);
   });
 
   const takeOver = (e: Event) => {
