@@ -75,6 +75,7 @@
   .stack i:last-of-type { border-radius: var(--round, 4px) var(--round, 4px) 0 0; }
   .many .stack { --round: 3px; gap: 1px; } .thin-cols .stack { --round: 1.5px; }
   .cap { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding-bottom: 3px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+  .cap.spare, .pointing .plot :not(.on) > .stack > .peak { display: none; } .pointing .plot .on > .stack > .spare { display: block; }
   .ticks { height: 42px; font-size: 11px; color: var(--muted); } .many .ticks { height: 30px; }
   .ticks > * { align-items: flex-start; }
   .tick { position: absolute; top: 7px; white-space: nowrap; text-align: center; line-height: 16px; }
@@ -233,10 +234,10 @@
     const empty = () => ahead.map(() => h("div", ""));
     const cols = list.map((p, i) => {
       const live = parts(p, split).filter((part) => part[2] > 0);
-      const cap = wide >= 26 || i === peak;
+      const cap = "cap" + (wide >= 26 ? "" : i === peak ? " peak" : " spare");
       const outline = ghost > 0 && i === last && h("span", { class: "ghost", style: `height:${(ghost / top) * 100}%` }, !many && size(p) < ghost * 0.85 && h("span", "", fmt(ghost)));
       return col(p, outline, h("div", { class: "stack", style: `height:${(size(p) / top) * 100}%` },
-        live.map(([kind, , count]) => h("i", { class: kind, style: `flex-grow:${count}` })), cap && h("span", "cap", fmt(size(p)))));
+        live.map(([kind, , count]) => h("i", { class: kind, style: `flex-grow:${count}` })), h("span", cap, fmt(size(p)))));
     });
     const ticks = list.map((p, i) => col(p, (last - i) % every === 0 && i * wide + wide / 2 >= (i ? 12 : 0) && h("div", "tick", every < 7 || i === last ? brief(p.tick) : p.day,
       axis && wide >= 58 && (p.current ? h("small", "", "so far") : p.first && h("small", "", p.first)))));

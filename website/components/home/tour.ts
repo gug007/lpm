@@ -230,6 +230,12 @@ export const HOME_TOUR = defineTour(
 // the mimed tour is still doing them.
 export type TourState = { stage: number; playing: boolean };
 
+// The step list starts where the window opens: past the opening steps, which
+// land behind the placeholder rather than tick by while the demo loads.
+export function tourStart(tour: Tour): TourState {
+  return { stage: tour.opening ?? 0, playing: false };
+}
+
 // Runs the demo up to and including a step — by its place in the tour, since a
 // tour can take the same kind of step twice — the way a visitor clicking
 // through the window would.

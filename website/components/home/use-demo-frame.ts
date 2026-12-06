@@ -65,6 +65,7 @@ export function useDemoFrame({
   const [ready, setReady] = useState(false);
   const [downloaded, setDownloaded] = useState(0);
   const [opened, setOpened] = useState(!tour?.opening);
+  const openedRef = useRef(opened);
   const hooksRef = useRef({ onTour, onStage, onInteract, onTurnEnd });
   // Read when the app asks for it rather than on every render: a page hands
   // the same tour in for the life of the frame.
@@ -106,7 +107,11 @@ export function useDemoFrame({
       if (message.type === "state") {
         const { stage, playing } = message;
         playingRef.current = playing;
-        if (stage >= (tourConfigRef.current?.opening ?? 0)) setOpened(true);
+        if (!openedRef.current) {
+          if (stage < (tourConfigRef.current?.opening ?? 0)) return;
+          openedRef.current = true;
+          setOpened(true);
+        }
         hooksRef.current.onStage(stage);
         hooksRef.current.onTour?.({ stage, playing });
         return;
