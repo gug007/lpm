@@ -91,12 +91,45 @@ describe("event schedules", () => {
     expect(first("ciFailed")).toEqual({ value: "commit", label: "Once per commit" });
     expect(first("prReviewed")).toEqual({ value: "commit", label: "Once per review" });
     expect(first("prOpened")).toEqual({ value: "commit", label: "Once per PR" });
+    expect(first("mailReceived")).toEqual({ value: "commit", label: "Once per email" });
+  });
+
+  it("narrow an email by its Gmail search and account, and say so", () => {
+    const draft = eventDraft({
+      eventOn: "mailReceived",
+      eventSearch: "  from:northwind   has:attachment ",
+      eventAccount: " Personal ",
+      eventBranches: "main",
+    });
+    const schedule = buildJobPayload(draft).schedule;
+    expect(schedule).toEqual({ on: "mailReceived", search: "from:northwind has:attachment", account: "Personal" });
+    expect(describeDraftSchedule(draft)).toBe(
+      "When an email arrives in Personal matching from:northwind has:attachment",
+    );
+    expect(buildJobPayload({ ...draft, eventSearch: "", eventAccount: "" }).schedule).toEqual({ on: "mailReceived" });
+    expect(describeFirstRun(draftToSchedule({ ...draft, eventAccount: "" }))).toEqual({
+      first: "Runs when an email arrives matching from:northwind has:attachment",
+    });
+    const read = payloadToDraft({ label: "Invoices", schedule, run: { prompt: "Book it." } });
+    expect([read.eventOn, read.eventSearch, read.eventAccount]).toEqual([
+      "mailReceived",
+      "from:northwind has:attachment",
+      "Personal",
+    ]);
   });
 
   it("refuse an action an agent's finish would start", () => {
     const draft = eventDraft({ eventOn: "agentFinished", runMode: "action", action: "claude" });
     expect(validateJobDraft(draft)).toBe("An agent finishing can start a prompt or a command, not an action.");
     expect(validateJobDraft({ ...draft, eventOn: "ciFailed" })).toBeNull();
+  });
+
+  it("ask a global email automation where it runs", () => {
+    const draft = eventDraft({ eventOn: "mailReceived", everyProject: true });
+    expect(validateJobDraft(draft)).toBe(
+      "An email starts one run: pick the projects this automation runs in, or run it on its own.",
+    );
+    expect(validateJobDraft({ ...draft, everyProject: false })).toBeNull();
   });
 
   it("split typed names on commas and drop blanks and repeats", () => {

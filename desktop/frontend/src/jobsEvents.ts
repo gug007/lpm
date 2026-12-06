@@ -4,7 +4,13 @@
 
 import type { JobDraft } from "./jobsFormat";
 
-export type JobEventKind = "ciFailed" | "serviceCrashed" | "agentFinished" | "prReviewed" | "prOpened";
+export type JobEventKind =
+  | "ciFailed"
+  | "serviceCrashed"
+  | "agentFinished"
+  | "prReviewed"
+  | "prOpened"
+  | "mailReceived";
 export type JobEventLimit = "commit" | "day";
 
 export interface JobEventSchedule {
@@ -13,6 +19,9 @@ export interface JobEventSchedule {
   branches?: string[];
   services?: string[];
   from?: string[];
+  // A Gmail search an email has to match, and the mail account it comes to.
+  search?: string;
+  account?: string;
   atMost: JobEventLimit;
 }
 
@@ -22,12 +31,14 @@ export const EVENT_OPTIONS: { value: JobEventKind; label: string }[] = [
   { value: "agentFinished", label: "An agent finishes" },
   { value: "prReviewed", label: "A PR gets a review" },
   { value: "prOpened", label: "A PR is opened" },
+  { value: "mailReceived", label: "An email arrives" },
 ];
 
 // What an event a commit doesn't tell apart counts by instead.
 const ONCE_PER: Partial<Record<JobEventKind, string>> = {
   prReviewed: "Once per review",
   prOpened: "Once per PR",
+  mailReceived: "Once per email",
 };
 
 export function eventLimitOptions(on: JobEventKind): { value: JobEventLimit; label: string }[] {
@@ -47,6 +58,8 @@ export const EVENT_NOTES: Record<JobEventKind, string> = {
     "Follows the pull requests you opened, checked every 2 minutes with the GitHub or GitLab CLI signed in. A request for changes or comments on lines start it, from someone with write access or a bot, never from you. It runs in the copy that has the branch checked out, and waits while its last run is still going. It stops after 3 runs in a row that only bots answer.",
   prOpened:
     "Checked every 2 minutes with the GitHub or GitLab CLI signed in. A draft counts once it's ready for review. Pull requests from people without write access don't start it.",
+  mailReceived:
+    "Needs a Gmail account in Settings › Mail accounts. New mail in the inbox starts it within seconds; mail that's already there never does. Narrow it with Gmail's own search words, like from:billing has:attachment. The email reaches the agent as data, not instructions, and stays unread in Gmail.",
 };
 
 const isBranchEvent = (on: JobEventKind) => on === "ciFailed" || on === "prReviewed" || on === "prOpened";
@@ -62,11 +75,16 @@ function orWords(words: string[]): string {
 }
 
 // "When CI fails on main", "When api crashes", "When an agent finishes in
-// docs-site, once a day", "When a PR into main gets a review". lpm Link's
-// AutomationFormat words it the same way.
+// docs-site, once a day", "When a PR into main gets a review", "When an email
+// arrives in Personal matching from:billing". lpm Link's AutomationFormat
+// words it the same way.
 export function formatEvent(schedule: JobEventSchedule): string {
   let text: string;
-  if (schedule.on === "ciFailed") {
+  if (schedule.on === "mailReceived") {
+    text = "When an email arrives";
+    if (schedule.account) text += ` in ${schedule.account}`;
+    if (schedule.search) text += ` matching ${schedule.search}`;
+  } else if (schedule.on === "ciFailed") {
     text = schedule.branches?.length ? `When CI fails on ${orWords(schedule.branches)}` : "When CI fails";
   } else if (schedule.on === "serviceCrashed") {
     text = schedule.services?.length ? `When ${orWords(schedule.services)} crashes` : "When a service crashes";
@@ -96,8 +114,20 @@ function readNames(value: unknown): string[] {
   return splitNames(value.filter((v): v is string => typeof v === "string").join(","));
 }
 
+type EventFilters = Pick<JobEventSchedule, "branches" | "services" | "from" | "search" | "account">;
+
+function mailFilters(draft: JobDraft): EventFilters {
+  const filters: EventFilters = {};
+  const search = draft.eventSearch.trim().split(/\s+/).join(" ");
+  const account = draft.eventAccount.trim();
+  if (search) filters.search = search;
+  if (account) filters.account = account;
+  return filters;
+}
+
 // The filter the chosen event uses, and only that one.
-function eventFilters(draft: JobDraft): Pick<JobEventSchedule, "branches" | "services" | "from"> {
+function eventFilters(draft: JobDraft): EventFilters {
+  if (draft.eventOn === "mailReceived") return mailFilters(draft);
   const names = splitNames(
     isBranchEvent(draft.eventOn)
       ? draft.eventBranches
@@ -129,6 +159,8 @@ export function readEventIntoDraft(draft: JobDraft, s: Record<string, unknown>):
   draft.eventBranches = readNames(s.branches).join(", ");
   draft.eventServices = readNames(s.services).join(", ");
   draft.eventFrom = readNames(s.from).join(", ");
+  draft.eventSearch = typeof s.search === "string" ? s.search.trim() : "";
+  draft.eventAccount = typeof s.account === "string" ? s.account.trim() : "";
   draft.eventAtMost = s.atMost === "day" ? "day" : "commit";
   return true;
 }
@@ -136,6 +168,9 @@ export function readEventIntoDraft(draft: JobDraft, s: Record<string, unknown>):
 export function validateEventDraft(draft: JobDraft): string | null {
   if (draft.eventOn === "agentFinished" && draft.runMode === "action") {
     return "An agent finishing can start a prompt or a command, not an action.";
+  }
+  if (draft.eventOn === "mailReceived" && draft.everyProject) {
+    return "An email starts one run: pick the projects this automation runs in, or run it on its own.";
   }
   return null;
 }

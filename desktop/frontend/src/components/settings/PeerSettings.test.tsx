@@ -92,6 +92,7 @@ describe("PeerSettings", () => {
     expect(navTabs()).toEqual([
       "General",
       "Notifications",
+      "Mail accounts",
       "Terminal",
       "Shortcuts",
       "Agents",
@@ -151,6 +152,7 @@ describe("PeerSettings", () => {
     expect(navTabs()).toEqual([
       "General",
       "Notifications",
+      "Mail accounts",
       "Agents",
       "Accounts & usage",
       "Images & speech",

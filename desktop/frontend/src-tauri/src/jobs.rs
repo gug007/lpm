@@ -65,6 +65,7 @@ const ASK_INSTRUCTION: &str = "If you can't go on without a decision or informat
 pub(crate) mod ask;
 pub(crate) mod askform;
 mod event_happening;
+pub(crate) mod event_mail;
 pub(crate) mod event_pulls;
 pub(crate) mod event_rounds;
 pub(crate) mod event_runs;
@@ -251,6 +252,10 @@ struct ScheduleDef {
     branches: Option<events::NameList>,
     services: Option<events::NameList>,
     from: Option<events::NameList>,
+    #[serde(default)]
+    search: String,
+    #[serde(default)]
+    account: String,
     #[serde(default, rename = "atMost")]
     at_most: String,
 }
@@ -840,12 +845,15 @@ fn resolve_jobs(project: &str) -> Vec<(String, &'static str, Result<JobResolved,
             Err(_) => *source != SOURCE_GLOBAL,
         })
         .map(|(id, (def, source))| {
+            let everywhere = source == SOURCE_GLOBAL
+                && matches!(&def, Ok(d) if job_targets(d) == JobTargets::Every);
             let r = if is_remote {
                 Err("Scheduled jobs aren't available on SSH projects.".to_string())
             } else if source == SOURCE_REPO && config::repo_trust::holds_job(&held, &id) {
                 Err("This automation comes from the repo's .lpm.yml and waits until you allow its commands in lpm.".to_string())
             } else {
                 def.and_then(|d| resolve_job(project, &id, &d))
+                    .and_then(|job| events::once_everywhere(&job.schedule, everywhere).map(|_| job))
             };
             (id, source, r)
         })

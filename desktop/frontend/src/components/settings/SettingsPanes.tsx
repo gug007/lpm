@@ -7,6 +7,7 @@ import { BackupPane } from "./BackupPane";
 import { GeneralPane } from "./GeneralPane";
 import { GeneratePane } from "./GeneratePane";
 import { GitPane } from "./GitPane";
+import { MailAccountsPane } from "./MailAccountsPane";
 import { NotificationsPane } from "./NotificationsPane";
 import { ShortcutsPane } from "./ShortcutsPane";
 import { TemplatesPane } from "./TemplatesPane";
@@ -19,6 +20,8 @@ export function SettingsPanes({ tab, onNavigate }: { tab: SettingsTab; onNavigat
       return <GeneralPane />;
     case "notifications":
       return <NotificationsPane />;
+    case "mail":
+      return <MailAccountsPane />;
     case "terminal":
       return <TerminalPane />;
     case "shortcuts":

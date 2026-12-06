@@ -9,6 +9,7 @@ import {
   ImagePlus,
   Keyboard,
   LayoutTemplate,
+  Mail,
   MonitorSmartphone,
   SlidersHorizontal,
   Smartphone,
@@ -19,6 +20,7 @@ import {
 export const NAV_ICONS: Record<string, LucideIcon> = {
   general: SlidersHorizontal,
   notifications: Bell,
+  mail: Mail,
   terminal: SquareTerminal,
   shortcuts: Keyboard,
   agents: Bot,

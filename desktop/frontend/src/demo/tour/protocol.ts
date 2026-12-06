@@ -15,6 +15,7 @@ export type TourAction =
   | { id: "prompt" }
   | { id: "codex" }
   | { id: "codexPrompt" }
+  | { id: "chat" }
   | { id: "openProject"; project: string }
   | { id: "openAgent"; project: string; agent: TourAgent }
   | { id: "answer"; project: string; agent: TourAgent; text: string }

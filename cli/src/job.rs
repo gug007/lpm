@@ -516,6 +516,13 @@ fn humanize_schedule(schedule: &Value) -> String {
             if !from.is_empty() {
                 text.push_str(&format!(" from {}", from.join(",")));
             }
+            let text_of = |key: &str| schedule.get(key).and_then(Value::as_str).unwrap_or("");
+            if !text_of("account").is_empty() {
+                text.push_str(&format!(" in {}", text_of("account")));
+            }
+            if !text_of("search").is_empty() {
+                text.push_str(&format!(" matching {}", text_of("search")));
+            }
             if schedule.get("atMost").and_then(Value::as_str) == Some("day") {
                 text.push_str(" once a day");
             }
@@ -567,6 +574,10 @@ mod tests {
         assert_eq!(
             humanize_schedule(&json!({ "mode": "event", "on": "agentFinished", "from": ["docs"], "atMost": "day" })),
             "on agentFinished from docs once a day"
+        );
+        assert_eq!(
+            humanize_schedule(&json!({ "mode": "event", "on": "mailReceived", "search": "from:northwind", "account": "Personal", "atMost": "commit" })),
+            "on mailReceived in Personal matching from:northwind"
         );
     }
 

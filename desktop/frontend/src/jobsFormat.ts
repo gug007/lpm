@@ -640,11 +640,14 @@ export interface JobDraft {
   scheduleKind: ScheduleKind;
   cron: string;
   // The event that starts the job, and the names it is narrowed to as typed:
-  // comma-separated branches, services or projects, each kept apart.
+  // comma-separated branches, services or projects, each kept apart, or an
+  // email's Gmail search and account.
   eventOn: JobEventKind;
   eventBranches: string;
   eventServices: string;
   eventFrom: string;
+  eventSearch: string;
+  eventAccount: string;
   eventAtMost: JobEventLimit;
   scheduleMode: ScheduleMode;
   time: string;
@@ -740,6 +743,8 @@ export function defaultJobDraft(): JobDraft {
     eventBranches: "",
     eventServices: "",
     eventFrom: "",
+    eventSearch: "",
+    eventAccount: "",
     eventAtMost: "commit",
     scheduleMode: "time",
     time: "09:00",

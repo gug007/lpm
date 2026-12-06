@@ -1480,6 +1480,15 @@ export function SetOpenAIKey(key) {
 export function HasOpenAIKey() {
   return invoke("has_openai_key", {});
 }
+export function MailAccounts() {
+  return invoke("mail_accounts", {});
+}
+export function MailAccountAdd(name, address, password) {
+  return invoke("mail_account_add", { name, address, password });
+}
+export function MailAccountRemove(id) {
+  return invoke("mail_account_remove", { id });
+}
 export function TelegramStatus() {
   return invoke("telegram_status", {});
 }

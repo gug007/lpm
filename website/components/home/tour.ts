@@ -11,6 +11,7 @@ type BareStepId = Extract<
   | "prompt"
   | "codex"
   | "codexPrompt"
+  | "chat"
   | "review"
   | "commit"
 >;
@@ -95,6 +96,11 @@ export const TOUR_STEP_CATALOG: Record<TourStepId, TourStepCopy> = {
     title: "Enter and send a prompt",
     body: "Codex takes a task of its own and starts on it. Two agents working the project at once.",
     leadMs: 1800,
+  },
+  chat: {
+    title: "Switch to Chat",
+    body: "Press Chat at the right of the tab bar. The same session reads as a conversation: one line per step, and Copy under the reply.",
+    leadMs: 5200,
   },
   openProject: {
     title: "Switch projects",

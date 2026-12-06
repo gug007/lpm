@@ -31,6 +31,10 @@ const CONNECTIONS: Connection[] = [
     body: "Only if you sign in to Tailscale in lpm. Then it joins your tailnet through Tailscale's servers, under your own Tailscale account.",
   },
   {
+    what: "Gmail",
+    body: "Only if you connect a Gmail account in Settings › Mail accounts and an automation starts when an email arrives. While one does, the desktop app holds one encrypted connection to Gmail's mail server, signed in with the app password you made, which stays in your computer's secret store. It reads without marking anything, and what it reads goes only to the automation's run on your computer.",
+  },
+  {
     what: "Push alerts",
     body: (
       <>

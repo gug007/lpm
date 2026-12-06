@@ -9,20 +9,31 @@ import {
   type JobEventKind,
 } from "../../../jobsEvents";
 
-type NamesField = "eventBranches" | "eventServices" | "eventFrom";
+type FilterField = "eventBranches" | "eventServices" | "eventFrom" | "eventSearch" | "eventAccount";
 
-const FILTERS: Record<JobEventKind, { label: string; field: NamesField; placeholder: string }> = {
-  ciFailed: { label: "Branches", field: "eventBranches", placeholder: "Any branch" },
-  serviceCrashed: { label: "Services", field: "eventServices", placeholder: "Any service" },
-  agentFinished: { label: "In", field: "eventFrom", placeholder: "This project" },
-  prReviewed: { label: "Into", field: "eventBranches", placeholder: "Any branch" },
-  prOpened: { label: "Into", field: "eventBranches", placeholder: "Any branch" },
+interface Filter {
+  label: string;
+  field: FilterField;
+  placeholder: string;
+}
+
+const FILTERS: Record<JobEventKind, Filter[]> = {
+  ciFailed: [{ label: "Branches", field: "eventBranches", placeholder: "Any branch" }],
+  serviceCrashed: [{ label: "Services", field: "eventServices", placeholder: "Any service" }],
+  agentFinished: [{ label: "In", field: "eventFrom", placeholder: "This project" }],
+  prReviewed: [{ label: "Into", field: "eventBranches", placeholder: "Any branch" }],
+  prOpened: [{ label: "Into", field: "eventBranches", placeholder: "Any branch" }],
+  mailReceived: [
+    { label: "Matching", field: "eventSearch", placeholder: "Any email" },
+    { label: "Account", field: "eventAccount", placeholder: "Any account" },
+  ],
 };
 
 const NAMES_CLASS = `${TIME_INPUT_CLASS} min-w-0 flex-1 placeholder:text-[var(--text-muted)]`;
 
 // What starts a job instead of the clock, the names it listens to (several
-// separated by commas), and how often one may start it.
+// separated by commas, or an email's search and account), and how often one
+// may start it.
 export function EventScheduleRows({
   draft,
   patch,
@@ -32,7 +43,6 @@ export function EventScheduleRows({
   patch: (values: Partial<JobDraft>) => void;
   problem: string | null;
 }) {
-  const filter = FILTERS[draft.eventOn];
   return (
     <>
       <Card>
@@ -44,18 +54,20 @@ export function EventScheduleRows({
             options={EVENT_OPTIONS}
           />
         </Row>
-        <Row label={filter.label}>
-          <input
-            aria-label={filter.label}
-            value={draft[filter.field]}
-            placeholder={filter.placeholder}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            onChange={(e) => patch({ [filter.field]: e.target.value } as Partial<JobDraft>)}
-            className={NAMES_CLASS}
-          />
-        </Row>
+        {FILTERS[draft.eventOn].map((filter) => (
+          <Row key={filter.field} label={filter.label}>
+            <input
+              aria-label={filter.label}
+              value={draft[filter.field]}
+              placeholder={filter.placeholder}
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              onChange={(e) => patch({ [filter.field]: e.target.value } as Partial<JobDraft>)}
+              className={NAMES_CLASS}
+            />
+          </Row>
+        ))}
         <Row label="At most">
           <SegmentedControl
             variant="subtle"

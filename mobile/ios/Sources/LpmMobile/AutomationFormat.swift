@@ -204,8 +204,9 @@ private func automationDateRulePhrase(_ job: AutomationJob) -> String? {
 }
 
 /// "When CI fails on main", "When api crashes", "When an agent finishes in
-/// docs-site, once a day", "When a PR into main gets a review": what starts an
-/// event's job, worded as the desktop words it (jobsEvents.ts).
+/// docs-site, once a day", "When a PR into main gets a review", "When an email
+/// arrives in Personal matching from:billing": what starts an event's job,
+/// worded as the desktop words it (jobsEvents.ts).
 private func automationEventText(_ job: AutomationJob) -> String {
     let text: String
     switch job.eventOn {
@@ -217,6 +218,10 @@ private func automationEventText(_ job: AutomationJob) -> String {
         text = "When \(pullRequestWords(job)) gets a review"
     case "prOpened":
         text = "When \(pullRequestWords(job)) is opened"
+    case "mailReceived":
+        text = "When an email arrives"
+            + (job.eventAccount.isEmpty ? "" : " in \(job.eventAccount)")
+            + (job.eventSearch.isEmpty ? "" : " matching \(job.eventSearch)")
     default:
         text = job.eventFrom.isEmpty ? "When an agent finishes" : "When an agent finishes in \(orWords(job.eventFrom))"
     }

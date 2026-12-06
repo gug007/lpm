@@ -127,8 +127,20 @@ fn an_event_schedule_is_checked_on_its_own_terms() {
     assert_eq!(errors(ConfigKind::Project, ok), Vec::<String>::new());
     let pulls = "root: /tmp\njobs:\n  a: { schedule: { on: prReviewed, branches: main }, run: { prompt: x } }\n";
     assert_eq!(errors(ConfigKind::Project, pulls), Vec::<String>::new());
+    let mail = "root: /tmp\njobs:\n  a: { schedule: { on: mailReceived, search: 'from:northwind has:attachment', account: Personal }, run: { prompt: x } }\n";
+    assert_eq!(errors(ConfigKind::Project, mail), Vec::<String>::new());
+    let everywhere = "jobs:\n  a: { schedule: { on: mailReceived }, run: { prompt: x } }\n";
+    assert_eq!(
+        errors(ConfigKind::Global, everywhere),
+        vec!["config.jobs.a.projects: an email starts one run, so name the projects it runs in, or [] to run it on its own".to_string()]
+    );
+    let alone = "jobs:\n  a: { schedule: { on: mailReceived }, projects: [], run: { prompt: x } }\n";
+    assert_eq!(errors(ConfigKind::Global, alone), Vec::<String>::new());
     let cases = [
-        ("{ on: prMerged }", "config.jobs.a.schedule.on: expected one of: ciFailed, serviceCrashed, agentFinished, prReviewed, prOpened"),
+        ("{ on: prMerged }", "config.jobs.a.schedule.on: expected one of: ciFailed, serviceCrashed, agentFinished, prReviewed, prOpened, mailReceived"),
+        ("{ on: ciFailed, search: 'from:me' }", "config.jobs.a.schedule.search: goes with on: mailReceived"),
+        ("{ on: mailReceived, account: [a, b] }", "config.jobs.a.schedule.account: expected text"),
+        ("{ at: '09:00', search: 'from:me' }", "config.jobs.a.schedule.search: goes with on"),
         ("{ on: agentFinished, branches: [main] }", "config.jobs.a.schedule.branches: goes with on: ciFailed, prReviewed, prOpened"),
         ("{ on: ciFailed, every: 6h }", "config.jobs.a.schedule: an event replaces at, every, days, cron and manual; drop them"),
         ("{ on: ciFailed, services: [api] }", "config.jobs.a.schedule.services: goes with on: serviceCrashed"),

@@ -60,6 +60,20 @@ class AutomationFormatTest {
                 )
             )
         )
+        assertEquals(
+            "When an email arrives in Personal matching from:northwind has:attachment",
+            automationScheduleText(
+                job(
+                    """"schedule":{"mode":"event","on":"mailReceived","search":"from:northwind has:attachment","account":"Personal","atMost":"commit"}"""
+                )
+            )
+        )
+        assertEquals(
+            "When an email arrives, once a day",
+            automationScheduleText(
+                job(""""schedule":{"mode":"event","on":"mailReceived","atMost":"day"}""")
+            )
+        )
         assertEquals("Skipped — only bots reviewed", automationResultLabel("skipped-review-rounds"))
         assertEquals(AutomationTone.Orange, automationResultTone("skipped-review-rounds"))
         assertEquals(

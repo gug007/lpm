@@ -243,4 +243,13 @@ fn an_event_replaces_the_clock_and_keeps_only_its_filters() {
         "schedule:\n  on: prReviewed\n  branches:\n  - main\n"
     );
     assert!(Cli::try_parse_from(["t", "--on", "prMerged"]).is_err());
+    assert_eq!(
+        applied(
+            "{}",
+            &["--on", "mailReceived", "--search", " from:northwind  has:attachment", "--account", "Personal"]
+        )
+        .unwrap(),
+        "schedule:\n  on: mailReceived\n  search: from:northwind has:attachment\n  account: Personal\n"
+    );
+    assert!(Cli::try_parse_from(["t", "--search", "from:me"]).is_err());
 }

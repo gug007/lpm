@@ -58,6 +58,7 @@ export interface SettingsNavGroup {
 export const TAB_TITLES: Record<SettingsTab, string> = {
   general: "General",
   notifications: "Notifications",
+  mail: "Mail accounts",
   terminal: "Terminal",
   shortcuts: "Shortcuts",
   tts: "Text to Speech",
@@ -77,6 +78,7 @@ export const NAV_GROUPS: SettingsNavGroup[] = [
     items: [
       { kind: "tab", tab: "general", label: "General" },
       { kind: "tab", tab: "notifications", label: "Notifications" },
+      { kind: "tab", tab: "mail", label: "Mail accounts" },
       { kind: "tab", tab: "terminal", label: "Terminal" },
       { kind: "tab", tab: "shortcuts", label: "Shortcuts" },
     ],
@@ -337,6 +339,15 @@ export const ROWS = {
     label: "Telegram",
     description: "Send automation results to a Telegram chat and answer their questions there",
     keywords: ["telegram", "bot", "chat", "automation", "job", "send to", "message"],
+  },
+  "mail.accounts": {
+    kind: "row",
+    tab: "mail",
+    id: "mail.accounts",
+    reach: "any",
+    label: "Gmail",
+    description: "Start automations when an email arrives",
+    keywords: ["gmail", "email", "mail", "inbox", "imap", "app password", "automation", "event", "google"],
   },
   "notifications.sendToRequest": {
     kind: "row",

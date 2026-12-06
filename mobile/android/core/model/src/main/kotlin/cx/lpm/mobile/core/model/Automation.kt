@@ -44,12 +44,15 @@ data class AutomationJob(
     val onDates: List<String>,
     val fromMinutes: Int?,
     // An event's schedule: what starts the job ("ciFailed", "serviceCrashed",
-    // "agentFinished", "prReviewed", "prOpened"), the names it listens to, and
-    // "commit" or "day". Older Macs never send one.
+    // "agentFinished", "prReviewed", "prOpened", "mailReceived"), the names it
+    // listens to, an email's Gmail search and account, and "commit" or "day".
+    // Older Macs never send one.
     val eventOn: String = "",
     val eventBranches: List<String> = emptyList(),
     val eventServices: List<String> = emptyList(),
     val eventFrom: List<String> = emptyList(),
+    val eventSearch: String = "",
+    val eventAccount: String = "",
     val eventAtMost: String = "",
     val lastRunAt: Long?,
     val lastResult: String,
@@ -162,6 +165,8 @@ data class AutomationJob(
                 eventBranches = schedule.strings("branches").orEmpty(),
                 eventServices = schedule.strings("services").orEmpty(),
                 eventFrom = schedule.strings("from").orEmpty(),
+                eventSearch = schedule.string("search").orEmpty(),
+                eventAccount = schedule.string("account").orEmpty(),
                 eventAtMost = schedule.string("atMost").orEmpty(),
                 lastRunAt = o.long("lastRunAt"),
                 lastResult = o.string("lastResult").orEmpty(),

@@ -82,3 +82,33 @@ fn the_row_says_what_starts_the_job() {
         json!({ "mode": "event", "on": "ciFailed", "atMost": "commit", "branches": ["main"] })
     );
 }
+
+#[test]
+fn an_email_is_narrowed_by_a_search_and_an_account() {
+    let spec = resolve(&sched(
+        "on: mailReceived\nsearch: '  from:northwind   has:attachment '\naccount: Personal",
+    ))
+    .unwrap();
+    assert_eq!(
+        (spec.kind, spec.search.as_str(), spec.account.as_str()),
+        (EventKind::MailReceived, "from:northwind has:attachment", "Personal")
+    );
+    assert_eq!(
+        schedule_json(&spec),
+        json!({ "mode": "event", "on": "mailReceived", "atMost": "commit", "search": "from:northwind has:attachment", "account": "Personal" })
+    );
+    assert_eq!(
+        resolve(&sched("on: ciFailed\nsearch: from:me")).unwrap_err(),
+        "search and account go with mailReceived."
+    );
+    assert!(resolve(&sched("on: mailReceived\nbranches: [main]")).is_err());
+}
+
+#[test]
+fn a_global_email_automation_names_where_it_runs() {
+    let mail = Schedule::Event(resolve(&sched("on: mailReceived")).unwrap());
+    let ci = Schedule::Event(resolve(&sched("on: ciFailed")).unwrap());
+    assert!(once_everywhere(&mail, true).unwrap_err().contains("projects: []"));
+    assert!(once_everywhere(&mail, false).is_ok());
+    assert!(once_everywhere(&ci, true).is_ok());
+}

@@ -1,7 +1,16 @@
 use super::{text_at, validate_choice, Mapping, Report, Value};
 
-pub(super) const EVENT_FIELDS: [&str; 5] = ["on", "branches", "services", "from", "atMost"];
-const EVENTS: [&str; 5] = ["ciFailed", "serviceCrashed", "agentFinished", "prReviewed", "prOpened"];
+pub(super) const EVENT_FIELDS: [&str; 7] =
+    ["on", "branches", "services", "from", "search", "account", "atMost"];
+const EVENTS: [&str; 6] = [
+    "ciFailed",
+    "serviceCrashed",
+    "agentFinished",
+    "prReviewed",
+    "prOpened",
+    "mailReceived",
+];
+const MAIL_TEXTS: [&str; 2] = ["search", "account"];
 const CLOCK_FIELDS: [&str; 9] = [
     "at",
     "until",
@@ -27,7 +36,7 @@ fn has(map: &Mapping, key: &str) -> bool {
 /// leaves it to the clock's checks.
 pub(super) fn validate_event(map: &Mapping, path: &str, report: &mut Report) -> bool {
     if !has(map, "on") {
-        for key in ["branches", "services", "from", "atMost"] {
+        for key in ["branches", "services", "from", "search", "account", "atMost"] {
             if has(map, key) {
                 report.error(&format!("{path}.{key}"), "goes with on");
             }
@@ -59,6 +68,16 @@ pub(super) fn validate_event(map: &Mapping, path: &str, report: &mut Report) -> 
             );
         } else if !names {
             report.error(&format!("{path}.{key}"), "expected a name or a list of names");
+        }
+    }
+    for key in MAIL_TEXTS {
+        let Some(value) = map.get(Value::String(key.into())) else {
+            continue;
+        };
+        if on != "mailReceived" {
+            report.error(&format!("{path}.{key}"), "goes with on: mailReceived");
+        } else if value.as_str().is_none() {
+            report.error(&format!("{path}.{key}"), "expected text");
         }
     }
     validate_choice(map, "atMost", &["commit", "day"], path, report);

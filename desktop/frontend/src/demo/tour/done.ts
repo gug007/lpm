@@ -1,4 +1,5 @@
 import { statusProvider } from "../../agentStatus";
+import { useSettingsStore } from "../../store/settings";
 import { selectedProject } from "../commands/settings";
 import { didHappen, project, projects, sshProject } from "../commands/state";
 import { statusEntries } from "../commands/status";
@@ -54,6 +55,8 @@ export function doneCheck(steps: readonly TourAction[], index: number): (() => b
       return () => hasTurn(name, "claude");
     case "codexPrompt":
       return () => hasTurn(name, "codex");
+    case "chat":
+      return () => useSettingsStore.getState().agentTabView === "conversation";
     case "openProject":
       return () => selectedProject() === step.project;
     case "answer":

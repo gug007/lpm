@@ -127,6 +127,13 @@ export const STEPS: Steps = {
   prompt: inProject((_step, ctx) => prompt(ctx, "claude")),
   codex: inProject((_step, ctx) => openAgent(ctx, "codex")),
   codexPrompt: inProject((_step, ctx) => prompt(ctx, "codex")),
+  chat: inProject(async (_step, ctx) => {
+    const toggle = () => {
+      const views = find('[role="group"][aria-label="View"]');
+      return views && find("button", "Chat", views);
+    };
+    await ctx.click(await waitFor(toggle));
+  }),
   openProject: (step, ctx) => openProject(ctx, step.project),
   openAgent: async (step, ctx) => {
     await openProject(ctx, step.project);

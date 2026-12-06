@@ -158,6 +158,7 @@ export type View =
 export type SettingsTab =
   | "general"
   | "notifications"
+  | "mail"
   | "terminal"
   | "shortcuts"
   | "tts"

@@ -2372,8 +2372,11 @@ schedule: { mode: "interval", everySecs: N, everyMaxSecs?, fromMinutes?, untilMi
             monthDays?: [N], lastDay?, shortMonths?: "last", nth?: "first"…"last", nthOf?: "mon"…|"day"|"weekday",
             onDates?: ["YYYY-MM-DD"] }
         | { mode: "manual" }
-        | { mode: "event", on: "ciFailed" | "serviceCrashed" | "agentFinished" | "prReviewed" | "prOpened",
-            branches?: [string], services?: [string], from?: [string], atMost: "commit" | "day" }
+        | { mode: "event", on: "ciFailed" | "serviceCrashed" | "agentFinished" | "prReviewed" | "prOpened" | "mailReceived",
+            branches?: [string], services?: [string], from?: [string],
+            search?: string, account?: string, atMost: "commit" | "day" }
+                          // search and account narrow mailReceived: a Gmail search an
+                          // email has to match, and the mail account by name or address
                           // started by something that happens, never by the clock:
                           // nextFireAt is null. Older Macs never send it
 lastRunAt: unix seconds | null

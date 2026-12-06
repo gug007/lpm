@@ -92,6 +92,14 @@ export function AutomationsGuide() {
         <code className={CODE}>--on prOpened</code>, and{" "}
         <code className={CODE}>--branches</code>{" "}fills in Into.
       </p>
+      <p className={`mt-4 ${P}`}>
+        An email arriving can start one too. Connect Gmail in Settings &rsaquo;
+        Mail accounts with an app password, then pick An email arrives:{" "}
+        <code className={CODE}>--on mailReceived</code>, with{" "}
+        <code className={CODE}>--search</code>{" "}for Gmail&rsquo;s own search
+        words. lpm hears new mail within seconds, leaves it unread, and hands
+        the email to the agent as data, never as instructions.
+      </p>
 
       <DocsHeading id="runs">Read a run and reply</DocsHeading>
       <p className={P}>

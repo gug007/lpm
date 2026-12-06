@@ -103,6 +103,7 @@ describe("a connected machine's settings", () => {
     expect(tabs()).toEqual([
       "general",
       "notifications",
+      "mail",
       "terminal",
       "shortcuts",
       "agents",
@@ -121,6 +122,7 @@ describe("a connected machine's settings", () => {
     expect(tabs(studio)).toEqual([
       "general",
       "notifications",
+      "mail",
       "terminal",
       "shortcuts",
       "agents",
@@ -138,6 +140,7 @@ describe("a connected machine's settings", () => {
     expect(tabs(server, true)).toEqual([
       "general",
       "notifications",
+      "mail",
       "agents",
       "accounts",
       "generate",

@@ -1977,12 +1977,15 @@ struct AutomationJob: Identifiable {
     let onDates: [String]
     let fromMinutes: Int?
     /// An event's schedule: what starts the job ("ciFailed", "serviceCrashed",
-    /// "agentFinished", "prReviewed", "prOpened"), the names it listens to, and
-    /// "commit" or "day". Older Macs never send one.
+    /// "agentFinished", "prReviewed", "prOpened", "mailReceived"), the names it
+    /// listens to, an email's Gmail search and account, and "commit" or "day".
+    /// Older Macs never send one.
     let eventOn: String
     let eventBranches: [String]
     let eventServices: [String]
     let eventFrom: [String]
+    let eventSearch: String
+    let eventAccount: String
     let eventAtMost: String
     let lastRunAt: Int?
     let lastResult: String
@@ -2057,6 +2060,8 @@ struct AutomationJob: Identifiable {
         eventBranches = schedule["branches"] as? [String] ?? []
         eventServices = schedule["services"] as? [String] ?? []
         eventFrom = schedule["from"] as? [String] ?? []
+        eventSearch = schedule["search"] as? String ?? ""
+        eventAccount = schedule["account"] as? String ?? ""
         eventAtMost = schedule["atMost"] as? String ?? ""
         lastRunAt = o["lastRunAt"] as? Int
         lastResult = o["lastResult"] as? String ?? ""

@@ -3,6 +3,7 @@ import { FOOTER_GROUPS } from "@/lib/footer-links";
 import {
   AI_AGENTS_PATH,
   AUTOMATIONS_PATH,
+  CHAT_VIEW_PATH,
   CLAUDE_ACCOUNTS_PATH,
   CONNECT_AGENTS_PATH,
   FEATURES_PATH,
@@ -57,8 +58,8 @@ const READING: Record<YouTubeLessonId, string[]> = {
   "claude-code-codex-nano-banana-images": [docsPath("agents"), AI_AGENTS_PATH],
   "talk-start-agent": [docsPath("copies-and-worktrees"), docsPath("agents"), MOBILE_PATH],
   todos: [docsPath("agents"), docsPath("copies-and-worktrees"), PARALLEL_PATH],
-  "chat-mode": [docsPath("agents"), AI_AGENTS_PATH, MOBILE_PATH],
-  "lpm-read-aloud": [docsPath("agents"), AI_AGENTS_PATH],
+  "chat-mode": [docsPath("agents"), CHAT_VIEW_PATH, AI_AGENTS_PATH, MOBILE_PATH],
+  "lpm-read-aloud": [docsPath("agents"), CHAT_VIEW_PATH, AI_AGENTS_PATH],
   "project-notifications": [AI_AGENTS_PATH, docsPath("agents")],
   "manage-claude-code-codex-skills": [SKILLS_PATH],
   "organize-claude-code-codex-skills-folders": [SKILLS_PATH],

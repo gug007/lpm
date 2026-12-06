@@ -33,6 +33,7 @@ import {
   type MobileCommands,
   type TailnetCommands,
 } from "./mobileCommands";
+import { LOCAL_MAIL, peerMail, type MailCommands } from "./mailCommands";
 import { LOCAL_STATUS_LINE, peerStatusLine, type StatusLineCommands } from "./statusLineCommands";
 import { LOCAL_TELEGRAM, peerTelegram, type TelegramCommands } from "./telegramCommands";
 import { LOCAL_TEMPLATES, peerTemplates, type TemplateCommands } from "./templateCommands";
@@ -66,6 +67,8 @@ export interface MachineCommands {
   statusLine: StatusLineCommands;
   templates: TemplateCommands;
   telegram: TelegramCommands;
+  // The mail accounts automations there can start from (mail_accounts.rs).
+  mail: MailCommands;
   mobile: MobileCommands;
   tailnet: TailnetCommands;
   generate: GenerateCommands;
@@ -148,6 +151,7 @@ export const LOCAL_COMMANDS: MachineCommands = {
   statusLine: LOCAL_STATUS_LINE,
   templates: LOCAL_TEMPLATES,
   telegram: LOCAL_TELEGRAM,
+  mail: LOCAL_MAIL,
   mobile: LOCAL_MOBILE,
   tailnet: LOCAL_TAILNET,
   generate: LOCAL_GENERATE,
@@ -191,6 +195,7 @@ export function peerCommands(slug: string): MachineCommands {
     statusLine: peerStatusLine(run),
     templates: peerTemplates(run),
     telegram: peerTelegram(run),
+    mail: peerMail(run),
     mobile: peerMobile(slug, run),
     tailnet: peerTailnet(run),
     generate: peerGenerate(run),

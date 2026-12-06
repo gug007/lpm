@@ -277,6 +277,10 @@ mod lpm_commands_snapshot;
 mod lpm_commands_usage;
 mod lpm_skill_sources;
 mod lpm_skill_updates;
+mod mail_accounts;
+mod mail_imap;
+mod mail_message;
+mod mail_watch;
 mod mainwindow;
 mod mdns;
 mod mediacache;
@@ -739,6 +743,7 @@ use tabshare::{
 use tailnet_cmds::{tailnet_set_enabled, tailnet_sign_in, tailnet_sign_out, tailnet_state};
 use talkplan::talk_plan;
 use tauri::Manager;
+use mail_accounts::*;
 use telegram::*;
 use templates::*;
 use terminal_move::*;
@@ -1015,6 +1020,8 @@ pub fn run() {
             ci_watch::start(handle.clone());
             // Pull requests being opened or reviewed, for the automations that react.
             pr_watch::start(handle.clone());
+            // Email arriving in the mail accounts those automations listen to.
+            mail_watch::start(handle.clone());
 
             // Peer host + client servers (Mac-to-Mac control). Load the shared
             // ~/.lpm/peer.json once into the lock both roles hold, then start the

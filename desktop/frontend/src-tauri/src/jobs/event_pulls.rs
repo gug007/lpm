@@ -88,9 +88,9 @@ pub(crate) fn pull_request(app: &AppHandle, n: PullRequestNews) {
     deliver(app, h);
 }
 
-/// Pull request news that came while a run it would start was under way. CI
-/// fails again and a service crashes again, but a review is left once, so it
-/// waits; newer news of the same pull request takes its place.
+/// Pull request news or an email that came while a run it would start was
+/// under way. CI fails again and a service crashes again, but a review is left
+/// once, so it waits; newer news of the same pull request takes its place.
 fn held() -> &'static Mutex<Vec<(String, String, Happening)>> {
     static HELD: OnceLock<Mutex<Vec<(String, String, Happening)>>> = OnceLock::new();
     HELD.get_or_init(Default::default)
@@ -101,7 +101,7 @@ pub(super) fn wait(project: &str, id: &str, h: &Happening) {
 }
 
 fn hold(held: &mut Vec<(String, String, Happening)>, project: &str, id: &str, h: &Happening) {
-    held.retain(|(p, i, old)| p != project || i != id || old.kind != h.kind || old.url != h.url);
+    held.retain(|(p, i, old)| p != project || i != id || old.kind != h.kind || old.news_of() != h.news_of());
     held.push((project.to_string(), id.to_string(), h.clone()));
 }
 

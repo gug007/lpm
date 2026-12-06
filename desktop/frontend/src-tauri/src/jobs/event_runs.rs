@@ -1,10 +1,12 @@
 // Automations started by something lpm sees happen instead of by the clock: CI
 // failing on a push from this computer (ci_watch.rs), a service's command
 // ending in failure (read from the session daemon on the scheduler's tick), an
-// agent finishing its turn (socketsrv.rs), and a pull request being opened or
-// reviewed (pr_watch.rs). A run is told what happened in its environment and,
-// when it hands an agent a prompt, at the top of it.
+// agent finishing its turn (socketsrv.rs), a pull request being opened or
+// reviewed (pr_watch.rs), and an email arriving (mail_watch.rs). A run is told
+// what happened in its environment and, when it hands an agent a prompt, at
+// the top of it.
 use super::event_happening::{first_time, mark, matches, Happening};
+use super::event_mail::MailWanted;
 use super::event_pulls::{self, PullRequestsWanted};
 use super::events::EventKind;
 use super::{
@@ -30,18 +32,24 @@ pub(super) fn today() -> String {
 pub(super) struct Wanted {
     kinds: HashSet<EventKind>,
     pulls: PullRequestsWanted,
+    mail: MailWanted,
 }
 
 impl Wanted {
     pub(super) fn add(&mut self, project: &str, job: &JobResolved) {
-        let Some(kind) = super::events::kind_of(&job.schedule) else {
+        let Schedule::Event(spec) = &job.schedule else {
             return;
         };
+        let kind = spec.kind;
         self.kinds.insert(kind);
-        if !kind.is_pull_request()
+        if !kind.is_external()
             || !load_job_state(&state_key(project, &job.id)).job_on(job)
             || !runs_here(job)
         {
+            return;
+        }
+        if kind == EventKind::MailReceived {
+            self.mail.add(spec);
             return;
         }
         self.pulls.reviews |= kind == EventKind::PrReviewed;
@@ -70,6 +78,10 @@ pub(super) fn set_wanted(new: Wanted) {
 pub(crate) fn pull_requests_wanted() -> Option<PullRequestsWanted> {
     let pulls = wanted().lock().unwrap().pulls.clone();
     (pulls.reviews || pulls.opened).then_some(pulls)
+}
+
+pub(crate) fn mail_wanted() -> MailWanted {
+    wanted().lock().unwrap().mail.clone()
 }
 
 // ---- the sources --------------------------------------------------------------
@@ -210,7 +222,7 @@ pub(super) fn take(key: &str) -> Option<Happening> {
 fn listeners(h: &Happening) -> Vec<(String, JobResolved)> {
     let archived = crate::project_archive::hidden_names();
     let projects = match h.kind {
-        EventKind::AgentFinished => config::project_names(),
+        EventKind::AgentFinished | EventKind::MailReceived => config::project_names(),
         _ => vec![h.project.clone()],
     };
     let mut out = Vec::new();
@@ -256,13 +268,13 @@ pub(super) fn offer(app: &AppHandle, project: &str, job: JobResolved, h: &Happen
     if !load_job_state(&key).job_on(&job) || !runs_here(&job) {
         return;
     }
-    if h.kind.is_pull_request() && !machines::first_on(app, &key, &job) {
+    if h.kind.is_external() && !machines::first_on(app, &key, &job) {
         return;
     }
     // One at a time: two pull requests of the same look would each find the job free.
     static OFFERING: Mutex<()> = Mutex::new(());
     let _offering = OFFERING.lock().unwrap_or_else(|broken| broken.into_inner());
-    if h.kind.is_pull_request() && busy(&key) {
+    if h.kind.is_external() && busy(&key) {
         event_pulls::wait(project, &job.id, h);
         return;
     }

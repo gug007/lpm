@@ -59,8 +59,8 @@ private fun ordinalText(n: Int): String {
 
 /**
  * "When CI fails on main", "When api crashes", "When an agent finishes in docs-site,
- * once a day", "When a PR into main gets a review": what starts an event's job, worded
- * as the desktop words it.
+ * once a day", "When a PR into main gets a review", "When an email arrives in Personal
+ * matching from:billing": what starts an event's job, worded as the desktop words it.
  */
 private fun eventText(job: AutomationJob): String {
     val text = when (job.eventOn) {
@@ -79,6 +79,12 @@ private fun eventText(job: AutomationJob): String {
         "prReviewed" -> "When ${pullRequestWords(job)} gets a review"
 
         "prOpened" -> "When ${pullRequestWords(job)} is opened"
+
+        "mailReceived" -> buildString {
+            append("When an email arrives")
+            if (job.eventAccount.isNotEmpty()) append(" in ${job.eventAccount}")
+            if (job.eventSearch.isNotEmpty()) append(" matching ${job.eventSearch}")
+        }
 
         else -> if (job.eventFrom.isEmpty()) {
             "When an agent finishes"
