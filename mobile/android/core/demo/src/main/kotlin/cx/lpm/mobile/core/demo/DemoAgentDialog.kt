@@ -19,7 +19,8 @@ internal data class DemoDialogOption(
     val input: Boolean = false,
     val text: String? = null,
     val approves: Boolean = false,
-    val chat: Boolean = false
+    val chat: Boolean = false,
+    val amends: Boolean = false
 )
 
 internal data class DemoDialogTab(val label: String, val done: Boolean, val current: Boolean)
@@ -128,7 +129,9 @@ internal fun DemoServer.answerDemoInput(o: Dict) {
 }
 
 private fun inputError(dialog: DemoDialog?, o: Dict, text: String): String? {
-    val box = dialog?.options?.firstOrNull { it.key == o.string("option") && it.input }
+    val box = dialog?.options?.firstOrNull {
+        it.key == o.string("option") && (it.input || it.amends)
+    }
         ?: return "That choice takes no text."
     if (o["approve"] == true && !box.approves) return "That answer can't approve anything."
     return if (text.isEmpty()) "Write an answer first." else null
@@ -217,6 +220,7 @@ private fun DemoDialog.json(): Dict = buildMap {
                 it.text?.let { text -> put("text", text) }
                 if (it.approves) put("approves", true)
                 if (it.chat) put("chat", true)
+                if (it.amends) put("amends", true)
             }
         }
     )

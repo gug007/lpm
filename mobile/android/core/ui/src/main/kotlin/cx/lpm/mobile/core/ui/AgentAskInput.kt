@@ -53,9 +53,10 @@ private const val MAX_LENGTH = 1000
 
 /**
  * An answer written in the card, for a text box the agent's dialog has: a question's own
- * answer, or what a plan should change, which can also go with a yes (the desktop's
- * ConversationAskInput). Return sends it. In a pick-many question the text ticks its box,
- * and Submit still sends the answers.
+ * answer, what a plan should change, which can also go with a yes, or the words a
+ * permission prompt's yes or no goes with (the desktop's ConversationAskInput). Return
+ * sends it. In a pick-many question the text ticks its box, and Submit still sends the
+ * answers.
  */
 @Composable
 internal fun AgentAskInput(
@@ -83,9 +84,8 @@ internal fun AgentAskInput(
     val focus = remember { FocusRequester() }
     LaunchedEffect(focus) { focus.requestFocus() }
     val style = typography.subheadline.copy(color = colors.label)
-    val name = stringResource(
-        if (plan) R.string.ui_agent_ask_what_to_change else R.string.ui_agent_ask_your_answer
-    )
+    val name = option.answerName()
+    val placeholder = option.answerPlaceholder(agent).removeSuffix("…")
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicTextField(
             value = text,
@@ -122,11 +122,7 @@ internal fun AgentAskInput(
                 ) {
                     if (text.isEmpty()) {
                         Text(
-                            text = if (plan) {
-                                stringResource(R.string.ui_agent_ask_tell_what_to_change, agent)
-                            } else {
-                                stringResource(R.string.ui_agent_ask_type_own_answer)
-                            },
+                            text = placeholder,
                             style = style,
                             color = colors.placeholderText,
                             maxLines = 1

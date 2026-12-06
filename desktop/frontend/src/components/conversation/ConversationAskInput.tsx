@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { AgentDialogOption } from "../../agentDialog";
 import { isImeComposing } from "../../imeComposing";
+import { askAnswerPlaceholder, askAnswerWhat } from "../../store/askAnswer";
 
 const FIELD =
   "h-8 w-full min-w-0 rounded-[8px] bg-[color-mix(in_srgb,var(--text-primary)_5%,transparent)] px-2.5 text-[13px] text-[var(--text-primary)] outline-none shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_45%,transparent)] placeholder:text-[var(--text-muted)]";
@@ -35,10 +36,10 @@ export function ConversationAskInput({
     <div className="flex flex-col gap-1.5">
       <input
         autoFocus
-        aria-label={plan ? "What to change" : "Your answer"}
+        aria-label={askAnswerWhat(option)}
         maxLength={1000}
         value={text}
-        placeholder={plan ? `Tell ${agent} what to change` : "Type your own answer"}
+        placeholder={askAnswerPlaceholder(agent, option).replace(/…$/, "")}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (isImeComposing(e)) return;

@@ -30,7 +30,7 @@ import { ConversationAwaiting } from "./ConversationAwaiting";
 import { ConversationFindBar } from "./ConversationFindBar";
 import { ConversationBackToReading } from "./ConversationBackToReading";
 import { ConversationJumpButton } from "./ConversationJumpButton";
-import { ConversationKeys } from "./ConversationKeys";
+import { ConversationStart } from "./ConversationStart";
 import { ConversationPendingPrompt } from "./ConversationPendingPrompt";
 import { ConversationPlan } from "./ConversationPlan";
 import { ConversationRewind } from "./ConversationRewind";
@@ -251,7 +251,7 @@ export function ConversationView({
               )
             ) : list.items.length === 0 && !live && pending.length === 0 ? (
               <div className={PLACEHOLDER} style={{ zoom: zoom.zoom }}>
-                <ConversationKeys agent={provider} />
+                <ConversationStart terminalId={terminalId} agent={provider} active={active} onShowTerminal={onShowTerminal} />
               </div>
             ) : (
               <ConversationRows

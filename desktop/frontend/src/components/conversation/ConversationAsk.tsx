@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { actOnAgentDialog, answerAgentDialog, useAgentDialog, writeAgentDialog } from "../../agentDialogScreen";
 import { refuses, sameDialog, type AgentDialog, type AgentDialogOption } from "../../agentDialog";
 import type { FormAction } from "../../agentDialogForm";
+import { amendBox } from "../../agentDialogInput";
 import { askKey } from "../../conversation/askKeys";
 import type { ToolItem } from "../../conversation/types";
 import { toast } from "../../notifications/toast";
 import { answerInComposer, clearAskAnswer, useAskAnswer } from "../../store/askAnswer";
 import { focusComposer } from "../../store/composerDrafts";
+import { ConversationAskAmends } from "./ConversationAskAmends";
 import { ConversationAskHeader } from "./ConversationAskHeader";
 import { ConversationAskInput } from "./ConversationAskInput";
 import { ConversationAskKeys } from "./ConversationAskKeys";
@@ -34,7 +36,8 @@ const ends = (dialog: AgentDialog, option: AgentDialogOption) =>
 // takes once clicked. An answer the agent takes as text — its own answer, what
 // a plan should change — is written in the message box, or in a field here
 // when the box is hidden, and "Chat about this" moves to the message box. Without a question to read, a pointer to the
-// terminal. `step` is the call it waits on, shown whole so approving it is
+// terminal. A permission prompt's yes and no also go with words for the agent,
+// as Tab amends them there. `step` is the call it waits on, shown whole so approving it is
 // approving what it does; saying no moves to the message box, for what to do
 // instead.
 export function ConversationAsk({
@@ -138,7 +141,8 @@ export function ConversationAsk({
     else setNoting(true);
   };
 
-  const box = dialog.options.find((option) => option.input && option.key === writing);
+  const amends = dialog.options.filter((option) => option.amends).map((option) => amendBox(option, agent));
+  const box = [...dialog.options, ...amends].find((option) => option.input && option.key === writing);
   const inBox = boxed && sameDialog(boxed.dialog, dialog) ? boxed.option.key : null;
   const listed = !!dialog.preview || dialog.options.some((option) => option.description || option.input || option.chat);
   const options = (
@@ -177,6 +181,7 @@ export function ConversationAsk({
       ) : (
         options
       )}
+      {amends.length > 0 && <ConversationAskAmends boxes={amends} onPick={pick} />}
       {inBox && (
         <p className="text-xs text-[var(--text-muted)]">Write it in the message box below.</p>
       )}

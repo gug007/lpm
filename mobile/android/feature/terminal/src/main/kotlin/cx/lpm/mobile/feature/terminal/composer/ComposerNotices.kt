@@ -24,7 +24,7 @@ internal class ComposerNoticeActions(
 /**
  * The composer's toast: a send problem, a saved draft, a History pick added after the
  * draft, an issue that couldn't be read, a failed rewrite, an attachment that can't go,
- * an answer to the agent's question that didn't.
+ * an answer to the agent's question that didn't, or a message held while it waits on one.
  */
 @Composable
 internal fun ComposerNotices(
@@ -38,6 +38,9 @@ internal fun ComposerNotices(
     val problem = state.askProblem
     val (text, dismiss) = when {
         warning != null -> stringResource(warning, state.noun) to actions.onDismissWarning
+
+        problem == AskAnswerProblem.Unanswered ->
+            stringResource(R.string.composer_answer_question_first) to actions.onDismissAskProblem
 
         problem == AskAnswerProblem.Changed ->
             stringResource(R.string.composer_ask_changed) to actions.onDismissAskProblem
@@ -80,10 +83,16 @@ internal fun ComposerNotices(
 
         else -> null to {}
     }
+    val detail = if (warning == null && problem == AskAnswerProblem.Unanswered) {
+        stringResource(R.string.composer_answer_question_first_detail)
+    } else {
+        null
+    }
     ComposerToast(
         text = text,
         onDismiss = dismiss,
         modifier = modifier,
+        detail = detail,
         action = action,
         onAction = onAction
     )

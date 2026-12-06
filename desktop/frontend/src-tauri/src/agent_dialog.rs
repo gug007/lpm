@@ -41,6 +41,10 @@ pub struct AgentDialogOption {
     /// "Chat about this": ends the question, to talk it over in a message.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub chat: bool,
+    /// Tab opens a text box on it, to answer with words for the agent: a yes
+    /// with what to do next, a no with what to do instead (`input_writes`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub amends: bool,
     /// Drawn without a number, beside a preview: the arrow keys reach it.
     #[serde(skip)]
     pub unnumbered: bool,
@@ -108,6 +112,8 @@ static TIP: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^\s*Tip:"));
 // dialog (Codex's notes) has the marker too, indented like the options.
 static PROMPT_ROW: LazyLock<Regex> = LazyLock::new(|| re(r"^[❯›](?:\s|$)"));
 static INDENTED: LazyLock<Regex> = LazyLock::new(|| re(r"^\s{2,}\S"));
+// The rule a named session's name is drawn in, under the dialog's hint.
+static NAMED_RULE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[─━]{2,} \S.*? [─━]+\s*$"));
 // An answer that says no: the agent then waits to hear what to do instead.
 static REFUSAL: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^(?:no|deny)\b"));
 
@@ -287,6 +293,15 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
 /// The dialog at the bottom of `lines` (the screen's rows, top first), or None
 /// when the screen ends in anything else. `cols` is the screen's width.
 pub fn parse<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
+    let end = lines
+        .iter()
+        .rposition(|line| !is_blank(line.as_ref()))
+        .filter(|&at| NAMED_RULE.is_match(lines[at].as_ref()))
+        .unwrap_or(lines.len());
+    parse_rows(&lines[..end], cols)
+}
+
+fn parse_rows<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
     if let Some(chat) = input::cut_chat_row(lines) {
         if let Some(dialog) = read_numbered(&chat.rows, cols) {
             return Some(input::with_chat_row(dialog, chat.selected));

@@ -40,6 +40,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.TouchTarget
 import cx.lpm.mobile.core.designsystem.component.clickableTarget
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.answerName
 import cx.lpm.mobile.feature.terminal.R
 
 private val BannerShape = RoundedCornerShape(10.dp)
@@ -60,13 +61,7 @@ internal fun ComposerAskBanner(
 ) {
     val colors = LpmTheme.colors
     val typography = LpmTheme.typography
-    val what = stringResource(
-        when {
-            target.plan -> R.string.composer_ask_what_to_change
-            target.ticks -> R.string.composer_ask_own_choice
-            else -> R.string.composer_ask_your_answer
-        }
-    )
+    val what = target.option.answerName()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -160,14 +155,6 @@ private fun BannerButton(
     ) {
         content()
     }
-}
-
-/** What the message box says while it writes an answer to [target]'s box, [agent] asking. */
-@Composable
-internal fun askAnswerPlaceholder(target: AskAnswerTarget, agent: String): String = when {
-    target.plan -> stringResource(R.string.composer_ask_tell_what_to_change, agent)
-    target.ticks -> stringResource(R.string.composer_ask_add_own_choice)
-    else -> stringResource(R.string.composer_ask_type_own_answer)
 }
 
 /** While the field writes an answer to the agent's question, a keyboard's Esc puts it away. */

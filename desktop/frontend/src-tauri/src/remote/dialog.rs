@@ -20,6 +20,9 @@ pub(super) const FORM_FEATURE: &str = "agentDialogForm";
 /// The dialog marks its text boxes and "Chat about this", and `answerAgent`
 /// takes `action: "input"`.
 pub(super) const INPUT_FEATURE: &str = "agentDialogInput";
+/// The dialog marks the answers Tab amends, and `answerAgent`'s `input` takes
+/// one with words for the agent.
+pub(super) const AMEND_FEATURE: &str = "agentDialogAmend";
 
 /// The report waiting on `terminal`, if any.
 fn waiting(app: &AppHandle, project: &str, terminal: &str) -> Option<StatusEntry> {
@@ -141,15 +144,16 @@ fn check_input(
     let found = dialog
         .options
         .iter()
-        .find(|o| o.key == option && o.input)
+        .find(|o| o.key == option && (o.input || o.amends))
         .ok_or("That choice takes no text.")?;
     if approve && !found.approves {
         return Err("That answer can't approve anything.".into());
     }
-    if text.trim().is_empty() && found.checked.is_none() {
+    let writes = agent_dialog::input_writes(dialog, found, text, approve);
+    if writes.is_empty() || (text.trim().is_empty() && found.checked.is_none()) {
         return Err("Write an answer first.".into());
     }
-    Ok(agent_dialog::input_writes(dialog, found, text, approve))
+    Ok(writes)
 }
 
 /// A Waiting report can land before the agent has drawn its dialog.

@@ -33,6 +33,8 @@ import {
 } from "./agentDialogBody";
 import { arrowAnswer, cutChatRow, withChatRow, withInputs } from "./agentDialogInput";
 
+export { refuses } from "./agentDialogBody";
+
 export interface AgentDialogOption {
   /** The key that picks it: its number. */
   key: string;
@@ -55,6 +57,9 @@ export interface AgentDialogOption {
   chat?: boolean;
   /** Drawn without a number, beside a preview: the arrow keys reach it. */
   unnumbered?: boolean;
+  /** Tab opens a text box on it, to answer with words for the agent: a yes
+   *  with what to do next, a no with what to do instead (amendBox). */
+  amends?: boolean;
 }
 
 export interface AgentDialog {
@@ -99,8 +104,8 @@ const MARKED = /^(\s*[❯›▶]\s+)\S/;
 const CONFIRM_HINT = /\benter to (?:confirm|select)\b/i;
 // How far in from the screen's edge such a dialog may wrap its rows.
 const EDGE_SLACK = 6;
-// An answer that says no: the agent then waits to hear what to do instead.
-const REFUSAL = /^(?:no|deny)\b/i;
+// The rule a named session's name is drawn in, under the dialog's hint.
+const NAMED_RULE = /^\s*[─━]{2,} \S.*? [─━]+\s*$/;
 const MAX_FOOTER_LINES = 3;
 
 function lastOptionRow(lines: string[]): number {
@@ -290,6 +295,11 @@ function readUnnumbered(lines: string[], cols: number): AgentDialog | null {
 /** The dialog at the bottom of `lines` (the screen's rows, top first), or null
  *  when the screen ends in anything else. `cols` is the screen's width. */
 export function parseAgentDialog(lines: string[], cols: number): AgentDialog | null {
+  const last = lines.findLastIndex((line) => !isBlank(line));
+  return parseRows(last >= 0 && NAMED_RULE.test(lines[last]) ? lines.slice(0, last) : lines, cols);
+}
+
+function parseRows(lines: string[], cols: number): AgentDialog | null {
   const chat = cutChatRow(lines);
   const ruled = chat && readNumbered(chat.rows, cols);
   if (ruled) return withChatRow(ruled, chat.selected);
@@ -311,11 +321,6 @@ export function toggles(option: AgentDialogOption): boolean {
 /** The key shown on `option`: its number, or ⇥ for a pick-many question's way on. */
 export function keyLabel(option: AgentDialogOption): string {
   return option.key === SUBMIT_KEY ? "⇥" : option.key;
-}
-
-/** Whether picking `option` says no to what the agent asked. */
-export function refuses(option: AgentDialogOption): boolean {
-  return REFUSAL.test(option.label);
 }
 
 /** What to type to pick `option` of `dialog`, as `dialog` shows on screen now:

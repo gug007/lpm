@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { AgentDialog, AgentDialogOption } from "../agentDialog";
+import { refuses, type AgentDialog, type AgentDialogOption } from "../agentDialog";
 import { focusComposer } from "./composerDrafts";
 
 // The question a terminal's message box is writing an answer for. Picking a
@@ -34,6 +34,21 @@ export const useAskAnswer = create<AskAnswerStore>((set) => ({
 export function askAnswerAbout(dialog: AgentDialog): string {
   if (dialog.question.trim()) return dialog.question.trim();
   return dialog.details.map((line) => line.trim()).filter(Boolean).at(-1) ?? "";
+}
+
+/** What an answer written for `option` is, as the message box and the card name it. */
+export function askAnswerWhat(option: AgentDialogOption): string {
+  if (option.approves) return "What to change";
+  if (option.amends) return refuses(option) ? "What to do instead" : "What to do next";
+  return option.checked !== undefined ? "Your own choice" : "Your answer";
+}
+
+/** What the box says while an answer to `option` is written in it. */
+export function askAnswerPlaceholder(agent: string | null | undefined, option: AgentDialogOption): string {
+  const who = agent || "the agent";
+  if (option.approves) return `Tell ${who} what to change…`;
+  if (option.amends) return refuses(option) ? `Tell ${who} what to do instead…` : `Tell ${who} what to do next…`;
+  return option.checked !== undefined ? "Add your own choice…" : "Type your own answer…";
 }
 
 export function clearAskAnswer(terminalId: string): void {

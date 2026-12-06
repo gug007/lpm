@@ -241,6 +241,40 @@ describe("ConversationAsk", () => {
     expect(focusComposer).toHaveBeenCalledWith("t");
   });
 
+  it("approves or denies with words for the agent, as Tab amends in the terminal", async () => {
+    const bash: AgentDialog = {
+      question: "Do you want to proceed?",
+      details: ["echo hi > out.txt"],
+      options: [
+        { key: "1", label: "Yes", description: "", selected: true, typed: false, amends: true },
+        { key: "2", label: "Yes, and always allow access to src/", description: "", selected: false, typed: false },
+        { key: "3", label: "No", description: "", selected: false, typed: false, amends: true },
+      ],
+    };
+    show(bash);
+    expect(container.textContent).toContain("Or answer with a note:");
+    const no = { ...bash.options[2], label: "No, and tell Claude what to do differently", typed: true, input: true, amends: true, text: "" };
+    vi.mocked(focusComposer).mockReturnValue(true);
+    await act(async () => button("No, and tell Claude what to do differently").click());
+    expect(useAskAnswer.getState().targets.t).toEqual({ dialog: bash, option: no });
+    expect(container.textContent).toContain("Write it in the message box below.");
+    vi.mocked(focusComposer).mockReturnValue(false);
+    useAskAnswer.setState({ targets: {} });
+    await act(async () => button("Yes, and tell Claude what to do next").click());
+    const field = container.querySelector<HTMLInputElement>('input[aria-label="What to do next"]')!;
+    expect(field.placeholder).toBe("Tell Claude what to do next");
+    typeIn(field, "Then commit it");
+    await act(async () => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(screen.write).toHaveBeenCalledWith(
+      "t",
+      bash,
+      expect.objectContaining({ key: "1", amends: true, label: "Yes, and tell Claude what to do next" }),
+      "Then commit it",
+      false,
+    );
+    expect(screen.answer).not.toHaveBeenCalled();
+  });
+
   it("points to the terminal when there is no question to read", () => {
     show(null, null);
     expect(container.textContent).toBe("Claude needs youAnswer in terminal");

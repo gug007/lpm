@@ -2015,7 +2015,7 @@ the question and its options under the agent's row and answer with one tap.
 | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "reqId"?: <any> }` | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "key"?: "<status key>", "ts"?: N, "dialog": AgentDialog\|null, "reqId"?: <any> }` — `key` and `ts` name the `Waiting` report on that terminal (absent when nothing waits there); `dialog` is what its screen shows, or null when it shows no choice (a plain prompt, or a dialog not drawn yet). Inline |
 | `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "pick", "option": "<key>", "dialog": "<AgentDialog id>", "reqId"?: <any> }` | as `answerAgent` above — types the keys that pick `option` (an option's number, or `submit`'s key) into the terminal, only while the same `Waiting` report (`key`, `ts`) stands and the screen still shows the dialog the phone was shown (`dialog` is its `id`); otherwise `error` says why: "This prompt was already answered.", "The question changed. Check it again before answering.", or "The question isn't on the screen any more. Open the tab to answer it." |
 
-`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true, "input"?: true, "text"?: "…", "approves"?: true, "chat"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…" }` (the last four, from a Mac with `"agentDialogForm"`: see A question form; `input`, `text`, `approves` and `chat`, from a Mac with `"agentDialogInput"`: see Answering in words).
+`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true, "input"?: true, "text"?: "…", "approves"?: true, "chat"?: true, "amends"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…" }` (the last four, from a Mac with `"agentDialogForm"`: see A question form; `input`, `text`, `approves` and `chat`, from a Mac with `"agentDialogInput"`: see Answering in words).
 `id` changes when the question, details or options change, a box ticked
 included, not when the highlighted option moves. `details` are up to three lines about what is asked
 (the command, the file, the reason). An option that is `typed` ("Type
@@ -2102,10 +2102,23 @@ desktop does, without opening the tab:
   question so you can talk it over, and the phone then moves to the reply field.
   Beside a preview Claude Code draws it without a number: the Mac reads it as
   the option after the last, and a pick reaches it with the arrow keys.
+- `"amends": true` — only when `features` also has `"agentDialogAmend"`: on a
+  permission prompt whose hint offers "Tab to amend", its first answer (the yes)
+  and its no. Besides picking it plainly, the phone can answer it with words for
+  the agent, as the desktop card's "Or answer with a note:" row does: "Yes, and
+  tell Claude what to do next" and "No, and tell Claude what to do differently"
+  (the agent's name in place of Claude). That is an `input` naming the option;
+  `approve` is refused. A box the person already opened with Tab in the
+  terminal comes as `"input": true` instead.
+
+A message sent from the reply field while a question with a text box is on
+screen is that box's answer, as on the desktop: the highlighted box, else the
+first. With no box, the phone keeps the message and says to answer the
+question first, since Enter would pick the highlighted answer.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "input", "option": "<key>", "dialog": "<AgentDialog id>", "text": "…", "approve"?: bool, "reqId"?: <any> }` | as a `pick` — writes `text` (trimmed, up to 1000 characters, newlines read as spaces) into the box `option` names and sends it: the arrow keys to the box, Ctrl+U, the text, then Enter, or Shift+Tab with `approve` (only on a box that `approves`); in a pick-many question the text ticks the box and waits for Submit, with no Enter. Each is its own write. The same errors as a pick, and "That choice takes no text.", "That answer can't approve anything." or "Write an answer first." (an empty `text`, allowed only in a pick-many question, where it clears the box) |
+| `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "input", "option": "<key>", "dialog": "<AgentDialog id>", "text": "…", "approve"?: bool, "reqId"?: <any> }` | as a `pick` — writes `text` (trimmed, up to 1000 characters, newlines read as spaces) into the box `option` names and sends it: the arrow keys to the box, Ctrl+U, the text, then Enter, or Shift+Tab with `approve` (only on a box that `approves`); on an option that `amends`, the arrow keys to it, Tab, the text, then Enter; in a pick-many question the text ticks the box and waits for Submit, with no Enter. Each is its own write. The same errors as a pick, and "That choice takes no text.", "That answer can't approve anything." or "Write an answer first." (an empty `text`, allowed only in a pick-many question, where it clears the box) |
 
 A pick made while the highlight is in a text box (a number would be typed into
 it) or on the numberless "Chat about this" is typed as the arrow keys and Enter;

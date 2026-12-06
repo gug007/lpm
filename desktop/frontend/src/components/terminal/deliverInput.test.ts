@@ -43,6 +43,13 @@ const PERMISSION = [
   "   3. No",
   " Esc to cancel · Tab to amend",
 ];
+const PLAN = [
+  "   Would you like to proceed?",
+  "   ❯ 1. Yes, and use auto mode",
+  "     2. Yes, manually approve edits",
+  "     3. Tell Claude what to change",
+  "        shift+tab to approve with this feedback",
+];
 const QUESTION = [
   "Which color should the button be?",
   "❯ 1. Red",
@@ -91,7 +98,7 @@ describe("deliverInput", () => {
   it("holds a message back while a permission prompt would take its Enter as Yes", () => {
     expect(deliverInput(showing(PERMISSION), "t1", "wait, use another name")).toBe(false);
     expect(writes).toEqual([]);
-    expect(toastError).toHaveBeenCalledWith("Answer the agent first", expect.anything());
+    expect(toastError).toHaveBeenCalledWith("Answer the question first", expect.anything());
   });
 
   it("holds it back with Codex's notes open, where Enter submits the highlighted answer too", () => {
@@ -99,11 +106,10 @@ describe("deliverInput", () => {
     expect(writes).toEqual([]);
   });
 
-  it("still sends into a question that takes a typed answer", async () => {
-    const t = showing(QUESTION);
-    expect(deliverInput(t, "t1", "green")).toBe(true);
-    await vi.waitFor(() => expect(t.delivering).toBe(false));
-    expect(writes).toEqual(["\x1b[200~green\x1b[201~", "\r"]);
+  it("holds it back from a question with a box of its own, and from a plan, whose Enter would approve it", () => {
+    expect(deliverInput(showing(QUESTION), "t1", "green")).toBe(false);
+    expect(deliverInput(showing(PLAN), "t1", "Use goodbye instead")).toBe(false);
+    expect(writes).toEqual([]);
   });
 
   it("sends again after a numbered message, which only looks like a question", async () => {

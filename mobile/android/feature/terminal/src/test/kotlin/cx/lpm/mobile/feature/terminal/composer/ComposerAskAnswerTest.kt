@@ -168,7 +168,7 @@ class ComposerAskAnswerTest {
         testScheduler.runCurrent()
         assertTrue(answerIn(s, "2"))
         assertEquals("Teal", s.vm.input.text.toString())
-        assertTrue(s.vm.uiState.value.ask!!.target.ticks)
+        assertTrue(s.vm.uiState.value.ask!!.target.option.checked != null)
 
         s.vm.cancelAsk()
         type(s.vm, "half a thought")

@@ -27,16 +27,10 @@ struct AskAnswerTarget: Equatable {
     var ticks: Bool { option.checked != nil }
 
     /// What the banner over the message box calls the answer.
-    var label: String {
-        if plan { return "What to change" }
-        return ticks ? "Your own choice" : "Your answer"
-    }
+    var label: String { option.answerWhat }
 
     /// What the empty message box says while it writes the answer.
-    var placeholder: String {
-        if plan { return "Tell \(agent.isEmpty ? "the agent" : agent) what to change…" }
-        return ticks ? "Add your own choice…" : "Type your own answer…"
-    }
+    var placeholder: String { option.answerPlaceholder(agent: agent) }
 
     /// What the message box starts from: the box's text on screen, when nothing is
     /// written or attached in any of its tabs (`draft` is all their text).
@@ -50,6 +44,23 @@ struct AskAnswerTarget: Equatable {
     func answers(_ read: AgentDialogRead?) -> Bool {
         guard let read, read.terminalId == terminal, let id = read.dialog?.id else { return false }
         return id == dialogId
+    }
+}
+
+extension AgentDialogOption {
+    /// What an answer written for it is, as the message box and the card name it.
+    var answerWhat: String {
+        if approves { return "What to change" }
+        if amends { return refuses ? "What to do instead" : "What to do next" }
+        return checked != nil ? "Your own choice" : "Your answer"
+    }
+
+    /// What the box says while an answer to it is written there.
+    func answerPlaceholder(agent: String) -> String {
+        let who = agent.isEmpty ? "the agent" : agent
+        if approves { return "Tell \(who) what to change…" }
+        if amends { return refuses ? "Tell \(who) what to do instead…" : "Tell \(who) what to do next…" }
+        return checked != nil ? "Add your own choice…" : "Type your own answer…"
     }
 }
 
@@ -127,9 +138,14 @@ extension AppModel {
     /// Whether `target`'s question is still the one its terminal's agent, in
     /// `project`, waits on.
     func stillAsks(_ target: AskAnswerTarget, in project: String) -> Bool {
-        guard let row = agentRow(terminal: target.terminal, project: project), row.state == .needsYou else {
-            return false
-        }
-        return target.answers(agentDialogs.read(terminal: target.terminal, key: row.id))
+        target.answers(asked(terminal: target.terminal, project: project)?.read)
+    }
+
+    /// The question the agent in `terminal` waits on, as last read off its screen,
+    /// and the agent's short name.
+    func asked(terminal: String, project: String) -> (read: AgentDialogRead, agent: String)? {
+        guard let row = agentRow(terminal: terminal, project: project), row.state == .needsYou,
+              let read = agentDialogs.read(terminal: terminal, key: row.id) else { return nil }
+        return (read, providerMeta(row.provider).short)
     }
 }

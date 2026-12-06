@@ -68,6 +68,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.AGENT_DIALOG_FEATURE)
                 add(LpmClient.AGENT_DIALOG_FORM_FEATURE)
                 add(LpmClient.AGENT_DIALOG_INPUT_FEATURE)
+                add(LpmClient.AGENT_DIALOG_AMEND_FEATURE)
                 add(LpmClient.GIT_DISCARD_FILES_FEATURE)
                 add(LpmClient.GIT_CONFLICTS_FEATURE)
                 add(LpmClient.ACTION_POPUP_FEATURE)

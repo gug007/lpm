@@ -16,7 +16,8 @@ import SwiftUI
 /// and the one Enter would pick is ringed. From a Mac that writes answers
 /// (`agentDialogInput`), a text box is written in a field here rather than in the
 /// tab, or in a conversation in the message box below (`answerInComposer`), and
-/// "Chat about this" moves on to the reply.
+/// "Chat about this" moves on to the reply. A permission prompt's yes and no can
+/// also be answered there with words for the agent (`agentDialogAmend`).
 struct AgentAskCard: View {
     @Environment(AppModel.self) private var model
     let read: AgentDialogRead
@@ -58,6 +59,8 @@ struct AgentAskCard: View {
     /// The text box whose answer the message box below is writing.
     private var inBox: String? { inConversation ? store.answers.writing(dialog, in: read.terminalId) : nil }
     private var composerTakes: Bool { answerInComposer != nil && store.answers.hasComposer(read.terminalId) }
+    /// The boxes Tab opens on a permission prompt's yes and no, in a conversation.
+    private var amends: [AgentDialogOption] { inConversation ? store.amendBoxes(dialog, agent: agent) : [] }
     private var corner: CGFloat { inConversation ? 14 : 12 }
 
     var body: some View {
@@ -95,12 +98,17 @@ struct AgentAskCard: View {
             ForEach(dialog.options) { option in
                 optionButton(option, inBox: inBox)
             }
+            let amends = amends
+            if !amends.isEmpty {
+                ConversationAskAmends(boxes: amends, hint: hint(amends[0]), onPick: pick)
+                    .disabled(busy || acting)
+            }
             if inBox != nil {
                 Text("Write it in the message box below.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            if writesHere, let box = dialog.options.first(where: { $0.input && $0.key == writing }) {
+            if writesHere, let box = (dialog.options + amends).first(where: { $0.input && $0.key == writing }) {
                 AgentAskInput(agent: agent, option: box, sending: picking == box.key) { text, approve in
                     write(box, text, approve: approve)
                 } onClose: {

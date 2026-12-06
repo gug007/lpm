@@ -37,6 +37,7 @@ import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.ConversationAsk
+import cx.lpm.mobile.core.model.amendBoxes
 
 /** A waiting agent's question as its row shows it: what the Mac read, and how a pick went. */
 @Immutable
@@ -54,6 +55,8 @@ data class AgentAsk(
     val acting: Boolean = false,
     /** The Mac writes answers in the dialog's text boxes and marks "Chat about this". */
     val input: Boolean = false,
+    /** The Mac takes words with a permission prompt's yes and no, as Tab amends them; it takes [input] too. */
+    val amend: Boolean = false,
     /** The last answer written in a box that the Mac took, by its request id. */
     val written: String? = null,
     /** The text box whose answer the message box below is writing, by its key. */
@@ -88,7 +91,9 @@ private data class Writing(val key: String, val since: String?)
  * then a text box opens a field in the card, sent with [onWrite], and "Chat about this"
  * moves on to the reply ([onChat]) once picked. With [onAnswerInComposer], a text box is
  * written in the message box instead, when it takes it: the card marks the box picked
- * ([AgentAsk.composing]) and points there.
+ * ([AgentAsk.composing]) and points there. In a conversation, where the Mac takes them
+ * ([AgentAsk.amend]), a permission prompt's yes and no also go with words for the agent,
+ * from the row under the options, answered as a text box is.
  *
  * In a conversation the card shows the step the agent waits on whole, as the desktop's
  * ConversationAsk does: [title] says what it wants, [counts] what its edit adds and
@@ -195,6 +200,19 @@ fun AgentAskCard(
             }
         }
         val composing = ask.composing
+        val inComposer = onAnswerInComposer != null && ask.composer
+        val amends = if (inConversation && ask.amend) {
+            dialog.amendBoxes(agent)
+        } else {
+            emptyList()
+        }
+        val openBox = { option: AgentDialogOption ->
+            writing = if (onAnswerInComposer?.invoke(option) == true) {
+                null
+            } else {
+                Writing(option.key, ask.written)
+            }
+        }
         val choice = @Composable { option: AgentDialogOption ->
             key(option.key) {
                 AgentAskOption(
@@ -210,14 +228,10 @@ fun AgentAskCard(
                     sending = ask.picking == option.key,
                     busy = ask.busy,
                     enabled = enabled,
-                    inComposer = onAnswerInComposer != null && ask.composer,
+                    inComposer = inComposer,
                     onClick = {
                         if (ask.input && option.input) {
-                            writing = if (onAnswerInComposer?.invoke(option) == true) {
-                                null
-                            } else {
-                                Writing(option.key, ask.written)
-                            }
+                            openBox(option)
                         } else {
                             writing = null
                             onPick(option)
@@ -232,6 +246,9 @@ fun AgentAskCard(
             }
         }
         dialog.options.forEach { choice(it) }
+        if (amends.isNotEmpty()) {
+            AgentAskAmends(amends, enabled = enabled, inComposer = inComposer, onPick = openBox)
+        }
         if (composing != null) {
             Text(
                 text = stringResource(R.string.ui_agent_ask_write_below),
@@ -240,7 +257,9 @@ fun AgentAskCard(
             )
         }
         val box = writing?.takeIf { ask.input && !ask.answered && it.since == ask.written }
-            ?.let { open -> dialog.options.firstOrNull { it.input && it.key == open.key } }
+            ?.let { open ->
+                (dialog.options + amends).firstOrNull { it.input && it.key == open.key }
+            }
         if (box != null) {
             key(dialog.question, box.key) {
                 AgentAskInput(

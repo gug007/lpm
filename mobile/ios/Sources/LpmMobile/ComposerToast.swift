@@ -6,6 +6,8 @@ import UIKit
 struct ComposerToast: Equatable, Identifiable {
     let id = UUID()
     let text: String
+    /// A line under `text` that says more.
+    var detail: String? = nil
     /// The button's title; the host says what it does.
     var action: String? = nil
     /// What the button puts back, when it's an Undo.
@@ -40,7 +42,9 @@ private struct ComposerToastHost: ViewModifier {
                                 .id(toast.id)
                                 .transition(.opacity.combined(with: .offset(y: 8)))
                                 .task(id: toast.id) {
-                                    UIAccessibility.post(notification: .announcement, argument: toast.text)
+                                    UIAccessibility.post(notification: .announcement,
+                                                        argument: [toast.text, toast.detail].compactMap { $0 }
+                                                            .joined(separator: ". "))
                                     try? await Task.sleep(for: Self.visibleFor)
                                     if !Task.isCancelled, self.toast?.id == toast.id { self.toast = nil }
                                 }
@@ -52,11 +56,20 @@ private struct ComposerToastHost: ViewModifier {
 
     private func capsule(_ toast: ComposerToast) -> some View {
         HStack(spacing: 10) {
-            Text(toast.text)
-                .font(.footnote)
-                .foregroundStyle(.white)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(toast.text)
+                    .font(toast.detail == nil ? .footnote : .footnote.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail = toast.detail {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if let action = toast.action {
                 Button {
                     self.toast = nil

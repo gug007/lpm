@@ -7,12 +7,6 @@ import { hasComposerText, insertComposerText } from "../store/composerDrafts";
 
 type Build = (text: string, images: Record<string, string>) => Promise<string | string[]>;
 
-/** What the message box says while it writes an answer to `option`. */
-export function askAnswerPlaceholder(agent: string | null | undefined, plan: boolean, ticks: boolean): string {
-  if (plan) return `Tell ${agent || "the agent"} what to change…`;
-  return ticks ? "Add your own choice…" : "Type your own answer…";
-}
-
 // A terminal's message box writing the answer to a question's text box (see
 // store/askAnswer.ts): it starts from what the box already holds, ends when
 // the question leaves the screen or the box goes, and `send` writes the

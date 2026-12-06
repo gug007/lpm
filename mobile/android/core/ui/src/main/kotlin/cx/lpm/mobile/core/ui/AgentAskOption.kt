@@ -250,7 +250,7 @@ internal fun AgentAskOption(
 
 /** What a tap on [option] does; a text box is written below when [inComposer]. */
 @Composable
-private fun hint(
+internal fun hint(
     option: AgentDialogOption,
     writes: Boolean,
     inConversation: Boolean,
@@ -274,7 +274,7 @@ private fun writtenMeaning(option: AgentDialogOption): String {
     return when {
         option.input && text.isNotEmpty() -> stringResource(R.string.ui_agent_ask_box_text, text)
         option.input && option.approves -> stringResource(R.string.ui_agent_ask_write_change)
-        option.input -> stringResource(R.string.ui_agent_ask_type_own_answer)
+        option.input -> stringResource(R.string.ui_agent_ask_type_own_answer).removeSuffix("…")
         else -> stringResource(R.string.ui_agent_ask_chat_meaning)
     }
 }

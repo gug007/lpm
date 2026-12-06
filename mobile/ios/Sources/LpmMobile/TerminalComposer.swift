@@ -976,7 +976,7 @@ struct TerminalComposer: View {
     private func send() {
         guard !expandingCommand, !takeActive else { return }
         if !answerOn, askTarget == nil, lpmCommandsOn, let run = LpmCommandRules.parseRun(store.text),
-           let cmd = lpmCommand(run.name) {
+           let cmd = lpmCommand(run.name), askReply == .prompt {
             runLpmCommand(cmd.name, args: run.args)
             return
         }
@@ -1017,7 +1017,17 @@ struct TerminalComposer: View {
 
     private func sendBody(_ body: String, whenDone: Bool, approve: Bool) {
         if let askTarget { return deliverAnswer(askTarget, body, approve: approve) }
+        if !whenDone, case .answer(let target) = askReply {
+            _ = model.agentDialogs.answers.start(target.option, of: target.read, agent: target.agent)
+            return deliverAnswer(target, body, approve: false)
+        }
         deliver(outgoing(body), whenDone: whenDone)
+    }
+
+    /// What a message sent now does while the agent waits on a question this
+    /// message box knows of (AskAnswerReply.swift).
+    private var askReply: AskReply {
+        onSend == nil ? model.askReply(terminal: termId, project: project) : .prompt
     }
 
     /// An answer written for the agent's question goes into the question, and is
@@ -1063,13 +1073,19 @@ struct TerminalComposer: View {
     private func dispatch(_ body: String, whenDone: Bool = false) -> Bool {
         if whenDone {
             model.queued.queue(project: project, terminal: termId, text: body)
-        } else if sendNow(body) {
-            store.noteSent(body, label: label)
-        } else if model.promptCanWait(termId) {
-            store.queue(body)
         } else {
-            toast = ComposerToast(text: notSentWarning)
-            return false
+            switch sendNow(body) {
+            case .sent:
+                store.noteSent(body, label: label)
+            case .held:
+                return false
+            case .offline:
+                guard model.promptCanWait(termId) else {
+                    toast = ComposerToast(text: notSentWarning)
+                    return false
+                }
+                store.queue(body)
+            }
         }
         Haptics.tap()
         return true
@@ -1079,19 +1095,28 @@ struct TerminalComposer: View {
     /// tab (used by "Send now" from history and the duplicate flow's current copy).
     private func sendRaw(_ text: String) {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        guard sendNow(text) else {
-            toast = ComposerToast(text: notSentWarning)
-            return
+        switch sendNow(text) {
+        case .sent: store.noteSent(text, label: label)
+        case .held: break
+        case .offline: toast = ComposerToast(text: notSentWarning)
         }
-        store.noteSent(text, label: label)
     }
 
-    private func sendNow(_ text: String) -> Bool {
+    private enum SendNow { case sent, held, offline }
+
+    /// Types a prompt into the terminal. While the agent waits on a question this
+    /// message box knows of, it's held instead: pasted there, Enter would pick the
+    /// highlighted answer.
+    private func sendNow(_ text: String) -> SendNow {
         if let onSend {
             onSend(text)
-            return true
+            return .sent
         }
-        return model.submit(termId, text)
+        guard askReply == .prompt else {
+            toast = ComposerToast(text: AskReply.waitTitle, detail: AskReply.waitDetail)
+            return .held
+        }
+        return model.submit(termId, text) ? .sent : .offline
     }
 
     private var notSentWarning: String {

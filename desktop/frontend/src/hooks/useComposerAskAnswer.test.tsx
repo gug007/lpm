@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentDialog } from "../agentDialog";
 import { useAskAnswer } from "../store/askAnswer";
-import { askAnswerPlaceholder, useComposerAskAnswer } from "./useComposerAskAnswer";
+import { useComposerAskAnswer } from "./useComposerAskAnswer";
 
 const screen = vi.hoisted(() => ({
   dialog: null as AgentDialog | null,
@@ -114,11 +114,5 @@ describe("the message box answering a question", () => {
     act(() => root.unmount());
     expect(useAskAnswer.getState().targets.t).toBeUndefined();
     root = createRoot(container);
-  });
-
-  it("says what to write", () => {
-    expect(askAnswerPlaceholder("Claude", false, false)).toBe("Type your own answer…");
-    expect(askAnswerPlaceholder("Claude", true, false)).toBe("Tell Claude what to change…");
-    expect(askAnswerPlaceholder("Claude", false, true)).toBe("Add your own choice…");
   });
 });

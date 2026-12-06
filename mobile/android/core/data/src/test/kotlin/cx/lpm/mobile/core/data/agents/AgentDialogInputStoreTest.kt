@@ -2,6 +2,8 @@ package cx.lpm.mobile.core.data.agents
 
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.model.amendBox
+import cx.lpm.mobile.core.model.amendBoxes
 import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,6 +48,14 @@ class AgentDialogInputStoreTest {
             """{"key":"2","label":"Type something.","description":"","typed":true,""" +
             """"checked":$own,"input":true,"text":"${if (own) "Teal" else ""}"}],""" +
             """"submit":{"key":"\t","label":"Submit","description":"","typed":false}}}"""
+    )
+
+    private fun FakeSocket.prompt() = receive(
+        """{"t":"agentDialog","project":"api","terminalId":"t-1","key":"$KEY","ts":42,""" +
+            """"dialog":{"id":"p-1","question":"Do you want to proceed?","details":[],""" +
+            """"options":[{"key":"1","label":"Yes","description":"","typed":false,""" +
+            """"selected":true,"amends":true},""" +
+            """{"key":"2","label":"No","description":"","typed":false,"amends":true}]}}"""
     )
 
     private fun AgentDialogStore.read() = state.value.read("t-1", KEY)!!
@@ -211,7 +221,39 @@ class AgentDialogInputStoreTest {
         assertEquals(1, socket.sentOf("answerAgent").size)
     }
 
+    @Test
+    fun `words with a permission prompt's no name the no, and never approve`() = runTest {
+        val (socket, store) = ready(features = listOf("agentDialog") + AMEND_FEATURES)
+        assertTrue(store.amendAvailable)
+        socket.prompt()
+        settle()
+        val no = store.read().dialog!!.amendBoxes("Claude").last()
+        assertFalse(
+            "the no itself takes no text",
+            store.write(store.option("2"), "x", approve = false, read = store.read())
+        )
+        assertTrue(store.write(no, "Run the linter first", approve = true, read = store.read()))
+        val frame = socket.sentOf("answerAgent").single()
+        assertEquals("input", frame.string("action"))
+        assertEquals("2", frame.string("option"))
+        assertEquals("p-1", frame.string("dialog"))
+        assertEquals("Run the linter first", frame.string("text"))
+        assertNull(frame.bool("approve"))
+    }
+
+    @Test
+    fun `a Mac without agentDialogAmend is sent no words with a yes or no`() = runTest {
+        val (socket, store) = ready()
+        assertFalse(store.amendAvailable)
+        socket.prompt()
+        settle()
+        val yes = store.read().dialog!!.options.first().amendBox("Claude")
+        assertFalse(store.write(yes, "Then run the tests", approve = false, read = store.read()))
+        assertTrue(socket.sentOf("answerAgent").isEmpty())
+    }
+
     private companion object {
         const val KEY = "claude_code_t-1"
+        val AMEND_FEATURES = listOf("agentDialogInput", "agentDialogAmend")
     }
 }

@@ -1,5 +1,5 @@
 import { PenLine, X } from "lucide-react";
-import { askAnswerAbout, type AskAnswerTarget } from "../store/askAnswer";
+import { askAnswerAbout, askAnswerWhat, type AskAnswerTarget } from "../store/askAnswer";
 
 const APPROVE =
   "h-6 shrink-0 rounded-md bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)] px-2 text-[11px] font-medium text-[var(--text-primary)] transition-colors enabled:hover:bg-[color-mix(in_srgb,var(--text-primary)_13%,transparent)] disabled:opacity-45";
@@ -20,7 +20,7 @@ export function ComposerAskBanner({
   const { dialog, option } = target;
   const plan = !!option.approves;
   const about = askAnswerAbout(dialog);
-  const what = plan ? "What to change" : option.checked !== undefined ? "Your own choice" : "Your answer";
+  const what = askAnswerWhat(option);
   return (
     <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-[color-mix(in_srgb,var(--accent-amber)_10%,transparent)] py-1 pl-2.5 pr-1 text-xs">
       <PenLine size={13} aria-hidden="true" className="shrink-0 text-[var(--accent-amber-text)]" />

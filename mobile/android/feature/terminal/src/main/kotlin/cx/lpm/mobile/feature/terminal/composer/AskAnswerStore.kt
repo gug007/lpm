@@ -19,9 +19,6 @@ data class AskAnswerTarget(
     /** A plan's box, whose text can also go with a yes. */
     val plan: Boolean get() = option.approves
 
-    /** A pick-many question's own choice. */
-    val ticks: Boolean get() = option.checked != null
-
     /**
      * What the question asks: its line, or when it has none, the last line of its details,
      * which the card shows in its place (the desktop's askAnswerAbout).

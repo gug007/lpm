@@ -37,7 +37,7 @@ fn reads_claude_codes_bash_prompt_with_a_wrapped_label() {
                 "echo lpm-dialog-test > out.txt".into(),
             ],
             options: vec![
-                option("1", "Yes", "", true, false),
+                AgentDialogOption { amends: true, ..option("1", "Yes", "", true, false) },
                 option(
                     "2",
                     "Yes, and always allow access to /Users/dev/projects/acme-platform/services/billing-api/handlerbilling-api/handlers/stripe/webhooks/v2/inbound from this project",
@@ -52,7 +52,7 @@ fn reads_claude_codes_bash_prompt_with_a_wrapped_label() {
                     false,
                     false,
                 ),
-                option("4", "No", "", false, false),
+                AgentDialogOption { amends: true, ..option("4", "No", "", false, false) },
             ],
             previews: false,
             submit: None,

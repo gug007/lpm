@@ -61,6 +61,15 @@ final class AgentDialogStore {
     var formAvailable: Bool { client?.hostFeatures.contains(LpmClient.agentDialogFormFeature) == true }
     /// The Mac writes an answer in a dialog's text box, so the card does without the tab.
     var inputAvailable: Bool { client?.hostFeatures.contains(LpmClient.agentDialogInputFeature) == true }
+    /// The Mac answers a permission prompt's yes or no with words for the agent.
+    var amendAvailable: Bool {
+        inputAvailable && client?.hostFeatures.contains(LpmClient.agentDialogAmendFeature) == true
+    }
+
+    /// The boxes Tab opens on `dialog`'s answers that amend, on a Mac that writes them.
+    func amendBoxes(_ dialog: AgentDialog, agent: String) -> [AgentDialogOption] {
+        amendAvailable ? dialog.amendBoxes(agent: agent) : []
+    }
 
     /// The dialog to show for a waiting agent's row, once the Mac has read one.
     func read(terminal: String, key: String) -> AgentDialogRead? {
@@ -121,7 +130,8 @@ final class AgentDialogStore {
     func write(_ option: AgentDialogOption, text: String, approve: Bool, of read: AgentDialogRead,
                then done: @escaping () -> Void,
                failed: ((_ error: String, _ refused: Bool) -> Void)? = nil) -> Bool {
-        guard let dialog = read.dialog, inputAvailable, option.input, picking[read.terminalId] == nil,
+        guard let dialog = read.dialog, inputAvailable, option.input, !option.amends || amendAvailable,
+              picking[read.terminalId] == nil,
               !acting.contains(read.terminalId), let client,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || option.checked != nil else {
             return false

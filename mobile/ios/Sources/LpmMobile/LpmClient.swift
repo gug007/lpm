@@ -369,6 +369,8 @@ final class LpmClient: NSObject {
     static let agentDialogFormFeature = "agentDialogForm"
     /// The Mac marks a dialog's text boxes and "Chat about this", and writes an answer in a box.
     static let agentDialogInputFeature = "agentDialogInput"
+    /// The Mac marks the answers Tab amends, and writes words for the agent with one.
+    static let agentDialogAmendFeature = "agentDialogAmend"
     static let gitDiscardFilesFeature = "gitDiscardFiles"
     /// The Mac lists a stopped merge's conflicts and works through them.
     static let gitConflictsFeature = "gitConflicts"
@@ -643,6 +645,7 @@ final class LpmClient: NSObject {
                              Self.gitMergeWhenReadyFeature,
                              Self.ciFixLoopFeature,
                              Self.agentDialogFeature, Self.agentDialogFormFeature, Self.agentDialogInputFeature,
+                             Self.agentDialogAmendFeature,
                              Self.gitDiscardFilesFeature, Self.gitConflictsFeature,
                              Self.actionPopupFeature,
                              Self.actionAppFeature,

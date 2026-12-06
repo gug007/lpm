@@ -92,7 +92,8 @@ extension DemoServer {
     }
 
     private static func inputError(_ dialog: AgentDialog?, _ o: [String: Any], text: String) -> String? {
-        guard let box = dialog?.options.first(where: { $0.key == o["option"] as? String && $0.input }) else {
+        guard let box = dialog?.options.first(where: { $0.key == o["option"] as? String && ($0.input || $0.amends) })
+        else {
             return "That choice takes no text."
         }
         if o["approve"] as? Bool == true && !box.approves { return "That answer can't approve anything." }
@@ -174,6 +175,7 @@ extension DemoServer {
                 if let text = option.text { o["text"] = text }
                 if option.approves { o["approves"] = true }
                 if option.chat { o["chat"] = true }
+                if option.amends { o["amends"] = true }
                 return o
             },
         ]

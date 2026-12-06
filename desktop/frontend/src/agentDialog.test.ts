@@ -24,7 +24,7 @@ describe("parseAgentDialog", () => {
       question: "Do you want to proceed?",
       details: ["Bash command", "Write test string to out.txt", "echo lpm-dialog-test > out.txt"],
       options: [
-        { key: "1", label: "Yes", description: "", selected: true, typed: false },
+        { key: "1", label: "Yes", description: "", selected: true, typed: false, amends: true },
         {
           key: "2",
           label:
@@ -40,7 +40,7 @@ describe("parseAgentDialog", () => {
           selected: false,
           typed: false,
         },
-        { key: "4", label: "No", description: "", selected: false, typed: false },
+        { key: "4", label: "No", description: "", selected: false, typed: false, amends: true },
       ],
     });
   });
@@ -257,6 +257,8 @@ describe("parseAgentDialog", () => {
       { label: "Yes, I trust this folder", selected: true },
     ]);
     expect(sameDialog(dialog, parseAgentDialog(CLAUDE_TRUST, COLS))).toBe(true);
+    const named = parseAgentDialog([...CLAUDE_TRUST, `${"─".repeat(80)} acme-setup ─`, ""], COLS);
+    expect(sameDialog(named, parseAgentDialog(CLAUDE_TRUST, COLS))).toBe(true);
   });
 
   it("reads unnumbered options only above the hint that Enter confirms", () => {

@@ -116,6 +116,11 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     val inputAvailable: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_INPUT_FEATURE) == true
 
+    /** The Mac takes words with a permission prompt's yes and no, as Tab amends them. */
+    val amendAvailable: Boolean
+        get() = inputAvailable &&
+            client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_AMEND_FEATURE) == true
+
     override fun wire(client: LpmClient) {
         client.onAgentDialog = ::apply
         client.onAgentDialogAnswer = ::applyAnswer
@@ -171,7 +176,8 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     /**
      * Answers with [text] in [option]'s text box, with a yes when [approve]. In a pick-many
      * question the text ticks the box, and in a form it answers the question on screen;
-     * both leave the dialog to be read again. [done] hears what became of it. False, with
+     * both leave the dialog to be read again. An [AgentDialogOption.amends] box answers its
+     * option with the text, as Tab amends it. [done] hears what became of it. False, with
      * nothing sent, when the answer can't go now.
      */
     fun write(
@@ -182,7 +188,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         done: ((WriteOutcome) -> Unit)? = null
     ): Boolean {
         val dialog = read.dialog ?: return false
-        if (!inputAvailable || !option.input) return false
+        if (!inputAvailable || !option.input || (option.amends && !amendAvailable)) return false
         if (text.isBlank() && option.checked == null) return false
         val after = if (dialog.ends(option)) After.Ends else After.Redraws
         return answer(option, read, after, written = true, done = done) { client, reqId ->

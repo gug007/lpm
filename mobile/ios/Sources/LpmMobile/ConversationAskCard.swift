@@ -34,9 +34,7 @@ struct ConversationAskCard: View {
                         }),
                      onPicked: { option in
                          guard dialog.ends(option) else { return }
-                         if option.chat || dialog.tabs != nil
-                            || option.label.range(of: #"^(?:no|deny)\b"#,
-                                                  options: [.regularExpression, .caseInsensitive]) != nil {
+                         if option.chat || dialog.tabs != nil || (!option.input && option.refuses) {
                              onFocusComposer()
                          }
                      },

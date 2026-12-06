@@ -106,3 +106,14 @@ fn moves_the_highlight_with_the_arrow_keys_where_options_carry_no_numbers() {
     }
     assert_eq!(answer_keys(&moved, &dialog.options[0]), "\x1b[A\r");
 }
+
+#[test]
+fn reads_a_dialog_without_numbers_over_a_named_sessions_rule() {
+    let mut lines = CLAUDE_TRUST.to_vec();
+    let rule = format!("{} acme-setup ─", "─".repeat(80));
+    lines.push(&rule);
+    lines.push("");
+    let dialog = parse(&lines, COLS).unwrap();
+    assert_eq!(labels(&dialog), ["No, exit", "Yes, I trust this folder"]);
+    assert!(dialog.unnumbered);
+}

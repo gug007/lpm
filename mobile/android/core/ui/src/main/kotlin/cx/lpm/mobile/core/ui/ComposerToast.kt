@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,19 +39,22 @@ private const val FADE_MS = 200
 private const val GROUND_ALPHA = 0.85f
 private const val BORDER_ALPHA = 0.15f
 private const val MAX_LINES = 3
+private const val DETAIL_LINES = 4
+private const val DETAIL_ALPHA = 0.75f
 private val Corner = RoundedCornerShape(18.dp)
 
 /**
  * A composer's passing message: what just happened, or why it couldn't, without
  * stopping you to tap OK. Put it at the composer's top edge: it takes no height and
  * rises from there, over whatever is behind, so the composer never moves. It leaves
- * by itself, or when tapped.
+ * by itself, or when tapped. A [detail] under [text] says more.
  */
 @Composable
 fun ComposerToast(
     text: String?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    detail: String? = null,
     action: String? = null,
     onAction: () -> Unit = {}
 ) {
@@ -62,7 +66,7 @@ fun ComposerToast(
         }
     }
     AnimatedContent(
-        targetState = text,
+        targetState = text?.let { it to detail },
         modifier = modifier
             .fillMaxWidth()
             .layout { measurable, constraints ->
@@ -77,7 +81,7 @@ fun ComposerToast(
     ) { shown ->
         if (shown != null) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                ToastCapsule(shown, action, onAction, onDismiss)
+                ToastCapsule(shown.first, shown.second, action, onAction, onDismiss)
             }
         }
     }
@@ -86,6 +90,7 @@ fun ComposerToast(
 @Composable
 private fun ToastCapsule(
     text: String,
+    detail: String?,
     action: String?,
     onAction: () -> Unit,
     onDismiss: () -> Unit
@@ -106,13 +111,29 @@ private fun ToastCapsule(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = text,
-            style = LpmTheme.typography.footnote,
-            color = Color.White,
-            maxLines = MAX_LINES,
-            modifier = Modifier.weight(1f, fill = false)
-        )
+        Column(
+            modifier = Modifier.weight(1f, fill = false),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = text,
+                style = if (detail == null) {
+                    LpmTheme.typography.footnote
+                } else {
+                    LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
+                },
+                color = Color.White,
+                maxLines = MAX_LINES
+            )
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = LpmTheme.typography.caption1,
+                    color = Color.White.copy(alpha = DETAIL_ALPHA),
+                    maxLines = DETAIL_LINES
+                )
+            }
+        }
         if (action != null) {
             Text(
                 text = action,

@@ -12,13 +12,11 @@ import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ProjectAgentRow
+import cx.lpm.mobile.core.model.refuses
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.AgentAskCard
 import cx.lpm.mobile.core.ui.diff.extension
 import cx.lpm.mobile.core.ui.providerMeta
-
-/** A refusal the agent waits to hear more about. */
-private val saysNo = Regex("^(?:no|deny)\\b", RegexOption.IGNORE_CASE)
 
 /**
  * The question a waiting agent asks, with the [step] it waits on shown whole — its
@@ -48,7 +46,7 @@ internal fun ConversationAskCard(
             actions.onPick(option)
             val dialog = ask.read.dialog
             if (dialog != null && !option.typed && dialog.ends(option) &&
-                (dialog.tabs != null || saysNo.containsMatchIn(option.label))
+                (dialog.tabs != null || option.refuses)
             ) {
                 actions.onFocusComposer()
             }

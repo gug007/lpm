@@ -174,7 +174,9 @@ import { isLinux, isMac } from "../platform";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { useSlashCommands } from "../hooks/useSlashCommands";
 import { useComposerAnswer } from "../hooks/useComposerAnswer";
-import { askAnswerPlaceholder, useComposerAskAnswer } from "../hooks/useComposerAskAnswer";
+import { useComposerAskAnswer } from "../hooks/useComposerAskAnswer";
+import { answerInComposer, askAnswerPlaceholder } from "../store/askAnswer";
+import { answerBox } from "../agentDialogInput";
 import { useVideoSubjects } from "../hooks/useVideoSubjects";
 import { DEFAULT_VIDEO_SUBJECT, type VideoSubject } from "../videoSubjects";
 import { VIDEO_SKILL } from "../videoRequest";
@@ -1408,6 +1410,11 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // copy, so a concurrent send clearing the live map can't strip paths mid-upload.
     const images = Object.fromEntries(imagePaths.current);
     if (askAnswer.target) return deliverAnswer(value, images, false);
+    // A message sent while the agent's question waits answers it in its box,
+    // as a pasted prompt would only pick the highlighted answer.
+    const onScreen = readAgentDialog(terminalId);
+    const box = answerBox(onScreen);
+    if (onScreen && box && answerInComposer(terminalId, onScreen, box)) return deliverAnswer(value, images, false);
     // The mode covers one prompt: it ends once that prompt has gone out, and
     // stays for another try when it couldn't.
     if (answer.kind) {
@@ -2723,7 +2730,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             className="pointer-events-none absolute left-3.5 right-3.5 top-1.5 truncate text-[var(--composer-fg-muted)]"
           >
             {askAnswer.target
-              ? askAnswerPlaceholder(agent, !!askAnswer.target.option.approves, askAnswer.target.option.checked !== undefined)
+              ? askAnswerPlaceholder(agent, askAnswer.target.option)
               : composerPlaceholder({ label: targetLabel, agent, started: agentStarted, answer: answer.kind, asked })}
           </div>
         )}

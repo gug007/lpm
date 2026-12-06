@@ -168,6 +168,16 @@ fn a_previews_chat_about_this_is_read_after_the_options() {
 }
 
 #[test]
+fn a_named_sessions_rule_under_the_hint_keeps_chat_about_this() {
+    let mut lines = banner(false);
+    lines.push(format!("{} banner-test ─", "─".repeat(60)));
+    let dialog = parse(&lines, COLS).unwrap();
+    let labels: Vec<_> = dialog.options.iter().map(|o| o.label.as_str()).collect();
+    assert_eq!(labels, ["Bold", "Calm", "Chat about this"]);
+    assert!(dialog.options[2].chat);
+}
+
+#[test]
 fn a_highlighted_chat_about_this_keeps_the_dialog_and_leads_back() {
     let dialog = parse(&banner(true), COLS).unwrap();
     let selected: Vec<_> = dialog.options.iter().map(|o| o.selected).collect();
@@ -253,3 +263,35 @@ fn a_pick_many_box_waits_for_submit_and_a_plan_takes_shift_tab() {
         ["\x15", "Say hi", "\r"]
     );
 }
+
+#[test]
+fn a_permission_prompts_yes_and_no_take_words_with_tab() {
+    let dialog = parse(super::fixtures::CLAUDE_BASH, 100).unwrap();
+    let amends: Vec<_> = dialog.options.iter().map(|o| o.amends).collect();
+    assert_eq!(amends, [true, false, false, true]);
+    assert_eq!(
+        input_writes(&dialog, &dialog.options[3], "  Use printf\n instead ", false),
+        [format!("{DOWN}{DOWN}{DOWN}"), "\t".into(), "Use printf instead".into(), "\r".into()]
+    );
+    assert_eq!(
+        input_writes(&dialog, &dialog.options[0], "then commit", false),
+        ["\t", "then commit", "\r"]
+    );
+    assert!(input_writes(&dialog, &dialog.options[0], " ", false).is_empty());
+}
+
+#[test]
+fn an_amended_no_reads_as_its_text_box() {
+    let lines = [
+        " Do you want to proceed?",
+        "   1. Yes",
+        "   2. Yes, and always allow access to src/ from this project",
+        " ❯ 3. No, and tell Claude what to do differently",
+        "",
+        " Esc to cancel · Tab to amend",
+    ];
+    let dialog = parse(&lines, COLS).unwrap();
+    assert!(dialog.options[2].input && dialog.options[2].text.as_deref() == Some(""));
+    assert!(dialog.options[0].amends && !dialog.options[1].amends);
+}
+

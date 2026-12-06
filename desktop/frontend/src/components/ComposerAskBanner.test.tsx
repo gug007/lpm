@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentDialog, AgentDialogOption } from "../agentDialog";
-import { askAnswerAbout } from "../store/askAnswer";
+import { askAnswerAbout, askAnswerPlaceholder } from "../store/askAnswer";
 import { ComposerAskBanner } from "./ComposerAskBanner";
 
 const own: AgentDialogOption = { key: "3", label: "Type something.", description: "", selected: false, typed: true, input: true, text: "" };
@@ -18,6 +18,20 @@ describe("askAnswerAbout", () => {
     expect(askAnswerAbout(dialog(" Pick a color? "))).toBe("Pick a color?");
     expect(askAnswerAbout(dialog("", ["Colors", "Pick a color", "  "]))).toBe("Pick a color");
     expect(askAnswerAbout(dialog("", []))).toBe("");
+  });
+});
+
+describe("askAnswerPlaceholder", () => {
+  it("says what to write", () => {
+    expect(askAnswerPlaceholder("Claude", own)).toBe("Type your own answer…");
+    expect(askAnswerPlaceholder("Claude", { ...own, approves: true })).toBe("Tell Claude what to change…");
+    expect(askAnswerPlaceholder("Claude", { ...own, checked: false })).toBe("Add your own choice…");
+    expect(askAnswerPlaceholder("Claude", { ...own, amends: true, label: "Yes, and tell Claude what to do next" })).toBe(
+      "Tell Claude what to do next…",
+    );
+    expect(askAnswerPlaceholder(null, { ...own, amends: true, label: "No, and tell Claude what to do differently" })).toBe(
+      "Tell the agent what to do instead…",
+    );
   });
 });
 
@@ -49,6 +63,8 @@ describe("ComposerAskBanner", () => {
     expect(host.textContent).toBe("Your answer");
     show(dialog("Which extras?"), { ...own, checked: false });
     expect(host.textContent).toBe("Your own choice · Which extras?");
+    show(dialog("Do you want to proceed?"), { ...own, amends: true, label: "No, and tell Claude what to do differently" });
+    expect(host.textContent).toBe("What to do instead · Do you want to proceed?");
   });
 
   it("gives a plan's feedback a way to approve with it, once there is some", () => {

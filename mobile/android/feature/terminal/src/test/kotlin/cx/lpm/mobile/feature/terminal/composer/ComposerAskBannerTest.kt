@@ -24,6 +24,8 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentDialog
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.amendBox
+import cx.lpm.mobile.core.ui.answerPlaceholder
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +45,10 @@ class ComposerAskBannerTest {
     private val own = AgentDialogOption("3", "Type something.", "", typed = true, input = true)
     private val plan = own.copy(key = "2", label = "Tell Claude what to change", approves = true)
     private val pickMany = own.copy(checked = false)
+    private val yes = AgentDialogOption("1", "Yes", "", typed = false, amends = true)
+        .amendBox("Claude")
+    private val no = AgentDialogOption("2", "No", "", typed = false, amends = true)
+        .amendBox("Claude")
 
     private fun target(
         option: AgentDialogOption,
@@ -106,18 +112,38 @@ class ComposerAskBannerTest {
     }
 
     @Test
+    fun wordsWithAPromptsYesOrNoSayWhatTheyTell() {
+        var shown by mutableStateOf(target(yes, "Do you want to proceed?"))
+        compose.setContent {
+            LpmTheme(darkTheme = true) {
+                ComposerAskBanner(target = shown, canSend = true, onApprove = {}, onCancel = {})
+            }
+        }
+        compose.onNodeWithText("What to do next · Do you want to proceed?").assertExists()
+        compose.onNodeWithText("Approve with this feedback").assertDoesNotExist()
+        shown = target(no, "Do you want to proceed?")
+        compose.onNodeWithText("What to do instead · Do you want to proceed?").assertExists()
+        compose.onNodeWithText("Approve with this feedback").assertDoesNotExist()
+    }
+
+    @Test
     fun theMessageBoxSaysWhatItWrites() {
         compose.setContent {
             LpmTheme {
                 Column {
-                    listOf(target(plan), target(pickMany), target(own)).forEach {
-                        Text(askAnswerPlaceholder(it, "Claude"))
+                    listOf(plan, pickMany, own, yes, no).map(::target).forEach {
+                        Text(it.option.answerPlaceholder("Claude"))
                     }
                 }
             }
         }
-        listOf("Tell Claude what to change…", "Add your own choice…", "Type your own answer…")
-            .forEach { compose.onNodeWithText(it).assertExists() }
+        listOf(
+            "Tell Claude what to change…",
+            "Add your own choice…",
+            "Type your own answer…",
+            "Tell Claude what to do next…",
+            "Tell Claude what to do instead…"
+        ).forEach { compose.onNodeWithText(it).assertExists() }
     }
 
     @Test
@@ -146,6 +172,13 @@ class ComposerAskBannerTest {
         compose.onNodeWithText("The question changed on screen. Look at it again.").assertExists()
         problem = AskAnswerProblem.Failed("Write an answer first.")
         compose.onNodeWithText("Couldn't answer: Write an answer first.").assertExists()
+        compose.onNodeWithText("The agent is waiting", substring = true).assertDoesNotExist()
+        problem = AskAnswerProblem.Unanswered
+        compose.onNodeWithText("Answer the question first").assertExists()
+        compose.onNodeWithText(
+            "The agent is waiting for an answer, and Enter would pick the highlighted one. " +
+                "Your message is still here."
+        ).assertExists()
     }
 
     @OptIn(ExperimentalTestApi::class)

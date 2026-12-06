@@ -187,6 +187,7 @@ class ConversationViewModel @AssistedInject constructor(
                 ask.copy(
                     form = this.dialogs?.formAvailable == true,
                     input = this.dialogs?.inputAvailable == true,
+                    amend = this.dialogs?.amendAvailable == true,
                     composing = status.composing[target.terminal]
                         ?.takeIf { it.dialog.id == ask.read.dialog?.id }?.option?.key,
                     composer = target.terminal in status.composers

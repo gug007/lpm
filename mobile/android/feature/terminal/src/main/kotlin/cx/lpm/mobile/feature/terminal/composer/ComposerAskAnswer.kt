@@ -6,8 +6,10 @@ import cx.lpm.mobile.core.data.agents.WriteOutcome
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.agentRow
+import cx.lpm.mobile.core.model.answerBox
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.terminal.R
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +34,25 @@ sealed interface AskAnswerProblem {
 
     /** It didn't reach the agent, for this reason. */
     data class Failed(val error: String) : AskAnswerProblem
+
+    /** A message waits: Enter would pick the question's highlighted answer. */
+    data object Unanswered : AskAnswerProblem
+}
+
+/**
+ * What a message sent now from a terminal's message box does while its agent waits on a
+ * question and no answer is being written there (PROTOCOL.md, Answering in words; iOS
+ * AskReply). Pasted into the question it would only pick the highlighted answer.
+ */
+internal sealed interface AskReply {
+    /** It goes out as a prompt: no question is known, or the Mac writes no answers. */
+    data object Prompt : AskReply
+
+    /** It is the answer of the question's text box. */
+    data class Answer(val target: AskAnswerTarget) : AskReply
+
+    /** It stays in the message box until the question is answered. */
+    data object Wait : AskReply
 }
 
 /**
@@ -39,7 +60,8 @@ sealed interface AskAnswerProblem {
  * [AskAnswerStore]; the desktop's useComposerAskAnswer): it starts from what the box
  * already holds, ends when the question leaves the screen or the agent moves on, and
  * [send] writes the message into the question in place of sending it as a prompt. A
- * picture goes as its file's path, as it does in a prompt.
+ * message sent while the question waits with no answer begun is its box's answer too, or
+ * waits ([reply]). A picture goes as its file's path, as it does in a prompt.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ComposerAskAnswer(
@@ -93,10 +115,15 @@ internal class ComposerAskAnswer(
     ): String? {
         val read = dialogs.reads[termId]
         if (read?.key != target.read.key || read.dialog?.id != target.dialog.id) return null
+        return asking(read, projects)
+    }
+
+    /** The agent's name while it waits on [read]'s report; null once it doesn't. */
+    private fun asking(read: AgentDialogRead, projects: ProjectsState): String? {
         val agent = projects.project(project)?.let {
             agentRow(it, termId, System.currentTimeMillis())
         }
-        if (agent?.state != AgentState.NeedsYou || agent.id != target.read.key) return null
+        if (agent?.state != AgentState.NeedsYou || agent.id != read.key) return null
         return providerMeta(agent.provider).short
     }
 
@@ -129,6 +156,51 @@ internal class ComposerAskAnswer(
      */
     fun send(state: SendState, tab: String, approve: Boolean): Boolean {
         val target = shown.value?.target ?: return false
+        return write(target, state, tab, approve)
+    }
+
+    /**
+     * What a message sent now does, with no answer begun: while the agent's question waits,
+     * as the Mac read it for the report standing now, it answers the question's text box
+     * ([answerBox]), or with none it waits.
+     */
+    fun reply(): AskReply {
+        val dialogs = dialogs?.takeIf { it.inputAvailable } ?: return AskReply.Prompt
+        val read = dialogs.state.value.reads[termId] ?: return AskReply.Prompt
+        val dialog = read.dialog ?: return AskReply.Prompt
+        val now = projects?.state?.value ?: return AskReply.Prompt
+        if (asking(read, now) == null || !now.standing(read)) return AskReply.Prompt
+        val box = dialog.answerBox() ?: return AskReply.Wait
+        return AskReply.Answer(AskAnswerTarget(read, dialog, box))
+    }
+
+    /**
+     * Sends a message into [target]'s box as one picked in the card would be, the box marked
+     * as the one answered. True once it's on its way.
+     */
+    fun sendToQuestion(target: AskAnswerTarget, state: SendState, tab: String): Boolean {
+        answers?.answerInComposer(target.read, target.option)
+        return write(target, state, tab, approve = false)
+    }
+
+    /** Keeps a message from a waiting question, saying to answer it first. Always false. */
+    fun hold(): Boolean {
+        failure.value = AskAnswerProblem.Unanswered
+        return false
+    }
+
+    /** Whether [read] names the report the terminal waits on now, not an earlier wait's. */
+    private fun ProjectsState.standing(read: AgentDialogRead): Boolean =
+        project(project)?.statusEntries.orEmpty().any {
+            it.key == read.key && it.timestamp == read.ts
+        }
+
+    private fun write(
+        target: AskAnswerTarget,
+        state: SendState,
+        tab: String,
+        approve: Boolean
+    ): Boolean {
         val body = when (state) {
             is SendState.Ready -> state.body
 

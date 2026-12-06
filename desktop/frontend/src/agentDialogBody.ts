@@ -1,12 +1,13 @@
 // What a dialog read off an agent's screen asks, from the rows above its
 // options: the question, and the lines about it (agentDialog.ts).
 
-import type { AgentDialog } from "./agentDialog";
+import type { AgentDialog, AgentDialogOption } from "./agentDialog";
 import { FORM_TABS } from "./agentDialogForm";
 
 export const SOLID_RULE = /^\s*[─━═]{20,}\s*$/;
 export const ANY_RULE = /^\s*[─━═╌┄┈┅╍-]{8,}\s*$/;
 export const TRANSCRIPT_LINE = /^\s*[•⏺✔✓✗✻✶]\s/;
+const REFUSAL = /^(?:no|deny)\b/i;
 // Claude draws a question longer than one row beside a │ gutter, with a lone │
 // between its paragraphs.
 const GUTTER = /^\s*│ ?/;
@@ -88,4 +89,10 @@ export function splitTitled(body: string[]): Pick<AgentDialog, "question" | "det
   if (top < 0) return { question: "", details: [] };
   const details = joinRows(rows.slice(top + 1)).split("\n").filter(Boolean);
   return { question: rows[top], details: details.slice(0, MAX_DETAILS) };
+}
+
+/** Whether picking `option` says no to what the agent asked: the agent then
+ *  waits to hear what to do instead. */
+export function refuses(option: AgentDialogOption): boolean {
+  return REFUSAL.test(option.label);
 }

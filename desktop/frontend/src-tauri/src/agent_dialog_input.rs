@@ -5,7 +5,7 @@
 // of its label, so a box is also known by where it sits: over "Chat about
 // this", past the rule, or over the hint that Shift+Tab approves a plan with it.
 // The twin of src/agentDialogInput.ts: keep the two in step.
-use super::{is_blank, re, AgentDialog, AgentDialogOption, ANY_RULE, SUBMIT_KEY};
+use super::{is_blank, re, refuses, AgentDialog, AgentDialogOption, ANY_RULE, SUBMIT_KEY};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -19,6 +19,11 @@ static APPROVE_HINT: LazyLock<Regex> =
 static CHAT_ROW: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^(\s*[❯›▶]\s*|\s*)chat about this\s*$"));
 static CANCEL_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\besc to cancel\b"));
+// A permission prompt's yes and no open a text box on Tab.
+static AMEND_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\btab to amend\b"));
+// The no's box, open: Codex draws a plain answer with these words.
+static AMENDED_NO: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)^no, and tell \S+ what to do differently$"));
 
 const OWN_ANSWER: &str = "Type something.";
 const PLAN_CHANGE: &str = "Tell Claude what to change";
@@ -27,12 +32,14 @@ const UP: &str = "\x1b[A";
 const DOWN: &str = "\x1b[B";
 const CLEAR_LINE: &str = "\x15";
 const SHIFT_TAB: &str = "\x1b[Z";
+const TAB: &str = "\t";
 /// Anything longer belongs in the terminal.
 const MAX_TEXT_CHARS: usize = 1000;
 
 /// `options`, read top down (`ruled`: which had a rule drawn above them), with
 /// their text boxes and "Chat about this" marked. A box holding text is named
-/// by what it is, and holds the text. `below` is the rows under the last.
+/// by what it is, and holds the text. `below` is the rows under the last. Where
+/// its hint offers Tab to amend, the first answer and the no are marked `amends`.
 pub(super) fn with_inputs<S: AsRef<str>>(
     options: Vec<AgentDialogOption>,
     ruled: &[bool],
@@ -42,6 +49,10 @@ pub(super) fn with_inputs<S: AsRef<str>>(
         .iter()
         .take(4)
         .any(|row| APPROVE_HINT.is_match(row.as_ref()));
+    let amend = below
+        .iter()
+        .take(4)
+        .any(|row| AMEND_HINT.is_match(row.as_ref()));
     let chats: Vec<bool> = options.iter().map(|o| CHAT.is_match(&o.label)).collect();
     let last = options.len().saturating_sub(1);
     options
@@ -53,11 +64,13 @@ pub(super) fn with_inputs<S: AsRef<str>>(
                 option.chat = true;
                 return option;
             }
-            let placeholder = PLACEHOLDER.is_match(&option.label);
+            let placeholder = PLACEHOLDER.is_match(&option.label)
+                || (amend && AMENDED_NO.is_match(&option.label));
             let own = chats.get(i + 1) == Some(&true) && ruled.get(i + 1) == Some(&true);
             let approves = plan && i == last;
             option.typed = placeholder || own || approves;
             if !option.typed {
+                option.amends = amend && (i == 0 || refuses(&option));
                 return option;
             }
             option.input = true;
@@ -184,15 +197,25 @@ pub(super) fn arrow_answer(dialog: &AgentDialog, option: &AgentDialogOption) -> 
 /// The writes that leave `text` as the answer in `option`'s box: move there,
 /// clear what it held, type, then send it with Enter, or with Shift+Tab to
 /// approve a plan with it. A pick-many box is ticked by its text and waits for
-/// Submit. Each is its own write, as a key the terminal reads apart.
+/// Submit. A row Tab amends opens its box with Tab instead, and takes nothing
+/// without text or where the screen shows no row highlighted. Each is its own
+/// write, as a key the terminal reads apart.
 pub fn input_writes(
     dialog: &AgentDialog,
     option: &AgentDialogOption,
     text: &str,
     approve: bool,
 ) -> Vec<String> {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let line: String = words.join(" ").chars().take(MAX_TEXT_CHARS).collect();
+    let line = one_line(text);
+    if option.amends {
+        return match arrows_to(dialog, option) {
+            Some(to) if !line.is_empty() => [to, TAB.into(), line, "\r".into()]
+                .into_iter()
+                .filter(|w| !w.is_empty())
+                .collect(),
+            _ => Vec::new(),
+        };
+    }
     let to = arrows_to(dialog, option).unwrap_or_else(|| option.key.clone());
     let mut writes: Vec<String> = [to, CLEAR_LINE.into(), line.clone()]
         .into_iter()
@@ -204,6 +227,11 @@ pub fn input_writes(
         writes.push("\r".into());
     }
     writes
+}
+
+fn one_line(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words.join(" ").chars().take(MAX_TEXT_CHARS).collect()
 }
 
 /// The Up that takes the highlight off a preview's "Chat about this", where n

@@ -22,7 +22,12 @@ data class AgentDialogOption(
     /** The box's text can also go with a yes: a plan approved with feedback. */
     val approves: Boolean = false,
     /** "Chat about this": ends the question, to talk it over in a reply. */
-    val chat: Boolean = false
+    val chat: Boolean = false,
+    /**
+     * A permission prompt's yes or no that also takes words for the agent, as Tab amends it.
+     * With [input], the box Tab opens on it (amendBox), answered with the option and its text.
+     */
+    val amends: Boolean = false
 ) {
     /** Picking it ticks or clears its box rather than answering. */
     val toggles: Boolean get() = checked != null && !typed
@@ -47,7 +52,8 @@ data class AgentDialogOption(
                 input = o.bool("input") ?: false,
                 text = o.string("text"),
                 approves = o.bool("approves") ?: false,
-                chat = o.bool("chat") ?: false
+                chat = o.bool("chat") ?: false,
+                amends = o.bool("amends") ?: false
             )
         }
     }

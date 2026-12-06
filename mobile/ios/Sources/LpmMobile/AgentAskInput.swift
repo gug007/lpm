@@ -29,6 +29,12 @@ struct AgentAskInput: View {
     private var plan: Bool { option.approves }
     private var ticks: Bool { option.checked != nil }
 
+    /// What the empty field says: the message box's words for it, without their ellipsis.
+    static func prompt(_ option: AgentDialogOption, agent: String) -> String {
+        let words = option.answerPlaceholder(agent: agent)
+        return words.hasSuffix("…") ? String(words.dropLast()) : words
+    }
+
     /// Text to send, or in a pick-many question nothing, which clears a box that held some.
     static func ready(_ text: String, in option: AgentDialogOption) -> Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -38,13 +44,13 @@ struct AgentAskInput: View {
     var body: some View {
         let ready = Self.ready(text, in: option) && !sending
         VStack(alignment: .leading, spacing: 8) {
-            TextField(plan ? "Tell \(agent) what to change" : "Type your own answer", text: $text, axis: .vertical)
+            TextField(Self.prompt(option, agent: agent), text: $text, axis: .vertical)
                 .font(.subheadline)
                 .lineLimit(1...5)
                 .textInputAutocapitalization(.sentences)
                 .submitLabel(.send)
                 .focused($focused)
-                .accessibilityLabel(plan ? "What to change" : "Your answer")
+                .accessibilityLabel(option.answerWhat)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .frame(minHeight: 36)

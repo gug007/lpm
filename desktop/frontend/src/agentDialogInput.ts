@@ -4,9 +4,11 @@
 // question to talk it over in a message. Text typed into a box shows in place
 // of its label, so a box is also known by where it sits: over "Chat about
 // this", past the rule, or over the hint that Shift+Tab approves a plan with it.
+// A permission prompt's yes and no open a box on Tab, to answer with words for
+// the agent.
 
 import type { AgentDialog, AgentDialogOption } from "./agentDialog";
-import { ANY_RULE, isBlank } from "./agentDialogBody";
+import { ANY_RULE, isBlank, refuses } from "./agentDialogBody";
 import { DOWN, UP } from "./agentDialogForm";
 
 const PLACEHOLDER = /^(?:type something\.?|tell \S+ what to change|yes, and tell \S+ what to do next)$/i;
@@ -15,25 +17,34 @@ const APPROVE_HINT = /^\s*shift\+tab to approve with this feedback\s*$/i;
 // Beside a preview, "Chat about this" is drawn past a rule without a number.
 const CHAT_ROW = /^(\s*[❯›▶]\s*|\s*)chat about this\s*$/i;
 const CANCEL_HINT = /\besc to cancel\b/i;
+const AMEND_HINT = /\btab to amend\b/i;
+// The no's box, open: Codex draws a plain answer with these words.
+const AMENDED_NO = /^no, and tell \S+ what to do differently$/i;
 const OWN_ANSWER = "Type something.";
 const PLAN_CHANGE = "Tell Claude what to change";
 const CHAT_LABEL = "Chat about this";
 const CLEAR_LINE = "\x15";
 const SHIFT_TAB = "\x1b[Z";
 const SUBMIT_KEY = "\t";
+const TAB = "\t";
 
 /** `options`, read top down (`ruled`: which had a rule drawn above them), with
  *  their text boxes and "Chat about this" marked. A box holding text is named
- *  by what it is, and holds the text. `below` is the rows under the last. */
+ *  by what it is, and holds the text. `below` is the rows under the last. Where
+ *  its hint offers Tab to amend, the first answer and the no are marked `amends`. */
 export function withInputs(options: AgentDialogOption[], ruled: boolean[], below: string[]): AgentDialogOption[] {
   const plan = below.slice(0, 4).some((row) => APPROVE_HINT.test(row));
+  const amend = below.slice(0, 4).some((row) => AMEND_HINT.test(row));
   return options.map((option, i) => {
     if (CHAT.test(option.label)) return { ...option, typed: true, chat: true };
     const next = options[i + 1];
-    const placeholder = PLACEHOLDER.test(option.label);
+    const placeholder = PLACEHOLDER.test(option.label) || (amend && AMENDED_NO.test(option.label));
     const own = !!next && ruled[i + 1] && CHAT.test(next.label);
     const approves = plan && i === options.length - 1;
-    if (!placeholder && !own && !approves) return { ...option, typed: false };
+    if (!placeholder && !own && !approves) {
+      const amends = amend && (i === 0 || refuses(option));
+      return { ...option, typed: false, ...(amends && { amends: true }) };
+    }
     return {
       ...option,
       label: placeholder ? option.label : approves ? PLAN_CHANGE : OWN_ANSWER,
@@ -114,11 +125,33 @@ export function arrowAnswer(dialog: AgentDialog, option: AgentDialogOption): str
 /** The writes that leave `text` as the answer in `option`'s box: move there,
  *  clear what it held, type, then send it with Enter, or with Shift+Tab to
  *  approve a plan with it. A pick-many box is ticked by its text and waits for
- *  Submit. Each is its own write, as a key the terminal reads apart. */
+ *  Submit. A row Tab amends opens its box with Tab instead, and takes nothing
+ *  without text or where the screen shows no row highlighted. Each is its own
+ *  write, as a key the terminal reads apart. */
 export function inputWrites(dialog: AgentDialog, option: AgentDialogOption, text: string, approve = false): string[] {
   const line = text.replace(/\s+/g, " ").trim();
+  if (option.amends) {
+    const arrows = arrowsTo(dialog, option);
+    return arrows === null || !line ? [] : [arrows, TAB, line, "\r"].filter(Boolean);
+  }
   const writes = [arrowsTo(dialog, option) ?? option.key, CLEAR_LINE, line].filter(Boolean);
   if (approve && option.approves) writes.push(SHIFT_TAB);
   else if (option.checked === undefined && line) writes.push("\r");
   return writes;
+}
+
+/** The box of `dialog`, a question on screen, that a message sent while it
+ *  waits answers: the highlighted one, else the first; null when it has none. */
+export function answerBox(dialog: AgentDialog | null): AgentDialogOption | null {
+  const boxes = dialog?.options.filter((option) => option.input) ?? [];
+  return boxes.find((option) => option.selected) ?? boxes[0] ?? null;
+}
+
+/** The box Tab opens on `option`, a row that `amends`: picked, it answers with
+ *  the option and what's written in it. */
+export function amendBox(option: AgentDialogOption, agent: string): AgentDialogOption {
+  const label = refuses(option)
+    ? `No, and tell ${agent} what to do differently`
+    : `Yes, and tell ${agent} what to do next`;
+  return { ...option, label, description: "", typed: true, input: true, text: "" };
 }

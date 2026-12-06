@@ -162,9 +162,11 @@ class AgentAskInputTest {
         show(ask(colors))
         compose.onNodeWithText("“Teal”", useUnmergedTree = true).assertExists()
         compose.onNodeWithContentDescription("Option 3: Something else").performClick()
-        val field = compose.onNodeWithContentDescription("Your answer")
+        compose.onNodeWithText("Add your own choice", useUnmergedTree = true).assertDoesNotExist()
+        val field = compose.onNodeWithContentDescription("Your own choice")
         field.assertTextEquals("Teal")
         field.performTextReplacement("")
+        compose.onNodeWithText("Add your own choice", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Add").assertIsEnabled().performClick()
         assertEquals(listOf("write 3  false"), events)
     }

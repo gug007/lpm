@@ -93,7 +93,7 @@ class ComposerViewModel @AssistedInject constructor(
         override fun replace(text: String) = replaceText(text)
 
         override fun send() {
-            sendComposed(onSend = null)
+            sendComposed(onSend = null, askReply(null))
         }
     }
 
@@ -310,15 +310,18 @@ class ComposerViewModel @AssistedInject constructor(
 
     /**
      * Send the active tab — to [onSend] when the composer has its own destination
-     * (an automation's reply), else into the terminal. True when it went out.
+     * (an automation's reply), else into the terminal, or while the agent's question
+     * waits, into its text box. True when it went out.
      */
     fun send(onSend: ((String) -> Unit)? = null): Boolean {
         if (lpmCommands.expanding || dictation.state.value.isActive(dictationOwner)) return false
         pushInput(input.text.toString())
         if (askAnswer.active) return answerAsk(approve = false)
-        val runsCommand = answers.kind == null && lpmCommandsHere()
+        val reply = askReply(onSend)
+        // While the agent's question waits, a typed `/name` is its answer as written.
+        val runsCommand = reply == AskReply.Prompt && answers.kind == null && lpmCommandsHere()
         if (runsCommand && lpmCommands.runTyped(slashRows(), terminalCli())) return true
-        return sendComposed(onSend)
+        return sendComposed(onSend, reply)
     }
 
     /**
@@ -344,31 +347,49 @@ class ComposerViewModel @AssistedInject constructor(
     fun sendWhenDone(): Boolean {
         if (lpmCommands.expanding || dictation.state.value.isActive(dictationOwner)) return false
         if (!queue.canQueue()) return false
-        return sendComposed(onSend = null, whenDone = true)
+        return sendComposed(onSend = null, AskReply.Prompt, whenDone = true)
     }
 
-    private fun sendComposed(onSend: ((String) -> Unit)?, whenDone: Boolean = false): Boolean {
+    /** [reply] is what the message does while the agent's question waits, read once per Send. */
+    private fun sendComposed(
+        onSend: ((String) -> Unit)?,
+        reply: AskReply,
+        whenDone: Boolean = false
+    ): Boolean {
         pushInput(input.text.toString())
-        return when (val state = store?.current?.sendState ?: SendState.Empty) {
-            SendState.Empty -> uiState.value.videoIdle && sendVideo(VideoSubject.Default, onSend)
+        val composer = store?.current
+        val state = composer?.sendState ?: SendState.Empty
+        if (reply is AskReply.Answer && composer != null &&
+            (state is SendState.Ready || state is SendState.DroppedFailures)
+        ) {
+            return askAnswer.sendToQuestion(reply.target, state, composer.activeTab.id)
+        }
+        return when (state) {
+            SendState.Empty ->
+                uiState.value.videoIdle &&
+                    deliver(answers.outgoing(VideoSubject.Default.prompt), onSend, reply = reply)
 
             SendState.Pending -> {
                 warning.value = R.string.composer_still_uploading
                 false
             }
 
-            is SendState.Ready -> deliver(answers.outgoing(state.body), onSend, whenDone)
+            is SendState.Ready -> deliver(answers.outgoing(state.body), onSend, whenDone, reply)
 
-            is SendState.DroppedFailures -> {
-                warning.value = R.string.composer_dropped_failures
-                deliver(answers.outgoing(state.body), onSend, whenDone)
-            }
+            is SendState.DroppedFailures ->
+                deliver(answers.outgoing(state.body), onSend, whenDone, reply).also { sent ->
+                    if (sent) warning.value = R.string.composer_dropped_failures
+                }
         }
     }
 
     /** Ask this terminal's agent for a video about [subject], with nothing typed. */
     fun sendVideo(subject: VideoSubject, onSend: ((String) -> Unit)? = null): Boolean =
         deliver(answers.outgoing(subject.prompt), onSend)
+
+    /** What a message does now; one with its own destination is never the question's. */
+    private fun askReply(onSend: ((String) -> Unit)?): AskReply =
+        if (onSend == null) askAnswer.reply() else AskReply.Prompt
 
     private fun lpmCommandsHere(): Boolean =
         lpmCommands.runHere(target.terminalTools, terminalCli())
@@ -384,9 +405,10 @@ class ComposerViewModel @AssistedInject constructor(
     private fun deliver(
         body: String,
         onSend: ((String) -> Unit)?,
-        whenDone: Boolean = false
+        whenDone: Boolean = false,
+        reply: AskReply = askReply(onSend)
     ): Boolean {
-        if (!dispatch(body, onSend, whenDone)) return false
+        if (!dispatch(body, onSend, whenDone, reply)) return false
         store?.afterSend()
         answers.turnOff()
         historyPicks.dismiss()
@@ -397,18 +419,29 @@ class ComposerViewModel @AssistedInject constructor(
     /** A reply from the key bar goes out as Send would send it, and leaves the draft be. */
     fun sendReply(text: String): Boolean = dispatch(text, onSend = null)
 
-    /** Sends a prompt, or has it wait on the Mac or the phone; false when it can't go. */
+    /**
+     * Sends a prompt, or has it wait on the Mac, or with [waits] on the phone; false when it
+     * can't go. Every message sent now comes through here, and while the agent's question
+     * waits it stays, as Enter in the terminal would pick the highlighted answer.
+     */
     private fun dispatch(
         body: String,
         onSend: ((String) -> Unit)?,
-        whenDone: Boolean = false
+        whenDone: Boolean = false,
+        reply: AskReply = askReply(onSend),
+        waits: Boolean = true
     ): Boolean {
         when {
             whenDone -> queue.queue(body)
 
+            reply != AskReply.Prompt -> {
+                warning.value = null
+                return askAnswer.hold()
+            }
+
             sendNow(body, onSend) -> noteSent(body)
 
-            waiting.queueIfAway(body) -> Unit
+            waits && waiting.queueIfAway(body) -> Unit
 
             else -> {
                 warning.value = R.string.composer_not_sent
@@ -426,12 +459,6 @@ class ComposerViewModel @AssistedInject constructor(
         return terminals?.submit(target.termId, text) == true
     }
 
-    private fun submit(text: String, onSend: ((String) -> Unit)?): Boolean {
-        if (sendNow(text, onSend)) return true
-        warning.value = R.string.composer_not_sent
-        return false
-    }
-
     /** What a prompt that went out leaves behind: history, Most used, the prompt to recall. */
     private fun noteSent(body: String) {
         if (body.isNotBlank()) {
@@ -447,8 +474,7 @@ class ComposerViewModel @AssistedInject constructor(
 
     /** Text straight into the terminal, leaving the tab alone ("Send now", the duplicates' first copy). */
     fun sendRaw(text: String, onSend: ((String) -> Unit)? = null) {
-        if (text.isBlank() || !submit(text, onSend)) return
-        noteSent(text)
+        if (text.isNotBlank()) dispatch(text, onSend, waits = false)
     }
 
     /** Counts a sent message that runs one of the agent's commands; an lpm skill counts on expanding. */

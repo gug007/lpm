@@ -25,13 +25,6 @@ function countImageMarkers(text: string): number {
   return (text.match(/\[image/gi) ?? []).length;
 }
 
-// A permission prompt or approval with no text box takes Enter as its
-// highlighted answer, so a message sent now would approve it and be lost.
-function awaitsChoice(term: Terminal): boolean {
-  const dialog = screenDialog(term);
-  return !!dialog && !dialog.options.some((option) => option.typed);
-}
-
 // What a delivery reads and marks: the emulator showing the receiver (its
 // bracketed-paste mode and visible lines), when it last drew, whether it is
 // gone, and whether a delivery is already running.
@@ -59,10 +52,12 @@ export interface DeliveryTarget {
 // quiet, which also preserves multi-part image order.
 export function deliverInput(session: DeliveryTarget, terminalId: string, input: string | string[]): boolean {
   if (session.sessionDead) return false;
-  if (awaitsChoice(session.term)) {
-    toast.error("Answer the agent first", {
-      description:
-        "It is waiting for a choice in the terminal, and Enter would pick the highlighted one. Your message is still here.",
+  // A question on screen takes Enter as its highlighted answer and a message's
+  // letters as its keys, so anything sent now would answer it and be lost. The
+  // message box answers in the question's own box (answerBox) before it gets here.
+  if (screenDialog(session.term)) {
+    toast.error("Answer the question first", {
+      description: "The agent is waiting for an answer, and Enter would pick the highlighted one. Your message is still here.",
     });
     return false;
   }

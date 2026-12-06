@@ -325,16 +325,12 @@
     <string name="composer_not_sent">Not sent — lpm isn\'t connected to your %1$s right now. Your message is still here.</string>
 
     <!-- An answer to the agent's question, written in the message box -->
-    <string name="composer_ask_what_to_change">What to change</string>
-    <string name="composer_ask_own_choice">Your own choice</string>
-    <string name="composer_ask_your_answer">Your answer</string>
     <string name="composer_ask_approve">Approve with this feedback</string>
     <string name="composer_ask_put_away">Don\'t answer here</string>
-    <string name="composer_ask_tell_what_to_change">Tell %1$s what to change…</string>
-    <string name="composer_ask_add_own_choice">Add your own choice…</string>
-    <string name="composer_ask_type_own_answer">Type your own answer…</string>
     <string name="composer_ask_changed">The question changed on screen. Look at it again.</string>
     <string name="composer_ask_failed">Couldn\'t answer: %1$s</string>
+    <string name="composer_answer_question_first">Answer the question first</string>
+    <string name="composer_answer_question_first_detail">The agent is waiting for an answer, and Enter would pick the highlighted one. Your message is still here.</string>
 
     <!-- Autocomplete -->
     <string name="mention_changes">CHANGES</string>

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import cx.lpm.mobile.core.data.dictation.plusDictated
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.answerPlaceholder
 import cx.lpm.mobile.core.ui.dictation.DictationMicGap
 import cx.lpm.mobile.core.ui.dictation.DictationPreview
 import cx.lpm.mobile.feature.terminal.R
@@ -162,7 +163,7 @@ internal fun ComposerPill(
     ) {
         ComposerField(
             input = input,
-            placeholder = state.ask?.let { askAnswerPlaceholder(it.target, it.agent) }
+            placeholder = state.ask?.let { it.target.option.answerPlaceholder(it.agent) }
                 ?: state.answerKind?.let { stringResource(it.placeholder) }
                 ?: look.placeholder,
             argumentHint = state.slashArgumentHint,

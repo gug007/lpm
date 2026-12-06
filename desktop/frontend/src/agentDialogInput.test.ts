@@ -119,6 +119,12 @@ describe("a preview's Chat about this", () => {
     expect(answerKeys(dialog, dialog.options[0])).toBe("1\r");
   });
 
+  it("is read under the rule that names a named session, too", () => {
+    const dialog = parseAgentDialog([...BANNER(false), `${"─".repeat(60)} banner-test ─`], COLS)!;
+    expect(dialog.options.map((o) => o.label)).toEqual(["Bold", "Calm", "Chat about this"]);
+    expect(dialog.options[2].chat).toBe(true);
+  });
+
   it("keeps the dialog when highlighted, and the arrows lead back from it", () => {
     const dialog = parseAgentDialog(BANNER(true), COLS)!;
     expect(dialog.options.map((o) => o.selected)).toEqual([false, false, true]);

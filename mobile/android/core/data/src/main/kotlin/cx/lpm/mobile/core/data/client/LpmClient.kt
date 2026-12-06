@@ -496,6 +496,9 @@ class LpmClient internal constructor(
         // `answerAgent` with `action: "input"`, and a dialog's text boxes and "Chat about this".
         const val AGENT_DIALOG_INPUT_FEATURE = "agentDialogInput"
 
+        // `amends` on a permission prompt's yes and no, answered with `action: "input"`.
+        const val AGENT_DIALOG_AMEND_FEATURE = "agentDialogAmend"
+
         // `gitDiscardFiles`: Discard Changes… on one file of the review.
         const val GIT_DISCARD_FILES_FEATURE = "gitDiscardFiles"
 

@@ -3,10 +3,10 @@ import Foundation
 /// One choice of a dialog an agent waits on, picked by typing its `key`.
 struct AgentDialogOption: Identifiable, Equatable {
     let key: String
-    let label: String
-    let description: String
+    var label: String
+    var description: String
     /// Picking it doesn't answer: a text box, or "Chat about this".
-    let typed: Bool
+    var typed: Bool
     /// In a pick-many question, whether its box is ticked; nil elsewhere.
     var checked: Bool? = nil
     /// In a form, the answer its question already has.
@@ -21,12 +21,32 @@ struct AgentDialogOption: Identifiable, Equatable {
     var approves = false
     /// "Chat about this": ends the question, to talk it over in a reply.
     var chat = false
+    /// A permission prompt's yes or no that Tab opens a text box on, to answer
+    /// with words for the agent (amendBox). With `input`, that box.
+    var amends = false
 
     var id: String { key }
     /// Picking it ticks or clears its box rather than answering.
     var toggles: Bool { checked != nil && !typed }
     /// It has a box in a pick-many question: one that toggles, or a text box whose text ticks it.
     var boxed: Bool { checked != nil && (!typed || input) }
+    /// Picking it says no to what the agent asked.
+    var refuses: Bool {
+        Self.refusal.firstMatch(in: label, range: NSRange(label.startIndex..., in: label)) != nil
+    }
+    private static let refusal = try! NSRegularExpression(pattern: #"^(?:no|deny)\b"#, options: .caseInsensitive)
+
+    /// The box Tab opens on an answer that `amends`: the yes with what to do next,
+    /// or the no with what to do instead. The desktop's amendBox.
+    func amendBox(agent: String) -> AgentDialogOption {
+        var box = self
+        box.label = refuses ? "No, and tell \(agent) what to do differently" : "Yes, and tell \(agent) what to do next"
+        box.description = ""
+        box.typed = true
+        box.input = true
+        box.text = ""
+        return box
+    }
 }
 
 /// One of a question form's tabs: a question, or the last one, Submit.
@@ -57,6 +77,11 @@ struct AgentDialog: Equatable {
     /// The note the question takes with its answer, "" before one is written; nil
     /// when it takes none.
     var note: String? = nil
+
+    /// The boxes Tab opens on its answers that `amends`, in their order.
+    func amendBoxes(agent: String) -> [AgentDialogOption] {
+        options.filter(\.amends).map { $0.amendBox(agent: agent) }
+    }
 
     /// Whether answering `option` ends the question: a ticked box doesn't, and a
     /// form's answers move on to its next question, until Submit's. "Chat about
@@ -121,7 +146,8 @@ extension AgentDialogOption {
                   input: o["input"] as? Bool ?? false,
                   text: o["text"] as? String,
                   approves: o["approves"] as? Bool ?? false,
-                  chat: o["chat"] as? Bool ?? false)
+                  chat: o["chat"] as? Bool ?? false,
+                  amends: o["amends"] as? Bool ?? false)
     }
 }
 
