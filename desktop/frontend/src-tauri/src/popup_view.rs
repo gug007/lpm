@@ -92,20 +92,8 @@ pub fn popup_view_open(
         .focused(false)
         .background_color(parse_color(&background))
         .on_page_load(move |webview, payload| {
-            if payload.event() != PageLoadEvent::Finished || payload.url().scheme() != "data" {
-                return;
-            }
-            let rect = loads
-                .state::<PopupPages>()
-                .0
-                .lock()
-                .unwrap()
-                .remove(webview.label());
-            if let Some(rect) = rect {
-                std::thread::spawn(move || {
-                    std::thread::sleep(PAINT_WAIT);
-                    let _ = place(&webview, rect);
-                });
+            if payload.event() == PageLoadEvent::Finished && payload.url().scheme() == "data" {
+                show_loaded(&loads, webview);
             }
         })
         .on_navigation(allowed)
@@ -121,6 +109,8 @@ pub fn popup_view_open(
     .map_err(|e| format!("add_child: {e}"))?;
     let webview = app.get_webview(&label).ok_or("popup webview missing")?;
     crate::interface_size::zoom_new(&webview);
+    #[cfg(windows)]
+    watch_load(&webview, app.clone());
     // Tauri only loads a `data:` page by navigating to it; the about:blank the
     // webview starts on never reports a load.
     webview.navigate(page).map_err(|e| e.to_string())?;
@@ -129,6 +119,52 @@ pub fn popup_view_open(
         give_up_unless_loaded(&app, &label);
     });
     Ok(())
+}
+
+/// A loaded page moves onto its card, unless the card has closed or the page is
+/// already there.
+fn show_loaded(app: &AppHandle, webview: tauri::Webview) {
+    let rect = app
+        .state::<PopupPages>()
+        .0
+        .lock()
+        .unwrap()
+        .remove(webview.label());
+    if let Some(rect) = rect {
+        std::thread::spawn(move || {
+            std::thread::sleep(PAINT_WAIT);
+            let _ = place(&webview, rect);
+        });
+    }
+}
+
+/// WebView2 gives a `data:` page an empty address, and Tauri drops a load event
+/// whose address doesn't parse, so on Windows the webview's own
+/// NavigationCompleted says when the page has loaded.
+#[cfg(windows)]
+fn watch_load(webview: &tauri::Webview, app: AppHandle) {
+    let label = webview.label().to_string();
+    let _ = webview.with_webview(move |pv| unsafe {
+        let Ok(core) = pv.controller().CoreWebView2() else {
+            return;
+        };
+        let handler =
+            webview2_com::NavigationCompletedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else {
+                    return Ok(());
+                };
+                let mut ok = windows_core::BOOL::default();
+                args.IsSuccess(&mut ok)?;
+                if ok.as_bool() {
+                    if let Some(webview) = app.get_webview(&label) {
+                        show_loaded(&app, webview);
+                    }
+                }
+                Ok(())
+            }));
+        let mut token = 0i64;
+        let _ = core.add_NavigationCompleted(&handler, &mut token);
+    });
 }
 
 /// A page still loading after `LOAD_WITHIN` (its script stuck, or a library it
