@@ -111,6 +111,19 @@ describe("its keys", () => {
     expect(formWrites({ tabs }, { kind: "cancel" })).toEqual(["\x1b"]);
   });
 
+  // The box takes ← → and Tab as its own: the form stayed on its question.
+  it("leaves the box of an answer in your own words before going to another question", () => {
+    const options = [
+      { selected: false },
+      { selected: true, input: true },
+    ];
+    expect(formWrites({ tabs, options }, { kind: "tab", to: 2 })).toEqual(["\x1b[A", "\x1b[C"]);
+    expect(formWrites({ tabs, options }, { kind: "step", by: 1 })).toEqual(["\x1b[A", "\t"]);
+    expect(formWrites({ tabs, options }, { kind: "step", by: -1 })).toEqual(["\x1b[A", "\x1b[D"]);
+    expect(formWrites({ tabs, options }, { kind: "move", by: -1 })).toEqual(["\x1b[A"]);
+    expect(formWrites({ tabs, options: [{ selected: true }] }, { kind: "step", by: 1 })).toEqual(["\t"]);
+  });
+
   it("writes a note by opening it, clearing it, typing it on one line and closing it", () => {
     expect(formWrites({}, { kind: "note", text: " keep it\ncompact " })).toEqual(["n", "\x15", "keep it compact\x1b"]);
     expect(formWrites({}, { kind: "note", text: "  " })).toEqual(["n", "\x15\x1b"]);

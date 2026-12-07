@@ -33,7 +33,7 @@ export function SidebarAgentAsk({ terminalId, lead, onOpen }: SidebarAgentAskPro
     return () => clearTimeout(timer);
   }, [sent, dialog]);
 
-  if (!dialog) return null;
+  if (!dialog || dialog.mcpForm) return null;
   const choices = dialog.submit ? [...dialog.options, dialog.submit] : dialog.options;
   const primary = dialog.submit ?? dialog.options[0];
 

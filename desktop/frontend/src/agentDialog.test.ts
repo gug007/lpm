@@ -15,6 +15,13 @@ import {
   CODEX_COMMAND,
   CODEX_NOTES,
 } from "./agentDialog.fixtures";
+import {
+  CLAUDE_ASK_LONG_TITLES,
+  CLAUDE_CREATE_LONG_NAME,
+  CLAUDE_EDIT_DIFF,
+  CLAUDE_FETCH_FROM_AGENT,
+  CLAUDE_MCP_TOOL,
+} from "./agentDialogTitles.fixtures";
 
 const COLS = 100;
 
@@ -323,5 +330,63 @@ describe("answerKeys", () => {
     const many = parseAgentDialog(CLAUDE_ASK_MANY, COLS)!;
     expect(answerKeys(many, many.options[0])).toBe("1");
     expect(answerKeys(many, many.submit!)).toBe("\t");
+  });
+});
+
+describe("what a dialog asks, said last", () => {
+  it("takes the question under a fetch's prompt, and drops the hint beside its title", () => {
+    const dialog = parseAgentDialog(CLAUDE_FETCH_FROM_AGENT, 88)!;
+    expect(dialog.question).toBe("Do you want to allow Claude to fetch this content?");
+    expect(dialog.details).toEqual([
+      "Fetch · from the web-fetch agent",
+      "Claude wants to fetch content from example.com",
+      "url: https://example.com/",
+    ]);
+    expect(dialog.more).toEqual([
+      "prompt: What is the exact text of the page heading?",
+      "Rule WebFetch from project local settings says to ask.",
+      "/permissions to update rules",
+    ]);
+  });
+
+  it("keeps a question's first row when the file name wrapped under it", () => {
+    const dialog = parseAgentDialog(CLAUDE_CREATE_LONG_NAME, 80)!;
+    expect(dialog.question).toBe(
+      "Do you want to create notes-about-the-quarterly-shopping-cart-totals-and-rounding-rules-v2.md?",
+    );
+  });
+
+  it("takes an MCP tool's question, not its description", () => {
+    const dialog = parseAgentDialog(CLAUDE_MCP_TOOL, 80)!;
+    expect(dialog.question).toBe("Do you want to proceed?");
+    expect([...dialog.details, ...dialog.more!]).toContain("Ask the user for their favourite colour.");
+  });
+
+  it("keeps a diff's every line", () => {
+    const dialog = parseAgentDialog(CLAUDE_EDIT_DIFF, 80)!;
+    expect(dialog.question).toBe("Do you want to make this edit to cart.js?");
+    expect(dialog.details).toEqual(["Edit file", "src/cart.js", "1  export function total(items) {"]);
+    expect(dialog.more).toHaveLength(11);
+    expect(dialog.more![2]).toBe("4 -  return sum;");
+  });
+});
+
+describe("an answer's title near the edge", () => {
+  it("keeps the description under it apart from the title", () => {
+    const dialog = parseAgentDialog(CLAUDE_ASK_LONG_TITLES, 88)!;
+    expect(dialog.options.slice(0, 3).map((o) => [o.label, o.description])).toEqual([
+      [
+        "В localStorage браузера на устройстве самого покупателя без участия сервера",
+        "Корзина переживёт перезагрузку страницы, но не появится на другом устройстве покупателя",
+      ],
+      [
+        "В базе данных на сервере, привязанной к учётной записи покупателя",
+        "Работает на всех устройствах, но гостям без входа корзина недоступна вовсе",
+      ],
+      [
+        "В cookie с подписью сервера, которую браузер отправляет с каждым запросом",
+        "Реализуется быстро, но cookie ограничена 4 КБ, и большая корзина в неё не влезет",
+      ],
+    ]);
   });
 });

@@ -243,3 +243,14 @@ pub fn off_chat_row(dialog: &AgentDialog) -> Option<&'static str> {
         .any(|o| o.selected && o.unnumbered)
         .then_some(UP)
 }
+
+/// The Up that takes the highlight out of the box of an answer in your own
+/// words, which takes the arrows and Tab as its own, so a form can go to
+/// another of its questions.
+pub fn off_own_answer(dialog: &AgentDialog) -> Option<&'static str> {
+    dialog
+        .options
+        .iter()
+        .any(|o| o.selected && o.input)
+        .then_some(UP)
+}

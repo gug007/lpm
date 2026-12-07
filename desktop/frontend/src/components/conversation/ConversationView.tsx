@@ -3,7 +3,7 @@ import type { AgentSessionRef } from "../../agentSession";
 import type { ComposerValue } from "../../composerValue";
 import { providerMeta } from "../../agentStatus";
 import { turnTokens, workingActivity } from "../../conversation/activity";
-import { askedStep } from "../../conversation/ask";
+import { askedSteps } from "../../conversation/ask";
 import { closingQuestion } from "../../conversation/closingQuestion";
 import { stoppedAfter } from "../../conversation/notices";
 import { previewedEdit } from "../../conversation/preview";
@@ -14,6 +14,7 @@ import { startsTurn } from "../../conversation/teammates";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
 import type { PromptItem } from "../../conversation/types";
 import { usePendingPrompts } from "../../conversation/usePendingPrompts";
+import { useLateAsk } from "../../conversation/useLateAsk";
 import { usePromptAhead } from "../../conversation/usePromptAhead";
 import { useContentZoom } from "../../hooks/useContentZoom";
 import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
@@ -233,6 +234,7 @@ export function ConversationView({
     [feed.live, revealed, newest, stopped, rewind, preview, meter, compaction],
   );
   const needsYou = status?.state === "needs-you" && !ahead;
+  const lateAsk = useLateAsk(needsYou, busy);
   const tailShown =
     pending.length > 0 || awaiting || Boolean(plan) || busy || needsYou || Boolean(asked) || Boolean(list.error);
 
@@ -286,13 +288,17 @@ export function ConversationView({
                     ))}
                     {awaiting && <ConversationAwaiting />}
                     {plan && <ConversationPlan id={plan.id} todos={plan.todos} />}
-                    {status && busy && <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} />}
-                    {status && needsYou && (
+                    {status && busy && !lateAsk.asking && (
+                      <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} />
+                    )}
+                    {status && (needsYou || lateAsk.late) && (
                       <ConversationAsk
                         terminalId={terminalId}
                         agent={providerMeta(provider).short}
-                        since={status.since}
-                        step={askedStep(list.items)}
+                        since={needsYou ? status.since : null}
+                        steps={askedSteps(list.items)}
+                        late={!needsYou}
+                        onAsking={lateAsk.onAsking}
                         onShowTerminal={onShowTerminal}
                       />
                     )}

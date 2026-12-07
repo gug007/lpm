@@ -1,4 +1,4 @@
-import type { AgentDialogOption } from "../agentDialog";
+import type { AgentDialog, AgentDialogOption } from "../agentDialog";
 import { startsTurn } from "./teammates";
 import type { ConversationItem, ConversationPart, ToolItem } from "./types";
 
@@ -26,11 +26,37 @@ export function waitingStep(items: ConversationItem[]): ToolItem | undefined {
   return undefined;
 }
 
-/** The step the question card shows whole: the waiting step, unless it's the
+/** The calls a question may be about: the live turn's still running, oldest
+ *  first, but a sub-agent's, whose questions are about calls of its own. */
+export function askedSteps(items: ConversationItem[]): ToolItem[] {
+  const steps: ToolItem[] = [];
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (startsTurn(item)) break;
+    if (item.kind === "tool" && item.state === "running" && item.agent === undefined) steps.unshift(item);
+  }
+  return steps;
+}
+
+// How much of a long command the screen is sure to show.
+const NAMED_CHARS = 60;
+const squeeze = (text: string) => text.replace(/\s+/g, "");
+
+/** The step the question card shows whole: the call `dialog` names — of
+ *  several at once, the first it asks about — or the only one running. Not the
  *  agent's own question, which the card already reads off the screen. */
-export function askedStep(items: ConversationItem[]): ToolItem | undefined {
-  const step = waitingStep(items);
-  return step?.verb === QUESTION_VERB ? undefined : step;
+export function stepAsked(steps: ToolItem[], dialog: AgentDialog): ToolItem | undefined {
+  const said = squeeze([dialog.question, ...dialog.details, ...(dialog.more ?? [])].join(""));
+  const named = steps.find(
+    (step) =>
+      step.verb !== QUESTION_VERB &&
+      [step.command, step.subject, step.path?.split("/").pop()].some((name) => {
+        const key = name && squeeze(name).slice(0, NAMED_CHARS);
+        return !!key && key.length > 2 && said.includes(key);
+      }),
+  );
+  if (named) return named;
+  return steps.length === 1 && steps[0].verb !== QUESTION_VERB ? steps[0] : undefined;
 }
 
 /** "Claude wants to edit deploy.yml", or null when the step's verb doesn't say

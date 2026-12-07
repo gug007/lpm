@@ -2,9 +2,24 @@
 // options: the question, and the lines about it. The twin of
 // src/agentDialogBody.ts.
 use super::{
-    form, is_blank, ANY_RULE, GUTTER, MAX_BODY_LINES, MAX_DETAILS, SOLID_RULE, TIP,
-    TRANSCRIPT_LINE, WRAP_MARGIN,
+    form, is_blank, re, unnumbered::EDGE_SLACK, ANY_RULE, GUTTER, MAX_BODY_LINES, MAX_DETAILS,
+    SOLID_RULE, TIP, TRANSCRIPT_LINE, WRAP_MARGIN,
 };
+use regex::Regex;
+use std::sync::LazyLock;
+
+// The hint Claude right-aligns on a sub-agent's dialog's top row.
+static REPORT_HINT: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)\s{2,}ctrl\+\S+(?: \S)? to report\b.*$"));
+
+/// Whether the CLI broke `row` off `above`: its first word wouldn't have fit.
+fn wrapped(above: &str, row: &str, cols: usize) -> bool {
+    let word = row
+        .split_whitespace()
+        .next()
+        .map_or(0, |w| w.chars().count());
+    above.chars().count() + 1 + word + EDGE_SLACK > cols
+}
 
 /// The rows above the options that say what is being asked, top first, up to
 /// where the dialog starts: a full-width rule, or the transcript's last entry.
@@ -50,9 +65,32 @@ pub(super) fn join_rows(rows: &[String]) -> String {
         .join("\n")
 }
 
-/// Where the question sits in the body: the gutter's rows, or else the first
-/// row ending in "?" and the rows above it the CLI wrapped at the edge.
+/// Where the question sits in the body. Claude asks last, under the lines about
+/// what it asks — which can hold a "?" of their own, as a fetch's prompt does,
+/// or a gutter, as an MCP tool's description does — so a last gutter, or a last
+/// row ending in "?" with the rows the CLI wrapped it from, is the question.
+/// Otherwise the gutter's rows, or else the first row ending in "?" and the
+/// rows above it the CLI wrapped at the edge.
 fn question_rows(body: &[String], cols: usize) -> Option<(usize, usize)> {
+    if let Some(last) = body.iter().rposition(|row| !row.is_empty()) {
+        if GUTTER.is_match(&body[last]) {
+            let mut first = last;
+            while first > 0 && GUTTER.is_match(&body[first - 1]) {
+                first -= 1;
+            }
+            return Some((first, last));
+        }
+        if body[last].ends_with('?') {
+            let mut first = last;
+            while first > 0
+                && !body[first - 1].is_empty()
+                && wrapped(&body[first - 1], &body[first], cols)
+            {
+                first -= 1;
+            }
+            return Some((first, last));
+        }
+    }
     if let Some(start) = body.iter().position(|row| GUTTER.is_match(row)) {
         let mut end = start;
         while end + 1 < body.len() && GUTTER.is_match(&body[end + 1]) {
@@ -84,7 +122,10 @@ pub(super) fn split_body(body: &[String], cols: usize) -> (String, Vec<String>) 
         .iter()
         .enumerate()
         .filter(|(i, row)| !row.is_empty() && !in_question(*i))
-        .map(|(_, row)| row.trim().to_string())
+        .map(|(_, row)| {
+            let row = REPORT_HINT.replace(row, "");
+            GUTTER.replace(&row, "").trim().to_string()
+        })
         .take(MAX_DETAILS)
         .collect();
     (question, details)

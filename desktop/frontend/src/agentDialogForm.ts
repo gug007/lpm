@@ -131,18 +131,21 @@ export type FormAction =
   | { kind: "cancel" };
 
 /** The writes that do `action` on `dialog` as it shows now. A note can't be
- *  opened from a preview's "Chat about this", so the highlight leaves it first. */
+ *  opened from a preview's "Chat about this", so the highlight leaves it first;
+ *  nor can another question be gone to from the box of an answer in your own
+ *  words, which takes the arrows and Tab as its own. */
 export function formWrites(
-  dialog: { tabs?: AgentDialogTab[]; options?: { selected: boolean; unnumbered?: boolean }[] },
+  dialog: { tabs?: AgentDialogTab[]; options?: { selected: boolean; unnumbered?: boolean; input?: boolean }[] },
   action: FormAction,
 ): string[] {
+  const inBox = dialog.options?.some((option) => option.selected && option.input) ?? false;
   switch (action.kind) {
     case "tab": {
       const keys = tabKeys(dialog.tabs, action.to);
-      return keys ? [keys] : [];
+      return keys ? (inBox ? [UP, keys] : [keys]) : [];
     }
     case "step":
-      return [action.by > 0 ? "\t" : LEFT];
+      return inBox ? [UP, action.by > 0 ? "\t" : LEFT] : [action.by > 0 ? "\t" : LEFT];
     case "move":
       return [action.by > 0 ? DOWN : UP];
     case "note":

@@ -111,6 +111,10 @@ fn check_form(
     if let Some(off) = agent_dialog::off_chat_row(dialog).filter(|_| note) {
         writes.insert(0, off.into());
     }
+    let moving = matches!(action, FormAction::Tab { .. } | FormAction::Step { .. });
+    if let Some(off) = agent_dialog::off_own_answer(dialog).filter(|_| moving && !writes.is_empty()) {
+        writes.insert(0, off.into());
+    }
     Ok(writes)
 }
 

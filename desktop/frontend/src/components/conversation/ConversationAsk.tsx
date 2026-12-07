@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { actOnAgentDialog, answerAgentDialog, useAgentDialog, writeAgentDialog } from "../../agentDialogScreen";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { actOnAgentDialog, actOnMcpForm, answerAgentDialog, useAgentDialog, writeAgentDialog } from "../../agentDialogScreen";
 import { refuses, sameDialog, type AgentDialog, type AgentDialogOption } from "../../agentDialog";
 import type { FormAction } from "../../agentDialogForm";
+import type { McpFormAction } from "../../agentDialogMcpForm";
 import { amendBox } from "../../agentDialogInput";
 import { askKey } from "../../conversation/askKeys";
+import { stepAsked } from "../../conversation/ask";
 import type { ToolItem } from "../../conversation/types";
 import { toast } from "../../notifications/toast";
 import { answerInComposer, clearAskAnswer, useAskAnswer } from "../../store/askAnswer";
@@ -12,6 +14,7 @@ import { ConversationAskAmends } from "./ConversationAskAmends";
 import { ConversationAskHeader } from "./ConversationAskHeader";
 import { ConversationAskInput } from "./ConversationAskInput";
 import { ConversationAskKeys } from "./ConversationAskKeys";
+import { ConversationAskMcpForm } from "./ConversationAskMcpForm";
 import { ConversationAskNote } from "./ConversationAskNote";
 import { ConversationAskOption } from "./ConversationAskOption";
 import { ConversationAskPreview } from "./ConversationAskPreview";
@@ -22,6 +25,12 @@ import { ConversationAskTabs } from "./ConversationAskTabs";
 // the ring, the header and the answer ↵ would pick.
 const ASK_CARD =
   "bg-[color-mix(in_srgb,var(--text-primary)_4%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_32%,transparent),0_8px_24px_rgba(0,0,0,0.14)] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--accent-amber)_70%,transparent),0_8px_24px_rgba(0,0,0,0.14)]";
+
+const NO_STEPS: ToolItem[] = [];
+// After a form action's keys, before the next is worked out from the screen.
+const SETTLE_MS = 150;
+// A form still up this long after it was sent didn't take it: it's to answer again.
+const FORM_STUCK_MS = 2500;
 
 /** Whether answering `option` of `dialog` ends the question: a ticked box
  *  doesn't, and a form's answers move on to its next question, until Submit's.
@@ -37,21 +46,27 @@ const ends = (dialog: AgentDialog, option: AgentDialogOption) =>
 // a plan should change — is written in the message box, or in a field here
 // when the box is hidden, and "Chat about this" moves to the message box. Without a question to read, a pointer to the
 // terminal. A permission prompt's yes and no also go with words for the agent,
-// as Tab amends them there. `step` is the call it waits on, shown whole so approving it is
-// approving what it does; saying no moves to the message box, for what to do
-// instead.
+// as Tab amends them there. Of the calls running, `steps`, the one it asks about is
+// shown whole so approving it is approving what it does; saying no moves to the
+// message box, for what to do instead. `late`, once the agent's status moved on:
+// the question as long as it is still on screen, and nothing once it's gone.
 export function ConversationAsk({
   terminalId,
   agent,
   since,
-  step,
+  steps = NO_STEPS,
+  late = false,
+  onAsking,
   onShowTerminal,
 }: {
   terminalId: string;
   agent: string;
   /** When the agent began waiting, for how long it has. */
   since: number | null;
-  step?: ToolItem;
+  steps?: ToolItem[];
+  late?: boolean;
+  /** While `late`: whether there is a question shown. */
+  onAsking?: (asking: boolean) => void;
   onShowTerminal: () => void;
 }) {
   const dialog = useAgentDialog(terminalId);
@@ -61,6 +76,7 @@ export function ConversationAsk({
   const [noting, setNoting] = useState(false);
   const [writing, setWriting] = useState<string | null>(null);
   const answered = useRef<AgentDialog | null>(null);
+  const formQueue = useRef<Promise<void>>(Promise.resolve());
   const boxed = useAskAnswer((s) => s.targets[terminalId] ?? null);
   useEffect(() => {
     if (!dialog) {
@@ -71,7 +87,19 @@ export function ConversationAsk({
     setSent(false);
     setChanged(false);
   }, [dialog]);
+  useEffect(() => {
+    if (!sent || !dialog?.mcpForm) return;
+    const timer = setTimeout(() => setSent(false), FORM_STUCK_MS);
+    return () => clearTimeout(timer);
+  }, [sent, dialog]);
+  const shown = !!dialog && !sent;
+  useLayoutEffect(() => {
+    if (!late) return;
+    onAsking?.(shown);
+    return () => onAsking?.(false);
+  }, [late, shown, onAsking]);
 
+  if (late && !shown) return null;
   if (sent) return <p className="text-xs text-[var(--text-muted)]">Sent</p>;
   const header = (
     <ConversationAskHeader agent={agent} asking={!!dialog} since={since} onShowTerminal={onShowTerminal} />
@@ -124,6 +152,38 @@ export function ConversationAsk({
       .catch(failed);
   };
 
+  // One at a time, so one action's keys never land among another's.
+  const actOnForm = (action: McpFormAction) => {
+    const from = dialog;
+    formQueue.current = formQueue.current
+      .then(() => actOnMcpForm(terminalId, from, action))
+      .then(async (result) => {
+        if (result === "changed") return setChanged(true);
+        if (action.kind === "accept" || action.kind === "decline") close(false);
+        await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+      })
+      .catch((err) => {
+        failed(err);
+      });
+  };
+
+  if (dialog.mcpForm) {
+    return (
+      <section
+        ref={card}
+        tabIndex={-1}
+        aria-label={`${agent}'s question`}
+        className={`group/ask flex flex-col gap-2.5 rounded-[14px] p-3.5 ${ASK_CARD}`}
+      >
+        {header}
+        <ConversationAskMcpForm form={dialog.mcpForm} onAct={actOnForm} />
+        {changed && (
+          <p className="text-xs text-[var(--accent-red-text)]">The form changed on screen. Look again.</p>
+        )}
+      </section>
+    );
+  }
+
   const closeNote = () => {
     setNoting(false);
     refocus();
@@ -172,7 +232,7 @@ export function ConversationAsk({
       {dialog.tabs && (
         <ConversationAskTabs tabs={dialog.tabs} onPick={(to) => act({ kind: "tab", to })} />
       )}
-      <ConversationAskStep agent={agent} step={step} dialog={dialog} />
+      <ConversationAskStep agent={agent} step={stepAsked(steps, dialog)} dialog={dialog} />
       {dialog.preview ? (
         <div className="flex flex-wrap items-start gap-3">
           <div className="flex min-w-[180px] flex-1">{options}</div>

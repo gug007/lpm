@@ -49,6 +49,12 @@ pub fn route(
         };
     }
     match open {
+        // A call starting answers nothing, and its report can land after the
+        // question asked behind it: each hook delivers in the background. A
+        // form is left to its own reports, which are all it takes.
+        Some(open) if incoming.tool && !open.form && open.askers.iter().any(|a| a == MAIN_ASKER) => {
+            Route::Ignore
+        }
         Some(open) if open.sub_agent_asking() && incoming.value != STATUS_ERROR => {
             Route::Amend(without(&open.askers, MAIN_ASKER))
         }
@@ -172,6 +178,31 @@ mod tests {
         );
         assert_eq!(
             route(None, &entry(STATUS_WAITING, &["a7"]), None),
+            Route::Publish
+        );
+    }
+
+    // Two calls in one message: the second's PreToolUse landed after the
+    // question it asked, and the chat lost the question to "Running".
+    #[test]
+    fn a_call_starting_leaves_the_main_threads_question_open() {
+        let started = StatusEntry {
+            tool: true,
+            ..entry(STATUS_RUNNING, &[])
+        };
+        let asked = entry(STATUS_WAITING, &[MAIN_ASKER]);
+        assert_eq!(route(Some(&asked), &started, None), Route::Ignore);
+        let both = entry(STATUS_WAITING, &[MAIN_ASKER, "a7"]);
+        assert_eq!(route(Some(&both), &started, None), Route::Ignore);
+        let unclaimed = entry(STATUS_WAITING, &[]);
+        assert_eq!(route(Some(&unclaimed), &started, None), Route::Publish);
+        let form = StatusEntry {
+            form: true,
+            ..asked.clone()
+        };
+        assert_eq!(route(Some(&form), &started, None), Route::Publish);
+        assert_eq!(
+            route(Some(&asked), &entry(STATUS_RUNNING, &[]), None),
             Route::Publish
         );
     }

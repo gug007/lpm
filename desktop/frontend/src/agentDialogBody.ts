@@ -12,6 +12,8 @@ const REFUSAL = /^(?:no|deny)\b/i;
 // between its paragraphs.
 const GUTTER = /^\s*│ ?/;
 const TIP = /^\s*Tip:/i;
+// The hint Claude right-aligns on a sub-agent's dialog's top row.
+const REPORT_HINT = /\s{2,}ctrl\+\S+(?: \S)? to report\b.*$/i;
 export const MAX_BODY_LINES = 24;
 const MAX_DETAILS = 3;
 // A row this close to the screen's width was wrapped by the CLI itself, so the
@@ -19,6 +21,14 @@ const MAX_DETAILS = 3;
 export const WRAP_MARGIN = 25;
 
 export const isBlank = (line: string) => line.trim() === "";
+
+/** How far short of the edge the CLI may break a row it wraps. */
+export const EDGE_SLACK = 6;
+
+/** Whether the CLI broke `row` off `above`: its first word wouldn't have fit. */
+function wrapped(above: string, row: string, cols: number): boolean {
+  return above.length + 1 + row.trim().split(/\s/, 1)[0].length > cols - EDGE_SLACK;
+}
 
 /** The rows above the options that say what is being asked, top first, up to
  *  where the dialog starts: a full-width rule, or the transcript's last entry.
@@ -52,9 +62,24 @@ export function joinRows(rows: string[]): string {
     .join("\n");
 }
 
-/** Where the question sits in the body: the gutter's rows, or else the first
- *  row ending in "?" and the rows above it the CLI wrapped at the edge. */
+/** Where the question sits in the body. Claude asks last, under the lines about
+ *  what it asks — which can hold a "?" of their own, as a fetch's prompt does,
+ *  or a gutter, as an MCP tool's description does — so a last gutter, or a last
+ *  row ending in "?" with the rows the CLI wrapped it from, is the question.
+ *  Otherwise the gutter's rows, or else the first row ending in "?" and the
+ *  rows above it the CLI wrapped at the edge. */
 function questionRows(body: string[], cols: number): [number, number] | null {
+  const last = body.findLastIndex(Boolean);
+  if (last >= 0 && GUTTER.test(body[last])) {
+    let first = last;
+    while (first > 0 && GUTTER.test(body[first - 1])) first--;
+    return [first, last];
+  }
+  if (last >= 0 && body[last].endsWith("?")) {
+    let first = last;
+    while (first > 0 && body[first - 1] && wrapped(body[first - 1], body[first], cols)) first--;
+    return [first, last];
+  }
   const gutter = body.findIndex((row) => GUTTER.test(row));
   if (gutter >= 0) {
     let end = gutter;
@@ -68,17 +93,17 @@ function questionRows(body: string[], cols: number): [number, number] | null {
   return [start, end];
 }
 
-export function splitBody(body: string[], cols: number): Pick<AgentDialog, "question" | "details"> {
+export function splitBody(body: string[], cols: number): Pick<AgentDialog, "question" | "details" | "more"> {
   const span = questionRows(body, cols);
   const inQuestion = (i: number) => !!span && i >= span[0] && i <= span[1];
   const question = span
     ? joinRows(body.slice(span[0], span[1] + 1).map((row) => row.replace(GUTTER, "").trim()))
     : "";
-  const details = body
+  const about = body
     .filter((row, i) => row && !inQuestion(i))
-    .map((row) => row.trim())
-    .slice(0, MAX_DETAILS);
-  return { question, details };
+    .map((row) => row.replace(REPORT_HINT, "").replace(GUTTER, "").trim());
+  const more = about.slice(MAX_DETAILS);
+  return { question, details: about.slice(0, MAX_DETAILS), ...(more.length > 0 && { more }) };
 }
 
 /** A dialog without numbers says what it is in its top row ("Claude wants to

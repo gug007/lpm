@@ -79,7 +79,7 @@ pub struct AgentDialog {
 }
 
 pub use form::{form_writes, read_screen, AgentDialogTab, FormAction};
-pub use input::{input_writes, off_chat_row};
+pub use input::{input_writes, off_chat_row, off_own_answer};
 
 /// The key a pick-many question's `submit` types.
 pub const SUBMIT_KEY: &str = "\t";
@@ -231,7 +231,7 @@ fn read_options<S: AsRef<str>>(
             }
         }
         let text = line.trim();
-        if above + WRAP_MARGIN >= cols && option.description.is_empty() {
+        if option.description.is_empty() && unnumbered::carries_on(above, text, cols) {
             // A row cut at the very edge broke a word; one cut short broke at a space.
             if above + 1 < cols {
                 option.label.push(' ');
@@ -412,3 +412,7 @@ mod form_tests;
 #[cfg(test)]
 #[path = "agent_dialog_input_tests.rs"]
 mod input_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_titles_tests.rs"]
+mod titles_tests;

@@ -220,11 +220,14 @@ fn should_replace(existing: &StatusEntry, incoming: &StatusEntry) -> bool {
 
 /// Whether `current` is still the report `seen` was taken of: the dedup above
 /// keeps a re-reported entry's timestamp, so value and timestamp name a report —
-/// and a question another asker joined or left since is not the one seen.
+/// and a question another asker joined or left since is not the one seen, nor
+/// one an MCP form or question form took over (approving a tool can open its form).
 fn same_report(current: &StatusEntry, seen: &StatusEntry) -> bool {
     current.value == seen.value
         && current.timestamp == seen.timestamp
         && current.askers == seen.askers
+        && current.held == seen.held
+        && current.form == seen.form
 }
 
 /// Whether an agent's hooks report under `key` (agentkind.rs).
@@ -848,6 +851,21 @@ mod tests {
         let seen = only(&s, "p");
         assert!(s.clear_if_unchanged("p", "k", &seen));
         assert!(s.list("p").is_empty());
+    }
+
+    // Approving an MCP tool opened its form, which the server's hook marked as
+    // held: the answer's watch then turned the form's Waiting into Running.
+    #[test]
+    fn a_wait_a_form_took_over_is_not_the_one_seen() {
+        let s = StatusStore::new();
+        s.set("p", entry("k", STATUS_WAITING, 0, 100, "p-1"));
+        let seen = only(&s, "p");
+        s.amend("p", "k", |e| e.held = true);
+        assert!(!s.replace_if_unchanged("p", &seen, entry("k", STATUS_RUNNING, 0, 300, "p-1")));
+        assert!(only(&s, "p").held);
+        let seen = only(&s, "p");
+        s.amend("p", "k", |e| e.form = true);
+        assert!(!s.clear_if_unchanged("p", "k", &seen));
     }
 
     #[test]

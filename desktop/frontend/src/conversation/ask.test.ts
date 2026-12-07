@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { askedStep, askTitle, diffCounts, optionText, waitingStep } from "./ask";
+import type { AgentDialog } from "../agentDialog";
+import { askedSteps, askTitle, diffCounts, optionText, stepAsked, waitingStep } from "./ask";
 import type { ConversationItem, ToolItem } from "./types";
 
 const tool = (id: string, extra: Partial<ToolItem> = {}): ToolItem => ({
@@ -15,11 +16,35 @@ describe("waitingStep", () => {
   });
 });
 
-describe("askedStep", () => {
-  it("is the waiting step, but none for the agent's own question, which the card already shows", () => {
+describe("stepAsked", () => {
+  const asks = (question: string, ...details: string[]): AgentDialog => ({ question, details, options: [] });
+  const run = (id: string, command: string) => tool(id, { what: "run", verb: "Running", subject: command, command });
+
+  it("is the call the question names, of several running at once", () => {
+    const steps = askedSteps([prompt("p"), run("a", "ls"), run("b", "sleep 1 && echo two"), run("c", "echo three")]);
+    expect(steps.map((step) => step.id)).toEqual(["a", "b", "c"]);
+    expect(stepAsked(steps, asks("Do you want to proceed?", "Bash command", "sleep 1 && echo two"))?.id).toBe("b");
+  });
+
+  it("finds a command the screen wrapped, and a file by its name", () => {
+    const long = `npm run build -- --filter=${"x".repeat(80)}`;
+    const steps = [run("a", "echo one"), run("b", long)];
+    expect(stepAsked(steps, asks("Do you want to proceed?", long.slice(0, 50), long.slice(50)))?.id).toBe("b");
+    const edits = [tool("e", { path: "/repo/src/cart.js", subject: "cart.js" }), tool("f", { path: "/repo/README.md" })];
+    expect(stepAsked(edits, asks("Do you want to make this edit to cart.js?", "Edit file", "src/cart.js"))?.id).toBe("e");
+  });
+
+  it("is the only call running when the question doesn't name one", () => {
+    const mcp = tool("m", { what: "other", verb: "Using", subject: "ask_color" });
+    expect(stepAsked([mcp], asks("Do you want to proceed?", "Tool use", "asker — Ask Color Tool: (MCP)"))?.id).toBe("m");
+    expect(stepAsked([mcp, run("a", "echo one")], asks("Do you want to proceed?", "Tool use"))).toBeUndefined();
+  });
+
+  it("is none for the agent's own question, nor a sub-agent sent off, whose questions are its calls'", () => {
     const asking = tool("q", { what: "other", verb: "Asking", subject: "Which date format?" });
-    expect(askedStep([prompt("p"), tool("a")])?.id).toBe("a");
-    expect(askedStep([prompt("p"), tool("a", { state: "done" }), asking])).toBeUndefined();
+    expect(stepAsked(askedSteps([prompt("p"), asking]), asks("Which date format?"))).toBeUndefined();
+    const sent = tool("s", { what: "other", verb: "Running agent", subject: "Fetch the heading", agent: {} });
+    expect(askedSteps([prompt("p"), sent])).toEqual([]);
   });
 });
 

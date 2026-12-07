@@ -10,8 +10,8 @@ use std::sync::LazyLock;
 
 static MARKED: LazyLock<Regex> = LazyLock::new(|| re(r"^(\s*[❯›▶]\s+)\S"));
 static CONFIRM_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\benter to (?:confirm|select)\b"));
-// How far in from the screen's edge such a dialog may wrap its rows.
-const EDGE_SLACK: usize = 6;
+// How far in from the screen's edge a dialog may wrap its rows.
+pub(super) const EDGE_SLACK: usize = 6;
 const UP: &str = "\x1b[A";
 const DOWN: &str = "\x1b[B";
 
@@ -26,8 +26,8 @@ fn marked_column(line: &str) -> Option<usize> {
 
 /// Whether `text`, in a label's column under a row `above` wide, carries that
 /// label on: its first word wouldn't have fit up there, and it starts no new
-/// label, each of which starts with a capital.
-fn carries_on(above: usize, text: &str, cols: usize) -> bool {
+/// label or description, each of which starts with a capital.
+pub(super) fn carries_on(above: usize, text: &str, cols: usize) -> bool {
     let word = text
         .split_whitespace()
         .next()

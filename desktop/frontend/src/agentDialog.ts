@@ -22,6 +22,7 @@ import {
 } from "./agentDialogForm";
 import {
   ANY_RULE,
+  EDGE_SLACK,
   isBlank,
   MAX_BODY_LINES,
   readBody,
@@ -29,9 +30,9 @@ import {
   splitBody,
   splitTitled,
   TRANSCRIPT_LINE,
-  WRAP_MARGIN,
 } from "./agentDialogBody";
 import { arrowAnswer, cutChatRow, withChatRow, withInputs } from "./agentDialogInput";
+import { readMcpForm, sameMcpForm, type McpForm } from "./agentDialogMcpForm";
 
 export { refuses } from "./agentDialogBody";
 
@@ -66,6 +67,9 @@ export interface AgentDialog {
   question: string;
   /** What the dialog is about — the command, the file, the reason — top first. */
   details: string[];
+  /** The rest of what it is about, past `details`: the lines of a diff after
+   *  its first, say, for a reader with room for them. */
+  more?: string[];
   options: AgentDialogOption[];
   /** Claude Code draws a preview beside the options: a number only moves to
    *  its option, and Enter answers. */
@@ -81,6 +85,8 @@ export interface AgentDialog {
   preview?: string[];
   /** The note a preview's question takes with its answer ("" for none yet). */
   note?: string;
+  /** An MCP server's form, in place of options. */
+  mcpForm?: McpForm;
 }
 
 /** The key a pick-many question's `submit` types. */
@@ -103,7 +109,6 @@ const PROMPT_ROW = /^[❯›](?:\s|$)/;
 const MARKED = /^(\s*[❯›▶]\s+)\S/;
 const CONFIRM_HINT = /\benter to (?:confirm|select)\b/i;
 // How far in from the screen's edge such a dialog may wrap its rows.
-const EDGE_SLACK = 6;
 // The rule a named session's name is drawn in, under the dialog's hint.
 const NAMED_RULE = /^\s*[─━]{2,} \S.*? [─━]+\s*$/;
 const MAX_FOOTER_LINES = 3;
@@ -177,7 +182,7 @@ function readOptions(
       continue;
     }
     const text = line.trim();
-    if (above >= cols - WRAP_MARGIN && !option.description) {
+    if (!option.description && carriesOn(above, text, cols)) {
       // A row cut at the very edge broke a word; one cut short broke at a space.
       option.label += above >= cols - 1 ? text : ` ${text}`;
     } else {
@@ -300,6 +305,8 @@ export function parseAgentDialog(lines: string[], cols: number): AgentDialog | n
 }
 
 function parseRows(lines: string[], cols: number): AgentDialog | null {
+  const mcpForm = readMcpForm(lines);
+  if (mcpForm) return { question: mcpForm.message, details: [], options: [], mcpForm };
   const chat = cutChatRow(lines);
   const ruled = chat && readNumbered(chat.rows, cols);
   if (ruled) return withChatRow(ruled, chat.selected);
@@ -342,11 +349,17 @@ const tabsText = (d: AgentDialog) => d.tabs?.map((t) => `${t.done ? "+" : "-"}${
 
 /** Whether two reads show the same dialog: same question and choices, with
  *  the same boxes ticked, on the same tab of a form. */
+// A form that says what's wrong after Accept is still to answer.
+const formErrors = (dialog: AgentDialog) => dialog.mcpForm?.fields.map((field) => field.error ?? "").join("\n");
+
 export function sameDialog(a: AgentDialog | null, b: AgentDialog | null): boolean {
   if (!a || !b) return a === b;
   return (
     a.question === b.question &&
     a.details.join("\n") === b.details.join("\n") &&
+    a.more?.join("\n") === b.more?.join("\n") &&
+    sameMcpForm(a.mcpForm, b.mcpForm) &&
+    formErrors(a) === formErrors(b) &&
     a.submit?.label === b.submit?.label &&
     tabsText(a) === tabsText(b) &&
     a.options.length === b.options.length &&

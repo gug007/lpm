@@ -32,8 +32,8 @@ export function ConversationAskStep({ agent, step, dialog }: { agent: string; st
         </div>
       ) : (
         dialog.details.length > 0 && (
-          <pre className="max-h-60 select-text overflow-y-auto whitespace-pre-wrap break-words font-mono text-xs text-[var(--text-secondary)]">
-            {dialog.details.join("\n")}
+          <pre className="max-h-[min(50vh,28rem)] select-text overflow-y-auto whitespace-pre-wrap break-words font-mono text-xs text-[var(--text-secondary)]">
+            {[...dialog.details, ...(dialog.more ?? [])].join("\n")}
           </pre>
         )
       )}

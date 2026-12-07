@@ -95,6 +95,38 @@ fn a_form_action_needs_the_tab_the_phone_was_shown() {
     assert!(check_form(&dialog(), &agent_dialog::fingerprint(&dialog()), &note).is_err());
 }
 
+// The box takes ← → and Tab as its own: the form stayed on its question.
+#[test]
+fn a_form_leaves_the_box_of_an_own_answer_to_go_on() {
+    let mut form = agent_dialog::parse(
+        &[
+            "←  ☐ Layout  ☐ Size  ✔ Submit  →",
+            "",
+            "Which one?",
+            "  1. Stacked",
+            "  2. Grid",
+            "❯ 3. Type something.",
+        ],
+        60,
+    )
+    .unwrap();
+    form.tabs.as_mut().unwrap()[0].current = true;
+    let shown = agent_dialog::fingerprint(&form);
+    assert!(form.options[2].input && form.options[2].selected);
+    assert_eq!(
+        check_form(&form, &shown, &FormAction::Step { by: 1 }),
+        Ok(vec!["\x1b[A".into(), "\t".into()])
+    );
+    assert_eq!(
+        check_form(&form, &shown, &FormAction::Tab { to: 1 }),
+        Ok(vec!["\x1b[A".into(), "\x1b[C".into()])
+    );
+    assert_eq!(
+        check_form(&form, &shown, &FormAction::Move { by: 1 }),
+        Ok(vec!["\x1b[B".into()])
+    );
+}
+
 #[test]
 fn a_pick_types_what_the_dialog_takes() {
     let preview = agent_dialog::parse(

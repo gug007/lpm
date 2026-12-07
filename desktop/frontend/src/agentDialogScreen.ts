@@ -3,12 +3,15 @@ import { interactivePaneOutputAt, interactiveSessions } from "./components/Inter
 import { answerKeys, sameDialog, type AgentDialog, type AgentDialogOption } from "./agentDialog";
 import { formWrites, type FormAction } from "./agentDialogForm";
 import { inputWrites } from "./agentDialogInput";
+import { mcpFormWrites, type McpFormAction } from "./agentDialogMcpForm";
 import { screenDialog } from "./components/terminal/screenDialog";
 import { sendTerminalInput } from "./terminal-io";
 
 const POLL_MS = 400;
 // Between the writes of one form action, so the terminal reads each key apart.
 const WRITE_GAP_MS = 60;
+// An MCP form works out what a key does from what it drew for the key before.
+const MCP_FORM_GAP_MS = 200;
 
 /** Whether two reads draw the same: the same dialog, with the same option
  *  highlighted, the same preview beside it and the same note. */
@@ -23,7 +26,8 @@ export function sameScreen(a: AgentDialog | null, b: AgentDialog | null): boolea
         option.text === b.options[i].text,
     ) &&
     a.preview?.join("\n") === b.preview?.join("\n") &&
-    a.note === b.note
+    a.note === b.note &&
+    JSON.stringify(a.mcpForm) === JSON.stringify(b.mcpForm)
   );
 }
 
@@ -62,6 +66,19 @@ export async function actOnAgentDialog(
   return "sent";
 }
 
+/** Fills in an MCP server's form, or sends it, with the keys the terminal takes
+ *  for `action` — unless the screen no longer shows the form it was asked from. */
+export async function actOnMcpForm(
+  terminalId: string,
+  shown: AgentDialog,
+  action: McpFormAction,
+): Promise<"sent" | "changed"> {
+  const now = readAgentDialog(terminalId);
+  if (!now?.mcpForm || !sameDialog(now, shown)) return "changed";
+  await sendWrites(terminalId, mcpFormWrites(now.mcpForm, action), MCP_FORM_GAP_MS);
+  return "sent";
+}
+
 /** Answers with `text` in `option`'s text box (inputWrites), Shift+Tab sending
  *  it as `approve` asks — unless the screen no longer shows the dialog. */
 export async function writeAgentDialog(
@@ -77,9 +94,9 @@ export async function writeAgentDialog(
   return "sent";
 }
 
-async function sendWrites(terminalId: string, writes: string[]): Promise<void> {
+async function sendWrites(terminalId: string, writes: string[], gap = WRITE_GAP_MS): Promise<void> {
   for (const [i, data] of writes.entries()) {
-    if (i) await new Promise((resolve) => setTimeout(resolve, WRITE_GAP_MS));
+    if (i) await new Promise((resolve) => setTimeout(resolve, gap));
     await sendTerminalInput(terminalId, data);
   }
 }
