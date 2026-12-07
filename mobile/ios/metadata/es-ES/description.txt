@@ -1,10 +1,11 @@
-Responde a tus agentes de IA desde el iPhone o el iPad. Cuando Claude Code, Codex, Gemini CLI u otro agente se detiene para preguntarte algo, lpm Link te avisa, y respondes, permites o rechazas con un toque. El agente sigue trabajando en tu propio equipo todo el tiempo.
+Responde a tus agentes de IA desde el iPhone, el iPad o el Apple Watch. Cuando Claude Code, Codex, Gemini CLI u otro agente se detiene para preguntarte algo, lpm Link te avisa, y respondes, permites o rechazas con un toque. El agente sigue trabajando en tu propio equipo todo el tiempo.
 
 lpm Link se conecta con lpm, la app de escritorio gratuita para macOS, Windows y Linux, y con servidores Linux configurados como host de lpm.
 
 CUANDO UN AGENTE TE NECESITA
 • Una notificación en cuanto un agente te espera, termina o da un error
 • Permite, rechaza o responde desde la propia notificación
+• En el Apple Watch: mira quién te necesita, responde desde la muñeca y ten el recuento en tu esfera
 • Los agentes trabajando en la pantalla bloqueada y en la Dynamic Island, donde también puedes responder
 • Horas de silencio y un nivel de notificaciones para cada proyecto
 

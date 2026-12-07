@@ -1,10 +1,11 @@
-Answer your AI coding agents from your iPhone or iPad. When Claude Code, Codex, Gemini CLI or another agent stops to ask you something, lpm Link lets you know, and you reply, allow or deny in a tap. The agent keeps running on your own computer the whole time.
+Answer your AI coding agents from your iPhone, iPad or Apple Watch. When Claude Code, Codex, Gemini CLI or another agent stops to ask you something, lpm Link lets you know, and you reply, allow or deny in a tap. The agent keeps running on your own computer the whole time.
 
 lpm Link pairs with lpm, the free desktop app for macOS, Windows and Linux, and with Linux servers set up as an lpm host.
 
 WHEN AN AGENT NEEDS YOU
 • A notification the moment an agent is waiting for you, finishes or hits an error
 • Allow, Deny or Reply right from the notification
+• On Apple Watch: see who needs you, answer from your wrist, and keep the count on your watch face
 • Agents at work on the Lock Screen and in the Dynamic Island, where you can answer too
 • Quiet hours and a notification level for each project
 
