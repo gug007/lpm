@@ -81,4 +81,18 @@ class LimitStopTest {
         assertNull(LimitStop.parse(null))
         assertNull(parse("""{"kind":""}"""))
     }
+
+    @Test
+    fun anotherAgentsPlanRunningOutNamesTheAgent() {
+        val codex = parse(
+            """{"kind":"limit","account":"","accountLabel":"Codex","resetsAt":${at + 5280},"agent":"codex"}"""
+        )!!
+        assertEquals("codex", codex.agent)
+        assertEquals("Codex hit its usage limit", codex.headline)
+        assertEquals("Another AI can write it instead.", codex.detail(now))
+        val reply = AILimitReply(codex, listOf("claude", "gemini"))
+        assertEquals("Generate with Claude Code", reply.primary("Generate", pinned = false)?.label)
+        assertEquals("claude", reply.primary("Generate", pinned = false)?.retry?.agent)
+        assertNull(weekly.agent)
+    }
 }

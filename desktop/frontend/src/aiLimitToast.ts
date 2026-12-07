@@ -1,33 +1,37 @@
-import { agentLabel, aiLimitStop, autoRetry, otherClaudeModel, type AIRetry } from "./aiLimit";
+import { agentLabel, aiLimitStop, autoRetry, limitAgents, otherClaudeModel, type AIRetry } from "./aiLimit";
 import { limitStopDetail, limitStopHeadline, type LimitStop } from "./claudeLimitStop";
 import { toast } from "./notifications/toast";
 import type { ToastAction, ToastId } from "./notifications/types";
 import { getSettings } from "./store/settings";
-import { AI_CLI_OPTIONS, type AICLI } from "./types";
 
-/** The one way on a toast offers for a stop: the account with room, a Claude
+// Buttons a toast has room for when another agent's plan ran out.
+const MAX_AGENT_ACTIONS = 2;
+
+/** The ways on a toast offers for a stop: the account with room, a Claude
  *  model the limit leaves open, or once every account is out, another agent.
- *  `accountsOnly` is for runs that can't change agent or model. */
-export function aiLimitAction(
+ *  After another agent's limit, Claude Code and the next agent. `accountsOnly`
+ *  is for runs that can't change agent or model. */
+export function aiLimitActions(
   stop: LimitStop,
   installed: Record<string, boolean>,
   verb: string,
   retry: (r: AIRetry) => void,
   accountsOnly = false,
-): ToastAction | null {
+): ToastAction[] {
   if (stop.offer) {
     const { account, label } = stop.offer;
-    return { label: `${verb} on ${label}`, onClick: () => retry({ account, by: label }) };
+    return [{ label: `${verb} on ${label}`, onClick: () => retry({ account, by: label }) }];
   }
-  if (accountsOnly) return null;
+  if (accountsOnly) return [];
   if (stop.kind === "model") {
     const other = otherClaudeModel(stop.model);
-    return { label: `${verb} with ${other.label}`, onClick: () => retry({ model: other.value, by: `Claude ${other.label}` }) };
+    return [{ label: `${verb} with ${other.label}`, onClick: () => retry({ model: other.value, by: `Claude ${other.label}` }) }];
   }
-  const agent = AI_CLI_OPTIONS.map((o) => o.value).find((cli): cli is AICLI => cli !== "claude" && !!installed[cli]);
-  return agent
-    ? { label: `${verb} with ${agentLabel(agent)}`, onClick: () => retry({ cli: agent, model: "", by: agentLabel(agent) }) }
-    : null;
+  const agents = limitAgents(stop, installed).slice(0, stop.agent ? MAX_AGENT_ACTIONS : 1);
+  return agents.map((cli) => ({
+    label: `${verb} with ${agentLabel(cli)}`,
+    onClick: () => retry({ cli, model: "", by: agentLabel(cli) }),
+  }));
 }
 
 /** What the settings say to try without asking after a stop, if anything. */
@@ -55,12 +59,14 @@ export function toastAIError(err: unknown, message: string, opts: AIErrorToast =
     else toast.error(message, { id: opts.id });
     return;
   }
-  const action =
-    opts.retry && aiLimitAction(stop, opts.installed ?? {}, opts.verb ?? "Retry", opts.retry, opts.accountsOnly);
+  const [action, ...more] = opts.retry
+    ? aiLimitActions(stop, opts.installed ?? {}, opts.verb ?? "Retry", opts.retry, opts.accountsOnly)
+    : [];
   toast.error(limitStopHeadline(stop), {
     id: opts.id,
     description: limitStopDetail(stop, Date.now()),
-    action: action ?? undefined,
+    action,
+    actions: more,
   });
 }
 

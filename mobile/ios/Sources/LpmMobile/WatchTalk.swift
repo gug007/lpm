@@ -2,15 +2,24 @@ import UIKit
 
 /// Talk for lpm Link on the Watch: the sentence goes to the Mac the iPhone
 /// works with — on the live session when the app has one, else on a connection
-/// of its own — and the plan comes back in lines. Start runs exactly the plan
-/// the Watch showed, kept here by its id.
+/// of its own — and the plan comes back in rows. A project or agent the sentence
+/// didn't name can be chosen on the Watch; approving runs exactly the plan the
+/// Watch showed, kept here by its id.
 @MainActor
 final class WatchTalk {
     weak var model: AppModel?
 
     private static let planTimeout: TimeInterval = 60
     private static let runTimeout: TimeInterval = 30
-    private var kept: (id: String, plan: TalkPlan, serverId: String?)?
+    private struct Kept {
+        let id: String
+        var plan: TalkPlan
+        let serverId: String?
+        let wording: TalkWording
+        let candidates: [String]
+    }
+
+    private var kept: Kept?
 
     func plan(_ text: String) async -> WatchReply {
         let sentence = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -32,13 +41,54 @@ final class WatchTalk {
         guard let plan = reply.plan else {
             return .failed(reply.unsupported ? "Update lpm on your Mac to use Talk." : reply.error)
         }
-        let id = UUID().uuidString
-        kept = (id, plan, serverId)
         let wording = TalkWording(projects: model?.projects ?? [], agents: model?.agentLaunch.options ?? [],
                                   tabs: reply.tabs)
-        return WatchReply(plan: WatchPlan(id: id, title: plan.stepCount, lines: wording.lines(plan),
-                                          prompt: plan.prompt, footnote: wording.footnote(plan),
-                                          canRun: plan.canRun))
+        let made = Kept(id: UUID().uuidString, plan: plan, serverId: serverId, wording: wording,
+                        candidates: reply.candidates)
+        kept = made
+        return WatchReply(plan: Self.shown(made.plan, id: made.id, wording: wording, candidates: made.candidates))
+    }
+
+    func pick(_ id: String, option: String) -> WatchReply {
+        guard var made = kept, made.id == id else { return .failed("That plan is gone. Make it again.") }
+        let pick = Self.pick(for: made.plan, wording: made.wording, candidates: made.candidates)
+        guard let picked = Self.picked(made.plan, option: option, from: pick) else {
+            return .failed("That choice isn't there any more.")
+        }
+        made.plan = picked
+        kept = made
+        return WatchReply(plan: Self.shown(picked, id: id, wording: made.wording, candidates: made.candidates))
+    }
+
+    static func shown(_ plan: TalkPlan, id: String, wording: TalkWording, candidates: [String]) -> WatchPlan {
+        WatchPlan(id: id, title: plan.stepCount, icon: wording.icon(plan), steps: wording.steps(plan),
+                  prompt: plan.prompt, footnote: wording.footnote(plan), canRun: plan.canRun,
+                  button: plan.later ? "Schedule" : "Approve",
+                  pick: pick(for: plan, wording: wording, candidates: candidates))
+    }
+
+    /// What the plan lacks that the Watch can fill: a new agent's project (the
+    /// ones the sentence could mean, then the rest), or a message's agent.
+    static func pick(for plan: TalkPlan, wording: TalkWording, candidates: [String]) -> WatchPick? {
+        switch plan.kind {
+        case .agent where plan.project.isEmpty:
+            var listed = Set<String>()
+            let names = (candidates + wording.projects.map(\.name)).filter { listed.insert($0).inserted }
+            let options = names.map { WatchOption(id: $0, title: wording.projectTitle($0)) }
+            return options.isEmpty ? nil : WatchPick(title: "Project", options: options)
+        case .send where !wording.tabs.contains(where: { $0.key == plan.tab }):
+            let options = wording.tabs.map { WatchOption(id: $0.key, title: wording.tabTitle($0.key)) }
+            return options.isEmpty ? nil : WatchPick(title: "Agent", options: options)
+        default:
+            return nil
+        }
+    }
+
+    static func picked(_ plan: TalkPlan, option: String, from pick: WatchPick?) -> TalkPlan? {
+        guard let pick, pick.options.contains(where: { $0.id == option }) else { return nil }
+        var plan = plan
+        if plan.kind == .agent { plan.project = option } else { plan.tab = option }
+        return plan
     }
 
     func run(_ id: String) async -> WatchReply {

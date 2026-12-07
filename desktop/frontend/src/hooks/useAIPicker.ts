@@ -71,7 +71,8 @@ export interface AIRunPick {
  *  place. Another agent runs on its own default model. */
 export function aiRunPick(ai: AIPicker, retry?: AIRetry): AIRunPick {
   if (retry?.cli && retry.cli !== ai.selectedCLI) {
-    return { cli: retry.cli, model: retry.model ?? "", effort: "", fast: false, account: null };
+    const account = retry.cli === "claude" ? (retry.account ?? null) : null;
+    return { cli: retry.cli, model: retry.model ?? "", effort: "", fast: false, account };
   }
   const cli = ai.selectedCLI;
   const model = cli === "claude" && retry?.model !== undefined ? retry.model : ai.selectedModel;

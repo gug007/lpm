@@ -1,8 +1,9 @@
 import SwiftUI
 import WatchKit
 
-/// A notification opened from the list: all it says, then its buttons. A press
-/// goes to the Mac through the iPhone and, once it took, back to the list.
+/// A notification opened from the list: what it asks, then its buttons. A press
+/// goes to the Mac through the iPhone; then a moment of "Sent", or why not, and
+/// back to the list.
 struct AnswerView: View {
     @Environment(PhoneLink.self) private var phone
     @Environment(\.dismiss) private var dismiss
@@ -11,47 +12,47 @@ struct AnswerView: View {
     @State private var pressed: String?
     @State private var writing: WatchButton?
     @State private var problem: String?
+    @State private var done: AnswerOutcome?
 
     var body: some View {
+        Group {
+            if let done {
+                AnswerOutcomeView(outcome: done, to: item.from) { dismiss() }
+            } else {
+                ScrollViewReader { scroller in
+                    content.onChange(of: problem) { _, problem in
+                        if problem != nil { withAnimation { scroller.scrollTo(Self.problemId) } }
+                    }
+                }
+            }
+        }
+        .sheet(item: $writing) { button in
+            NavigationStack {
+                WrittenAnswerView(item: item, button: button) { dismiss() }
+            }
+        }
+    }
+
+    private static let problemId = "problem"
+
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                if !item.subtitle.isEmpty {
-                    Text(item.subtitle)
-                        .font(.footnote.weight(.semibold))
-                }
-                if !item.body.isEmpty {
-                    Text(item.body)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                ItemLabel(item: item)
+                Text(item.headline)
+                    .font(.headline)
+                if !item.details.isEmpty {
+                    ItemDetails(item: item)
                 }
                 if let problem {
                     Text(problem)
                         .font(.footnote)
                         .foregroundStyle(.red)
+                        .id(Self.problemId)
                 }
-                ForEach(item.buttons) { button in
-                    Button(role: button.destructive ? .destructive : nil) {
-                        if button.written { writing = button } else { press(button) }
-                    } label: {
-                        HStack {
-                            Text(button.title)
-                            Spacer(minLength: 4)
-                            if pressed == button.id {
-                                ProgressView()
-                                    .frame(width: 18, height: 18)
-                            } else if button.written {
-                                Image(systemName: "mic")
-                            }
-                        }
-                    }
-                    .disabled(pressed != nil)
+                AnswerButtons(item: item, pressed: pressed) { button in
+                    if button.written { writing = button } else { press(button) }
                 }
-            }
-        }
-        .navigationTitle(item.title)
-        .sheet(item: $writing) { button in
-            NavigationStack {
-                WrittenAnswerView(item: item, button: button) { dismiss() }
             }
         }
     }
@@ -60,14 +61,18 @@ struct AnswerView: View {
         pressed = button.id
         problem = nil
         Task {
-            let failure = await phone.answer(item, button, text: nil)
+            let outcome = await phone.answer(item, button, text: nil)
             pressed = nil
-            if let failure {
-                problem = failure
-                WKInterfaceDevice.current().play(.failure)
-            } else {
+            switch outcome {
+            case .sent:
                 WKInterfaceDevice.current().play(.success)
-                dismiss()
+                done = outcome
+            case .notSent:
+                WKInterfaceDevice.current().play(.failure)
+                done = outcome
+            case .retry(let reason):
+                WKInterfaceDevice.current().play(.failure)
+                problem = reason
             }
         }
     }

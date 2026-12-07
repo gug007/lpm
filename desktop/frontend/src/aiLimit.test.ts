@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { agentLabel, aiLimitStop, autoRetry, otherClaudeModel, retryNoteReason } from "./aiLimit";
+import { agentLabel, aiLimitStop, autoRetry, limitAgents, otherClaudeModel, retryNoteReason } from "./aiLimit";
 import { AILimitError, liftAILimit } from "./aiLimitError";
-import type { LimitStop } from "./claudeLimitStop";
+import { aiLimitActions } from "./aiLimitToast";
+import { limitStopDetail, limitStopHeadline, type LimitStop } from "./claudeLimitStop";
 import { aiRunPick, type AIPicker } from "./hooks/useAIPicker";
 
 const offered: LimitStop = {
@@ -89,5 +90,41 @@ describe("what one run uses", () => {
       fast: false,
       account: null,
     });
+  });
+});
+
+describe("a run on Codex whose plan ran out", () => {
+  const codexOut: LimitStop = { kind: "limit", account: "", accountLabel: "Codex", resetsAt: 0, agent: "codex" };
+  const installed = { claude: true, codex: true, opencode: true };
+
+  it("reads as Codex's limit, not a Claude account's", () => {
+    const err = liftAILimit(`ai-limit:${JSON.stringify({ message: "Codex hit its usage limit.", stop: codexOut })}`);
+    expect(aiLimitStop(err)?.agent).toBe("codex");
+    expect(limitStopHeadline(codexOut)).toBe("Codex hit its usage limit");
+    expect(limitStopDetail(codexOut, 0)).toBe("Another AI can write it instead.");
+  });
+
+  it("offers Claude Code first and never Codex again", () => {
+    expect(limitAgents(codexOut, installed)).toEqual(["claude", "opencode"]);
+    expect(limitAgents(allOut, installed)).toEqual(["codex", "opencode"]);
+    const picked: unknown[] = [];
+    const actions = aiLimitActions(codexOut, installed, "Retry", (r) => picked.push(r));
+    expect(actions.map((a) => a.label)).toEqual(["Retry with Claude Code", "Retry with OpenCode"]);
+    actions[0].onClick();
+    expect(picked).toEqual([{ cli: "claude", model: "", by: "Claude Code" }]);
+    expect(aiLimitActions(allOut, installed, "Retry", () => {}).map((a) => a.label)).toEqual(["Retry with Codex"]);
+  });
+
+  it("waits for the user's pick", () => {
+    expect(autoRetry(codexOut, "switch", "opencode", installed, agentLabel)).toBeNull();
+  });
+
+  it("runs on the Claude account picked for it", () => {
+    const onCodex = { selectedCLI: "codex", selectedModel: "", selectedEffort: "", selectedFast: false, selectedAccount: null } as AIPicker;
+    expect(aiRunPick(onCodex, { cli: "claude", model: "", account: "work", by: "Work" })).toMatchObject({
+      cli: "claude",
+      account: "work",
+    });
+    expect(aiRunPick(onCodex, { cli: "claude", model: "", by: "Claude Code" })).toMatchObject({ cli: "claude", account: null });
   });
 });

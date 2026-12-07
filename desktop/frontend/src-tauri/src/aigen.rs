@@ -916,13 +916,7 @@ fn run_ai_with(
         if canceled {
             return Err(AI_CANCELED.into());
         }
-        let se = stderr_text.trim();
-        if se.is_empty() {
-            return Err(format!("{cli} failed"));
-        }
-        // The cause comes last (codex front-loads its banner and prompt echo),
-        // so keep the tail.
-        return Err(format!("{cli} failed:\n{}", str_tail(se, 1024)));
+        return Err(failed(cli, &stderr_text, &full));
     }
     if !is_claude {
         on_progress("Done.");
@@ -1030,6 +1024,21 @@ fn truncate(s: &str, n: usize) -> String {
         end -= 1;
     }
     format!("{}…", &s[..end])
+}
+
+/// A CLI run that exited with an error, as the run's error: a stop when its
+/// agent's plan ran out.
+pub(crate) fn failed(cli: &str, stderr: &str, stdout: &str) -> String {
+    if let Some(err) = crate::aigen_agent_limit::error(cli, stderr, stdout) {
+        return err;
+    }
+    let se = stderr.trim();
+    if se.is_empty() {
+        return format!("{cli} failed");
+    }
+    // The cause comes last (codex front-loads its banner and prompt echo),
+    // so keep the tail.
+    format!("{cli} failed:\n{}", str_tail(se, 1024))
 }
 
 fn str_tail(s: &str, max: usize) -> &str {

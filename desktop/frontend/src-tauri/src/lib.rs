@@ -69,6 +69,7 @@ mod agentmentions;
 mod agentnest;
 mod agentturn;
 mod aigen;
+mod aigen_agent_limit;
 mod aigen_limit;
 mod aigen_split;
 mod approvalgrace;

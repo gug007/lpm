@@ -6,7 +6,8 @@ import kotlinx.serialization.json.JsonObject
 /**
  * Why a Claude tab stopped, as the Mac lists it with the terminal (iOS `LimitStop`): its
  * account's limit, the account put on hold, or one model's weekly limit; and where the
- * conversation can go on. Worded as the desktop's bar words it.
+ * conversation can go on. Also a run on Codex, Gemini or OpenCode whose plan ran out.
+ * Worded as the desktop's bar words it.
  */
 data class LimitStop(
     /** "limit", "hold" or "model". */
@@ -19,7 +20,9 @@ data class LimitStop(
     /** Unix seconds; 0 when unknown or for a hold. */
     val resetsAt: Long,
     val offer: Offer?,
-    val firstFree: FirstFree?
+    val firstFree: FirstFree?,
+    /** The agent that ran out ("codex"); null for a Claude account. */
+    val agent: String? = null
 ) {
     data class Offer(
         val account: String,
@@ -40,7 +43,11 @@ data class LimitStop(
             "model" -> "$accountLabel hit its weekly ${model ?: "model"} limit"
 
             else -> {
-                val name = if (window == "fiveHour") "5-hour" else "weekly"
+                val name = when (window) {
+                    "fiveHour" -> "5-hour"
+                    "weekly" -> "weekly"
+                    else -> "usage"
+                }
                 "$accountLabel hit its $name limit"
             }
         }
@@ -54,24 +61,28 @@ data class LimitStop(
 
         "model" -> "This account still works with other models. Type /model to switch."
 
-        else -> offer?.let { offer ->
-            val room = if (offer.near) "has the most room" else "has room"
-            val used = listOf(
-                "5-hour" to offer.fiveHour,
-                "weekly" to offer.weekly
-            ).mapNotNull { (name, pct) ->
-                pct?.let { "$name ${it.roundToLong()}%" }
-            }
-            (listOf("${offer.label} $room") + used).joinToString(" · ")
-        } ?: firstFree?.let { first ->
-            val span = resetShort(first.resetsAt, now)
-            val wait = if (span == "now") "now" else "in $span"
-            if (span.isEmpty()) {
-                "Every account is at a limit."
-            } else {
-                "Every account is at a limit. ${first.label} resets first, $wait."
-            }
-        } ?: "No other account in your list has room."
+        else -> if (agent != null) {
+            AGENT_DETAIL
+        } else {
+            offer?.let { offer ->
+                val room = if (offer.near) "has the most room" else "has room"
+                val used = listOf(
+                    "5-hour" to offer.fiveHour,
+                    "weekly" to offer.weekly
+                ).mapNotNull { (name, pct) ->
+                    pct?.let { "$name ${it.roundToLong()}%" }
+                }
+                (listOf("${offer.label} $room") + used).joinToString(" · ")
+            } ?: firstFree?.let { first ->
+                val span = resetShort(first.resetsAt, now)
+                val wait = if (span == "now") "now" else "in $span"
+                if (span.isEmpty()) {
+                    "Every account is at a limit."
+                } else {
+                    "Every account is at a limit. ${first.label} resets first, $wait."
+                }
+            } ?: "No other account in your list has room."
+        }
     }
 
     /** A limit or model stop is over once its window resets; a hold, with no reset, lasts. */
@@ -100,11 +111,14 @@ data class LimitStop(
                 firstFree = o.obj("firstFree")?.let { f ->
                     val account = f.string("account")?.takeIf { it.isNotEmpty() } ?: return@let null
                     FirstFree(account, f.string("label") ?: account, f.numberLong("resetsAt") ?: 0)
-                }
+                },
+                agent = o.string("agent")?.takeIf { it.isNotEmpty() }
             )
         }
     }
 }
+
+private const val AGENT_DETAIL = "Another AI can write it instead."
 
 private const val HOLD_DETAIL = "Account switching is paused. " +
     "Conversations stay on their account until you turn switching back on."

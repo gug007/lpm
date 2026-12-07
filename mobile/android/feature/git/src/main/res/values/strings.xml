@@ -124,6 +124,7 @@
     <string name="git_ai_limit_other_account">Other account</string>
     <string name="git_ai_limit_other_ai">Other AI</string>
     <string name="git_ai_limit_on">%1$s on</string>
+    <string name="git_ai_limit_on_claude">%1$s with Claude Code on</string>
     <string name="git_ai_limit_write_with">Or write it with</string>
     <string name="git_ai_limit_dismiss">Dismiss</string>
     <string name="git_pr_created">Pull request created</string>

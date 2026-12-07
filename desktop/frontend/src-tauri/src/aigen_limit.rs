@@ -131,12 +131,16 @@ struct Failure {
 /// the account the pool would pick in its place, after `PREFIX`.
 pub(crate) fn error(project: Option<&str>, account: &str, stop: Stop) -> String {
     hits::record(account, &stop);
-    let view = view(
+    stop_error(view(
         project.unwrap_or(GLOBAL_PROJECT),
         account,
         &stop,
         now_secs(),
-    );
+    ))
+}
+
+/// The run's error for `view`, after `PREFIX`.
+pub(crate) fn stop_error(view: StopView) -> String {
     let failure = Failure {
         message: sentence(&view, now_secs()),
         stop: view,
@@ -159,6 +163,7 @@ fn view(project: &str, account: &str, stop: &Stop, now: i64) -> StopView {
         resets_at: 0,
         offer: None,
         first_free: None,
+        agent: None,
     };
     match stop {
         Stop::Hold => view.kind = Kind::Hold,
@@ -243,6 +248,9 @@ pub(crate) fn auto_retry(err: &str) -> Option<Retry> {
 }
 
 fn retry_for(stop: &Value, on_limit: &str, fallback: &str) -> Option<Retry> {
+    if stopped_agent(stop) != "claude" {
+        return None;
+    }
     let offer = stop.get("offer");
     if let Some(offer) = offer.filter(|_| on_limit == "switch") {
         let id = offer.get("account").and_then(Value::as_str)?.to_string();
@@ -362,29 +370,43 @@ pub(crate) fn run_asked<T>(
     }
 }
 
+/// The agent a stop ran out on: its `agent`, else Claude.
+fn stopped_agent(stop: &Value) -> &str {
+    stop.get("agent")
+        .and_then(Value::as_str)
+        .unwrap_or("claude")
+}
+
 /// Puts a failed run's error on a phone's reply as text, with the stop as
 /// `limit` when it was one, and the other agents this Mac has as `agents`, for
-/// the sheet to offer once every account is out.
+/// the sheet to offer once every account is out (or Claude Code first, when
+/// another agent's plan ran out).
 pub(crate) fn put_error(reply: &mut Value, err: &str) {
     if let Some(obj) = reply.as_object_mut() {
         obj.insert("error".into(), Value::String(readable(err)));
         if let Some(stop) = stop_in(err) {
+            let a = crate::aigen::check_aicl_is();
+            let installed = [
+                ("claude", a.claude),
+                ("codex", a.codex),
+                ("gemini", a.gemini),
+                ("opencode", a.opencode),
+            ];
+            obj.insert(
+                "agents".into(),
+                json!(other_agents(stopped_agent(&stop), &installed)),
+            );
             obj.insert("limit".into(), stop);
-            obj.insert("agents".into(), json!(other_agents()));
         }
     }
 }
 
-fn other_agents() -> Vec<&'static str> {
-    let a = crate::aigen::check_aicl_is();
-    [
-        ("codex", a.codex),
-        ("gemini", a.gemini),
-        ("opencode", a.opencode),
-    ]
-    .into_iter()
-    .filter_map(|(cli, installed)| installed.then_some(cli))
-    .collect()
+fn other_agents(stopped: &str, installed: &[(&'static str, bool)]) -> Vec<&'static str> {
+    installed
+        .iter()
+        .filter(|(cli, has)| *has && *cli != stopped)
+        .map(|(cli, _)| *cli)
+        .collect()
 }
 
 /// Puts who wrote a run that was tried again on a phone's reply.
@@ -519,5 +541,20 @@ mod tests {
         );
         assert_eq!(retry_for(&out, "switch", ""), None);
         assert_eq!(retry_for(&model, "switch", "codex"), None);
+        let codex = json!({"kind": "limit", "accountLabel": "Codex", "agent": "codex"});
+        assert_eq!(retry_for(&codex, "switch", "gemini"), None);
+        assert_eq!(retry_for(&codex, "switch", "codex"), None);
+    }
+
+    #[test]
+    fn another_agents_stop_offers_claude_first_and_never_itself() {
+        let all = [
+            ("claude", true),
+            ("codex", true),
+            ("gemini", false),
+            ("opencode", true),
+        ];
+        assert_eq!(other_agents("codex", &all), ["claude", "opencode"]);
+        assert_eq!(other_agents("claude", &all), ["codex", "opencode"]);
     }
 }

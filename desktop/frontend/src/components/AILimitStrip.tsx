@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Gauge, PauseCircle } from "lucide-react";
-import { agentLabel, otherClaudeModel, type AIRetry } from "../aiLimit";
+import { agentLabel, limitAgents, otherClaudeModel, type AIRetry } from "../aiLimit";
 import { limitStopDetail, limitStopHeadline, limitStopReset, type LimitStop } from "../claudeLimitStop";
 import { projectPinned } from "../claudeProjectPool";
 import { useClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
@@ -8,7 +8,7 @@ import { useNow } from "../hooks/useNow";
 import { peerSlugOf } from "../peer/markers";
 import { useAppStore } from "../store/app";
 import { openClaudeAccountSettings } from "../store/claudeAccountPin";
-import { AI_CLI_OPTIONS, type AICLI } from "../types";
+import type { AICLI } from "../types";
 import { AILimitMenu } from "./AILimitMenu";
 import { ChevronDownIcon, XIcon } from "./icons";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
@@ -40,8 +40,9 @@ interface Choice {
 
 /** Under a run that stopped at its Claude account's limit: which account ran
  *  out and when it resets, a button for the account with room (or another
- *  agent once every account is out), and the rest behind a menu. Nothing runs
- *  until a click. */
+ *  agent once every account is out), and the rest behind a menu. After another
+ *  agent's limit, Claude Code first, its accounts and the other agents in the
+ *  menu. Nothing runs until a click. */
 export function AILimitStrip({
   stop,
   projectName,
@@ -59,11 +60,12 @@ export function AILimitStrip({
   const project = projects.find((p) => p.name === projectName);
   const pinned = !!project && projectPinned(project, projects);
   const switching = !!machine?.pool?.active && machine.accounts.length > 0 && stop.kind !== "hold";
-  const agents = AI_CLI_OPTIONS.map((o) => o.value).filter((cli): cli is AICLI => cli !== "claude" && !!installed[cli]);
+  const agents = limitAgents(stop, installed);
 
   const primary = primaryChoice(stop, verb, pinned, agents);
   const menuAgents = stop.offer || stop.kind === "model" || !primary?.retry.cli ? agents : agents.slice(1);
-  const menuAccounts = switching && (!!stop.offer || stop.kind === "model");
+  const onClaude = !!stop.agent && !!installed.claude;
+  const menuAccounts = switching && (!!stop.offer || stop.kind === "model" || onClaude);
   const hasMenu = menuAccounts || menuAgents.length > 0;
   const tone = stop.kind === "model" ? "var(--accent-amber)" : "var(--accent-red)";
   const reset = limitStopReset(stop, now);
@@ -119,7 +121,7 @@ export function AILimitStrip({
               className={SECONDARY}
               style={{ borderColor: `color-mix(in srgb, ${tone} 30%, var(--border))` }}
             >
-              {menuAccounts ? "Other account" : "Other AI"}
+              {menuAccounts && !stop.agent ? "Other account" : "Other AI"}
               <ChevronDownIcon />
             </button>
           )}

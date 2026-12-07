@@ -23,9 +23,11 @@ struct AILimitSection: View {
         return own.followsParent && model.parentProject(of: project)?.claude.account != nil
     }
     /// The accounts Other offers: only while switching is on, never for a hold.
+    /// After another agent's limit, they run it on Claude Code.
     private var accounts: ClaudeAccounts? {
+        let onClaude = stop.agent != nil && reply.agents.contains("claude")
         guard let accounts = model.claudeAccounts, accounts.hasAdded, accounts.switching.active,
-              stop.offer != nil || stop.kind == "model" else { return nil }
+              stop.offer != nil || stop.kind == "model" || onClaude else { return nil }
         return accounts
     }
 
@@ -76,7 +78,8 @@ struct AILimitSection: View {
                     Menu {
                         otherChoices(agents: agents)
                     } label: {
-                        Label(accounts != nil ? "Other account" : "Other AI", systemImage: "chevron.down")
+                        Label(accounts != nil && stop.agent == nil ? "Other account" : "Other AI",
+                              systemImage: "chevron.down")
                     }
                     .buttonStyle(.bordered)
                 }
@@ -92,11 +95,13 @@ struct AILimitSection: View {
     @ViewBuilder
     private func otherChoices(agents: [String]) -> some View {
         if let accounts {
-            Section("\(verb) on") {
+            Section(stop.agent == nil ? "\(verb) on" : "\(verb) with Claude Code on") {
                 ForEach(accounts.accounts, id: \.id) { account in
                     let label = accounts.label(account.id)
-                    Button(label) { retry(AIRetry(account: account.id, by: label)) }
-                        .disabled(account.id == stop.account || !account.signedIn)
+                    Button(label) {
+                        retry(AIRetry(account: account.id, agent: stop.agent == nil ? nil : "claude", by: label))
+                    }
+                    .disabled(account.id == stop.account || !account.signedIn)
                 }
             }
         }

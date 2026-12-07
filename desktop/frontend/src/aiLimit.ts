@@ -12,6 +12,13 @@ export function aiLimitStop(err: unknown): LimitStop | null {
   return err instanceof AILimitError ? err.stop : null;
 }
 
+/** The installed agents a stopped run can move to: every one but the agent
+ *  that ran out, so Claude Code comes first after another agent's limit. */
+export function limitAgents(stop: LimitStop, installed: Record<string, boolean>): AICLI[] {
+  const out = stop.agent ?? "claude";
+  return AI_CLI_OPTIONS.map((o) => o.value).filter((cli) => cli !== out && !!installed[cli]);
+}
+
 /** How a stopped run is tried again: on another account, or with another
  *  agent or Claude model. */
 export interface AIRetry {
@@ -38,6 +45,7 @@ export function autoRetry(
   installed: Record<string, boolean>,
   agentLabel: (cli: AICLI) => string,
 ): AIRetry | null {
+  if (stop.agent) return null;
   if (stop.offer) {
     return onLimit === "switch" ? { account: stop.offer.account, by: stop.offer.label } : null;
   }

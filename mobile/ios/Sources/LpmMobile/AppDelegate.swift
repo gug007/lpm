@@ -201,8 +201,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 else { return nil }
                 return note.request.identifier
             }
-            if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
-            completionHandler(ids.isEmpty ? .noData : .newData)
+            guard !ids.isEmpty else { completionHandler(.noData); return }
+            center.removeDeliveredNotifications(withIdentifiers: ids)
+            Task { @MainActor in
+                await WatchLink.shared.sync()
+                completionHandler(.newData)
+            }
         }
     }
 

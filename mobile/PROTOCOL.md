@@ -552,6 +552,18 @@ is on; never for a hold. With `limit` comes `agents`: the other agents the Mac
 has (`"codex"`, `"gemini"`, `"opencode"`), in that order. The Mac has already
 filed the limit against the account, so its next run starts elsewhere.
 
+A run on Codex, Gemini or OpenCode whose plan ran out (Codex's "You've hit your
+usage limit") comes back the same way, with `agent`: the CLI that ran out.
+`account` is empty, `accountLabel` the agent's name ("Codex"), and there's no
+`window`, `offer` or `firstFree`; `resetsAt` is the time the CLI said to try
+again, or 0. Its headline is "<accountLabel> hit its usage limit" and its
+detail "Another AI can write it instead.". `agents` then lists every other
+installed agent, `"claude"` first, and never the one that ran out, so the
+button is **Generate with Claude Code**. **Other AI** lists the Mac's Claude
+accounts while switching is on (resend with `"account"` and `"agent":
+"claude"`), then the rest of `agents`. The Mac's settings never retry it by
+themselves.
+
 The commit and PR sheets show it as the desktop's strip does, in place of an
 alert: the headline and reset, the detail line, and one button: **Generate on
 <offer.label>** (resend with `"account": offer.account`; add "once" when the

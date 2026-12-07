@@ -13,6 +13,8 @@ enum WatchRequest: Codable, Equatable {
     case talkPlan(text: String)
     /// Talk: run the plan the Watch showed.
     case talkRun(plan: String)
+    /// Talk: fill what the plan lacks (its project, or its agent's tab) with `option`.
+    case talkPick(plan: String, option: String)
 }
 
 struct WatchReply: Codable, Equatable {
@@ -24,15 +26,36 @@ struct WatchReply: Codable, Equatable {
     static func failed(_ error: String) -> WatchReply { WatchReply(error: error) }
 }
 
+/// What a notification waits on, which the Watch's badge says.
+enum WatchKind: String, Codable {
+    /// A permission prompt: Allow or Deny.
+    case permission
+    /// A question an agent or an automation asks.
+    case question
+    /// A finished turn, which takes a reply.
+    case finished
+
+    /// The agent or automation can't go on without an answer.
+    var blocks: Bool { self != .finished }
+}
+
 /// A notification on the iPhone that a button answers: an agent waiting on a
 /// prompt or a question, a finished turn that takes a reply, an automation's
 /// question.
 struct WatchItem: Codable, Equatable, Hashable, Identifiable {
     /// The notification's request identifier on the iPhone.
     let id: String
+    let kind: WatchKind
+    /// The project, as the Mac's sidebar names it.
     let title: String
-    let subtitle: String
-    let body: String
+    /// Who asks: the agent's tab ("Claude") or the automation.
+    let from: String
+    /// The question, or the words a finished turn ended on.
+    let headline: String
+    /// The lines about it: a prompt's command, a finished turn's changes.
+    let details: [String]
+    /// Which of `details` is a command, shown as code.
+    let code: Int?
     let date: Date
     let buttons: [WatchButton]
 }
@@ -50,14 +73,43 @@ struct WatchButton: Codable, Equatable, Hashable, Identifiable {
     var suggestions: [String] = []
 }
 
-/// A Talk plan as the Watch shows it before Start: what will happen, in lines.
+/// A Talk plan as the Watch shows it before it is approved: what will happen, a
+/// step a row.
 struct WatchPlan: Codable, Equatable, Hashable {
     let id: String
     let title: String
-    let lines: [String]
+    /// What the plan does, as a symbol: beside it among Talk's recents.
+    let icon: String
+    let steps: [WatchStep]
     let prompt: String
+    /// What approving will do, when that isn't plain.
     let footnote: String
     let canRun: Bool
+    /// The run button, as the iPhone's plan sheet names it: Approve, or Schedule.
+    let button: String
+    /// What the plan lacks that the Watch can choose: its project or its agent.
+    let pick: WatchPick?
+}
+
+/// One row of a plan: a symbol and a line.
+struct WatchStep: Codable, Equatable, Hashable {
+    let icon: String
+    let text: String
+    /// The project or agent no one named, which `WatchPlan.pick` fills.
+    let missing: Bool
+}
+
+/// The choices for what a plan lacks.
+struct WatchPick: Codable, Equatable, Hashable {
+    /// "Project" or "Agent".
+    let title: String
+    let options: [WatchOption]
+}
+
+struct WatchOption: Codable, Equatable, Hashable, Identifiable {
+    /// The project's name or the tab's key, sent back as is.
+    let id: String
+    let title: String
 }
 
 enum WatchWire {

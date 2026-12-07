@@ -2,7 +2,8 @@ import Foundation
 
 /// Why a Claude tab stopped, as the Mac lists it with the terminal: its
 /// account's limit, the account put on hold, or one model's weekly limit; and
-/// where the conversation can go on. Worded as the desktop's bar words it.
+/// where the conversation can go on. Also a run on Codex, Gemini or OpenCode
+/// whose plan ran out. Worded as the desktop's bar words it.
 struct LimitStop: Hashable {
     struct Offer: Hashable {
         let account: String
@@ -30,6 +31,8 @@ struct LimitStop: Hashable {
     let resetsAt: Int
     let offer: Offer?
     let firstFree: FirstFree?
+    /// The agent that ran out ("codex"); nil for a Claude account.
+    let agent: String?
 
     init?(_ o: [String: Any]?) {
         guard let o, let kind = o["kind"] as? String, !kind.isEmpty else { return nil }
@@ -39,6 +42,7 @@ struct LimitStop: Hashable {
         window = o["window"] as? String
         model = o["model"] as? String
         resetsAt = o["resetsAt"] as? Int ?? 0
+        agent = (o["agent"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         offer = (o["offer"] as? [String: Any]).flatMap { f in
             guard let account = f["account"] as? String, !account.isEmpty else { return nil }
             return Offer(account: account,
@@ -59,7 +63,9 @@ struct LimitStop: Hashable {
         switch kind {
         case "hold": return "\(accountLabel) was put on hold"
         case "model": return "\(accountLabel) hit its weekly \(model ?? "model") limit"
-        default: return "\(accountLabel) hit its \(window == "fiveHour" ? "5-hour" : "weekly") limit"
+        default:
+            let name = window == "fiveHour" ? "5-hour" : window == "weekly" ? "weekly" : "usage"
+            return "\(accountLabel) hit its \(name) limit"
         }
     }
 
@@ -76,6 +82,7 @@ struct LimitStop: Hashable {
         case "model":
             return "This account still works with other models. Type /model to switch."
         default:
+            if agent != nil { return "Another AI can write it instead." }
             if let offer {
                 let room = offer.near ? "has the most room" : "has room"
                 let used = [("5-hour", offer.fiveHour), ("weekly", offer.weekly)].compactMap { name, pct in

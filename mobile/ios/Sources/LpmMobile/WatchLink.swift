@@ -22,6 +22,10 @@ final class WatchLink: NSObject, WCSessionDelegate {
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil,
+                                               queue: .main) { _ in
+            Task { @MainActor in await WatchLink.shared.sync() }
+        }
     }
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {}
@@ -61,7 +65,20 @@ final class WatchLink: NSObject, WCSessionDelegate {
             return await talk.plan(text)
         case let .talkRun(plan):
             return await talk.run(plan)
+        case let .talkPick(plan, option):
+            return talk.pick(plan, option: option)
         }
+    }
+
+    /// Leaves the current list with the Watch, for its complication and for when
+    /// it next opens: when the app goes to the background, and when the Mac
+    /// withdraws notifications while it's away.
+    @MainActor
+    func sync() async {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isWatchAppInstalled else { return }
+        _ = await listed()
     }
 
     /// The list, also left with the Watch for when it next opens out of the

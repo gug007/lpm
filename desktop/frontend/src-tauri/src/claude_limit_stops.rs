@@ -132,6 +132,10 @@ pub struct StopView {
     pub offer: Option<Offer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub first_free: Option<FirstFree>,
+    /// The agent whose plan ran out, for a run on Codex, Gemini or OpenCode;
+    /// None for a Claude account.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 /// What `terminal`'s tab shows about the limit it stopped at, while that still
@@ -169,6 +173,7 @@ fn view_of(stop: &TabStop) -> Option<StopView> {
         resets_at: 0,
         offer: None,
         first_free: None,
+        agent: None,
     };
     match &stop.stop {
         Stop::Hold => file.held.is_some().then(|| base(Kind::Hold)),
@@ -267,7 +272,8 @@ pub(crate) fn headline(v: &StopView) -> String {
         Kind::Limit => {
             let window = match v.window {
                 Some(Win::FiveHour) => "5-hour",
-                _ => "weekly",
+                Some(Win::Weekly) => "weekly",
+                None => "usage",
             };
             format!("{who} hit its {window} limit")
         }
@@ -364,6 +370,7 @@ mod tests {
             resets_at: NOW + 2 * 86_400 + 14 * 3600,
             offer,
             first_free,
+            agent: None,
         }
     }
 

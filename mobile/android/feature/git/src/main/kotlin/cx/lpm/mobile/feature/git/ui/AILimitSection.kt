@@ -72,9 +72,12 @@ internal fun AILimitSection(
     val colors = LpmTheme.colors
     val tone = checkNotNull(ActionTint.of(if (stop.kind == "model") "amber" else "red"))
         .accent(colors.isDark)
-    // The accounts Other offers: only while switching is on, never for a hold.
+    // The accounts Other offers: only while switching is on, never for a hold. After
+    // another agent's limit, they run it on Claude Code.
+    val onClaude = stop.agent != null && "claude" in reply.agents
+    val offersAccounts = stop.offer != null || stop.kind == "model" || onClaude
     val accounts = context.accounts?.takeIf {
-        it.hasAdded && it.switching.active && (stop.offer != null || stop.kind == "model")
+        it.hasAdded && it.switching.active && offersAccounts
     }
     val primary = reply.primary(verb, context.pinned)
     val agents = if (primary?.retry?.agent == null) reply.agents else reply.agents.drop(1)
@@ -150,7 +153,15 @@ internal fun AILimitSection(
                     )
                 }
                 if (accounts != null || agents.isNotEmpty()) {
-                    OtherChoices(accounts, agents, verb, busy, stop.account, onRetry)
+                    OtherChoices(
+                        accounts = accounts,
+                        agents = agents,
+                        verb = verb,
+                        busy = busy,
+                        ranOut = stop.account,
+                        onClaude = stop.agent != null,
+                        onRetry = onRetry
+                    )
                 }
             }
         }
@@ -165,15 +176,14 @@ private fun OtherChoices(
     verb: String,
     busy: Boolean,
     ranOut: String,
+    onClaude: Boolean,
     onRetry: (AIRetry) -> Unit
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         CapsuleButton(
             text = stringResource(
-                if (accounts !=
-                    null
-                ) {
+                if (accounts != null && !onClaude) {
                     R.string.git_ai_limit_other_account
                 } else {
                     R.string.git_ai_limit_other_ai
@@ -192,12 +202,17 @@ private fun OtherChoices(
         )
         ContextMenu(expanded = open, onDismissRequest = { open = false }) {
             if (accounts != null) {
-                ContextMenuSectionHeader(stringResource(R.string.git_ai_limit_on, verb))
+                val header =
+                    if (onClaude) R.string.git_ai_limit_on_claude else R.string.git_ai_limit_on
+                ContextMenuSectionHeader(stringResource(header, verb))
                 accounts.accounts.forEach { account ->
                     val label = accounts.label(account.id)
+                    val agent = if (onClaude) "claude" else null
                     ContextMenuItem(
                         title = label,
-                        onClick = { onRetry(AIRetry(account = account.id, by = label)) },
+                        onClick = {
+                            onRetry(AIRetry(account = account.id, agent = agent, by = label))
+                        },
                         enabled = account.id != ranOut && account.signedIn
                     )
                 }

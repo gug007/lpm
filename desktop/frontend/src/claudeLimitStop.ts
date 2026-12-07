@@ -19,7 +19,8 @@ export interface LimitStopFirstFree {
   resetsAt: number;
 }
 
-// The limit a Claude tab stopped at (claude_limit_stops.rs).
+// The limit a Claude tab stopped at (claude_limit_stops.rs), or a run on
+// another agent whose plan ran out (aigen_agent_limit.rs).
 export interface LimitStop {
   kind: "limit" | "hold" | "model";
   account: string;
@@ -30,6 +31,8 @@ export interface LimitStop {
   resetsAt: number;
   offer?: LimitStopOffer;
   firstFree?: LimitStopFirstFree;
+  // The agent that ran out ("codex"); absent for a Claude account.
+  agent?: string;
 }
 
 export function limitStopHeadline(stop: LimitStop): string {
@@ -57,6 +60,7 @@ export function limitStopDetail(stop: LimitStop, now: number): string {
     return "Account switching is paused. Conversations stay on their account until you turn switching back on.";
   }
   if (stop.kind === "model") return "This account still works with other models. Type /model to switch.";
+  if (stop.agent) return "Another AI can write it instead.";
   if (stop.offer) {
     const room = stop.offer.near ? "has the most room" : "has room";
     const used = usage(stop.offer);
