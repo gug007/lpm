@@ -83,8 +83,21 @@ struct ProjectsSplitView: View {
     @Environment(AppModel.self) private var model
     @Binding var selection: String?
     @Binding var path: NavigationPath
-    @State private var columns = NavigationSplitViewVisibility.all
+    @AppStorage("projects.sidebarHidden") private var sidebarHidden = false
     @State private var visiting: MachineVisit?
+
+    /// A hidden list still shows while there's nothing open beside it.
+    private var listHidden: Bool {
+        sidebarHidden && (selection != nil || !path.isEmpty || visiting != nil)
+    }
+
+    private var columns: Binding<NavigationSplitViewVisibility> {
+        Binding(get: { listHidden ? .detailOnly : .all }, set: { now in
+            // SwiftUI also writes back what's already showing, which isn't the reader's choice.
+            let hide = now == .detailOnly
+            if hide != listHidden { sidebarHidden = hide }
+        })
+    }
 
     /// Picking a project in the list starts its column afresh.
     private var picked: Binding<String?> {
@@ -116,7 +129,7 @@ struct ProjectsSplitView: View {
     }
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns) {
+        NavigationSplitView(columnVisibility: columns) {
             ProjectsView(selection: picked)
                 .environment(\.detailOpener, opener)
                 .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 440)

@@ -13,4 +13,6 @@
     <string name="reading_speaking">Reading</string>
     <string name="reading_paused">Paused</string>
     <string name="reading_stop">Stop reading</string>
+    <string name="sidebar_hide">Hide Sidebar</string>
+    <string name="sidebar_show">Show Sidebar</string>
 </resources>

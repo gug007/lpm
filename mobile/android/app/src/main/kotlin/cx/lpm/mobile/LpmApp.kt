@@ -22,9 +22,11 @@ import androidx.navigation3.runtime.get
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.projects.ProjectOpens
 import cx.lpm.mobile.core.data.push.NotificationOpens
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.designsystem.component.LocalSidebarToggle
 import cx.lpm.mobile.core.navigation.LocalOpenProject
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.PairingKey
@@ -90,7 +92,9 @@ fun LpmApp(
         }
     }
     if (state.macs.isEmpty()) {
-        RootStack(root = PairingKey, modifier = modifier) { pairingEntries(it, pairingIssueCard) }
+        RootStack(root = PairingKey, prefs = session.preferences, modifier = modifier) {
+            pairingEntries(it, pairingIssueCard)
+        }
         // A Mac that removed this phone leaves it here, saying so.
         val alerts by session.alerts.alerts.collectAsStateWithLifecycle()
         SessionAlertsHost(
@@ -106,6 +110,7 @@ fun LpmApp(
         LocalNetworkRequest(session)
         RootStack(
             root = ProjectsKey,
+            prefs = session.preferences,
             modifier = modifier,
             overlay = { navigator ->
                 VisitHost(session, navigator)
@@ -142,6 +147,7 @@ fun LpmApp(
 @Composable
 private fun RootStack(
     root: NavKey,
+    prefs: AppPreferences,
     modifier: Modifier = Modifier,
     overlay: @Composable (Navigator) -> Unit = {},
     entries: EntryProviderScope<NavKey>.(Navigator) -> Unit
@@ -149,7 +155,10 @@ private fun RootStack(
     val backStack = rememberNavBackStack(root)
     val navigator = remember(backStack) { Navigator(backStack) }
     val sheets = remember { SheetSceneStrategy<NavKey>() }
-    val twoPanes = hasRoomForTwoPanes()
+    val sidebar = rememberSidebarToggle(prefs).takeIf {
+        root == ProjectsKey && hasRoomForTwoPanes()
+    }
+    val twoPanes = sidebar != null
     val panes = remember(twoPanes) { ProjectsPaneStrategy<NavKey>(twoPanes) }
     val provider = entryProvider(
         fallback = { key ->
@@ -161,7 +170,10 @@ private fun RootStack(
         navigator.isSheet = { provider(it).metadata[SheetPresentation] == true }
     }
     val open = if (twoPanes) navigator.openProject?.project else null
-    CompositionLocalProvider(LocalOpenProject provides open) {
+    CompositionLocalProvider(
+        LocalOpenProject provides open,
+        LocalSidebarToggle provides sidebar
+    ) {
         NavDisplay(
             backStack = backStack,
             modifier = modifier,

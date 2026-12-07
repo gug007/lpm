@@ -55,6 +55,7 @@ object PreferenceKeys {
     const val GIT_REVIEW_WRAP = "gitReview.wrap"
     const val GIT_MERGE_METHOD = "gitMerge.method"
     const val TIPS_CLOSED = "lpm.tips.closed"
+    const val SIDEBAR_HIDDEN = "projects.sidebarHidden"
     const val ALL_MACHINES = "lpm.allMachines"
     const val SHOWN_MACHINES = "lpm.shownMachines"
     const val HIDDEN_MACHINES = "lpm.hiddenMachines"

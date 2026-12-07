@@ -62,11 +62,22 @@ fun LpmTopBar(
     keepTitleCentered: Boolean = false,
     title: @Composable () -> Unit
 ) {
+    val sidebar = LocalSidebarToggle.current
     Layout(
         contents = listOf(
-            { BarItems(leading) },
+            {
+                BarItems {
+                    if (sidebar?.hidden == true) SidebarButton(sidebar)
+                    leading?.invoke(this)
+                }
+            },
             title,
-            { BarItems(trailing) }
+            {
+                BarItems {
+                    trailing?.invoke(this)
+                    if (sidebar?.hidden == false) SidebarButton(sidebar)
+                }
+            }
         ),
         modifier = modifier
             .background(containerColor)
@@ -102,11 +113,10 @@ fun LpmTopBar(
 }
 
 @Composable
-private fun BarItems(content: (@Composable RowScope.() -> Unit)?) {
+private fun BarItems(content: @Composable RowScope.() -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(ItemSpacing),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        content?.invoke(this)
-    }
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
 }

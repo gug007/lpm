@@ -20,6 +20,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -117,7 +118,9 @@ fun ModalSheet(
                         if (plain) colors.systemBackground else colors.systemGroupedBackground
                     )
             ) {
-                Column(height.windowInsetsPadding(contentInsets), content = content)
+                CompositionLocalProvider(LocalSidebarToggle provides null) {
+                    Column(height.windowInsetsPadding(contentInsets), content = content)
+                }
                 if (state.medium || floating) Grabber(Modifier.align(Alignment.TopCenter))
             }
         }
