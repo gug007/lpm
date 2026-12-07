@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 private let followBottomID = "following-bottom"
 // How far above the end still counts as reading it: a couple of lines.
@@ -6,6 +7,8 @@ private let followSlack: CGFloat = 40
 // What came before is asked for while this many screens are still above the
 // reader, so a fast scroll back doesn't wait at the start for it.
 private let aheadScreens: CGFloat = 3
+// How long the content may still move after this view scrolls to the end itself.
+private let ownScrollSpan: TimeInterval = 0.3
 
 /// A vertical scroll view over live output that keeps the newest line in view
 /// while the reader is at the end, and leaves them where they are once they
@@ -46,6 +49,9 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     @State private var heading: Heading?
     /// The first entry when the content was last placed.
     @State private var placedFirst: String?
+    /// When this view last scrolled to the end itself. Read only off the body.
+    @State private var pinnedAt = Date.distantPast
+    @State private var scroller = Scroller()
 
     private enum Heading { case end, start }
 
@@ -56,6 +62,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     content()
                     Color.clear.frame(height: 1).id(followBottomID)
                 }
+                .background(ScrollerFinder(scroller: scroller))
                 // Only scrolling moves the content's top, so only scrolling
                 // decides where the reader is; new output just grows the content
                 // and can't count as them leaving the end.
@@ -69,12 +76,13 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     }
                     placedFirst = first
                     nearStart(frame, moved: old.map { $0.minY != frame.minY } ?? false)
+                    if pastEnd(frame) { DispatchQueue.main.async { endIfPast(proxy) } }
                     // An entry that grows once it's drawn (a diff loading, a step opened)
                     // keeps the end in view while the reader is at it.
                     if let old, frame.height > old.height, frame.minY == old.minY, follows, heading == nil {
                         DispatchQueue.main.async {
-                            guard follows, heading == nil else { return }
-                            withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(followBottomID, anchor: .bottom) }
+                            guard follows, heading == nil, !readerScrolls else { return }
+                            pin(proxy, animated: true)
                         }
                     }
                     // Turning the phone reflows the content and moves it too.
@@ -86,14 +94,15 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                         return
                     }
                     // Only the reader going back up leaves the end: the screen getting
-                    // taller or shorter moves the content too.
-                    if end { atEnd = true } else if frame.minY > old.minY { atEnd = false }
+                    // taller or shorter moves the content too, and so does a scroll of
+                    // this view's own while the rows it passes learn their heights.
+                    if end { atEnd = true } else if frame.minY > old.minY, !ownScroll { atEnd = false }
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
                 viewportHeight = size.height
                 guard follows else { return }
-                DispatchQueue.main.async { proxy.scrollTo(followBottomID, anchor: .bottom) }
+                DispatchQueue.main.async { if follows { pin(proxy, animated: false) } }
             }
             .overlay(alignment: .bottom) {
                 if entries != nil, !atEnd, heading == nil {
@@ -105,7 +114,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
             }
             .animation(.easeOut(duration: 0.15), value: atEnd)
             .onAppear {
-                if let start { open(at: start, proxy) } else { proxy.scrollTo(followBottomID, anchor: .bottom) }
+                if let start { open(at: start, proxy) } else { pin(proxy, animated: false) }
             }
             .onChange(of: start) { _, id in
                 if let id { open(at: id, proxy) }
@@ -118,8 +127,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                 // Once the new output is laid out: a lazy stack sizes a row only after
                 // it's there, so the end isn't where it will be until then.
                 DispatchQueue.main.async {
-                    guard follows else { return }
-                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(followBottomID, anchor: .bottom) }
+                    guard follows, !readerScrolls else { return }
+                    pin(proxy, animated: true)
                 }
             }
             .onChange(of: returnToEnd) { _, now in
@@ -135,6 +144,48 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
 
     private func nearEnd(_ frame: CGRect) -> Bool {
         viewportHeight > 0 && frame.maxY - viewportHeight <= followSlack
+    }
+
+    /// How far the content is scrolled beyond its end: less than nothing short of it.
+    private func beyondEnd(_ frame: CGRect) -> CGFloat {
+        -frame.minY - max(0, frame.height - viewportHeight)
+    }
+
+    /// Scrolled beyond the end, as content that shrinks once its rows are measured
+    /// leaves it: the screen shows nothing below what's left.
+    private func pastEnd(_ frame: CGRect) -> Bool {
+        viewportHeight > 0 && beyondEnd(frame) > 1
+    }
+
+    private func endIfPast(_ proxy: ScrollViewProxy) {
+        guard heading == nil, !readerScrolls, let placed, pastEnd(placed) else { return }
+        pin(proxy, animated: false)
+    }
+
+    /// The reader has the content in hand, or it's still moving from their flick.
+    private var readerScrolls: Bool {
+        scroller.view.map { $0.isDragging || $0.isDecelerating } ?? false
+    }
+
+    /// The content moving now is this view's own scroll to the end on its way.
+    private var ownScroll: Bool {
+        Date.now.timeIntervalSince(pinnedAt) < ownScrollSpan && !readerScrolls
+    }
+
+    private func pin(_ proxy: ScrollViewProxy, animated: Bool) {
+        pinnedAt = .now
+        if animated {
+            withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(followBottomID, anchor: .bottom) }
+        } else {
+            proxy.scrollTo(followBottomID, anchor: .bottom)
+        }
+        // The rows it passed learned their heights on the way, and a scroll asked for
+        // while another moves doesn't take, so the end may not be where it stopped.
+        DispatchQueue.main.asyncAfter(deadline: .now() + ownScrollSpan) {
+            guard follows, heading == nil, !readerScrolls, let placed, abs(beyondEnd(placed)) > 1 else { return }
+            pinnedAt = .now
+            proxy.scrollTo(followBottomID, anchor: .bottom)
+        }
     }
 
     private func nearStart(_ frame: CGRect, moved: Bool) {
@@ -186,7 +237,38 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                 heading = nil
                 if let placed { atEnd = nearEnd(placed) }
                 settle()
+                endIfPast(proxy)
             }
+        }
+    }
+}
+
+/// The UIKit scroll view a SwiftUI one is drawn in.
+private final class Scroller {
+    weak var view: UIScrollView?
+}
+
+/// Behind a scroll view's content: finds the scroll view it's in.
+private struct ScrollerFinder: UIViewRepresentable {
+    let scroller: Scroller
+
+    func makeUIView(context: Context) -> FinderView {
+        let view = FinderView()
+        view.isUserInteractionEnabled = false
+        view.scroller = scroller
+        return view
+    }
+
+    func updateUIView(_ view: FinderView, context: Context) {
+        view.scroller = scroller
+    }
+
+    final class FinderView: UIView {
+        var scroller: Scroller?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { scroller?.view = conversationScrollView }
         }
     }
 }
