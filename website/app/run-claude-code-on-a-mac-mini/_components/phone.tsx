@@ -7,7 +7,7 @@ const WAYS = [
   {
     icon: Smartphone,
     title: "Paired with the Mac mini",
-    body: "Right-click the Mac mini in your laptop's sidebar, choose Pair a phone…, and scan the code with lpm Link. The phone then connects to the Mac mini itself, gets its notifications, and lets you type an answer to Claude Code or Codex with your laptop shut.",
+    body: "Right-click the Mac mini in your laptop's sidebar, choose Pair a phone…, and scan the code with lpm Link. The phone then connects to the Mac mini itself, gets its notifications, and lets you answer Claude Code or Codex from your phone or Apple Watch with your laptop shut.",
   },
   {
     icon: Laptop,

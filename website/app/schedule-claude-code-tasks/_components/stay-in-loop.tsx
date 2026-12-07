@@ -52,7 +52,9 @@ export default function StayInLoop() {
               messages. Run or stop one, pause its schedule, create or edit a
               job, open any run&apos;s transcript and answer it. Push
               notifications can tell you when a job starts, finishes, or fails
-              or times out, and you pick which ones you get.
+              or times out, and you pick which ones you get. When a job asks
+              you a question, you can usually answer it from the notification
+              or from your Apple Watch.
             </p>
             <Link
               href={MOBILE_PATH}

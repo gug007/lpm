@@ -32,7 +32,7 @@ export const FAQS = [
   {
     question: "Can I get notified on my phone when a job finishes?",
     answer:
-      "Yes, with the free lpm Link app. A paired phone can get a push notification when a job starts, finishes, or fails or times out, and you choose which ones. Pushes arrive while the app isn't open on the phone, and jobs with no project aren't pushed. On your computer, lpm raises a system notification for the same moments whenever it isn't the app in front.",
+      "Yes, with the free lpm Link app. A paired phone can get a push notification when a job starts, finishes, or fails or times out, and you choose which ones. Pushes arrive while the app isn't open on the phone, and jobs with no project aren't pushed. When a job asks you a question, you can usually answer it from the notification, on your iPhone or Apple Watch. On your computer, lpm raises a system notification for the same moments whenever it isn't the app in front.",
   },
   {
     question: "Can a script or another agent trigger an automation?",

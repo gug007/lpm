@@ -7,11 +7,10 @@ import { BORDER, HOST_NAME, LAPTOP_NAME, MUTED } from "./pair-demo-styles";
 import { PairDemoWindow } from "./pair-demo-window";
 import { usePairSequence } from "./use-pair-sequence";
 
-// The card alone, for the home page's "Another computer" tab, which keeps it
-// mounted but still while another tab is showing.
-export function PairDemoCard({ active = true }: { active?: boolean }) {
+// The card alone, for the features page.
+export function PairDemoCard() {
   const { ref, inView } = useInView<HTMLDivElement>();
-  const { step, reduced } = usePairSequence(inView && active);
+  const { step, reduced } = usePairSequence(inView);
 
   return (
     <div

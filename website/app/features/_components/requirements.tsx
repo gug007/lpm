@@ -52,7 +52,7 @@ const REQUIREMENTS: Requirement[] = [
   {
     icon: Smartphone,
     title: "iPhone, iPad or Android",
-    body: "The free lpm Link app, paired with a computer or Linux host that is awake and running lpm.",
+    body: "The free lpm Link app, paired with a computer or Linux host that is awake and running lpm. Its Apple Watch app needs watchOS 10 or later.",
   },
   {
     icon: Server,

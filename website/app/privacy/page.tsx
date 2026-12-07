@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         Privacy Policy
       </h1>
       <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-        Last updated: December 1, 2026
+        Last updated: December 7, 2026
       </p>
 
       <section className="mt-10 space-y-4 text-sm leading-relaxed text-gray-700 dark:text-gray-300">
@@ -170,7 +170,11 @@ export default function PrivacyPage() {
             Google can see that a notification was relayed and to which device,
             never what it says.
             Terminal output, keystrokes, diffs, and files go straight from your
-            computer to your phone.
+            computer to your phone. If you wear an Apple Watch, your iPhone
+            shows the opened alert there like any other notification.
+            lpm Link&rsquo;s Watch app gets its list and sends your answers
+            through lpm Link on your iPhone, and keeps the last list on the
+            Watch for its complication.
           </li>
           <li>
             Source code is available at{" "}

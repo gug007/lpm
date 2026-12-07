@@ -40,7 +40,8 @@ const CHANNELS: Channel[] = [
           lpm Link phone app
         </Link>{" "}
         and get an encrypted push when an agent needs input, finishes, or
-        errors, then open that terminal on your phone and answer it.
+        errors, then answer it from the notification on your phone or Apple
+        Watch, or open that terminal.
       </>
     ),
   },

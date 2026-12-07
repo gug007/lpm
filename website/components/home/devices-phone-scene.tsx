@@ -11,10 +11,10 @@ import { MacReplica } from "@/components/home/paired-devices-mac";
 import { MotionToggle } from "@/components/home/paired-devices-pause";
 import { PhoneReplica } from "@/components/home/paired-devices-phone";
 import { DeviceStatus } from "@/components/home/paired-devices-status";
+import { WatchReplica } from "@/components/home/paired-devices-watch";
 import { MOBILE_PATH } from "@/lib/links";
 
 type Props = {
-  active: boolean;
   paused: boolean;
   onTogglePause: () => void;
   summary: string;
@@ -24,7 +24,6 @@ type Props = {
 };
 
 export function PhoneScene({
-  active,
   paused,
   onTogglePause,
   summary,
@@ -42,7 +41,7 @@ export function PhoneScene({
     notified,
     expanded,
     tap,
-  } = usePairedDevicesLoop(ref, paused || !active);
+  } = usePairedDevicesLoop(ref, paused);
   const status = <DeviceStatus working={working} />;
 
   return (
@@ -66,18 +65,24 @@ export function PhoneScene({
             working={working}
           />
           <SyncLink animate={!reduced && !paused} />
-          <PhoneReplica
-            className="max-sm:absolute max-sm:right-0 max-sm:top-24 max-sm:origin-top-right max-sm:scale-[0.68]"
-            open={phoneOpen}
-            controlled={owner === "phone"}
-            notified={notified}
-            expanded={expanded}
-            pressed={tap === "notification"}
-            visible={visible}
-            status={status}
-            typed={typed}
-            isTyping={isTyping}
-          />
+          <div className="relative shrink-0 max-sm:absolute max-sm:right-0 max-sm:top-24 max-sm:origin-top-right max-sm:scale-[0.68]">
+            <PhoneReplica
+              open={phoneOpen}
+              controlled={owner === "phone"}
+              notified={notified}
+              expanded={expanded}
+              pressed={tap === "notification"}
+              visible={visible}
+              status={status}
+              typed={typed}
+              isTyping={isTyping}
+            />
+            <WatchReplica
+              className="absolute -left-[4.75rem] -bottom-6 max-sm:hidden"
+              notified={notified}
+              expanded={expanded}
+            />
+          </div>
         </div>
         {!reduced && (
           <MotionToggle
@@ -96,8 +101,8 @@ export function PhoneScene({
             <StoreScan />
           </div>
           <p className="text-pretty text-[13px] text-gray-500 dark:text-gray-400">
-            lpm Link for iPhone, iPad and Android. Scan one QR code to pair it with your
-            computer.{" "}
+            lpm Link for iPhone, iPad and Android, with an Apple Watch app. Scan
+            one QR code to pair it with your computer.{" "}
             <Link
               href={MOBILE_PATH}
               className="font-medium text-gray-700 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-gray-900 hover:decoration-current dark:text-gray-300 dark:decoration-gray-600 dark:hover:text-white"

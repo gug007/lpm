@@ -108,7 +108,7 @@ const GROUPS = [
         slug: "phone",
         title: "lpm Link on your phone",
         description:
-          "Pair lpm Link for iPhone, iPad or Android with your computer, answer an agent from a push, and reach home from anywhere.",
+          "Pair lpm Link for iPhone, iPad or Android with your computer, answer an agent from a push or your Apple Watch, and reach home from anywhere.",
         source: `${GUIDES}/phone-guide.tsx`,
       },
     ],

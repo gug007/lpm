@@ -31,7 +31,12 @@ const FAQS: QA[] = [
   {
     question: "Will I get a notification when Claude Code finishes or is waiting?",
     answer:
-      "Yes. Even with the app closed, you get a push the moment an agent is waiting on you, finishes, or hits an error, and automations can notify you when they start, finish, or fail. Each kind has its own on/off switch. You can answer some without opening the app: Allow or Deny a Claude Code or Codex permission prompt, or Reply when an agent finishes. Tapping the notification opens that terminal or automation, and it withdraws itself if you handle the agent on your Mac instead.",
+      "Yes. Even with the app closed, you get a push the moment an agent is waiting on you, finishes, or hits an error, and automations can notify you when they start, finish, or fail. Each kind has its own on/off switch. You can answer most without opening the app: Allow or Deny a permission prompt or tell the agent what to do instead, pick one of its choices, answer an automation's question, or Reply when an agent finishes, on your iPhone or your Apple Watch. Tapping the notification opens that terminal or automation, and it withdraws itself if you handle the agent on your Mac instead.",
+  },
+  {
+    question: "Can I answer Claude Code from my Apple Watch?",
+    answer:
+      "Yes. Open lpm on your Apple Watch to see every agent and automation waiting on you. Allow or Deny a permission prompt, tap one of an agent's choices, tell it what to do instead, or reply to a finished turn by voice. Talk starts new work once you approve its plan. The Watch works with lpm Link on your iPhone, so keep your iPhone nearby, and answers need your Watch unlocked on your wrist.",
   },
   {
     question: "Does my code or terminal output go through the cloud?",
@@ -49,9 +54,9 @@ const FAQS: QA[] = [
       "Phone access is off until you turn on Remote control in lpm, under + above your projects → Phone. Pairing issues a per-device token that stays on your phone, in the Keychain on iPhone or encrypted with an Android Keystore key, and your Mac stores just its hash. When Remote control is on, your Mac accepts connections from your network, the app pins your Mac's certificate when you pair, and only paired devices get in. You can revoke any device at any time, which immediately drops its connection.",
   },
   {
-    question: "Does it work on iPad and Android?",
+    question: "Does it work on iPad, Apple Watch and Android?",
     answer:
-      "Yes. The companion runs on iPhone and iPad with iOS and iPadOS 17 or later, and on Android 8.0 or later. Each pairs with lpm on your Mac the same way — scan the QR code once and you're in.",
+      "Yes. The companion runs on iPhone and iPad with iOS and iPadOS 17 or later, and on Android 8.0 or later. Its Apple Watch app needs watchOS 10 or later and works with lpm Link on your iPhone. Each phone pairs with lpm on your Mac the same way — scan the QR code once and you're in.",
   },
   {
     question: "Do I need an account to use it?",

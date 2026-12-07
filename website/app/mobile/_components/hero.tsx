@@ -6,7 +6,7 @@ export default function Hero() {
     <section className="pt-[clamp(4.5rem,9.5vh,6.5rem)] pb-[clamp(1.25rem,3vh,2rem)] text-center">
       <div className="max-w-4xl mx-auto px-6">
         <p className="text-xs font-medium uppercase tracking-[0.25em] text-gray-500 dark:text-gray-400 mb-5">
-          The lpm companion for iPhone, iPad &amp; Android
+          The lpm companion for iPhone, iPad, Apple Watch &amp; Android
         </p>
         <h1 className="text-[2.25rem] sm:text-5xl md:text-[clamp(2.75rem,6.2vh,3.75rem)] font-extrabold tracking-tight leading-[1.06] bg-gradient-to-br from-gray-900 via-gray-800 to-gray-600 dark:from-white dark:via-gray-100 dark:to-gray-400 bg-clip-text text-transparent">
           Control Claude Code and Codex on your computer from your phone.
@@ -23,7 +23,8 @@ export default function Hero() {
           control. Prompt Claude Code, Codex, or any
           running agent with a real composer, review and push the diff it just
           wrote, and get an encrypted alert the moment it&rsquo;s waiting on
-          you.
+          you. On Apple Watch, see which agent needs you and answer from your
+          wrist.
         </p>
       </div>
       <SetupSteps />

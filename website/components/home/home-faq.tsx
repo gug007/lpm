@@ -69,7 +69,7 @@ const FAQS: QA[] = [
   },
   {
     question: "Is there a phone app?",
-    short: `Yes, for ${PHONE_APP_DEVICES}. ${PHONE_APP_NAME} pairs by QR code, mirrors your terminals live and tells you when an agent needs you.`,
+    short: `Yes, for ${PHONE_APP_DEVICES}. ${PHONE_APP_NAME} pairs by QR code, mirrors your terminals live and tells you when an agent needs you. Its Apple Watch app lets you answer agents from your wrist.`,
     answer: (
       <>
         Yes, for {PHONE_APP_DEVICES}.{" "}
@@ -79,10 +79,11 @@ const FAQS: QA[] = [
         pairs with your computer by QR code. It mirrors your terminals live so
         you can type into them, shows which agent needs you, sends encrypted
         push notifications, and lets you start projects, review diffs, commit
-        and run automations. Everything still runs on your computer.
+        and run automations. On Apple Watch, it lists who needs you and sends
+        your answer. Everything still runs on your computer.
       </>
     ),
-    answerText: `Yes, for ${PHONE_APP_DEVICES}. ${PHONE_APP_NAME} pairs with your computer by QR code. It mirrors your terminals live so you can type into them, shows which agent needs you, sends encrypted push notifications, and lets you start projects, review diffs, commit and run automations. Everything still runs on your computer.`,
+    answerText: `Yes, for ${PHONE_APP_DEVICES}. ${PHONE_APP_NAME} pairs with your computer by QR code. It mirrors your terminals live so you can type into them, shows which agent needs you, sends encrypted push notifications, and lets you start projects, review diffs, commit and run automations. On Apple Watch, it lists who needs you and sends your answer. Everything still runs on your computer.`,
   },
   {
     question: "Does lpm work with remote servers?",

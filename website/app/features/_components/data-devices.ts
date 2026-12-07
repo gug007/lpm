@@ -119,7 +119,7 @@ export const IPHONE_AREA: FeatureArea = {
   id: "iphone",
   title: "Your terminals and agents, in your pocket",
   description:
-    "The free lpm Link app for iPhone, iPad and Android mirrors terminals, sends prompts, and tells you when an agent needs you. Everything still runs on your computer or Linux host.",
+    "The free lpm Link app for iPhone, iPad and Android mirrors terminals, sends prompts, and tells you when an agent needs you. Its Apple Watch app answers agents from your wrist. Everything still runs on your computer or Linux host.",
   highlights: [
     {
       icon: Smartphone,
@@ -129,7 +129,7 @@ export const IPHONE_AREA: FeatureArea = {
     {
       icon: BellRing,
       title: "Push notifications",
-      body: "Get a push when an agent waits for you, finishes, or errors, and optionally when automations run. Allow or Deny a Claude Code or Codex permission prompt, or Reply to a finished agent, right from the notification. Content is encrypted on your computer and only your phone can read it.",
+      body: "Get a push when an agent waits for you, finishes, or errors, and optionally when automations run. Allow or Deny a Claude Code or Codex permission prompt or say what to do instead, pick an agent's choice, answer an automation's question, or Reply to a finished agent, right from the notification, on your phone or Apple Watch. Content is encrypted on your computer and only your phone can read it.",
       note: `Agent alerts come from ${STATUS_AGENT_NAMES}.`,
     },
     {
@@ -189,6 +189,11 @@ export const IPHONE_AREA: FeatureArea = {
     {
       title: "iPhone and iPad",
       body: "Runs on iPhone and iPad in portrait or landscape, with eight terminal themes and adjustable font size.",
+    },
+    {
+      title: "Apple Watch",
+      body: "See which agents and automations need you, Allow or Deny, pick a choice or reply, and start work with Talk. A complication and a Smart Stack widget show how many need you.",
+      note: "watchOS 10 or later, with lpm Link on your iPhone nearby.",
     },
     {
       title: "Try the demo",

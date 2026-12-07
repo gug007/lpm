@@ -25,15 +25,6 @@ const WAIT = {
   connected: 5200,
 };
 
-export const ADD_HOST_CYCLE_MS =
-  WAIT.idle +
-  TARGET.length * WAIT.key +
-  WAIT.typed +
-  CHECKS.length * WAIT.check +
-  WAIT.installed +
-  WAIT.connecting +
-  WAIT.connected;
-
 const MUTED = "text-[#8a8a8a]";
 const PRIMARY = "text-[#ededed]";
 const BORDER = "border-[#2e2e2e]";
@@ -162,12 +153,9 @@ function HostRow({ connected }: { connected: boolean }) {
   );
 }
 
-// The card alone, for the home page's "Linux server" tab.
-export function AddHostCard({ active = true }: { active?: boolean }) {
+function AddHostCard() {
   const { ref, inView } = useInView<HTMLDivElement>();
-  const { step, typed, checks, reduced } = useAddHostSequence(
-    inView && active,
-  );
+  const { step, typed, checks, reduced } = useAddHostSequence(inView);
 
   const showRow = step === "connecting" || step === "connected";
   const busy = step === "installing";

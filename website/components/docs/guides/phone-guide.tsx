@@ -30,7 +30,7 @@ export function PhoneGuide() {
   return (
     <Section
       title="lpm Link on your phone"
-      description="lpm Link is the free app for iPhone, iPad and Android. It shows your terminals live, sends prompts, and tells you when an agent needs you. Everything still runs on your computer."
+      description="lpm Link is the free app for iPhone, iPad and Android, with an Apple Watch app. It shows your terminals live, sends prompts, and tells you when an agent needs you. Everything still runs on your computer."
     >
       <GuideLesson lesson="connect-iphone" />
 
@@ -89,12 +89,31 @@ export function PhoneGuide() {
         ]}
       />
 
+      <DocsHeading id="watch">On your Apple Watch</DocsHeading>
+      <p className={P}>
+        lpm Link comes with an Apple Watch app for watchOS 10 or later. It works
+        through lpm Link on your iPhone, so there is nothing to pair. If your
+        iPhone installs Watch apps on its own, it&rsquo;s already on your Watch;
+        if not, open the Watch app on your iPhone and install lpm Link from
+        Available Apps.
+      </p>
+      <GuideList
+        items={[
+          "Open lpm on the Watch to see every agent and automation waiting on you, with permission prompts and questions first.",
+          "Tap one to answer: Deny or Allow, tap one of its choices, or write or say your answer. A tick says it reached your computer.",
+          "Tap the mic at the top to Talk: say what to do, check the plan, and approve it.",
+          "To see how many need you at a glance, touch and hold your watch face, tap Edit, and pick lpm for a complication, or add it to the Smart Stack.",
+        ]}
+      />
       <DocsHeading id="good-to-know">Good to know</DocsHeading>
       <GuideList
         items={[
           "The computer has to be awake, with lpm open. Keep awake stops it from sleeping while agents work.",
           "A push is encrypted on your computer, and only your phone can read it.",
           "You can pair several computers and Linux servers, and switch between them in the app.",
+          "The Watch answers through your iPhone. Away from it, the Watch still shows the last list and when it updated.",
+          "Answering from the Watch needs it unlocked on your wrist, with a passcode set.",
+          "The count on your watch face can lag behind; opening lpm on the Watch brings it up to date.",
         ]}
       />
 

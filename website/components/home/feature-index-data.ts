@@ -257,7 +257,7 @@ export const FEATURE_INDEX: IndexGroup[] = [
       {
         icon: Smartphone,
         title: PHONE_APP_LABEL,
-        body: `${PHONE_APP_NAME} mirrors your terminals live on ${PHONE_APP_DEVICES}, shows who needs you, and sends push alerts.`,
+        body: `${PHONE_APP_NAME} mirrors your terminals live on ${PHONE_APP_DEVICES}, shows who needs you, sends push alerts, and lets you answer from Apple Watch.`,
         href: MOBILE_PATH,
       },
       {

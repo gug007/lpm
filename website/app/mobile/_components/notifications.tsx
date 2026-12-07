@@ -18,7 +18,7 @@ const CARDS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Reply,
     title: "Answer from the notification",
-    body: "Allow or Deny a Claude Code or Codex permission prompt, or Reply when an agent finishes, without opening the app. Tap the alert to open that terminal instead. Handle it on your Mac and the notification withdraws itself.",
+    body: "Allow or Deny a Claude Code or Codex permission prompt or say what to do instead, pick an agent's choice, answer an automation's question, or Reply when an agent finishes, without opening the app, on your phone or Apple Watch. Tap the alert to open that terminal instead. Handle it on your Mac and the notification withdraws itself.",
   },
 ];
 

@@ -88,7 +88,7 @@ export const AGENTS_AREA: FeatureArea = {
     },
     {
       title: "Talk: one sentence to an agent",
-      body: "Press Talk at the bottom of the sidebar and say or type what to do: which project, whether you want a copy, and the task. lpm shows a three-line plan you can change, and Approve makes the duplicate or worktree and starts the agent in it with the task, while you stay where you are. lpm Link has the same button on your phone.",
+      body: "Press Talk at the bottom of the sidebar and say or type what to do: which project, whether you want a copy, and the task. lpm shows a three-line plan you can change, and Approve makes the duplicate or worktree and starts the agent in it with the task, while you stay where you are. lpm Link has the same button on your phone and on Apple Watch.",
       note: "Talking uses the separate, free VoiceToText Mac app. On Windows and Linux, type the sentence.",
       href: lessonPath("talk-start-agent"),
       linkLabel: "Watch the Talk lesson",

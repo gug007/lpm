@@ -22,6 +22,7 @@ import Faq from "./_components/faq";
 import Hero from "./_components/hero";
 import Notifications from "./_components/notifications";
 import OnYourPhone from "./_components/on-your-phone";
+import OnYourWatch from "./_components/on-your-watch";
 import Security from "./_components/security";
 
 const TITLE = "lpm Link: Claude Code on Your Mac From iPhone & Android";
@@ -56,6 +57,10 @@ export const metadata: Metadata = {
     "lpm link",
     "lpm iphone",
     "lpm android",
+    "claude code apple watch",
+    "codex apple watch",
+    "ai agent apple watch",
+    "lpm apple watch",
   ],
   alternates: {
     canonical: MOBILE_PATH,
@@ -63,7 +68,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: TITLE,
     description:
-      "Drive Claude Code, Codex, or any terminal agent from your iPhone, iPad or Android phone: live terminals, a full prompt composer, git review and shipping, automations, usage limits, and encrypted alerts.",
+      "Drive Claude Code, Codex, or any terminal agent from your iPhone, iPad or Android phone: live terminals, a full prompt composer, git review and shipping, automations, usage limits, encrypted alerts, and answers from your Apple Watch.",
     type: "website",
     url: MOBILE_PATH,
     siteName: "lpm",
@@ -88,6 +93,7 @@ const structuredData = [
       "remote control for AI coding agents",
       "iOS terminal companion app",
       "git review on iPhone",
+      "Claude Code on Apple Watch",
     ],
   }),
   mobileAppJsonLd({ os: "iOS", description: appDescription("iPhone and iPad") }),
@@ -111,6 +117,7 @@ export default function MobilePage() {
       <Security />
       <OnYourPhone />
       <Notifications />
+      <OnYourWatch />
       <Faq />
       <RelatedPages
         links={[

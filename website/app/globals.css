@@ -399,8 +399,7 @@ html {
   --demo-stage-h: min(694px, 76vh);
 }
 
-/* A progress bar timed to its step: the demo tour's steps and the home page's
-   device tabs. */
+/* A progress bar timed to its step in the demo tour. */
 @keyframes demo-step-fill {
   from {
     transform: scaleX(0);

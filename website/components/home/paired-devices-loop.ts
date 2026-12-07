@@ -75,13 +75,6 @@ function cycle(apply: (patch: Partial<Frame>) => void): Step[] {
   return steps;
 }
 
-// How long one pass of the handoff takes, so the home page's device tabs can
-// move on once it has played.
-export const HANDOFF_CYCLE_MS = cycle(() => {}).reduce(
-  (total, step) => total + step.wait,
-  0,
-);
-
 // One terminal is live on one screen at a time, as in the app: the agent works
 // on the Mac, the phone is notified when it needs an answer, the push opens to
 // show the answers it takes, Open Tab brings the terminal there and takes

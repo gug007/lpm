@@ -29,6 +29,6 @@ export const FEATURE_FAQS = [
   {
     question: "Can I use lpm from my phone or another computer?",
     answer:
-      "Yes. The lpm Link app mirrors terminals and controls projects from an iPhone, iPad or Android phone, Connect computers lets one computer running lpm drive another, such as a Mac mini that stays on, and a Linux host or SSH project runs work on a server. Every command runs on the machine that owns the project, so it has to be on and reachable, for example over your home network or Tailscale.",
+      "Yes. The lpm Link app mirrors terminals and controls projects from an iPhone, iPad or Android phone and answers agents from an Apple Watch, Connect computers lets one computer running lpm drive another, such as a Mac mini that stays on, and a Linux host or SSH project runs work on a server. Every command runs on the machine that owns the project, so it has to be on and reachable, for example over your home network or Tailscale.",
   },
 ];
