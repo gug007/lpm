@@ -112,7 +112,7 @@ private fun <T : Any> ProjectsPanes(list: NavEntry<T>, detail: NavEntry<T>?) {
     ) {
         if (alone || !listGone) {
             // While the list slides, each bar keeps the button where it was tapped.
-            val button = if (hidden && open) sidebar?.copy(hidden = false) else sidebar
+            val button = if (hidden && open) sidebar.copy(hidden = false) else sidebar
             CompositionLocalProvider(LocalSidebarToggle provides button) {
                 ListPane(
                     list = list,
