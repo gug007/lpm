@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.AgentSessionsPage
 import cx.lpm.mobile.core.model.AgentStats
+import cx.lpm.mobile.core.model.AgentStatusReply
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.AutomationHistoryEntry
 import cx.lpm.mobile.core.model.AutomationJob
@@ -430,6 +431,9 @@ sealed interface Inbound {
 
     // How a rewind to before a prompt went; `error` is a sentence to show.
     data class RewindAgent(val reqId: String, val error: String?) : Inbound
+
+    // What Claude Code's /status says, or why it couldn't be read.
+    data class AgentStatus(val reqId: String, val reply: AgentStatusReply) : Inbound
 
     // The dialog a waiting agent's terminal shows, if any.
     data class AgentDialog(val read: AgentDialogRead) : Inbound

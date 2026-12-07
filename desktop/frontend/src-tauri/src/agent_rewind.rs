@@ -15,6 +15,7 @@ static SELECTED: LazyLock<Regex> =
 static OPTION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*(?:❯\s*)?(\d{1,2})\.\s+(\S.*?)\s*$").unwrap());
 static INPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^❯\s(\S.*?)\s*$").unwrap());
+static INPUT_BOX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[❯!#]").unwrap());
 static RULE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*[─━]{20,}\s*$").unwrap());
 /// How Claude shows an image or a long paste, which the conversation's prompt
 /// leaves out or holds whole.
@@ -79,14 +80,23 @@ pub(crate) fn shows_rewind(rows: &[String]) -> bool {
     under_title(rows).is_some()
 }
 
-/// What the agent's input box holds, the row between its two rules: a rewound
-/// prompt comes back there. Prompts above in the transcript look the same.
-pub(crate) fn input(rows: &[String]) -> Option<String> {
+fn input_row(rows: &[String]) -> Option<&String> {
     let rules: Vec<usize> = (0..rows.len())
         .filter(|&i| RULE.is_match(&rows[i]) || NAMED_RULE.is_match(&rows[i]))
         .collect();
     let top = *rules.iter().rev().nth(1)?;
-    INPUT.captures(rows.get(top + 1)?).map(|c| c[1].to_string())
+    rows.get(top + 1)
+}
+
+/// What the agent's input box holds, the row between its two rules: a rewound
+/// prompt comes back there. Prompts above in the transcript look the same.
+pub(crate) fn input(rows: &[String]) -> Option<String> {
+    INPUT.captures(input_row(rows)?).map(|c| c[1].to_string())
+}
+
+/// Whether the agent's input box is up: a panel a command opens takes its place.
+pub(crate) fn shows_input(rows: &[String]) -> bool {
+    input_row(rows).is_some_and(|row| INPUT_BOX.is_match(row))
 }
 
 /// Whether a row of the list shows `prompt`: its first line, cut with "…" when it
@@ -240,6 +250,43 @@ mod tests {
         assert_eq!(input(&rows).as_deref(), Some("Bring the search box back"));
         assert!(input(&screen(&format!("❯ Fix it\n{rule}\n❯\u{a0}\n{rule}"))).is_none());
         assert!(!shows_rewind(&rows));
+    }
+
+    #[test]
+    fn a_panel_a_command_opens_takes_the_place_of_the_input() {
+        let rule = "─".repeat(40);
+        assert!(shows_input(&screen(&format!(
+            "⏺ ok\n{rule}\n❯\u{a0}\n{rule}"
+        ))));
+        assert!(shows_input(&screen(&format!("⏺ ok\n{rule}\n! ls\n{rule}"))));
+        assert!(!shows_input(&screen(&format!(
+            "⏺ ok\n{rule}\n▔▔▔▔\n  Settings  Status   Config   Usage\n\n  Version:  2.1.337"
+        ))));
+    }
+
+    #[test]
+    fn the_suggestion_claude_shows_faint_in_its_empty_input_is_not_typed() {
+        let rule = "─".repeat(40);
+        let drawn = |input: &str| {
+            let output = format!("{rule}\r\n\x1b[39m❯\x1b[39m {input}\r\n{rule}\r\n  storefront");
+            crate::agent_dialog::typed_screen_rows(&output, 60, 6)
+        };
+        assert_eq!(
+            input(&drawn("\x1b[2mTry \"how do I log an error?\"\x1b[0m")),
+            None
+        );
+        assert_eq!(input(&drawn("\x1b[2mRun it again\x1b[22m")), None);
+        assert_eq!(input(&drawn("/status")).as_deref(), Some("/status"));
+        assert_eq!(
+            input(&drawn("[Pasted text #1 +30 lines]")).as_deref(),
+            Some("[Pasted text #1 +30 lines]")
+        );
+        let plain = crate::agent_dialog::screen_rows(
+            &format!("{rule}\r\n❯ \x1b[2mTry it\x1b[0m\r\n{rule}"),
+            60,
+            6,
+        );
+        assert_eq!(input(&plain).as_deref(), Some("Try it"));
     }
 
     #[test]

@@ -1,6 +1,7 @@
 // Which cells a grid drew highlighted: on a coloured background, or in reverse
 // video. Only a grid that asks for it keeps them (an agent's dialog, whose form
-// marks the question on screen that way); every other grid skips SGR.
+// marks the question on screen that way); every other grid skips SGR. Faint
+// cells likewise, for an agent's input box, where Claude shows a suggestion faint.
 use super::{Grid, WIDE_CONTINUATION};
 
 impl Grid {
@@ -13,16 +14,18 @@ impl Grid {
     /// numbers (`38;2;r;g;b`, `48;5;n`) are skipped, so none of them reads as a
     /// code of its own.
     pub fn sgr(&mut self, params: &[u16]) {
-        if !self.track_lit {
+        if !self.track_lit && !self.track_faint {
             return;
         }
         if params.is_empty() {
-            (self.pen_bg, self.pen_inverse) = (false, false);
+            (self.pen_bg, self.pen_inverse, self.pen_faint) = (false, false, false);
         }
         let mut i = 0;
         while i < params.len() {
             match params[i] {
-                0 => (self.pen_bg, self.pen_inverse) = (false, false),
+                0 => (self.pen_bg, self.pen_inverse, self.pen_faint) = (false, false, false),
+                2 => self.pen_faint = self.track_faint,
+                22 => self.pen_faint = false,
                 7 => self.pen_inverse = true,
                 27 => self.pen_inverse = false,
                 40..=47 | 100..=107 => self.pen_bg = true,
@@ -41,6 +44,12 @@ impl Grid {
             }
             i += 1;
         }
+    }
+
+    /// Keep, from now on, which cells are drawn faint, and leave them blank in
+    /// the grid's text.
+    pub fn track_faint(&mut self) {
+        self.track_faint = true;
     }
 
     /// The highlighted cells' text on screen row `row`, left to right.

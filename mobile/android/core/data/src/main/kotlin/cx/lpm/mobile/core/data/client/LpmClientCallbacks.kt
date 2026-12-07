@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.AgentSessionsPage
 import cx.lpm.mobile.core.model.AgentStats
+import cx.lpm.mobile.core.model.AgentStatusReply
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.AutomationHistoryEntry
 import cx.lpm.mobile.core.model.AutomationJob
@@ -357,6 +358,7 @@ abstract class LpmClientCallbacks {
     var onPushToken: ((ok: Boolean) -> Unit)? = null
     var onAnswerAgent: ((reqId: String, error: String?) -> Unit)? = null
     var onRewindAgent: ((reqId: String, error: String?) -> Unit)? = null
+    var onAgentStatus: ((reqId: String, reply: AgentStatusReply) -> Unit)? = null
 
     // The dialogs agents wait on, and the replies to picks from them: an `answerAgent`
     // reply goes to [onAnswerAgent] unless [onAgentDialogAnswer] takes it as its own.

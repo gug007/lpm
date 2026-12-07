@@ -473,6 +473,7 @@ final class AppModel {
     @ObservationIgnored var rewindWaiters: [String: CheckedContinuation<String??, Never>] = [:]
     /// The tabs whose agent is going back to before a prompt.
     var rewinding: Set<String> = []
+    let chatCommands = ChatCommands()
     @ObservationIgnored let liveActivities = LiveActivityController()
     // Guards the opportunistic host migration in onState against overlapping
     // re-probes while one is already in flight.
@@ -1537,6 +1538,7 @@ final class AppModel {
         linkIcons.model = self
         fileFetches.cancelAll()
         answerRequests.failAll()
+        chatCommands.statusReads.failAll()
         pendingAgentPrompt = [:]
         keepingAnswers = [:]
     }
@@ -2590,6 +2592,7 @@ final class AppModel {
         queued.handleConnectionReset()
         linkIcons.handleConnectionReset()
         answerRequests.failAll()
+        chatCommands.statusReads.failAll()
         historyPending = []
         historyLoadingMore = false
         if historyActive {
@@ -2933,6 +2936,9 @@ final class AppModel {
         }
         c.onRewindAgent = { [weak self] reqId, error in
             self?.rewindWaiters.removeValue(forKey: reqId)?.resume(returning: .some(error))
+        }
+        c.onAgentStatus = { [weak self] reqId, reply in
+            self?.chatCommands.answer(reqId, reply)
         }
         c.onApnsToken = { [weak self, weak c] ok in
             guard let self else { return }

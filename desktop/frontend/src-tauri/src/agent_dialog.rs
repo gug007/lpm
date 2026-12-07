@@ -381,6 +381,15 @@ pub fn screen_rows(output: &str, cols: u16, rows: u16) -> Vec<String> {
     grid.screen_rows()
 }
 
+/// `screen_rows`, with what is drawn faint left blank: an agent's input box as
+/// typed, without the suggestion Claude shows faint in it.
+pub fn typed_screen_rows(output: &str, cols: u16, rows: u16) -> Vec<String> {
+    let mut grid = Grid::new(cols.into(), rows.into());
+    grid.track_faint();
+    Parser::default().feed(output.as_bytes(), &mut grid);
+    grid.screen_rows()
+}
+
 #[path = "agent_dialog_unnumbered.rs"]
 mod unnumbered;
 

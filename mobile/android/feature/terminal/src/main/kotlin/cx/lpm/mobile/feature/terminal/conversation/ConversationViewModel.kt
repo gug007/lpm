@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
+import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.data.conversation.ConversationList
@@ -19,6 +20,8 @@ import cx.lpm.mobile.core.data.session.SessionState
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.AgentStatusReply
+import cx.lpm.mobile.core.model.ChatCommand
 import cx.lpm.mobile.core.model.ConversationDrawnRows
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationItem
@@ -75,6 +78,14 @@ class ConversationViewModel @AssistedInject constructor(
     private val dialogs = session?.store<AgentDialogStore>()
     private val projects = session?.store<ProjectsStore>()
     private val answers = session?.store<AskAnswerStore>()
+    private val chatCommands =
+        session?.stores?.filterIsInstance<ChatCommandsStore>()?.singleOrNull()
+
+    /** /rewind or /status sent from the composer for this chat to open. */
+    val askedCommand: StateFlow<ChatCommand?> =
+        chatCommands?.asked?.map { it[target.terminal] }
+            ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+            ?: MutableStateFlow(null)
 
     /** The pictures and videos' stills answers name, fetched as their rows show. */
     internal val media = ConversationMediaPictures(
@@ -267,6 +278,12 @@ class ConversationViewModel @AssistedInject constructor(
         if (error == null) dialogs?.forget(target.terminal)
         return error
     }
+
+    fun takeCommand(): ChatCommand? = chatCommands?.take(target.terminal)
+
+    suspend fun readStatus(): AgentStatusReply =
+        chatCommands?.readStatus(target.terminal, target.project)
+            ?: AgentStatusReply.Failed("lpm isn't connected to your Mac right now.")
 
     /** The screen came up: the Mac pushes the conversation while it shows. */
     fun watch() {

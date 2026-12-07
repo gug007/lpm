@@ -71,4 +71,12 @@ sealed interface WireConversation {
         put("reqId", reqId)
         agent?.let { put("agent", it) }
     }
+
+    /** What Claude Code's /status says in a tab, from a Mac with "agentStatus". */
+    fun agentStatus(project: String, terminalId: String, reqId: String): String =
+        frame("agentStatus") {
+            put("project", project)
+            put("terminalId", terminalId)
+            put("reqId", reqId)
+        }
 }

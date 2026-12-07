@@ -1,14 +1,28 @@
+import type { Terminal } from "@xterm/xterm";
 import { interactiveSessions } from "../components/InteractivePane";
 import { bufferLines } from "../components/terminal/consoleActions";
+import { agentInput } from "./rewindScreen";
+import { typedLines } from "./typedLines";
 
 const POLL_MS = 60;
 
 /** The rows an agent's terminal shows now. */
-export function screenRows(terminalId: string): string[] {
+export const screenRows = (terminalId: string): string[] => shown(terminalId, bufferLines);
+
+/** What's typed in Claude's input box, null when it's empty: the suggestion
+ *  Claude shows faint in an empty box doesn't count. */
+export const heldInput = (terminalId: string): string | null => agentInput(shown(terminalId, typedLines));
+
+function shown(terminalId: string, read: (term: Terminal, from: number, to: number) => string[]): string[] {
   const term = interactiveSessions.get(terminalId)?.term;
   if (!term) return [];
   const top = term.buffer.active.baseY;
-  return bufferLines(term, top, top + term.rows);
+  return read(term, top, top + term.rows);
+}
+
+/** How many columns wide the agent's terminal is. */
+export function screenCols(terminalId: string): number {
+  return interactiveSessions.get(terminalId)?.term.cols ?? 0;
 }
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

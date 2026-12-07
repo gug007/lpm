@@ -1,8 +1,7 @@
 import { stopAgent } from "../agentStop";
-import { screenRows, until } from "./agentScreen";
+import { heldInput, until } from "./agentScreen";
 import { EMPTIES_MS, emptyInput } from "./emptyInput";
 import { rewindAgent, rewindPlan } from "./rewind";
-import { agentInput } from "./rewindScreen";
 import { showsSent } from "./takeBack";
 import type { ConversationItem, PromptItem } from "./types";
 
@@ -43,5 +42,5 @@ export async function rewindForResend(
   const plan = rewindPlan(gone ? all.filter((item) => item.id !== gone) : all, id);
   if (!plan) throw new Error("That prompt isn't in the conversation anymore.");
   await rewindAgent(terminalId, plan, code);
-  await until(() => agentInput(screenRows(terminalId)) === null, EMPTIES_MS);
+  await until(() => heldInput(terminalId) === null, EMPTIES_MS);
 }

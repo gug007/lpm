@@ -88,20 +88,24 @@ object PromptPieces {
         }
         flush()
         val first = (pieces.firstOrNull() as? PromptPiece.Text)?.text
-        val command = first?.takeIf { text.startsWith(it) }?.let { COMMAND.matchAt(it, 0) }
+        val command = first?.takeIf { text.startsWith(it) }?.let(::leadingCommand)
         if (first != null && command != null) {
-            val end = command.range.last + 1
-            if (end == first.length || first[end].isWhitespace()) {
-                val rest = first.substring(end)
-                pieces.removeAt(0)
-                pieces.addAll(
-                    0,
-                    listOf(PromptPiece.Command(command.value)) +
-                        listOfNotNull(rest.takeIf { it.isNotEmpty() }?.let(PromptPiece::Text))
-                )
-            }
+            val rest = first.substring(command.length)
+            pieces.removeAt(0)
+            pieces.addAll(
+                0,
+                listOf(PromptPiece.Command(command)) +
+                    listOfNotNull(rest.takeIf { it.isNotEmpty() }?.let(PromptPiece::Text))
+            )
         }
         return tidy(pieces.flatMap(::mentions))
+    }
+
+    /** The slash command [text] opens with, such as "/review". */
+    fun leadingCommand(text: String): String? {
+        val match = COMMAND.matchAt(text, 0) ?: return null
+        val end = match.range.last + 1
+        return match.value.takeIf { end == text.length || text[end].isWhitespace() }
     }
 
     private class Captured(val prefix: String, val chip: PromptChip, val end: Int)

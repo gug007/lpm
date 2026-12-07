@@ -157,6 +157,7 @@ struct AgentConversationView: View {
                                           onOpenPath: onOpenPath, onCompose: onCompose))
         .modifier(ConversationRewindPrompt(plan: $rewinding, busy: model.rewinding.contains(source.terminal),
                                            rewind: { await onRewind?($0, $1) ?? nil }, onCompose: onCompose))
+        .modifier(ConversationCommandSheets(source: source, rewinding: $rewinding))
         .modifier(SpeechBarInset(store: model.speech, background: surface))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(surface)

@@ -406,6 +406,7 @@ class LpmClient internal constructor(
         // `answerAgent` from a notification's buttons, and `liveActivity` updates.
         const val ANSWER_AGENT_FEATURE = "answerAgent"
         const val REWIND_AGENT_FEATURE = "rewindAgent"
+        const val AGENT_STATUS_FEATURE = "agentStatus"
         const val LIVE_ACTIVITY_FEATURE = "liveActivity"
 
         // `weeklyRecap`: the desktop's weekly recap card.

@@ -2,11 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const screen = vi.hoisted(() => ({ rows: [] as string[] }));
 const sendTerminalInput = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-vi.mock("./agentScreen", () => ({
-  screenRows: () => screen.rows,
-  sleep: () => Promise.resolve(),
-  until: async <T,>(read: () => T | null | undefined | false) => read() || null,
-}));
+vi.mock("./agentScreen", async () => {
+  const { agentInput } = await import("./rewindScreen");
+  return {
+    screenRows: () => screen.rows,
+    heldInput: () => agentInput(screen.rows),
+    sleep: () => Promise.resolve(),
+    until: async <T,>(read: () => T | null | undefined | false) => read() || null,
+  };
+});
 vi.mock("../terminal-io", () => ({ sendTerminalInput }));
 
 const { noteHandedBack, samePrompt, showsSent, subscribeHandedBack, takeBackPrompt } = await import("./takeBack");

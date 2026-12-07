@@ -36,6 +36,9 @@ pub struct Row {
     /// Cells drawn on a coloured background or in reverse video, only on a grid
     /// that tracks them (`track_highlight`): empty everywhere else.
     lit: Vec<usize>,
+    /// Which cells are drawn faint, by column, only on a grid that tracks them
+    /// (`track_faint`), whose text leaves them blank.
+    faint: Vec<bool>,
 }
 
 impl Row {
@@ -46,6 +49,7 @@ impl Row {
             wrapped: false,
             marks: Vec::new(),
             lit: Vec::new(),
+            faint: Vec::new(),
         }
     }
 
@@ -57,10 +61,11 @@ impl Row {
             .iter()
             .enumerate()
         {
+            let faint = self.faint.get(col) == Some(&true);
             if *ch != WIDE_CONTINUATION {
-                out.push(*ch);
+                out.push(if faint { ' ' } else { *ch });
             }
-            if !self.marks.is_empty() {
+            if !faint && !self.marks.is_empty() {
                 out.extend(self.marks.iter().filter(|(c, _)| *c == col).map(|(_, m)| m));
             }
         }
@@ -79,6 +84,10 @@ impl Row {
     fn clear_marks(&mut self, from: usize, to: usize) {
         self.marks.retain(|(col, _)| *col < from || *col >= to);
         self.lit.retain(|col| *col < from || *col >= to);
+        let end = to.min(self.faint.len());
+        if from < end {
+            self.faint[from..end].fill(false);
+        }
     }
 
     fn clear(&mut self) {
@@ -87,6 +96,7 @@ impl Row {
         self.wrapped = false;
         self.marks.clear();
         self.lit.clear();
+        self.faint.clear();
     }
 }
 
@@ -133,6 +143,9 @@ pub struct Grid {
     track_lit: bool,
     pen_bg: bool,
     pen_inverse: bool,
+    /// Whether rows keep which cells are faint, and whether what is drawn now is.
+    track_faint: bool,
+    pen_faint: bool,
 }
 
 impl Grid {
@@ -161,6 +174,8 @@ impl Grid {
             track_lit: false,
             pen_bg: false,
             pen_inverse: false,
+            track_faint: false,
+            pen_faint: false,
         }
     }
 
@@ -201,6 +216,12 @@ impl Grid {
         row.clear_marks(col, col + width);
         if self.pen_bg || self.pen_inverse {
             row.lit.extend(col..col + width);
+        }
+        if self.pen_faint {
+            if row.faint.len() < col + width {
+                row.faint.resize(col + width, false);
+            }
+            row.faint[col..col + width].fill(true);
         }
         self.last_drawn = Some((self.cursor_row, col));
         if col + width >= cols {

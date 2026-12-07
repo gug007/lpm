@@ -28,7 +28,7 @@ struct ConversationPrompt: View {
                         if let onCompose, !text.isEmpty {
                             Button { onCompose(text) } label: { Label("Edit and Resend", systemImage: "pencil") }
                         }
-                        if let onRewind, !text.isEmpty {
+                        if let onRewind, ConversationRewind.rewindsTo(text) {
                             Button(action: onRewind) {
                                 Label("Rewind to Here", systemImage: "clock.arrow.circlepath")
                             }

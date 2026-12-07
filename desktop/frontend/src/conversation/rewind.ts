@@ -1,11 +1,12 @@
 import { plural } from "../projectArchive";
 import { sendTerminalInput } from "../terminal-io";
-import { screenRows, sleep, until } from "./agentScreen";
+import { heldInput, screenRows, sleep, until } from "./agentScreen";
 import { emptyInput } from "./emptyInput";
+import { editedPath } from "./rewindChoices";
+import { typeCommand } from "./typeCommand";
 import {
   RESTORE_BOTH,
   RESTORE_CHAT,
-  agentInput,
   quotesPrompt,
   rewindList,
   rewindOption,
@@ -57,9 +58,7 @@ export function rewindPlan(items: ConversationItem[], id: string): RewindPlan | 
   const target = items[at];
   if (target?.kind !== "prompt" || !target.text.trim()) return null;
   const later = items.slice(at + 1);
-  const paths = later.flatMap((item) =>
-    item.kind === "tool" && item.what === "edit" && item.state === "done" && item.path ? [item.path] : [],
-  );
+  const paths = later.flatMap((item) => editedPath(item) || []);
   const ran = later.some((item) => item.kind === "tool" && item.what === "run");
   const prompts = later.flatMap((item) => (item.kind === "prompt" ? [item.text] : []));
   return { prompt: target.text, later: prompts, changed: new Set(paths).size, ran };
@@ -84,10 +83,7 @@ export async function rewindAgent(terminalId: string, plan: RewindPlan, code: bo
     throw new Error(why);
   };
 
-  await send("/rewind");
-  await until(() => agentInput(rows())?.startsWith("/rewind"), 1000);
-  await sleep(150);
-  await send("\r");
+  await typeCommand(terminalId, "/rewind");
   if (!(await until(() => rewindSelected(rows()), SHOWS_MS))) return fail("Claude didn't open its rewind list.");
 
   await sleep(TAKES_KEYS_MS);
@@ -117,7 +113,7 @@ export async function rewindAgent(terminalId: string, plan: RewindPlan, code: bo
     const quote = rewindQuote(menu) ?? now;
     if (quotesPrompt(quote, plan.prompt)) {
       const alike = plan.later.filter((prompt) => quotesPrompt(quote, prompt)).length;
-      if (passed >= alike) return restore(code, menu, rows, send, fail);
+      if (passed >= alike) return restore(terminalId, code, menu, fail);
       passed++;
     }
     await send(ESC);
@@ -128,19 +124,19 @@ export async function rewindAgent(terminalId: string, plan: RewindPlan, code: bo
 }
 
 async function restore(
+  terminalId: string,
   code: boolean,
   menu: string[],
-  rows: () => string[],
-  send: (data: string) => Promise<unknown>,
   fail: (why: string) => Promise<never>,
 ): Promise<void> {
+  const send = (data: string) => sendTerminalInput(terminalId, data);
   const key = rewindOption(menu, code ? RESTORE_BOTH : RESTORE_CHAT);
   if (!key) return fail("Claude has no checkpoint to restore the code from. Rewind the chat only.");
   await send(key);
-  if (!(await until(() => !showsRewind(rows()), RESTORES_MS))) {
+  if (!(await until(() => !showsRewind(screenRows(terminalId)), RESTORES_MS))) {
     throw new Error("Claude is still restoring. Check the terminal.");
   }
   // Claude puts the prompt back in its input; it goes to lpm's composer instead,
   // so sending it from there doesn't send it twice.
-  if (await until(() => agentInput(rows()), 1500)) await send(CLEAR_INPUT);
+  if (await until(() => heldInput(terminalId), 1500)) await send(CLEAR_INPUT);
 }

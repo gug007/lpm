@@ -58,11 +58,15 @@ function press(data: string) {
 }
 
 vi.mock("../terminal-io", () => ({ sendTerminalInput: vi.fn(async (_id: string, data: string) => press(data)) }));
-vi.mock("./agentScreen", () => ({
-  screenRows: () => screen(),
-  sleep: async () => {},
-  until: async <T,>(read: () => T) => read() || null,
-}));
+vi.mock("./agentScreen", async () => {
+  const { agentInput } = await import("./rewindScreen");
+  return {
+    screenRows: () => screen(),
+    heldInput: () => agentInput(screen()),
+    sleep: async () => {},
+    until: async <T,>(read: () => T) => read() || null,
+  };
+});
 
 const { rewindAgent } = await import("./rewind");
 

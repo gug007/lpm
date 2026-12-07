@@ -35,6 +35,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.AGENT_CONVERSATION_FEATURE)
                 add(LpmClient.CONVERSATION_AGENTS_FEATURE)
                 add(LpmClient.REWIND_AGENT_FEATURE)
+                add(LpmClient.AGENT_STATUS_FEATURE)
                 add(LpmClient.RESTART_TERMINAL_FEATURE)
                 add(LpmClient.AGENT_LAUNCH_FEATURE)
                 add(LpmClient.AGENT_SESSIONS_FEATURE)

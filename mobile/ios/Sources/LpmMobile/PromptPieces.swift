@@ -73,6 +73,13 @@ enum PromptPiece: Equatable {
 }
 
 enum PromptPieces {
+    /// The slash command `text` opens with, such as "/review".
+    static func leadingCommand(_ text: String) -> Substring? {
+        guard let m = text.prefixMatch(of: #/\/[A-Za-z][\w:.\-]*/#),
+              m.range.upperBound == text.endIndex || text[m.range.upperBound].isWhitespace else { return nil }
+        return m.output
+    }
+
     static func of(_ text: String) -> [PromptPiece] {
         let lines = text.components(separatedBy: "\n")
         var pieces: [PromptPiece] = []
@@ -101,11 +108,9 @@ enum PromptPieces {
             i += 1
         }
         flush()
-        if case .text(let first)? = pieces.first, text.hasPrefix(first),
-           let m = first.prefixMatch(of: #/\/[A-Za-z][\w:.\-]*/#),
-           m.range.upperBound == first.endIndex || first[m.range.upperBound].isWhitespace {
-            let rest = String(first[m.range.upperBound...])
-            pieces.replaceSubrange(0..<1, with: [.command(String(m.output))] + (rest.isEmpty ? [] : [.text(rest)]))
+        if case .text(let first)? = pieces.first, text.hasPrefix(first), let name = leadingCommand(first) {
+            let rest = String(first[name.endIndex...])
+            pieces.replaceSubrange(0..<1, with: [.command(String(name))] + (rest.isEmpty ? [] : [.text(rest)]))
         }
         return tidy(pieces.flatMap(mentions))
     }

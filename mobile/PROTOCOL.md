@@ -2181,6 +2181,24 @@ out of the transcript itself.
 the edited prompt is ready, then on `ok` sends the composer's text and pictures as
 its Send does, so the edit takes the prompt's place, as the desktop's does.
 
+#### Claude Code's status
+
+Only when `features` has `"agentStatus"`. `/status` sent from a Claude Code
+tab's chat shows what Claude's own status panel says, as the desktop's chat
+does, rather than opening the panel in the terminal. The Mac types `/status`,
+reads the panel off the screen to its end (`agent_status_screen.rs`,
+`statusScreen.ts`) and closes it with Esc, which closes only the panel, so it
+works while Claude is at work too.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "agentStatus", "project": "<name>", "terminalId": "<id>", "reqId"?: <any> }` | `{ "t": "agentStatus", "ok": true, "groups": [{ "title"?: "…", "rows": [{ "label": "…", "value": "…" }] }], "reqId": <any> }` / `{ "t": "agentStatus", "ok": false, "error": "…", "reqId": <any> }` — the panel's Status tab in its groups, top to bottom: "Version", "Session ID", "cwd", "Model" and so on, each value whole again where the screen wrapped it. A row with an empty `label` is a line of its own, such as a warning under "System diagnostics". Refused unless the tab runs Claude Code with its input box up and empty: typed after a draft there, `/status` would go out in a prompt. Takes a second or two; `error` is a sentence to show the user |
+
+`/rewind` sent from the chat needs nothing more: the phone lists the prompts
+Claude can go back to, newest first and leaving out Claude's own `/` commands,
+which its list doesn't hold, and the one picked goes back as "Rewind to Here"
+does, with `rewindAgent`.
+
 #### Live Activity
 
 Only when `features` has `"liveActivity"`. A phone can show the agents at work on

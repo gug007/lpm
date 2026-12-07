@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
+import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
@@ -18,6 +19,8 @@ import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.ChatCommand
 import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.MentionAgent
 import cx.lpm.mobile.core.model.MentionPlace
@@ -25,6 +28,7 @@ import cx.lpm.mobile.core.model.QueuedPrompt
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.ServiceInfo
 import cx.lpm.mobile.core.model.SlashCommand
+import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.model.agentRowsByTerminal
 import cx.lpm.mobile.core.model.parseCommandRun
 import cx.lpm.mobile.core.model.projectAgentRows
@@ -70,6 +74,8 @@ class ComposerViewModel @AssistedInject constructor(
     private val serviceLogs = session?.store<ServiceLogsStore>()
     private val git = session?.store<GitStore>()
     private val conversations = session?.store<ConversationStore>()
+    private val chatCommands =
+        session?.stores?.filterIsInstance<ChatCommandsStore>()?.singleOrNull()
 
     /** The tab's chat is on screen under this composer, so an agent's own chat can be. */
     private val inChat = MutableStateFlow(false)
@@ -493,6 +499,7 @@ class ComposerViewModel @AssistedInject constructor(
         reply: AskReply = askReply(onSend),
         waits: Boolean = true
     ): Boolean {
+        if (!whenDone) chatCommand(body, onSend)?.let { return askChat(it, body) }
         when {
             whenDone -> queue.queue(body)
 
@@ -522,6 +529,28 @@ class ComposerViewModel @AssistedInject constructor(
             ?.takeIf { inChat.value && it.working }
         val sent = agent?.let { ConversationAgentsTray.forwarded(it.name, text) } ?: text
         return terminals?.submit(target.termId, sent) == true
+    }
+
+    /** /rewind or /status sent while the tab shows its chat, which answers it there. */
+    private fun chatCommand(text: String, onSend: ((String) -> Unit)?): ChatCommand? {
+        if (onSend != null || !inChat.value) return null
+        val command = ChatCommand.of(text) ?: return null
+        return command.takeIf { chatCommands?.answersInChat(it, terminalCli()) == true }
+    }
+
+    /** The chat opens [command]; a rewind waits for a turn under way to end. */
+    private fun askChat(command: ChatCommand, body: String): Boolean {
+        val state = projects?.state?.value?.project(target.project)
+            ?.let { agentRow(it, target.termId, System.currentTimeMillis())?.state }
+        if (command == ChatCommand.Rewind &&
+            (state == AgentState.Working || state == AgentState.NeedsYou)
+        ) {
+            warning.value = R.string.composer_rewind_working
+            return false
+        }
+        chatCommands?.ask(command, target.termId)
+        noteSent(body)
+        return true
     }
 
     /** The tab's chat came on screen under this composer, or left it. */

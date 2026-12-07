@@ -1,7 +1,7 @@
 import type { ComposerHistoryEntry } from "../store/composerDrafts";
 import { sendTerminalInput } from "../terminal-io";
-import { screenRows, sleep, until } from "./agentScreen";
-import { agentInput, bare } from "./rewindScreen";
+import { heldInput, sleep, until } from "./agentScreen";
+import { bare } from "./rewindScreen";
 
 // Esc twice empties Claude's input box while it holds text. Ctrl+C would too,
 // but it also arms quitting: one more and Claude exits.
@@ -44,7 +44,7 @@ export function noteHandedBack(terminalId: string, text: string | null): void {
  *  returned to go in the composer, whole, as a rewound prompt does. */
 export async function takeBackPrompt(terminalId: string, sent: ComposerHistoryEntry): Promise<ComposerHistoryEntry | null> {
   const back = await until(() => {
-    const row = agentInput(screenRows(terminalId));
+    const row = heldInput(terminalId);
     return row !== null && showsSent(row, sent.text);
   }, RETURNS_MS);
   if (!back) return null;

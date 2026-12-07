@@ -21,14 +21,34 @@ object ConversationRewind {
         val later = items.drop(at + 1)
         val line = firstLine(prompt)
         val skip = later.count { item -> item.prompt?.let(::firstLine) == line }
-        val paths = later.mapNotNull { item ->
-            item.tool?.takeIf { it.what == "edit" && it.state == ConversationTool.State.Done }
-                ?.path?.takeIf { it.isNotEmpty() }
-        }
+        val paths = later.mapNotNull(::editedPath)
         val ran = later.any { it.tool?.what == "run" }
         return Plan(id, prompt, skip, paths.toSet().size, ran)
     }
 
-    private fun firstLine(text: String): String =
+    /** A prompt Claude's /rewind can go back to before, and the files changed since. */
+    data class Choice(val item: ConversationItem, val changed: Int)
+
+    /** The prompts Claude's /rewind lists, newest first. */
+    fun choices(items: List<ConversationItem>): List<Choice> {
+        val changed = mutableSetOf<String>()
+        val choices = mutableListOf<Choice>()
+        for (item in items.asReversed()) {
+            editedPath(item)?.let(changed::add)
+            item.prompt?.takeIf(::rewindsTo)?.let { choices += Choice(item, changed.size) }
+        }
+        return choices
+    }
+
+    /** Claude lists what was typed to it, shell lines included, but not its own commands. */
+    fun rewindsTo(text: String): Boolean =
+        text.isNotBlank() && PromptPieces.leadingCommand(text.trim()) == null
+
+    /** The file a finished edit changed. */
+    private fun editedPath(item: ConversationItem): String? =
+        item.tool?.takeIf { it.what == "edit" && it.state == ConversationTool.State.Done }
+            ?.path?.takeIf { it.isNotEmpty() }
+
+    fun firstLine(text: String): String =
         text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim()
 }

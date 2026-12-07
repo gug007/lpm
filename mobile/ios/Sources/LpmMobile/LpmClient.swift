@@ -189,6 +189,7 @@ final class LpmClient: NSObject {
     var onApnsToken: ((_ ok: Bool) -> Void)?
     var onAnswerAgent: ((_ reqId: String, _ error: String?) -> Void)?
     var onRewindAgent: ((_ reqId: String, _ error: String?) -> Void)?
+    var onAgentStatus: ((_ reqId: String, _ reply: AgentStatusReply) -> Void)?
     var onLiveActivity: ((_ ok: Bool) -> Void)?
     // Composer parity replies.
     var onComposerActions: ((_ actions: [ComposerAction]) -> Void)?
@@ -338,6 +339,7 @@ final class LpmClient: NSObject {
     static let tabAccountFeature = "tabAccount"
     static let answerAgentFeature = "answerAgent"
     static let rewindAgentFeature = "rewindAgent"
+    static let agentStatusFeature = "agentStatus"
     static let liveActivityFeature = "liveActivity"
     static let weeklyRecapFeature = "weeklyRecap"
     static let recapMonthFeature = "recapMonth"
@@ -634,6 +636,7 @@ final class LpmClient: NSObject {
                 "t": "ready", "serverId": DemoServer.serverId, "serverName": DemoServer.serverName,
                 "features": [ChunkedUpload.feature, Self.serviceLogsWatchFeature, Self.agentAnswersFeature,
                              Self.agentConversationFeature, Self.conversationAgentsFeature, Self.rewindAgentFeature,
+                             Self.agentStatusFeature,
                              Self.restartTerminalFeature, Self.agentLaunchFeature, Self.agentSessionsFeature,
                              Self.chatSearchFeature,
                              Self.actionPromptFeature, Self.typedTerminalFeature, Self.listDirFeature, Self.locatePathFeature, Self.tabMenuFeature,
@@ -1490,6 +1493,9 @@ final class LpmClient: NSObject {
         send(Wire.rewindAgent(project: project, terminalId: terminalId, item: plan.item, prompt: plan.prompt,
                               skip: plan.skip, code: code, stop: stop, reqId: reqId))
     }
+    func agentStatus(project: String, terminalId: String, reqId: String) {
+        send(Wire.agentStatus(project: project, terminalId: terminalId, reqId: reqId))
+    }
     func requestActionPopup(project: String, action: String, fresh: Bool) {
         send(Wire.actionPopup(project: project, action: action, fresh: fresh))
     }
@@ -1949,6 +1955,7 @@ final class LpmClient: NSObject {
             case .apnsToken(let ok): self.onApnsToken?(ok)
             case .answerAgent(let reqId, let error): self.onAnswerAgent?(reqId, error)
             case .rewindAgent(let reqId, let error): self.onRewindAgent?(reqId, error)
+            case .agentStatus(let reqId, let reply): self.onAgentStatus?(reqId, reply)
             case .liveActivity(let ok): self.onLiveActivity?(ok)
             case .composerActions(let actions): self.onComposerActions?(actions)
             case .transformVariant(let reqId, let idx, let text, let error):

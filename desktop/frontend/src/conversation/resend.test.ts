@@ -15,10 +15,13 @@ vi.mock("../terminal-io", () => ({
     if (data === "\x1b") tab.input = null;
   }),
 }));
-vi.mock("./agentScreen", () => {
+vi.mock("./agentScreen", async () => {
+  const { agentInput } = await import("./rewindScreen");
   const rule = "─".repeat(40);
+  const screenRows = () => ["⏺ ok", rule, tab.input === null ? "❯ " : `❯ ${tab.input}`, rule];
   return {
-    screenRows: () => ["⏺ ok", rule, tab.input === null ? "❯ " : `❯ ${tab.input}`, rule],
+    screenRows,
+    heldInput: () => agentInput(screenRows()),
     sleep: async () => {},
     until: async <T,>(read: () => T) => read() || null,
   };

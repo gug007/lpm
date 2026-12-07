@@ -17,7 +17,7 @@ interface Span {
 }
 
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})([^`\n]*)$/;
-const COMMAND_RE = /^\/[A-Za-z][\w:.-]*(?=\s|$)/;
+export const COMMAND_RE = /^\/[A-Za-z][\w:.-]*(?=\s|$)/;
 const QUOTE_RE = /^ {0,3}>/;
 
 const block = (piece: PromptPiece) => piece.kind === "code" || piece.kind === "quote";

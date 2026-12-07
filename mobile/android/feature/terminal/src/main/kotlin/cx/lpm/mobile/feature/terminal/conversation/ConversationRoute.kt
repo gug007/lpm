@@ -115,6 +115,7 @@ internal fun ConversationRoute(
     var reveal by remember { mutableStateOf<ConversationReveal?>(null) }
     val canRewind = rewindable && !state.paced && viewModel.canRewind()
     val agentsShown by viewModel.agentsShown.collectAsStateWithLifecycle()
+    val askedCommand by viewModel.askedCommand.collectAsStateWithLifecycle()
     val showsAgents = provider == "claude" && viewModel.showsAgents
     val tray = remember(state.items, live, showsAgents) {
         if (showsAgents) ConversationAgentsTray.agents(state.items, live) else emptyList()
@@ -255,6 +256,18 @@ internal fun ConversationRoute(
                 )
             }
             rewind.Shown(Modifier.align(Alignment.BottomCenter))
+            if (rewindable) {
+                ConversationCommandSheets(
+                    asked = askedCommand,
+                    onTake = viewModel::takeCommand,
+                    items = state.items,
+                    more = state.more,
+                    loadingEarlier = state.loadingEarlier,
+                    onEarlier = viewModel::loadEarlier,
+                    readStatus = viewModel::readStatus,
+                    onPick = { item -> rewind.ask(items, item) }
+                )
+            }
         }
         if (tray.isNotEmpty()) {
             val mainStep = remember(tray, state.working, state.items) {

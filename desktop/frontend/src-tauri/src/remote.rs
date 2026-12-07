@@ -78,6 +78,8 @@ mod relay;
 pub(crate) mod relayed;
 mod reminders;
 mod review;
+mod agent_screen;
+mod agent_status;
 mod rewind;
 mod tab_account;
 mod tab_menu;
@@ -200,6 +202,7 @@ const PHONE_FEATURES: &[&str] = &[
     dialog::INPUT_FEATURE,
     dialog::AMEND_FEATURE,
     rewind::FEATURE,
+    agent_status::FEATURE,
     GIT_DISCARD_FILES_FEATURE,
     conflicts::FEATURE,
     live::FEATURE,
@@ -5029,6 +5032,7 @@ fn handle_msg(
         "answerAgent" => answer::handle(hub, app, out, &v),
         "agentDialog" => send(ws, dialog::reply(hub, app, &v))?,
         "rewindAgent" => rewind::handle(hub, app, out, &v),
+        "agentStatus" => agent_status::handle(hub, app, out, &v),
         "limitReminders" | "setLimitReminder" | "clearLimitReminder" => {
             send(ws, reminders::handle(app, t, &v))?;
         }

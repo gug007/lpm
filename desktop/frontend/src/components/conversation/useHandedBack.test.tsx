@@ -6,7 +6,7 @@ import type { ConversationItem } from "../../conversation/types";
 
 const rewound = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("../../../bridge/commands", () => ({ AgentConversationRewound: rewound }));
-vi.mock("../../conversation/agentScreen", () => ({ screenRows: () => [], sleep: () => Promise.resolve(), until: () => null }));
+vi.mock("../../conversation/agentScreen", () => ({ screenRows: () => [], heldInput: () => null, sleep: () => Promise.resolve(), until: () => null }));
 vi.mock("../../terminal-io", () => ({ sendTerminalInput: vi.fn() }));
 
 const { noteHandedBack } = await import("../../conversation/takeBack");

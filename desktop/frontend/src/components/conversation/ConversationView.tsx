@@ -34,6 +34,7 @@ import { ConversationLoading } from "./ConversationLoading";
 import { ConversationStart } from "./ConversationStart";
 import { ConversationPendingPrompt } from "./ConversationPendingPrompt";
 import { ConversationPlan } from "./ConversationPlan";
+import { ConversationCommands } from "./ConversationCommands";
 import { ConversationRewind } from "./ConversationRewind";
 import { ConversationRows, type ConversationRowsPlace } from "./ConversationRows";
 import { ConversationStateProvider } from "./ConversationStateProvider";
@@ -387,6 +388,7 @@ export function ConversationView({
           )}
         </section>
         <ConversationRewind ask={ask} />
+        {provider === "claude" && <ConversationCommands terminalId={terminalId} active={active} feed={feed} />}
       </ConversationStateProvider>
       </ConversationKeptContext.Provider>
     </ConversationScopeContext.Provider>

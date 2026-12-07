@@ -5,6 +5,7 @@ export type SlashCommand =
   | { kind: "exit" }
   | { kind: "clear" }
   | { kind: "rewind" }
+  | { kind: "status" }
   // An answer printed under the command, and what it switched the session to
   // (null effort: back to the model's own).
   | { kind: "notice"; text: string; model?: string; effort?: string | null };
@@ -17,11 +18,12 @@ export function slashCommand(agent: AgentKind, command: string): SlashCommand | 
   if (/^\/?(exit|quit)$/i.test(name) && !arg) return { kind: "exit" };
   if (name === "/clear" || (name === "/new" && agent === "codex")) return { kind: "clear" };
   if (name === "/help") {
-    const extra = agent === "claude" ? " · /model · /effort · /rewind" : "";
+    const extra = agent === "claude" ? " · /model · /effort · /rewind · /status" : "";
     return { kind: "notice", text: `${BRAND[agent].name} in the lpm demo · /clear${extra} · /exit` };
   }
   if (agent !== "claude") return null;
   if (name === "/rewind" && !arg) return { kind: "rewind" };
+  if (name === "/status" && !arg) return { kind: "status" };
   if (name === "/model") {
     const model = claudeModelName(arg);
     return model

@@ -73,6 +73,7 @@ import {
 } from "../store/composerDrafts";
 import { recallRing, stepRecall } from "./composerRecall";
 import { recordMessage } from "../store/messageHistory";
+import { runChatCommand } from "../conversation/chatCommands";
 import { buildTerminalPayload } from "../composerPayload";
 import { captureGitMention } from "../mentionGitCapture";
 import { blockBreak, insertBlockAtCaret } from "./composerQuote";
@@ -1347,6 +1348,14 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (histIdx.current >= 0) histIdx.current += 1;
   };
 
+  // A message gone from the composer: remembered for ↑, kept in durable
+  // history, and its draft retired.
+  const settleSent = (sentId: string, editor: HTMLDivElement, text: string, images: Record<string, string>) => {
+    rememberSent(text, images);
+    recordMessage({ text, projectName, terminalId: historyKey, terminalLabel: targetLabel, images });
+    finishSend(sentId, editor);
+  };
+
   // Deliver a prompt (its text + token→local-path image map) to the target
   // terminal and retire the active draft — resolve image pastes, submit, bump
   // the recall ring, record durable history, then clear the field. Shared by the
@@ -1371,20 +1380,20 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       if (!onSubmit(payload)) return false;
       if (takeDictated(sentId)) notePromptOrigin(projectName, terminalId, payload, "dictated");
       noteSlashSent(text);
-      rememberSent(text, images);
       agentStop.sent({ text, images });
-      recordMessage({
-        text,
-        projectName,
-        terminalId: historyKey,
-        terminalLabel: targetLabel,
-        images,
-      });
-      finishSend(sentId, editor);
+      settleSent(sentId, editor, text, images);
       return true;
     } finally {
       sending.current.delete(sentId);
     }
+  };
+
+  // A command the chat answers itself is remembered for ↑ as a sent one is.
+  const letGo = (text: string, images: Record<string, string>) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    noteSlashSent(text);
+    settleSent(activeId.current, editor, text, images);
   };
 
   // An answer written for the agent's question goes into the question, and is
@@ -1396,9 +1405,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     sending.current.add(sentId);
     try {
       if (!(await askAnswer.send(text, images, approve))) return;
-      rememberSent(text, images);
-      recordMessage({ text, projectName, terminalId: historyKey, terminalLabel: targetLabel, images });
-      finishSend(sentId, editor);
+      settleSent(sentId, editor, text, images);
     } finally {
       sending.current.delete(sentId);
     }
@@ -1428,6 +1435,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const onScreen = readAgentDialog(terminalId);
     const box = answerBox(onScreen);
     if (onScreen && box && answerInComposer(terminalId, onScreen, box)) return deliverAnswer(value, images, false);
+    const local = runChatCommand(terminalId, value);
+    if (local === "done") return letGo(value, images);
+    if (local) return;
     // The mode covers one prompt: it ends once that prompt has gone out, and
     // stays for another try when it couldn't.
     if (forwardTo || answer.kind) {

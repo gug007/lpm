@@ -4,6 +4,9 @@ import cx.lpm.mobile.core.model.AgentDialog
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentDialogTab
+import cx.lpm.mobile.core.model.AgentStatusGroup
+import cx.lpm.mobile.core.model.AgentStatusReply
+import cx.lpm.mobile.core.model.AgentStatusRow
 import cx.lpm.mobile.core.model.MacBuild
 import cx.lpm.mobile.core.model.MacUpdateStep
 import cx.lpm.mobile.core.model.USAGE_GENERIC_ERROR
@@ -15,6 +18,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InboundSessionTest {
+    @Test
+    fun agentStatusIsReadInItsGroups() {
+        val read = decode<Inbound.AgentStatus>(
+            """{ "t": "agentStatus", "ok": true, "reqId": "r1", "groups": [
+                 { "rows": [{ "label": "Version", "value": "2.1.337" }] },
+                 { "title": "System diagnostics", "rows": [{ "label": "", "value": "⚠ Check it" }] }] }"""
+        )
+        assertEquals("r1", read.reqId)
+        assertEquals(
+            AgentStatusReply.Read(
+                listOf(
+                    AgentStatusGroup(rows = listOf(AgentStatusRow("Version", "2.1.337"))),
+                    AgentStatusGroup("System diagnostics", listOf(AgentStatusRow("", "⚠ Check it")))
+                )
+            ),
+            read.reply
+        )
+        val failed = decode<Inbound.AgentStatus>(
+            """{ "t": "agentStatus", "ok": false, "error": "Claude didn't show its status.", "reqId": "r2" }"""
+        )
+        assertEquals(AgentStatusReply.Failed("Claude didn't show its status."), failed.reply)
+    }
+
     @Test
     fun paired() {
         val f = decode<Inbound.Paired>(

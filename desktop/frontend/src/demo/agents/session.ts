@@ -24,6 +24,7 @@ import {
 } from "./script";
 import { imagePaste, pasteLabel, slashCommand } from "./prompts";
 import { createRewind } from "./rewind";
+import { createStatus } from "./status";
 import { palette } from "./theme";
 import { demoTurn } from "./turnTokens";
 
@@ -130,6 +131,8 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     editor.set(prompt);
   });
 
+  const status = createStatus();
+
   function frame(): string[] {
     const c = ctx();
     const lines: string[] = [];
@@ -140,7 +143,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     }
     for (const text of queue) lines.push(...look.queued(text, c));
     const asked = turn?.asking && look.ask?.dialog(turn.asking, c);
-    lines.push("", ...(asked || rewind.lines(c) || look.composer({ text: editor.text, cursor: editor.cursor, fresh, exiting, work }, c)));
+    lines.push("", ...(asked || rewind.lines(c) || status.lines(c) || look.composer({ text: editor.text, cursor: editor.cursor, fresh, exiting, work }, c)));
     return lines;
   }
 
@@ -378,6 +381,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     }
     if (slash?.kind === "clear") return clearSession();
     if (slash?.kind === "rewind") return rewind.show();
+    if (slash?.kind === "status") return status.show();
     if (!slash) return run(sent, text);
     commit.push(...look.query(command, ctx()), ...look.notice(slash.text, ctx()));
     if (slash.model) model = slash.model;
@@ -423,7 +427,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
 
   function handle(key: Key) {
     if (turn?.asking) return answer(turn, turn.asking, key);
-    if (rewind.key(key)) return;
+    if (rewind.key(key) || status.key(key)) return;
     switch (key.name) {
       case "text":
         return editor.insert(key.text);

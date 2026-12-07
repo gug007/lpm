@@ -1148,12 +1148,28 @@ struct TerminalComposer: View {
             onSend(text)
             return .sent
         }
+        if let command = chatCommand(text) {
+            let state = model.agentRow(terminal: termId, project: project)?.state
+            if command == .rewind, state == .working || state == .needsYou {
+                toast = ComposerToast(text: "Claude is still working. Rewind once it's done.")
+                return .held
+            }
+            model.chatCommands.ask(command, in: termId)
+            return .sent
+        }
         guard askReply == .prompt else {
             toast = ComposerToast(text: AskReply.waitTitle, detail: AskReply.waitDetail)
             return .held
         }
         let text = openAgent.flatMap { $0.working ? ConversationAgentsTray.forwarded(to: $0.name, text) : nil } ?? text
         return model.submit(termId, text) ? .sent : .offline
+    }
+
+    /// /rewind or /status sent while the tab shows its chat, which answers it there.
+    private func chatCommand(_ text: String) -> ChatCommand? {
+        guard viewMode?.wrappedValue == .conversation, let command = ChatCommand.of(text),
+              model.answersInChat(command, cli: terminalCli) else { return nil }
+        return command
     }
 
     /// The agent whose own chat shows over the tab's, while the chat does.

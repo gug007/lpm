@@ -29,6 +29,7 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.detectHold
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.PromptOrigin
 import cx.lpm.mobile.feature.terminal.R
 
@@ -90,7 +91,7 @@ internal fun ConversationPrompt(
                         icon = painterResource(DesignR.drawable.ic_edit)
                     )
                 }
-                if (onRewind != null && text.isNotEmpty()) {
+                if (onRewind != null && ConversationRewind.rewindsTo(text)) {
                     ContextMenuItem(
                         title = stringResource(R.string.conversation_rewind_here),
                         onClick = onRewind,

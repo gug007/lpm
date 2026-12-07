@@ -296,6 +296,9 @@ fun LpmClient.rewindAgent(
     Wire.rewindAgent(project, terminalId, plan.item, plan.prompt, plan.skip, code, reqId, stop)
 )
 
+fun LpmClient.agentStatus(project: String, terminalId: String, reqId: String) =
+    send(Wire.agentStatus(project, terminalId, reqId))
+
 fun LpmClient.startProject(name: String, profile: String = "") = send(Wire.start(name, profile))
 
 fun LpmClient.stopProject(name: String) = send(Wire.stop(name))

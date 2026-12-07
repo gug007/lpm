@@ -111,6 +111,23 @@
     <string name="conversation_rewind_chat">Chat Only</string>
     <string name="conversation_rewind">Rewind</string>
     <string name="conversation_rewinding">Rewinding…</string>
+    <string name="conversation_rewind_search">Search prompts</string>
+    <string name="conversation_rewind_footer">Claude forgets what came after the prompt you pick.</string>
+    <string name="conversation_rewind_earlier">Show Earlier Prompts</string>
+    <string name="conversation_rewind_none_title">No Prompts Yet</string>
+    <string name="conversation_rewind_none">There\'s no prompt to go back to yet.</string>
+    <string name="conversation_rewind_no_match_title">No Matches</string>
+    <string name="conversation_rewind_no_match">No prompt here matches.</string>
+    <string name="conversation_rewind_no_changes">No code changes since</string>
+    <plurals name="conversation_rewind_changed_since">
+        <item quantity="one">1 file changed since</item>
+        <item quantity="other">%d files changed since</item>
+    </plurals>
+    <string name="conversation_rewind_when">%1$s · %2$s</string>
+    <string name="conversation_status_title">Claude Code Status</string>
+    <string name="conversation_status_asking">Asking Claude…</string>
+    <string name="conversation_status_failed">Couldn\'t Read the Status</string>
+    <string name="conversation_status_refresh">Refresh</string>
     <string name="conversation_rewind_failed">Couldn\'t Rewind</string>
     <string name="conversation_copy">Copy</string>
     <string name="conversation_more">More</string>
@@ -355,6 +372,7 @@
         <item quantity="one">%1$d copy</item>
         <item quantity="other">%1$d copies</item>
     </plurals>
+    <string name="composer_rewind_working">Claude is still working. Rewind once it\'s done.</string>
     <string name="composer_still_uploading">Still uploading an attachment — try again in a moment.</string>
     <string name="composer_dropped_failures">Some attachments failed to upload and were left out.</string>
     <string name="composer_saved_to_drafts">Saved to your drafts</string>

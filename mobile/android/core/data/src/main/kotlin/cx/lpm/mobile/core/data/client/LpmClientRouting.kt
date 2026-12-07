@@ -313,6 +313,8 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
 
         is Inbound.RewindAgent -> onRewindAgent?.invoke(frame.reqId, frame.error)
 
+        is Inbound.AgentStatus -> onAgentStatus?.invoke(frame.reqId, frame.reply)
+
         is Inbound.AgentDialog -> onAgentDialog?.invoke(frame.read)
 
         is Inbound.LiveActivity -> onLiveActivity?.invoke(frame.ok)

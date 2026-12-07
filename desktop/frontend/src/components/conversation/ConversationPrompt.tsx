@@ -2,6 +2,7 @@ import { BookmarkPlus, GitFork, History, Pencil } from "lucide-react";
 import { copyToClipboard } from "../../copyToClipboard";
 import { clockLabel } from "../../sendLater/time";
 import { useCommandsOpen } from "../../store/commandsOpen";
+import { rewindsTo } from "../../conversation/rewindChoices";
 import type { PromptItem } from "../../conversation/types";
 import { ConversationEntryActions, type EntryAction } from "./ConversationEntryActions";
 import { ConversationImage } from "./ConversationImage";
@@ -26,7 +27,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
   const { onContextMenu, menu } = useConversationMenu();
   const said = item.text.trim() !== "";
   const edit = () => setEditing(true);
-  const rewindHere = rewind && said ? () => rewind(item) : undefined;
+  const rewindHere = rewind && rewindsTo(item.text) ? () => rewind(item) : undefined;
   const forkHere = fork && (() => fork(item.id));
   const saveAsSkill = () => useCommandsOpen.getState().request(projectName, item.text);
   const images = Array.from({ length: item.images ?? 0 }, (_, i) => i);

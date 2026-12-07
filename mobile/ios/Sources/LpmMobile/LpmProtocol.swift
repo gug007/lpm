@@ -525,6 +525,12 @@ enum Wire {
         return json(o)
     }
 
+    /// Read what Claude Code's /status says in a tab. Only for a Mac whose
+    /// `features` has "agentStatus".
+    static func agentStatus(project: String, terminalId: String, reqId: String) -> String {
+        json(["t": "agentStatus", "project": project, "terminalId": terminalId, "reqId": reqId])
+    }
+
     /// Answer the agent a notification is about, naming the report it answers.
     /// Only for a Mac whose `features` has "answerAgent".
     static func answerAgent(_ answer: AgentAnswer, reqId: String) -> String {
@@ -1102,6 +1108,8 @@ enum Wire {
         case answerAgent(reqId: String, error: String?)
         // How a rewind to before a prompt went; `error` is a sentence to show.
         case rewindAgent(reqId: String, error: String?)
+        // What Claude Code's /status says, or why it couldn't be read.
+        case agentStatus(reqId: String, reply: AgentStatusReply)
         case liveActivity(ok: Bool)
         // Composer parity replies.
         case composerActions([ComposerAction])
@@ -1680,6 +1688,11 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .rewindAgent(reqId: Wire.reqIdString(obj["reqId"]),
                                     error: ok ? nil : (obj["error"] as? String ?? "Claude couldn't rewind."))
+            case "agentStatus":
+                let groups = (obj["groups"] as? [[String: Any]] ?? []).compactMap(AgentStatusGroup.init)
+                let error = obj["error"] as? String ?? "Claude's status couldn't be read."
+                return .agentStatus(reqId: Wire.reqIdString(obj["reqId"]),
+                                    reply: obj["ok"] as? Bool == true ? .read(groups) : .failed(error))
             case "liveActivity": return .liveActivity(ok: obj["ok"] as? Bool ?? false)
             case "composerActions":
                 return .composerActions((obj["actions"] as? [[String: Any]] ?? []).map(ComposerAction.init))

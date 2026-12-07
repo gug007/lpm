@@ -21,15 +21,42 @@ enum ConversationRewind {
         let later = items[(at + 1)...]
         let line = firstLine(prompt)
         let skip = later.filter { $0.prompt.map(firstLine) == line }.count
-        let paths = later.compactMap { item -> String? in
-            guard let tool = item.tool, tool.what == "edit", tool.state == .done, !tool.path.isEmpty else { return nil }
-            return tool.path
-        }
+        let paths = later.compactMap(editedPath)
         let ran = later.contains { $0.tool?.what == "run" }
         return Plan(item: id, prompt: prompt, skip: skip, changed: Set(paths).count, ran: ran)
     }
 
-    private static func firstLine(_ text: String) -> String {
+    /// A prompt Claude's /rewind can go back to before, and the files changed since.
+    struct Choice: Equatable, Identifiable {
+        let item: ConversationItem
+        let changed: Int
+        var id: String { item.id }
+    }
+
+    /// The prompts Claude's /rewind lists, newest first.
+    static func choices(_ items: [ConversationItem]) -> [Choice] {
+        var changed = Set<String>()
+        var choices: [Choice] = []
+        for item in items.reversed() {
+            if let path = editedPath(item) { changed.insert(path) }
+            if let prompt = item.prompt, rewindsTo(prompt) { choices.append(Choice(item: item, changed: changed.count)) }
+        }
+        return choices
+    }
+
+    /// Claude lists what was typed to it, shell lines included, but not its own commands.
+    static func rewindsTo(_ text: String) -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !text.isEmpty && PromptPieces.leadingCommand(text) == nil
+    }
+
+    /// The file a finished edit changed.
+    private static func editedPath(_ item: ConversationItem) -> String? {
+        guard let tool = item.tool, tool.what == "edit", tool.state == .done, !tool.path.isEmpty else { return nil }
+        return tool.path
+    }
+
+    static func firstLine(_ text: String) -> String {
         (text.split(separator: "\n", omittingEmptySubsequences: false)
             .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
             .map(String.init) ?? "").trimmingCharacters(in: .whitespaces)

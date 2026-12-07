@@ -2,6 +2,8 @@ package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentStats
+import cx.lpm.mobile.core.model.AgentStatusGroup
+import cx.lpm.mobile.core.model.AgentStatusReply
 import cx.lpm.mobile.core.model.CLAUDE_MAIN_LOGIN
 import cx.lpm.mobile.core.model.GenerateRequest
 import cx.lpm.mobile.core.model.LimitReminder
@@ -70,6 +72,16 @@ internal val sessionParsers = parsers {
         Inbound.RewindAgent(
             reqId = o["reqId"].reqIdString(),
             error = o.failure("Claude couldn't rewind.")
+        )
+    }
+    put("agentStatus") { o ->
+        Inbound.AgentStatus(
+            reqId = o["reqId"].reqIdString(),
+            reply = if (o.ok) {
+                AgentStatusReply.Read(o.list("groups", AgentStatusGroup::parse))
+            } else {
+                AgentStatusReply.Failed(o.string("error") ?: "Claude's status couldn't be read.")
+            }
         )
     }
     put("agentDialog") { o -> Inbound.AgentDialog(AgentDialogRead.parse(o)) }

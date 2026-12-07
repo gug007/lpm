@@ -18,6 +18,22 @@ class DemoServerTest {
     }
 
     @Test
+    fun answersClaudesStatusForTheTab() = runTest {
+        val demo = DemoHarness(this)
+        val reply = demo.exchange(
+            1.0,
+            "agentStatus",
+            "project" to "storefront",
+            "terminalId" to "t-1",
+            "reqId" to "r-1"
+        ).single("agentStatus")
+        assertEquals(true, reply["ok"])
+        assertEquals("r-1", reply["reqId"])
+        val rows = reply.dictList("groups").first().dictList("rows")
+        assertEquals(mapOf("label" to "cwd", "value" to "~/Projects/storefront"), rows[2])
+    }
+
+    @Test
     fun acksPushRegistrationsAndAnswers() = runTest {
         val demo = DemoHarness(this)
         assertEquals(
@@ -111,7 +127,8 @@ class DemoServerTest {
         "markStatusUnread", "duplicateDefaults", "start", "stop",
         "toggleService", "services", "fileChunk", "serviceLogs", "serviceLogsWatch",
         "serviceLogsUnwatch", "conversationWatch", "conversationUnwatch", "conversationPage",
-        "conversationDetail", "rewindAgent", "renameProject", "setProjectAbout", "linkIcon",
+        "conversationDetail", "rewindAgent", "agentStatus", "renameProject", "setProjectAbout",
+        "linkIcon",
         "setWorkStatus", "remove", "duplicate",
         "createProject", "createSshProject", "cloneProject", "listDirs", "listSshHosts",
         "sidebarCreateFolder", "sidebarRenameFolder", "sidebarDeleteFolder", "sidebarMoveProject",

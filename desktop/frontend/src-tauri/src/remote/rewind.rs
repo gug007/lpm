@@ -4,6 +4,7 @@
 //! together. The desktop drives the same steps from its xterm
 //! (src/conversation/rewind.ts). Asked to, it stops a turn in progress first,
 //! for a prompt edited to take the place of one sent before.
+use super::agent_screen::{gone, input_on_screen, is_claude, on_screen, until, POLL};
 use super::RemoteHub;
 use crate::agent_rewind::{self as screen, RESTORE_BOTH, RESTORE_CHAT};
 use crate::status::{is_live, StatusStore, STATUS_WAITING};
@@ -19,7 +20,6 @@ pub(super) const FEATURE: &str = "rewindAgent";
 const UP: &str = "\x1b[A";
 const ESC: &str = "\x1b";
 const CLEAR_INPUT: &str = "\x03";
-const POLL: Duration = Duration::from_millis(60);
 const SHOWS: Duration = Duration::from_secs(4);
 /// The list is drawn a moment before it takes keys: one sent sooner goes to the
 /// input box under it.
@@ -94,31 +94,20 @@ fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
     idle_claude(hub, app, r)?;
     let write = |data: &str| crate::pty::remote_write(app, &r.terminal, data).map_err(|_| gone());
     let rows = || on_screen(hub, app, &r.terminal);
-    let wait = |within: Duration, done: &dyn Fn(&[String]) -> bool| -> Option<Vec<String>> {
-        let start = Instant::now();
-        loop {
-            let now = rows();
-            if done(&now) {
-                return Some(now);
-            }
-            if start.elapsed() > within {
-                return None;
-            }
-            std::thread::sleep(POLL);
-        }
+    let input = || input_on_screen(hub, app, &r.terminal);
+    let wait = |within: Duration, done: &dyn Fn(&[String]) -> bool| {
+        until(within, || Some(rows()).filter(|now| done(now)))
     };
     let empty_input = || {
         write(ESC)?;
         std::thread::sleep(SECOND_ESC);
         write(ESC)?;
-        match wait(EMPTIES, &|rows| screen::input(rows).is_none()) {
-            Some(_) => Ok(()),
-            None => Err("Claude's input still holds text. Check the terminal.".to_string()),
-        }
+        until(EMPTIES, || input().is_none().then_some(()))
+            .ok_or_else(|| "Claude's input still holds text. Check the terminal.".to_string())
     };
     // A prompt Claude handed back as it stopped sits in its input, where
     // /rewind would be typed after it.
-    if let Some(back) = screen::input(&rows()) {
+    if let Some(back) = input() {
         empty_input()?;
         // Stopped before it answered, Claude let go of this very prompt.
         if r.skip == 0 && screen::sent(&back, &r.prompt) {
@@ -136,7 +125,7 @@ fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             let _ = write(ESC);
         }
         // A key the list missed may have put an old prompt in the input box.
-        if screen::input(&rows()).is_some() {
+        if input().is_some() {
             let _ = empty_input();
         }
     };
@@ -177,7 +166,7 @@ fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
         };
         if screen::quotes(&screen::quote(&menu).unwrap_or(now), &r.prompt) {
             if skip == 0 {
-                return restore(r, &menu, &write, &wait, &close);
+                return restore(r, &menu, &write, &wait, &input, &close);
             }
             skip -= 1;
         }
@@ -197,6 +186,7 @@ fn restore(
     menu: &[String],
     write: &dyn Fn(&str) -> Result<(), String>,
     wait: &dyn Fn(Duration, &dyn Fn(&[String]) -> bool) -> Option<Vec<String>>,
+    input: &dyn Fn() -> Option<String>,
     close: &dyn Fn(),
 ) -> Result<(), String> {
     let wanted = if r.code { RESTORE_BOTH } else { RESTORE_CHAT };
@@ -212,11 +202,7 @@ fn restore(
     }
     // Claude puts the prompt back in its input; it goes to the phone's composer
     // instead, so sending it from there doesn't send it twice.
-    if wait(Duration::from_millis(1500), &|rows| {
-        screen::input(rows).is_some()
-    })
-    .is_some()
-    {
+    if until(Duration::from_millis(1500), input).is_some() {
         write(CLEAR_INPUT)?;
     }
     Ok(())
@@ -225,11 +211,9 @@ fn restore(
 /// Only a Claude Code tab between turns: a rewind typed into a working agent
 /// would land as a prompt. Asked to, a turn in progress is stopped first.
 fn idle_claude(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
-    let sessions = hub.inner.agent_sessions.lock().unwrap();
-    if sessions.get(&r.terminal).map(|s| s.provider.as_str()) != Some("claude") {
+    if !is_claude(hub, &r.terminal) {
         return Err("Only Claude Code can rewind.".into());
     }
-    drop(sessions);
     if !busy(app, r) {
         return Ok(());
     }
@@ -263,18 +247,4 @@ fn stop_turn(app: &AppHandle, r: &Request) -> Result<(), String> {
         std::thread::sleep(POLL);
     }
     Ok(())
-}
-
-fn on_screen(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Vec<String> {
-    let Some((cols, rows)) =
-        crate::pty::remote_dims(&app.state::<crate::pty::PtyState>(), terminal)
-    else {
-        return Vec::new();
-    };
-    let (output, _) = hub.ring_seed(terminal);
-    crate::agent_dialog::screen_rows(&output, cols, rows)
-}
-
-fn gone() -> String {
-    "The terminal is closed.".into()
 }
