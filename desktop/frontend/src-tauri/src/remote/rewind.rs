@@ -2,7 +2,8 @@
 //! Mac drives the agent's own `/rewind` the way a person would, reading each step
 //! off the screen, so the agent's memory and its file checkpoints go back
 //! together. The desktop drives the same steps from its xterm
-//! (src/conversation/rewind.ts).
+//! (src/conversation/rewind.ts). Asked to, it stops a turn in progress first,
+//! for a prompt edited to take the place of one sent before.
 use super::RemoteHub;
 use crate::agent_rewind::{self as screen, RESTORE_BOTH, RESTORE_CHAT};
 use crate::status::{is_live, StatusStore, STATUS_WAITING};
@@ -22,6 +23,12 @@ const POLL: Duration = Duration::from_millis(60);
 const SHOWS: Duration = Duration::from_secs(4);
 const MOVES: Duration = Duration::from_millis(1200);
 const RESTORES: Duration = Duration::from_secs(20);
+/// Esc twice empties Claude's input box; Ctrl+C would too, but arms quitting.
+const SECOND_ESC: Duration = Duration::from_millis(100);
+const EMPTIES: Duration = Duration::from_secs(1);
+/// A stopped turn ends once its pane has been quiet 2s (agentturn.rs).
+const STOP_AGAIN: Duration = Duration::from_secs(4);
+const STOPS: Duration = Duration::from_secs(15);
 /// Past this many rows up, the prompt isn't in the list.
 const MAX_ROWS: usize = 400;
 
@@ -34,6 +41,8 @@ struct Request {
     /// Later prompts that read the same, to pass on the way up.
     skip: usize,
     code: bool,
+    /// Stop a turn in progress rather than refuse.
+    stop: bool,
 }
 
 pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>, v: &Value) {
@@ -50,6 +59,7 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
         item: field("item"),
         skip: v.get("skip").and_then(Value::as_u64).unwrap_or(0) as usize,
         code: v.get("restore").and_then(Value::as_str) == Some("both"),
+        stop: v.get("stop").and_then(Value::as_bool).unwrap_or(false),
     };
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let (hub, app, out) = (hub.clone(), app.clone(), out.clone());
@@ -94,6 +104,20 @@ fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             std::thread::sleep(POLL);
         }
     };
+    // A prompt Claude handed back as it stopped sits in its input, where
+    // /rewind would be typed after it.
+    if let Some(back) = screen::input(&rows()) {
+        write(ESC)?;
+        std::thread::sleep(SECOND_ESC);
+        write(ESC)?;
+        if wait(EMPTIES, &|rows| screen::input(rows).is_none()).is_none() {
+            return Err("Claude's input still holds text. Check the terminal.".into());
+        }
+        // Stopped before it answered, Claude let go of this very prompt.
+        if r.skip == 0 && screen::sent(&back, &r.prompt) {
+            return Ok(());
+        }
+    }
     super::answer::type_prompt(app, &r.terminal, "/rewind")?;
     let close = || {
         let _ = write(ESC);
@@ -168,19 +192,44 @@ fn restore(
 }
 
 /// Only a Claude Code tab between turns: a rewind typed into a working agent
-/// would land as a prompt.
+/// would land as a prompt. Asked to, a turn in progress is stopped first.
 fn idle_claude(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
     let sessions = hub.inner.agent_sessions.lock().unwrap();
     if sessions.get(&r.terminal).map(|s| s.provider.as_str()) != Some("claude") {
         return Err("Only Claude Code can rewind.".into());
     }
     drop(sessions);
-    let entries = app.state::<Arc<StatusStore>>().list(&r.project);
-    if entries
+    if !busy(app, r) {
+        return Ok(());
+    }
+    if !r.stop {
+        return Err("Wait for the agent to finish, then rewind.".into());
+    }
+    stop_turn(app, r)
+}
+
+fn busy(app: &AppHandle, r: &Request) -> bool {
+    app.state::<Arc<StatusStore>>()
+        .list(&r.project)
         .iter()
         .any(|e| e.pane_id == r.terminal && (e.value == STATUS_WAITING || is_live(&e.value)))
-    {
-        return Err("Wait for the agent to finish, then rewind.".into());
+}
+
+/// Stops the turn as Esc does, once more if it goes on, and waits for it to end.
+fn stop_turn(app: &AppHandle, r: &Request) -> Result<(), String> {
+    let write = || crate::pty::remote_write(app, &r.terminal, ESC).map_err(|_| gone());
+    let start = Instant::now();
+    let mut again = true;
+    write()?;
+    while busy(app, r) {
+        if start.elapsed() > STOPS {
+            return Err("Claude didn't stop. Check the terminal.".into());
+        }
+        if again && start.elapsed() > STOP_AGAIN {
+            write()?;
+            again = false;
+        }
+        std::thread::sleep(POLL);
     }
     Ok(())
 }

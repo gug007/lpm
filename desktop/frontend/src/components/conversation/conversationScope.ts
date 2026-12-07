@@ -60,6 +60,9 @@ export interface PromptEdit {
   onChange: (value: ComposerValue) => void;
   /** Sent, or let go with Esc. */
   onDone: () => void;
+  /** Runs once the prompt is ready to go and before it does: going back to
+   *  before the prompt it takes the place of. False keeps it unsent. */
+  before?: () => Promise<boolean>;
 }
 
 // What every row of one tab's conversation needs to read more and act. It
@@ -96,6 +99,9 @@ export interface ConversationState {
   preview?: string;
   /** Asks to go back to before a prompt; only for Claude Code between turns. */
   rewind?: (item: PromptItem) => void;
+  /** Goes back to before a prompt for an edited copy to take its place, a turn
+   *  in progress stopped first; false when it didn't. Only for Claude Code. */
+  resend?: (item: PromptItem) => Promise<boolean>;
   /** How full the context window is now, which the newest compaction tells. */
   meter?: TerminalUsage;
   compaction?: string;

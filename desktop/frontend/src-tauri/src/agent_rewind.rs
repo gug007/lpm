@@ -15,6 +15,10 @@ static OPTION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*(?:❯\s*)?(\d{1,2})\.\s+(\S.*?)\s*$").unwrap());
 static INPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^❯\s(\S.*?)\s*$").unwrap());
 static RULE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*[─━]{20,}\s*$").unwrap());
+/// How Claude shows an image or a long paste, which the conversation's prompt
+/// leaves out or holds whole.
+static LABEL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\[(?:Pasted text|Image) #\d+[^\]]*\]").unwrap());
 
 const CURRENT: &str = "(current)";
 
@@ -70,18 +74,32 @@ pub(crate) fn input(rows: &[String]) -> Option<String> {
 /// Whether a row of the list shows `prompt`: its first line, cut with "…" when it
 /// doesn't fit or more lines follow.
 pub(crate) fn shows(row: &str, prompt: &str) -> bool {
-    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let line = words(
+    let line = bare(
         prompt
             .lines()
             .find(|l| !l.trim().is_empty())
             .unwrap_or_default(),
     );
-    let shown = words(row);
+    let shown = bare(row);
     match shown.strip_suffix('…') {
         Some(head) => !head.trim().is_empty() && line.starts_with(head.trim_end()),
         None => !shown.is_empty() && shown == line,
     }
+}
+
+/// Whether `row`, the first row of Claude's input box, starts `prompt`: the
+/// prompt Claude hands back when it's stopped before it answers.
+pub(crate) fn sent(row: &str, prompt: &str) -> bool {
+    let row = bare(row);
+    !row.is_empty() && bare(prompt).starts_with(&row)
+}
+
+fn bare(text: &str) -> String {
+    LABEL
+        .replace_all(text, " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 #[cfg(test)]
@@ -157,6 +175,26 @@ mod tests {
             "First line of a prompt\nsecond line"
         ));
         assert!(!shows("…", "anything"));
+    }
+
+    #[test]
+    fn a_prompt_with_pictures_shows_without_their_marks() {
+        assert!(shows("[Image #1] Fix the header", "Fix the header"));
+        assert!(shows(
+            "[Image #1] [Image #2] Fix the header so it…",
+            "Fix the header so it fits"
+        ));
+        assert!(!shows("[Image #1]", "Fix the header"));
+    }
+
+    #[test]
+    fn a_prompt_handed_back_is_told_by_its_first_row() {
+        assert!(sent(
+            "[Image #1] Rewrite the checkout pa",
+            "Rewrite the checkout page\nkeep the cart"
+        ));
+        assert!(!sent("Fix it", "Rewrite the checkout page"));
+        assert!(!sent("[Image #1]", "Rewrite the checkout page"));
     }
 
     #[test]

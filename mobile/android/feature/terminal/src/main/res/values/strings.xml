@@ -184,6 +184,10 @@
     <string name="composer_agent_working">%1$s · Claude passes your message on</string>
     <string name="composer_agent_back">%1$s is back · your message goes to Claude</string>
     <string name="composer_message_agent">Message %1$s…</string>
+    <string name="composer_editing_at">Editing your %1$s prompt</string>
+    <string name="composer_editing">Editing your prompt</string>
+    <string name="composer_editing_note">sending rewinds to here</string>
+    <string name="composer_resend_title">Rewind and resend this prompt?</string>
     <string name="conversation_hide_report">Hide the full report</string>
     <string name="conversation_show_details">Show details</string>
     <string name="conversation_hide_details">Hide details</string>

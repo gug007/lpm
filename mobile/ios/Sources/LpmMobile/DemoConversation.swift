@@ -62,9 +62,14 @@ extension DemoServer {
     }
 
     /// Goes back to before the prompt Claude's list would show, passing `skip`
-    /// later ones that read the same; nil when it did, else why not.
+    /// later ones that read the same, once a turn under way is stopped when `stop`
+    /// asks; nil when it did, else why not.
     private func demoRewind(_ o: [String: Any]) -> String? {
         let id = o["terminalId"] as? String ?? ""
+        if demoBusy(id) {
+            guard o["stop"] as? Bool == true else { return "Wait for the agent to finish, then rewind." }
+            demoStopTurn(id)
+        }
         let prompt = (o["prompt"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         var skip = o["skip"] as? Int ?? 0
         let items = world.conversations[id] ?? []

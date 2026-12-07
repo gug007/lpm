@@ -73,7 +73,9 @@ internal class ComposerCallbacks(
     /** The answer to the agent's question put away, from its banner. */
     val onCancelAsk: () -> Unit = {},
     /** Back from an agent's own chat to the tab's, from its banner. */
-    val onBackToMain: () -> Unit = {}
+    val onBackToMain: () -> Unit = {},
+    /** The edit of a sent prompt made a new message, from its banner. */
+    val onCancelEdit: () -> Unit = {}
 )
 
 /**
@@ -158,6 +160,13 @@ internal fun TerminalComposer(
                 canSend = state.canSend,
                 onApprove = callbacks.onApproveAsk,
                 onCancel = callbacks.onCancelAsk,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
+            )
+        }
+        composer.editing?.takeIf { state.ask == null }?.let {
+            ComposerEditBanner(
+                edit = it,
+                onCancel = callbacks.onCancelEdit,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
             )
         }

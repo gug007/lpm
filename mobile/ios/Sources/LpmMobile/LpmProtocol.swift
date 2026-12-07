@@ -513,12 +513,16 @@ enum Wire {
     }
 
     /// Have Claude Code go back to before a prompt, passing `skip` later prompts
-    /// that read the same; `code` restores its files too. Only for a Mac whose
-    /// `features` has "rewindAgent".
+    /// that read the same; `code` restores its files too, and `stop` stops a turn
+    /// under way first instead of refusing. Only for a Mac whose `features` has
+    /// "rewindAgent".
     static func rewindAgent(project: String, terminalId: String, item: String, prompt: String, skip: Int,
-                            code: Bool, reqId: String) -> String {
-        json(["t": "rewindAgent", "project": project, "terminalId": terminalId, "item": item, "prompt": prompt,
-              "skip": skip, "restore": code ? "both" : "conversation", "reqId": reqId])
+                            code: Bool, stop: Bool = false, reqId: String) -> String {
+        var o: [String: Any] = ["t": "rewindAgent", "project": project, "terminalId": terminalId, "item": item,
+                                "prompt": prompt, "skip": skip, "restore": code ? "both" : "conversation",
+                                "reqId": reqId]
+        if stop { o["stop"] = true }
+        return json(o)
     }
 
     /// Answer the agent a notification is about, naming the report it answers.

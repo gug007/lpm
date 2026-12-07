@@ -155,8 +155,8 @@ struct AgentConversationView: View {
         .modifier(ConversationAgentsLayer(source: source, items: list.items, live: live,
                                           busy: agent?.state == .working, surface: surface,
                                           onOpenPath: onOpenPath, onCompose: onCompose))
-        .modifier(ConversationRewindPrompt(plan: $rewinding, rewind: { await onRewind?($0, $1) ?? nil },
-                                           onCompose: onCompose))
+        .modifier(ConversationRewindPrompt(plan: $rewinding, busy: model.rewinding.contains(source.terminal),
+                                           rewind: { await onRewind?($0, $1) ?? nil }, onCompose: onCompose))
         .modifier(SpeechBarInset(store: model.speech, background: surface))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(surface)

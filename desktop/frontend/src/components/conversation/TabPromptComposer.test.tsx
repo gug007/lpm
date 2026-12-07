@@ -62,8 +62,8 @@ const tab: PromptComposerTab = {
   agentAway: () => away,
 };
 
-async function sendPrompt(text: string) {
-  const edit: PromptEdit = { seed: { text, images: [], pending: false }, fresh: true, onChange: () => {}, onDone };
+async function sendPrompt(text: string, before?: PromptEdit["before"]) {
+  const edit: PromptEdit = { seed: { text, images: [], pending: false }, fresh: true, onChange: () => {}, onDone, before };
   act(() => root.render(<TabPromptComposer edit={edit} tab={tab} />));
   await act(async () => container.querySelector("button")!.click());
 }
@@ -105,6 +105,24 @@ describe("TabPromptComposer", () => {
   it("keeps the prompt out of a shell its agent left, and stays open", async () => {
     away = true;
     await sendPrompt("make the icon 14 px");
+    expect(calls.sent).toEqual([]);
+    expect(calls.recorded).toEqual([]);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("goes back to before the prompt it replaces, then sends", async () => {
+    const before = vi.fn(async () => {
+      expect(calls.sent).toEqual([]);
+      return true;
+    });
+    await sendPrompt("make the icon 14 px", before);
+    expect(before).toHaveBeenCalledOnce();
+    expect(calls.sent).toEqual(["make the icon 14 px"]);
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it("stays open and unsent when it couldn't go back", async () => {
+    await sendPrompt("make the icon 14 px", async () => false);
     expect(calls.sent).toEqual([]);
     expect(calls.recorded).toEqual([]);
     expect(onDone).not.toHaveBeenCalled();

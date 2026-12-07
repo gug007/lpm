@@ -113,6 +113,12 @@ class ComposerStore internal constructor(
     /** Focuses the field from the conversation: told no, the agent waits to hear what instead. */
     fun askFocus() = update { it.copy(focusAsked = it.focusAsked + 1) }
 
+    /** Ties the prompt on screen to a sent one it takes the place of; null makes it a new one. */
+    fun edit(edit: ComposerEdit?) = update { s ->
+        if (s.activeIndex !in s.tabs.indices) return@update s
+        s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.copy(editing = edit) })
+    }
+
     /** Put a prompt's text back as it was (a toast's Undo). */
     fun restoreText(text: String, tabId: String) {
         val index = current.tabs.indexOfFirst { it.id == tabId }

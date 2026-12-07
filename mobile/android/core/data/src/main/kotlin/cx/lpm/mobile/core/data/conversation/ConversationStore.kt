@@ -152,19 +152,20 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         cli == "claude" && client?.hostFeatures?.contains(LpmClient.REWIND_AGENT_FEATURE) == true
 
     /**
-     * Has Claude Code go back to before [plan]'s prompt ([code]: its files too); null
-     * when it did, else what went wrong.
+     * Has Claude Code go back to before [plan]'s prompt ([code]: its files too; [stop]:
+     * stopping a turn at work first); null when it did, else what went wrong.
      */
     suspend fun rewind(
         terminal: String,
         project: String,
         plan: ConversationRewind.Plan,
-        code: Boolean
+        code: Boolean,
+        stop: Boolean = false
     ): String? {
         val client = client ?: return DISCONNECTED
         return when (
-            val answer = rewinds.ask {
-                client.rewindAgent(project, terminal, plan, code, it)
+            val answer = rewinds.ask(if (stop) STOP_REWIND_TIMEOUT_MS else REWIND_TIMEOUT_MS) {
+                client.rewindAgent(project, terminal, plan, code, it, stop)
             }
         ) {
             is MacAnswer.Reply -> answer.value.error
@@ -347,6 +348,10 @@ class ConversationStore(private val session: MacSession) : SessionStore {
 
         // The Mac walks Claude's list a row at a time, reading the screen as it goes.
         private const val REWIND_TIMEOUT_MS = 60_000L
+
+        // Stopping a turn first can take the Mac up to 15s more.
+        private const val STOP_REWIND_TIMEOUT_MS = 80_000L
+
         private const val IMAGE_FAILED = "Couldn't load the image."
 
         // How long a prompt sent to an agent that isn't working may take to show up.

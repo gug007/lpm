@@ -152,6 +152,11 @@ extension DemoServer {
         return (shown, nil)
     }
 
+    /// The question the tab's agent waits on, if it asks one.
+    func demoQuestion(terminal: String, project: String) -> AgentDialog? {
+        waitingStatus(project: project, terminal: terminal).flatMap { demoDialog(terminal: terminal, key: $0.key) }
+    }
+
     private func waitingStatus(project: String, terminal: String) -> DemoWorld.Status? {
         guard let idx = world.projectIndex(project) else { return nil }
         return world.projects[idx].status.first { $0.paneID == terminal && $0.value == "Waiting" }

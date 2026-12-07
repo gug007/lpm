@@ -102,6 +102,8 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
   let queue: string[] = [];
   let pendingIntent: ReplyIntent | undefined;
   let pendingSteps: AgentStep[] | undefined;
+  // When the turn now waiting on you, with none running, started.
+  let waitingFrom: number | null = null;
   let keepAlive = 0;
   let exiting: "c" | "d" | null = null;
   let commit: string[] = [];
@@ -174,6 +176,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     }
     pendingSteps = undefined;
     pendingIntent = undefined;
+    waitingFrom = null;
     fresh = false;
     const startedAt = Date.now();
     recordPrompt(sessionId, text, startedAt, demoTurn(launch.kind, model, effort));
@@ -282,6 +285,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     while (t.revealed < t.steps.length) revealNext(t);
     const landedAt = land(t, false);
     pendingIntent = t.intent;
+    waitingFrom = t.intent ? t.startedAt : null;
     host.status({ value: t.intent ? "Waiting" : "Done", turnStart: t.startedAt, endedAt: landedAt });
     if (queue.length) {
       const next = queue.join("\n");
@@ -328,6 +332,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     }
     pendingIntent = seed.answer?.intent;
     pendingSteps = seed.answer?.steps;
+    waitingFrom = now - seed.ageMs;
     host.status({ value: "Waiting", turnStart: now - seed.ageMs });
   }
 
@@ -340,6 +345,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     work = 0;
     pendingIntent = undefined;
     pendingSteps = undefined;
+    waitingFrom = null;
     host.status(null);
   }
 
@@ -393,11 +399,19 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     }, EXIT_ARM_MS);
   }
 
-  // Esc mid-turn stops it. At Claude's prompt a second Esc soon after the first
-  // empties what's typed, as Claude Code's does: lpm sends two to take back a
-  // prompt Claude put there on a stop.
+  // Esc mid-turn stops it, and lets go of a question the turn waits on as a
+  // real Claude's dialog goes. At Claude's prompt a second Esc soon after the
+  // first empties what's typed, as Claude Code's does: lpm sends two to take
+  // back a prompt Claude put there on a stop.
   function escape() {
     if (turn) return interrupt();
+    if (waitingFrom !== null) {
+      host.status({ value: "Done", turnStart: waitingFrom, endedAt: Date.now() });
+      waitingFrom = null;
+      pendingIntent = undefined;
+      pendingSteps = undefined;
+      return;
+    }
     if (launch.kind !== "claude" || !editor.text) return;
     if (clearTimer) {
       clearTimeout(clearTimer);

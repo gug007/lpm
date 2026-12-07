@@ -53,13 +53,18 @@ export function agentInput(rows: string[]): string | null {
   return INPUT.exec(rows[top + 1] ?? "")?.[1] ?? null;
 }
 
-const words = (text: string) => text.split(/\s+/).filter(Boolean).join(" ");
+// How Claude shows a long paste or an image, numbered across the session,
+// where lpm's prompt has its own numbering or the text itself.
+const LABELS = /\[(?:Pasted text|Image) #\d+[^\]]*\]/g;
+
+/** The words of `text` without the labels Claude shows for pastes and images. */
+export const bare = (text: string) => text.replace(LABELS, " ").split(/\s+/).filter(Boolean).join(" ");
 
 /** Whether a row of the list shows `prompt`: its first line, cut with "…" when
  *  it doesn't fit or more lines follow. */
 export function showsPrompt(row: string, prompt: string): boolean {
-  const line = words(prompt.split("\n").find((l) => l.trim()) ?? "");
-  const shown = words(row);
+  const line = bare(prompt.split("\n").find((l) => l.trim()) ?? "");
+  const shown = bare(row);
   if (shown.endsWith("…")) {
     const head = shown.slice(0, -1).trimEnd();
     return head !== "" && line.startsWith(head);

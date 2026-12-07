@@ -194,6 +194,12 @@ at(47500, 'rewindAgent', project='storefront', terminalId='demo-storefront-claud
    restore='conversation', reqId='r1')
 at(47600, 'rewindAgent', project='storefront', terminalId='demo-storefront-claude', prompt='more', skip=0,
    restore='both', reqId='r2')
+# while it answers, a rewind waits for it, unless it asks to stop the turn first
+at(47700, 'in', id='demo-storefront-claude', d='again\r')
+at(47800, 'rewindAgent', project='storefront', terminalId='demo-storefront-claude', prompt='again', skip=0,
+   restore='conversation', reqId='r3')
+at(47900, 'rewindAgent', project='storefront', terminalId='demo-storefront-claude', prompt='again', skip=0,
+   restore='conversation', stop=True, reqId='r4')
 
 # lifecycle
 at(5000, 'start', name='api-gateway', profile='')

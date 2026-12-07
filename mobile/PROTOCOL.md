@@ -2170,12 +2170,16 @@ its file checkpoints go back together.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "rewindAgent", "project": "<name>", "terminalId": "<id>", "item": "<conversation entry id>", "prompt": "…", "skip": N, "restore": "both"\|"conversation", "reqId"?: <any> }` | `{ "t": "rewindAgent", "ok": true, "reqId": <any> }` / `{ "t": "rewindAgent", "ok": false, "error": "…", "reqId": <any> }` — `prompt` is the conversation prompt's text; Claude's list shows its first line. `skip` is how many later prompts read the same, passed on the way up the list. `both` restores the files from Claude's checkpoints as well as the conversation. Refused unless the tab runs Claude Code between turns (not working, not `Waiting`). Once Claude has gone back, the Mac clears the prompt it put back in the agent's input, and the phone puts it in its own composer instead. Runs off the read loop and can take several seconds; `error` is a sentence to show the user |
+| `{ "t": "rewindAgent", "project": "<name>", "terminalId": "<id>", "item": "<conversation entry id>", "prompt": "…", "skip": N, "restore": "both"\|"conversation", "stop"?: true, "reqId"?: <any> }` | `{ "t": "rewindAgent", "ok": true, "reqId": <any> }` / `{ "t": "rewindAgent", "ok": false, "error": "…", "reqId": <any> }` — `prompt` is the conversation prompt's text; Claude's list shows its first line. `skip` is how many later prompts read the same, passed on the way up the list. `both` restores the files from Claude's checkpoints as well as the conversation. Refused unless the tab runs Claude Code between turns (not working, not `Waiting`), or with `stop`: then a turn in progress is stopped first, as Esc does, and the Mac waits for it to end (an older Mac ignores `stop` and refuses). A prompt Claude handed back into its input as it stopped is cleared first; when that is `prompt` itself (`skip` 0), Claude has already let go of it and the Mac replies `ok` without a `/rewind`. Once Claude has gone back, the Mac clears the prompt it put back in the agent's input, and the phone puts it in its own composer instead. Runs off the read loop and can take several seconds; `error` is a sentence to show the user |
 
 Claude writes nothing to its transcript when it goes back, so once it has, the
 Mac's conversation for that session stops short of `item` (a reset `conversation`
 frame to every watch) until the next prompt sent from there takes the later turns
 out of the transcript itself.
+
+"Edit and Resend" on a Claude Code prompt sends `rewindAgent` with `stop` once
+the edited prompt is ready, then on `ok` sends the composer's text and pictures as
+its Send does, so the edit takes the prompt's place, as the desktop's does.
 
 #### Live Activity
 

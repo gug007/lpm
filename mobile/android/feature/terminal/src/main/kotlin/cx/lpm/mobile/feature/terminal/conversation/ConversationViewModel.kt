@@ -256,9 +256,13 @@ class ConversationViewModel @AssistedInject constructor(
     fun canRewind(): Boolean = conversations?.canRewind("claude") == true
 
     /** Has Claude Code go back to before [plan]'s prompt; what went wrong, or null. */
-    suspend fun rewind(plan: ConversationRewind.Plan, code: Boolean): String? =
-        conversations?.rewind(target.terminal, target.project, plan, code)
-            ?: return "lpm isn't connected to your Mac right now."
+    suspend fun rewind(plan: ConversationRewind.Plan, code: Boolean): String? {
+        val conversations = conversations ?: return "lpm isn't connected to your Mac right now."
+        val error = conversations.rewind(target.terminal, target.project, plan, code)
+        // Gone back, Claude asks nothing, even before its status says so.
+        if (error == null) dialogs?.forget(target.terminal)
+        return error
+    }
 
     /** The screen came up: the Mac pushes the conversation while it shows. */
     fun watch() {

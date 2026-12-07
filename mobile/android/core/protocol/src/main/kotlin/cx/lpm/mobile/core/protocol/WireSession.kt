@@ -207,8 +207,9 @@ sealed interface WireSession {
 
     /**
      * Have Claude Code go back to before [prompt] (the conversation's [item]), passing
-     * [skip] later prompts that read the same; [code] restores its files too. Only for a Mac whose `features`
-     * has "rewindAgent".
+     * [skip] later prompts that read the same; [code] restores its files too, and with
+     * [stop] a turn at work is stopped first instead of refused. Only for a Mac whose
+     * `features` has "rewindAgent".
      */
     fun rewindAgent(
         project: String,
@@ -217,7 +218,8 @@ sealed interface WireSession {
         prompt: String,
         skip: Int,
         code: Boolean,
-        reqId: String
+        reqId: String,
+        stop: Boolean = false
     ): String = frame("rewindAgent") {
         put("project", project)
         put("terminalId", terminalId)
@@ -225,6 +227,7 @@ sealed interface WireSession {
         put("prompt", prompt)
         put("skip", skip)
         put("restore", if (code) "both" else "conversation")
+        if (stop) put("stop", true)
         put("reqId", reqId)
     }
 

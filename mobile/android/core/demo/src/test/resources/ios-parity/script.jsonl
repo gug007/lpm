@@ -403,6 +403,9 @@
 {"at": 47400, "frame": {"t": "conversationPage", "id": "demo-storefront-claude", "project": "storefront", "before": "demo-storefront-claude/ask", "reqId": "c-p"}}
 {"at": 47500, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "nope", "skip": 0, "restore": "conversation", "reqId": "r1"}}
 {"at": 47600, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "more", "skip": 0, "restore": "both", "reqId": "r2"}}
+{"at": 47700, "frame": {"t": "in", "id": "demo-storefront-claude", "d": "again\r"}}
+{"at": 47800, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "again", "skip": 0, "restore": "conversation", "reqId": "r3"}}
+{"at": 47900, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "again", "skip": 0, "restore": "conversation", "stop": true, "reqId": "r4"}}
 {"at": 48000, "frame": {"t": "gitCheckout", "project": "storefront", "branch": "main", "remote": ""}}
 {"at": 48000, "frame": {"t": "gitCheckout", "project": "storefront", "branch": "fix/cart-badge", "remote": ""}}
 {"at": 48500, "frame": {"t": "gitCheckout", "project": "storefront", "branch": "release", "remote": "origin"}}

@@ -59,24 +59,28 @@ internal class ConversationRewindState(
     fun Shown(modifier: Modifier = Modifier) {
         asking?.let { plan -> ConversationRewindPrompt(plan, { go(plan, it) }, { asking = null }) }
         failure?.let { ConversationRewindFailed(it) { failure = null } }
-        if (busy) {
-            val colors = LpmTheme.colors
-            Row(
-                modifier
-                    .padding(bottom = 12.dp)
-                    .background(colors.secondarySystemBackground, CircleShape)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ActivityIndicator()
-                Text(
-                    text = stringResource(R.string.conversation_rewinding),
-                    style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.label
-                )
-            }
-        }
+        if (busy) ConversationRewinding(modifier)
+    }
+}
+
+/** Claude Code going back to before a prompt, which takes a few seconds. */
+@Composable
+internal fun ConversationRewinding(modifier: Modifier = Modifier) {
+    val colors = LpmTheme.colors
+    Row(
+        modifier
+            .padding(bottom = 12.dp)
+            .background(colors.secondarySystemBackground, CircleShape)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ActivityIndicator()
+        Text(
+            text = stringResource(R.string.conversation_rewinding),
+            style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.label
+        )
     }
 }
 

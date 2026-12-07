@@ -147,6 +147,11 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         }
     }
 
+    /** The agent was stopped: what it asked is gone. */
+    fun forget(terminal: String) {
+        if (terminal in mutable.value.reads) mutable.update { it.copy(reads = it.reads - terminal) }
+    }
+
     /** A read from the Mac: a dialog that changed or went away drops what was said of the last. */
     fun apply(read: AgentDialogRead) {
         val terminal = read.terminalId

@@ -146,8 +146,9 @@ internal fun DemoServer.claudeRespond(
     }
     demoSetAgentStatus(project = project, entries = listOf(statusEntry(id, "Running", 10)))
     emit(id, "\r\n")
+    val stops = term.stops
     pushAfter(1.1) {
-        if (demoTerminal(id) == null) return@pushAfter null
+        if (demoTerminal(id)?.stops != stops) return@pushAfter null
         val text = drawnAck(ack) + "\r\n\r\n$BOLD>$RESET "
         appendBuffer(id, text)
         demoConversationText(id, ack)
@@ -165,12 +166,13 @@ internal fun DemoServer.startClaudeScript(id: String) {
     if (term.scriptStarted) return
     updateTerminal(id) { it.scriptStarted = true }
     val project = term.project
+    val stops = term.stops
     demoSetAgentStatus(project = project, entries = listOf(statusEntry(id, "Running", 10)))
     val steps = claudeScriptSteps
     steps.forEachIndexed { i, (at, text) ->
         val last = i == steps.lastIndex
         pushAfter(at) {
-            if (demoTerminal(id) == null) return@pushAfter null
+            if (demoTerminal(id)?.stops != stops) return@pushAfter null
             appendBuffer(id, text)
             demoConversationStep(id, i)
             if (!last) return@pushAfter mapOf("t" to "o", "id" to id, "d" to text)

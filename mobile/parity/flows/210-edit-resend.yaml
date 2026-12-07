@@ -1,0 +1,60 @@
+# Edit and Resend on a Claude Code prompt takes its place: the prompt goes back in
+# the composer under a line saying sending rewinds to it, and Send asks whether to
+# restore the files changed since, has Claude stop and go back to before the
+# prompt, then sends the edit. In Demo Mode the sample run's prompt is followed by
+# four edited files and the cart badge question, which the stop dismisses.
+appId: cx.lpm.mobile
+name: 210-edit-resend
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Update the cart badge to match.*"
+    timeout: 60000
+# Once the question's card is in, the list stays where it's scrolled to.
+- scrollUntilVisible:
+    element: "Option 2: Not now"
+    direction: DOWN
+- repeat:
+    while:
+      notVisible: "Implement the checkout redesign.*"
+    times: 10
+    commands:
+      - swipe:
+          start: "50%, 30%"
+          end: "50%, 70%"
+          duration: 800
+- swipe:
+    start: "50%, 30%"
+    end: "50%, 45%"
+    duration: 800
+- longPressOn: "Implement the checkout redesign.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Edit and Resend"
+- extendedWaitUntil:
+    visible: "Editing your .*prompt · sending rewinds to here"
+    timeout: 5000
+- takeScreenshot: 1-editing
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Rewind and resend this prompt\\?"
+    timeout: 5000
+- assertVisible: "4 files changed since then.*"
+- takeScreenshot: 2-ask
+- tapOn: "Chat Only"
+- extendedWaitUntil:
+    visible: "Noted.*"
+    timeout: 15000
+- assertNotVisible: "Editing your .*"
+- assertNotVisible: "Update the cart badge to match.*"
+- assertNotVisible: "Option 1: Yes, update it"
+- takeScreenshot: 3-resent

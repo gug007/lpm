@@ -290,8 +290,11 @@ fun LpmClient.rewindAgent(
     terminalId: String,
     plan: ConversationRewind.Plan,
     code: Boolean,
-    reqId: String
-) = send(Wire.rewindAgent(project, terminalId, plan.item, plan.prompt, plan.skip, code, reqId))
+    reqId: String,
+    stop: Boolean = false
+) = send(
+    Wire.rewindAgent(project, terminalId, plan.item, plan.prompt, plan.skip, code, reqId, stop)
+)
 
 fun LpmClient.startProject(name: String, profile: String = "") = send(Wire.start(name, profile))
 

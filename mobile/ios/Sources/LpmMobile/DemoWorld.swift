@@ -163,6 +163,9 @@ struct DemoWorld {
         var logTickArmed = false
         var responding = false
         var ackCount = 0
+        // Its turns stopped, as Esc stops one: what the sample run or a reply had
+        // still to come from before a stop never lands.
+        var stops = 0
         // Its shell ran `exit`: the tab stays, as on the Mac, until it is restarted.
         var exited = false
         // The Claude account a Claude tab runs as, and while it moves to another:

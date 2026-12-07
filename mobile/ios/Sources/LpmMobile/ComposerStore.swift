@@ -53,6 +53,8 @@ struct ComposerTab: Identifiable {
     let id = UUID()
     var text: String = ""
     var attachments: [Attachment] = []
+    /// The sent prompt this one takes the place of.
+    var editing: ComposerEditing?
 
     var preview: String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)

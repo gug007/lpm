@@ -65,6 +65,7 @@ struct TerminalComposer: View {
     @State private var dupSeed: DupSeed?
     @State private var toast: ComposerToast?
     @State private var pendingLog: PendingLog?
+    @State private var resend: ComposerResend?
     // Memoized @-mention results: the expensive filter over the (unbounded) source
     // arrays runs once per mention-fragment change into these, instead of ~6× per
     // keystroke via the menu args / animation values.
@@ -123,6 +124,8 @@ struct TerminalComposer: View {
     private var answerOn: Bool { answerKind != nil }
     /// The agent's question this message box writes the answer for (AskAnswer.swift).
     private var askTarget: AskAnswerTarget? { model.agentDialogs.answers.targets[termId] }
+    /// The sent prompt Send takes the place of; an answer being written comes first.
+    private var editing: ComposerEditing? { askTarget == nil ? store.editing : nil }
     /// The desktop's `--accent-violet`, which marks a prompt that comes back as
     /// something other than text.
     private static let answerAccent = ActionTint("violet")?.accent ?? .purple
@@ -351,6 +354,7 @@ struct TerminalComposer: View {
             .animation(.easeOut(duration: 0.15), value: store.transforming)
             .animation(.easeOut(duration: 0.15), value: answerOn)
             .animation(.easeOut(duration: 0.15), value: askTarget != nil)
+            .animation(.easeOut(duration: 0.15), value: editing)
             .animation(.easeOut(duration: 0.2), value: store.waiting)
             .onAppear {
                 if terminalTools {
@@ -416,6 +420,14 @@ struct TerminalComposer: View {
                                       onRestore: { store.restoreText($0.text, tabId: $0.tab) }))
             .modifier(SlowLinkToast(toast: $toast))
             .modifier(ComposerAskAnswerWatch(store: store))
+            .modifier(ComposerResendPrompt(resend: $resend, rewind: { plan, code in
+                await model.rewind(project: project, terminal: termId, plan: plan, code: code, stop: true)
+            }, onRewound: { tab in
+                guard let index = store.tabs.firstIndex(where: { $0.id == tab }) else { return }
+                store.switchTab(index)
+                store.editing = nil
+                sendTyped()
+            }))
     }
 
     @ViewBuilder private func dupSheet(_ seed: DupSeed) -> some View {
@@ -468,6 +480,11 @@ struct TerminalComposer: View {
                 ComposerAskBanner(target: askTarget, canSend: canSend,
                                   onApprove: { sendComposed(approve: true) },
                                   onCancel: { model.agentDialogs.answers.clear(termId) })
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+            }
+            if let editing {
+                ComposerEditBanner(editing: editing) { store.editing = nil }
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             }
@@ -977,10 +994,23 @@ struct TerminalComposer: View {
 
     // MARK: actions
 
+    /// Editing a sent prompt, Send has Claude go back to before it first.
+    private func send() {
+        guard !expandingCommand, !takeActive, resend == nil else { return }
+        if let editing, sendState.sendsTyped {
+            guard let plan = editing.plan(model.conversations.list(termId).items) else {
+                store.editing = nil
+                return sendTyped()
+            }
+            resend = ComposerResend(plan: plan, tab: store.activeTab.id)
+            return
+        }
+        sendTyped()
+    }
+
     /// Sending `/name args` for one of the user's lpm commands sends its prompt
     /// instead, filled in by the Mac.
-    private func send() {
-        guard !expandingCommand, !takeActive else { return }
+    private func sendTyped() {
         if !answerOn, askTarget == nil, lpmCommandsOn, let run = LpmCommandRules.parseRun(store.text),
            let cmd = lpmCommand(run.name), askReply == .prompt {
             runLpmCommand(cmd.name, args: run.args)

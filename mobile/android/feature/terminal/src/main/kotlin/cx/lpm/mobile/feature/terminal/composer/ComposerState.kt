@@ -48,7 +48,9 @@ data class Attachment(
 data class ComposerTab(
     val text: String = "",
     val attachments: List<Attachment> = emptyList(),
-    val id: String = UUID.randomUUID().toString()
+    val id: String = UUID.randomUUID().toString(),
+    /** The sent prompt this one takes the place of: Send rewinds Claude Code to before it. */
+    val editing: ComposerEdit? = null
 ) {
     val preview: String
         get() {
@@ -109,6 +111,9 @@ data class ComposerState(
     val focusAsked: Int = 0
 ) {
     val activeTab: ComposerTab get() = tabs.getOrNull(activeIndex) ?: ComposerTab()
+
+    /** The sent prompt the prompt on screen takes the place of. */
+    val editing: ComposerEdit? get() = tabs.getOrNull(activeIndex)?.editing
     val text: String get() = tabs.getOrNull(activeIndex)?.text.orEmpty()
     val attachments: List<Attachment> get() = tabs.getOrNull(activeIndex)?.attachments.orEmpty()
 

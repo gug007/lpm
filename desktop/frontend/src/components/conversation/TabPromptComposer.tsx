@@ -37,7 +37,7 @@ type Hand = (text: string, images: Record<string, string>) => Promise<boolean>;
 
 // The terminal input, drawn in a sent prompt's place and holding it: the same
 // field, tools, model and Send. Sent, it goes to the tab as the input's Send
-// does, into the turn while the agent works.
+// does, once the edit's `before` has gone back to before the prompt it replaces.
 export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: PromptComposerTab }) {
   const { terminalId, historyKey, projectName, cwd } = tab;
   const session = tab.session();
@@ -79,6 +79,7 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
     if (heldBySwitch(terminalId)) return false;
     if (tab.agentAway()) return false;
     const payload = await buildTerminalPayload(terminalId, text, images);
+    if (edit.before && !(await edit.before())) return false;
     if (!sendToTerminal(projectName, terminalId, payload)) {
       toast.error("Couldn't send it: the terminal isn't running");
       return false;

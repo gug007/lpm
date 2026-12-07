@@ -5,9 +5,10 @@ import SwiftUI
 /// ConversationRewind.tsx.
 struct ConversationRewindPrompt: ViewModifier {
     @Binding var plan: ConversationRewind.Plan?
+    /// Claude is going back, from here or from the composer's edit of a prompt.
+    let busy: Bool
     let rewind: (ConversationRewind.Plan, Bool) async -> String?
     let onCompose: (String) -> Void
-    @State private var busy = false
     @State private var failure: String?
 
     func body(content: Content) -> some View {
@@ -63,10 +64,8 @@ struct ConversationRewindPrompt: ViewModifier {
     }
 
     private func run(_ plan: ConversationRewind.Plan, code: Bool) {
-        busy = true
         Task {
             let error = await rewind(plan, code)
-            busy = false
             if let error {
                 Haptics.warning()
                 failure = error

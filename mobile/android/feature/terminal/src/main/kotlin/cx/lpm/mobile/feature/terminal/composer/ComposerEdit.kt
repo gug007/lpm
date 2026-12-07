@@ -1,0 +1,25 @@
+package cx.lpm.mobile.feature.terminal.composer
+
+import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.model.TerminalInfo
+
+/** A sent prompt the composer's text replaces, by its conversation entry, and when it was sent. */
+data class ComposerEdit(val item: String, val at: Long?)
+
+/**
+ * "Edit and Resend": the prompt's words and pictures go to [term]'s composer. Where Claude
+ * Code can rewind, the composer then edits that prompt, so its Send takes the prompt's place.
+ */
+internal fun MacSession.editPrompt(term: TerminalInfo, text: String, item: String, images: Int) {
+    val composer = store<ComposerSessions>().store(term.id, term.project, term.label)
+    composer.appendParagraph(text)
+    val conversations = store<ConversationStore>()
+    if (conversations.canRewind(term.cli)) {
+        val at = conversations.state.value.lists[term.id]?.items?.firstOrNull { it.id == item }?.at
+        composer.edit(ComposerEdit(item, at))
+        store<AskAnswerStore>().clear(term.id)
+    }
+    if (!conversations.showsImages) return
+    composer.addPictures(images) { conversations.imageData(term.id, term.project, item, it) }
+}

@@ -79,6 +79,18 @@ describe("an agent session", () => {
     expect(a.last()?.value).toBe("Done");
   });
 
+  it("lets go of the question a reply ends with on Esc, as Claude's dialog goes", () => {
+    const a = agent({ kind: "codex", prompt: "fix the failing build" });
+    vi.advanceTimersByTime(5000);
+    expect(a.last()).toMatchObject({ value: "Waiting", turnStart: NOW });
+    a.session.input("\x1b");
+    expect(a.last()).toMatchObject({ value: "Done", turnStart: NOW });
+    a.session.input("\x1b[200~yes\x1b[201~");
+    a.session.input("\r");
+    vi.advanceTimersByTime(5000);
+    expect(a.output()).not.toContain("All three TODOs in this project are resolved");
+  });
+
   it("answers anything but a yes afresh", () => {
     const a = agent({ kind: "codex", prompt: "fix the failing build" });
     vi.advanceTimersByTime(5000);

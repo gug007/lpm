@@ -471,6 +471,8 @@ final class AppModel {
     @ObservationIgnored var answerWaiters: [String: CheckedContinuation<String??, Never>] = [:]
     // Rewinds sent to the Mac, waiting on its word.
     @ObservationIgnored var rewindWaiters: [String: CheckedContinuation<String??, Never>] = [:]
+    /// The tabs whose agent is going back to before a prompt.
+    var rewinding: Set<String> = []
     @ObservationIgnored let liveActivities = LiveActivityController()
     // Guards the opportunistic host migration in onState against overlapping
     // re-probes while one is already in flight.

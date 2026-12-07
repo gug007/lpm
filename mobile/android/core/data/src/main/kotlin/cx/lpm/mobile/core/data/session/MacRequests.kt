@@ -22,16 +22,20 @@ internal class MacRequests<T : Any>(private val timeoutMs: Long) {
     private val waiting = mutableMapOf<String, CompletableDeferred<T?>>()
 
     /** The answer to what [send] sends; null when none comes or the connection drops. */
-    suspend fun request(send: (reqId: String) -> Unit): T? = (ask(send) as? MacAnswer.Reply)?.value
+    suspend fun request(send: (reqId: String) -> Unit): T? =
+        (ask(send = send) as? MacAnswer.Reply)?.value
 
-    /** As [request], telling an answer that never came from a connection that dropped. */
-    suspend fun ask(send: (reqId: String) -> Unit): MacAnswer<T> {
+    /**
+     * As [request], telling an answer that never came from a connection that dropped; [wait]
+     * for one that takes longer than most.
+     */
+    suspend fun ask(wait: Long = timeoutMs, send: (reqId: String) -> Unit): MacAnswer<T> {
         val reqId = UUID.randomUUID().toString()
         val reply = CompletableDeferred<T?>()
         waiting[reqId] = reply
         return try {
             send(reqId)
-            val value = withTimeoutOrNull(timeoutMs) { reply.await() }
+            val value = withTimeoutOrNull(wait) { reply.await() }
             when {
                 value != null -> MacAnswer.Reply(value)
                 reply.isCompleted -> MacAnswer.None(MacRequestError.Disconnected)

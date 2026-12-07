@@ -717,8 +717,9 @@ extension DemoServer {
         updateTerminal(id) { $0.responding = true; if custom == nil { $0.ackCount += 1 } }
         demoSetAgentStatus(project: project, entries: [statusEntry(id, "Running", 10)])
         emit(id, "\r\n")
+        let stops = term.stops
         pushAfter(1.1) { [weak self] in
-            guard let self, self.demoTerminal(id) != nil else { return nil }
+            guard let self, self.demoTerminal(id)?.stops == stops else { return nil }
             let text = ack + "\r\n\r\n\(bold)>\(reset) "
             self.appendBuffer(id, text)
             self.demoRecordAnswer(id, ansi: ack)
@@ -741,7 +742,7 @@ extension DemoServer {
         for (i, step) in steps.enumerated() {
             let last = i == steps.count - 1
             pushAfter(step.0) { [weak self] in
-                guard let self, self.demoTerminal(id) != nil else { return nil }
+                guard let self, self.demoTerminal(id)?.stops == term.stops else { return nil }
                 self.appendBuffer(id, step.1)
                 if step.1.hasPrefix(textDot) { self.demoRecordAnswer(id, ansi: step.1) }
                 self.demoConversationStep(id, i)
@@ -878,7 +879,7 @@ extension DemoServer {
 
     /// A status entry the way an agent's hooks report one: the key carries the
     /// provider (`claude_code_<session>`), `paneID` the terminal it came from.
-    private func statusEntry(_ terminal: String, _ value: String, _ priority: Int) -> [String: Any] {
+    func statusEntry(_ terminal: String, _ value: String, _ priority: Int) -> [String: Any] {
         ["key": "claude_code_\(terminal)", "value": value, "priority": priority,
          "timestamp": Int(Date().timeIntervalSince1970 * 1000), "paneID": terminal]
     }
@@ -914,7 +915,7 @@ extension DemoServer {
         return 2
     }
 
-    private func emit(_ id: String, _ text: String) {
+    func emit(_ id: String, _ text: String) {
         appendBuffer(id, text)
         push(["t": "o", "id": id, "d": text])
     }

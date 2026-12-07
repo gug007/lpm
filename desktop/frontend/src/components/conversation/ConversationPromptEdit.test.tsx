@@ -2,10 +2,17 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 import type { ComposerValue } from "../../composerValue";
 import type { PromptItem } from "../../conversation/types";
 import { ConversationPrompt } from "./ConversationPrompt";
-import { ConversationScopeContext, type ConversationScope, type PromptEdit } from "./conversationScope";
+import {
+  ConversationScopeContext,
+  ConversationStateContext,
+  type ConversationScope,
+  type ConversationState,
+  type PromptEdit,
+} from "./conversationScope";
 import { ConversationKeptContext } from "./useKept";
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -38,13 +45,16 @@ function composer(edit: PromptEdit) {
   );
 }
 
-function draw(prompt = item) {
+function draw(prompt = item, resend?: ConversationState["resend"]) {
+  const state = createStore<ConversationState>(() => ({ live: false, revealed: false, stopped: new Map(), resend }));
   act(() =>
     root.render(
       <ConversationScopeContext.Provider value={scope}>
-        <ConversationKeptContext.Provider value={kept}>
-          <ConversationPrompt item={prompt} />
-        </ConversationKeptContext.Provider>
+        <ConversationStateContext.Provider value={state}>
+          <ConversationKeptContext.Provider value={kept}>
+            <ConversationPrompt item={prompt} />
+          </ConversationKeptContext.Provider>
+        </ConversationStateContext.Provider>
       </ConversationScopeContext.Provider>,
     ),
   );
@@ -93,6 +103,22 @@ describe("ConversationPrompt editing", () => {
     expect(container.textContent).toContain("Editing your");
     expect(container.textContent).toContain("esc to cancel");
     expect(scope.edit).not.toHaveBeenCalled();
+  });
+
+  it("sends the edit as a new prompt where the agent can't rewind", () => {
+    draw();
+    click(button("Edit and resend"));
+    expect(opened.at(-1)?.before).toBeUndefined();
+    expect(container.textContent).not.toContain("rewinds");
+  });
+
+  it("rewinds to before the prompt it takes the place of, where the agent can", async () => {
+    const resend = vi.fn(async () => true);
+    draw(item, resend);
+    click(button("Edit and resend"));
+    expect(container.textContent).toContain("prompt · sending rewinds to here · esc to cancel");
+    expect(await opened.at(-1)?.before?.()).toBe(true);
+    expect(resend).toHaveBeenCalledWith(item);
   });
 
   it("puts the bubble back on Esc or Cancel", () => {

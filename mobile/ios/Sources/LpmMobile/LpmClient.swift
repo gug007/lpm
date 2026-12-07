@@ -1485,9 +1485,10 @@ final class LpmClient: NSObject {
     func writeAgentDialog(_ read: AgentDialogRead, option: String, text: String, approve: Bool, reqId: String) {
         send(Wire.writeAgentDialog(read, option: option, text: text, approve: approve, reqId: reqId))
     }
-    func rewindAgent(project: String, terminalId: String, plan: ConversationRewind.Plan, code: Bool, reqId: String) {
+    func rewindAgent(project: String, terminalId: String, plan: ConversationRewind.Plan, code: Bool,
+                     stop: Bool = false, reqId: String) {
         send(Wire.rewindAgent(project: project, terminalId: terminalId, item: plan.item, prompt: plan.prompt,
-                              skip: plan.skip, code: code, reqId: reqId))
+                              skip: plan.skip, code: code, stop: stop, reqId: reqId))
     }
     func requestActionPopup(project: String, action: String, fresh: Bool) {
         send(Wire.actionPopup(project: project, action: action, fresh: fresh))

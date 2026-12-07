@@ -93,6 +93,7 @@ internal fun ComposerHost(
     )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val resending by viewModel.resending.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -264,7 +265,8 @@ internal fun ComposerHost(
                     }
                 },
                 onCancelAsk = viewModel::cancelAsk,
-                onBackToMain = viewModel::backToMain
+                onBackToMain = viewModel::backToMain,
+                onCancelEdit = viewModel::cancelEdit
             ),
             dictationStrip = { stripModifier ->
                 DictationStrip(
@@ -397,6 +399,19 @@ internal fun ComposerHost(
                     showHistory = true
                 },
                 onRestore = { viewModel.restore(it) }
+            ),
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+        ComposerResendShown(
+            state = resending,
+            actions = ComposerResendActions(
+                onRewind = viewModel::resendRewinding,
+                onDismissAsk = viewModel::dismissResendAsk,
+                onDismissFailure = viewModel::dismissResendFailure,
+                onSent = {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    full = false
+                }
             ),
             modifier = Modifier.align(Alignment.TopCenter)
         )

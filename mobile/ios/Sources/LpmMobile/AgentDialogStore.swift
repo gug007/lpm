@@ -216,6 +216,12 @@ final class AgentDialogStore {
         return true
     }
 
+    /// The agent was stopped: what it asked is gone.
+    func forget(_ terminal: String) {
+        reads[terminal] = nil
+        answers.clear(terminal)
+    }
+
     /// Whether a pick of this dialog went through and the agent hasn't moved on yet.
     func isAnswered(_ read: AgentDialogRead) -> Bool {
         guard let id = read.dialog?.id else { return false }

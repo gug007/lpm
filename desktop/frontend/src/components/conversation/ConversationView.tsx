@@ -12,7 +12,6 @@ import { conversationRows, livePlan, rowHolds } from "../../conversation/rows";
 import { firstNew, seenEntry } from "../../conversation/seen";
 import { startsTurn } from "../../conversation/teammates";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
-import type { PromptItem } from "../../conversation/types";
 import { usePendingPrompts } from "../../conversation/usePendingPrompts";
 import { useLateAsk } from "../../conversation/useLateAsk";
 import { usePromptAhead } from "../../conversation/usePromptAhead";
@@ -50,6 +49,7 @@ import {
 import { useConversationFind } from "./useConversationFind";
 import { useFindIntent } from "./useFindIntent";
 import { useHandedBack } from "./useHandedBack";
+import { useRewind } from "./useRewind";
 import { useAgentTray } from "./useAgentTray";
 import { useConversationScroll } from "./useConversationScroll";
 import { useEarlierNearTop } from "./useEarlierNearTop";
@@ -222,16 +222,23 @@ export function ConversationView({
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
   const newest = last?.id;
   const tokens = useMemo(() => turnTokens(list.items), [list.items]);
-  const [rewinding, setRewinding] = useState<PromptItem | null>(null);
-  const rewind = provider === "claude" && !feed.live ? setRewinding : undefined;
+  const { rewind, resend, ask } = useRewind({
+    terminalId,
+    projectName,
+    session,
+    items: list.items,
+    working: live,
+    turnLive: feed.live,
+    edit: actions.edit,
+  });
   const preview = useMemo(() => (working ? previewedEdit(list.items) : undefined), [working, list.items]);
   const compaction = useMemo(
     () => list.items.findLast((item) => item.kind === "notice" && item.notice === "compacted")?.id,
     [list.items],
   );
   const state = useMemo<ConversationState>(
-    () => ({ live: feed.live, revealed, newest, stopped, rewind, preview, meter, compaction }),
-    [feed.live, revealed, newest, stopped, rewind, preview, meter, compaction],
+    () => ({ live: feed.live, revealed, newest, stopped, rewind, resend, preview, meter, compaction }),
+    [feed.live, revealed, newest, stopped, rewind, resend, preview, meter, compaction],
   );
   const needsYou = status?.state === "needs-you" && !ahead;
   const lateAsk = useLateAsk(needsYou, busy);
@@ -367,12 +374,7 @@ export function ConversationView({
             />
           )}
         </section>
-        <ConversationRewind
-          terminalId={terminalId}
-          item={rewinding}
-          items={list.items}
-          onClose={() => setRewinding(null)}
-        />
+        <ConversationRewind ask={ask} />
       </ConversationStateProvider>
       </ConversationKeptContext.Provider>
     </ConversationScopeContext.Provider>

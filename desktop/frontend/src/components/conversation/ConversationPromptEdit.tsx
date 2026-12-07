@@ -3,7 +3,7 @@ import type { ComposerImage, ComposerValue } from "../../composerValue";
 import type { PromptItem } from "../../conversation/types";
 import { isImeComposing } from "../../imeComposing";
 import { clockLabel } from "../../sendLater/time";
-import { useConversationScope } from "./conversationScope";
+import { useConversationScope, useConversationState } from "./conversationScope";
 import { usePromptImages } from "./usePromptImages";
 
 // The prompt as the composer holds it: each picture a chip ahead of the words.
@@ -13,9 +13,10 @@ function promptSeed(text: string, images: ComposerImage[]): ComposerValue {
 }
 
 // A sent prompt open in the tab's composer where its bubble was, its pictures
-// in it to keep or remove: sending it goes out as a new prompt, and Esc or
-// Cancel puts the bubble back. The pictures show as they were while they're
-// made ready.
+// in it to keep or remove: sending it rewinds Claude Code to before the prompt,
+// stopping it first if it's at work, and the edit takes the prompt's place;
+// another agent gets it as a new prompt. Esc or Cancel puts the bubble back.
+// The pictures show as they were while they're made ready.
 export function ConversationPromptEdit({
   item,
   pictures,
@@ -26,6 +27,7 @@ export function ConversationPromptEdit({
   onClose: () => void;
 }) {
   const { composer, drafts } = useConversationScope();
+  const resend = useConversationState((state) => state.resend);
   const kept = drafts.get(item.id);
   const images = usePromptImages(item, !kept);
   const done = () => {
@@ -49,11 +51,13 @@ export function ConversationPromptEdit({
           fresh: !kept,
           onChange: (value) => drafts.set(item.id, value),
           onDone: done,
+          before: resend && (() => resend(item)),
         })}
       </div>
       <div className="flex items-center gap-2">
         <span className="text-[11px] text-[var(--text-muted)]">
-          Editing your {item.at !== undefined && `${clockLabel(item.at)} `}prompt · esc to cancel
+          Editing your {item.at !== undefined && `${clockLabel(item.at)} `}prompt
+          {resend && " · sending rewinds to here"} · esc to cancel
         </span>
         <button
           type="button"

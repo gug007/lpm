@@ -142,6 +142,29 @@ class WireSessionTest {
     }
 
     @Test
+    fun aRewindSaysStopOnlyWhenItStopsTheTurnFirst() {
+        val head = """"t": "rewindAgent", "project": "api", "terminalId": "t-1", "item": "t-1/4",
+            "prompt": "Fix it", "skip": 1"""
+        assertFrame(
+            """{ $head, "restore": "conversation", "reqId": "r-6" }""",
+            Wire.rewindAgent("api", "t-1", "t-1/4", "Fix it", 1, code = false, reqId = "r-6")
+        )
+        assertFrame(
+            """{ $head, "restore": "both", "stop": true, "reqId": "r-7" }""",
+            Wire.rewindAgent(
+                "api",
+                "t-1",
+                "t-1/4",
+                "Fix it",
+                1,
+                code = true,
+                reqId = "r-7",
+                stop = true
+            )
+        )
+    }
+
+    @Test
     fun aWrittenAnswerNamesItsBoxAndSaysWhetherItApproves() {
         val dialog = AgentDialog(
             id = "0123456789abcdef",

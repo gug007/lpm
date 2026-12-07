@@ -71,10 +71,15 @@ internal fun DemoServer.demoConversationPrompt(id: String, text: String) {
 
 /**
  * Goes back to before the prompt Claude's list would show, passing `skip` later ones
- * that read the same; null when it did, else why not.
+ * that read the same, once a turn under way is stopped when `stop` asks; null when it
+ * did, else why not.
  */
 private fun DemoServer.demoRewind(o: Dict): String? {
     val id = o.string("terminalId").orEmpty()
+    if (demoBusy(id)) {
+        if (o["stop"] != true) return "Wait for the agent to finish, then rewind."
+        demoStopTurn(id)
+    }
     val prompt = o.string("prompt").orEmpty().trim()
     var skip = (o["skip"] as? Number)?.toInt() ?: 0
     val items = world.conversations[id].orEmpty()

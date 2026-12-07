@@ -191,6 +191,10 @@ private fun DemoServer.shownDialog(o: Dict): Pair<DemoDialog?, String?> {
     return shown to null
 }
 
+/** The question the tab's agent waits on, if it asks one. */
+internal fun DemoServer.demoQuestion(terminal: String, project: String): DemoDialog? =
+    waitingStatus(project, terminal)?.let { demoDialog(terminal, it.key) }
+
 private fun DemoServer.waitingStatus(project: String, terminal: String): DemoWorld.Status? {
     val idx = world.projectIndex(project) ?: return null
     return world.projects[idx].status.firstOrNull { it.paneID == terminal && it.value == "Waiting" }

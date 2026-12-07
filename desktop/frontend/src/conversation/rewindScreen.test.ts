@@ -70,6 +70,12 @@ describe("rewindScreen", () => {
     expect(showsPrompt("…", "anything")).toBe(false);
   });
 
+  it("knows a prompt with pictures without their marks", () => {
+    expect(showsPrompt("[Image #1] Fix the header", "Fix the header")).toBe(true);
+    expect(showsPrompt("[Image #1] [Image #2] Fix the header so it…", "Fix the header so it fits")).toBe(true);
+    expect(showsPrompt("[Image #1]", "Fix the header")).toBe(false);
+  });
+
   it("reads a rewound prompt back in the input", () => {
     const rule = "─".repeat(40);
     const rows = ["❯ Fix it", "", "⏺ ok", rule, "❯\u00a0Bring the search box back", rule, "  rewind-demo · Haiku"];

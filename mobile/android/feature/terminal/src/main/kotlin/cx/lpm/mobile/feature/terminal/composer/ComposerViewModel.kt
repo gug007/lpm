@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.dictation.DictationStore
@@ -150,6 +151,18 @@ class ComposerViewModel @AssistedInject constructor(
         viewModelScope,
         onRefused = { queueError.value = it }
     )
+
+    private val resend = ComposerResend(
+        target.termId,
+        target.project,
+        conversations,
+        session?.store<AgentDialogStore>(),
+        viewModelScope,
+        onRewound = ::sendInPlace
+    )
+
+    /** Send while the composer edits a sent prompt: its confirmation, rewind and failure. */
+    val resending: StateFlow<ComposerResendState> = resend.state
 
     private val issues = ComposerIssues(
         session?.store<GitExtrasStore>(),
@@ -328,14 +341,50 @@ class ComposerViewModel @AssistedInject constructor(
      */
     fun send(onSend: ((String) -> Unit)? = null): Boolean {
         if (lpmCommands.expanding || dictation.state.value.isActive(dictationOwner)) return false
+        if (resend.pending) return false
         pushInput(input.text.toString())
         if (askAnswer.active) return answerAsk(approve = false)
-        val reply = askReply(onSend)
+        val composer = store?.current
+        if (onSend == null && composer != null) {
+            resend.send(composer) { store.edit(null) }?.let { return it }
+        }
+        return sendAs(onSend, askReply(onSend))
+    }
+
+    /** Claude went back to before the prompt composer tab [tab] edits: it goes in its place. */
+    private fun sendInPlace(tab: String): Boolean {
+        val store = store ?: return false
+        val index = store.current.tabs.indexOfFirst { it.id == tab }
+        if (index < 0) return false
+        store.switchTab(index)
+        store.edit(null)
+        showStoreText()
+        return sendAs(onSend = null, AskReply.Prompt).also { showStoreText() }
+    }
+
+    /** The field shows the active tab at once, through tab changes its watch can miss. */
+    private fun showStoreText() {
+        val text = store?.current?.text ?: return
+        synced = text
+        if (input.text.toString() != text) input.setTextAndPlaceCursorAtEnd(text)
+    }
+
+    private fun sendAs(onSend: ((String) -> Unit)?, reply: AskReply): Boolean {
         // While the agent's question waits, a typed `/name` is its answer as written.
         val runsCommand = reply == AskReply.Prompt && answers.kind == null && lpmCommandsHere()
         if (runsCommand && lpmCommands.runTyped(slashRows(), terminalCli())) return true
         return sendComposed(onSend, reply)
     }
+
+    /** The edit becomes a new message: Send no longer rewinds. */
+    fun cancelEdit() = store?.edit(null)
+
+    /** The resend confirmation's answer; [code] restores the files too. */
+    fun resendRewinding(code: Boolean) = resend.answer(code)
+
+    fun dismissResendAsk() = resend.dismissAsk()
+
+    fun dismissResendFailure() = resend.dismissFailure()
 
     /**
      * Writes the active tab in the box of the agent's question the field answers, with a

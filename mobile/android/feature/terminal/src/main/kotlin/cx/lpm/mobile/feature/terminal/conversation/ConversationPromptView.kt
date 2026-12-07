@@ -1,7 +1,6 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
+import cx.lpm.mobile.core.designsystem.component.detectHold
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.PromptOrigin
 import cx.lpm.mobile.feature.terminal.R
@@ -69,7 +69,7 @@ internal fun ConversationPrompt(
                 links = links,
                 failed = failed,
                 modifier = Modifier
-                    .pointerInput(Unit) { detectTapGestures(onLongPress = { menuOpen = true }) }
+                    .pointerInput(Unit) { detectHold { menuOpen = true } }
                     .semantics {
                         onLongClick {
                             menuOpen = true

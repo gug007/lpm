@@ -1,7 +1,7 @@
 import type { ComposerHistoryEntry } from "../store/composerDrafts";
 import { sendTerminalInput } from "../terminal-io";
 import { screenRows, sleep, until } from "./agentScreen";
-import { agentInput } from "./rewindScreen";
+import { agentInput, bare } from "./rewindScreen";
 
 // Esc twice empties Claude's input box while it holds text. Ctrl+C would too,
 // but it also arms quitting: one more and Claude exits.
@@ -9,11 +9,6 @@ const ESC = "\x1b";
 const SECOND_ESC_MS = 100;
 // Claude puts the prompt back as it stops, well inside this.
 const RETURNS_MS = 1500;
-// How Claude shows a long paste or an image in its input, numbered across the
-// session, where lpm's prompt has its own numbering or the text itself.
-const LABELS = /\[(?:Pasted text|Image) #\d+[^\]]*\]/g;
-
-const bare = (text: string) => text.replace(LABELS, " ").split(/\s+/).filter(Boolean).join(" ");
 
 /** Whether the first row of Claude's input box is the start of `prompt`. */
 export function showsSent(row: string, prompt: string): boolean {
