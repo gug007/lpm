@@ -12,9 +12,9 @@ const render = (node: React.ReactNode) => {
 };
 
 const TOKENS = [
-  { content: "return", color: "#f00" },
+  { content: "return", light: "#f00", dark: "#f88" },
   { content: " " },
-  { content: "sum", color: "#0f0" },
+  { content: "sum", light: "#0f0", dark: "#8f8" },
   { content: ";" },
 ];
 
@@ -24,9 +24,15 @@ describe("ConversationLineText", () => {
     expect(el.textContent).toBe("return sum;");
     const mark = el.querySelector(".mark")!;
     expect(mark.textContent).toBe("urn su");
-    expect([...mark.querySelectorAll("span")].map((s) => [s.textContent, s.style.color])).toEqual([
-      ["urn", "#f00"],
-      ["su", "#0f0"],
+    expect(
+      [...mark.querySelectorAll<HTMLElement>("span.code-token")].map((s) => [
+        s.textContent,
+        s.style.getPropertyValue("--code-light"),
+        s.style.getPropertyValue("--code-dark"),
+      ]),
+    ).toEqual([
+      ["urn", "#f00", "#f88"],
+      ["su", "#0f0", "#8f8"],
     ]);
   });
 

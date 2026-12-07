@@ -424,12 +424,13 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
 
   // The imported theme keeps its name when its colors change.
   const importedTheme = useSettingsStore((s) => s.terminalImportedTheme);
-  const { containerStyle, xtermTheme } = useMemo(() => {
+  const { containerStyle, xtermTheme, codeScheme } = useMemo(() => {
     const colors = getTerminalThemeColors(terminalTheme);
-    if (!colors) return { containerStyle: undefined, xtermTheme: null };
+    if (!colors) return { containerStyle: undefined, xtermTheme: null, codeScheme: undefined };
     return {
       containerStyle: terminalThemeCssVars(colors) as React.CSSProperties,
       xtermTheme: terminalXtermTheme(colors),
+      codeScheme: colors.appearance,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [terminalTheme, importedTheme]);
@@ -1366,6 +1367,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     <div
       className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-[var(--border)] bg-[var(--terminal-bg)]"
       style={containerStyle}
+      data-code-scheme={codeScheme}
     >
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
       {tree ? (

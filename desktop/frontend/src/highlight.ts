@@ -3,11 +3,14 @@ import {
   type Highlighter,
   type BundledLanguage,
 } from "shiki";
+import type { CSSProperties } from "react";
 import { basename } from "./path";
 
 export interface Token {
   content: string;
-  color?: string;
+  /** Its colour on a light background, and on a dark one. */
+  light?: string;
+  dark?: string;
 }
 
 const EXT_LANG: Record<string, string> = {
@@ -77,18 +80,13 @@ let hlPromise: Promise<Highlighter> | null = null;
 function getHL(): Promise<Highlighter> {
   if (!hlPromise) {
     hlPromise = createHighlighter({
-      themes: ["github-dark", "github-light"],
+      themes: ["light-plus", "dark-plus"],
       langs: [],
     });
   }
   return hlPromise;
 }
 
-function currentTheme(): "github-dark" | "github-light" {
-  return document.documentElement.getAttribute("data-theme") === "light"
-    ? "github-light"
-    : "github-dark";
-}
 
 // Shiki's loadLanguage is not safe to call concurrently for the same language;
 // the second caller sees "not loaded" before the first finishes registering,
@@ -111,15 +109,27 @@ export async function ensureLang(lang: string): Promise<boolean> {
   return load;
 }
 
+// VS Code's own colours, as the Files screen's editor draws code in: both its
+// light and its dark ones, for the background a token lands on to pick from
+// (`.code-token` in globals.css). A chat on a dark terminal theme in a light
+// app is dark, and a theme switch needs no new tokens.
 export async function tokenizeLines(
   code: string,
   lang: string,
 ): Promise<Token[][]> {
   const hl = await getHL();
   return hl
-    .codeToTokens(code, {
+    .codeToTokensWithThemes(code, {
       lang: lang as BundledLanguage,
-      theme: currentTheme(),
+      themes: { light: "light-plus", dark: "dark-plus" },
     })
-    .tokens.map((line) => line.map((t) => ({ content: t.content, color: t.color })));
+    .map((line) =>
+      line.map((t) => ({ content: t.content, light: t.variants.light?.color, dark: t.variants.dark?.color })),
+    );
+}
+
+/** The style that colours `token` for the background it's on. */
+export function tokenStyle(token: Token): CSSProperties | undefined {
+  if (!token.light && !token.dark) return undefined;
+  return { "--code-light": token.light, "--code-dark": token.dark } as CSSProperties;
 }

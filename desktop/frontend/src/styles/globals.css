@@ -199,6 +199,20 @@
 /* The same for app chrome drawn straight on the terminal background (placeholders,
    the ended bar): a light app theme with a dark terminal theme would otherwise
    put dark text on a dark panel. */
+/* Code's colours, for the background it's on: the app's light or dark, and in
+   a terminal pane its theme's (`data-code-scheme`), which can be dark in a
+   light app. Each token carries both (`tokenStyle` in highlight.ts). */
+.code-token {
+  color: var(--code-light);
+}
+[data-theme="dark"] .code-token,
+[data-code-scheme="dark"] .code-token {
+  color: var(--code-dark);
+}
+[data-code-scheme="light"] .code-token {
+  color: var(--code-light);
+}
+
 .terminal-surface {
   --text-primary: var(--terminal-fg);
   --text-secondary: color-mix(in srgb, var(--terminal-fg) 80%, var(--terminal-bg));

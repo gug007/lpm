@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { ensureLang, tokenizeLines, type Token } from "../highlight";
+import { ensureLang, tokenizeLines, tokenStyle, type Token } from "../highlight";
 import { CodeBlockHeader } from "./CodeBlockHeader";
 import type { CodeFile } from "./codeBlockInfo";
 import { CodeRevealContext } from "./codeRun";
@@ -67,7 +67,7 @@ export function MessageCodeBlock({ code, lang, file }: { code: string; lang: str
                       <span>&nbsp;</span>
                     ) : (
                       tokens.map((t, j) => (
-                        <span key={j} style={t.color ? { color: t.color } : undefined}>
+                        <span key={j} className="code-token" style={tokenStyle(t)}>
                           {renderWithLinks(t.content)}
                         </span>
                       ))

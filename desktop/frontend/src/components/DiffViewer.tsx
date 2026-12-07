@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { tokenStyle } from "../highlight";
 import { gutterDigits, hunkLabel, parseDiffRows } from "./diffRows";
 import { useRowTokens } from "./syntaxTokens";
 
@@ -73,7 +74,7 @@ export function DiffViewer({ diff, loading, filePath }: DiffViewerProps) {
                 {MARKER[row.type]}
                 {tokens && tokens.length > 0
                   ? tokens.map((t, j) => (
-                      <span key={j} style={t.color ? { color: t.color } : undefined}>
+                      <span key={j} className="code-token" style={tokenStyle(t)}>
                         {t.content}
                       </span>
                     ))

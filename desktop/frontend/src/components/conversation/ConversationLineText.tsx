@@ -1,4 +1,4 @@
-import type { Token } from "../../highlight";
+import { tokenStyle, type Token } from "../../highlight";
 import type { Span } from "../../conversation/diffFold";
 
 // The tokens' pieces in [from, to) of their line.
@@ -8,22 +8,23 @@ function slice(tokens: Token[], from: number, to: number): Token[] {
   for (const token of tokens) {
     const end = at + token.content.length;
     const content = token.content.slice(Math.max(0, from - at), Math.max(0, to - at));
-    if (content) out.push({ content, color: token.color });
+    if (content) out.push({ ...token, content });
     at = end;
   }
   return out;
 }
 
 const paint = (tokens: Token[]) =>
-  tokens.map((token, i) =>
-    token.color ? (
-      <span key={i} style={{ color: token.color }}>
+  tokens.map((token, i) => {
+    const style = tokenStyle(token);
+    return style ? (
+      <span key={i} className="code-token" style={style}>
         {token.content}
       </span>
     ) : (
       token.content
-    ),
-  );
+    );
+  });
 
 // A line of code in its syntax colours when `tokens` has them, with the part of
 // it `span` says changed marked `mark`.
