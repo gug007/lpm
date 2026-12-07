@@ -84,7 +84,9 @@ data class TerminalsState(
      * terminal id → the limit stop its bar showed when put away here; a later stop on the
      * same tab shows again.
      */
-    val dismissedLimitStops: Map<String, LimitStop> = emptyMap()
+    val dismissedLimitStops: Map<String, LimitStop> = emptyMap(),
+    /** The terminal whose next key goes with Control: the key bar's ctrl, held. */
+    val ctrlHeld: String? = null
 ) {
     /** project → terminal id → tab name, for naming agent rows. */
     val terminalTitles: Map<String, Map<String, String>>

@@ -6,9 +6,11 @@ import kotlinx.serialization.json.put
 sealed interface WireTodos {
     fun todos(): String = frame("todos")
 
-    fun todoAdd(project: String, text: String): String = frame("todoAdd") {
+    /** [reqId] comes back on the reply, for a link that has to tell it from the list's pushes. */
+    fun todoAdd(project: String, text: String, reqId: String? = null): String = frame("todoAdd") {
         put("project", project)
         put("text", text)
+        if (reqId != null) put("reqId", reqId)
     }
 
     fun todoUpdate(id: String, status: String): String = frame("todoUpdate") {

@@ -33,7 +33,19 @@ data class NotificationPrefs(
     /** Projects heard less about: "waiting" (only when it needs you) or "off", by name. */
     val projects: Map<String, String> = emptyMap(),
     val quiet: QuietHours = QuietHours()
-)
+) {
+    /**
+     * Whether a Waiting notification about [project] is heard: notifications and the
+     * Waiting switch on, and the project, or the original a copy ([parent]) follows,
+     * not turned off.
+     */
+    fun hearsWaiting(project: String, parent: String?): Boolean =
+        enabled && waiting && (projects[project] ?: parent?.let { projects[it] }) != LEVEL_OFF
+
+    private companion object {
+        const val LEVEL_OFF = "off"
+    }
+}
 
 val AppPreferences.notificationPrefs: NotificationPrefs
     get() {

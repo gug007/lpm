@@ -57,6 +57,7 @@ use tungstenite::{accept, Error as WsError, Message, WebSocket};
 pub(crate) mod answer;
 mod ask_alert;
 pub(crate) mod check_log;
+mod pr_threads;
 mod ci_push;
 mod conflicts;
 mod conversation;
@@ -237,6 +238,7 @@ const PHONE_FEATURES: &[&str] = &[
     review::DISCUSSION_FEATURE,
     issues::FEATURE,
     check_log::FEATURE,
+    pr_threads::FEATURE,
     file_write::FEATURE,
     talk::FEATURE,
     todos::FEATURE,
@@ -4993,6 +4995,7 @@ fn handle_msg(
             send(ws, queued::handle(hub, app, t, &v))?;
         }
         "gitCheckLog" => check_log::handle(out, &v),
+        "gitReviewThreads" | "gitReviewReply" | "gitReviewResolve" => pr_threads::handle(out, t, &v),
         "gitMergeResolve"
         | "gitMergeStop"
         | "gitMergeAbort"

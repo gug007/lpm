@@ -210,6 +210,15 @@ private fun ShareForm(state: ShareUiState, actions: ShareActions) {
                     )
                 }
             }
+            if (state.offers(ShareDestination.Todo)) {
+                DestinationRow(
+                    title = stringResource(R.string.share_todo),
+                    detail = stringResource(R.string.share_todo_detail),
+                    icon = painterResource(DesignR.drawable.ic_checklist),
+                    chosen = state.destination == ShareDestination.Todo,
+                    onClick = { actions.destination(ShareDestination.Todo) }
+                )
+            }
             DestinationRow(
                 title = stringResource(R.string.share_notes),
                 detail = stringResource(R.string.share_notes_detail),

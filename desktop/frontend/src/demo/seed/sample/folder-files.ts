@@ -5,6 +5,16 @@ const readme = (name: string, about: string, run: string) =>
   `# ${name}\n\n${about}\n\n## Development\n\n\`\`\`bash\n${run}\n\`\`\`\n`;
 
 export const CLIENT_PORTAL_FILES: Record<string, string> = {
+  "solo.yml": `name: client-portal
+processes:
+  Web:
+    command: npm run dev
+  Storybook:
+    command: npm run storybook
+    auto_start: false
+  Stripe webhooks:
+    command: stripe listen --forward-to localhost:3000/api/webhooks
+`,
   "package.json": `{
   "name": "client-portal",
   "private": true,

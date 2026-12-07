@@ -356,6 +356,24 @@ export function RecentCommitChecks(cwd) {
 export function RerunFailedChecks(cwd, runIds) {
   return invoke("rerun_failed_checks", { cwd, runIds });
 }
+export function RepoSetupOffer(name) {
+  return invoke("repo_setup_offer", { name });
+}
+export function AddRepoSetup(name) {
+  return invoke("add_repo_setup", { name });
+}
+export function CheckFailedLog(cwd, url) {
+  return invoke("check_failed_log", { cwd, url });
+}
+export function PullRequestThreads(cwd, number) {
+  return invoke("pull_request_threads", { cwd, number });
+}
+export function ReplyToReviewThread(cwd, number, thread, body) {
+  return invoke("reply_to_review_thread", { cwd, number, thread, body });
+}
+export function ResolveReviewThread(cwd, number, thread) {
+  return invoke("resolve_review_thread", { cwd, number, thread });
+}
 export function PullRequestDiscussion(cwd) {
   return invoke("pull_request_discussion", { cwd });
 }

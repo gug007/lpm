@@ -74,6 +74,10 @@ fun SettingsContent(
             footer = stringResource(R.string.settings_terminal_footer)
         ) {
             terminalControls()
+            NavigationRow(
+                title = stringResource(R.string.settings_edit_keys),
+                onClick = { onOpen(SettingsDestination.EditKeys) }
+            )
         }
         ListSection {
             NavigationRow(

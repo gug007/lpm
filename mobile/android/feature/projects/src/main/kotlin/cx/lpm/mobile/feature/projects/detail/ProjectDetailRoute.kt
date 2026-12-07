@@ -26,6 +26,7 @@ import cx.lpm.mobile.core.model.Service
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.crashed
 import cx.lpm.mobile.core.model.endedServices
+import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.GitBranchKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.ProjectKey
@@ -167,6 +168,7 @@ fun ProjectDetailRoute(
             )
         },
         connectionStatusBar = { slots.connectionStatusBar(key.session) },
+        todos = { slots.projectTodos(key.session, key.project) },
         belowServices = { slots.backgroundRuns(key.session, key.project) },
         usage = { slots.projectUsage(key.session, key.project) },
         tabClaudeAccountMenu = { term, working ->
@@ -229,6 +231,9 @@ fun ProjectDetailRoute(
             project = key.project,
             session = key.session,
             onSpawnedTerminal = openSpawned,
+            onOpenFile = { path, line ->
+                onNavigate(FilePreviewKey(key.project, listOf(path), line, key.session))
+            },
             actionInputs = slots.actionInputs,
             onDismiss = { reviewOpen = false }
         )

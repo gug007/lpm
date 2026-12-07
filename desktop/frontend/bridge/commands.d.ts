@@ -112,6 +112,12 @@ export function BranchPulls(cwd: string): Promise<import("../src/branchWeb").Bra
 export function BranchCommitChecks(cwd: string): Promise<import("../src/types").CommitChecksInfo | null>;
 export function RecentCommitChecks(cwd: string): Promise<import("../src/types").CommitCi[]>;
 export function RerunFailedChecks(cwd: string, runIds: string[]): Promise<void>;
+export function RepoSetupOffer(name: string): Promise<import("../src/types").RepoSetup | null>;
+export function AddRepoSetup(name: string): Promise<string[]>;
+export function CheckFailedLog(cwd: string, url: string): Promise<import("../src/types").CheckFailedLog>;
+export function PullRequestThreads(cwd: string, number: number): Promise<import("../src/types").ReviewThreads>;
+export function ReplyToReviewThread(cwd: string, number: number, thread: string, body: string): Promise<void>;
+export function ResolveReviewThread(cwd: string, number: number, thread: string): Promise<void>;
 export function PullRequestDiscussion(cwd: string): Promise<{ number: number; title: string; url: string; body: string; notes: { kind: "review" | "line" | "comment"; author: string; body: string; state: string; path: string; line: number | null; createdAt: string }[] } | null>;
 export function OpenIssues(cwd: string, fresh?: boolean): Promise<import("../src/issues").OpenIssue[]>;
 export function ReadIssue(cwd: string, number: number): Promise<import("../src/issues").IssueText>;

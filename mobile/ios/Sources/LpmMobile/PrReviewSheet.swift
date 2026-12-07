@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The review on the branch's pull request, as the desktop's "@" menu reads it:
-/// each verdict, line comment and reply, oldest first, and a way to hand them to
-/// any agent the project's New Tab sheet offers, in a new tab.
+/// the comments still open, to answer or resolve, then each verdict, line comment
+/// and reply, oldest first, and a way to hand them to any agent the project's New
+/// Tab sheet offers, in a new tab.
 struct PrReviewSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -12,10 +13,17 @@ struct PrReviewSheet: View {
 
     @State private var gauntlet = ActionRunGauntlet()
     @State private var sending: LaunchpadOption?
+    @State private var replying: ReviewThread?
+    @State private var preview: FilePreviewTarget?
 
     private var name: String { project.name }
     private var discussion: PrDiscussion? { model.gitExtras.discussions[name] }
     private var tabs: [LaunchpadTab]? { model.fixTabs(name, actions: project.actions) }
+    private var threads: [ReviewThread] {
+        guard model.gitExtras.canAnswerThreads, let number = discussion?.number,
+              let open = model.gitExtras.reviewThreads[name], open.number == number else { return [] }
+        return open.threads
+    }
 
     var body: some View {
         NavigationStack {
@@ -37,6 +45,11 @@ struct PrReviewSheet: View {
             if model.canLaunchAgents { model.agentLaunch.loadOptions() }
             model.gitExtras.loadDiscussion(name, fresh: true)
         }
+        .task(id: discussion?.number) {
+            if let number = discussion?.number { model.gitExtras.loadThreads(name, number: number) }
+        }
+        .reviewThreadReply($replying, project: name, number: discussion?.number ?? 0)
+        .sheet(item: $preview) { FilePreviewSheet(target: $0).environment(model) }
         .actionRunGauntlet($gauntlet) { action, values in
             if let sending, let prompt = discussion?.prompt { run(sending, action, values, prompt) }
         }
@@ -44,6 +57,12 @@ struct PrReviewSheet: View {
 
     private func list(_ discussion: PrDiscussion) -> some View {
         List {
+            if !threads.isEmpty {
+                PrReviewThreadsSection(project: name, number: discussion.number, threads: threads,
+                                       onReply: { replying = $0 }) {
+                    preview = FilePreviewTarget(project: name, paths: [$0.path], line: $0.line ?? 0)
+                }
+            }
             Section {
                 if discussion.notes.isEmpty {
                     Text("No review comments yet.").foregroundStyle(.secondary)

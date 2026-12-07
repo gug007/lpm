@@ -1,14 +1,16 @@
 import { useRef, useState, type ReactNode } from "react";
-import { CircleCheck, CircleMinus, CircleX, ExternalLink, LoaderCircle, RotateCcw } from "lucide-react";
+import { ChevronRight, CircleCheck, CircleMinus, CircleX, ExternalLink, LoaderCircle, RotateCcw } from "lucide-react";
 import { CancelCiFixLoop, RerunFailedChecks, StartCiFixLoop } from "../../bridge/commands";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import { toast } from "../notifications/toast";
 import { startFix } from "../ciFix";
+import { hasReadableLog } from "../checkLog";
 import { useCiFixLoop } from "../hooks/useCiFixLoop";
 import { fixLoopRunning } from "../store/ciFixLoop";
 import type { LaunchpadOption } from "../launchpadAgentActions";
 import { failingRunIds, sortedChecks, type ChecksSummary } from "../prChecks";
 import type { PrCheck, PrCheckState } from "../types";
+import { CheckLogPanel } from "./CheckLogPanel";
 import { CiFixLoopStatus } from "./CiFixLoopStatus";
 import { CiFixLoopSwitch } from "./CiFixLoopSwitch";
 import { FixWithAgentItems } from "./FixWithAgentItems";
@@ -68,6 +70,7 @@ export function ChecksButton({
 }: ChecksButtonProps) {
   const [open, setOpen] = useState(false);
   const [keepFixing, setKeepFixing] = useState(false);
+  const [openLog, setOpenLog] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const sorted = sortedChecks(checks);
   const runIds = failingRunIds(checks);
@@ -109,7 +112,10 @@ export function ChecksButton({
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setOpen((v) => !v);
+          setOpenLog(null);
+        }}
         aria-haspopup="menu"
         aria-expanded={open}
         title={title}
@@ -131,27 +137,47 @@ export function ChecksButton({
                 {note}
               </div>
             )}
-            <div className="max-h-64 overflow-y-auto">
-              {sorted.map((check) => (
-                <ContextMenuItem
-                  key={`${check.workflow}/${check.name}`}
-                  icon={checkStateIcon(check.state)}
-                  label={check.name}
-                  trailing={
-                    check.workflow || check.commit ? (
-                      <span className="truncate text-[10px] text-[var(--text-muted)]">
-                        {[check.workflow, check.commit && `on ${check.commit}`].filter(Boolean).join(" · ")}
-                      </span>
-                    ) : undefined
-                  }
-                  disabled={!check.url}
-                  title={check.url ? `Open ${check.name}` : undefined}
-                  onClick={() => {
-                    setOpen(false);
-                    BrowserOpenURL(check.url);
-                  }}
-                />
-              ))}
+            <div className={`${openLog ? "max-h-[min(30rem,60vh)]" : "max-h-64"} overflow-y-auto`}>
+              {sorted.map((check) => {
+                const key = `${check.workflow}/${check.name}`;
+                const readable = hasReadableLog(check);
+                const showing = readable && openLog === key;
+                const where = [check.workflow, check.commit && `on ${check.commit}`].filter(Boolean).join(" · ");
+                return (
+                  <div key={key}>
+                    <ContextMenuItem
+                      icon={checkStateIcon(check.state)}
+                      label={check.name}
+                      trailing={
+                        where || readable ? (
+                          <span className="flex min-w-0 items-center gap-1">
+                            {where && <span className="truncate text-[10px] text-[var(--text-muted)]">{where}</span>}
+                            {readable && (
+                              <ChevronRight
+                                size={12}
+                                className={`shrink-0 transition-transform ${showing ? "rotate-90" : ""}`}
+                              />
+                            )}
+                          </span>
+                        ) : undefined
+                      }
+                      disabled={!check.url}
+                      title={readable ? (showing ? "Hide the log" : "Show why it failed") : check.url ? `Open ${check.name}` : undefined}
+                      onClick={() => {
+                        if (readable) {
+                          setOpenLog(showing ? null : key);
+                          return;
+                        }
+                        setOpen(false);
+                        BrowserOpenURL(check.url);
+                      }}
+                    />
+                    {showing && (
+                      <CheckLogPanel projectPath={projectPath} check={check} onOpenFull={() => setOpen(false)} />
+                    )}
+                  </div>
+                );
+              })}
             </div>
             <ContextMenuSeparator />
             {looping && loop ? (

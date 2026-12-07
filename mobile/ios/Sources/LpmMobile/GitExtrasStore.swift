@@ -1,8 +1,9 @@
 import Foundation
 
 /// The review's extras, reached as `model.gitExtras`: the look for secrets before
-/// a commit, the branch's own changes, the review on its pull request, why a
-/// check failed, and saving an edit from the file preview. Each asks the Mac only
+/// a commit, the branch's own changes, the review on its pull request and the
+/// comments still open on it, why a check failed, and saving an edit from the
+/// file preview. Each asks the Mac only
 /// when its `features` says it answers.
 @Observable @MainActor
 final class GitExtrasStore {
@@ -26,6 +27,14 @@ final class GitExtrasStore {
     var discussions: [String: PrDiscussion] = [:]
     @ObservationIgnored var discussionAsked: [String: Date] = [:]
 
+    // The review comments still open on each project's pull request, the ones
+    // waiting on the Mac, and why the last answer didn't go through.
+    var reviewThreads: [String: ReviewThreads] = [:]
+    var threadsBusy: [String: ReviewThreadWork] = [:]
+    var threadErrors: [String: String] = [:]
+    /// Replies that didn't go through, by thread, to send again.
+    @ObservationIgnored var threadDrafts: [String: String] = [:]
+
     // The repository's open issues, for the composer's @ menu.
     var issues: [String: [RepoIssue]] = [:]
     @ObservationIgnored var issuesAsked: [String: Date] = [:]
@@ -47,6 +56,7 @@ final class GitExtrasStore {
         pendingCommits = [:]
         branchLoading = []
         checkLogLoading = []
+        threadsBusy = [:]
         issueReads.failAll()
         saves.failAll()
     }
@@ -57,6 +67,8 @@ extension AppModel {
         c.onGitScanSecrets = { [weak self] in self?.gitExtras.applyScan($0) }
         c.onGitBranchFiles = { [weak self] in self?.gitExtras.applyBranchFiles($0) }
         c.onGitPrDiscussion = { [weak self] in self?.gitExtras.applyDiscussion($0) }
+        c.onGitReviewThreads = { [weak self] in self?.gitExtras.applyThreads($0) }
+        c.onGitReviewThread = { [weak self] in self?.gitExtras.applyThreadChange($0) }
         c.onGitIssues = { [weak self] in self?.gitExtras.applyIssues($0) }
         c.onGitIssue = { [weak self] in self?.gitExtras.applyIssue($0) }
         c.onGitCheckLog = { [weak self] in self?.gitExtras.applyCheckLog($0) }

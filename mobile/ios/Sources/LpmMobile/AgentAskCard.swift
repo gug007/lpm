@@ -132,6 +132,9 @@ struct AgentAskCard: View {
                 ConversationAskControls(dialog: dialog, onAct: act) { noting = true }
                     .disabled(busy || acting)
             }
+            if !answered, error == nil {
+                AgentRemindLater(read: read, question: title ?? dialog.question)
+            }
             if let error {
                 Label(error, systemImage: "exclamationmark.circle")
                     .font(.footnote)

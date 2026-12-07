@@ -484,6 +484,41 @@ export interface PrCheck {
   commit?: string;
 }
 
+// Why a check failed: the step that failed and the last lines it printed;
+// `more` when the step printed more than that.
+export interface CheckFailedLog {
+  step: string;
+  lines: string[];
+  more: boolean;
+}
+
+// A review comment still open on a pull request, with its replies, oldest
+// first. `id` is what a reply or resolve names it by.
+export interface ReviewThread {
+  id: string;
+  path: string;
+  line: number | null;
+  outdated: boolean;
+  url: string;
+  comments: { author: string; body: string; createdAt: string }[];
+}
+
+// The open review comments and what an agent is told to address them (empty
+// when there are none).
+export interface ReviewThreads {
+  threads: ReviewThread[];
+  prompt: string;
+}
+
+// Services another dev tool's file in the project folder lists (Solo's
+// solo.yml, Claude's .claude/launch.json, Paradev's .paradev/config.json) that
+// the project doesn't run yet, offered before anything is added.
+export interface RepoSetup {
+  file: string;
+  tool: string;
+  services: { name: string; cmd: string; cwd: string; port: number | null; env: Record<string, string> }[];
+}
+
 // The checks on the commit a branch with no open pull request last pushed.
 export interface CommitChecksInfo {
   sha: string;

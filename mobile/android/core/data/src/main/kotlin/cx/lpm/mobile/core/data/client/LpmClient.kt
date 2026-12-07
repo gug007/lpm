@@ -524,6 +524,10 @@ class LpmClient internal constructor(
         // `gitPrDiscussion`: the review on the branch's pull request.
         const val GIT_PR_DISCUSSION_FEATURE = "gitPrDiscussion"
 
+        // `gitReviewThreads`, `gitReviewReply` and `gitReviewResolve`: the review
+        // comments still open on the pull request, answered and resolved from the phone.
+        const val GIT_REVIEW_THREADS_FEATURE = "gitReviewThreads"
+
         // `gitIssues` and `gitIssue`: the repository's open issues.
         const val GIT_ISSUES_FEATURE = "gitIssues"
 

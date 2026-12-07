@@ -166,7 +166,12 @@ struct TodoNewSheet: View {
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-            .onAppear { focused = true }
+            // Opened from a list row, the sheet can still be on its way in when it
+            // appears, and the field then never takes the keyboard.
+            .task {
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                focused = true
+            }
         }
         .presentationDetents([.large])
     }

@@ -43,6 +43,8 @@ import cx.lpm.mobile.feature.terminal.conversation.ComposerContextRing
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
 import cx.lpm.mobile.feature.terminal.history.HistoryFilter
 import cx.lpm.mobile.feature.terminal.history.HistorySheet
+import cx.lpm.mobile.feature.terminal.keys.KeyBarEditorSheet
+import cx.lpm.mobile.feature.terminal.keys.KeyBarViewModel
 
 private const val MAX_PHOTOS = 10
 
@@ -90,7 +92,8 @@ internal fun ComposerHost(
     viewModel: ComposerViewModel = hiltViewModel<ComposerViewModel, ComposerViewModel.Factory>(
         key = "composer:${target.termId}",
         creationCallback = { it.create(target) }
-    )
+    ),
+    keyBarViewModel: KeyBarViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resending by viewModel.resending.collectAsStateWithLifecycle()
@@ -103,6 +106,8 @@ internal fun ComposerHost(
     var historyStart by remember { mutableStateOf<HistoryFilter>(HistoryFilter.All) }
     var showActions by rememberSaveable { mutableStateOf(false) }
     var showMemory by rememberSaveable { mutableStateOf(false) }
+    var editingKeys by rememberSaveable { mutableStateOf(false) }
+    val keyBar by keyBarViewModel.uiState.collectAsStateWithLifecycle()
     var duplicates by remember { mutableStateOf<DuplicateSeed?>(null) }
     var focusField by remember { mutableStateOf(false) }
     var full by rememberSaveable { mutableStateOf(false) }
@@ -266,7 +271,14 @@ internal fun ComposerHost(
                 },
                 onCancelAsk = viewModel::cancelAsk,
                 onBackToMain = viewModel::backToMain,
-                onCancelEdit = viewModel::cancelEdit
+                onCancelEdit = viewModel::cancelEdit,
+                keyBar = KeyBarControls(
+                    setup = keyBar,
+                    ctrlHeld = state.ctrlHeld,
+                    onCtrl = viewModel::toggleCtrl,
+                    onCommand = viewModel::runCommand,
+                    onEditKeys = { editingKeys = true }
+                )
             ),
             dictationStrip = { stripModifier ->
                 DictationStrip(
@@ -449,6 +461,9 @@ internal fun ComposerHost(
             onCancel = viewModel::cancelRewrite,
             onDismiss = viewModel::variantsDismissed
         )
+    }
+    if (editingKeys) {
+        KeyBarEditorSheet(onDismiss = { editingKeys = false })
     }
     val memory = mode.memorySheet
     if (showMemory && memory != null) {

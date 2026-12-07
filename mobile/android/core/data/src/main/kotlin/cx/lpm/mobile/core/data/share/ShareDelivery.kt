@@ -24,8 +24,9 @@ import kotlinx.serialization.json.put
 /**
  * Hands a share to its Mac over one short link of its own (iOS `ShareDelivery`): for
  * an agent, the images first (the Mac saves each and answers its path), then a new
- * tab whose first prompt is the note, the shared text and those paths; for notes, one
- * message in the project's most recent chat with the images attached.
+ * tab whose first prompt is the note, the shared text and those paths; for a to-do,
+ * the same images and the same prompt kept as a to-do; for notes, one message in the
+ * project's most recent chat with the images attached.
  */
 @Singleton
 class ShareDelivery @Inject constructor(
@@ -71,6 +72,7 @@ class ShareDelivery @Inject constructor(
         return try {
             when (share.destination) {
                 ShareDestination.Agent -> startAgent(share, images, link)
+                ShareDestination.Todo -> addTodo(share, images, link)
                 ShareDestination.Notes -> addNote(share, images, link)
             }
         } finally {
@@ -112,23 +114,57 @@ class ShareDelivery @Inject constructor(
         images: List<ByteArray>,
         link: ShareLink
     ): Outcome {
-        val paths = mutableListOf<String>()
-        images.forEachIndexed { index, image ->
-            val reqId = newReqId()
-            link.send(Wire.upload(UPLOAD_ID, base64(image), JPEG, imageName(index), reqId))
-            val reply = link.reply { it.string("t") == "upload" && it.string("reqId") == reqId }
-                ?: return Outcome.Unreachable
-            val path = reply.string("path")
-            if (reply.bool("ok") != true || path == null) {
-                return Outcome.Failed(reply.string("error") ?: "Couldn't send the image.")
-            }
-            paths += path
+        val paths = when (val uploaded = upload(images, link)) {
+            is Uploaded.Paths -> uploaded.paths
+            is Uploaded.Stopped -> return uploaded.outcome
         }
         val launch = AgentLaunch(agent = share.agent, prompt = share.prompt(paths))
         link.send(Wire.newTerminal(share.project, launch))
         val reply = link.reply { it.string("t") == "newTerminal" } ?: return Outcome.Unreachable
         if (reply.bool("ok") == true) return Outcome.Sent
         return Outcome.Failed(reply.string("error") ?: "Couldn't open a new tab.")
+    }
+
+    private suspend fun addTodo(
+        share: PendingShare,
+        images: List<ByteArray>,
+        link: ShareLink
+    ): Outcome {
+        val paths = when (val uploaded = upload(images, link)) {
+            is Uploaded.Paths -> uploaded.paths
+            is Uploaded.Stopped -> return uploaded.outcome
+        }
+        val reqId = newReqId()
+        link.send(Wire.todoAdd(share.project, share.prompt(paths), reqId))
+        val reply = link.reply { it.string("t") == "todos" && it.string("reqId") == reqId }
+            ?: return Outcome.Unreachable
+        if (reply.bool("ok") == true) return Outcome.Sent
+        return Outcome.Failed(reply.string("error") ?: "Couldn't add the to-do.")
+    }
+
+    private sealed interface Uploaded {
+        data class Paths(val paths: List<String>) : Uploaded
+
+        data class Stopped(val outcome: Outcome) : Uploaded
+    }
+
+    /** Each image saved on the Mac, which answers with its path there. */
+    private suspend fun upload(images: List<ByteArray>, link: ShareLink): Uploaded {
+        val paths = mutableListOf<String>()
+        images.forEachIndexed { index, image ->
+            val reqId = newReqId()
+            link.send(Wire.upload(UPLOAD_ID, base64(image), JPEG, imageName(index), reqId))
+            val reply = link.reply { it.string("t") == "upload" && it.string("reqId") == reqId }
+                ?: return Uploaded.Stopped(Outcome.Unreachable)
+            val path = reply.string("path")
+            if (reply.bool("ok") != true || path == null) {
+                return Uploaded.Stopped(
+                    Outcome.Failed(reply.string("error") ?: "Couldn't send the image.")
+                )
+            }
+            paths += path
+        }
+        return Uploaded.Paths(paths)
     }
 
     private suspend fun addNote(

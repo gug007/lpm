@@ -61,7 +61,8 @@ class RecapPushTest {
             AgentWidgetStore(app) {},
             t.env.agentTabs.answers,
             LiveNotifier(app, t.prefs, t.macStore),
-            t.prefs
+            t.prefs,
+            DefaultAgentReminders(app, t.session, t.prefs)
         )
         notifier.createChannels()
         return notifier to t.credentials.loadPushKey()!!

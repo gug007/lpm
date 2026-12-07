@@ -728,6 +728,19 @@ at(600, 'gitCheckLog', project='storefront', url='https://github.com/example/sto
 at(600, 'gitCheckLog', project='storefront', url='https://github.com/example/storefront/actions/runs/7001/job/2')
 at(600, 'gitCheckLog', project='storefront', url='')
 at(9600, 'gitPrDiscussion', project='storefront')
+# the review comments still open on storefront's pull request: a reply, the ones refused,
+# one resolved, and the list again
+at(600, 'gitReviewThreads', project='storefront', number=42)
+at(600, 'gitReviewThreads', project='storefront', number=7)
+at(600, 'gitReviewThreads', project='blog', number=42)
+at(610, 'gitReviewReply', project='storefront', number=42, thread='r4201',
+   body='  Done: the button waits for the intent now.\nTry it again?  ')
+at(610, 'gitReviewReply', project='storefront', number=42, thread='r4201', body='   ')
+at(610, 'gitReviewReply', project='storefront', number=42, thread='nope', body='Hi')
+at(620, 'gitReviewResolve', project='storefront', number=42, thread='r4202')
+at(620, 'gitReviewResolve', project='storefront', number=42, thread='r4202')
+at(620, 'gitReviewResolve', project='blog', number=42, thread='r4201')
+at(700, 'gitReviewThreads', project='storefront', number=42)
 # Keep fixing until green: two rounds, then green; and one stopped part-way
 at(20000, 'ciFixLoop', project='blog', on=True, agent='Claude Code')
 at(49000, 'gitChecks', project='blog')

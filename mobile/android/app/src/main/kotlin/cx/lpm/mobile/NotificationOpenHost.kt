@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.push.NotificationOpenTarget
 import cx.lpm.mobile.core.data.push.NotificationOpens
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.navigation.AutomationKey
 import cx.lpm.mobile.core.navigation.AutomationsKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
@@ -21,6 +22,8 @@ import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.core.navigation.UsageKey
 import cx.lpm.mobile.core.navigation.WeeklyRecapKey
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /**
@@ -42,9 +45,16 @@ internal fun NotificationOpenHost(
     val state by session.state.collectAsStateWithLifecycle()
     val projectsStore = remember(session) { session.store<ProjectsStore>() }
     val projects by projectsStore.state.collectAsStateWithLifecycle()
+    val talkStore = remember(session) { session.store<TalkStore>() }
+    val talk by talkStore.state.collectAsStateWithLifecycle()
+    val quietReconnect by remember(session) {
+        session.link.views.map { it.quietReconnect }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(false)
     var awaited by remember { mutableStateOf<NotificationOpenTarget?>(null) }
     val names = projects.projects.map { it.name }
-    LaunchedEffect(target, state.activeMacId, projects.projectsLoaded, names) {
+    // As the Talk button: the live Mac makes plans, and has projects to make them for.
+    val talkOffered = talk.offered(names.isNotEmpty(), state.isReady, quietReconnect)
+    LaunchedEffect(target, state.activeMacId, projects.projectsLoaded, names, talkOffered) {
         val open = target ?: return@LaunchedEffect
         if (open.serverId != null && state.activeRecord?.serverId != open.serverId) {
             // A Mac this phone no longer has: nothing to open.
@@ -61,6 +71,13 @@ internal fun NotificationOpenHost(
         // Keep awake about to let go: the Mac's own connection page, over whatever is open.
         if (open.kind == NotificationOpenTarget.Kind.KeepAwake) {
             session.link.update { it.copy(sheetOpen = true) }
+            return@LaunchedEffect opens.clear(open)
+        }
+        // Talk, from a Quick Settings tile: its sheet, once the Mac can make plans.
+        if (open.kind == NotificationOpenTarget.Kind.Talk) {
+            if (!talkOffered) return@LaunchedEffect run { awaited = open }
+            navigator.reset()
+            talkStore.begin()
             return@LaunchedEffect opens.clear(open)
         }
         if (!projects.projectsLoaded) return@LaunchedEffect
@@ -86,7 +103,8 @@ internal fun NotificationOpenHost(
 
             NotificationOpenTarget.Kind.Usage -> navigator.reset(UsageKey())
 
-            NotificationOpenTarget.Kind.KeepAwake, NotificationOpenTarget.Kind.Generate -> Unit
+            NotificationOpenTarget.Kind.KeepAwake, NotificationOpenTarget.Kind.Generate,
+            NotificationOpenTarget.Kind.Talk -> Unit
 
             NotificationOpenTarget.Kind.Changes -> {
                 if (!known) return@LaunchedEffect run { awaited = open }

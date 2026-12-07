@@ -110,6 +110,10 @@ data class ProjectDetailUiState(
     /** Behind "No Terminals" or the config error there's no list for usage to follow. */
     val showsUsage: Boolean get() = !isEmpty && project?.configError == null
 
+    /** The To-dos section under the tabs, once they're in. */
+    val showsTodos: Boolean
+        get() = tabs != null && !isEmpty && project?.configError == null
+
     /** The Git section under the tabs, once they're in and the folder is a repository. */
     val showsGit: Boolean
         get() = tabs != null && !isEmpty && project?.configError == null && git?.isRepo == true

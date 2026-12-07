@@ -44,7 +44,8 @@ class PushNotifier @Inject constructor(
     private val widget: AgentWidgetStore,
     private val answers: LastAnswers,
     private val live: LiveNotifier,
-    private val prefs: AppPreferences
+    private val prefs: AppPreferences,
+    private val reminders: DefaultAgentReminders
 ) {
     private val manager = NotificationManagerCompat.from(context)
 
@@ -118,6 +119,7 @@ class PushNotifier @Inject constructor(
             PushClear.parse(payload)?.let { clear ->
                 widget.apply(clear)
                 withdraw(clear)
+                reminders.withdraw(clear)
             }
             return
         }

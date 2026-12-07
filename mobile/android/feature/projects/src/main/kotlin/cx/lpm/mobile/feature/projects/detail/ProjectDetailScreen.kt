@@ -97,6 +97,7 @@ fun ProjectDetailScreen(
     actions: ProjectDetailActions = ProjectDetailActions(),
     menu: @Composable RowScope.() -> Unit = {},
     connectionStatusBar: @Composable () -> Unit = {},
+    todos: @Composable () -> Unit = {},
     belowServices: @Composable () -> Unit = {},
     usage: @Composable () -> Unit = {},
     tabClaudeAccountMenu: @Composable ColumnScope.(
@@ -157,6 +158,7 @@ fun ProjectDetailScreen(
                         TabsSection(state, actions, tabClaudeAccountMenu)
                         ProjectGitSection(state, actions)
                         ServicesSection(state, actions)
+                        if (state.showsTodos) todos()
                         belowServices()
                         if (state.showsUsage) {
                             Spacer(Modifier.weight(1f))

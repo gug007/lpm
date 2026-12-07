@@ -396,7 +396,7 @@ struct WebTerminalView: UIViewRepresentable {
         func userContentController(_ c: WKUserContentController, didReceive msg: WKScriptMessage) {
             switch msg.name {
             case "input":
-                if let text = msg.body as? String { model?.input(termId, text) }
+                if let text = msg.body as? String { model?.typeText(termId, text) }
             case "resize":
                 if let d = msg.body as? [String: Any],
                    let cols = d["cols"] as? Int, let rows = d["rows"] as? Int {

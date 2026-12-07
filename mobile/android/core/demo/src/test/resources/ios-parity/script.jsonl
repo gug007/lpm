@@ -64,6 +64,15 @@
 {"at": 600, "frame": {"t": "gitCheckLog", "project": "storefront", "url": "https://github.com/example/storefront/actions/runs/7001/job/1"}}
 {"at": 600, "frame": {"t": "gitCheckLog", "project": "storefront", "url": "https://github.com/example/storefront/actions/runs/7001/job/2"}}
 {"at": 600, "frame": {"t": "gitCheckLog", "project": "storefront", "url": ""}}
+{"at": 600, "frame": {"t": "gitReviewThreads", "project": "storefront", "number": 42}}
+{"at": 600, "frame": {"t": "gitReviewThreads", "project": "storefront", "number": 7}}
+{"at": 600, "frame": {"t": "gitReviewThreads", "project": "blog", "number": 42}}
+{"at": 610, "frame": {"t": "gitReviewReply", "project": "storefront", "number": 42, "thread": "r4201", "body": "  Done: the button waits for the intent now.\nTry it again?  "}}
+{"at": 610, "frame": {"t": "gitReviewReply", "project": "storefront", "number": 42, "thread": "r4201", "body": "   "}}
+{"at": 610, "frame": {"t": "gitReviewReply", "project": "storefront", "number": 42, "thread": "nope", "body": "Hi"}}
+{"at": 620, "frame": {"t": "gitReviewResolve", "project": "storefront", "number": 42, "thread": "r4202"}}
+{"at": 620, "frame": {"t": "gitReviewResolve", "project": "storefront", "number": 42, "thread": "r4202"}}
+{"at": 620, "frame": {"t": "gitReviewResolve", "project": "blog", "number": 42, "thread": "r4201"}}
 {"at": 650, "frame": {"t": "gitHistory", "project": "storefront", "skip": 0, "limit": 3}}
 {"at": 650, "frame": {"t": "gitHistory", "project": "storefront", "skip": 3, "limit": 3}}
 {"at": 650, "frame": {"t": "gitHistory", "project": "storefront", "skip": 6, "limit": 100}}
@@ -106,6 +115,7 @@
 {"at": 700, "frame": {"t": "gitGenMessage", "project": "blog", "files": ["src/x.ts", "y.go"]}}
 {"at": 700, "frame": {"t": "gitGenPr", "project": "storefront"}}
 {"at": 700, "frame": {"t": "gitGenPr", "project": "blog"}}
+{"at": 700, "frame": {"t": "gitReviewThreads", "project": "storefront", "number": 42}}
 {"at": 800, "frame": {"t": "jobs"}}
 {"at": 800, "frame": {"t": "jobHistory", "project": "storefront", "jobId": "nightly-tests"}}
 {"at": 800, "frame": {"t": "jobConfig", "project": "blog", "jobId": "weekly-deps"}}

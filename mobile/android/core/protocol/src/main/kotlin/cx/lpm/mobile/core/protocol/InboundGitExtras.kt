@@ -6,13 +6,17 @@ import cx.lpm.mobile.core.model.FileWriteResult
 import cx.lpm.mobile.core.model.GitDiffEntry
 import cx.lpm.mobile.core.model.PrDiscussion
 import cx.lpm.mobile.core.model.RepoIssue
+import cx.lpm.mobile.core.model.ReviewThread
+import cx.lpm.mobile.core.model.ReviewThreads
 import cx.lpm.mobile.core.model.SecretFinding
 import cx.lpm.mobile.core.model.bool
+import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.list
 import cx.lpm.mobile.core.model.obj
 import cx.lpm.mobile.core.model.objects
 import cx.lpm.mobile.core.model.string
 import cx.lpm.mobile.core.model.strings
+import kotlinx.serialization.json.JsonObject
 
 /** What the look for secrets found; empty on a failure, which never stops a commit. */
 data class SecretScanReply(
@@ -34,6 +38,18 @@ data class BranchDiffsReply(
 data class PrDiscussionReply(
     val project: String,
     val discussion: PrDiscussion?,
+    val error: String?
+) : Inbound
+
+/** The review comments still open on the pull request; [open] null when the Mac can't say. */
+data class ReviewThreadsReply(val project: String, val open: ReviewThreads?) : Inbound
+
+/** How a reply to an open review comment, or resolving it, went. */
+data class ReviewThreadChange(
+    val project: String,
+    val number: Int,
+    val thread: String,
+    val resolved: Boolean,
     val error: String?
 ) : Inbound
 
@@ -93,6 +109,22 @@ internal val gitExtrasParsers = parsers {
             error = o.failure("Couldn't read the pull request.")
         )
     }
+    put("gitReviewThreads") { o ->
+        ReviewThreadsReply(
+            project = o.str("project"),
+            open = if (o.ok) {
+                ReviewThreads(
+                    number = o.int("number") ?: 0,
+                    threads = o.objects("threads").orEmpty().mapNotNull(ReviewThread::parse),
+                    prompt = o.str("prompt")
+                )
+            } else {
+                null
+            }
+        )
+    }
+    put("gitReviewReply") { o -> threadChange(o, resolved = false) }
+    put("gitReviewResolve") { o -> threadChange(o, resolved = true) }
     put("gitIssues") { o ->
         RepoIssuesReply(
             project = o.str("project"),
@@ -137,3 +169,13 @@ internal val gitExtrasParsers = parsers {
         )
     }
 }
+
+private fun threadChange(o: JsonObject, resolved: Boolean) = ReviewThreadChange(
+    project = o.str("project"),
+    number = o.int("number") ?: 0,
+    thread = o.str("thread"),
+    resolved = resolved,
+    error = o.failure(
+        if (resolved) "Couldn't resolve it on GitHub." else "Couldn't reply on GitHub."
+    )
+)

@@ -1,0 +1,91 @@
+# The terminal's key bar is the reader's: holding a key offers Edit Keys, where a
+# command gets a key of its own and ctrl joins the bar, first where no scroll hides
+# them. Tapped, ctrl holds for the next key.
+appId: cx.lpm.mobile
+name: 213-edit-keys
+tags: [demo, terminal]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Terminal 1"
+    timeout: 5000
+- tapOn: "Terminal 1"
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 10000
+- longPressOn: "Escape"
+- tapOn: "Edit Keys…"
+- extendedWaitUntil:
+    visible: "Add a key or command"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-edit-keys
+- tapOn: "Add a key or command"
+- tapOn: "Command…"
+- extendedWaitUntil:
+    visible: "Add Command"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- inputText: "npm test"
+# Return goes on to the label, and from there runs the alert's Add, which a tap can
+# miss while the keyboard moves it.
+- pressKey: Enter
+- pressKey: Enter
+- extendedWaitUntil:
+    notVisible: "Add Command"
+    timeout: 5000
+- assertVisible: "npm test"
+- scrollUntilVisible:
+    element: "Add a key or command"
+    direction: DOWN
+- tapOn: "Add a key or command"
+- tapOn: "Control"
+- extendedWaitUntil:
+    visible: "Holds for the next key"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-added
+# A chat's replies are the reader's too.
+- scrollUntilVisible:
+    element: "Add a reply"
+    direction: DOWN
+- tapOn: "Add a reply"
+- extendedWaitUntil:
+    visible: "Add Reply"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- inputText: "Run the tests"
+# Return runs the alert's Add, which a tap can miss while the keyboard moves it.
+- pressKey: Enter
+- extendedWaitUntil:
+    notVisible: "Add Reply"
+    timeout: 5000
+# An editing row reads "Remove, Run the tests" on iOS.
+- extendedWaitUntil:
+    visible: ".*Run the tests"
+    timeout: 5000
+- takeScreenshot: 3-reply
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "npm test"
+    timeout: 5000
+- tapOn: "Control"
+# Held, ctrl reads as selected to VoiceOver. Android's key bar keys don't report
+# their state to UI Automator, so there the screenshot shows it.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: "Control"
+            selected: true
+          timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 4-ctrl-held

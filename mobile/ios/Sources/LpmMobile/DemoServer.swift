@@ -41,6 +41,7 @@ final class DemoServer {
         registerGitChecksHandlers()
         registerGitExtrasHandlers()
         registerGitIssueHandlers()
+        registerReviewThreadHandlers()
         registerAutoPullHandlers()
         registerClaudeAccountHandlers()
         registerStatsHandlers()

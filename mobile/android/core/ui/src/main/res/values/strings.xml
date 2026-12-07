@@ -14,6 +14,11 @@
     <string name="ui_git_status_conflicted">Merge conflict</string>
     <string name="ui_agent_ask_option">Option %1$s: %2$s</string>
     <string name="ui_agent_ask_sent">Sent</string>
+    <string name="ui_remind_later">Remind me later</string>
+    <string name="ui_remind_hour">Remind me in 1 hour</string>
+    <string name="ui_remind_tonight">Remind me tonight</string>
+    <string name="ui_remind_set">Reminder set for %1$s</string>
+    <string name="ui_remind_blocked">Allow notifications for lpm Link in Settings to get reminders.</string>
     <string name="ui_agent_ask_recommended">Recommended</string>
     <string name="ui_agent_ask_ticked">Ticked</string>
     <string name="ui_agent_ask_not_ticked">Not ticked</string>

@@ -2,6 +2,9 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Terminal screen -->
     <string name="terminal_back">Back</string>
+    <string name="terminal_agents_open">list your agents</string>
+    <string name="terminal_agents_next">Next agent</string>
+    <string name="terminal_agents_previous">Previous agent</string>
     <string name="terminal_fallback_title">Terminal</string>
     <string name="terminal_opening">Opening terminal…</string>
     <string name="terminal_unavailable">Terminal unavailable</string>
@@ -322,9 +325,33 @@
     <string name="key_hide_keyboard">Hide keyboard</string>
     <string name="key_view_terminal">Terminal</string>
     <string name="key_view_chat">Chat</string>
-    <string name="key_reply_yes">Yes</string>
-    <string name="key_reply_no">No</string>
-    <string name="key_reply_continue">Continue</string>
+    <string name="key_ctrl">ctrl</string>
+    <string name="key_ctrl_spoken">Control</string>
+
+    <!-- Edit Keys -->
+    <string name="keys_edit">Edit Keys…</string>
+    <string name="keys_title">Edit Keys</string>
+    <string name="keys_done">Done</string>
+    <string name="keys_terminal">Terminal keys</string>
+    <string name="keys_terminal_footer">Tap ctrl, then another key, to send them together. A command types its text and runs it.</string>
+    <string name="keys_add_key">Add a key or command</string>
+    <string name="keys_command_menu">Command…</string>
+    <string name="keys_replies">Chat replies</string>
+    <string name="keys_replies_footer">While a tab shows its chat, these sit beside the keys and each one sends as a message.</string>
+    <string name="keys_add_reply">Add a reply</string>
+    <string name="keys_reset">Reset to Default</string>
+    <string name="keys_ctrl_detail">Holds for the next key</string>
+    <string name="keys_command_detail">Types and runs it</string>
+    <string name="keys_add_command">Add Command</string>
+    <string name="keys_add_command_message">Its key types the command and runs it.</string>
+    <string name="keys_command">Command</string>
+    <string name="keys_label">Label (optional)</string>
+    <string name="keys_add_reply_title">Add Reply</string>
+    <string name="keys_reply">Reply</string>
+    <string name="keys_cancel">Cancel</string>
+    <string name="keys_add">Add</string>
+    <string name="keys_delete">Delete</string>
+    <string name="keys_reorder">Reorder</string>
 
     <!-- Composer -->
     <string name="composer_placeholder">Message</string>

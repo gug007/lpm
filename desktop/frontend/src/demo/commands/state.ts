@@ -15,6 +15,7 @@ import type {
   SeedProject,
   SeedService,
   SeedSession,
+  SeedToolSetup,
 } from "../seed/types";
 
 export const HOME = "~";
@@ -43,6 +44,7 @@ export interface Project {
   files: Record<string, string>;
   reply?: ReplyContext;
   session?: SeedSession;
+  toolSetup?: SeedToolSetup;
 }
 
 export const projects = new Map<string, Project>();
@@ -107,6 +109,7 @@ function build(name: string, root: string, folder: SeedFolder | undefined, remot
     git: cloneGit(folder?.git ?? CLEAN_GIT),
     files: { ...(folder?.files ?? { "README.md": `# ${name}\n` }) },
     reply: folder?.reply,
+    toolSetup: folder?.toolSetup,
   };
 }
 

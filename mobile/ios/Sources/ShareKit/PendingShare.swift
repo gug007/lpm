@@ -1,10 +1,11 @@
 import Foundation
 
 /// One share on its way to a Mac: what was shared, the note it came with, and
-/// where it goes: a new agent tab whose first prompt it is, or the project's notes.
+/// where it goes: a new agent tab whose first prompt it is, a to-do saved for an
+/// agent to run later, or the project's notes.
 struct PendingShare: Codable, Identifiable, Equatable {
     enum Destination: String, Codable, CaseIterable {
-        case agent, notes
+        case agent, todo, notes
     }
 
     var id = UUID().uuidString
@@ -23,7 +24,8 @@ struct PendingShare: Codable, Identifiable, Equatable {
     /// going again by itself.
     var failure: String?
 
-    /// What the agent is asked, with the shared images' paths on the Mac after it.
+    /// What the agent is asked, now or as a to-do, with the shared images' paths
+    /// on the Mac after it.
     func prompt(imagePaths: [String]) -> String {
         Self.paragraphs([note, text, imagePaths.joined(separator: " ")])
     }

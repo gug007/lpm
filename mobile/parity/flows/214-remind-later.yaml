@@ -1,0 +1,37 @@
+# A question an agent waits on can come back later: the card under its row offers
+# "Remind me later", in an hour or tonight, then says when it will.
+appId: cx.lpm.mobile
+name: 214-remind-later
+tags: [demo, projects, agents]
+---
+- runFlow: subflows/enter-demo.yaml
+# The sample agent starts once its tab is open, and asks a few steps in.
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Update the cart badge to match.*"
+    timeout: 120000
+- runFlow: subflows/back.yaml
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Remind me later"
+    timeout: 10000
+- tapOn: "Remind me later"
+- extendedWaitUntil:
+    visible: "Remind me in 1 hour"
+    timeout: 5000
+- assertVisible: "Remind me tonight"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 1-choices
+- tapOn: "Remind me in 1 hour"
+- extendedWaitUntil:
+    visible: "Reminder set for .*"
+    timeout: 5000
+- assertNotVisible: "Remind me later"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 2-set

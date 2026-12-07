@@ -33,6 +33,28 @@ const NEXT_WEB: SeedService = {
   loop: { line: { text: "GET / 200 in 42ms", color: "muted" }, everyMs: 3600 },
 };
 
+// What client-portal's solo.yml runs beside the web server lpm finds itself.
+const CLIENT_PORTAL_SOLO: SeedService[] = [
+  {
+    name: "storybook",
+    cmd: "npm run storybook",
+    port: 6006,
+    log: [
+      run("npm run storybook"),
+      { text: "storybook v9.1.2 for react-vite started", color: "muted", at: 900 },
+      { text: "Local: http://localhost:6006/", color: "cyan", at: 1300 },
+    ],
+  },
+  {
+    name: "stripe-webhooks",
+    cmd: "stripe listen --forward-to localhost:3000/api/webhooks",
+    log: [
+      run("stripe listen --forward-to localhost:3000/api/webhooks"),
+      { text: "> Ready! Your webhook signing secret is whsec_demo (^C to quit)", color: "cyan", at: 800 },
+    ],
+  },
+];
+
 const RAILS: SeedService[] = [
   {
     name: "web",
@@ -86,6 +108,7 @@ export const NEW_FOLDERS: SeedFolder[] = [
     name: "client-portal",
     files: CLIENT_PORTAL_FILES,
     services: [NEXT_WEB],
+    toolSetup: { file: "solo.yml", tool: "Solo", services: CLIENT_PORTAL_SOLO },
     actions: agents(),
     git: cleanGit(2 * DAY),
     reply: {

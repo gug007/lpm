@@ -40,7 +40,13 @@ side by side (see `mobile/parity/README.md`).
   for it ("nearby devices") when the pairing screen opens, or at launch with a Mac saved,
   where iOS shows Local Network on first use by itself — a refusal shows iOS's "Allow Local
   Network access" row; a notification's Deny button isn't red (Android has no
-  destructive notification action), a finished turn's notification pulled open shows
+  destructive notification action); a notification shows three buttons at most, so a
+  waiting one offers "Remind me in 1 hour" after Allow and Deny (no "Remind me tonight")
+  and a finished turn's (Reply, Review Changes, Open Tab) offers neither, where iOS lists
+  both after the answers; a reminder comes back on an inexact alarm, which can run a few
+  minutes late and doesn't outlive a restart of the phone, and one set from a question
+  card reads "<tab> — <question>" where iOS shows the tab as a subtitle over the question;
+  a finished turn's notification pulled open shows
   its answer and changed files as the notification's own expanded text (bold, monospace
   and bullets; no code block background or green and red counts) where iOS draws them in
   a notification content extension, and the agents-at-work card is an ongoing
@@ -79,7 +85,13 @@ a commit's line under its subject (hash ·
   iOS shows a sheet; rows that stack at the largest text sizes do so from a font scale of
   1.5, Android's nearest to iOS's accessibility sizes; an open usage row carries its
   accessible name ("Work, pool") on its header alone, where iOS gives it to the whole open
-  card.
+  card; a chat title that lists the Mac's agents moves to the next or previous one with
+  TalkBack's "Next agent" and "Previous agent" actions, where VoiceOver swipes up or down
+  on it; Siri, Shortcuts and the Action button's actions (What Needs Me, Talk to lpm, Open
+  Project, Keep Mac Awake, Let Mac Sleep) have no Android counterpart, and Quick Settings
+  tiles (Talk, Keep awake, Agents) stand in for iOS's Control Center controls, opening the
+  app the way its controls do once the phone is unlocked, the Agents tile's count line
+  showing from Android 10.
 - **Same persisted keys and semantics** as iOS (table below), so behavior and
   defaults match.
 - Desktop changes that touch the phone now update both apps (AGENTS.md).
@@ -321,6 +333,7 @@ intents beyond the Token activity widget's pills, speech recognition, biometrics
 | Android only | `liveActivity.dismissed` | Macs whose agents-at-work card was swiped away, kept off until their agents are done (iOS's system ends a dismissed Live Activity) |
 | UserDefaults | `appearanceMode`, `terminalFontSize` (12, 8–24), `terminalTheme` (`claude-dark`), `terminal.view` (`terminal`; missing = conversation) | appearance |
 | UserDefaults | `conversation.replyFooter` (a JSON object of only the items turned away from their default, keys sorted: `{"time":false,"tokens":true}`; "" or missing = the defaults, everything shown but tokens and cost) | the buttons and details under every reply (More › Customize Footer…) |
+| UserDefaults | `terminal.keyBar` (a JSON array of the bar's keys in order, keys sorted: `[{"key":"command","label":"tests","text":"npm test"},{"key":"esc"}]`, each `key` one of `ctrl`, `esc`, `tab`, `shiftTab`, `ctrlC`, `return`, `up`, `down`, `left`, `right`, `command`), `terminal.chatReplies` (a JSON array of strings); "" or missing = the default bar and Yes, No, Continue | the key bar as the reader set it up (Settings › Terminal › Edit Keys, or hold a key) |
 | UserDefaults | `conversation.density` (`comfortable` or `compact`; "" or missing = `compact`) | the chat's layout: compact draws steps as plain lines, each thought at the end of its step's line (… › View › Layout) |
 | UserDefaults | `conversation.seen` (`[terminal, entry]` pairs, the latest tab last, the newest 200 kept; Android: a JSON array string) | where the reader got to in each agent tab's conversation: the "New" divider, and where it opens |
 | UserDefaults | `speech.engine`, `speech.voiceId`, `speech.rate` | read aloud |

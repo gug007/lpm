@@ -422,6 +422,10 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         mutable.update { it.copy(dismissedLimitStops = it.dismissedLimitStops + (id to stop)) }
     }
 
+    internal fun setCtrlHeld(id: String?) {
+        mutable.update { it.copy(ctrlHeld = id) }
+    }
+
     override fun flushPending() = finishPendingTabClose()
 
     fun renameTerminal(project: String, id: String, label: String) {

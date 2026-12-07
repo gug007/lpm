@@ -78,6 +78,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.GIT_SCAN_SECRETS_FEATURE)
                 add(LpmClient.GIT_BRANCH_DIFF_FEATURE)
                 add(LpmClient.GIT_PR_DISCUSSION_FEATURE)
+                add(LpmClient.GIT_REVIEW_THREADS_FEATURE)
                 add(LpmClient.GIT_ISSUES_FEATURE)
                 add(LpmClient.GIT_CHECK_LOG_FEATURE)
                 add(LpmClient.WRITE_FILE_FEATURE)

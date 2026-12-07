@@ -493,6 +493,15 @@
     <string name="review_verdict_changes">requested changes</string>
     <string name="review_verdict_commented">commented</string>
     <string name="review_verdict_dismissed">dismissed</string>
+    <plurals name="review_threads_to_answer">
+        <item quantity="one">1 comment to answer</item>
+        <item quantity="other">%1$d comments to answer</item>
+    </plurals>
+    <string name="review_thread_outdated">On lines that have changed since</string>
+    <string name="review_thread_reply">Reply</string>
+    <string name="review_thread_resolve">Resolve</string>
+    <string name="review_thread_reply_to">Reply to %1$s</string>
+    <string name="review_thread_open_file">Opens the file</string>
     <string name="talk_button">Talk</string>
     <string name="talk_ask_title">What should I do?</string>
     <string name="talk_ask_placeholder">Say or type what to do</string>

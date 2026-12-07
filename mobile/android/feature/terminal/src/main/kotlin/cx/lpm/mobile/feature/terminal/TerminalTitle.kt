@@ -1,26 +1,59 @@
 package cx.lpm.mobile.feature.terminal
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.link.LinkStatusLine
+import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentPause
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.AgentSwitchGroup
 import cx.lpm.mobile.core.model.GitSnapshot
+import cx.lpm.mobile.core.model.SwitchableAgent
 import cx.lpm.mobile.core.model.formatDuration
+import cx.lpm.mobile.core.model.stepAgent
 import cx.lpm.mobile.core.ui.BarConnectionLine
 import cx.lpm.mobile.core.ui.BarTitle
 import cx.lpm.mobile.core.ui.barTitleLineStyle
+import kotlin.math.abs
 import kotlinx.coroutines.delay
+
+/** The live Mac's agents the title switches between, and where it is now. */
+internal class TitleAgents(
+    /** Another agent has a tab, so the title offers its menu. */
+    val switches: Boolean,
+    val project: String,
+    val terminalId: String,
+    /** The menu's agents, built when it opens or a swipe lands. */
+    val groups: () -> List<AgentSwitchGroup>,
+    val onOpen: (SwitchableAgent) -> Unit
+)
 
 /**
  * A terminal screen's title: the tab's name, how long its agent has been at it
  * above, and the project's uncommitted changes below. The connection's status
- * takes the top line whenever the Mac isn't connected.
+ * takes the top line whenever the Mac isn't connected. While the Mac has other
+ * agents, a tap lists them all, the ones waiting on you first, and a swipe across
+ * the title moves to the next or the previous one.
  */
 @Composable
 internal fun TerminalTitle(
@@ -29,21 +62,65 @@ internal fun TerminalTitle(
     agent: AgentTiming?,
     git: GitSnapshot?,
     gitLoading: Boolean,
+    agents: TitleAgents,
     modifier: Modifier = Modifier
 ) {
-    BarTitle(
-        name = label,
-        git = git,
-        gitLoading = gitLoading,
-        stale = statusLine != null,
-        modifier = modifier
+    val switches = agents.switches
+    var menuOpen by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val current by rememberUpdatedState(agents)
+    val step = { offset: Int ->
+        stepAgent(current.groups(), current.project, current.terminalId, offset)?.let {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            current.onOpen(it)
+        }
+    }
+    val swipe = with(LocalDensity.current) { SWIPE_DP.dp.toPx() }
+    val next = stringResource(R.string.terminal_agents_next)
+    val previous = stringResource(R.string.terminal_agents_previous)
+    Box(
+        modifier = if (switches) {
+            modifier
+                .pointerInput(agents.terminalId) {
+                    var travel = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { travel = 0f },
+                        onDragEnd = { if (abs(travel) > swipe) step(if (travel < 0) 1 else -1) }
+                    ) { _, amount -> travel += amount }
+                }
+                .clickableNoIndication(
+                    { menuOpen = true },
+                    onClickLabel = stringResource(R.string.terminal_agents_open)
+                )
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(next) { step(1) != null },
+                        CustomAccessibilityAction(previous) { step(-1) != null }
+                    )
+                }
+        } else {
+            modifier
+        }
     ) {
-        when {
-            statusLine != null -> BarConnectionLine(statusLine)
-            agent != null -> AgentLine(agent)
+        BarTitle(
+            name = label,
+            git = git,
+            gitLoading = gitLoading,
+            stale = statusLine != null,
+            menu = switches
+        ) {
+            when {
+                statusLine != null -> BarConnectionLine(statusLine)
+                agent != null -> AgentLine(agent)
+            }
+        }
+        if (switches) {
+            AgentSwitchMenu(expanded = menuOpen, onDismiss = { menuOpen = false }, agents = agents)
         }
     }
 }
+
+private const val SWIPE_DP = 44
 
 /**
  * How long the agent has been at it, with its state named when that isn't plain

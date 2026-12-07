@@ -38,6 +38,8 @@ import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.designsystem.theme.appDarkTheme
+import cx.lpm.mobile.core.model.AgentSwitchGroup
+import cx.lpm.mobile.core.model.SwitchableAgent
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.web.TerminalWebController
 import cx.lpm.mobile.core.web.TerminalWebView
@@ -83,6 +85,8 @@ internal fun TerminalScreen(
     onTakeControl: () -> Unit,
     onRestart: () -> Unit,
     onCloseTab: () -> Unit,
+    agentGroups: () -> List<AgentSwitchGroup>,
+    onSwitchAgent: (SwitchableAgent) -> Unit,
     modifier: Modifier = Modifier,
     trailing: @Composable RowScope.() -> Unit = {},
     connectionBanner: @Composable () -> Unit = {},
@@ -123,7 +127,14 @@ internal fun TerminalScreen(
                     statusLine = state.statusLine,
                     agent = state.agent,
                     git = state.git,
-                    gitLoading = state.gitLoading
+                    gitLoading = state.gitLoading,
+                    agents = TitleAgents(
+                        switches = state.switchesAgents,
+                        project = terminal.project,
+                        terminalId = terminal.id,
+                        groups = agentGroups,
+                        onOpen = onSwitchAgent
+                    )
                 )
             }
         }

@@ -84,6 +84,7 @@ struct ContentView: View {
         // Consume a pending notification-tap target once its Mac has loaded.
         .onChange(of: model.pendingNotificationTarget) { _, _ in consumePendingOpen() }
         .onChange(of: model.projectsLoaded) { _, _ in consumePendingOpen() }
+        .onChange(of: model.talkOffered) { _, _ in consumePendingOpen() }
         .onChange(of: model.activeMacId) { _, _ in consumePendingOpen() }
         .onChange(of: model.projects.map(\.name)) { _, _ in
             consumePendingOpen()
@@ -138,6 +139,16 @@ struct ContentView: View {
             model.pendingNotificationTarget = nil
             return
         }
+        // Talk, asked for from Siri or Control Center: its sheet, on the projects
+        // list, once the Mac can make plans.
+        if target.kind == .talk {
+            guard model.talkOffered else { awaitedProject = target; return }
+            if !twoColumns { path = NavigationPath() }
+            model.talk.begin()
+            model.notificationOpens += 1
+            model.pendingNotificationTarget = nil
+            return
+        }
         guard model.projectsLoaded else { return }
 
         let known = model.projects.contains(where: { $0.name == target.project })
@@ -166,7 +177,7 @@ struct ContentView: View {
             guard known else { awaitedProject = target; return }
             project = target.project
             model.pendingNewTab = target.project
-        case .keepAwake, .generate:
+        case .keepAwake, .generate, .talk:
             return
         }
         var next = NavigationPath()
@@ -225,10 +236,8 @@ struct ProjectsView: View {
 
     /// A project's agents, with its seen ones from a Mac that archives agents.
     private func listedAgents(_ project: Project) -> [ProjectAgentRow] {
-        guard model.canArchiveAgents else { return agentRows(project) }
-        return projectAgentList(project, now: Int(Date().timeIntervalSince1970 * 1000),
-                                tabTitles: model.agentTabTitles[project.name] ?? [:],
-                                hiding: model.archivingAgentKeys(project.name))
+        model.listedAgentRows(project, now: Int(Date().timeIntervalSince1970 * 1000),
+                              tabTitles: model.agentTabTitles[project.name] ?? [:])
     }
 
     private var listIsEmpty: Bool { model.projects.isEmpty && model.listedMachineSections.isEmpty }

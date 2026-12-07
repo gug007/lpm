@@ -1,13 +1,18 @@
 package cx.lpm.mobile.feature.terminal.composer
 
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.KeyBarKey
+import cx.lpm.mobile.core.model.KeyBarKind
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
+import cx.lpm.mobile.feature.terminal.keys.KeyBarSetup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -27,7 +32,14 @@ class SpecialKeyBarTest {
     private val replies = mutableListOf<String>()
     private val picked = mutableListOf<TerminalViewMode>()
 
-    private fun show(mode: TerminalViewMode? = null, replying: Boolean = true) {
+    private val events = mutableListOf<String>()
+
+    private fun show(
+        mode: TerminalViewMode? = null,
+        replying: Boolean = true,
+        setup: KeyBarSetup = KeyBarSetup(),
+        ctrlHeld: Boolean = false
+    ) {
         val onReply: ((String) -> Unit)? = if (replying) ({ replies += it }) else null
         compose.setContent {
             LpmTheme(darkTheme = true) {
@@ -37,7 +49,14 @@ class SpecialKeyBarTest {
                     view = mode?.let {
                         TerminalViewChoice(it, onPick = { pick -> picked += pick })
                     },
-                    onReply = onReply
+                    onReply = onReply,
+                    controls = KeyBarControls(
+                        setup = setup,
+                        ctrlHeld = ctrlHeld,
+                        onCtrl = { events += "ctrl" },
+                        onCommand = { events += "run $it" },
+                        onEditKeys = { events += "edit" }
+                    )
                 )
             }
         }
@@ -67,7 +86,7 @@ class SpecialKeyBarTest {
         compose.onNodeWithContentDescription("Up").assertDoesNotExist()
         listOf("Yes", "No", "Continue").forEach { compose.onNodeWithText(it).performClick() }
         assertEquals(listOf(TerminalViewMode.Terminal), picked)
-        assertEquals(listOf(TerminalKeys.ESCAPE, TerminalKeys.CTRL_C), sent)
+        assertEquals(listOf(KeyBarKind.Esc.sequence, KeyBarKind.CtrlC.sequence), sent)
         assertEquals(listOf("Yes", "No", "Continue"), replies)
     }
 
@@ -79,11 +98,11 @@ class SpecialKeyBarTest {
         }
         assertEquals(
             listOf(
-                TerminalKeys.ESCAPE,
-                TerminalKeys.TAB,
+                KeyBarKind.Esc.sequence,
+                KeyBarKind.Tab.sequence,
                 "\u001b[Z",
-                TerminalKeys.CTRL_C,
-                TerminalKeys.RETURN
+                KeyBarKind.CtrlC.sequence,
+                KeyBarKind.Return.sequence
             ),
             sent
         )
@@ -97,7 +116,7 @@ class SpecialKeyBarTest {
             up()
         }
         compose.waitForIdle()
-        assertEquals(listOf(TerminalKeys.UP), sent)
+        assertEquals(listOf(KeyBarKind.Up.sequence), sent)
     }
 
     @Test
@@ -110,7 +129,7 @@ class SpecialKeyBarTest {
         compose.mainClock.advanceTimeBy(500)
         val held = sent.size
         assertTrue("sent $held", held >= 3)
-        assertTrue(sent.all { it == TerminalKeys.DOWN })
+        assertTrue(sent.all { it == KeyBarKind.Down.sequence })
         compose.onNodeWithContentDescription("Down").performTouchInput { up() }
         compose.mainClock.advanceTimeBy(500)
         assertEquals("letting go sends nothing more", held, sent.size)
@@ -130,5 +149,44 @@ class SpecialKeyBarTest {
         compose.onNodeWithContentDescription("Left").performClick()
         compose.waitForIdle()
         assertEquals(afterHold + 1, sent.size)
+    }
+
+    @Test
+    fun `the bar shows the reader's keys in their order, ctrl and commands with them`() {
+        show(
+            setup = KeyBarSetup(
+                keys = listOf(
+                    KeyBarKey.builtIn(KeyBarKind.Ctrl),
+                    KeyBarKey.command("npm test"),
+                    KeyBarKey.builtIn(KeyBarKind.Esc)
+                )
+            )
+        )
+        compose.onNodeWithContentDescription("Control").performClick()
+        compose.onNodeWithContentDescription("npm test").performClick()
+        compose.onNodeWithContentDescription("Escape").performClick()
+        compose.onNodeWithContentDescription("Tab").assertDoesNotExist()
+        assertEquals(listOf("ctrl", "run npm test"), events)
+        assertEquals(listOf(KeyBarKind.Esc.sequence), sent)
+    }
+
+    @Test
+    fun `held ctrl reads as selected, and holding a key offers Edit Keys`() {
+        show(
+            setup = KeyBarSetup(keys = listOf(KeyBarKey.builtIn(KeyBarKind.Ctrl))),
+            ctrlHeld = true
+        )
+        compose.onNodeWithContentDescription("Control").assertIsSelected()
+        compose.onNodeWithContentDescription("Control").performTouchInput { longClick() }
+        compose.onNodeWithText("Edit Keys…").performClick()
+        assertEquals(listOf("edit"), events)
+    }
+
+    @Test
+    fun `the chat offers the reader's replies`() {
+        show(TerminalViewMode.Conversation, setup = KeyBarSetup(replies = listOf("Run the tests")))
+        compose.onNodeWithText("Yes").assertDoesNotExist()
+        compose.onNodeWithText("Run the tests").performClick()
+        assertEquals(listOf("Run the tests"), replies)
     }
 }

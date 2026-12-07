@@ -28,7 +28,9 @@ data class ShareMac(
     val port: Int,
     val projects: List<ShareProject> = emptyList(),
     /** Empty on a Mac that can't start agents from a phone. */
-    val agents: List<ShareAgent> = emptyList()
+    val agents: List<ShareAgent> = emptyList(),
+    /** The Mac keeps to-dos. */
+    val todos: Boolean = false
 )
 
 @Serializable
@@ -39,11 +41,17 @@ data class ShareProject(val name: String, val label: String) {
 @Serializable
 data class ShareAgent(val id: String, val label: String)
 
-/** Where a share goes: a new agent tab whose first prompt it is, or the project's notes. */
+/**
+ * Where a share goes: a new agent tab whose first prompt it is, a to-do saved for an
+ * agent to run later, or the project's notes.
+ */
 @Serializable
 enum class ShareDestination {
     @SerialName("agent")
     Agent,
+
+    @SerialName("todo")
+    Todo,
 
     @SerialName("notes")
     Notes;
@@ -78,7 +86,7 @@ data class PendingShare(
     /** Why the Mac turned it down, once it did: it waits for Retry rather than going again. */
     val failure: String? = null
 ) {
-    /** What the agent is asked, with the shared images' paths on the Mac after it. */
+    /** What the agent is asked, now or as a to-do, with the shared images' paths on the Mac after it. */
     fun prompt(imagePaths: List<String>): String =
         paragraphs(listOf(note, text, imagePaths.joinToString(" ")))
 

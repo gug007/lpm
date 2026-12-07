@@ -47,10 +47,11 @@ struct SettingsSheet: View {
 
                 Section {
                     TerminalSettingsControls()
+                    NavigationLink("Edit Keys") { KeyBarEditor() }
                 } header: {
                     Text("Terminal")
                 } footer: {
-                    Text("Font size and color scheme for the built-in terminal.")
+                    Text("Font size, color scheme and keys for the built-in terminal.")
                 }
 
                 Section {

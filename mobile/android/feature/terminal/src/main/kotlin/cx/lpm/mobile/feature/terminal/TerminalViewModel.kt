@@ -11,6 +11,9 @@ import cx.lpm.mobile.core.data.link.view
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.projects.agentSwitchGroups
+import cx.lpm.mobile.core.data.projects.canArchiveAgents
+import cx.lpm.mobile.core.data.projects.hasOtherAgent
 import cx.lpm.mobile.core.data.push.WaitingHeadsUp
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
@@ -35,11 +38,14 @@ import cx.lpm.mobile.core.data.terminals.movedTab
 import cx.lpm.mobile.core.data.terminals.restoredTab
 import cx.lpm.mobile.core.data.terminals.switchTerminalAccount
 import cx.lpm.mobile.core.data.terminals.typeInNewTerminal
+import cx.lpm.mobile.core.data.terminals.typeText
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.AgentSwitchGroup
 import cx.lpm.mobile.core.model.ConversationDensity
 import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.Project
+import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.model.agentRow
@@ -331,6 +337,7 @@ class TerminalViewModel @AssistedInject constructor(
             statusLine = link.statusLine.takeUnless { s.demoMode || s.isReady },
             look = look,
             agent = agentTiming(project, id),
+            switchesAgents = key.session == SessionKey.Live && p.hasOtherAgent(key.project, id),
             git = g.snapshots[key.project],
             gitLoading = key.project in g.loading,
             activeMacId = s.activeMacId
@@ -343,6 +350,17 @@ class TerminalViewModel @AssistedInject constructor(
         val agent = agentRow(project, terminalId, clock.millis())
             ?.takeIf { it.state != AgentState.Idle }
         return agent?.since?.let { AgentTiming(agent.state, it, agent.until, agent.pause) }
+    }
+
+    /**
+     * The live Mac's agents as the title's menu lists them, built when it opens.
+     * Another machine's tabs open in a visit of their own, so a visit lists none.
+     */
+    fun switchGroups(): List<AgentSwitchGroup> {
+        val store = projects ?: return emptyList()
+        val titles = terminals?.state?.value?.terminalTitles ?: return emptyList()
+        if (key.session != SessionKey.Live) return emptyList()
+        return store.state.value.agentSwitchGroups(clock.millis(), titles, store.canArchiveAgents)
     }
 
     /** A screen showing the terminal appeared; it streams through `hooks` until [closeScreen]. */
@@ -361,8 +379,9 @@ class TerminalViewModel @AssistedInject constructor(
     /** Sends a prompt to the agent, as the composer does; false when it couldn't go. */
     fun submit(text: String): Boolean = terminals?.submit(currentId, text) == true
 
+    /** What was typed into the terminal, with Control while the key bar's ctrl holds. */
     fun input(data: String) {
-        terminals?.input(currentId, data)
+        terminals?.typeText(currentId, data)
     }
 
     fun resize(cols: Int, rows: Int) {

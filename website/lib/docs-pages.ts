@@ -50,6 +50,13 @@ const GROUPS = [
           "Change a project's config in lpm as a form, as YAML with schema hints, or let AI draft it from your code.",
         source: `${SECTIONS}/editor-section.tsx`,
       },
+      {
+        slug: "move-from-conductor",
+        title: "Move from Conductor",
+        description:
+          "Open your Conductor workspaces in lpm where they are, turn the setup script and Run actions into lpm services and worktree options, and keep Conductor meanwhile.",
+        source: `${GUIDES}/conductor-guide.tsx`,
+      },
     ],
   },
   {

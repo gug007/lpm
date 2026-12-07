@@ -58,6 +58,13 @@ data class TalkState(
     val feedback: HapticCue? = null
 ) {
     val hasText: Boolean get() = text.trimmingWhitespace().isNotEmpty()
+
+    /**
+     * The Talk button shows: the live Mac makes plans and has projects to make them for,
+     * and it's connected, coming back quietly, or the sheet is already up.
+     */
+    fun offered(hasProjects: Boolean, ready: Boolean, quietReconnect: Boolean): Boolean =
+        available && hasProjects && (open || ready || quietReconnect)
 }
 
 /**

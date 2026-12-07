@@ -224,28 +224,35 @@ internal fun Context.alertNotification(
         .setContentIntent(openIntent(tag.hashCode(), extras))
         .addExtras(extras)
     if (answers) {
-        answerActions(alert, tag).forEach(builder::addAction)
-        askActions(alert, tag).forEach(builder::addAction)
-        // A finished turn that takes a reply also opens its review screen or its tab.
-        if (AgentAnswerAction.Reply in alert.actions) {
-            val changes = Bundle(extras).apply {
-                putString(NotificationOpenTarget.TARGET, NotificationOpenTarget.CHANGES)
+        val actions = buildList {
+            addAll(answerActions(alert, tag))
+            addAll(askActions(alert, tag))
+            // A finished turn that takes a reply also opens its review screen or its tab.
+            if (AgentAnswerAction.Reply in alert.actions) {
+                val changes = Bundle(extras).apply {
+                    putString(NotificationOpenTarget.TARGET, NotificationOpenTarget.CHANGES)
+                }
+                add(
+                    NotificationCompat.Action.Builder(
+                        null,
+                        getString(R.string.answer_review_changes),
+                        openIntent("$tag|changes".hashCode(), changes)
+                    ).build()
+                )
+                add(
+                    NotificationCompat.Action.Builder(
+                        null,
+                        getString(R.string.answer_open_tab),
+                        openIntent("$tag|open".hashCode(), extras)
+                    ).build()
+                )
             }
-            builder.addAction(
-                NotificationCompat.Action.Builder(
-                    null,
-                    getString(R.string.answer_review_changes),
-                    openIntent("$tag|changes".hashCode(), changes)
-                ).build()
-            )
-            builder.addAction(
-                NotificationCompat.Action.Builder(
-                    null,
-                    getString(R.string.answer_open_tab),
-                    openIntent("$tag|open".hashCode(), extras)
-                ).build()
-            )
+            // A wait can come back later, in what room the others leave.
+            if (alert.kind == PushKind.Waiting && alert.statusKey.isNotEmpty()) {
+                addAll(remindActions(alert, tag))
+            }
         }
+        actions.take(MAX_ACTIONS).forEach(builder::addAction)
     }
     return builder
 }
@@ -291,6 +298,9 @@ internal fun Context.recapNotification(
 
 /** Where everything that arrives during quiet hours goes: no sound, no heads-up. */
 internal const val QUIET_CHANNEL = "quiet-hours"
+
+/** The most buttons a notification shows. */
+private const val MAX_ACTIONS = 3
 
 internal const val REMINDER_CHANNEL = "limit-reminders"
 

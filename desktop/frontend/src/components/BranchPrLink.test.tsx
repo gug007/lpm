@@ -94,8 +94,8 @@ describe("BranchPrLink", () => {
     expect(checks.textContent).toBe("1 failing");
     act(() => checks.click());
     expect(document.body.textContent).toContain("Checks on #128");
-    act(() => buttonByText("test")!.click());
-    expect(mocks.open).toHaveBeenCalledWith("https://github.com/o/r/actions/runs/7/job/2");
+    act(() => buttonByText("lint")!.click());
+    expect(mocks.open).toHaveBeenCalledWith("https://github.com/o/r/actions/runs/7/job/1");
   });
 
   it("hands the failing checks to the agent picked, in the Mac's words", () => {

@@ -1,5 +1,5 @@
-//! Why a check failed, for the phone's CI sheet: the step that failed and the
-//! last lines it printed, read with `gh run view --log-failed`. Only GitHub
+//! Why a check failed, for the phone's CI sheet and the desktop's checks menu:
+//! the step that failed and the last lines it printed, read with `gh run view --log-failed`. Only GitHub
 //! Actions keeps a log `gh` can read; any other check opens its own page.
 use regex::Regex;
 use serde_json::{json, Value};
@@ -36,7 +36,13 @@ pub(super) fn handle(out: &SyncSender<String>, v: &Value) {
     });
 }
 
-#[derive(Debug, PartialEq)]
+/// The end of a failed check's log, for the checks menu.
+#[tauri::command(async)]
+pub fn check_failed_log(cwd: String, url: String) -> Result<FailedLog, String> {
+    read(&cwd, &url)
+}
+
+#[derive(Debug, PartialEq, serde::Serialize)]
 pub(crate) struct FailedLog {
     pub step: String,
     pub lines: Vec<String>,

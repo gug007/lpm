@@ -13,6 +13,37 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_agent_list" />
         </receiver>
+        <!-- Quick Settings tiles, the counterpart of iOS's Control Center controls. -->
+        <service
+            android:name=".TalkTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_graphic_eq"
+            android:label="@string/tile_talk"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".KeepAwakeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_coffee_fill"
+            android:label="@string/tile_keep_awake"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".AgentsTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notifications"
+            android:label="@string/tile_agents"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

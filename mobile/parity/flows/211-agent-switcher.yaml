@@ -1,0 +1,53 @@
+# A chat's title lists the Mac's agents, the ones waiting on you first. Picking one
+# opens its tab over its project, as its notification would, and a swipe across
+# the title moves on to the next.
+appId: cx.lpm.mobile
+name: 211-agent-switcher
+tags: [demo, terminal, agents]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
+- tapOn: "Claude"
+# A row names the agent, then its project and how long.
+- extendedWaitUntil:
+    visible: "Dark mode for settings.*"
+    timeout: 5000
+- assertVisible: "Done"
+- assertVisible: "Remove unused deps.*"
+- assertVisible: ".*mobile-app · .*"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 1-menu
+- tapOn: "Dark mode for settings.*"
+- extendedWaitUntil:
+    notVisible: "Remove unused deps.*"
+    timeout: 5000
+- assertVisible: "Dark mode for settings"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 2-switched
+- swipe:
+    from:
+      text: "Dark mode for settings"
+      index: 0
+    direction: LEFT
+- extendedWaitUntil:
+    visible: "Remove unused deps"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 3-swiped
+# Back goes to the agent's own project.
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- assertVisible: "mobile-app"
+- takeScreenshot: 4-project

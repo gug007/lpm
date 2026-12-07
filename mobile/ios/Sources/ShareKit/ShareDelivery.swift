@@ -2,8 +2,9 @@ import Foundation
 
 /// Hands a share to its Mac over one short link: for an agent, the images first
 /// (the Mac saves each and answers its path), then a new tab whose first prompt
-/// is the note, the shared text and those paths; for notes, one message in the
-/// project's most recent chat with the images attached.
+/// is the note, the shared text and those paths; for a to-do, the same images and
+/// the same prompt kept as a to-do; for notes, one message in the project's most
+/// recent chat with the images attached.
 enum ShareDelivery {
     enum Outcome: Equatable {
         case sent
@@ -30,6 +31,7 @@ enum ShareDelivery {
         do {
             switch share.destination {
             case .agent: try await startAgent(share, images: images, on: link)
+            case .todo: try await addTodo(share, images: images, on: link)
             case .notes: try await addNote(share, images: images, on: link)
             }
             return .sent
@@ -41,6 +43,28 @@ enum ShareDelivery {
     }
 
     private static func startAgent(_ share: PendingShare, images: [Data], on link: ShareMacLink) async throws {
+        let paths = try await upload(images, on: link)
+        try await link.send(["t": "newTerminal", "project": share.project, "agent": share.agent,
+                             "prompt": share.prompt(imagePaths: paths)])
+        let reply = try await link.reply { $0["t"] as? String == "newTerminal" }
+        guard reply["ok"] as? Bool == true else {
+            throw ShareMacLink.Failure.refused(reply["error"] as? String ?? "Couldn't open a new tab.")
+        }
+    }
+
+    private static func addTodo(_ share: PendingShare, images: [Data], on link: ShareMacLink) async throws {
+        let paths = try await upload(images, on: link)
+        let reqId = UUID().uuidString
+        try await link.send(["t": "todoAdd", "project": share.project, "text": share.prompt(imagePaths: paths),
+                             "reqId": reqId])
+        let reply = try await link.reply { $0["t"] as? String == "todos" && $0["reqId"] as? String == reqId }
+        guard reply["ok"] as? Bool == true else {
+            throw ShareMacLink.Failure.refused(reply["error"] as? String ?? "Couldn't add the to-do.")
+        }
+    }
+
+    /// Each image saved on the Mac, which answers with its path there.
+    private static func upload(_ images: [Data], on link: ShareMacLink) async throws -> [String] {
         var paths: [String] = []
         for (index, image) in images.enumerated() {
             let reqId = UUID().uuidString
@@ -52,12 +76,7 @@ enum ShareDelivery {
             }
             paths.append(path)
         }
-        try await link.send(["t": "newTerminal", "project": share.project, "agent": share.agent,
-                             "prompt": share.prompt(imagePaths: paths)])
-        let reply = try await link.reply { $0["t"] as? String == "newTerminal" }
-        guard reply["ok"] as? Bool == true else {
-            throw ShareMacLink.Failure.refused(reply["error"] as? String ?? "Couldn't open a new tab.")
-        }
+        return paths
     }
 
     private static func addNote(_ share: PendingShare, images: [Data], on link: ShareMacLink) async throws {

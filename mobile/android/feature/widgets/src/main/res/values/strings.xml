@@ -38,4 +38,16 @@
     <string name="widget_agents_separator">" · "</string>
     <string name="app_shortcut_new_tab">New Tab</string>
     <string name="app_shortcut_new_tab_in">in %1$s</string>
+    <string name="tile_talk">Talk</string>
+    <string name="tile_keep_awake">Keep awake</string>
+    <string name="tile_agents">Agents</string>
+    <plurals name="tile_agents_need_you">
+        <item quantity="one">%1$d needs you</item>
+        <item quantity="other">%1$d need you</item>
+    </plurals>
+    <plurals name="tile_agents_working">
+        <item quantity="one">%1$d working</item>
+        <item quantity="other">%1$d working</item>
+    </plurals>
+    <string name="tile_agents_nothing">Nothing needs you</string>
 </resources>

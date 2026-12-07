@@ -298,6 +298,7 @@ fun AgentAskCard(
             }
         }
         val error = ask.error
+        if (!ask.answered && error == null) AgentRemindLater(ask.read, title ?: dialog.question)
         if (error != null) {
             StatusLine(error, DesignR.drawable.ic_error, colors.red)
         } else if (ask.answered) {

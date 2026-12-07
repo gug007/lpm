@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Clock, LoaderCircle } from "lucide-react";
 import { MergePullRequest, MergePullRequestWhenReady } from "../../bridge/commands";
 import { toast } from "../notifications/toast";
@@ -36,11 +36,14 @@ export function PrMergeBody({
   info,
   armed,
   projectPath,
+  comments,
   onClose,
 }: {
   info: PullRequestMergeInfo;
   armed: PrMergeWatch | undefined;
   projectPath: string;
+  /** The review comments still open, under how the pull request stands. */
+  comments?: ReactNode;
   onClose: () => void;
 }) {
   const [method, setMethod] = useState<PrMergeMethod>(() => pickMethod(info.merge.methods, savedMergeMethod()));
@@ -138,6 +141,7 @@ export function PrMergeBody({
     return (
       <>
         {lines}
+        {comments}
         <PrMergeArmed
           watch={armed}
           base={base}
@@ -157,6 +161,7 @@ export function PrMergeBody({
   return (
     <>
       {lines}
+      {comments}
       {status.kind === "blocked" && status.note && (
         <p className={`mt-2.5 ${NOTE} bg-[color-mix(in_srgb,var(--accent-amber)_12%,transparent)] text-[var(--text-secondary)]`}>
           {status.note}

@@ -82,6 +82,12 @@ struct ShareView: View {
                         }
                     }
                 }
+                if model.offers(.todo) {
+                    DestinationRow(title: "To-do", detail: "Kept for an agent to run later",
+                                   symbol: "checklist", chosen: model.destination == .todo) {
+                        model.destination = .todo
+                    }
+                }
                 DestinationRow(title: "Notes", detail: "Kept in the project's notes",
                                symbol: "note.text", chosen: model.destination == .notes) {
                     model.destination = .notes

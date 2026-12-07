@@ -85,10 +85,7 @@ final class WaitingHeadsUp {
     /// Waiting switch on, the project not turned off (a copy follows its
     /// original), and outside quiet hours.
     private func allows(_ project: Project) -> Bool {
-        guard let model, model.inForeground, model.notifyEnabled, model.notifyWaiting else { return false }
-        let levels = model.notifyProjectLevels
-        let level = levels[project.name] ?? (project.isDuplicate ? levels[project.parentName] : nil)
-        if level == ProjectNotifyLevel.off.rawValue { return false }
+        guard let model, model.inForeground, model.hearsWaiting(project) else { return false }
         return !QuietHours.load().quiets(status: "Waiting", at: Date())
     }
 

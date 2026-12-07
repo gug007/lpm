@@ -40,9 +40,17 @@ final class ShareModel {
     var projectTitle: String { projects.first { $0.name == project }?.title ?? project }
 
     var canSend: Bool {
-        phase == .ready && mac != nil && projects.contains { $0.name == project }
-            && (destination == .notes || agents.contains { $0.id == agent })
+        phase == .ready && mac != nil && projects.contains { $0.name == project } && offers(destination)
             && !(items.isEmpty && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    /// Whether the picked Mac takes a share there: agents to start, or to-dos to keep.
+    func offers(_ destination: PendingShare.Destination) -> Bool {
+        switch destination {
+        case .agent: !agents.isEmpty && agents.contains { $0.id == agent }
+        case .todo: mac?.keepsTodos == true
+        case .notes: true
+        }
     }
 
     private func pickDefaults() {
@@ -51,8 +59,8 @@ final class ShareModel {
         project = projects.first { $0.name == savedProject }?.name ?? projects.first?.name ?? ""
         let savedAgent = ShareDirectory.Choice.agent
         agent = agents.first { $0.id == savedAgent }?.id ?? agents.first?.id ?? ""
-        let savedDestination = ShareDirectory.Choice.destination.flatMap(PendingShare.Destination.init)
-        destination = agents.isEmpty ? .notes : savedDestination ?? .agent
+        let saved = ShareDirectory.Choice.destination.flatMap(PendingShare.Destination.init)
+        destination = saved.flatMap { offers($0) ? $0 : nil } ?? (agents.isEmpty ? .notes : .agent)
     }
 
     func send() async {

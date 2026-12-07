@@ -6,6 +6,15 @@ enum ProjectNotifyLevel: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Whether a Waiting notification about `project` is heard: notifications and the
+    /// Waiting switch on, and the project, or the original a copy (`parent`) follows,
+    /// not turned off.
+    static func hearsWaiting(enabled: Bool, waiting: Bool, levels: [String: String],
+                             project: String, parent: String?) -> Bool {
+        guard enabled, waiting else { return false }
+        return (levels[project] ?? parent.flatMap { levels[$0] }) != off.rawValue
+    }
+
     var label: String {
         switch self {
         case .all: return "All"

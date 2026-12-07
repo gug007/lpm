@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.push
 
 import cx.lpm.mobile.core.data.di.ApplicationScope
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.push.AgentReminders
 import cx.lpm.mobile.core.data.push.PushRegistrar
 import cx.lpm.mobile.core.data.push.PushTokenSource
 import cx.lpm.mobile.core.data.session.MacSession
@@ -31,6 +32,7 @@ class PushStartup @Inject constructor(
     private val live: LivePublisher,
     private val liveCards: LiveNotifier,
     private val headsUp: WaitingHeadsUpNotifier,
+    private val reminders: DefaultAgentReminders,
     private val session: MacSession,
     @param:ApplicationScope private val scope: CoroutineScope
 ) {
@@ -50,6 +52,7 @@ class PushStartup @Inject constructor(
                     if (state.isReady && !state.demoMode) {
                         notifier.reconcile(projects, state.activeRecord?.serverId)
                     }
+                    if (state.isReady) reminders.reconcile(projects, state.activeRecord?.serverId)
                 }
         }
     }
@@ -70,4 +73,7 @@ class PushStartup @Inject constructor(
 interface PushModule {
     @Binds
     fun pushTokenSource(impl: FcmPushTokens): PushTokenSource
+
+    @Binds
+    fun agentReminders(impl: DefaultAgentReminders): AgentReminders
 }

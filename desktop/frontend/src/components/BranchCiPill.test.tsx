@@ -89,8 +89,8 @@ describe("BranchCiPill", () => {
     expect(document.body.textContent).toContain("Checks on main · e8ddefe");
     expect(document.body.textContent).toContain("feat(config): add first commit age footer action");
     expect(document.body.textContent).toContain("Linux host · on fcb454f");
-    act(() => buttonByText("check")!.click());
-    expect(mocks.open).toHaveBeenCalledWith("https://github.com/o/r/actions/runs/41/job/12");
+    act(() => buttonByText("Vercel")!.click());
+    expect(mocks.open).toHaveBeenCalledWith("https://vercel.com/x");
   });
 
   it("says when the newest commits aren't pushed yet", () => {

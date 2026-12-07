@@ -3,6 +3,8 @@ package cx.lpm.mobile
 import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.Navigator
+import cx.lpm.mobile.core.navigation.TerminalKey
+import cx.lpm.mobile.core.navigation.TodosKey
 import cx.lpm.mobile.feature.actions.editor.ActionEditorSheet
 import cx.lpm.mobile.feature.actions.run.ActionInputsSheet
 import cx.lpm.mobile.feature.actions.run.ActionRunHost
@@ -43,11 +45,14 @@ import cx.lpm.mobile.feature.speech.ui.SpeechBarRoute
 import cx.lpm.mobile.feature.speech.ui.rememberBlockReading
 import cx.lpm.mobile.feature.speech.ui.rememberMessageReading
 import cx.lpm.mobile.feature.speech.ui.rememberReadingFollow
+import cx.lpm.mobile.feature.terminal.R as TerminalR
 import cx.lpm.mobile.feature.terminal.TerminalSlots
 import cx.lpm.mobile.feature.terminal.composer.ComposerTarget
 import cx.lpm.mobile.feature.terminal.composer.FollowupComposer
+import cx.lpm.mobile.feature.terminal.keys.KeyBarEditor
 import cx.lpm.mobile.feature.terminal.settings.TerminalSettingsControls
 import cx.lpm.mobile.feature.terminal.settings.TerminalSettingsSheet
+import cx.lpm.mobile.feature.todos.ProjectTodosSection
 import cx.lpm.mobile.feature.usage.rows.UsageRowsRoute
 
 // Features never depend on each other: each exposes slots, and the app fills them
@@ -64,6 +69,16 @@ internal fun projectsSlots(navigator: Navigator) = ProjectsSlots(
     usage = { UsageRowsRoute(onNavigate = navigator::navigate) },
     projectUsage = { session, project ->
         UsageRowsRoute(onNavigate = navigator::navigate, session = session, project = project)
+    },
+    projectTodos = { session, project ->
+        ProjectTodosSection(
+            session = session,
+            project = project,
+            onOpenTab = { tabProject, tab ->
+                navigator.navigate(TerminalKey(tabProject, tab, session))
+            },
+            onSeeAll = { navigator.navigate(TodosKey(session, project)) }
+        )
     },
     backgroundRuns = { session, project -> BackgroundRunsSection(session, project) },
     actionRunner = { session, project, onSpawned -> ActionRunHost(project, session, onSpawned) },
@@ -158,6 +173,9 @@ internal fun automationsSlots(navigator: Navigator) = AutomationsSlots(
 internal val settingsSlots = SettingsSlots(
     tailscalePage = { onBack -> TailnetSettingsPage(onBack = onBack) },
     terminalControls = { TerminalSettingsControls() },
+    keysPage = { onBack ->
+        SettingsPage(stringResource(TerminalR.string.keys_title), onBack) { KeyBarEditor() }
+    },
     readAloudPage = { onBack ->
         SettingsPage(stringResource(SpeechR.string.speech_title), onBack) { SpeechSettings() }
     },

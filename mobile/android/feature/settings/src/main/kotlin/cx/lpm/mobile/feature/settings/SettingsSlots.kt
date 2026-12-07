@@ -17,6 +17,10 @@ class SettingsSlots(
     },
     /** The terminal's font size, color scheme and preview rows (`:feature:terminal`). */
     val terminalControls: @Composable () -> Unit = {},
+    /** Edit Keys, the terminal's key bar as the reader sets it up (`:feature:terminal`). */
+    val keysPage: @Composable (onBack: () -> Unit) -> Unit = { onBack ->
+        SettingsPage(stringResource(R.string.settings_edit_keys), onBack) {}
+    },
     /** Read aloud's voice and speed (`:feature:speech`). */
     val readAloudPage: @Composable (onBack: () -> Unit) -> Unit = { onBack ->
         SettingsPage(stringResource(R.string.settings_read_aloud), onBack) {}

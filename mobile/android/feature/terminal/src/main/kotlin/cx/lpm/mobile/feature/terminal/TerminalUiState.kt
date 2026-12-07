@@ -61,6 +61,8 @@ data class TerminalUiState(
     val look: TerminalLook = TerminalLook(),
     /** How long the tab's agent has been at it; null for a plain shell. */
     val agent: AgentTiming? = null,
+    /** Another of the live Mac's agents has a tab the title can switch to; never in a visit. */
+    val switchesAgents: Boolean = false,
     /** The project's working tree, for the title's changes line; null until it loads. */
     val git: GitSnapshot? = null,
     /** The project's snapshot is on its way. */

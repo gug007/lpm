@@ -1,5 +1,6 @@
 # What reviewers wrote on storefront's pull request: a row in the project's Git
-# section, and a sheet with each verdict and line comment that can be sent to an agent.
+# section, and a sheet with the comments still open (answered or resolved from there),
+# each verdict and line comment, and a way to send them to an agent.
 appId: cx.lpm.mobile
 name: 184-pr-review
 tags: [demo, projects, git]
@@ -13,15 +14,26 @@ tags: [demo, projects, git]
 - takeScreenshot: 1-git-section
 - tapOn: "Review on #42.*"
 - extendedWaitUntil:
-    visible: "Two-step checkout flow"
+    visible: "(?i)2 comments to answer"
     timeout: 5000
+- assertVisible: "Two-step checkout flow"
 - assertVisible: "components/CheckoutForm.tsx:42"
-- extendedWaitUntil:
-    visible: "Send to Claude Code"
-    timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-review
+- tapOn:
+    text: "Resolve"
+    index: 0
+- extendedWaitUntil:
+    visible: "(?i)1 comment to answer"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-resolved
+- scrollUntilVisible:
+    element: "Send to Claude Code"
+    direction: DOWN
+    timeout: 10000
 - scrollUntilVisible:
     element: "Open on GitHub"
     direction: DOWN

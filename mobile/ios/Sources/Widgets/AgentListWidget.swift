@@ -8,6 +8,11 @@ struct LpmWidgets: WidgetBundle {
         UsageWidget()
         TokenActivityWidget()
         AgentLiveActivity()
+        if #available(iOS 18.0, *) {
+            TalkControl()
+            KeepAwakeControl()
+            AgentsControl()
+        }
     }
 }
 

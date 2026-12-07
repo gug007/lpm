@@ -168,6 +168,87 @@ struct PrDiscussionReply {
     }
 }
 
+/// A review comment still open on the pull request, with its replies (`gitReviewThreads`).
+struct ReviewThread: Equatable, Identifiable {
+    struct Comment: Equatable {
+        let author: String
+        let body: String
+        let createdAt: String
+    }
+
+    /// What a reply or resolve names it by.
+    let id: String
+    let path: String
+    let line: Int?
+    /// The lines it was left on have changed since.
+    let outdated: Bool
+    let url: String
+    /// Oldest first; never empty.
+    let comments: [Comment]
+
+    /// "lib/payments.ts:18", or the path alone.
+    var place: String { line.map { "\(path):\($0)" } ?? path }
+
+    init?(_ o: [String: Any]) {
+        let comments = (o["comments"] as? [[String: Any]] ?? []).map {
+            Comment(author: $0["author"] as? String ?? "", body: $0["body"] as? String ?? "",
+                    createdAt: $0["createdAt"] as? String ?? "")
+        }
+        guard let id = o["id"] as? String, !id.isEmpty, !comments.isEmpty else { return nil }
+        self.id = id
+        path = o["path"] as? String ?? ""
+        line = o["line"] as? Int
+        outdated = o["outdated"] as? Bool ?? false
+        url = o["url"] as? String ?? ""
+        self.comments = comments
+    }
+}
+
+/// The review comments still open on pull request `number`.
+struct ReviewThreads: Equatable {
+    let number: Int
+    var threads: [ReviewThread]
+    /// What an agent is told to address them all; empty with none.
+    let prompt: String
+}
+
+/// Which of a thread's buttons is waiting on the Mac.
+enum ReviewThreadWork { case reply, resolve }
+
+struct ReviewThreadsReply {
+    let project: String
+    /// nil when the Mac couldn't read them.
+    let open: ReviewThreads?
+
+    init(_ o: [String: Any]) {
+        project = o["project"] as? String ?? ""
+        let ok = o["ok"] as? Bool ?? false
+        open = ok ? ReviewThreads(number: o["number"] as? Int ?? 0,
+                                  threads: (o["threads"] as? [[String: Any]] ?? []).compactMap(ReviewThread.init),
+                                  prompt: o["prompt"] as? String ?? "") : nil
+    }
+}
+
+/// How a reply to an open review comment, or resolving it, went (`gitReviewReply`,
+/// `gitReviewResolve`).
+struct ReviewThreadChange {
+    let project: String
+    let number: Int
+    let thread: String
+    let resolved: Bool
+    let error: String?
+
+    init(_ o: [String: Any], resolved: Bool) {
+        project = o["project"] as? String ?? ""
+        number = o["number"] as? Int ?? 0
+        thread = o["thread"] as? String ?? ""
+        self.resolved = resolved
+        let ok = o["ok"] as? Bool ?? false
+        error = ok ? nil : (o["error"] as? String
+            ?? (resolved ? "Couldn't resolve it on GitHub." : "Couldn't reply on GitHub."))
+    }
+}
+
 /// The end of a failed check's log (`gitCheckLog`).
 struct CheckLog: Equatable {
     let step: String
@@ -217,6 +298,15 @@ extension Wire {
         json(["t": "gitBranchDiffs", "project": project, "paths": paths])
     }
     static func gitPrDiscussion(project: String) -> String { json(["t": "gitPrDiscussion", "project": project]) }
+    static func gitReviewThreads(project: String, number: Int) -> String {
+        json(["t": "gitReviewThreads", "project": project, "number": number])
+    }
+    static func gitReviewReply(project: String, number: Int, thread: String, body: String) -> String {
+        json(["t": "gitReviewReply", "project": project, "number": number, "thread": thread, "body": body])
+    }
+    static func gitReviewResolve(project: String, number: Int, thread: String) -> String {
+        json(["t": "gitReviewResolve", "project": project, "number": number, "thread": thread])
+    }
     static func gitCheckLog(project: String, url: String) -> String {
         json(["t": "gitCheckLog", "project": project, "url": url])
     }

@@ -102,7 +102,7 @@ private fun SettingsContent(modifier: Modifier = Modifier) {
         ListSection(
             header = "Terminal",
             headerStyle = ListHeaderStyle.Title,
-            footer = "Font size and color scheme for the built-in terminal."
+            footer = "Font size, color scheme and keys for the built-in terminal."
         ) {
             StepperRow(
                 title = "Font size",

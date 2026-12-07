@@ -12,6 +12,8 @@
     <string name="share_new_agent_tab">New agent tab</string>
     <string name="share_new_agent_tab_detail">It\'s the tab\'s first prompt</string>
     <string name="share_agent">Agent</string>
+    <string name="share_todo">To-do</string>
+    <string name="share_todo_detail">Kept for an agent to run later</string>
     <string name="share_notes">Notes</string>
     <string name="share_notes_detail">Kept in the project\'s notes</string>
     <plurals name="share_images">

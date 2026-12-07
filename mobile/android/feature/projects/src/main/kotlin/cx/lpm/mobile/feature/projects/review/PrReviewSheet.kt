@@ -11,6 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -37,6 +40,7 @@ import cx.lpm.mobile.core.designsystem.theme.AppAppearance
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.LaunchpadOption
 import cx.lpm.mobile.core.model.PrDiscussion
+import cx.lpm.mobile.core.model.ReviewThread
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.navigation.PresentationScope
@@ -47,14 +51,17 @@ import cx.lpm.mobile.feature.projects.newtab.ActionInputsSlot
 
 /**
  * The review on the branch's pull request, as the desktop's "@" menu reads it (iOS
- * `PrReviewSheet`): each verdict, line comment and reply, oldest first, and a way to
- * hand them to any agent the project's New Tab sheet offers, in a new tab.
+ * `PrReviewSheet`): the comments still open, to answer or resolve, then each verdict,
+ * line comment and reply, oldest first, and a way to hand them to any agent the
+ * project's New Tab sheet offers, in a new tab. [onOpenFile] previews a comment's file
+ * at its line.
  */
 @Composable
 internal fun PrReviewSheet(
     project: String,
     session: SessionKey,
     onSpawnedTerminal: (TerminalInfo) -> Unit,
+    onOpenFile: (path: String, line: Int) -> Unit,
     actionInputs: ActionInputsSlot,
     onDismiss: () -> Unit,
     viewModel: PrReviewViewModel =
@@ -65,6 +72,9 @@ internal fun PrReviewSheet(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.load() }
+    val number = state.discussion?.number
+    LaunchedEffect(viewModel, number) { number?.let(viewModel::loadThreads) }
+    var replying by remember { mutableStateOf<ReviewThread?>(null) }
     PresentationScope {
         AppAppearance {
             val sheet = rememberModalSheetState()
@@ -85,7 +95,18 @@ internal fun PrReviewSheet(
                             description = { Text(stringResource(R.string.review_none_description)) }
                         )
                     } else {
-                        ReviewList(state, discussion) {
+                        ReviewList(
+                            state,
+                            discussion,
+                            threads = {
+                                PrReviewThreadsSection(
+                                    state,
+                                    onReply = { replying = it },
+                                    onResolve = { viewModel.resolve(discussion.number, it) },
+                                    onOpen = { onOpenFile(it.path, it.line ?: 0) }
+                                )
+                            }
+                        ) {
                             if (viewModel.send(it, onSpawnedTerminal)) sent()
                         }
                     }
@@ -103,6 +124,15 @@ internal fun PrReviewSheet(
                 },
                 onDismiss = viewModel::dismissStep
             )
+            val thread = replying
+            if (thread != null && number != null) {
+                ReviewThreadReplyAlert(
+                    thread = thread,
+                    draft = viewModel.draft(thread),
+                    onSend = { viewModel.reply(number, thread, it) },
+                    onDismiss = { replying = null }
+                )
+            }
         }
     }
 }
@@ -111,11 +141,13 @@ internal fun PrReviewSheet(
 private fun ReviewList(
     state: PrReviewUiState,
     discussion: PrDiscussion,
+    threads: @Composable () -> Unit,
     onSend: (LaunchpadOption) -> Unit
 ) {
     val colors = LpmTheme.colors
     val uri = LocalUriHandler.current
     Column(Modifier.verticalScroll(rememberScrollState())) {
+        if (state.threads.isNotEmpty()) threads()
         ListSection(
             headerContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

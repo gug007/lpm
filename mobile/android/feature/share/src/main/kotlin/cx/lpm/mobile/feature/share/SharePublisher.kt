@@ -9,6 +9,7 @@ import cx.lpm.mobile.core.data.session.SessionState
 import cx.lpm.mobile.core.data.share.ShareDirectoryStore
 import cx.lpm.mobile.core.data.share.ShareOutbox
 import cx.lpm.mobile.core.data.share.toShareMac
+import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.ShareAgent
 import cx.lpm.mobile.core.model.ShareMac
@@ -42,11 +43,23 @@ class SharePublisher @Inject constructor(
     fun start() {
         val projects = session.store<ProjectsStore>()
         val agents = session.store<AgentLaunchStore>()
+        val todos = session.store<TodosStore>().state.map { it.available }.distinctUntilChanged()
         scope.launch {
-            combine(session.state, projects.state, agents.state) { state, list, launch ->
+            combine(session.state, projects.state, agents.state, todos) {
+                    state,
+                    list,
+                    launch,
+                    keeps
+                ->
                 // Demo Mode's Mac isn't one the sheet can reach, nor are its Macs saved.
                 if (state.demoMode) return@combine null
-                val mac = shareDirectoryMac(state, list, launch.options, agents.canLaunchAgents)
+                val mac = shareDirectoryMac(
+                    state,
+                    list,
+                    launch.options,
+                    agents.canLaunchAgents,
+                    todos = keeps
+                )
                 val direct = state.macs.filter { it.via == null }
                 Update(mac, direct.mapNotNull { it.serverId }.toSet())
             }
@@ -80,7 +93,8 @@ internal fun shareDirectoryMac(
     state: SessionState,
     projects: ProjectsState,
     options: List<AgentOption>?,
-    canLaunchAgents: Boolean
+    canLaunchAgents: Boolean,
+    todos: Boolean = false
 ): ShareMac? {
     if (state.demoMode || !projects.projectsLoaded) return null
     val record = state.activeRecord ?: return null
@@ -90,6 +104,7 @@ internal fun shareDirectoryMac(
         projects = projects.projects.filter {
             !it.isRemote
         }.map { ShareProject(it.name, it.label) },
-        agents = agents.map { ShareAgent(it.id, it.label) }
+        agents = agents.map { ShareAgent(it.id, it.label) },
+        todos = todos
     )
 }

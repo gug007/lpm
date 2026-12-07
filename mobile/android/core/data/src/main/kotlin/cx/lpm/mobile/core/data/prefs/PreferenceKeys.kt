@@ -34,6 +34,8 @@ object PreferenceKeys {
     const val TERMINAL_FONT_SIZE = "terminalFontSize"
     const val TERMINAL_THEME = "terminalTheme"
     const val TERMINAL_VIEW = "terminal.view"
+    const val TERMINAL_KEY_BAR = "terminal.keyBar"
+    const val TERMINAL_CHAT_REPLIES = "terminal.chatReplies"
     const val CONVERSATION_SEEN = "conversation.seen"
     const val CONVERSATION_REPLY_FOOTER = "conversation.replyFooter"
     const val CONVERSATION_DENSITY = "conversation.density"

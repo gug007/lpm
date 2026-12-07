@@ -3,8 +3,8 @@ package cx.lpm.mobile.core.data.client
 import cx.lpm.mobile.core.protocol.Wire
 
 // The review's extras: the look for secrets, the branch's changes, the review on
-// its pull request, its issues, why a check failed, and saving an edit from the file
-// preview.
+// its pull request and the comments still open on it, its issues, why a check failed,
+// and saving an edit from the file preview.
 
 fun LpmClient.scanSecrets(project: String, files: List<String>) =
     send(Wire.gitScanSecrets(project, files))
@@ -15,6 +15,15 @@ fun LpmClient.requestBranchDiffs(project: String, paths: List<String>) =
     send(Wire.gitBranchDiffs(project, paths))
 
 fun LpmClient.requestPrDiscussion(project: String) = send(Wire.gitPrDiscussion(project))
+
+fun LpmClient.requestReviewThreads(project: String, number: Int) =
+    send(Wire.gitReviewThreads(project, number))
+
+fun LpmClient.replyToReviewThread(project: String, number: Int, thread: String, body: String) =
+    send(Wire.gitReviewReply(project, number, thread, body))
+
+fun LpmClient.resolveReviewThread(project: String, number: Int, thread: String) =
+    send(Wire.gitReviewResolve(project, number, thread))
 
 fun LpmClient.requestIssues(project: String) = send(Wire.gitIssues(project))
 

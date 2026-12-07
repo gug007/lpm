@@ -2,7 +2,9 @@ import SwiftUI
 
 /// A terminal screen's title: the tab's name, how long its agent has been at it
 /// above, and the project's uncommitted changes below. The connection's status
-/// takes the top line whenever the Mac isn't connected.
+/// takes the top line whenever the Mac isn't connected. While the Mac has other
+/// agents, a tap lists them all, the ones waiting on you first, and a swipe across
+/// the title moves to the next or the previous one.
 struct TerminalTitle: View {
     @Environment(AppModel.self) private var model
     let term: TerminalInfo
@@ -16,12 +18,58 @@ struct TerminalTitle: View {
     }
 
     var body: some View {
-        BarTitle(name: term.label, project: term.project, stale: offline, axis: axis) {
+        let menu = model.hasOtherAgent(than: term.id, in: term.project) ? BarTitleMenu(
+            items: AnyView(AgentSwitchMenu(term: term)),
+            hint: "Lists your agents. Swipe up or down to switch to another.",
+            step: step
+        ) : nil
+        BarTitle(name: term.label, project: term.project, stale: offline, axis: axis, menu: menu) {
             if offline {
                 BarConnectionLine(line: model.link.statusLine)
             } else if let agent, let since = agent.since {
                 TerminalAgentLine(state: agent.state, since: since, until: agent.until, pause: agent.pause)
             }
+        }
+    }
+
+    private func step(by offset: Int) {
+        guard let next = AgentSwitcher.step(model.agentSwitchGroups, from: term.id, project: term.project,
+                                            by: offset) else { return }
+        Haptics.tap()
+        model.openSwitchedAgent(next)
+    }
+}
+
+/// The agents under the title, a section per state, the tab on screen ticked. Built
+/// here rather than by the title, so only an open menu lists them.
+private struct AgentSwitchMenu: View {
+    @Environment(AppModel.self) private var model
+    let term: TerminalInfo
+
+    var body: some View {
+        let now = Int(Date().timeIntervalSince1970 * 1000)
+        ForEach(model.agentSwitchGroups) { group in
+            Section(group.title) {
+                ForEach(group.agents) { agent in
+                    let current = agent.isOn(project: term.project, terminal: term.id)
+                    Button {
+                        if !current { model.openSwitchedAgent(agent) }
+                    } label: {
+                        Label(agent.row.title, systemImage: current ? "checkmark" : symbol(agent.row))
+                        Text(agent.detail(now: now))
+                    }
+                }
+            }
+        }
+    }
+
+    private func symbol(_ row: ProjectAgentRow) -> String {
+        switch row.state {
+        case .needsYou: return "bell"
+        case .error: return "exclamationmark.circle"
+        case .working: return "ellipsis"
+        case .done: return "checkmark.circle"
+        case .idle: return "circle"
         }
     }
 }

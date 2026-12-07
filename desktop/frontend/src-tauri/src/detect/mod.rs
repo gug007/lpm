@@ -8,6 +8,7 @@
 //! named after the folder, which is what the user calls it.
 
 pub(crate) mod node;
+pub(crate) mod other_tools;
 mod python;
 mod stacks;
 #[cfg(test)]

@@ -118,6 +118,34 @@ class ShareDeliveryTest {
     }
 
     @Test
+    fun aTodoKeepsTheSamePromptAndWaitsForItsOwnReply() = runTest {
+        val f = fixture()
+        val outcome = async {
+            f.delivery.send(share(ShareDestination.Todo), listOf(byteArrayOf(1, 2, 3)), mac)
+        }
+        val link = signIn(f)
+        val upload = link.sentOf("upload").single()
+        link.receive(
+            """{"t":"upload","id":"share","ok":true,"path":"/tmp/a.jpg",""" +
+                """"reqId":"${upload.string("reqId")}"}"""
+        )
+        settle()
+
+        val todo = link.sentOf("todoAdd").single()
+        assertEquals("storefront", todo.string("project"))
+        assertEquals("Fix this\n\nhttps://example.com/page\n\n/tmp/a.jpg", todo.string("text"))
+        link.receive("""{"t":"todos","rev":3,"items":[]}""")
+        settle()
+        assertTrue(!outcome.isCompleted)
+        link.receive(
+            """{"t":"todos","rev":4,"items":[],"ok":true,"reqId":"${todo.string("reqId")}"}"""
+        )
+        settle()
+        assertEquals(ShareDelivery.Outcome.Sent, outcome.await())
+        assertEquals(listOf("auth", "upload", "todoAdd"), link.sentTypes)
+    }
+
+    @Test
     fun aNoteGoesToTheMostRecentChatWithTheImagesAttached() = runTest {
         val f = fixture()
         val outcome = async {

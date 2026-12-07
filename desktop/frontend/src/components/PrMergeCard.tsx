@@ -1,4 +1,5 @@
 import { useArmedMerge } from "../hooks/useArmedMerge";
+import { usePrReviewThreads } from "../hooks/usePrReviewThreads";
 import { usePrMergeOffer } from "../hooks/usePrMergeOffer";
 import { prLook } from "../prLook";
 import { prWords } from "../gitForge";
@@ -7,6 +8,7 @@ import { PrMergeBody } from "./PrMergeBody";
 import { PrMergeFixItems } from "./PrMergeFixItems";
 import { PrMergeLine } from "./PrMergeLine";
 import { PrOpenOnGitHub } from "./PrOpenOnGitHub";
+import { PrReviewThreads } from "./PrReviewThreads";
 
 interface PrMergeCardProps {
   pr: PullRequestInfo;
@@ -22,6 +24,7 @@ interface PrMergeCardProps {
 export function PrMergeCard({ pr, branch, projectName, projectPath, onClose }: PrMergeCardProps) {
   const offer = usePrMergeOffer(projectPath, branch);
   const watch = useArmedMerge(projectPath);
+  const review = usePrReviewThreads(projectPath, pr.number);
   const info = offer.kind === "loaded" ? offer.info : null;
   const shown = info ?? pr;
   const look = prLook(shown);
@@ -56,6 +59,15 @@ export function PrMergeCard({ pr, branch, projectName, projectPath, onClose }: P
             info={info}
             armed={watch?.number === info.number ? watch : undefined}
             projectPath={projectPath}
+            comments={
+              <PrReviewThreads
+                review={review}
+                projectPath={projectPath}
+                number={info.number}
+                site={words.site}
+                onClose={onClose}
+              />
+            }
             onClose={onClose}
           />
         ) : (
@@ -64,7 +76,15 @@ export function PrMergeCard({ pr, branch, projectName, projectPath, onClose }: P
           </div>
         )}
       </div>
-      {info && <PrMergeFixItems info={info} projectName={projectName} onClose={onClose} />}
+      {info && (
+        <PrMergeFixItems
+          info={info}
+          projectName={projectName}
+          comments={review.open?.threads.length ?? 0}
+          commentsPrompt={review.open?.prompt}
+          onClose={onClose}
+        />
+      )}
     </div>
   );
 }

@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.data.share.ShareDelivery
 import cx.lpm.mobile.core.data.share.ShareDirectoryStore
 import cx.lpm.mobile.core.data.share.ShareInbox
 import cx.lpm.mobile.core.data.share.ShareOutbox
+import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.PendingShare
 import cx.lpm.mobile.core.model.Project
@@ -87,6 +88,7 @@ class SharePublisherTest {
             emptyList<ShareAgent>(),
             shareDirectoryMac(state, projects, options, canLaunchAgents = false)?.agents
         )
+        assertEquals(true, shareDirectoryMac(state, projects, options, true, todos = true)?.todos)
         assertNull(shareDirectoryMac(state, projects.copy(projectsLoaded = false), options, true))
         assertNull(shareDirectoryMac(state.copy(demoMode = true), projects, options, true))
         val through = record.copy(via = MacVia("L-0", "mini"))
@@ -94,7 +96,13 @@ class SharePublisherTest {
     }
 
     private class Fixture(test: TestScope) {
-        val t = TestSession(test, stores = setOf(SessionStore.Factory(::AgentLaunchStore)))
+        val t = TestSession(
+            test,
+            stores = setOf(
+                SessionStore.Factory(::AgentLaunchStore),
+                SessionStore.Factory(::TodosStore)
+            )
+        )
         private val dir: File = Files.createTempDirectory("lpm-share").toFile()
         private val io = UnconfinedTestDispatcher(test.testScheduler)
         val directories = ShareDirectoryStore(File(dir, "share-directory.json"), io)

@@ -11,13 +11,19 @@ extension AppModel {
         return ShareDirectory.Mac(
             record: record,
             projects: projects.filter { !$0.isRemote }.map { .init(name: $0.name, label: $0.label) },
-            agents: agents.map { .init(id: $0.id, label: $0.label) })
+            agents: agents.map { .init(id: $0.id, label: $0.label) },
+            todos: todos.available)
     }
 
     func publishShareDirectory() {
         guard !demoMode else { return }
         let saved = Set(macs.filter { $0.via == nil }.compactMap(\.serverId))
-        ShareDirectory.load().updating(shareDirectoryMac, keeping: saved, phoneId: Keychain.phoneId).save()
+        let before = ShareDirectory.load()
+        let next = before.updating(shareDirectoryMac, keeping: saved, phoneId: Keychain.phoneId)
+        guard next != before else { return }
+        next.save()
+        // Siri learns the project names "Open … in lpm" can say.
+        LpmShortcuts.updateAppShortcutParameters()
     }
 
     static let shareFailedCategory = "lpm.share.failed"
@@ -83,10 +89,11 @@ extension AppModel {
 
 extension ShareDirectory.Mac {
     /// A saved Mac as the share sheet lists it; nil until it's known by its server id.
-    init?(record: MacRecord, projects: [ShareDirectory.Project] = [], agents: [ShareDirectory.Agent] = []) {
+    init?(record: MacRecord, projects: [ShareDirectory.Project] = [], agents: [ShareDirectory.Agent] = [],
+          todos: Bool = false) {
         guard let serverId = record.serverId else { return nil }
         self.init(localId: record.localId.uuidString, serverId: serverId, name: record.displayName,
-                  hosts: record.hosts, port: Int(record.port), projects: projects, agents: agents)
+                  hosts: record.hosts, port: Int(record.port), projects: projects, agents: agents, todos: todos)
     }
 }
 

@@ -27,8 +27,11 @@ struct ShareDirectory: Codable, Equatable {
         let projects: [Project]
         /// Empty on a Mac that can't start agents from a phone.
         let agents: [Agent]
+        /// The Mac keeps to-dos. Nil in a directory written before it was asked.
+        var todos: Bool? = nil
 
         var id: String { serverId }
+        var keepsTodos: Bool { todos == true }
     }
 
     var macs: [Mac] = []

@@ -86,6 +86,7 @@ import {
 import { projectStartProfile } from "../projectStartProfile";
 import { SyncedBar } from "./SyncedBar";
 import { HeldCommandsBar } from "./project-detail/HeldCommandsBar";
+import { RepoSetupBar } from "./project-detail/RepoSetupBar";
 import { CloseColumnButton } from "./project-detail/CloseColumnButton";
 import { useFollowState } from "../hooks/useFollowState";
 import { peerSlugOf } from "../peer/markers";
@@ -899,6 +900,8 @@ export function ProjectDetail({
           {project.heldCommands?.length ? (
             <HeldCommandsBar projectName={project.name} commands={project.heldCommands} />
           ) : null}
+
+          {!project.isRemote && <RepoSetupBar projectName={project.name} services={project.allServices} />}
 
           <TerminalPane
             active={detailView === "terminal"}

@@ -58,6 +58,7 @@ struct TerminalComposer: View {
     @State private var historyStart: HistoryScreen.Filter = .all
     @State private var showMemory = false
     @State private var showActions = false
+    @State private var editingKeys = false
     @State private var showCommands = false
     @State private var commandDraft: LpmCommandDraft?
     @State private var expandingCommand = false
@@ -334,7 +335,14 @@ struct TerminalComposer: View {
         }
     }
 
-    private func key(_ seq: String) { model.input(termId, seq) }
+    private func key(_ seq: String) { model.typeKey(termId, seq) }
+
+    /// A command key types its command and runs it, as History's Send Now does; held
+    /// ctrl has nothing to go with, so it lets go.
+    private func runCommand(_ text: String) {
+        if model.ctrlHeld == termId { model.ctrlHeld = nil }
+        sendRaw(text)
+    }
 
     var body: some View {
         composerStack
@@ -412,6 +420,7 @@ struct TerminalComposer: View {
                 ComposerVariantsSheet(store: store)
             }
             .sheet(item: $dupSeed) { seed in dupSheet(seed) }
+            .sheet(isPresented: $editingKeys) { KeyBarEditorSheet() }
             .modifier(ComposerLpmCommands(project: project, menuOpen: lpmCommandsOn && slashQuery != nil,
                                           showCommands: $showCommands, draft: $commandDraft,
                                           reloadMenu: { model.loadSlash(termId, project: project) }))
@@ -515,7 +524,9 @@ struct TerminalComposer: View {
             if terminalTools {
                 SpecialKeyBar(key: key, answers: model.answerSource(terminal: termId, project: project),
                               view: viewMode, reply: replies,
-                              context: viewMode == nil ? nil : model.conversationSource(terminal: termId, project: project))
+                              context: viewMode == nil ? nil : model.conversationSource(terminal: termId, project: project),
+                              ctrlHeld: model.ctrlHeld == termId, ctrl: { model.toggleCtrl(termId) },
+                              command: runCommand, edit: { editingKeys = true })
                     .padding(.bottom, sideBySide ? 8 : 0)
             }
             if !sideBySide {

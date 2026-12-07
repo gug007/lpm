@@ -64,8 +64,14 @@ data class ShareUiState(
 
     val canSend: Boolean
         get() = phase == SharePhase.Ready && mac != null && selectedProject != null &&
-            (destination == ShareDestination.Notes || selectedAgent != null) &&
-            !(items.isEmpty && note.trimmingWhitespace().isEmpty())
+            offers(destination) && !(items.isEmpty && note.trimmingWhitespace().isEmpty())
+
+    /** Whether the picked Mac takes a share there: agents to start, or to-dos to keep. */
+    fun offers(destination: ShareDestination): Boolean = when (destination) {
+        ShareDestination.Agent -> selectedAgent != null
+        ShareDestination.Todo -> mac?.todos == true
+        ShareDestination.Notes -> true
+    }
 }
 
 /**
@@ -181,8 +187,7 @@ class ShareViewModel @Inject constructor(
     private fun pickDefaults(state: ShareUiState): ShareUiState {
         val projects = state.projects
         val agents = state.agents
-        val savedDestination = ShareDestination.of(choices.destination)
-        return state.copy(
+        val picked = state.copy(
             project = (
                 projects.firstOrNull {
                     it.name == choices.project
@@ -190,12 +195,12 @@ class ShareViewModel @Inject constructor(
                 )
                 ?.name.orEmpty(),
             agent = (agents.firstOrNull { it.id == choices.agent } ?: agents.firstOrNull())
-                ?.id.orEmpty(),
-            destination = if (agents.isEmpty()) {
-                ShareDestination.Notes
-            } else {
-                savedDestination ?: ShareDestination.Agent
-            }
+                ?.id.orEmpty()
+        )
+        val saved = ShareDestination.of(choices.destination)?.takeIf(picked::offers)
+        return picked.copy(
+            destination = saved
+                ?: if (agents.isEmpty()) ShareDestination.Notes else ShareDestination.Agent
         )
     }
 

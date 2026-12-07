@@ -1073,6 +1073,8 @@ enum Wire {
         case gitBranchFiles(BranchFilesReply)
         case gitBranchDiffs(project: String, entries: [GitDiffEntry], error: String?)
         case gitPrDiscussion(PrDiscussionReply)
+        case gitReviewThreads(ReviewThreadsReply)
+        case gitReviewThread(ReviewThreadChange)
         case gitIssues(RepoIssuesReply)
         case gitIssue(RepoIssueReply)
         case talkPlan(TalkPlanReply)
@@ -1605,6 +1607,9 @@ enum Wire {
                                        entries: (obj["files"] as? [[String: Any]] ?? []).map(GitDiffEntry.init),
                                        error: ok ? nil : (obj["error"] as? String ?? "Couldn't load the diffs."))
             case "gitPrDiscussion": return .gitPrDiscussion(PrDiscussionReply(obj))
+            case "gitReviewThreads": return .gitReviewThreads(ReviewThreadsReply(obj))
+            case "gitReviewReply": return .gitReviewThread(ReviewThreadChange(obj, resolved: false))
+            case "gitReviewResolve": return .gitReviewThread(ReviewThreadChange(obj, resolved: true))
             case "gitIssues": return .gitIssues(RepoIssuesReply(obj))
             case "gitIssue": return .gitIssue(RepoIssueReply(obj))
             case "talkPlan": return .talkPlan(TalkPlanReply(obj))

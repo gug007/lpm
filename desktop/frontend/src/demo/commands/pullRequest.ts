@@ -5,10 +5,13 @@ import { projectAt } from "./state";
 import type { BranchPull } from "../../branchWeb";
 import {
   PR_MERGE_WATCH_EVENT,
+  type CheckFailedLog,
   type PrMergeMethod,
   type PrMergeWatch,
   type PullRequestInfo,
   type PullRequestMergeInfo,
+  type ReviewThread,
+  type ReviewThreads,
 } from "../../types";
 
 // A seeded pull request as the footer has seen it: its checks pass a while
@@ -16,6 +19,7 @@ import {
 interface Live {
   since: number;
   merged: boolean;
+  threads: ReviewThread[];
   watch: PrMergeWatch | null;
   timer?: ReturnType<typeof setTimeout>;
 }
@@ -27,7 +31,7 @@ function find(cwd: unknown): { pr: SeedPullRequest; branch: string; state: Live 
   if (!p?.git.pr) return null;
   let state = live.get(p.root);
   if (!state) {
-    state = { since: Date.now(), merged: false, watch: null };
+    state = { since: Date.now(), merged: false, watch: null, threads: structuredClone(p.git.pr.threads ?? []) };
     live.set(p.root, state);
   }
   return { pr: p.git.pr, branch: p.git.branch, state };
@@ -123,4 +127,62 @@ export const pullRequestCommands: CommandMap = {
     return null;
   },
   pull_request_merge_watch: ({ cwd }) => find(cwd)?.state.watch ?? null,
+  check_failed_log: (): CheckFailedLog => ({ step: "Run npm test", lines: FAILED_TEST, more: true }),
+  pull_request_threads: ({ cwd }): ReviewThreads => {
+    const found = find(cwd);
+    if (!found) return { threads: [], prompt: "" };
+    const { threads } = found.state;
+    return { threads, prompt: threadsPrompt(found.pr, threads) };
+  },
+  reply_to_review_thread: ({ cwd, thread, body }) => {
+    const open = find(cwd)?.state.threads.find((t) => t.id === thread);
+    open?.comments.push({ author: "you", body: String(body).trim(), createdAt: new Date().toISOString() });
+    return null;
+  },
+  resolve_review_thread: ({ cwd, thread }) => {
+    const state = find(cwd)?.state;
+    if (state) state.threads = state.threads.filter((t) => t.id !== thread);
+    return null;
+  },
 };
+
+// As the Mac writes it (review_threads.rs).
+function threadsPrompt(pr: SeedPullRequest, threads: ReviewThread[]): string {
+  if (threads.length === 0) return "";
+  const noun = threads.length === 1 ? "review comment is" : "review comments are";
+  const lines = [
+    `${threads.length} ${noun} still open on pull request #${pr.number} (${pr.url}). Make the changes they ask for, or tell me why one shouldn't be made. Leave replying and resolving to me.`,
+  ];
+  threads.forEach((t, i) => {
+    lines.push("", `${i + 1}. ${t.line ? `${t.path}:${t.line}` : t.path}${t.outdated ? " (outdated)" : ""}`);
+    for (const c of t.comments) lines.push(`   ${c.author}: ${c.body.replace(/\n/g, "\n   ")}`);
+  });
+  return lines.join("\n");
+}
+
+const FAILED_TEST = [
+  "> saas-app@1.4.0 test",
+  "> vitest run",
+  "",
+  " RUN  v3.2.4 /home/runner/work/saas-app/saas-app",
+  "",
+  " ✓ src/billing/plans.test.ts (12 tests) 31ms",
+  " ✓ src/auth/session.test.ts (9 tests) 44ms",
+  " ❯ src/export/csv.test.ts (6 tests | 1 failed) 52ms",
+  "   ✕ quotes names that contain commas 9ms",
+  "",
+  "FAIL  src/export/csv.test.ts > quotes names that contain commas",
+  "AssertionError: expected 'Acme, Inc,42' to be '\"Acme, Inc\",42'",
+  "",
+  "- Expected",
+  "+ Received",
+  "",
+  "- \"Acme, Inc\",42",
+  "+ Acme, Inc,42",
+  "",
+  " ❯ src/export/csv.test.ts:14:23",
+  "",
+  " Test Files  1 failed | 2 passed (3)",
+  "      Tests  1 failed | 26 passed (27)",
+  "Error: Process completed with exit code 1.",
+];

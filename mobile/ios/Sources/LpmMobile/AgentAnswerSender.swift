@@ -37,14 +37,20 @@ final class AgentAnswerSender {
         let retryShare = UNNotificationAction(identifier: AppModel.shareRetryAction, title: "Retry",
                                               options: [.foreground],
                                               icon: UNNotificationActionIcon(systemImageName: "arrow.clockwise"))
+        // Bringing a wait back later acts on the phone only, so it needs no unlock.
+        let remind = RemindLater.allCases.map {
+            UNNotificationAction(identifier: $0.identifier, title: $0.title, options: [],
+                                 icon: UNNotificationActionIcon(systemImageName: $0.symbol))
+        }
         AlertCategories.register(fixed: [
             UNNotificationCategory(identifier: AppModel.shareFailedCategory,
                                    actions: [retryShare], intentIdentifiers: []),
             UNNotificationCategory(identifier: AgentAnswerAction.permissionCategory,
-                                   actions: [AgentAnswerAction.allowButton, AgentAnswerAction.denyButton],
+                                   actions: [AgentAnswerAction.allowButton, AgentAnswerAction.denyButton] + remind,
                                    intentIdentifiers: []),
             UNNotificationCategory(identifier: AgentAnswerAction.replyCategory,
-                                   actions: [reply, review, openTab], intentIdentifiers: []),
+                                   actions: [reply, review, openTab] + remind, intentIdentifiers: []),
+            UNNotificationCategory(identifier: RemindLater.category, actions: remind, intentIdentifiers: []),
         ])
     }
 

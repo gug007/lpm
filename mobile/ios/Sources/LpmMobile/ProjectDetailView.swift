@@ -17,6 +17,7 @@ struct ProjectDetail: View {
     @State private var logsForService: Service?
     @State private var newTabOpen = false
     @State private var gitScreens = ProjectGitScreens()
+    @State private var todoScreens = ProjectTodoScreens()
     @State private var usageRest = UsageRest()
     @State private var barAxis: CGFloat?
     // The agent tabs kept from before, while the Mac is away and its list isn't here.
@@ -129,6 +130,10 @@ struct ProjectDetail: View {
                 }
             }
 
+            if terminalsLoaded && !isEmpty && live.configError == nil {
+                ProjectTodosSection(project: project.name, screens: $todoScreens)
+            }
+
             if !bgRuns.isEmpty {
                 Section {
                     ForEach(bgRuns) { run in
@@ -203,6 +208,7 @@ struct ProjectDetail: View {
             NewTabSheet(project: live, onOpen: openSpawned).environment(model)
         }
         .projectMenuToolbar(project: live, git: gitScreens, onSpawnedTerminal: openSpawned)
+        .projectTodoScreens($todoScreens, project: project.name)
         .onAppear {
             model.loadTerminals(project.name)
             model.loadBackgroundRuns(project.name)

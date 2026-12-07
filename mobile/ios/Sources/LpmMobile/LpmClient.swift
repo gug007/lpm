@@ -129,6 +129,8 @@ final class LpmClient: NSObject {
     var onGitScanSecrets: ((SecretScanReply) -> Void)?
     var onGitBranchFiles: ((BranchFilesReply) -> Void)?
     var onGitPrDiscussion: ((PrDiscussionReply) -> Void)?
+    var onGitReviewThreads: ((ReviewThreadsReply) -> Void)?
+    var onGitReviewThread: ((ReviewThreadChange) -> Void)?
     var onGitIssues: ((RepoIssuesReply) -> Void)?
     var onGitIssue: ((RepoIssueReply) -> Void)?
     var onTalkPlan: ((TalkPlanReply) -> Void)?
@@ -383,6 +385,9 @@ final class LpmClient: NSObject {
     static let gitScanSecretsFeature = "gitScanSecrets"
     static let gitBranchDiffFeature = "gitBranchDiff"
     static let gitPrDiscussionFeature = "gitPrDiscussion"
+    /// `gitReviewThreads`, `gitReviewReply` and `gitReviewResolve`: the review comments
+    /// still open on the pull request, answered and resolved from the phone.
+    static let gitReviewThreadsFeature = "gitReviewThreads"
     static let gitIssuesFeature = "gitIssues"
     static let gitCheckLogFeature = "gitCheckLog"
     static let writeFileFeature = "writeFile"
@@ -655,7 +660,7 @@ final class LpmClient: NSObject {
                              Self.actionPopupFeature,
                              Self.actionAppFeature,
                              Self.gitScanSecretsFeature, Self.gitBranchDiffFeature, Self.gitPrDiscussionFeature,
-                             Self.gitIssuesFeature,
+                             Self.gitReviewThreadsFeature, Self.gitIssuesFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature,
                              Self.runAfterFeature, Self.todosFeature, Self.queuedPromptsFeature, Self.projectAboutFeature,
                              Self.linkIconFeature],
@@ -1409,6 +1414,15 @@ final class LpmClient: NSObject {
     func requestBranchFiles(project: String) { send(Wire.gitBranchFiles(project: project)) }
     func requestBranchDiffs(project: String, paths: [String]) { send(Wire.gitBranchDiffs(project: project, paths: paths)) }
     func requestPrDiscussion(project: String) { send(Wire.gitPrDiscussion(project: project)) }
+    func requestReviewThreads(project: String, number: Int) {
+        send(Wire.gitReviewThreads(project: project, number: number))
+    }
+    func replyToReviewThread(project: String, number: Int, thread: String, body: String) {
+        send(Wire.gitReviewReply(project: project, number: number, thread: thread, body: body))
+    }
+    func resolveReviewThread(project: String, number: Int, thread: String) {
+        send(Wire.gitReviewResolve(project: project, number: number, thread: thread))
+    }
     func requestIssues(project: String) { send(Wire.gitIssues(project: project)) }
     func requestIssue(project: String, number: Int, reqId: String) {
         send(Wire.gitIssue(project: project, number: number, reqId: reqId))
@@ -1918,6 +1932,8 @@ final class LpmClient: NSObject {
             case .gitBranchDiffs(let proj, let entries, let error):
                 self.onGitDiffs?(GitExtrasStore.branchKey(proj), entries, error)
             case .gitPrDiscussion(let reply): self.onGitPrDiscussion?(reply)
+            case .gitReviewThreads(let reply): self.onGitReviewThreads?(reply)
+            case .gitReviewThread(let change): self.onGitReviewThread?(change)
             case .gitIssues(let reply): self.onGitIssues?(reply)
             case .gitIssue(let reply): self.onGitIssue?(reply)
             case .talkPlan(let reply): self.onTalkPlan?(reply)

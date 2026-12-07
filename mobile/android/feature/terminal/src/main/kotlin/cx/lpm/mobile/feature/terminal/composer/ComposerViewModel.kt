@@ -19,6 +19,9 @@ import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.data.terminals.releaseCtrl
+import cx.lpm.mobile.core.data.terminals.toggleCtrl
+import cx.lpm.mobile.core.data.terminals.typeKey
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ChatCommand
 import cx.lpm.mobile.core.model.ConversationAgentsTray
@@ -265,6 +268,10 @@ class ComposerViewModel @AssistedInject constructor(
                 inChat
             ) { agent, chat -> agent.takeIf { chat } }.distinctUntilChanged()
         ) { state, agent -> state.copy(openAgent = agent) }
+        .combine(
+            terminals?.state?.map { it.ctrlHeld == target.termId }?.distinctUntilChanged()
+                ?: flowOf(false)
+        ) { state, held -> state.copy(ctrlHeld = held) }
         .combine(session?.link?.views ?: flowOf(null)) { state, view ->
             state.copy(noun = view?.noun ?: "Mac")
         }
@@ -333,9 +340,22 @@ class ComposerViewModel @AssistedInject constructor(
         store?.isEditorFocused = focused
     }
 
-    /** A special key: its raw sequence goes straight to the terminal. */
+    /** A special key: its raw sequence goes straight to the terminal, with Control while ctrl holds. */
     fun key(sequence: String) {
-        terminals?.input(target.termId, sequence)
+        terminals?.typeKey(target.termId, sequence)
+    }
+
+    fun toggleCtrl() {
+        terminals?.toggleCtrl(target.termId)
+    }
+
+    /**
+     * A command key types its command and runs it, as History's Send Now does; held ctrl
+     * has nothing to go with, so it lets go.
+     */
+    fun runCommand(text: String) {
+        terminals?.releaseCtrl(target.termId)
+        sendRaw(text)
     }
 
     // MARK: sending

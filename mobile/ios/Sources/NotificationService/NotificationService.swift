@@ -129,6 +129,10 @@ final class NotificationService: UNNotificationServiceExtension {
             if asked != nil { choices?.carry(into: &info) }
             if answered != nil { job?.carry(into: &info) }
             buttons = made
+        } else if status == "Waiting" {
+            // No answer from here, but it can still come back later.
+            mutable.categoryIdentifier = RemindLater.category
+            if let ts = payload["ts"] as? Int { info["ts"] = ts }
         }
         mutable.userInfo = info
         return quieted(mutable, status: status)

@@ -21,6 +21,7 @@ import { AccountsGuide } from "./guides/accounts-guide";
 import { AgentsGuide } from "./guides/agents-guide";
 import { AutomationsGuide } from "./guides/automations-guide";
 import { ComputersGuide } from "./guides/computers-guide";
+import { ConductorGuide } from "./guides/conductor-guide";
 import { CopiesGuide } from "./guides/copies-guide";
 import { PhoneGuide } from "./guides/phone-guide";
 import { QuickstartGuide } from "./guides/quickstart-guide";
@@ -34,6 +35,7 @@ export const DOCS_CONTENT: Record<DocsSlug, ComponentType> = {
   concepts: ConceptsGuide,
   "ask-your-agent": AgentSection,
   editor: EditorSection,
+  "move-from-conductor": ConductorGuide,
   agents: AgentsGuide,
   "copies-and-worktrees": CopiesGuide,
   "review-and-git": ReviewGuide,

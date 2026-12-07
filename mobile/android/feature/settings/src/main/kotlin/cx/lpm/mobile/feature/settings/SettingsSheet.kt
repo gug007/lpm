@@ -16,7 +16,7 @@ import cx.lpm.mobile.feature.settings.help.HelpSection
 import cx.lpm.mobile.feature.settings.help.open
 
 /** The rows of Settings that open a page of their own inside the sheet. */
-enum class SettingsDestination { Root, Tailscale, ReadAloud, Notifications, Feedback }
+enum class SettingsDestination { Root, Tailscale, EditKeys, ReadAloud, Notifications, Feedback }
 
 /**
  * The phone's settings, as iOS presents them: a sheet with "Done", whose rows push
@@ -33,6 +33,7 @@ fun SettingsSheet(
         when (page) {
             SettingsDestination.Root -> SettingsRoute(onDone, navigator::push, slots)
             SettingsDestination.Tailscale -> slots.tailscalePage(navigator::back)
+            SettingsDestination.EditKeys -> slots.keysPage(navigator::back)
             SettingsDestination.ReadAloud -> slots.readAloudPage(navigator::back)
             SettingsDestination.Notifications -> NotificationSettingsPage(navigator::back)
             SettingsDestination.Feedback -> FeedbackPage(slots.macVersion(), navigator::back)

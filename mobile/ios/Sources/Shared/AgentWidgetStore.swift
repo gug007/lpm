@@ -43,6 +43,8 @@ struct AgentWidgetItem: Equatable {
 /// on, read by the widget. Each write asks the widget to redraw.
 enum AgentWidgetStore {
     static let kind = "AgentList"
+    /// The Agents control in Control Center, which counts the same rows.
+    static let controlKind = "cx.lpm.mobile.control.agents"
     private static let appGroup = "group.cx.lpm.mobile"
 
     private static var url: URL? {
@@ -173,19 +175,49 @@ enum AgentWidgetStore {
     private static func update(_ change: (inout [AgentWidgetMac]) -> Bool) {
         guard let url else { return }
         var changed = false
+        var countsChanged = false
         var failure: NSError?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forMerging, error: &failure) { url in
             var macs = (try? Data(contentsOf: url)).flatMap {
                 try? JSONDecoder().decode([AgentWidgetMac].self, from: $0)
             } ?? []
+            let counts = AgentCounts(macs)
             guard change(&macs), let data = try? JSONEncoder().encode(macs) else { return }
             changed = (try? data.write(to: url, options: .atomic)) != nil
+            countsChanged = changed && AgentCounts(macs) != counts
         }
-        if changed { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+        guard changed else { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        // The control shows only the counts, so a new title or time leaves it be.
+        if countsChanged, #available(iOS 18.0, *) { ControlCenter.shared.reloadControls(ofKind: controlKind) }
     }
 
     private static func nowMillis() -> Int {
         Int(Date().timeIntervalSince1970 * 1000)
+    }
+}
+
+/// How many agents need you and how many are working, for the Agents control.
+struct AgentCounts: Equatable, Sendable {
+    var needsYou = 0
+    var working = 0
+
+    init(needsYou: Int, working: Int) {
+        self.needsYou = needsYou
+        self.working = working
+    }
+
+    init(_ macs: [AgentWidgetMac]) {
+        let rows = macs.flatMap(\.rows)
+        needsYou = rows.filter { $0.state == .needsYou }.count
+        working = rows.filter { $0.state == .working }.count
+    }
+
+    /// "1 needs you", "2 need you", "3 working", or "Nothing needs you".
+    var line: String {
+        if needsYou > 0 { return needsYou == 1 ? "1 needs you" : "\(needsYou) need you" }
+        if working > 0 { return "\(working) working" }
+        return "Nothing needs you"
     }
 }
 

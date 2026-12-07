@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import cx.lpm.mobile.core.data.lock.AppLock
 import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.projects.ProjectOpens
+import cx.lpm.mobile.core.data.push.AgentReminders
 import cx.lpm.mobile.core.data.push.NotificationOpenTarget
 import cx.lpm.mobile.core.data.push.NotificationOpens
 import cx.lpm.mobile.core.data.session.MacSession
@@ -32,6 +33,7 @@ import cx.lpm.mobile.core.model.MachineNoun
 import cx.lpm.mobile.core.push.PushNotifier
 import cx.lpm.mobile.core.push.PushStartup
 import cx.lpm.mobile.core.tailnet.BuiltInTailscale
+import cx.lpm.mobile.core.ui.LocalAgentReminders
 import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.pairing.PairPayload
 import dagger.hilt.android.AndroidEntryPoint
@@ -62,6 +64,9 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var device: ThisDevice
+
+    @Inject
+    lateinit var reminders: AgentReminders
 
     private val viewModel: AppViewModel by viewModels()
 
@@ -108,7 +113,8 @@ class MainActivity : FragmentActivity() {
                         }.collectAsStateWithLifecycle(MachineNoun.UNKNOWN)
                         CompositionLocalProvider(
                             LocalConfirmRisky provides confirmRisky,
-                            LocalMachineNoun provides noun
+                            LocalMachineNoun provides noun,
+                            LocalAgentReminders provides reminders
                         ) {
                             LpmApp(session, tailscale.state, opens, projectOpens)
                         }

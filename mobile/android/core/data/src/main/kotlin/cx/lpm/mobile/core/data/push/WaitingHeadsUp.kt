@@ -107,10 +107,8 @@ class WaitingHeadsUp(private val session: MacSession) : SessionStore {
      */
     private fun allows(project: Project): Boolean {
         val prefs = session.preferences.notificationPrefs
-        if (!session.foreground.value || !prefs.enabled || !prefs.waiting) return false
-        val level = prefs.projects[project.name]
-            ?: if (project.isDuplicate) prefs.projects[project.parentName] else null
-        if (level == LEVEL_OFF) return false
+        val parent = project.parentName.takeIf { project.isDuplicate }
+        if (!session.foreground.value || !prefs.hearsWaiting(project.name, parent)) return false
         return !prefs.quiet.quiets(WAITING, LocalTime.now(session.env.clock))
     }
 
@@ -121,7 +119,6 @@ class WaitingHeadsUp(private val session: MacSession) : SessionStore {
 
     private companion object {
         const val WAITING = "Waiting"
-        const val LEVEL_OFF = "off"
 
         fun report(entry: StatusEntry, project: String) =
             "$project\n${entry.key}\n${entry.timestamp}"

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -38,7 +39,8 @@ private val BarTitleLineHeight = 12.dp
  * A title in the bar, read alike on a project's screen and its terminals': [top]
  * above the [name], and the project's uncommitted changes below. A line with nothing
  * to say keeps its room, so the name stays in the middle of the bar. [stale] fades
- * the changes while the Mac is away, as the tree may have moved on since.
+ * the changes while the Mac is away, as the tree may have moved on since. A chevron
+ * after the name says a tap on the title opens a [menu].
  */
 @Composable
 fun BarTitle(
@@ -47,6 +49,7 @@ fun BarTitle(
     gitLoading: Boolean,
     stale: Boolean,
     modifier: Modifier = Modifier,
+    menu: Boolean = false,
     top: @Composable () -> Unit
 ) {
     Column(
@@ -56,7 +59,11 @@ fun BarTitle(
         Box(Modifier.height(BarTitleLineHeight), contentAlignment = Alignment.Center) {
             top()
         }
-        Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier.height(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
                 text = name,
                 style = TextStyle(
@@ -66,8 +73,19 @@ fun BarTitle(
                 ),
                 color = LpmTheme.colors.label,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
+            if (menu) {
+                Box(Modifier.size(9.dp, 6.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(DesignR.drawable.ic_keyboard_arrow_down),
+                        contentDescription = null,
+                        tint = LpmTheme.colors.secondaryLabel,
+                        modifier = Modifier.requiredSize(17.dp)
+                    )
+                }
+            }
         }
         Box(Modifier.height(BarTitleLineHeight), contentAlignment = Alignment.Center) {
             ChangesLine(git = git, loading = gitLoading, stale = stale)

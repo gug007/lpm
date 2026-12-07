@@ -86,8 +86,7 @@ class TalkViewModel @Inject constructor(
         val listed = p.projects
         val meant = t.candidates.mapNotNull { name -> listed.firstOrNull { it.name == name } }
         TalkUiState(
-            offered = t.available && listed.isNotEmpty() &&
-                (t.open || s.isReady || link.quietReconnect),
+            offered = t.offered(listed.isNotEmpty(), s.isReady, link.quietReconnect),
             talk = t,
             projects = (meant + listed).distinctBy { it.name }.map {
                 TalkChoice(it.name, it.label.ifEmpty { it.name })

@@ -1,0 +1,57 @@
+# A project's to-dos under its services: what needs a review, then what's up next, each
+# opening as on the To-dos screen, a new one for the project, and See all for the
+# project's whole list.
+appId: cx.lpm.mobile
+name: 212-project-todos
+tags: [demo, projects, todos]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Terminal 1"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "New To-do"
+    direction: DOWN
+- assertVisible: "To-dos · 3"
+- assertVisible: "Add CSV export to orders"
+- assertVisible: "Add retries to the Stripe webhook"
+- assertVisible: "Move receipt emails to the queue"
+- assertVisible: "See all"
+- assertNotVisible: "Rate-limit /login by IP and email"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-section
+- tapOn: "Add retries to the Stripe webhook"
+- extendedWaitUntil:
+    visible: "Run on Demo Mac"
+    timeout: 5000
+- assertVisible: "Where"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-run-sheet
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible: "Run on Demo Mac"
+    timeout: 5000
+- tapOn: "New To-do"
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 3000
+- tapOn: "What should an agent do.*"
+- inputText: "Write the release notes"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "To-dos · 4"
+    timeout: 5000
+- tapOn: "See all"
+- extendedWaitUntil:
+    visible: "Write the release notes"
+    timeout: 5000
+- assertVisible: "Needs your review"
+- assertNotVisible: "Rate-limit /login by IP and email"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-see-all

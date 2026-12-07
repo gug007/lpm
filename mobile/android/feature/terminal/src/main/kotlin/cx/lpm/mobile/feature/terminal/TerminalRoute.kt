@@ -32,6 +32,7 @@ import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.ManageCommandsKey
 import cx.lpm.mobile.core.navigation.Navigator
+import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.core.ui.ForkIntoCopyDialog
 import cx.lpm.mobile.core.web.FindStep
@@ -177,6 +178,14 @@ internal fun TerminalRoute(
                 onCloseTab = {
                     viewModel.closeTab()
                     navigator.back()
+                },
+                agentGroups = viewModel::switchGroups,
+                // Over its project, as its notification opens it.
+                onSwitchAgent = { agent ->
+                    navigator.reset(
+                        ProjectKey(agent.project),
+                        TerminalKey(agent.project, agent.terminalId)
+                    )
                 },
                 modifier = modifier.observeTouches(seenOnTouch),
                 trailing = {

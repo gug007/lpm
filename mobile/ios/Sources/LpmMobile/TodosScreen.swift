@@ -5,13 +5,17 @@ import SwiftUI
 /// at a tap of its chip. Pick one to run it with an agent on the Mac.
 struct TodosScreen: View {
     @Environment(AppModel.self) private var model
-    @State private var scope: TodoScope = .all
+    @State private var scope: TodoScope
     @State private var adding = false
     @State private var opened: TodoItem?
     @State private var showDone = false
     @State private var openTerminal: TerminalTarget?
 
     private var store: TodosStore { model.todos }
+
+    init(scope: TodoScope = .all) {
+        _scope = State(initialValue: scope)
+    }
 
     var body: some View {
         let sections = TodoListing.sections(store.items, scope)
@@ -86,35 +90,8 @@ struct TodosScreen: View {
     }
 
     private func row(_ todo: TodoItem) -> some View {
-        Button { opened = todo } label: {
-            TodoRowView(
-                todo: todo,
-                projectLabel: scope == .all ? model.todoProjectTitle(todo.project) : nil,
-                agentLabel: { providerMeta($0).short },
-                onTick: { store.setDone(todo, todo.status != .done) },
-                onRun: { opened = todo }
-            )
-        }
-        .buttonStyle(.plain)
-        .swipeActions(edge: .leading) {
-            if todo.status != .running {
-                Button(todo.status == .done ? "Not Done" : "Done") { store.setDone(todo, todo.status != .done) }
-                    .tint(.green)
-            }
-        }
-        .swipeActions(edge: .trailing) {
-            Button("Delete", role: .destructive) { store.remove(todo) }
-        }
-        .contextMenu {
-            if todo.status == .todo {
-                Button { store.moveToTop(todo, in: scope) } label: {
-                    Label("Move to Top", systemImage: "arrow.up.to.line")
-                }
-            }
-            Button(role: .destructive) { store.remove(todo) } label: {
-                Label("Delete", systemImage: "trash")
-            }
-        }
+        TodoListRow(todo: todo, scope: scope,
+                    projectLabel: scope == .all ? model.todoProjectTitle(todo.project) : nil) { opened = todo }
     }
 
     private var chips: some View {

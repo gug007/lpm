@@ -57,12 +57,13 @@ class SettingsUiTest {
         }
         compose.onNodeWithText("Away from home").assertIsDisplayed()
         compose.onNodeWithText("Off").assertIsDisplayed()
-        compose.onNodeWithText("Font size and color scheme for the built-in terminal.")
+        compose.onNodeWithText("Font size, color scheme and keys for the built-in terminal.")
             .assertIsDisplayed()
         compose.onNodeWithText("System").performClick()
         compose.onNodeWithText("Dark").performClick()
         compose.onNodeWithText("Dark").assertIsDisplayed()
         compose.onNodeWithText("Built-in Tailscale").performClick()
+        compose.onNodeWithText("Edit Keys").performClick()
         compose.onNodeWithText("Read aloud").performClick()
         compose.onNodeWithText("Notifications").performClick()
         compose.onNodeWithText("Privacy Policy").performScrollTo().performClick()
@@ -70,6 +71,7 @@ class SettingsUiTest {
             listOf(
                 "theme dark",
                 "open Tailscale",
+                "open EditKeys",
                 "open ReadAloud",
                 "open Notifications",
                 "privacy"

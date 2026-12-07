@@ -82,7 +82,9 @@ data class ComposerUiState(
     /** Why the last answer written here didn't go. */
     val askProblem: AskAnswerProblem? = null,
     /** The agent whose own chat shows over the tab's, while the chat does. */
-    val openAgent: OpenAgent? = null
+    val openAgent: OpenAgent? = null,
+    /** The key bar's ctrl holds for this terminal's next key. */
+    val ctrlHeld: Boolean = false
 ) {
     /**
      * What the next prompt asks the agent for instead of a text answer; nothing while the

@@ -16,6 +16,8 @@ import cx.lpm.mobile.core.protocol.PrDiscussionReply
 import cx.lpm.mobile.core.protocol.QueuedList
 import cx.lpm.mobile.core.protocol.RepoIssueReply
 import cx.lpm.mobile.core.protocol.RepoIssuesReply
+import cx.lpm.mobile.core.protocol.ReviewThreadChange
+import cx.lpm.mobile.core.protocol.ReviewThreadsReply
 import cx.lpm.mobile.core.protocol.RunAfterArmReply
 import cx.lpm.mobile.core.protocol.RunAfterList
 import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
@@ -470,7 +472,8 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
             onNotesAttachment?.invoke(frame.project, frame.hash, frame.data, frame.error)
 
         is SecretScanReply, is BranchFilesReply, is BranchDiffsReply, is PrDiscussionReply,
-        is RepoIssuesReply, is RepoIssueReply, is CheckLogReply, is FileWriteReply ->
+        is ReviewThreadsReply, is ReviewThreadChange, is RepoIssuesReply, is RepoIssueReply,
+        is CheckLogReply, is FileWriteReply ->
             onGitExtras?.invoke(frame)
 
         is ConversationPush -> onConversation?.invoke(frame.update)

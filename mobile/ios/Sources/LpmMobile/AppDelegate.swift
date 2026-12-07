@@ -11,6 +11,7 @@ enum NotificationTargetKind: String {
     case keepAwake
     case newTab
     case generate
+    case talk
 }
 
 struct NotificationOpenTarget: Equatable {
@@ -22,9 +23,9 @@ struct NotificationOpenTarget: Equatable {
     init?(userInfo: [AnyHashable: Any]) {
         let serverId = (userInfo["serverId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let target = NotificationTargetKind(rawValue: userInfo["target"] as? String ?? "") ?? .project
-        // The weekly recap, Usage, Keep awake and an `lpm generate` request belong
-        // to the Mac, not to one of its projects.
-        if [.recap, .usage, .keepAwake, .generate].contains(target) {
+        // The weekly recap, Usage, Keep awake, Talk and an `lpm generate` request
+        // belong to the Mac, not to one of its projects.
+        if [.recap, .usage, .keepAwake, .generate, .talk].contains(target) {
             self.serverId = serverId
             self.project = ""
             self.kind = target
@@ -38,7 +39,7 @@ struct NotificationOpenTarget: Equatable {
             itemId = (userInfo["terminalId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         case .automation:
             itemId = (userInfo["automationId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        case .project, .recap, .changes, .usage, .keepAwake, .newTab, .generate:
+        case .project, .recap, .changes, .usage, .keepAwake, .newTab, .generate, .talk:
             itemId = nil
         }
         self.serverId = serverId
@@ -68,6 +69,14 @@ struct NotificationOpenTarget: Equatable {
         self.serverId = serverId
         self.project = project
         self.kind = .newTab
+        self.itemId = nil
+    }
+
+    /// Something that belongs to the Mac as a whole: its Keep awake, or Talk.
+    init(serverId: String?, mac kind: NotificationTargetKind) {
+        self.serverId = serverId
+        self.project = ""
+        self.kind = kind
         self.itemId = nil
     }
 }
@@ -102,6 +111,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 guard let self else { return }
                 await self.answers.send(AgentAnswer(intent), live: self.answerLive)
             }
+            OpenLpmIntent.handler = { [weak self] place in
+                guard let target = AppIntentPlaces.target(place) else { return }
+                self?.open(target)
+            }
         }
         Self.shared = self
         return true
@@ -120,10 +133,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// Open what an icon quick action points at.
     func open(_ item: UIApplicationShortcutItem) -> Bool {
         guard let target = AppShortcuts.target(item) else { return false }
-        MainActor.assumeIsolated {
-            if let model { model.pendingNotificationTarget = target } else { pendingTarget = target }
-        }
+        MainActor.assumeIsolated { open(target) }
         return true
+    }
+
+    /// Open `target` once the model is attached: a quick action, a Siri or
+    /// Shortcuts request, or a Control Center control.
+    @MainActor func open(_ target: NotificationOpenTarget) {
+        if let model { model.pendingNotificationTarget = target } else { pendingTarget = target }
     }
 
     func attach(_ model: AppModel) {
@@ -172,6 +189,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // withdraws notifications posted by the same Mac.
         let incomingServerId = payload["serverId"] as? String
         AgentWidgetStore.apply(clear: clears, serverId: incomingServerId)
+        Task { await AgentReminders.withdraw(identities: targets, serverId: incomingServerId) }
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { delivered in
             let ids = delivered.compactMap { note -> String? in
@@ -201,6 +219,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             completionHandler([.banner, .list, .sound])
             return
         }
+        // A reminder was asked for, so it shows while the app is open, unless the
+        // wait it's about is over.
+        if info[RemindLater.marker] as? Bool == true {
+            let over = MainActor.assumeIsolated { model?.reminderIsOver(info) ?? false }
+            completionHandler(over ? [] : [.banner, .list, .sound])
+            return
+        }
         let serverId = info["serverId"] as? String
         let shown = MainActor.assumeIsolated {
             model?.showsLive(serverId: serverId) ?? false
@@ -211,6 +236,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
+        // Remind me later: the same notification comes back at the time picked.
+        if let choice = RemindLater(identifier: response.actionIdentifier) {
+            MainActor.assumeIsolated {
+                Task { @MainActor in
+                    await AgentReminders.shared.snooze(response.notification, choice)
+                    completionHandler()
+                }
+            }
+            return
+        }
         // A button answered an automation's question: send it the same way.
         if AgentAlertAsk.isAnswer(response.actionIdentifier) {
             guard let answer = JobAnswer(response: response) else {

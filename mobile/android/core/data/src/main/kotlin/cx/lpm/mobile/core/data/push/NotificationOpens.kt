@@ -22,7 +22,10 @@ data class NotificationOpenTarget(
         Usage,
         KeepAwake,
         NewTab,
-        Generate
+        Generate,
+
+        /** Siri's or a Quick Settings tile's Talk: its sheet, on the projects list. */
+        Talk
     }
 
     companion object {
@@ -38,6 +41,9 @@ data class NotificationOpenTarget(
         /** The app icon's New Tab: the project with its New Tab sheet open. */
         const val NEW_TAB = "newTab"
 
+        /** A Quick Settings tile's Talk: the Talk sheet over the projects list. */
+        const val TALK = "talk"
+
         /**
          * Reads the extras a posted notification carries; null without a project,
          * except for the weekly recap, Usage and Keep awake, which belong to the Mac as a
@@ -50,6 +56,7 @@ data class NotificationOpenTarget(
                 PushMacNotice.USAGE -> Kind.Usage
                 PushMacNotice.KEEP_AWAKE -> Kind.KeepAwake
                 PushMacNotice.GENERATE -> Kind.Generate
+                TALK -> Kind.Talk
                 else -> null
             }
             if (whole != null) {

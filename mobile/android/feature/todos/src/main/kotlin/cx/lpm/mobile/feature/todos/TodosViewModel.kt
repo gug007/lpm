@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.stateIn
 data class TodoChip(val label: String, val count: Int, val scope: TodoScope)
 
 data class TodosUiState(
+    /** The Mac keeps to-dos. */
+    val available: Boolean = false,
     val loaded: Boolean = false,
     val scope: TodoScope = TodoScope.All,
     val chips: List<TodoChip> = emptyList(),
@@ -66,7 +68,8 @@ class TodosViewModel @AssistedInject constructor(
     private val sessions: MacSessions,
     private val clock: Clock
 ) : ViewModel() {
-    private val scope = MutableStateFlow<TodoScope>(TodoScope.All)
+    private val scope =
+        MutableStateFlow<TodoScope>(key.project?.let(TodoScope::Project) ?: TodoScope.All)
 
     private val todos: TodosStore? get() = sessions[key.session]?.store()
 
@@ -102,6 +105,7 @@ class TodosViewModel @AssistedInject constructor(
         scope
     ) { mac, todo, agents, shown ->
         TodosUiState(
+            available = todo.available,
             loaded = todo.loaded,
             scope = shown,
             chips = chips(todo.items, mac.order, mac.titles),

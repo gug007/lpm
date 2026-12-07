@@ -10,22 +10,64 @@ struct BarTitle<Top: View>: View {
     let stale: Bool
     /// The bar's middle, in global coordinates.
     let axis: CGFloat?
+    /// What a tap on the title lists, which a chevron after the name says.
+    var menu: BarTitleMenu?
     @ViewBuilder let top: Top
 
     var body: some View {
+        titled.centeredOnBar(axis)
+    }
+
+    @ViewBuilder private var titled: some View {
+        if let menu {
+            Menu { menu.items } label: { lines }
+                .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
+                    let width = drag.translation.width
+                    guard abs(width) > 44, abs(width) > abs(drag.translation.height) * 2 else { return }
+                    menu.step(width < 0 ? 1 : -1)
+                })
+                .accessibilityHint(menu.hint)
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: menu.step(1)
+                    case .decrement: menu.step(-1)
+                    @unknown default: break
+                    }
+                }
+        } else {
+            lines
+        }
+    }
+
+    private var lines: some View {
         VStack(spacing: 0) {
             ZStack { top }
                 .frame(height: BarTitleLine.height)
-            Text(name)
-                .font(.system(size: 15, weight: .semibold))
-                .lineLimit(1)
-                .frame(height: 20)
+            HStack(spacing: 3) {
+                Text(name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineLimit(1)
+                if menu != nil {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(height: 20)
             ChangesLine(project: project, stale: stale)
                 .frame(height: BarTitleLine.height)
         }
         .accessibilityElement(children: .combine)
-        .centeredOnBar(axis)
     }
+}
+
+/// A bar title's menu, and what a swipe across the title does: the next item for
+/// 1, the one before for -1.
+struct BarTitleMenu {
+    let items: AnyView
+    let hint: String
+    let step: (Int) -> Void
 }
 
 enum BarTitleLine {

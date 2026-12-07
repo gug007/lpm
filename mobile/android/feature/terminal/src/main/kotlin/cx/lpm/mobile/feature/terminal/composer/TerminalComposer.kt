@@ -68,6 +68,8 @@ internal class ComposerCallbacks(
     val queued: QueuedPromptActions = QueuedPromptActions(),
     /** A reply from the key bar, sent as Send sends; null leaves the replies out. */
     val onReply: ((String) -> Unit)? = null,
+    /** The key bar as the reader set it up, ctrl, its commands and Edit Keys. */
+    val keyBar: KeyBarControls = KeyBarControls(),
     /** The answer to the agent's question sent with a yes, from its banner. */
     val onApproveAsk: () -> Unit = {},
     /** The answer to the agent's question put away, from its banner. */
@@ -226,7 +228,8 @@ private fun KeysAndInput(
             modifier = slot,
             view = view,
             onReply = callbacks.onReply,
-            context = context
+            context = context,
+            controls = callbacks.keyBar
         )
     }
     val pill = @Composable { slot: Modifier ->

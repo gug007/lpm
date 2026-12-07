@@ -29,6 +29,8 @@
     <string name="answer_reply">Reply</string>
     <string name="answer_review_changes">Review Changes</string>
     <string name="answer_open_tab">Open Tab</string>
+    <string name="remind_hour">Remind me in 1 hour</string>
+    <string name="remind_tonight">Remind me tonight</string>
     <string name="answer_reply_hint">Reply…</string>
     <string name="answer_input_hint">Answer…</string>
     <string name="answer_instead_hint">What to do instead…</string>

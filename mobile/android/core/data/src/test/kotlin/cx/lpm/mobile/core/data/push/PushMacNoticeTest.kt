@@ -53,6 +53,20 @@ class PushMacNoticeTest {
         )
     }
 
+    @Test
+    fun `the Talk tile opens Talk on the Mac open now, with no project`() {
+        val extras = mapOf("target" to "talk")
+        assertEquals(
+            NotificationOpenTarget(
+                serverId = null,
+                project = "",
+                kind = NotificationOpenTarget.Kind.Talk,
+                itemId = null
+            ),
+            NotificationOpenTarget.from(extras::get)
+        )
+    }
+
     private val ci =
         """{"serverId":"srv-1","target":"ci","project":"lpm","projectLabel":"lpm",""" +
             """"title":"lpm · main",""" +

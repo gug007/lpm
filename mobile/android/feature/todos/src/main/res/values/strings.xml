@@ -2,6 +2,8 @@
 <resources>
     <string name="todos_title">To-dos</string>
     <string name="todos_new">New To-do</string>
+    <string name="todos_section_count">To-dos · %1$d</string>
+    <string name="todos_see_all">See all</string>
     <string name="todos_back">Back</string>
     <string name="todos_all">All</string>
     <string name="todos_done_week">Done this week (%1$d)</string>

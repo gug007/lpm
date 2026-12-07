@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.SidebarItem
 import cx.lpm.mobile.core.data.projects.SidebarRow
 import cx.lpm.mobile.core.data.projects.archivingAgentKeys
+import cx.lpm.mobile.core.data.projects.listedAgentRows
 import cx.lpm.mobile.core.data.projects.pinnedProjects
 import cx.lpm.mobile.core.data.projects.sidebarItems
 import cx.lpm.mobile.core.model.AgentState
@@ -301,11 +302,11 @@ private fun ProjectsState.projectEntry(
     val name = row.project.name
     val titles = inputs.terminalTitles[name].orEmpty()
     val expanded = inputs.expanded["s:$name"] == true
+    val listed = listedAgentRows(row.project, inputs.now, titles, inputs.archivable)
     val agents = if (inputs.archivable) {
-        val listed = projectAgentList(row.project, inputs.now, titles, archivingAgentKeys(name))
         foldSeenAgents(listed, seenAgentsShown, expanded)
     } else {
-        FoldedAgents(projectAgentRows(row.project, inputs.now, titles), 0)
+        FoldedAgents(listed, 0)
     }
     return ProjectsListRow.ProjectEntry(
         project = row.project,

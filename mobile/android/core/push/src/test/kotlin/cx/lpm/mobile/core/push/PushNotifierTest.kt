@@ -65,7 +65,8 @@ class PushNotifierTest {
             AgentWidgetStore(app) {},
             t.env.agentTabs.answers,
             LiveNotifier(app, t.prefs, t.macStore),
-            t.prefs
+            t.prefs,
+            DefaultAgentReminders(app, t.session, t.prefs)
         )
         notifier.createChannels()
         return notifier to t
@@ -175,8 +176,12 @@ class PushNotifierTest {
         )
 
         val actions = manager.activeNotifications.single().notification.actions
-        assertEquals(listOf("Allow", "Deny"), actions.map { it.title.toString() })
-        assertTrue(actions.all { it.isAuthenticationRequired })
+        // Three buttons at most: an hour's reminder fits after the answers.
+        assertEquals(
+            listOf("Allow", "Deny", "Remind me in 1 hour"),
+            actions.map { it.title.toString() }
+        )
+        assertTrue(actions.take(2).all { it.isAuthenticationRequired })
         assertTrue(actions.all { it.remoteInputs == null })
         val deny = shadowOf(actions[1].actionIntent)
         assertEquals(AnswerReceiver::class.java.name, deny.savedIntent.component?.className)
@@ -212,9 +217,26 @@ class PushNotifierTest {
     }
 
     @Test
-    fun anAlertWithoutAnswersHasNoButtons() = runTest {
+    fun aWaitWithoutAnswersCanComeBackLater() = runTest {
         val (notifier, t) = notifier()
         notifier.handle(mapOf("blob" to seal(waiting, t.credentials.loadPushKey()!!)))
+        val actions = manager.activeNotifications.single().notification.actions
+        assertEquals(
+            listOf("Remind me in 1 hour", "Remind me tonight"),
+            actions.map { it.title.toString() }
+        )
+        assertTrue(actions.none { it.isAuthenticationRequired })
+        val tonight = shadowOf(actions[1].actionIntent).savedIntent
+        assertEquals(ReminderReceiver::class.java.name, tonight.component?.className)
+        assertEquals(ReminderReceiver.SNOOZE, tonight.action)
+        assertEquals("tonight", tonight.getStringExtra(ReminderReceiver.CHOICE))
+    }
+
+    @Test
+    fun aFinishWithoutAnswersHasNoButtons() = runTest {
+        val (notifier, t) = notifier()
+        val done = waiting.replace("Waiting", "Done")
+        notifier.handle(mapOf("blob" to seal(done, t.credentials.loadPushKey()!!)))
         assertNull(manager.activeNotifications.single().notification.actions)
     }
 

@@ -136,6 +136,57 @@ data class PrDiscussion(
     }
 }
 
+/** A review comment still open on the pull request, with its replies (`gitReviewThreads`). */
+data class ReviewThread(
+    /** What a reply or resolve names it by. */
+    val id: String,
+    val path: String,
+    val line: Int?,
+    /** The lines it was left on have changed since. */
+    val outdated: Boolean,
+    val url: String,
+    /** Oldest first; never empty. */
+    val comments: List<Comment>
+) {
+    data class Comment(val author: String, val body: String, val createdAt: String)
+
+    /** "lib/payments.ts:18", or the path alone. */
+    val place: String get() = if (line != null) "$path:$line" else path
+
+    companion object {
+        fun parse(o: JsonObject): ReviewThread? {
+            val comments = o.objects("comments").orEmpty().map {
+                Comment(
+                    author = it.string("author").orEmpty(),
+                    body = it.string("body").orEmpty(),
+                    createdAt = it.string("createdAt").orEmpty()
+                )
+            }
+            val id = o.string("id").orEmpty()
+            if (id.isEmpty() || comments.isEmpty()) return null
+            return ReviewThread(
+                id = id,
+                path = o.string("path").orEmpty(),
+                line = o.int("line"),
+                outdated = o.bool("outdated") ?: false,
+                url = o.string("url").orEmpty(),
+                comments = comments
+            )
+        }
+    }
+}
+
+/** The review comments still open on pull request [number]. */
+data class ReviewThreads(
+    val number: Int,
+    val threads: List<ReviewThread>,
+    /** What an agent is told to address them all; empty with none. */
+    val prompt: String
+)
+
+/** Which of a thread's buttons is waiting on the Mac. */
+enum class ReviewThreadWork { REPLY, RESOLVE }
+
 /** The end of a failed check's log (`gitCheckLog`). */
 data class CheckLog(val step: String, val lines: List<String>, val more: Boolean) {
     val text: String get() = (if (more) "…\n" else "") + lines.joinToString("\n")

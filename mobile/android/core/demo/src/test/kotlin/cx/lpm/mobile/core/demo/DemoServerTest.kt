@@ -173,6 +173,7 @@ class DemoServerTest {
         "gitMergeStop", "gitMergeAbort",
         "gitMergeContinue", "gitConflictTake", "gitConflictResolved",
         "gitScanSecrets", "gitBranchFiles", "gitBranchDiffs", "gitPrDiscussion", "gitCheckLog",
+        "gitReviewThreads", "gitReviewReply", "gitReviewResolve",
         "gitIssues", "gitIssue",
         "writeFile", "agentOptions", "agentSessions", "chatSearch", "resumeSession", "listDir",
         "locatePath",

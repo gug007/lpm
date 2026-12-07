@@ -245,6 +245,36 @@ export const SAAS_APP: SeedProject = defineProject({
       ],
       passAfterMs: 45_000,
       review: { state: "approved", approvedBy: ["maria"], changesBy: [], waitingOn: [] },
+      threads: [
+        {
+          id: "PRRT_42_1",
+          path: "src/lib/billing.ts",
+          line: 15,
+          outdated: false,
+          url: "https://github.com/acme/saas-app/pull/42#discussion_r1",
+          comments: [
+            {
+              author: "maria",
+              body: "Falling back to starter hides a typo in the plan name. Can we throw on an unknown plan instead?",
+              createdAt: "2026-04-14T09:12:00Z",
+            },
+          ],
+        },
+        {
+          id: "PRRT_42_2",
+          path: "src/lib/billing.ts",
+          line: 19,
+          outdated: false,
+          url: "https://github.com/acme/saas-app/pull/42#discussion_r2",
+          comments: [
+            {
+              author: "sam",
+              body: "Could the 14 days come from the plan? Enterprise trials run for 30.",
+              createdAt: "2026-04-14T09:20:00Z",
+            },
+          ],
+        },
+      ],
     },
     issues: SAAS_APP_ISSUES,
   },
