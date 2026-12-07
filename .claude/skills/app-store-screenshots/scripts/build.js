@@ -7,29 +7,14 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const { REPO, CACHE, SRC, APP } = require("./paths");
 
-const DEMO_ROUTES = `            case .usage:
-                UsageScreen()
-            case .stats:
-                StatsScreen()
-            case .changes(let name):
-                if let p = model.projects.first(where: { $0.name == name }) {
-                    GitReviewView(project: p)
-                }
-            case .automations:
-                AutomationsView()
-`;
-
 // [file, anchor, replacement] — each anchor must appear exactly once.
 const PATCHES = [
   ["DemoServer.swift", 'static let serverName = "Demo Mac"', 'static let serverName = "MacBook Pro"'],
   ["Views.swift", "DemoBanner { model.exitDemo() }", "EmptyView()"],
   ["ConnectionIssue.swift", 'text: "Demo · sample projects"', 'text: "Connected · on your network"'],
   ["MacTitle.swift", "if !model.demoMode {", "if true {"],
-  ["Views.swift", "private enum NotificationRoute: Hashable {\n",
-    "enum NotificationRoute: Hashable {\n    case usage, stats\n    case changes(project: String)\n"],
-  ["Views.swift", "            case .automations:\n                AutomationsView()\n", DEMO_ROUTES],
   ["Views.swift", "            model.bootstrap()\n", "            model.bootstrap()\n            ShotDriver.start(model) { path = $0 }\n"],
-  ["DemoWorld.swift", "        seedHistory(nowMs: nowMs)\n    }\n", "        seedHistory(nowMs: nowMs)\n        shotSeed()\n    }\n"],
+  ["DemoWorld.swift", "        seedSeenAgents(nowMs: nowMs)\n    }\n", "        seedSeenAgents(nowMs: nowMs)\n        shotSeed()\n    }\n"],
   ["DemoTerminals.swift", "        seedTerminalFixtures()\n", "        seedTerminalFixtures()\n        shotPrefill()\n"],
   ["DemoTerminals.swift", "    private func claudeWelcome(", "    func claudeWelcome("],
   ["DemoTerminals.swift", "    private func claudeScriptSteps()", "    func claudeScriptSteps()"],
@@ -66,7 +51,7 @@ function build({ log = console.log } = {}) {
   const logFile = path.join(CACHE, "build.log");
   try {
     const out = execFileSync("xcodebuild", ["-project", "LpmMobile.xcodeproj", "-scheme", "LpmMobile",
-      "-configuration", "Release", "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator",
+      "-configuration", "Release", "-destination", "generic/platform=iOS Simulator",
       "-derivedDataPath", path.join(CACHE, "dd"), "CODE_SIGNING_ALLOWED=NO", "build"],
       { cwd: path.join(SRC, "mobile/ios"), maxBuffer: 1 << 28 });
     fs.writeFileSync(logFile, out);

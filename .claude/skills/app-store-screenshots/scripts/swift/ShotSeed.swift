@@ -58,6 +58,18 @@ extension DemoServer {
         for (_, text) in claudeScriptSteps() where text.hasPrefix("\u{1B}[38;5;153m⏺") {
             demoRecordAnswer("demo-storefront-claude", ansi: text)
         }
+        for step in claudeScriptSteps().indices {
+            demoConversationStep("demo-storefront-claude", step)
+        }
+        // The chat lands at its end: Claude's closing words, not the summary-card
+        // picture, sit right above the question.
+        if var items = world.conversations["demo-storefront-claude"], let last = items.indices.last {
+            items[last]["media"] = nil
+            world.conversations["demo-storefront-claude"] = items
+        }
+        if ProcessInfo.processInfo.environment["LPM_SHOT_NO_DRAFT"] != nil {
+            world.composerDrafts["demo-storefront-claude"] = nil
+        }
         if let p = world.projectIndex("storefront") {
             world.projects[p].status = [DemoWorld.Status(
                 key: "claude_code_demo-storefront-claude", value: "Waiting", priority: 30,

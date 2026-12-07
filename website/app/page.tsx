@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BeforeAfter } from "@/components/home/before-after";
+import { ChatView } from "@/components/home/chat-view";
 import { Contributors } from "@/components/home/contributors";
 import { CtaBand } from "@/components/home/cta-band";
 import { DemoSection } from "@/components/home/demo";
@@ -46,6 +47,7 @@ export default async function HomePage() {
       />
       <Personas />
       <BeforeAfter />
+      <ChatView />
       <CtaBand />
       <HowItWorks />
       <PairedDevices />

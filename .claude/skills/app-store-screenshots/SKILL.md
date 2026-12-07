@@ -24,7 +24,8 @@ node scripts/shots.js cleanup      # clear status bars, shut down simulators it 
   `xcodegen` and a Release simulator build. The copy shows Demo Mode as a real Mac: no purple
   Demo banner, the Mac is "MacBook Pro", the status line reads "Connected · on your network",
   a busier sample seed (`ShotSeed.swift`), and the storefront Claude session already finished
-  and waiting on you.
+  and waiting on you, in the terminal and the chat (the chat ends on Claude's closing words,
+  without the sample run's summary-card picture, right above its question).
 - `prepare` finds (or creates) the simulators named in `shots.json`, sets US English (the clock
   reads 9:41, not 09:41; reboots once), a full non-charging battery, light mode, installs the
   build and launches it once (the first launch after an install is slow).
@@ -91,6 +92,9 @@ are nearly square and its camera is a circle top-right, which `compose` draws ba
 - A new screen to show: if no route step reaches it, add a case to `NotificationRoute` and its
   destination through `PATCHES`, and the step to `ShotDriver.path`.
 - New sample data: `ShotSeed.swift` (screenshot only) or the Demo Mode seed itself.
+- The website's phone shots (`website/public/lpm-link/phone-*.jpg`) are iPhone captures scaled to
+  400x870. "Answer an agent" (`phone-answer.jpg`) is the `agent` shot with an empty composer:
+  `SIMCTL_CHILD_LPM_SHOT_NO_DRAFT=1 node scripts/shots.js capture --only agent --device iphone --version <scratch>`.
 
 **Traps**
 - Store copy never mentions Tailscale (the user's call), and the first "Connect to your computer"
