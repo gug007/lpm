@@ -2,6 +2,7 @@ import {
   AI_AGENTS_PATH,
   AUTOMATIONS_PATH,
   CHAT_VIEW_PATH,
+  COPY_TEXT_PATH,
   BEST_TERMINAL_MAC_PATH,
   CHANGELOG_PATH,
   CLAUDE_ACCOUNTS_PATH,
@@ -85,6 +86,7 @@ export const FOOTER_GROUPS: FooterGroup[] = [
     links: [
       { href: AI_AGENTS_PATH, label: "Claude Code & Codex" },
       { href: CHAT_VIEW_PATH, label: "Claude Code & Codex terminal UI" },
+      { href: COPY_TEXT_PATH, label: "Copy text from Claude Code" },
       { href: PARALLEL_PATH, label: "Run Claude Code in parallel" },
       { href: AUTOMATIONS_PATH, label: "Schedule Claude Code tasks" },
       { href: CONNECT_AGENTS_PATH, label: "Connect AI agents" },

@@ -38,6 +38,7 @@ export const TOKEN_USAGE_PATH = "/claude-code-codex-token-usage";
 export const LIMIT_CALCULATOR_PATH = "/claude-code-limit-calculator";
 export const STATUSLINE_PATH = "/claude-code-codex-statusline";
 export const CHAT_VIEW_PATH = "/claude-code-terminal-ui";
+export const COPY_TEXT_PATH = "/copy-text-from-claude-code-and-codex";
 export const SKILLS_PATH = "/claude-code-codex-skills";
 export const MOBILE_PATH = "/mobile";
 export const FEATURES_PATH = "/features";

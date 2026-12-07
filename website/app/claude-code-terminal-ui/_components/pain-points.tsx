@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { SectionHeader } from "@/components/section-header";
+import { COPY_TEXT_PATH } from "@/lib/links";
 
 // What people search for when the terminal gets in the way ("claude code
 // scrolling", "copy paste not working", "diff viewer"), each beside what the
 // chat view does about it.
-const PAINS = [
+const PAINS: { pain: string; terminal: string[]; fix: string; more?: { href: string; label: string } }[] = [
   {
     pain: "Scrolling back through a long session",
     terminal: ["⏺ Read(src/routes/auth.ts)", "⏺ Write(src/middleware/rateLimit.ts)", "⏺ Update(src/routes/auth.ts)  …"],
@@ -18,6 +20,7 @@ const PAINS = [
     pain: "Copying a reply brings the line breaks along",
     terminal: ["⏺ Login is now capped at 5 tries a", "  minute per IP. All 14 auth tests", "  pass."],
     fix: "Replies are text on a page: select what you need, or press Copy under the reply to take all of it.",
+    more: { href: COPY_TEXT_PATH, label: "Every way to copy from Claude Code and Codex" },
   },
   {
     pain: "Long command output buries the answer",
@@ -41,7 +44,7 @@ export default function PainPoints() {
           description="Claude Code and Codex are great in a terminal until a session gets long. These are the complaints people search for, and what changes in lpm."
         />
         <ul className="divide-y divide-gray-200 rounded-2xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-          {PAINS.map(({ pain, terminal, fix }) => (
+          {PAINS.map(({ pain, terminal, fix, more }) => (
             <li key={pain} className="grid gap-4 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-8">
               <div className="min-w-0">
                 <h3 className="text-[15px] font-semibold text-gray-950 dark:text-white">{pain}</h3>
@@ -57,6 +60,14 @@ export default function PainPoints() {
                   In lpm&apos;s chat view
                 </p>
                 <p className="mt-2 text-sm leading-relaxed text-gray-700 dark:text-gray-300">{fix}</p>
+                {more && (
+                  <Link
+                    href={more.href}
+                    className="mt-2 inline-block text-sm font-medium text-gray-900 underline underline-offset-2 hover:text-gray-600 dark:text-white dark:hover:text-gray-300"
+                  >
+                    {more.label}
+                  </Link>
+                )}
               </div>
             </li>
           ))}
