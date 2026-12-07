@@ -50,6 +50,11 @@ export function parseDiffRows(diff: string): DiffRow[] {
   return rows;
 }
 
+/** A file's lines as unchanged rows numbered from 1, to show it whole. */
+export function fileRows(text: string): DiffRow[] {
+  return text.split("\n").map((line, i) => ({ kind: "code", type: "ctx", text: line, oldNo: null, newNo: i + 1 }));
+}
+
 export function hunkLabel(row: { line: number; section: string }): string {
   return row.section ? `⋯ line ${row.line} · ${row.section}` : `⋯ line ${row.line}`;
 }

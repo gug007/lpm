@@ -1,4 +1,6 @@
+import { useMemo } from "react";
 import type { ConversationPart as Part } from "../../conversation/types";
+import { fileRows } from "../diffRows";
 import { CODE_FILL, PILL_BUTTON } from "./conversationScope";
 import { ConversationDiff } from "./ConversationDiff";
 import { ConversationDiffHeader, type DiffFile } from "./ConversationDiffHeader";
@@ -9,12 +11,16 @@ const FOLD_LINES = 24;
 
 // One piece of what a step was given or returned: words, code or output, or a
 // diff, under the file it's of when that's `file`. Long code folds to its first
-// lines until asked for whole, which is kept as `id` when there is one.
-export function ConversationPart({ id, part, file }: { id?: string; part: Part; file?: DiffFile }) {
+// lines until asked for whole, which is kept as `id` when there is one. With
+// `path`, the file a diff or a file's contents are of, their code is coloured.
+export function ConversationPart({ id, part, file, path }: { id?: string; part: Part; file?: DiffFile; path?: string }) {
   const [whole, setWhole] = useKept(id && `part:${id}`);
   const lines = part.text.replace(/\n+$/, "").split("\n");
   const folds = part.style !== "markdown" && lines.length > FOLD_LINES && !whole;
   const shown = folds ? lines.slice(0, FOLD_LINES) : lines;
+  const text = shown.join("\n");
+  const contents = !!path && part.style === "code" && part.label === "Contents";
+  const rows = useMemo(() => (contents ? fileRows(text) : undefined), [contents, text]);
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {part.label && <span className="text-[11px] font-semibold text-[var(--text-muted)]">{part.label}</span>}
@@ -24,10 +30,12 @@ export function ConversationPart({ id, part, file }: { id?: string; part: Part; 
         <div className={`relative overflow-hidden rounded-md ${CODE_FILL}`}>
           {file && <ConversationDiffHeader file={file} />}
           {part.style === "diff" ? (
-            <ConversationDiff text={shown.join("\n")} />
+            <ConversationDiff text={text} path={path} />
+          ) : rows ? (
+            <ConversationDiff rows={rows} path={path} whole />
           ) : (
             <pre className="m-0 select-text overflow-x-auto whitespace-pre-wrap break-words px-2.5 py-2 font-mono text-[12px] leading-[1.55] text-[var(--text-primary)]">
-              {shown.join("\n")}
+              {text}
             </pre>
           )}
           {folds && (

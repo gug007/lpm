@@ -39,6 +39,7 @@ export function ConversationStepDetail({ item }: { item: ToolItem }) {
             id={`${item.id}:${i}`}
             part={i === change ? { ...part, label: undefined } : part}
             file={i === change ? file : undefined}
+            path={item.path}
           />
         ))
       )}
