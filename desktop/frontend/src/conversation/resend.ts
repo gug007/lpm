@@ -1,15 +1,11 @@
 import { stopAgent } from "../agentStop";
-import { sendTerminalInput } from "../terminal-io";
-import { screenRows, sleep, until } from "./agentScreen";
+import { screenRows, until } from "./agentScreen";
+import { EMPTIES_MS, emptyInput } from "./emptyInput";
 import { rewindAgent, rewindPlan } from "./rewind";
 import { agentInput } from "./rewindScreen";
 import { showsSent } from "./takeBack";
 import type { ConversationItem, PromptItem } from "./types";
 
-const ESC = "\x1b";
-// Esc twice empties Claude's input box; Ctrl+C would too, but arms quitting.
-const SECOND_ESC_MS = 100;
-const EMPTIES_MS = 1000;
 // A stopped turn ends once its pane has been quiet 2s (agentturn.rs).
 const STOP_AGAIN_MS = 4000;
 const STOPS_MS = 15_000;
@@ -23,21 +19,6 @@ async function stopTurn(terminalId: string, working: () => boolean): Promise<voi
   if (!(await until(() => !working(), STOPS_MS - STOP_AGAIN_MS))) {
     throw new Error("Claude didn't stop. Check the terminal.");
   }
-}
-
-/** Empties Claude's input box, where /rewind would be typed after what it holds;
- *  returns its first row. */
-async function emptyInput(terminalId: string): Promise<string | null> {
-  const rows = () => screenRows(terminalId);
-  const held = agentInput(rows());
-  if (held === null) return null;
-  await sendTerminalInput(terminalId, ESC);
-  await sleep(SECOND_ESC_MS);
-  await sendTerminalInput(terminalId, ESC);
-  if (!(await until(() => agentInput(rows()) === null, EMPTIES_MS))) {
-    throw new Error("Claude's input still holds text. Check the terminal.");
-  }
-  return held;
 }
 
 /** Takes Claude back to before prompt `id`, for an edited copy sent next to

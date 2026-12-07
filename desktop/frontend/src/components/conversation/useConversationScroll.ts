@@ -17,6 +17,8 @@ export interface ConversationScroll {
   newCount: number;
   onScroll: () => void;
   jumpToEnd: () => void;
+  /** After the reader is brought to something above the end. */
+  leaveEnd: () => void;
   /** After the rows got taller or shorter, so the end stays in view. */
   onRowsResize: () => void;
 }
@@ -134,6 +136,13 @@ export function useConversationScroll(
     toEnd();
   }, [toEnd]);
 
+  // Told at once: the list growing before the scroll is heard of would put the
+  // reader back at the end.
+  const leaveEnd = useCallback(() => {
+    const el = scroller.current;
+    if (el && el.scrollHeight - el.scrollTop - el.clientHeight >= END_SLACK) following.current = false;
+  }, [scroller]);
+
   // A step the reader opens or shuts stays where they clicked it, at the end
   // too: it opens downward, and the end is let go once it's out of view.
   const folded = useRef(0);
@@ -163,5 +172,5 @@ export function useConversationScroll(
 
   const from = leftAt ? items.findIndex((item) => item.id === leftAt) : -1;
   const newCount = from === -1 ? 0 : items.length - 1 - from;
-  return { atEnd, newCount, onScroll, jumpToEnd, onRowsResize };
+  return { atEnd, newCount, onScroll, jumpToEnd, leaveEnd, onRowsResize };
 }

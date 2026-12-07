@@ -42,6 +42,7 @@ mod agent_limits;
 mod agent_limits_login;
 mod agent_limits_share;
 mod agent_rewind;
+mod agent_screen_tail;
 mod agent_session_titles;
 mod agent_sessions;
 mod agent_sessions_claude;

@@ -18,6 +18,8 @@ struct ConversationChanges: Equatable {
         var removed: Int?
         /// The turn made it.
         var created = false
+        /// The turn's edits of it, oldest first, whose diffs open under its row.
+        var edits: [ConversationItem] = []
 
         var id: String { path }
     }
@@ -29,17 +31,20 @@ struct ConversationChanges: Equatable {
 
     /// By default only for more than one edit: a single one's line already says it all.
     init?(_ items: ArraySlice<ConversationItem>, least: Int = 2) {
-        let edits = items.compactMap(\.tool).filter { $0.what == "edit" && $0.state == .done && !$0.path.isEmpty }
+        let edits = items.compactMap { item in
+            item.tool.flatMap { $0.what == "edit" && $0.state == .done && !$0.path.isEmpty ? (item, $0) : nil }
+        }
         guard edits.count >= least else { return nil }
         var files: [File] = []
-        for edit in edits {
+        for (item, edit) in edits {
             if let at = files.firstIndex(where: { $0.path == edit.path }) {
                 files[at].added = Self.sum(files[at].added, edit.added)
                 files[at].removed = Self.sum(files[at].removed, edit.removed)
+                files[at].edits.append(item)
             } else {
                 let name = edit.subject.isEmpty ? (edit.path as NSString).lastPathComponent : edit.subject
                 files.append(File(path: edit.path, name: name, added: edit.added, removed: edit.removed,
-                                  created: edit.verb == "Created"))
+                                  created: edit.verb == "Created", edits: [item]))
             }
         }
         self.files = files
@@ -95,18 +100,22 @@ extension ConversationRow {
             let plan = finished ? turn.last(where: \.isPlan)?.id : nil
             let reply = finished ? closingWords(turn) : nil
             let recap = finished ? ConversationStopRecap(turn) : nil
+            // A prompt sent while a step runs starts a turn of its own: the step went on
+            // into it, so its start is no end to time the turn before by.
+            let ranOn = n < starts.count - 1 && turn.last?.tool != nil
+            let worked = prompt != nil && !ranOn ? workedOf(turn[...]) : nil
+            let fold = prompt != nil && finished ? foldOf(turn) : nil
             // A stopped turn's recap says the files it changed, so its reply's line needn't.
             let meta = reply.flatMap {
-                ConversationReplyMeta(prompt: prompt, reply: $0, items: turn, files: recap == nil)
+                ConversationReplyMeta(prompt: prompt, reply: $0, items: turn, worked: worked,
+                                      files: recap == nil, workLine: fold != nil)
             }
-            let fold = prompt != nil && finished ? foldOf(turn) : nil
             if let prompt, let fold {
                 let proposals = turn[1..<fold].filter { $0.tool?.plan != nil }
                 let work = ArraySlice(turn[1..<fold].filter { $0.tool?.plan == nil })
                 rows += drawer.draw(turn[0..<1], plan: plan)
                 rows += proposals.map(ConversationRow.proposal)
                 let inner = drawer.draw(work, plan: plan, work: true)
-                let worked = workedOf(turn[...])
                 rows.append(.work(ConversationWork(turn: prompt.id, worked: worked, tally: work, rows: inner)))
                 rows += drawer.draw(turn[fold...], plan: plan, reply: reply, meta: meta)
             } else {
@@ -115,7 +124,7 @@ extension ConversationRow {
             if let recap, let at = rows.lastIndex(where: { $0.id == recap.notice.id }) {
                 rows[at] = .stopped(recap.notice, recap: recap)
             }
-            if finished, reply == nil, recap == nil, let end = turnEnd(turn[...], folded: fold != nil) {
+            if finished, reply == nil, recap == nil, let end = turnEnd(turn[...], worked: fold == nil ? worked : nil) {
                 rows.append(.turnEnd(end))
             }
             lastAt = turn.last { $0.at != nil }?.at ?? lastAt
@@ -145,15 +154,14 @@ extension ConversationRow {
         return work.count > 1 && work.contains { $0.tool.map { !$0.isThought } ?? false } ? end : nil
     }
 
-    static func workedOf(_ turn: ArraySlice<ConversationItem>) -> TimeInterval? {
+    private static func workedOf(_ turn: ArraySlice<ConversationItem>) -> TimeInterval? {
         guard let start = turn.first?.at, let end = turn.last?.at else { return nil }
         let span = end.timeIntervalSince(start)
         return span >= 1 ? span : nil
     }
 
-    private static func turnEnd(_ turn: ArraySlice<ConversationItem>, folded: Bool) -> ConversationTurnEnd? {
+    private static func turnEnd(_ turn: ArraySlice<ConversationItem>, worked: TimeInterval?) -> ConversationTurnEnd? {
         guard let prompt = turn.first, prompt.startsTurn, turn.count > 1 else { return nil }
-        let worked = folded ? nil : workedOf(turn)
         let changes = ConversationChanges(turn)
         guard worked != nil || changes != nil else { return nil }
         return ConversationTurnEnd(turn: prompt.id, worked: worked, changes: changes)

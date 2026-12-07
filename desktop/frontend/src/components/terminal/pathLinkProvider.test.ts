@@ -132,6 +132,7 @@ const CASES: [string, { raw: string; text?: string; line?: number; col?: number 
   ["src/a.ts(7): warning", { raw: "src/a.ts", line: 7 }],
   ["src/a.ts#L42C5", { raw: "src/a.ts", line: 42, col: 5 }],
   ["src/a.ts#L10-L20", { raw: "src/a.ts", line: 10 }],
+  ["src/a.ts:11-12", { raw: "src/a.ts", line: 11 }],
   ["at file:///Users/me/a.ts:3:9", { raw: "/Users/me/a.ts", text: "file:///Users/me/a.ts:3:9", line: 3, col: 9 }],
   ["42:~/.lpm/global.yml", { raw: "~/.lpm/global.yml" }],
   ["12:src/b.ts is the entry", { raw: "src/b.ts" }],

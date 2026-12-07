@@ -8,8 +8,8 @@ import { useKept } from "./useKept";
 
 const FOLD_FILES = 5;
 
-// The files a turn changed, each opening what changed in it, the first few
-// shown until the reader asks for all, with Review changes for the lot.
+// The files a turn changed, each opening what changed in it under its row, the
+// first few shown until the reader asks for all, with Review changes for the lot.
 export function ConversationChangedFiles({ id, files }: { id: string; files: ChangedFile[] }) {
   const { reviewChanges } = useConversationScope();
   const [all, setAll] = useKept(id);
@@ -25,7 +25,7 @@ export function ConversationChangedFiles({ id, files }: { id: string; files: Cha
         />
       </div>
       {shown.map((file) => (
-        <ConversationChangedFile key={file.path} file={file} />
+        <ConversationChangedFile key={file.path} id={id} file={file} />
       ))}
       <div className="flex items-center gap-3 border-t border-[var(--border)] px-3 py-2">
         <button type="button" onClick={reviewChanges} className={PILL_BUTTON}>

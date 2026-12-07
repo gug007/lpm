@@ -24,6 +24,8 @@ export interface ComposerMenuHost {
 
 interface ComposerMoreButtonProps {
   tools: ComposerToolId[];
+  /** The ones among them that have a button, with no room for it now. */
+  crowdedOut?: readonly ComposerToolId[];
   isDefault: boolean;
   renderRow: (id: ComposerToolId, host: ComposerMenuHost) => ReactNode;
   onMove: (id: ComposerToolId) => void;
@@ -40,7 +42,7 @@ const MENU_WIDTH = 248;
 
 // The terminal input's More menu: the tools not given a button of their own.
 // Each row's pin, or a right-click on it, gives the tool a button.
-export function ComposerMoreButton({ tools, isDefault, renderRow, onMove, onReset }: ComposerMoreButtonProps) {
+export function ComposerMoreButton({ tools, crowdedOut = [], isDefault, renderRow, onMove, onReset }: ComposerMoreButtonProps) {
   const [open, setOpen] = useState(false);
   const [rowMenu, setRowMenu] = useState<RowMenu | null>(null);
   // True while a row's own panel is up. Clicks inside that panel land outside
@@ -114,19 +116,22 @@ export function ComposerMoreButton({ tools, isDefault, renderRow, onMove, onRese
                 className="group flex items-stretch"
                 onContextMenu={(e) => {
                   e.preventDefault();
+                  if (crowdedOut.includes(id)) return;
                   setOpen(false);
                   setRowMenu({ id, x: e.clientX, y: e.clientY });
                 }}
               >
                 {renderRow(id, host)}
-                <ContextMenuAuxButton
-                  label="Show as a button"
-                  icon={<Pin size={12} strokeWidth={1.75} />}
-                  onClick={() => {
-                    setOpen(false);
-                    onMove(id);
-                  }}
-                />
+                {!crowdedOut.includes(id) && (
+                  <ContextMenuAuxButton
+                    label="Show as a button"
+                    icon={<Pin size={12} strokeWidth={1.75} />}
+                    onClick={() => {
+                      setOpen(false);
+                      onMove(id);
+                    }}
+                  />
+                )}
               </div>
             ))}
             {!isDefault && (

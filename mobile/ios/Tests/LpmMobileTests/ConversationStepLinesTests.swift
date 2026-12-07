@@ -63,6 +63,14 @@ final class ConversationStepLinesTests: XCTestCase {
         XCTAssertEqual(spaceAbove(.reply(text, lead: []), steps, compact: true), 2)
     }
 
+    func testLeavesMoreRoomAboveThePromptThatStartsTheNextTurn() {
+        let prompt = ConversationRow.item(ConversationItem(["id": "p", "kind": "prompt", "text": "Ship it"])!)
+        XCTAssertEqual(spaceAbove(words, prompt, compact: false), 28)
+        XCTAssertEqual(spaceAbove(words, prompt, compact: true), 28)
+        XCTAssertEqual(spaceAbove(.day(Date(), first: "p"), prompt, compact: false), conversationRowGap)
+        XCTAssertEqual(spaceAbove(nil, prompt, compact: false), conversationRowGap)
+    }
+
     func testSpacesEverythingElseAsBefore() {
         XCTAssertFalse(hugsWords(steps, words))
         XCTAssertEqual(spaceAbove(steps, words, compact: true), conversationRowGap)

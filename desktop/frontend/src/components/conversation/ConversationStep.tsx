@@ -63,7 +63,7 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
         )}
         {note && (
           <span
-            className={`min-w-0 shrink truncate ${failed ? "text-[var(--accent-red-text)]" : "text-[var(--text-muted)]"}`}
+            className={`max-w-max shrink-0 grow basis-[35%] truncate ${failed ? "text-[var(--accent-red-text)]" : "text-[var(--text-muted)]"}`}
           >
             · {note}
           </span>

@@ -152,13 +152,15 @@ extension AgentDialogOption {
 }
 
 /// The Mac's answer to `agentDialog`: the report waiting on a terminal (its
-/// status `key` and `ts`) and the dialog its screen shows, if any.
+/// status `key` and `ts`) and the dialog its screen shows, if any, or else how
+/// the screen ends.
 struct AgentDialogRead: Equatable {
     let project: String
     let terminalId: String
     let key: String
     let ts: Int
     let dialog: AgentDialog?
+    let screen: [String]
 
     init(_ o: [String: Any]) {
         project = o["project"] as? String ?? ""
@@ -166,5 +168,6 @@ struct AgentDialogRead: Equatable {
         key = o["key"] as? String ?? ""
         ts = o["ts"] as? Int ?? 0
         dialog = AgentDialog(o["dialog"] as? [String: Any])
+        screen = o["screen"] as? [String] ?? []
     }
 }

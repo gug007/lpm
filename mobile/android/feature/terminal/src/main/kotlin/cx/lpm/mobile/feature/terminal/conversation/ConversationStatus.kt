@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,7 +20,8 @@ import cx.lpm.mobile.core.ui.providerMeta
 
 /**
  * How the turn stands, at the end of the list: at work, or waiting on an answer — with
- * the question to answer here when the Mac can read it.
+ * the question to answer here when the Mac can read it, and how the [screen] ends when
+ * it can't.
  */
 @Composable
 internal fun ConversationStatus(
@@ -29,7 +31,8 @@ internal fun ConversationStatus(
     actions: ConversationActions,
     modifier: Modifier = Modifier,
     activity: WorkingActivity? = null,
-    tokens: Long? = null
+    tokens: Long? = null,
+    screen: List<String> = emptyList()
 ) {
     when (agent.state) {
         AgentState.Working -> Working(agent, activity, tokens, modifier)
@@ -37,13 +40,15 @@ internal fun ConversationStatus(
         AgentState.NeedsYou -> if (ask != null) {
             ConversationAskCard(agent, ask, step, actions, modifier)
         } else {
-            ConversationAskHeader(
-                agent = providerMeta(agent.provider).short,
-                asking = false,
-                since = agent.since,
-                onShowTerminal = actions.onShowTerminal,
-                modifier = modifier
-            )
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ConversationAskHeader(
+                    agent = providerMeta(agent.provider).short,
+                    asking = false,
+                    since = agent.since,
+                    onShowTerminal = actions.onShowTerminal
+                )
+                if (screen.isNotEmpty()) ConversationScreenTail(screen)
+            }
         }
 
         AgentState.Error, AgentState.Done, AgentState.Idle -> Unit

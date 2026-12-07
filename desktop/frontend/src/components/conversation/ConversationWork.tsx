@@ -5,14 +5,15 @@ import { failedLabel } from "../../conversation/failures";
 import { workParts, type StepEntry, type TurnWork } from "../../conversation/rows";
 import { CalloutRoomContext } from "./calloutRoom";
 import { ConversationMark } from "./ConversationMark";
-import { ConversationFoldRow } from "./ConversationFoldRow";
+import { ConversationFoldRow, FIRST_LINE } from "./ConversationFoldRow";
 import { ConversationSteps } from "./ConversationSteps";
 import { ConversationWorkPart } from "./ConversationWorkPart";
 import { HAIRLINE, SURFACE, useFold } from "./conversationScope";
 import { StepLineContext } from "./stepLine";
 
 // A finished turn's work behind one line, how long it took and what it came
-// to, a part a kind of step; it opens to the steps and words between the
+// to, a part a kind of step, wrapping onto more lines rather than cut short in
+// a narrow pane; it opens to the steps and words between the
 // prompt and the answer. A step still failed when the turn ended shows under
 // the line while it's shut, so a failure never folds into a clean-looking turn.
 // The compact chat draws the line as a plain one, as it does steps.
@@ -29,12 +30,14 @@ export function ConversationWork({ id, work, children }: { id: string; work: Tur
     <div className={`flex flex-col ${compact ? "gap-0.5" : "gap-2.5"}`}>
       <div className={compact ? "-mx-1.5" : `overflow-hidden rounded-lg ${SURFACE}`}>
         <StepLineContext.Provider value={compact}>
-          <ConversationFoldRow open={shown} onToggle={toggle}>
-            <ConversationMark tone={allFailed ? "failed" : "done"} />
-            <span className="shrink-0 text-[var(--text-secondary)]">
+          <ConversationFoldRow open={shown} onToggle={toggle} wraps>
+            <span className={FIRST_LINE}>
+              <ConversationMark tone={allFailed ? "failed" : "done"} />
+            </span>
+            <span className="shrink-0 whitespace-nowrap text-[var(--text-secondary)]">
               {work.worked !== undefined ? `Worked ${formatDuration(work.worked)}` : "Worked"}
             </span>
-            <span className="flex min-w-0 items-center gap-2.5 overflow-hidden whitespace-nowrap text-[var(--text-muted)]">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[var(--text-muted)]">
               {workParts(work).map((part) => (
                 <ConversationWorkPart key={part.kind} part={part} />
               ))}

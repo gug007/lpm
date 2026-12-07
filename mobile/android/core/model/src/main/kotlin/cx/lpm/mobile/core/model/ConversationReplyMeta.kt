@@ -13,7 +13,9 @@ data class ConversationReplyMeta(
     /** Seconds the turn took, from its prompt to its reply. */
     val worked: Double? = null,
     /** The files the turn changed. */
-    val changes: ConversationChanges? = null
+    val changes: ConversationChanges? = null,
+    /** The turn's work line, over the reply, says how long it worked. */
+    val workLine: Boolean = false
 ) {
     /**
      * "Worked 2m 14s", "3 files", "Fable 5.2", "High", "18k tokens", "$0.42", "8:05 PM",
@@ -66,15 +68,16 @@ data class ConversationReplyMeta(
             prompt: ConversationItem?,
             reply: List<ConversationItem>,
             items: List<ConversationItem> = emptyList(),
-            files: Boolean = true
+            worked: Double? = null,
+            files: Boolean = true,
+            workLine: Boolean = false
         ): ConversationReplyMeta? {
             val last = reply.lastOrNull() ?: return null
             val started = prompt?.startsTurn == true
             val turn = prompt?.takeIf { it.opensTurn }?.turn
-            val worked = if (started) workedOf(items) else null
             val changes = if (started && files) ConversationChanges.of(items, least = 1) else null
             if (turn == null && last.at == null && worked == null && changes == null) return null
-            return ConversationReplyMeta(turn, last.at, worked, changes)
+            return ConversationReplyMeta(turn, last.at, worked, changes, workLine)
         }
 
         /** What a turn's tokens would cost at API prices, as the Stats screen prices them. */

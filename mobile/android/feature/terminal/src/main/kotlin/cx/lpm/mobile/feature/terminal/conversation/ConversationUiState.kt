@@ -55,6 +55,8 @@ data class ConversationUiState(
     val paced: Boolean = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou,
     /** The question a waiting agent asks, once the Mac has read one. */
     val ask: AgentAsk? = null,
+    /** How the screen ends while the agent waits on something the Mac can't read as a choice. */
+    val screen: List<String> = emptyList(),
     /** The newest entry is a prompt the agent's status hasn't caught up with ([ConversationPromptAhead]). */
     val ahead: Boolean = false,
     val connected: Boolean = true

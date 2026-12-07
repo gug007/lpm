@@ -885,8 +885,8 @@ export function InputComposer({
 
         {terminalInput ? (
           <div className="flex items-center justify-between gap-2 px-2 pb-1">
-            <div className="flex items-center gap-1">{tools}</div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1">{tools}</div>
+            <div className="flex min-w-0 items-center gap-1.5">
               {aside}
               {mic}
               {footer}

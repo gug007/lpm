@@ -191,7 +191,7 @@ export function ComposerModelButton({
   const summary = [modelText, effortText].filter(Boolean).join(" · ");
 
   return (
-    <div ref={triggerRef} className={variant === "row" ? "min-w-0 flex-1" : undefined}>
+    <div ref={triggerRef} className={variant === "row" ? "min-w-0 flex-1" : "min-w-0"}>
       {variant === "row" ? (
         <ContextMenuItem
           label="Model"
@@ -208,6 +208,7 @@ export function ComposerModelButton({
         content={summary ? `Model  ·  ${summary}` : "Model"}
         delay={COMPOSER_TOOLTIP_DELAY_MS}
         disabled={open}
+        triggerClassName="flex min-w-0"
       >
         <button
           type="button"
@@ -217,7 +218,7 @@ export function ComposerModelButton({
           aria-label={summary ? `Model: ${summary}` : "Model"}
           aria-haspopup="menu"
           aria-expanded={open}
-          className={`flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12px] leading-none transition-colors hover:bg-[var(--composer-hover-bg)] disabled:opacity-60 ${
+          className={`flex h-7 min-w-0 items-center gap-1.5 rounded-lg px-2 text-[12px] leading-none transition-colors hover:bg-[var(--composer-hover-bg)] disabled:opacity-60 ${
             open ? "bg-[var(--composer-hover-bg)]" : ""
           }`}
         >

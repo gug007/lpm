@@ -282,8 +282,14 @@ private struct ConversationStatus: View {
                 ConversationAskCard(source: source, agent: agent, read: read, dialog: dialog, step: step,
                                     open: onShowTerminal, onFocusComposer: onFocusComposer)
             } else {
-                ConversationAskHeader(agent: providerMeta(agent.provider).short, asking: false, since: agent.since,
-                                      open: onShowTerminal)
+                let screen = model.agentDialogs.screen(terminal: source.terminal, key: agent.id)
+                VStack(alignment: .leading, spacing: 8) {
+                    ConversationAskHeader(agent: providerMeta(agent.provider).short, asking: false, since: agent.since,
+                                          open: onShowTerminal)
+                    if !screen.isEmpty {
+                        ConversationScreenTail(lines: screen)
+                    }
+                }
             }
         }
         .task(id: "\(agent.id)|\(agent.since ?? 0)") {

@@ -3,7 +3,10 @@ import {
   RESTORE_BOTH,
   RESTORE_CHAT,
   agentInput,
+  quotesPrompt,
+  rewindList,
   rewindOption,
+  rewindQuote,
   rewindSelected,
   showsPrompt,
   showsRewind,
@@ -82,5 +85,32 @@ describe("rewindScreen", () => {
     expect(agentInput(rows)).toBe("Bring the search box back");
     expect(agentInput(["❯ Fix it", rule, "❯\u00a0", rule])).toBeNull();
     expect(showsRewind(rows)).toBe(false);
+  });
+
+  it("reads a list whose end is out of sight", () => {
+    const rows = LIST.map((row) => (row === "    (current)" ? "    ↓ 4 more" : row));
+    expect(rewindList(rows)).not.toBeNull();
+    expect(rewindSelected(rows)).toContain("Rewrite the checkout page");
+    expect(rewindList(MENU)).toBeNull();
+  });
+
+  it("reads the prompt the menu quotes, without when it was sent", () => {
+    expect(rewindQuote(MENU)).toBe("Bring the search box back");
+    const aged = MENU.map((row) => row.replace("  │ Bring the search box back", "  │ Bring the search")).flatMap((row) =>
+      row.endsWith("Bring the search") ? [row, "  │ box back, please…", "  │ (41m ago)"] : [row],
+    );
+    expect(rewindQuote(aged)).toBe("Bring the search box back, please…");
+    expect(quotesPrompt(rewindQuote(aged)!, "Bring the search box back, please, and the filters")).toBe(true);
+    expect(quotesPrompt(rewindQuote(aged)!, "Bring the search icon back")).toBe(false);
+  });
+
+  it("takes a quote for the prompt its first line is", () => {
+    expect(quotesPrompt("Fix it please", "Fix it\nnow")).toBe(true);
+    expect(quotesPrompt("Fix it", "[Image #1]")).toBe(false);
+  });
+
+  it("reads the input box of a session with a name", () => {
+    const rows = ["⏺ ok", `${"─".repeat(30)} add-money-formatting ─`, "❯ Fix it", "─".repeat(52), "  auto mode on"];
+    expect(agentInput(rows)).toBe("Fix it");
   });
 });

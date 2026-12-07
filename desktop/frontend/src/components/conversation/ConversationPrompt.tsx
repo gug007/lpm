@@ -13,12 +13,12 @@ import { useConversationScope, useConversationState } from "./conversationScope"
 import { useConversationMenu } from "./useConversationMenu";
 import { useKept } from "./useKept";
 
-const SHOWN_ON_HOVER =
-  "-my-1 opacity-0 transition-opacity group-focus-within/entry:opacity-100 group-hover/entry:opacity-100";
+const ON_HOVER = "opacity-0 transition-opacity group-focus-within/entry:opacity-100 group-hover/entry:opacity-100";
+const SHOWN_ON_HOVER = `-my-1 ${ON_HOVER}`;
 
-// What the person asked, on the right, with when they asked it and where from.
-// Its actions sit under it beside the time; Edit opens it in the composer, in
-// its place.
+// What the person asked, on the right, with where it came from, and when they
+// asked it once the pointer is over it. Its actions sit under it beside the
+// time; Edit opens it in the composer, in its place.
 export function ConversationPrompt({ item }: { item: PromptItem }) {
   const { projectName, fork } = useConversationScope();
   const [editing, setEditing] = useKept(`edit:${item.id}`);
@@ -67,8 +67,12 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
       <div className="flex min-h-5 max-w-full items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
         {actions.length > 0 && <ConversationEntryActions inline className={SHOWN_ON_HOVER} actions={actions} />}
         {item.origin && <ConversationPromptOrigin origin={item.origin} />}
-        {item.origin && item.at !== undefined && <span aria-hidden="true">·</span>}
-        {item.at !== undefined && <span className="shrink-0">{clockLabel(item.at)}</span>}
+        {item.at !== undefined && (
+          <span className={`flex shrink-0 items-center gap-1.5 ${ON_HOVER}`}>
+            {item.origin && <span aria-hidden="true">·</span>}
+            {clockLabel(item.at)}
+          </span>
+        )}
       </div>
       {menu([
         { label: "Copy", onClick: () => void copyToClipboard(item.text) },

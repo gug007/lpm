@@ -141,17 +141,26 @@ describe("a prompt on its way", () => {
   const pending = (more: Partial<PendingPrompt> = {}): PendingPrompt => ({ id: "q1", text: "Ship it", at: 0, queued: false, ...more });
 
   it("says it's sending, or that the agent takes it mid-turn, not after the turn", () => {
-    show(<ConversationPendingPrompt prompt={pending()} onDismiss={vi.fn()} />);
+    show(<ConversationPendingPrompt prompt={pending()} onDismiss={vi.fn()} onShowTerminal={vi.fn()} />);
     expect(container.querySelector("[role='status']")?.textContent).toBe("Sending…");
-    show(<ConversationPendingPrompt prompt={pending({ queued: true })} onDismiss={vi.fn()} />);
+    show(<ConversationPendingPrompt prompt={pending({ queued: true })} onDismiss={vi.fn()} onShowTerminal={vi.fn()} />);
     const status = container.querySelector("[role='status']")?.textContent;
     expect(status).toBe("Sent · Claude reads it at its next step");
     expect(status).not.toContain("after this turn");
   });
 
+  it("takes the reader to the panel a command opened in the terminal", () => {
+    const onShowTerminal = vi.fn();
+    const command = pending({ text: "/rewind", panel: true });
+    show(<ConversationPendingPrompt prompt={command} onDismiss={vi.fn()} onShowTerminal={onShowTerminal} />);
+    expect(container.querySelector("[role='status']")?.textContent).toContain("Open in the terminal");
+    act(() => byText("Show terminal")?.click());
+    expect(onShowTerminal).toHaveBeenCalled();
+  });
+
   it("says when it didn't reach the agent, and can go again", () => {
     const onDismiss = vi.fn();
-    show(<ConversationPendingPrompt prompt={pending({ failed: true })} onDismiss={onDismiss} />);
+    show(<ConversationPendingPrompt prompt={pending({ failed: true })} onDismiss={onDismiss} onShowTerminal={vi.fn()} />);
     expect(container.querySelector("[role='alert']")?.textContent).toContain("Didn't reach the agent");
     act(() => byText("Retry")?.click());
     expect(scope.send).toHaveBeenCalledWith("Ship it");

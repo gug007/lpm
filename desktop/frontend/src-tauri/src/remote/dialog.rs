@@ -40,6 +40,17 @@ fn on_screen(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Option<AgentDi
     agent_dialog::read_screen(&output, cols, rows)
 }
 
+/// How `terminal`'s screen ends, for a wait it shows no choice for.
+fn tail_on_screen(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Vec<String> {
+    let Some((cols, rows)) =
+        crate::pty::remote_dims(&app.state::<crate::pty::PtyState>(), terminal)
+    else {
+        return Vec::new();
+    };
+    let (output, _) = hub.ring_seed(terminal);
+    crate::agent_screen_tail::screen_tail(&agent_dialog::screen_rows(&output, cols, rows))
+}
+
 fn dialog_json(dialog: &AgentDialog) -> Value {
     let mut out = json!(dialog);
     out["id"] = json!(agent_dialog::fingerprint(dialog));
@@ -47,7 +58,8 @@ fn dialog_json(dialog: &AgentDialog) -> Value {
 }
 
 /// `agentDialog`: the report waiting on a terminal and the dialog it shows, or
-/// `dialog: null` when it waits on nothing the screen shows as a choice.
+/// `dialog: null` when it waits on nothing the screen shows as a choice, with
+/// how the screen ends in `screen`.
 pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
     let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
     let (project, terminal) = (field("project"), field("terminalId"));
@@ -58,6 +70,11 @@ pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
         out["ts"] = json!(entry.timestamp);
         if let Some(dialog) = on_screen(hub, app, terminal) {
             out["dialog"] = dialog_json(&dialog);
+        } else {
+            let tail = tail_on_screen(hub, app, terminal);
+            if !tail.is_empty() {
+                out["screen"] = json!(tail);
+            }
         }
     }
     if let Some(req_id) = v.get("reqId") {

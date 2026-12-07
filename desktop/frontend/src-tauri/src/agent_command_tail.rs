@@ -3,7 +3,7 @@
 //! /tmp/claude-<uid>/<project>/<session>/tasks/ while the command runs, and
 //! takes the file away once it's over.
 use std::fs::{self, File};
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -12,11 +12,14 @@ const READ: u64 = 8 << 10;
 const LINE_CHARS: usize = 240;
 /// A file begun this long before the call was written down is still its own.
 const EARLY: Duration = Duration::from_secs(5);
+/// How much of a transcript's start says where it came from.
+const HEAD: u64 = 16 << 10;
+const MAX_CLEARS: usize = 16;
 
 /// The last lines of the command `transcript`'s session started at `at`
 /// (milliseconds), while Claude writes them down.
 pub(crate) fn tail(transcript: &Path, at: Option<i64>) -> Option<Vec<String>> {
-    let file = newest(&tasks(transcript)?, at)?;
+    let file = output(&claude_tmp()?, transcript, at)?;
     Some(last_lines(&read_end(&file)?))
 }
 
@@ -31,11 +34,40 @@ fn claude_tmp() -> Option<PathBuf> {
     None
 }
 
-/// The session's folder there is named as its transcript's folder is.
-fn tasks(transcript: &Path) -> Option<PathBuf> {
-    let session = transcript.file_stem()?;
-    let project = transcript.parent()?.file_name()?;
-    Some(claude_tmp()?.join(project).join(session).join("tasks"))
+/// The session's folder there is named as its transcript's folder is. After
+/// /clear, Claude goes on writing to the folder of the session it cleared.
+fn output(tmp: &Path, transcript: &Path, at: Option<i64>) -> Option<PathBuf> {
+    let folder = transcript.parent()?;
+    let project = tmp.join(folder.file_name()?);
+    let mut session = transcript.file_stem()?.to_str()?.to_string();
+    for _ in 0..MAX_CLEARS {
+        if let Some(file) = newest(&project.join(&session).join("tasks"), at) {
+            return Some(file);
+        }
+        at?;
+        session = cleared(&folder.join(format!("{session}.jsonl")))?;
+    }
+    None
+}
+
+/// The session `transcript`'s took the place of with /clear.
+fn cleared(transcript: &Path) -> Option<String> {
+    let head = BufReader::new(File::open(transcript).ok()?.take(HEAD));
+    let from = head
+        .lines()
+        .map_while(Result::ok)
+        .filter(|line| line.contains("\"derived-from\""))
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(&line).ok())
+        .find(|entry| entry["type"] == "derived-from")?;
+    let session = from["sessions"]
+        .as_array()?
+        .iter()
+        .find(|session| session["via"] == "clear")?["id"]
+        .as_str()?;
+    let named = session
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-');
+    named.then(|| session.to_string())
 }
 
 /// The output begun last, and not before the call: a background command's stays
@@ -118,6 +150,39 @@ mod tests {
         let later = SystemTime::now() + Duration::from_secs(60);
         let ms = later.duration_since(UNIX_EPOCH).unwrap().as_millis() as i64;
         assert!(newest(&tasks, Some(ms)).is_none());
+    }
+
+    #[test]
+    fn a_session_begun_with_clear_writes_where_the_one_before_did() {
+        let dir = tempfile::tempdir().unwrap();
+        let (projects, tmp) = (dir.path().join("projects/-shop"), dir.path().join("tmp"));
+        fs::create_dir_all(&projects).unwrap();
+        let derived = |from: &str, via: &str| {
+            format!(
+                "{{\"type\":\"mode\"}}\n{}\n",
+                serde_json::json!({ "type": "derived-from", "sessions": [{ "id": from, "via": via }] })
+            )
+        };
+        fs::write(projects.join("a1.jsonl"), "{}\n").unwrap();
+        fs::write(projects.join("b2.jsonl"), derived("a1", "clear")).unwrap();
+        fs::write(projects.join("c3.jsonl"), derived("b2", "clear")).unwrap();
+        fs::write(projects.join("d4.jsonl"), derived("a1", "fork")).unwrap();
+        fs::write(projects.join("e5.jsonl"), derived("../a1", "clear")).unwrap();
+        let tasks = tmp.join("-shop/a1/tasks");
+        fs::create_dir_all(&tasks).unwrap();
+        fs::write(tasks.join("x.output"), "x").unwrap();
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let of = |session: &str, at| output(&tmp, &projects.join(format!("{session}.jsonl")), at);
+        assert_eq!(of("a1", None), Some(tasks.join("x.output")));
+        assert_eq!(of("b2", Some(now)), Some(tasks.join("x.output")));
+        assert_eq!(of("c3", Some(now)), Some(tasks.join("x.output")));
+        assert_eq!(of("c3", Some(now + 60_000)), None);
+        assert_eq!(of("c3", None), None);
+        assert_eq!(of("d4", Some(now)), None);
+        assert_eq!(of("e5", Some(now)), None);
     }
 
     #[test]

@@ -6,7 +6,8 @@ import { codeInfo } from "./codeBlockInfo";
 import { MessageCallout } from "./MessageCallout";
 import { MessageCalloutLabel } from "./MessageCalloutLabel";
 import { MessageCodeBlock } from "./MessageCodeBlock";
-import { openExternal, renderWithLinks } from "./messageLinks";
+import { openLink, renderWithLinks } from "./messageLinks";
+import { rehypeBreaks } from "./rehypeBreaks";
 import { remarkCallouts } from "./remarkCallouts";
 
 interface MessageMarkdownProps {
@@ -19,6 +20,7 @@ interface MessageMarkdownProps {
 }
 
 const REMARK_PLUGINS: Options["remarkPlugins"] = [remarkGfm, remarkCallouts];
+const REHYPE_PLUGINS: Options["rehypePlugins"] = [rehypeBreaks];
 
 /// The source line currently being read aloud, or null. Passed by context
 /// rather than prop because `components` is a module-level map that
@@ -58,7 +60,7 @@ export const MessageMarkdown = memo(function MessageMarkdown({
   return (
     <div className="markdown-body select-text text-sm text-[var(--text-primary)]">
       <SpeakingLineContext.Provider value={speakingLine}>
-        <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>
+        <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={REHYPE_PLUGINS} components={components}>
           {text}
         </ReactMarkdown>
       </SpeakingLineContext.Provider>
@@ -68,6 +70,8 @@ export const MessageMarkdown = memo(function MessageMarkdown({
 
 export const INLINE_CODE_CLASS =
   "select-text rounded bg-[var(--bg-hover)] px-1 py-0.5 font-mono text-[12px] text-[var(--text-primary)]";
+
+const SMALL_HEADING = "mb-1 mt-2.5 text-sm font-semibold text-[var(--text-secondary)]";
 
 export const isInlineCode = (raw: string, className: string | undefined) =>
   !/\n/.test(raw) && !(className ?? "").startsWith("language-");
@@ -88,11 +92,11 @@ export const markdownComponents: Components = {
   pre({ children }) {
     return <>{children}</>;
   },
-  a({ children, href, ...rest }) {
+  a({ children, href, node: _node, ...rest }) {
     return (
       <a
         href={href}
-        onClick={(e) => href && openExternal(e, href)}
+        onClick={(e) => href && openLink(e, href)}
         className="text-[var(--accent-blue,#3b82f6)] underline hover:opacity-80"
         {...rest}
       >
@@ -108,14 +112,22 @@ export const markdownComponents: Components = {
   ul({ children }) {
     return <ul className="my-1 list-disc pl-5">{children}</ul>;
   },
-  ol({ children }) {
-    return <ol className="my-1 list-decimal pl-5">{children}</ol>;
+  ol({ children, start }) {
+    return (
+      <ol start={start} className="my-1 list-decimal pl-5">
+        {children}
+      </ol>
+    );
   },
-  li({ children, node, className }) {
+  li({ children, node, className, id }) {
     // A task list item ("- [x] Done") is its checkbox, which hangs where the
     // bullet would, so its words line up with the list's other items.
     const task = className?.includes("task-list-item") ? " list-none" : "";
-    return <li className={`my-0.5${task}${speakingClass(node)}`}>{children}</li>;
+    return (
+      <li id={id} className={`my-0.5${task}${speakingClass(node)}`}>
+        {children}
+      </li>
+    );
   },
   input({ node: _node, ...props }) {
     if (props.type !== "checkbox") return <input {...props} />;
@@ -129,6 +141,15 @@ export const markdownComponents: Components = {
   },
   h3({ children, node }) {
     return <h3 className={`my-1 text-sm font-semibold${speakingClass(node)}`}>{children}</h3>;
+  },
+  h4({ children, node }) {
+    return <h4 className={`${SMALL_HEADING}${speakingClass(node)}`}>{children}</h4>;
+  },
+  h5({ children, node }) {
+    return <h5 className={`${SMALL_HEADING}${speakingClass(node)}`}>{children}</h5>;
+  },
+  h6({ children, node }) {
+    return <h6 className={`${SMALL_HEADING}${speakingClass(node)}`}>{children}</h6>;
   },
   aside({ children, node: _node, ...props }) {
     const kind = (props as Record<string, unknown>)["data-callout"];
@@ -154,11 +175,19 @@ export const markdownComponents: Components = {
       </div>
     );
   },
-  th({ children }) {
-    return <th className="border border-[var(--border)] px-2 py-1 text-left font-semibold">{children}</th>;
+  th({ children, style }) {
+    return (
+      <th style={style} className="border border-[var(--border)] px-2 py-1 text-left font-semibold">
+        {children}
+      </th>
+    );
   },
-  td({ children }) {
-    return <td className="border border-[var(--border)] px-2 py-1">{children}</td>;
+  td({ children, style }) {
+    return (
+      <td style={style} className="border border-[var(--border)] px-2 py-1">
+        {children}
+      </td>
+    );
   },
   hr() {
     return <hr className="my-2 border-[var(--border)]" />;

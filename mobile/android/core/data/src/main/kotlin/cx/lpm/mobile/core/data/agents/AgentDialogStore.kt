@@ -42,6 +42,10 @@ data class AgentDialogState(
     fun read(terminal: String, key: String): AgentDialogRead? =
         reads[terminal]?.takeIf { it.key == key && it.dialog != null }
 
+    /** How the screen ends while the agent waits on something the Mac can't read as a choice. */
+    fun screen(terminal: String, key: String): List<String> =
+        reads[terminal]?.takeIf { it.key == key && it.dialog == null }?.screen.orEmpty()
+
     /** Whether a pick of this dialog went through and the agent hasn't moved on yet. */
     fun isAnswered(read: AgentDialogRead): Boolean {
         val id = read.dialog?.id ?: return false

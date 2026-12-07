@@ -8,7 +8,7 @@ import { clockLabel } from "../sendLater/time";
 import type { TokenUsage } from "../types";
 import type { ReplyDetail } from "./replyFooter";
 import { opensTurn, startsTurn } from "./teammates";
-import { changedFiles, filesTotal, workedOf, type ChangedFile } from "./turnEnd";
+import { changedFiles, filesTotal, type ChangedFile } from "./turnEnd";
 import type { ConversationItem, TextItem, TurnStats } from "./types";
 
 /** What a finished turn's reply ran on and took, said beside its actions. */
@@ -20,13 +20,17 @@ export interface ReplyMeta {
   worked?: number;
   /** The files the turn changed. */
   files?: ChangedFile[];
+  /** The turn's work line, over the reply, says how long it worked. */
+  workLine?: true;
 }
 
 // `withFiles` false when something else under the reply says the files.
 export function replyMetaOf(
   turn: ConversationItem[],
   reply: TextItem[] | undefined,
+  worked: number | undefined,
   withFiles = true,
+  workLine = false,
 ): ReplyMeta | undefined {
   const last = reply?.at(-1);
   if (!last) return undefined;
@@ -35,11 +39,12 @@ export function replyMetaOf(
   const meta: ReplyMeta = {};
   if (prompt?.turn) meta.turn = prompt.turn;
   if (last.at !== undefined) meta.at = last.at;
-  const worked = started ? workedOf(turn) : undefined;
   if (worked !== undefined) meta.worked = worked;
   const files = started && withFiles ? changedFiles(turn, 1) : undefined;
   if (files) meta.files = files;
-  return Object.keys(meta).length > 0 ? meta : undefined;
+  if (Object.keys(meta).length === 0) return undefined;
+  if (workLine) meta.workLine = true;
+  return meta;
 }
 
 export const sameMeta = (a?: ReplyMeta, b?: ReplyMeta) => a === b || JSON.stringify(a) === JSON.stringify(b);

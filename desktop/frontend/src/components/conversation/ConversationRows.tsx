@@ -27,6 +27,7 @@ export interface ConversationRowsPlace {
   toOffset(offset: number): void;
   /** The row `y` down the screen stays there while what's drawn reshapes (`useHeldPlace`). */
   hold: HeldPlace["hold"];
+  /** Lets that row go, and a move still on its way, for one made on purpose. */
   letGo(): void;
 }
 
@@ -242,7 +243,10 @@ export function ConversationRows({
       virtualizer.scrollOffset = el.scrollTop;
     },
     hold: heldPlace.hold,
-    letGo: heldPlace.letGo,
+    letGo: () => {
+      heldPlace.letGo();
+      virtualizer.cancelScroll();
+    },
   };
   useLayoutEffect(() => {
     place.current = moves;

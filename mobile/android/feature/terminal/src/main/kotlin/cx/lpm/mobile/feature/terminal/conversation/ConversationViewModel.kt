@@ -197,6 +197,9 @@ class ConversationViewModel @AssistedInject constructor(
                     composer = target.terminal in status.composers
                 )
             }
+        val screen = agent?.takeIf { it.state == AgentState.NeedsYou && ask == null }
+            ?.let { dialogs.screen(target.terminal, it.id) }
+            .orEmpty()
         val live = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou
         pace.read(list.items, live, status.settled)
         val working = pace.working
@@ -223,6 +226,7 @@ class ConversationViewModel @AssistedInject constructor(
             paced = pace.live,
             agent = agent,
             ask = ask,
+            screen = screen,
             ahead = promptAhead.read(list.items, list.loaded, agent),
             connected = !session.away
         )

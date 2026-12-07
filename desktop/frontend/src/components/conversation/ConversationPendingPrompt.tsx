@@ -1,4 +1,4 @@
-import { AlertCircle, Clock3, Loader2, Pencil, RotateCw, X } from "lucide-react";
+import { AlertCircle, Clock3, Loader2, Pencil, RotateCw, SquareTerminal, X } from "lucide-react";
 import { providerMeta } from "../../agentStatus";
 import type { PendingPrompt } from "../../conversation/pending";
 import { useConversationScope } from "./conversationScope";
@@ -9,8 +9,17 @@ const ACTION =
 
 // A prompt sent from here that the conversation doesn't hold yet: on its way,
 // typed into the turn under way for the agent to take at its next step, or,
-// when it never showed up, a failure that can go again.
-export function ConversationPendingPrompt({ prompt, onDismiss }: { prompt: PendingPrompt; onDismiss: (id: string) => void }) {
+// when it never showed up, a failure that can go again. A command that opened a
+// panel waits on the reader, in the terminal.
+export function ConversationPendingPrompt({
+  prompt,
+  onDismiss,
+  onShowTerminal,
+}: {
+  prompt: PendingPrompt;
+  onDismiss: (id: string) => void;
+  onShowTerminal: () => void;
+}) {
   const { send, edit, session } = useConversationScope();
   const status = prompt.failed ? (
     <div role="alert" className="flex flex-wrap items-center justify-end gap-x-1 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
@@ -44,6 +53,14 @@ export function ConversationPendingPrompt({ prompt, onDismiss }: { prompt: Pendi
         Dismiss
       </button>
     </div>
+  ) : prompt.panel ? (
+    <span role="status" className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+      <SquareTerminal size={11} aria-hidden="true" />
+      Open in the terminal
+      <button type="button" className={`${ACTION} text-[var(--text-secondary)]`} onClick={onShowTerminal}>
+        Show terminal
+      </button>
+    </span>
   ) : (
     <span role="status" className="flex items-center gap-1 pr-1.5 text-[11px] text-[var(--text-muted)]">
       {prompt.queued ? (

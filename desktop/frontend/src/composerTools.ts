@@ -121,3 +121,17 @@ export function isDefaultComposerToolbar(current: readonly ComposerToolId[]): bo
     DEFAULT_COMPOSER_TOOLBAR.every((id, i) => current[i] === id)
   );
 }
+
+/** The buttons a row with room for `slots` shows, `keep` always among them, and
+ *  those crowded out into its More menu, which is in the row when `more` or when
+ *  it holds them. */
+export function fitComposerTools(
+  tools: readonly ComposerToolId[],
+  { slots, more, keep }: { slots: number; more: boolean; keep: ComposerToolId | null },
+): { row: ComposerToolId[]; crowdedOut: ComposerToolId[] } {
+  if (tools.length + (more ? 1 : 0) <= slots) return { row: [...tools], crowdedOut: [] };
+  const kept = tools.filter((id) => id === keep);
+  const others = tools.filter((id) => id !== keep).slice(0, Math.max(0, slots - 1 - kept.length));
+  const row = tools.filter((id) => kept.includes(id) || others.includes(id));
+  return { row, crowdedOut: tools.filter((id) => !row.includes(id)) };
+}

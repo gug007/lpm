@@ -113,7 +113,8 @@ static TIP: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^\s*Tip:"));
 static PROMPT_ROW: LazyLock<Regex> = LazyLock::new(|| re(r"^[❯›](?:\s|$)"));
 static INDENTED: LazyLock<Regex> = LazyLock::new(|| re(r"^\s{2,}\S"));
 // The rule a named session's name is drawn in, under the dialog's hint.
-static NAMED_RULE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[─━]{2,} \S.*? [─━]+\s*$"));
+pub(crate) static NAMED_RULE: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^\s*[─━]{2,} \S.*? [─━]+\s*$"));
 // An answer that says no: the agent then waits to hear what to do instead.
 static REFUSAL: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^(?:no|deny)\b"));
 

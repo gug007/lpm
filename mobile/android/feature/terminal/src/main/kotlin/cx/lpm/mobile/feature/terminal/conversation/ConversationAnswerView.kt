@@ -86,7 +86,11 @@ internal fun ConversationAnswer(
                 if (meta != null) {
                     ConversationReplyMetaLine(
                         meta = meta,
-                        parts = parts.filter { footer.shows(it.item) },
+                        // The work line over the reply says how long the turn took.
+                        parts = parts.filter {
+                            footer.shows(it.item) &&
+                                !(it.item == ReplyFooterItem.WORKED && meta.workLine)
+                        },
                         details = parts,
                         filesOpen = filesOpen,
                         onFiles = onFiles

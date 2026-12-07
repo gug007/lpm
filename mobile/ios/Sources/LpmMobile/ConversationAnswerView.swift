@@ -21,6 +21,8 @@ struct ConversationAnswer: View, Equatable {
     let links: ConversationFileLinks
     var reply = false
     var project = ""
+    /// Where the turn's edits are read, for the diffs its files list opens.
+    var source: AnswerSource?
     var media: (made: [ConversationMedia], named: [ConversationMedia]) = ([], [])
     /// Nil where it isn't read aloud.
     var reading: ConversationReading?
@@ -40,7 +42,7 @@ struct ConversationAnswer: View, Equatable {
     static func == (a: Self, b: Self) -> Bool {
         a.text == b.text && a.links == b.links && a.reply == b.reply && a.reading == b.reading
             && a.meta == b.meta && a.provider == b.provider && a.filesOpen == b.filesOpen
-            && a.project == b.project && a.media.made == b.media.made && a.media.named == b.media.named
+            && a.project == b.project && a.source == b.source && a.media.made == b.media.made && a.media.named == b.media.named
             && (a.onFork == nil) == (b.onFork == nil) && (a.onForkCopy == nil) == (b.onForkCopy == nil)
             && (a.onRunCommand == nil) == (b.onRunCommand == nil)
     }
@@ -49,7 +51,8 @@ struct ConversationAnswer: View, Equatable {
         let read = isRead
         let footer = ReplyFooter(raw: footerRaw)
         let parts = meta?.tagged(provider: provider, options: model.agentLaunch.options) ?? []
-        let shown = parts.filter { footer.shows($0.item) }
+        // The work line over the reply says how long the turn took.
+        let shown = parts.filter { footer.shows($0.item) && !($0.item == .worked && meta?.workLine == true) }
         let samples = Dictionary(parts.map { ($0.item, $0.text) }, uniquingKeysWith: { first, _ in first })
         VStack(alignment: .leading, spacing: 6) {
             SelectableMarkdownText(text, link: links.url, run: onRunCommand, mark: read ? model.speech.mark : nil,
@@ -85,8 +88,8 @@ struct ConversationAnswer: View, Equatable {
                 } else {
                     actions(read, samples)
                 }
-                if filesOpen, footer.shows(.files), let changes = meta?.changes {
-                    ConversationChangesCard(changes: changes, project: project, onOpenPath: onOpenPath,
+                if filesOpen, footer.shows(.files), let changes = meta?.changes, let source {
+                    ConversationChangesCard(changes: changes, source: source, onOpenPath: onOpenPath,
                                             onReview: onReview)
                         .padding(.top, 2)
                 }

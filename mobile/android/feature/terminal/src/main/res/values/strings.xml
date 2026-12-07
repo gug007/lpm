@@ -79,6 +79,11 @@
     <string name="conversation_show_all_files">Show All %1$s Files</string>
     <string name="conversation_opens_file">Opens the file</string>
     <string name="conversation_opens_changes">Opens what changed in the file</string>
+    <string name="conversation_shows_changes">Shows what changed in the file</string>
+    <string name="conversation_hides_changes">Hides what changed in the file</string>
+    <string name="conversation_edit_loading">Loading…</string>
+    <string name="conversation_edit_failed">Couldn\'t read this edit.</string>
+    <string name="conversation_edit_no_diff">This edit has no diff to show.</string>
     <string name="conversation_open_named_file">Open %1$s</string>
     <string name="conversation_new_file">New</string>
     <string name="conversation_request_failed">The request failed and the turn stopped</string>

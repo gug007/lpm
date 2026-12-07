@@ -10,6 +10,8 @@ export interface ChangedFile {
   removed?: number;
   /** The turn made it. */
   created?: true;
+  /** The turn's edits of it, oldest first, whose diffs open under its row. */
+  edits?: string[];
 }
 
 // What a finished turn came to, under its last entry.
@@ -26,10 +28,9 @@ export function workedOf(turn: ConversationItem[]): number | undefined {
   return span !== undefined && span >= 1 ? span : undefined;
 }
 
-export function turnEnd(turn: ConversationItem[], folded: boolean): TurnEnd | null {
+export function turnEnd(turn: ConversationItem[], worked: number | undefined): TurnEnd | null {
   const prompt = turn[0];
   if (!startsTurn(prompt) || turn.length < 2) return null;
-  const worked = folded ? undefined : workedOf(turn);
   const files = changedFiles(turn);
   if (worked === undefined && !files) return null;
   return { worked, files };
@@ -50,6 +51,7 @@ export function changedFiles(items: ConversationItem[], least = 2): ChangedFile[
     if (known) {
       known.added = sum(known.added, edit.added);
       known.removed = sum(known.removed, edit.removed);
+      known.edits?.push(edit.id);
     } else {
       files.push({
         path,
@@ -57,6 +59,7 @@ export function changedFiles(items: ConversationItem[], least = 2): ChangedFile[
         added: edit.added,
         removed: edit.removed,
         ...(edit.verb === "Created" ? { created: true as const } : {}),
+        edits: [edit.id],
       });
     }
   }

@@ -21,6 +21,9 @@ const ESC: &str = "\x1b";
 const CLEAR_INPUT: &str = "\x03";
 const POLL: Duration = Duration::from_millis(60);
 const SHOWS: Duration = Duration::from_secs(4);
+/// The list is drawn a moment before it takes keys: one sent sooner goes to the
+/// input box under it.
+const TAKES_KEYS: Duration = Duration::from_millis(150);
 const MOVES: Duration = Duration::from_millis(1200);
 const RESTORES: Duration = Duration::from_secs(20);
 /// Esc twice empties Claude's input box; Ctrl+C would too, but arms quitting.
@@ -104,15 +107,19 @@ fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             std::thread::sleep(POLL);
         }
     };
-    // A prompt Claude handed back as it stopped sits in its input, where
-    // /rewind would be typed after it.
-    if let Some(back) = screen::input(&rows()) {
+    let empty_input = || {
         write(ESC)?;
         std::thread::sleep(SECOND_ESC);
         write(ESC)?;
-        if wait(EMPTIES, &|rows| screen::input(rows).is_none()).is_none() {
-            return Err("Claude's input still holds text. Check the terminal.".into());
+        match wait(EMPTIES, &|rows| screen::input(rows).is_none()) {
+            Some(_) => Ok(()),
+            None => Err("Claude's input still holds text. Check the terminal.".to_string()),
         }
+    };
+    // A prompt Claude handed back as it stopped sits in its input, where
+    // /rewind would be typed after it.
+    if let Some(back) = screen::input(&rows()) {
+        empty_input()?;
         // Stopped before it answered, Claude let go of this very prompt.
         if r.skip == 0 && screen::sent(&back, &r.prompt) {
             return Ok(());
@@ -128,13 +135,17 @@ fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
         {
             let _ = write(ESC);
         }
+        // A key the list missed may have put an old prompt in the input box.
+        if screen::input(&rows()).is_some() {
+            let _ = empty_input();
+        }
     };
     if wait(SHOWS, &|rows| screen::selected(rows).is_some()).is_none() {
         close();
         return Err("Claude didn't open its rewind list.".into());
     }
-    let mut skip = r.skip;
-    for _ in 0..MAX_ROWS {
+    std::thread::sleep(TAKES_KEYS);
+    let move_up = || -> Result<Option<String>, String> {
         let before = rows();
         let before = screen::list(&before).unwrap_or_default().to_vec();
         write(UP)?;
@@ -142,16 +153,40 @@ fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
         let moved = wait(MOVES, &|rows| {
             screen::list(rows).is_some_and(|now| now != before.as_slice())
         });
-        let Some(now) = moved.and_then(|rows| screen::selected(&rows)) else {
+        Ok(moved.and_then(|rows| screen::selected(&rows)))
+    };
+    let mut skip = r.skip;
+    for n in 0..MAX_ROWS {
+        let mut now = move_up()?;
+        if now.is_none() && n == 0 {
+            now = move_up()?;
+        }
+        let Some(now) = now else {
             close();
             return Err("That prompt isn't in Claude's rewind list.".into());
         };
-        if screen::shows(&now, &r.prompt) {
+        if !screen::shows(&now, &r.prompt) {
+            continue;
+        }
+        // The row is cut to the screen, so later prompts can look the same: the
+        // menu says more of it, before anything is restored.
+        write("\r")?;
+        let Some(menu) = wait(SHOWS, &|rows| screen::shows_menu(rows)) else {
+            close();
+            return Err("Claude didn't ask what to restore.".into());
+        };
+        if screen::quotes(&screen::quote(&menu).unwrap_or(now), &r.prompt) {
             if skip == 0 {
-                return restore(r, &write, &wait, &close);
+                return restore(r, &menu, &write, &wait, &close);
             }
             skip -= 1;
         }
+        write(ESC)?;
+        if wait(SHOWS, &|rows| screen::selected(rows).is_some()).is_none() {
+            close();
+            return Err("Claude closed its rewind list.".into());
+        }
+        std::thread::sleep(TAKES_KEYS);
     }
     close();
     Err("That prompt isn't in Claude's rewind list.".into())
@@ -159,17 +194,13 @@ fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
 
 fn restore(
     r: &Request,
+    menu: &[String],
     write: &dyn Fn(&str) -> Result<(), String>,
     wait: &dyn Fn(Duration, &dyn Fn(&[String]) -> bool) -> Option<Vec<String>>,
     close: &dyn Fn(),
 ) -> Result<(), String> {
-    write("\r")?;
-    let Some(menu) = wait(SHOWS, &|rows| screen::shows_menu(rows)) else {
-        close();
-        return Err("Claude didn't ask what to restore.".into());
-    };
     let wanted = if r.code { RESTORE_BOTH } else { RESTORE_CHAT };
-    let Some(key) = screen::option(&menu, wanted) else {
+    let Some(key) = screen::option(menu, wanted) else {
         close();
         return Err(
             "Claude has no checkpoint to restore the code from. Rewind the chat only.".into(),

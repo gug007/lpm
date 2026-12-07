@@ -124,13 +124,16 @@ export function ConversationView({
   const activity = useMemo(() => workingActivity(list.items), [list.items]);
   const tray = useAgentTray(terminalId, list.items, feed.live, busy, activity);
   const agentOpen = tray.open !== null;
-  const { pending, dismiss: dismissPending } = usePendingPrompts(terminalId, list, live);
+  const { pending, dismiss: dismissPending } = usePendingPrompts(terminalId, list, {
+    live,
+    panels: active && provider === "claude",
+  });
   const ahead = usePromptAhead(last, status, newestAtOpen);
   // Grey lines where the answer will land, from the moment a prompt goes in
   // until the agent writes something back.
   const awaiting =
     !status?.pause &&
-    (pending.some((prompt) => !prompt.queued && !prompt.failed) ||
+    (pending.some((prompt) => !prompt.queued && !prompt.failed && !prompt.panel) ||
       (pending.length === 0 && (status?.state === "working" || ahead) && (!last || startsTurn(last))));
   // A finished reply that ends on a question waits on the reader, and the
   // composer says it takes the answer.
@@ -174,7 +177,7 @@ export function ConversationView({
     zoom.zoom,
     rowsPlace,
   );
-  const { jumpToEnd } = scroll;
+  const { jumpToEnd, leaveEnd } = scroll;
   useEarlierNearTop(scroller, list.items[0]?.id, active && list.loaded && list.more && !loadingEarlier, loadEarlier);
   const shownPending = useRef(0);
   // A prompt just sent brings the reader back to the end, to watch it land.
@@ -183,8 +186,12 @@ export function ConversationView({
     shownPending.current = pending.length;
   }, [pending.length, jumpToEnd]);
   const findPlace = useMemo(
-    () => ({ hold: (y?: number) => rowsPlace.current?.hold(y), letGo: () => rowsPlace.current?.letGo() }),
-    [],
+    () => ({
+      hold: (y?: number) => rowsPlace.current?.hold(y),
+      letGo: () => rowsPlace.current?.letGo(),
+      moved: leaveEnd,
+    }),
+    [leaveEnd],
   );
   const find = useConversationFind(scroller, rows, findPlace);
   const revealed = find.searching;
@@ -291,7 +298,12 @@ export function ConversationView({
                     style={{ zoom: zoom.zoom }}
                   >
                     {pending.map((prompt) => (
-                      <ConversationPendingPrompt key={prompt.id} prompt={prompt} onDismiss={dismissPending} />
+                      <ConversationPendingPrompt
+                        key={prompt.id}
+                        prompt={prompt}
+                        onDismiss={dismissPending}
+                        onShowTerminal={onShowTerminal}
+                      />
                     ))}
                     {awaiting && <ConversationAwaiting />}
                     {plan && <ConversationPlan id={plan.id} todos={plan.todos} />}

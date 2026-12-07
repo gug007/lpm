@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BrowserOpenURL } from "../../bridge/runtime";
 import { MessageMarkdown } from "./MessageMarkdown";
 
 vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: vi.fn() }));
@@ -54,5 +55,59 @@ describe("MessageMarkdown", () => {
     await show("```ts\nconst servers = [\"10.0.0.12\", \"10.0.0.31\"];\n```");
     expect(pre().className).toContain("overflow-x-auto");
     expect(pre().className).not.toContain("whitespace-pre-wrap");
+  });
+
+  it("goes on counting the steps a code block splits", async () => {
+    await show("1. Install:\n\n```bash\nnpm install\n```\n\n2. Start:\n\n```bash\nnpm run dev\n```\n\n3. Open it.");
+    expect([...host.querySelectorAll("ol")].map((ol) => ol.start)).toEqual([1, 2, 3]);
+  });
+
+  it("draws a hard break as one line break", async () => {
+    await show("**Name:** Ada  \n**Total:** $75\\\n**Status:** paid");
+    const p = host.querySelector("p")!;
+    expect(p.querySelectorAll("br")).toHaveLength(2);
+    expect(p.textContent).toBe("Name: AdaTotal: $75Status: paid");
+  });
+
+  it("keeps a soft line break as it was written", async () => {
+    await show("one\ntwo");
+    expect(host.querySelector("p")!.textContent).toBe("one\ntwo");
+  });
+
+  it("lines a table's columns up as they were asked for", async () => {
+    await show("| Item | Qty | Price |\n|---|:---:|---:|\n| Beans | 2 | $28 |");
+    const aligned = (tag: string) => [...host.querySelectorAll<HTMLElement>(tag)].map((cell) => cell.style.textAlign);
+    expect(aligned("th")).toEqual(["", "center", "right"]);
+    expect(aligned("td")).toEqual(["", "center", "right"]);
+  });
+
+  it("sets small headings apart from the text", async () => {
+    await show("#### Four\n\n##### Five\n\n###### Six");
+    const headings = [...host.querySelectorAll("h4, h5, h6")];
+    expect(headings.map((h) => h.className.includes("font-semibold"))).toEqual([true, true, true]);
+  });
+
+  it("goes to a footnote in its own message and back", async () => {
+    const text = "Prices include tax[^1].\n\n[^1]: At 20%.";
+    await act(async () =>
+      root.render(
+        <>
+          <MessageMarkdown text={text} />
+          <MessageMarkdown text={text} />
+        </>,
+      ),
+    );
+    const wentTo: Element[] = [];
+    Element.prototype.scrollIntoView = function () {
+      wentTo.push(this);
+    };
+    const own = host.querySelectorAll(".markdown-body")[1];
+    const there = own.querySelector<HTMLAnchorElement>("a[data-footnote-ref]")!;
+    const back = own.querySelector<HTMLAnchorElement>("a[data-footnote-backref]")!;
+    expect(there.hasAttribute("node")).toBe(false);
+    act(() => there.click());
+    act(() => back.click());
+    expect(wentTo).toEqual([own.querySelector("li"), there]);
+    expect(BrowserOpenURL).not.toHaveBeenCalled();
   });
 });

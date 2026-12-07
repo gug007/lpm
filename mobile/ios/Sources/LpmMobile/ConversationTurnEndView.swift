@@ -4,7 +4,7 @@ import SwiftUI
 /// files it changed.
 struct ConversationTurnEndView: View {
     let end: ConversationTurnEnd
-    let project: String
+    let source: AnswerSource
     let onOpenPath: (String) -> Void
     let onReview: (String?) -> Void
 
@@ -16,7 +16,7 @@ struct ConversationTurnEndView: View {
                     .foregroundStyle(.secondary)
             }
             if let changes = end.changes {
-                ConversationChangesCard(changes: changes, project: project, onOpenPath: onOpenPath, onReview: onReview)
+                ConversationChangesCard(changes: changes, source: source, onOpenPath: onOpenPath, onReview: onReview)
             }
         }
     }

@@ -107,9 +107,13 @@ export function conversationRows(
     const plan = finished ? turn.findLast(isPlan) : undefined;
     const words = finished ? closingWords(turn) : undefined;
     const recap = finished ? stopRecap(turn) : undefined;
-    // A stopped turn's recap says the files it changed, so its reply's line needn't.
-    const reply = words && { words, meta: replyMetaOf(turn, words, !recap) };
+    // A prompt sent while a step runs starts a turn of its own: the step went on
+    // into it, so its start is no end to time the turn before by.
+    const ranOn = n < starts.length - 1 && turn[turn.length - 1].kind === "tool";
+    const worked = prompt && !ranOn ? workedOf(turn) : undefined;
     const fold = prompt && finished ? foldOf(turn, words) : undefined;
+    // A stopped turn's recap says the files it changed, so its reply's line needn't.
+    const reply = words && { words, meta: replyMetaOf(turn, words, worked, !recap, fold !== undefined) };
     if (fold) {
       const proposals = turn.slice(1, fold).filter(isProposal);
       const work = turn.slice(1, fold).filter((item) => !proposals.includes(item as ToolItem));
@@ -118,7 +122,7 @@ export function conversationRows(
       rows.push({
         kind: "work",
         id: `work:${turn[0].id}`,
-        work: { worked: workedOf(turn), ...tally(work), rows: draw(work, plan, undefined, true) },
+        work: { worked, ...tally(work), rows: draw(work, plan, undefined, true) },
       });
       rows.push(...draw(turn.slice(fold), plan, reply));
     } else {
@@ -129,7 +133,7 @@ export function conversationRows(
       if (at !== -1) rows[at] = { ...rows[at], recap } as ConversationRow;
     }
     if (finished && !reply && !recap) {
-      const end = turnEnd(turn, fold !== undefined);
+      const end = turnEnd(turn, fold ? undefined : worked);
       if (end) rows.push({ kind: "turnEnd", id: `turnEnd:${turn[0].id}`, end });
     }
     lastAt = turn.findLast((item) => item.at !== undefined)?.at ?? lastAt;

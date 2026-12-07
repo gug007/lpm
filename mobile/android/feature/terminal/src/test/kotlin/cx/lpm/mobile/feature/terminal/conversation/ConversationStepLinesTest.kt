@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationStep
 import cx.lpm.mobile.core.model.ConversationStepLine
 import cx.lpm.mobile.core.model.ConversationTool
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -118,6 +119,18 @@ class ConversationStepLinesTest {
         )
         assertEquals(2.dp, rowGapAbove(words, steps, compact = true))
         assertEquals(ROW_GAP, rowGapAbove(words, steps, compact = false))
+    }
+
+    @Test
+    fun `leaves more room above the prompt that starts the next turn`() {
+        val prompt = ConversationRow.Entry(ConversationItem("p", Kind.Prompt("Ship it", 0)))
+        assertEquals(28.dp, rowGapAbove(words, prompt, compact = false))
+        assertEquals(28.dp, rowGapAbove(words, prompt, compact = true))
+        assertEquals(
+            ROW_GAP,
+            rowGapAbove(ConversationRow.Day(LocalDate.of(2026, 1, 2), "p"), prompt, compact = false)
+        )
+        assertEquals(ROW_GAP, rowGapAbove(null, prompt, compact = false))
     }
 
     @Test

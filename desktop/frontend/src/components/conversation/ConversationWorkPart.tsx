@@ -14,7 +14,7 @@ const ICONS: Record<WorkPartKind, LucideIcon> = {
 export function ConversationWorkPart({ part }: { part: WorkPart }) {
   const Icon = ICONS[part.kind];
   return (
-    <span className="flex shrink-0 items-center gap-1">
+    <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
       <Icon size={12} aria-hidden="true" className="shrink-0" />
       {part.text}
     </span>

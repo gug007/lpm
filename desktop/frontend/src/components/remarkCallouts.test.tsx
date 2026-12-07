@@ -25,11 +25,13 @@ const show = (text: string, { labels = false, hang = false } = {}) =>
       </CalloutHangContext.Provider>,
     ),
   );
+const words = (el: Element) => {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+  return copy.textContent?.replace(/\s+/g, " ").trim();
+};
 const callouts = () =>
-  [...host.querySelectorAll('aside[role="note"]')].map((aside) => [
-    aside.getAttribute("aria-label"),
-    aside.textContent?.replace(/\s+/g, " ").trim(),
-  ]);
+  [...host.querySelectorAll('aside[role="note"]')].map((aside) => [aside.getAttribute("aria-label"), words(aside)]);
 
 beforeEach(() => {
   host = document.createElement("div");

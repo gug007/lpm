@@ -61,9 +61,19 @@ func hugsWords(_ above: ConversationRow?, _ row: ConversationRow) -> Bool {
     }
 }
 
+/// A prompt that starts a new turn, under the last one's end rather than a day or gap line.
+func opensNextTurn(_ above: ConversationRow?, _ row: ConversationRow) -> Bool {
+    guard case .item(let item) = row, case .prompt = item.kind, let above else { return false }
+    switch above {
+    case .day, .gap: return false
+    default: return true
+    }
+}
+
 /// The room above a row in the conversation's list.
 func spaceAbove(_ above: ConversationRow?, _ row: ConversationRow, compact: Bool) -> CGFloat {
-    compact && hugsWords(above, row) ? 2 : conversationRowGap
+    if opensNextTurn(above, row) { return 28 }
+    return compact && hugsWords(above, row) ? 2 : conversationRowGap
 }
 
 extension View {

@@ -108,14 +108,16 @@ data class AgentDialog(
 
 /**
  * The Mac's answer to `agentDialog`: the report waiting on a terminal (its status
- * [key] and [ts]) and the dialog its screen shows, if any.
+ * [key] and [ts]) and the dialog its screen shows, if any, or else how the [screen]
+ * ends.
  */
 data class AgentDialogRead(
     val project: String,
     val terminalId: String,
     val key: String,
     val ts: Long,
-    val dialog: AgentDialog?
+    val dialog: AgentDialog?,
+    val screen: List<String> = emptyList()
 ) {
     companion object {
         fun parse(o: JsonObject): AgentDialogRead = AgentDialogRead(
@@ -123,7 +125,8 @@ data class AgentDialogRead(
             terminalId = o.string("terminalId").orEmpty(),
             key = o.string("key").orEmpty(),
             ts = o.long("ts") ?: 0,
-            dialog = AgentDialog.parse(o.obj("dialog"))
+            dialog = AgentDialog.parse(o.obj("dialog")),
+            screen = o.strings("screen").orEmpty()
         )
     }
 }

@@ -51,7 +51,7 @@ describe("rewindForResend", () => {
   it("rewinds a Claude between turns without stopping it", async () => {
     await resend("p1", [prompt("p1", "Fix it"), answer("a1"), prompt("p2", "Ship it")], true);
     expect(tab.keys).toEqual(["rewind"]);
-    expect(rewindAgent).toHaveBeenCalledWith("term", { prompt: "Fix it", skip: 0, changed: 0, ran: false }, true);
+    expect(rewindAgent).toHaveBeenCalledWith("term", { prompt: "Fix it", later: ["Ship it"], changed: 0, ran: false }, true);
   });
 
   it("stops a working Claude before it rewinds", async () => {
@@ -75,7 +75,7 @@ describe("rewindForResend", () => {
   it("doesn't count a later prompt Claude let go of on the way up its list", async () => {
     tab.input = "Fix it";
     await resend("p1", [prompt("p1", "Fix it"), answer("a1"), prompt("p2", "Fix it")]);
-    expect(rewindAgent).toHaveBeenCalledWith("term", { prompt: "Fix it", skip: 0, changed: 0, ran: false }, false);
+    expect(rewindAgent).toHaveBeenCalledWith("term", { prompt: "Fix it", later: [], changed: 0, ran: false }, false);
   });
 
   it("says so when Claude won't stop, and rewinds nothing", async () => {

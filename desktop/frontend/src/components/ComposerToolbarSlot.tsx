@@ -16,7 +16,7 @@ export function ComposerToolbarSlot({ id, isDefault, onMove, onReset, children }
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   return (
     <span
-      className="inline-flex"
+      className={id === "model" ? "inline-flex min-w-0" : "inline-flex"}
       onContextMenu={(e) => {
         e.preventDefault();
         setMenu({ x: e.clientX, y: e.clientY });

@@ -13,7 +13,11 @@ export interface PendingPrompt {
   queued: boolean;
   /** Never showed up in the conversation: it didn't reach the agent. */
   failed?: boolean;
+  /** A command whose panel is up in the agent's terminal. */
+  panel?: boolean;
 }
+
+export const isCommand = (prompt: PendingPrompt): boolean => /^\/[a-z]/i.test(prompt.text);
 
 type Listener = (text: string) => void;
 const listeners = new Map<string, Set<Listener>>();

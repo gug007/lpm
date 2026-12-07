@@ -15,11 +15,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,9 +49,9 @@ import cx.lpm.mobile.feature.terminal.R
 private const val FOLDED_FILES = 5
 
 /**
- * The files a turn changed, each with its folder before its name, opening the project's
- * review at what changed in it; the file itself is the icon at its end. The first few
- * show until the reader asks for all.
+ * The files a turn changed, each with its folder before its name, opening what the turn's
+ * edits did to it under its row, read only then; the file itself is the icon at its end.
+ * The first few show until the reader asks for all.
  */
 @Composable
 internal fun ConversationChangesCard(
@@ -57,6 +60,7 @@ internal fun ConversationChangesCard(
     modifier: Modifier = Modifier
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var opened by remember { mutableStateOf(emptySet<String>()) }
     val colors = LpmTheme.colors
     val count = changes.files.size
     val shown = if (expanded) changes.files else changes.files.take(FOLDED_FILES)
@@ -91,14 +95,40 @@ internal fun ConversationChangesCard(
         shown.forEach { file ->
             Divider()
             val inProject = actions.projectPath(file.path)
+            val folds = file.edits.isNotEmpty()
+            val open = folds && file.path in opened
             FileRow(
                 file = file,
                 folder = inProject?.substringBeforeLast('/', "")?.let {
                     if (it.isEmpty()) it else "$it/"
                 }.orEmpty(),
-                onReview = { actions.onReview(inProject) },
+                open = if (folds) open else null,
+                onTap = {
+                    when {
+                        !folds -> actions.onReview(inProject)
+                        open -> opened = opened - file.path
+                        else -> opened = opened + file.path
+                    }
+                },
                 onOpen = { actions.onOpenPath(file.path) }
             )
+            if (open) {
+                Column(
+                    Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    file.edits.forEach { edit ->
+                        key(edit.id) { ConversationChangedFileEdit(edit, file.path, actions) }
+                    }
+                    LinkButton(
+                        text = stringResource(R.string.conversation_open_diff),
+                        onClick = { actions.onReview(inProject) },
+                        textStyle = LpmTheme.typography.footnote.copy(
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
+            }
         }
         if (count > FOLDED_FILES) {
             Divider()
@@ -118,15 +148,23 @@ internal fun ConversationChangesCard(
     }
 }
 
+/** [open]: whether what changed shows under the row, or null when the row opens the review. */
 @Composable
 private fun FileRow(
     file: ConversationChanges.File,
     folder: String,
-    onReview: () -> Unit,
+    open: Boolean?,
+    onTap: () -> Unit,
     onOpen: () -> Unit
 ) {
     val colors = LpmTheme.colors
-    val hint = stringResource(R.string.conversation_opens_changes)
+    val hint = stringResource(
+        when (open) {
+            null -> R.string.conversation_opens_changes
+            true -> R.string.conversation_hides_changes
+            false -> R.string.conversation_shows_changes
+        }
+    )
     val counts = stringResource(R.string.conversation_changes, "${file.added}", "${file.removed}")
     val new = stringResource(R.string.conversation_new_file)
     Row(
@@ -138,7 +176,7 @@ private fun FileRow(
             Modifier
                 .weight(1f)
                 .heightIn(min = 40.dp)
-                .clickableNoIndication(onReview)
+                .clickableNoIndication(onTap)
                 .clearAndSetSemantics {
                     contentDescription = listOfNotNull(
                         folder + file.name,
@@ -147,13 +185,21 @@ private fun FileRow(
                     ).joinToString(", ")
                     role = Role.Button
                     onClick(hint) {
-                        onReview()
+                        onTap()
                         true
                     }
                 },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (open != null) {
+                Icon(
+                    painter = painterResource(DesignR.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = colors.secondaryLabel,
+                    modifier = Modifier.size(12.dp).rotate(if (open) 90f else 0f)
+                )
+            }
             // "New" right after the name, which gives way before it.
             Row(
                 Modifier.weight(1f),

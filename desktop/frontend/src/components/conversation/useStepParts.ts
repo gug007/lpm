@@ -8,7 +8,9 @@ import { useConversationScope } from "./conversationScope";
 // still running is read again when it ends.
 const read = new Kept<Part[]>(200);
 
-export function useStepParts(item: ToolItem | undefined): { parts: Part[] | null; error: string | null } {
+export function useStepParts(
+  item: Pick<ToolItem, "id" | "state"> | undefined,
+): { parts: Part[] | null; error: string | null } {
   const { projectName, session } = useConversationScope();
   const key = item ? `${session.sessionId}\u0000${item.id}\u0000${item.state}` : "";
   // The parts held, with the step they're of: a step that moves on keeps

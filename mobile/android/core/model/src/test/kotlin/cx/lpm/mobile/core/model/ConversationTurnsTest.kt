@@ -293,11 +293,30 @@ class ConversationTurnsTest {
         val meta = (rows.last() as ConversationRow.Reply).meta
         assertEquals(180.0, meta?.worked)
         assertEquals(listOf("a.ts"), meta?.changes?.files?.map { it.path })
+        assertEquals(false, meta?.workLine)
+        val folded = rows(listOf(prompt("p", 0), edit("a", 2), edit("b", 2), text("t", 3)))
+        assertEquals(true, (folded.last() as ConversationRow.Reply).meta?.workLine)
         val silent = rows(listOf(prompt("p", 0), edit("a", 2), edit("b", 2)))
         val end = (silent.last() as ConversationRow.TurnEnd).end
         assertEquals("p", end.turn)
         assertNull(end.worked)
         assertEquals(2, end.changes?.files?.size)
+    }
+
+    @Test
+    fun `doesn't time a turn by the start of a step that ran on into the next`() {
+        val items = listOf(
+            prompt("p1", 0),
+            text("t", 1),
+            tool("a", "run", minutes = 2),
+            prompt("p2", 4),
+            text("t2", 5)
+        )
+        val replies = rows(items).filterIsInstance<ConversationRow.Reply>()
+        assertEquals(listOf(null, 60.0), replies.map { it.meta?.worked })
+        val ran =
+            rows(listOf(prompt("p1", 0), tool("e", "edit"), tool("x", "run"), prompt("p2", 4)))
+        assertNull((ran[1] as ConversationRow.Work).work.worked)
     }
 
     @Test
@@ -388,7 +407,7 @@ class ConversationTurnsTest {
     }
 
     @Test
-    fun `ends a finished turn before the next prompt, and the last only once the agent stopped`() {
+    fun `ends the last turn only once the agent stopped, and not one a prompt was sent into`() {
         val items = listOf(
             prompt("p1", 0),
             tool("r1", "run", minutes = 3),
@@ -396,7 +415,7 @@ class ConversationTurnsTest {
             tool("r2", "run", minutes = 5)
         )
         assertEquals(
-            listOf("p1", "steps:r1", "turnEnd:p1", "p2", "steps:r2"),
+            listOf("p1", "steps:r1", "p2", "steps:r2"),
             ids(items, live = true)
         )
         assertEquals(

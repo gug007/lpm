@@ -1,15 +1,16 @@
 import SwiftUI
 
-/// The files a turn changed, each with its folder before its name, opening the
-/// project's review at what changed in it; the file itself is the icon at its end.
-/// The first few show until the reader asks for all.
+/// The files a turn changed, each with its folder before its name, opening what the
+/// turn's edits did to it under its row, read only then; the file itself is the icon at
+/// its end. The first few show until the reader asks for all.
 struct ConversationChangesCard: View {
     @Environment(AppModel.self) private var model
     let changes: ConversationChanges
-    let project: String
+    let source: AnswerSource
     let onOpenPath: (String) -> Void
     let onReview: (String?) -> Void
     @State private var expanded = false
+    @State private var opened: Set<String> = []
 
     private static let folded = 5
 
@@ -27,6 +28,9 @@ struct ConversationChangesCard: View {
             ForEach(shown) { file in
                 Divider()
                 row(file)
+                if opened.contains(file.path), !file.edits.isEmpty {
+                    diff(file)
+                }
             }
             if changes.files.count > Self.folded {
                 Divider()
@@ -42,11 +46,27 @@ struct ConversationChangesCard: View {
     }
 
     private func row(_ file: ConversationChanges.File) -> some View {
-        let inProject = model.projectPath(of: file.path, in: project)
+        let inProject = model.projectPath(of: file.path, in: source.project)
         let folder = inProject.map { ($0 as NSString).deletingLastPathComponent } ?? ""
+        let folds = !file.edits.isEmpty
+        let open = opened.contains(file.path)
         return HStack(spacing: 8) {
-            Button { onReview(inProject) } label: {
+            Button {
+                if !folds {
+                    onReview(inProject)
+                } else if open {
+                    opened.remove(file.path)
+                } else {
+                    opened.insert(file.path)
+                }
+            } label: {
                 HStack(spacing: 8) {
+                    if folds {
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(open ? 90 : 0))
+                    }
                     (Text(folder.isEmpty ? "" : folder + "/").foregroundStyle(.secondary) + Text(file.name))
                         .font(.system(.subheadline, design: .monospaced))
                         .lineLimit(1)
@@ -66,7 +86,8 @@ struct ConversationChangesCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens what changed in the file")
+            .accessibilityHint(folds ? (open ? "Hides what changed in the file" : "Shows what changed in the file")
+                                     : "Opens what changed in the file")
             Button { onOpenPath(file.path) } label: {
                 Image(systemName: "doc.text")
                     .font(.footnote)
@@ -77,5 +98,16 @@ struct ConversationChangesCard: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Open \(file.name)")
         }
+    }
+
+    private func diff(_ file: ConversationChanges.File) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(file.edits) { edit in
+                ConversationChangedFileEdit(source: source, item: edit, path: file.path)
+            }
+            Button("Open Diff") { onReview(model.projectPath(of: file.path, in: source.project)) }
+                .font(.footnote.weight(.semibold))
+        }
+        .padding(.bottom, 12)
     }
 }

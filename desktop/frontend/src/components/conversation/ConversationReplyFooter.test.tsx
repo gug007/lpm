@@ -129,4 +129,11 @@ describe("a reply's footer", () => {
     expect(container.textContent).not.toContain("Worked");
     expect(byText("Review changes")).toBeUndefined();
   });
+
+  it("leaves the time worked to the work line over the reply", () => {
+    show({ ...meta, worked: 134, workLine: true });
+    const line = container.querySelector("p[data-find-skip]")?.textContent ?? "";
+    expect(line).not.toContain("Worked");
+    expect(line).toMatch(/^Fable 5\.2·High/);
+  });
 });

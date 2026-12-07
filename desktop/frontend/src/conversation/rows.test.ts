@@ -126,6 +126,7 @@ describe("conversationRows", () => {
     expect(kinds(items, true)).toEqual(["p", "t0", "steps:e1", "t"]);
     const rows = conversationRows(items, false, { now });
     expect(rows.map((row) => row.id)).toEqual(["p", "work:p", "t"]);
+    expect(rows[2]).toMatchObject({ meta: { worked: 240, workLine: true } });
     const work = rows[1].kind === "work" ? rows[1].work : null;
     expect(work && { ...work, rows: work.rows.map((row) => row.id) }).toEqual({
       worked: 240, steps: 2, agents: 0, read: 0, searched: 0, edited: 1, ran: 1, other: 0, failed: [], fixed: 0,
@@ -172,9 +173,21 @@ describe("conversationRows", () => {
       kind: "item",
       meta: { worked: 180, files: [{ path: "a.ts", name: "a.ts", added: 1 }] },
     });
+    expect(rows.at(-1)).not.toHaveProperty("meta.workLine");
     const silent = conversationRows([prompt("p", 0), edit("a"), edit("b")], false, { now });
     expect(silent.at(-1)).toMatchObject({ kind: "turnEnd", end: { worked: undefined } });
     expect(silent.at(-1)?.kind === "turnEnd" && silent.at(-1)).toMatchObject({ end: { files: [{ path: "a.ts" }, { path: "b.ts" }] } });
+  });
+
+  it("doesn't time a turn by the start of a step that ran on into the next", () => {
+    const items = [prompt("p1", 0), text("t", 1), tool("a", "run", { at: at(2) }), prompt("p2", 4), text("t2", 5)];
+    const rows = conversationRows(items, false, { now });
+    expect(rows.find((row) => row.id === "t")).toMatchObject({ meta: { at: at(1) } });
+    expect(rows.find((row) => row.id === "t")).not.toHaveProperty("meta.worked");
+    expect(rows.find((row) => row.id === "t2")).toHaveProperty("meta.worked", 60);
+    const ran = [prompt("p1", 0), tool("e", "edit"), tool("x", "run", { at: at(2) }), prompt("p2", 4)];
+    const folded = conversationRows(ran, false, { now }).find((row) => row.kind === "work");
+    expect(folded?.kind === "work" && folded.work.worked).toBeUndefined();
   });
 
   it("pins the live turn's newest to-do list, and leaves a finished turn its last", () => {
@@ -197,9 +210,9 @@ describe("conversationRows", () => {
     expect(kinds([prompt("p1", 0), text("t1", 30), prompt("p2", 80)], true)).not.toContain("gap:p2");
   });
 
-  it("ends a finished turn before the next prompt, and the last only once the agent stopped", () => {
+  it("ends the last turn only once the agent stopped, and not one a prompt was sent into", () => {
     const items = [prompt("p1", 0), tool("r1", "run", { at: at(3) }), prompt("p2", 4), tool("r2", "run", { at: at(5) })];
-    expect(kinds(items, true)).toEqual(["p1", "steps:r1", "turnEnd:p1", "p2", "steps:r2"]);
+    expect(kinds(items, true)).toEqual(["p1", "steps:r1", "p2", "steps:r2"]);
     const rows = conversationRows(items, false, { now });
     expect(rows.at(-1)).toEqual({ kind: "turnEnd", id: "turnEnd:p2", end: { worked: 60, files: undefined } });
   });
@@ -261,8 +274,8 @@ describe("changedFiles", () => {
       tool(id, "edit", { path, subject: path.split("/").pop(), added, removed });
     expect(changedFiles([edit("a", "src/a.ts", 2, 1)])).toBeUndefined();
     expect(changedFiles([edit("a", "src/a.ts", 2, 1), edit("b", "src/a.ts", 3), edit("c", "b.ts")])).toEqual([
-      { path: "src/a.ts", name: "a.ts", added: 5, removed: 1 },
-      { path: "b.ts", name: "b.ts", added: undefined, removed: undefined },
+      { path: "src/a.ts", name: "a.ts", added: 5, removed: 1, edits: ["a", "b"] },
+      { path: "b.ts", name: "b.ts", added: undefined, removed: undefined, edits: ["c"] },
     ]);
     expect(changedFiles([edit("a", "a.ts", 1), tool("b", "edit", { path: "b.ts", state: "failed" })])).toBeUndefined();
   });
@@ -270,7 +283,7 @@ describe("changedFiles", () => {
   it("marks a file the turn made as new, its lines counted as added", () => {
     const made = tool("m", "edit", { path: "src/New.astro", subject: "New.astro", verb: "Created", added: 8 });
     expect(changedFiles([made, tool("e", "edit", { path: "a.ts", subject: "a.ts", added: 1 })])?.[0]).toEqual({
-      path: "src/New.astro", name: "New.astro", added: 8, removed: undefined, created: true,
+      path: "src/New.astro", name: "New.astro", added: 8, removed: undefined, created: true, edits: ["m"],
     });
   });
 });

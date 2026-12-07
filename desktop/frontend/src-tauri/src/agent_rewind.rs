@@ -2,6 +2,7 @@
 //! to go back to, then the menu of what to restore. The twin of
 //! src/conversation/rewindScreen.ts, which the desktop reads from its own xterm:
 //! keep the two in step.
+use crate::agent_dialog::NAMED_RULE;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -21,6 +22,10 @@ static LABEL: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\[(?:Pasted text|Image) #\d+[^\]]*\]").unwrap());
 
 const CURRENT: &str = "(current)";
+/// The end of a list too long for the screen, "(current)" among what's out of sight.
+static MORE_BELOW: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*↓ \d+ more\s*$").unwrap());
+static QUOTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s{1,4}│\s?(.*?)\s*$").unwrap());
+static AGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\(.*\)$").unwrap());
 
 /// The rows under the rewind title, when the screen shows it.
 fn under_title(rows: &[String]) -> Option<&[String]> {
@@ -32,7 +37,7 @@ fn under_title(rows: &[String]) -> Option<&[String]> {
 pub(crate) fn list(rows: &[String]) -> Option<&[String]> {
     let list = under_title(rows)?;
     list.iter()
-        .any(|row| row.trim().ends_with(CURRENT))
+        .any(|row| row.trim().ends_with(CURRENT) || MORE_BELOW.is_match(row))
         .then_some(list)
 }
 
@@ -53,6 +58,19 @@ pub(crate) fn option(rows: &[String], label: &str) -> Option<String> {
     })
 }
 
+/// The prompt the menu goes back to before: its first few lines.
+pub(crate) fn quote(rows: &[String]) -> Option<String> {
+    let mut quoted: Vec<&str> = under_title(rows)?
+        .iter()
+        .filter_map(|row| Some(QUOTED.captures(row)?.get(1)?.as_str()))
+        .collect();
+    if quoted.last().is_some_and(|last| AGE.is_match(last)) {
+        quoted.pop();
+    }
+    let quote = quoted.join(" ").trim().to_string();
+    (!quote.is_empty()).then_some(quote)
+}
+
 pub(crate) fn shows_menu(rows: &[String]) -> bool {
     option(rows, RESTORE_CHAT).is_some()
 }
@@ -65,7 +83,7 @@ pub(crate) fn shows_rewind(rows: &[String]) -> bool {
 /// prompt comes back there. Prompts above in the transcript look the same.
 pub(crate) fn input(rows: &[String]) -> Option<String> {
     let rules: Vec<usize> = (0..rows.len())
-        .filter(|&i| RULE.is_match(&rows[i]))
+        .filter(|&i| RULE.is_match(&rows[i]) || NAMED_RULE.is_match(&rows[i]))
         .collect();
     let top = *rules.iter().rev().nth(1)?;
     INPUT.captures(rows.get(top + 1)?).map(|c| c[1].to_string())
@@ -74,17 +92,33 @@ pub(crate) fn input(rows: &[String]) -> Option<String> {
 /// Whether a row of the list shows `prompt`: its first line, cut with "…" when it
 /// doesn't fit or more lines follow.
 pub(crate) fn shows(row: &str, prompt: &str) -> bool {
-    let line = bare(
-        prompt
-            .lines()
-            .find(|l| !l.trim().is_empty())
-            .unwrap_or_default(),
-    );
+    let line = first_line(prompt);
     let shown = bare(row);
     match shown.strip_suffix('…') {
         Some(head) => !head.trim().is_empty() && line.starts_with(head.trim_end()),
         None => !shown.is_empty() && shown == line,
     }
+}
+
+/// Whether the menu's quote, wrapped to the screen, can be `prompt`'s: prompts a
+/// row cuts to the same words are told apart by the words after.
+pub(crate) fn quotes(quote: &str, prompt: &str) -> bool {
+    let shown = bare(quote).replace(' ', "");
+    let shown = shown.strip_suffix('…').unwrap_or(&shown);
+    let line = first_line(prompt).replace(' ', "");
+    if shown.is_empty() || line.is_empty() {
+        return shown == line;
+    }
+    shown.starts_with(&line) || line.starts_with(shown)
+}
+
+fn first_line(prompt: &str) -> String {
+    bare(
+        prompt
+            .lines()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or_default(),
+    )
 }
 
 /// Whether `row`, the first row of Claude's input box, starts `prompt`: the
@@ -206,5 +240,46 @@ mod tests {
         assert_eq!(input(&rows).as_deref(), Some("Bring the search box back"));
         assert!(input(&screen(&format!("❯ Fix it\n{rule}\n❯\u{a0}\n{rule}"))).is_none());
         assert!(!shows_rewind(&rows));
+    }
+
+    #[test]
+    fn the_input_of_a_session_with_a_name_is_read_too() {
+        let named = format!(
+            "⏺ ok\n{} add-money ─\n❯ Fix it\n{}",
+            "─".repeat(30),
+            "─".repeat(42)
+        );
+        assert_eq!(input(&screen(&named)).as_deref(), Some("Fix it"));
+    }
+
+    #[test]
+    fn a_list_whose_end_is_out_of_sight_is_still_the_list() {
+        let rows = screen(&LIST.replace("    (current)", "    ↓ 4 more"));
+        assert!(list(&rows).is_some());
+        assert_eq!(selected(&rows), selected(&screen(LIST)));
+    }
+
+    #[test]
+    fn the_menu_quotes_the_prompt_it_goes_back_to_before() {
+        let menu = screen(
+            "  Rewind
+
+  Restore to the point before you sent this message:
+
+  │ Reply with one word and nothing else, please, no
+  │ tools at all for this: the word is banana…
+  │ (41m ago)
+
+  ❯ 1. Restore conversation
+    2. Never mind",
+        );
+        let quoted = quote(&menu).unwrap();
+        let say = |word: &str| {
+            format!("Reply with one word and nothing else, please, no tools at all for this: the word is {word}")
+        };
+        assert!(quotes(&quoted, &say("banana, then stop")));
+        assert!(!quotes(&quoted, &say("cherry")));
+        assert!(quotes("Fix it please", "Fix it\nnow"));
+        assert!(!quotes("Fix it", "[Image #1]"));
     }
 }

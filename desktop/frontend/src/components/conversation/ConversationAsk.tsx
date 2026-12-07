@@ -20,6 +20,7 @@ import { ConversationAskOption } from "./ConversationAskOption";
 import { ConversationAskPreview } from "./ConversationAskPreview";
 import { ConversationAskStep } from "./ConversationAskStep";
 import { ConversationAskTabs } from "./ConversationAskTabs";
+import { ConversationScreenTail } from "./ConversationScreenTail";
 
 // A plain surface, so the question and its answers read; the amber is left to
 // the ring, the header and the answer ↵ would pick.
@@ -104,7 +105,14 @@ export function ConversationAsk({
   const header = (
     <ConversationAskHeader agent={agent} asking={!!dialog} since={since} onShowTerminal={onShowTerminal} />
   );
-  if (!dialog) return header;
+  if (!dialog) {
+    return (
+      <div className="flex flex-col gap-2">
+        {header}
+        <ConversationScreenTail terminalId={terminalId} />
+      </div>
+    );
+  }
 
   const failed = (err: unknown) => toast.error(`Couldn't answer: ${String(err)}`);
   // The question stays answered while the keys sent play out on screen, the

@@ -6,6 +6,8 @@ export interface FindPlace {
   /** The row `y` down the screen stays there through what find reshapes. */
   hold(y?: number): void;
   letGo(): void;
+  /** The reader was taken to a match. */
+  moved(): void;
 }
 
 export interface ConversationFind {
@@ -75,7 +77,7 @@ export function useConversationFind(
     setFindHighlights(owner.current, matches, matches[at] ?? null);
     if (fresh && at >= 0) {
       place.letGo();
-      bringIntoView(el, matches[at]);
+      if (bringIntoView(el, matches[at])) place.moved();
     }
     report(matches.length, at);
   }, [scroller, searching, query, place]);
@@ -107,7 +109,7 @@ export function useConversationFind(
       current.current = at;
       setFindHighlights(owner.current, ranges.current, ranges.current[at]);
       place.letGo();
-      bringIntoView(el, ranges.current[at]);
+      if (bringIntoView(el, ranges.current[at])) place.moved();
       setFound({ count: n, current: at });
     },
     [scroller, place],

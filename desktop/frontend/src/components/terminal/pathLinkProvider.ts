@@ -27,7 +27,7 @@ import { openInDefaultApp } from "./openInDefaultApp";
 
 // Matches paths with at least one separator and a whole file extension,
 // optionally followed by a position: `:line[:col]`, tsc's `(line[,col])` or
-// `#Lline[Ccol]`. Segments may hold route brackets (`[id]`, `(group)`) and
+// `#Lline[Ccol]`, the first of a range of lines (`:11-12`). Segments may hold route brackets (`[id]`, `(group)`) and
 // scoped packages (`@types`), but a path never starts with `@` or `+`, so an
 // agent's `@src/a.ts` mention and a diff's `+src/a.ts` line link `src/a.ts`.
 // The lookbehinds enforce a token boundary and keep a match from starting at
@@ -48,7 +48,7 @@ const WORD = String.raw`\p{L}\p{N}\p{M}_`;
 const after = (chars: string) => String.raw`(?:(?<=${GLUED})|(?<![${WORD}${chars}]))`;
 const firstName = (seg: string) => String.raw`(?![@+])(?:(?!${GLUED})${seg})+`;
 const SEG = String.raw`(?:[${WORD}.@+-]|\[{1,2}[${WORD}.-]+\]{1,2}|\([${WORD}.-]+\))`;
-export const POSITION = String.raw`(?::(\d+)(?::(\d+))?|\((\d+)(?:,\s?(\d+))?\)|#L(\d+)(?:C(\d+))?(?:-L?\d+)?)?`;
+export const POSITION = String.raw`(?::(\d+)(?::(\d+))?(?:-\d+\b)?|\((\d+)(?:,\s?(\d+))?\)|#L(\d+)(?:C(\d+))?(?:-L?\d+)?)?`;
 export const PATH_RE = new RegExp(
   String.raw`${after("./~-")}(?<!:(?=[\d/]))(?:file:\/\/(?=\/))?` +
     String.raw`((?:~\/|\.{1,2}\/|\/(?!${GLUED})|${firstName(SEG)}\/)(?:${SEG}|\/)*\.[a-zA-Z]\w{0,9})(?![\w/])` +

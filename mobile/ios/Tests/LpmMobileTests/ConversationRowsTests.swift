@@ -244,6 +244,11 @@ final class ConversationRowsTests: XCTestCase {
         guard case .reply(_, _, let meta) = drawn.last else { return XCTFail("the reply") }
         XCTAssertEqual(meta?.worked, 180)
         XCTAssertEqual(meta?.changes?.files.map(\.path), ["a.ts"])
+        XCTAssertEqual(meta?.workLine, false)
+        guard case .reply(_, _, let folded) = rows([prompt("p", 0), edit("a"), edit("b"), text("t", 3)]).last else {
+            return XCTFail("the folded turn's reply")
+        }
+        XCTAssertEqual(folded?.workLine, true)
         let silent = rows([prompt("p", 0), edit("a"), edit("b")])
         guard case .turnEnd(let end) = silent.last else { return XCTFail("the turn's end") }
         XCTAssertNil(end.worked)
@@ -302,10 +307,23 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertFalse(ids([prompt("p1", 0), text("t1", 30), prompt("p2", 80)], live: true).contains("gap:p2"))
     }
 
-    func testEndsAFinishedTurnBeforeTheNextPromptAndTheLastOnlyOnceTheAgentStopped() {
+    func testDoesntTimeATurnByTheStartOfAStepThatRanOnIntoTheNext() {
+        let run = { (id: String, minutes: Double) in self.tool(id, "run", ["at": self.at(minutes)]) }
+        let drawn = rows([prompt("p1", 0), text("t", 1), run("a", 2), prompt("p2", 4), text("t2", 5)])
+        let worked = drawn.compactMap { row -> TimeInterval? in
+            guard case .reply(_, _, let meta) = row else { return nil }
+            return meta?.worked
+        }
+        XCTAssertEqual(worked, [60])
+        let folded = rows([prompt("p1", 0), tool("e", "edit"), run("x", 2), prompt("p2", 4)])
+        guard case .work(let work) = folded[1] else { return XCTFail("the work") }
+        XCTAssertNil(work.worked)
+    }
+
+    func testEndsTheLastTurnOnlyOnceTheAgentStoppedAndNotOneAPromptWasSentInto() {
         let run = { (id: String, minutes: Double) in self.tool(id, "run", ["at": self.at(minutes)]) }
         let items = [prompt("p1", 0), run("r1", 3), prompt("p2", 4), run("r2", 5)]
-        XCTAssertEqual(ids(items, live: true), ["p1", "steps:r1", "turnEnd:p1", "p2", "steps:r2"])
+        XCTAssertEqual(ids(items, live: true), ["p1", "steps:r1", "p2", "steps:r2"])
         XCTAssertEqual(rows(items).last, .turnEnd(ConversationTurnEnd(turn: "p2", worked: 60, changes: nil)))
     }
 
@@ -324,10 +342,16 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertNil(ConversationChanges([edit("a", "src/a.ts", 2, 1)][...]))
         let changes = ConversationChanges([edit("a", "src/a.ts", 2, 1), edit("b", "src/a.ts", 3, nil),
                                            edit("c", "b.ts", nil, nil)][...])
-        XCTAssertEqual(changes?.files, [
-            .init(path: "src/a.ts", name: "a.ts", added: 5, removed: 1),
-            .init(path: "b.ts", name: "b.ts", added: nil, removed: nil),
+        let counted = changes?.files.map { file -> ConversationChanges.File in
+            var file = file
+            file.edits = []
+            return file
+        }
+        XCTAssertEqual(counted, [
+            ConversationChanges.File(path: "src/a.ts", name: "a.ts", added: 5, removed: 1),
+            ConversationChanges.File(path: "b.ts", name: "b.ts", added: nil, removed: nil),
         ])
+        XCTAssertEqual(changes?.files.map { $0.edits.map(\.id) }, [["a", "b"], ["c"]])
         let failed = tool("b", "edit", ["path": "b.ts", "state": "failed"])
         XCTAssertNil(ConversationChanges([edit("a", "a.ts", 1, nil), failed][...]))
     }

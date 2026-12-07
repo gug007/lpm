@@ -8,6 +8,15 @@ export function openExternal(e: MouseEvent<HTMLAnchorElement>, url: string) {
   BrowserOpenURL(url);
 }
 
+// A link in a message: a footnote's goes to its place in that message, anything
+// else opens in the browser.
+export function openLink(e: MouseEvent<HTMLAnchorElement>, url: string) {
+  if (!url.startsWith("#")) return openExternal(e, url);
+  e.preventDefault();
+  const place = `[id="${CSS.escape(decodeURIComponent(url.slice(1)))}"]`;
+  e.currentTarget.closest(".markdown-body")?.querySelector(place)?.scrollIntoView({ block: "center" });
+}
+
 // `text` with the web addresses in it as links that open in the browser.
 export function renderWithLinks(text: string, plain: (text: string) => ReactNode = (t) => t): ReactNode {
   if (!text.includes("http")) return plain(text);

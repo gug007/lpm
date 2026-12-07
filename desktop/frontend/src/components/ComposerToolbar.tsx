@@ -3,7 +3,8 @@ import type { AnswerKind } from "../answerKind";
 import type { ComposerAnswerTools } from "../hooks/useComposerAnswer";
 import { useComposerToolbar } from "../hooks/useComposerToolbar";
 import type { AICLI } from "../types";
-import { COMPOSER_TOOL_IDS, type ComposerToolId, type ComposerToolVariant } from "../composerTools";
+import { useToolSlots } from "../hooks/useToolSlots";
+import { COMPOSER_TOOL_IDS, fitComposerTools, type ComposerToolId, type ComposerToolVariant } from "../composerTools";
 import { COLLECTION_DRAFTS } from "../store/messageHistory";
 import { ComposerActionsButton, type ComposerActionsButtonProps } from "./ComposerActionsButton";
 import { ComposerAnswerButton } from "./ComposerAnswerButton";
@@ -197,6 +198,7 @@ export function ComposerToolbar({
     }
   };
 
+  // Buttons the row has no room for wait in the More menu until it does.
   // Model and the mic keep their seats at the right edge beside Send; every
   // other button sits on the left, in canonical order, with the More menu
   // after them. Send's seat never empties, so nothing beside it moves: Stop
@@ -206,9 +208,14 @@ export function ComposerToolbar({
   // while it's on, even when its tool lives in the More menu, so it stays in
   // sight and one click from undone.
   const shownAnswer = answer.kind && !layout.toolbar.includes(answer.kind) ? answer.kind : null;
-  const left = COMPOSER_TOOL_IDS.filter(
-    (id) => id !== "model" && id !== "mic" && (layout.toolbar.includes(id) || id === shownAnswer),
+  const room = useToolSlots();
+  const { row: left, crowdedOut } = fitComposerTools(
+    COMPOSER_TOOL_IDS.filter(
+      (id) => id !== "model" && id !== "mic" && (layout.toolbar.includes(id) || id === shownAnswer),
+    ),
+    { slots: room.slots, more: layout.menu.length > 0, keep: answer.kind },
   );
+  const menu = COMPOSER_TOOL_IDS.filter((id) => layout.menu.includes(id) || crowdedOut.includes(id));
   const micBesideSend = layout.toolbar.includes("mic");
   const slot = (id: ComposerToolId) => (
     <ComposerToolbarSlot
@@ -223,13 +230,13 @@ export function ComposerToolbar({
   );
 
   return (
-    <div data-dictation-host className="flex items-center justify-between gap-2 px-2 pb-1">
+    <div data-dictation-host className="@container flex items-center gap-2 px-2 pb-1">
       {dictating ? (
         <div className="dictation-tone-composer flex min-w-0 flex-1">
           <DictationStrip />
         </div>
       ) : (
-        <div className="flex items-center gap-1">
+        <div ref={room.ref} className="flex min-w-7 flex-1 items-center gap-1">
           {left.map((id) =>
             id === shownAnswer ? (
               <span key={id} className="inline-flex">
@@ -239,9 +246,10 @@ export function ComposerToolbar({
               slot(id)
             ),
           )}
-          {layout.menu.length > 0 && (
+          {menu.length > 0 && (
             <ComposerMoreButton
-              tools={layout.menu}
+              tools={menu}
+              crowdedOut={crowdedOut}
               isDefault={layout.isDefault}
               renderRow={(id, host) => renderTool(id, "row", host)}
               onMove={(id) => layout.move(id, true)}
@@ -250,8 +258,12 @@ export function ComposerToolbar({
           )}
         </div>
       )}
-      <div className="flex shrink-0 items-center gap-1.5">
-        {!dictating && <ComposerContextRing tab={history.terminalId} />}
+      <div className={`flex items-center gap-1.5 ${dictating ? "shrink-0" : "min-w-0"}`}>
+        {!dictating && (
+          <span className="contents @max-[16rem]:hidden">
+            <ComposerContextRing tab={history.terminalId} />
+          </span>
+        )}
         {layout.toolbar.includes("model") && slot("model")}
         {micBesideSend ? slot("mic") : recording && <ComposerMicButton into={editorRef} />}
         {stop && sendIdle && !recording ? (

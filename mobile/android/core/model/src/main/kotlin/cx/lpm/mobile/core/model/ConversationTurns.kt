@@ -17,13 +17,17 @@ data class ConversationTurnEnd(
 
 /** The files a turn changed, added up from its edits. */
 data class ConversationChanges(val files: List<File>) {
-    /** [created]: the turn made it. */
+    /**
+     * [created]: the turn made it. [edits]: the turn's edits of it, oldest first, whose
+     * diffs open under its row.
+     */
     data class File(
         val path: String,
         val name: String,
         val added: Int,
         val removed: Int,
-        val created: Boolean = false
+        val created: Boolean = false,
+        val edits: List<ConversationItem> = emptyList()
     )
 
     val added: Int get() = files.sumOf { it.added }
@@ -35,17 +39,22 @@ data class ConversationChanges(val files: List<File>) {
          * all. [least]: the fewest edits worth adding up.
          */
         fun of(items: List<ConversationItem>, least: Int = 2): ConversationChanges? {
-            val edits = items.mapNotNull { it.tool }.filter {
-                it.what == "edit" && it.state == ConversationTool.State.Done && it.path.isNotEmpty()
+            val edits = items.mapNotNull { item ->
+                item.tool?.takeIf {
+                    it.what == "edit" && it.state == ConversationTool.State.Done &&
+                        it.path.isNotEmpty()
+                }?.let { item to it }
             }
             if (edits.size < least) return null
-            val files = edits.groupBy { it.path }.map { (path, same) ->
+            val files = edits.groupBy { it.second.path }.map { (path, same) ->
+                val tools = same.map { it.second }
                 File(
                     path = path,
-                    name = same.first().subject.ifEmpty { path.substringAfterLast('/') },
-                    added = same.sumOf { it.added ?: 0 },
-                    removed = same.sumOf { it.removed ?: 0 },
-                    created = same.first().verb == "Created"
+                    name = tools.first().subject.ifEmpty { path.substringAfterLast('/') },
+                    added = tools.sumOf { it.added ?: 0 },
+                    removed = tools.sumOf { it.removed ?: 0 },
+                    created = tools.first().verb == "Created",
+                    edits = same.map { it.first }
                 )
             }
             return ConversationChanges(files)
@@ -117,16 +126,29 @@ fun ConversationRow.Companion.rows(
         val plan = if (finished) turn.lastOrNull { it.isPlan } else null
         val reply = if (finished) closingWords(turn) else null
         val recap = if (finished) ConversationStopRecap.of(turn) else null
-        // A stopped turn's recap says the files it changed, so its reply's line needn't.
-        val meta = reply?.let { ConversationReplyMeta.of(prompt, it, turn, files = recap == null) }
+        // A prompt sent while a step runs starts a turn of its own: the step went on into
+        // it, so its start is no end to time the turn before by.
+        val ranOn = n < starts.lastIndex && turn.last().tool != null
+        val worked = if (prompt != null && !ranOn) workedOf(turn) else null
         val fold = if (prompt != null && finished) foldOf(turn) else null
+        // A stopped turn's recap says the files it changed, so its reply's line needn't.
+        val meta = reply?.let {
+            ConversationReplyMeta.of(
+                prompt,
+                it,
+                turn,
+                worked,
+                files = recap == null,
+                workLine = fold != null
+            )
+        }
         if (prompt != null && fold != null) {
             val proposals = turn.subList(1, fold).filter { it.tool?.plan != null }
             val work = turn.subList(1, fold).filter { it.tool?.plan == null }
             rows += draw(turn.subList(0, 1), plan)
             rows += draw(proposals, plan)
             val inner = draw(work, plan, work = true)
-            rows += ConversationRow.Work(tally(prompt.id, workedOf(turn), work, inner))
+            rows += ConversationRow.Work(tally(prompt.id, worked, work, inner))
             rows += draw(turn.subList(fold, turn.size), plan, reply = reply, meta = meta)
         } else {
             rows += draw(turn, plan, reply = reply, meta = meta)
@@ -136,7 +158,12 @@ fun ConversationRow.Companion.rows(
             if (at >= 0) rows[at] = ConversationRow.Stopped(recap.notice, recap)
         }
         if (finished && reply == null && recap == null) {
-            turnEnd(turn, folded = fold != null)?.let { rows += ConversationRow.TurnEnd(it) }
+            turnEnd(
+                turn,
+                worked.takeIf {
+                    fold == null
+                }
+            )?.let { rows += ConversationRow.TurnEnd(it) }
         }
         lastAt = turn.lastOrNull { it.at != null }?.at ?: lastAt
     }
@@ -323,15 +350,14 @@ private fun foldOf(turn: List<ConversationItem>): Int? {
 }
 
 /** Seconds from a turn's first entry to its last, when that's a second or more. */
-internal fun workedOf(turn: List<ConversationItem>): Double? {
+private fun workedOf(turn: List<ConversationItem>): Double? {
     val start = turn.firstOrNull()?.at ?: return null
     val end = turn.last().at ?: return null
     return ((end - start) / 1000.0).takeIf { it >= 1 }
 }
 
-private fun turnEnd(turn: List<ConversationItem>, folded: Boolean): ConversationTurnEnd? {
+private fun turnEnd(turn: List<ConversationItem>, worked: Double?): ConversationTurnEnd? {
     val prompt = turn.firstOrNull()?.takeIf { it.startsTurn && turn.size > 1 } ?: return null
-    val worked = if (folded) null else workedOf(turn)
     val changes = ConversationChanges.of(turn)
     if (worked == null && changes == null) return null
     return ConversationTurnEnd(prompt.id, worked, changes)

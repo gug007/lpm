@@ -148,8 +148,20 @@ class ConversationRowTest {
         assertEquals(134.0, first.worked)
         val changes = checkNotNull(first.changes)
         assertEquals(listOf("page.tsx", "pay.ts"), changes.files.map { it.name })
-        assertEquals(ConversationChanges.File("app/page.tsx", "page.tsx", 10, 3), changes.files[0])
-        assertEquals(ConversationChanges.File("lib/pay.ts", "pay.ts", 0, 0), changes.files[1])
+        assertEquals(
+            ConversationChanges.File("app/page.tsx", "page.tsx", 10, 3),
+            changes.files[0].copy(edits = emptyList())
+        )
+        assertEquals(
+            ConversationChanges.File("lib/pay.ts", "pay.ts", 0, 0),
+            changes.files[1].copy(edits = emptyList())
+        )
+        assertEquals(
+            listOf(listOf("e1", "e3"), listOf("e2")),
+            changes.files.map { file ->
+                file.edits.map { it.id }
+            }
+        )
         assertEquals(10 to 3, changes.added to changes.removed)
         val second = checkNotNull((rows[4] as ConversationRow.Reply).meta)
         assertNull(second.changes)

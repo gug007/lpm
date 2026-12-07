@@ -119,8 +119,10 @@ class ConversationUiTest {
         compose.onNodeWithContentDescription("Worked 2m 14s, edited 2").assertExists()
         compose.onNodeWithContentDescription("2 files changed, 5 added, 1 removed").assertExists()
         compose.onNodeWithContentDescription("b.ts, 3 added, 0 removed").performClick()
+        compose.onNodeWithText("This edit has no diff to show.").assertExists()
+        compose.onNodeWithText("Open Diff").performClick()
         compose.onNodeWithContentDescription("Open b.ts").performClick()
-        assertEquals(listOf("review b.ts", "open /p/b.ts"), events)
+        assertEquals(listOf("detail e2", "review b.ts", "open /p/b.ts"), events)
     }
 
     @Test

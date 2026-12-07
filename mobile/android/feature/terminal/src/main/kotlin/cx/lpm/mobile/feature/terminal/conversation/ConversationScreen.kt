@@ -281,7 +281,8 @@ private fun Rows(
                             actions,
                             Modifier.readable(),
                             activity = remember(state.items) { WorkingActivity.of(state.items) },
-                            tokens = remember(state.items) { WorkingActivity.tokens(state.items) }
+                            tokens = remember(state.items) { WorkingActivity.tokens(state.items) },
+                            screen = state.screen
                         )
                     }
                 }

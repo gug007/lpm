@@ -11,7 +11,7 @@ import { useConversationScope } from "./conversationScope";
 const GIVES: Partial<Record<ReplyDetail, string>> = { model: "shrink-[3]", effort: "shrink" };
 
 // Beside a finished turn's reply actions, on one line: how long the turn took,
-// the files it changed, which open their list, the model and level that wrote
+// unless its work line over the reply says so, the files it changed, which open their list, the model and level that wrote
 // it, the tokens it took and what they'd cost at API prices, and when it came,
 // each as the reader has chosen to see it. Pointing at the line shows it all.
 export function ConversationReplyMeta({
@@ -27,7 +27,9 @@ export function ConversationReplyMeta({
 }) {
   const { session } = useConversationScope();
   const provider = metaProviderOf(session.provider);
-  const parts = metaParts(provider, meta).filter((part) => shown[part.item]);
+  const parts = metaParts(provider, meta).filter(
+    (part) => shown[part.item] && !(part.item === "worked" && meta.workLine),
+  );
   if (parts.length === 0) return null;
   return (
     <Tooltip

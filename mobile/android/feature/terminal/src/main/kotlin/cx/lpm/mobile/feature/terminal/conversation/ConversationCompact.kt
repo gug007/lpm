@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -8,6 +9,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.model.ConversationDensity
+import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationStepLine
 
@@ -28,18 +30,32 @@ internal fun compactChat(): Boolean =
 /** What steps right under the words that called them keep above them in the compact chat. */
 private val HUG_GAP = 2.dp
 
+/** What a prompt that starts a new turn keeps above it. */
+private val NEXT_TURN_GAP = 28.dp
+
+/** A prompt that starts a new turn, under the last one's end rather than a day or gap line. */
+internal fun opensNextTurn(above: ConversationRow?, row: ConversationRow): Boolean =
+    row is ConversationRow.Entry && row.item.kind is ConversationItem.Kind.Prompt &&
+        above != null && above !is ConversationRow.Day && above !is ConversationRow.Gap
+
 /**
  * The room above [row] in a list spaced [ROW_GAP] apart, [above] the row over it (the
  * desktop's spaceAbove).
  */
 internal fun rowGapAbove(above: ConversationRow?, row: ConversationRow, compact: Boolean): Dp =
-    if (compact && ConversationStepLine.hugsWords(above, row)) HUG_GAP else ROW_GAP
+    when {
+        opensNextTurn(above, row) -> NEXT_TURN_GAP
+        compact && ConversationStepLine.hugsWords(above, row) -> HUG_GAP
+        else -> ROW_GAP
+    }
 
 /**
- * Leaves [gap] above a row in a list spaced [ROW_GAP] apart: the row reaches up into the
- * list's gap, and takes that much less room in it.
+ * Leaves [gap] above a row in a list spaced [ROW_GAP] apart: more room is padding, and with
+ * less the row reaches up into the list's gap and takes that much less room in it.
  */
-internal fun Modifier.gapAbove(gap: Dp): Modifier = if (gap >= ROW_GAP) {
+internal fun Modifier.gapAbove(gap: Dp): Modifier = if (gap > ROW_GAP) {
+    padding(top = gap - ROW_GAP)
+} else if (gap == ROW_GAP) {
     this
 } else {
     layout { measurable, constraints ->

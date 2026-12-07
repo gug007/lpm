@@ -107,7 +107,7 @@ struct ConversationRowView: View, Equatable {
         case .gap(let hours, _):
             ConversationGapDivider(hours: hours)
         case .turnEnd(let end):
-            ConversationTurnEndView(end: end, project: actions.source.project, onOpenPath: actions.onOpenPath,
+            ConversationTurnEndView(end: end, source: actions.source, onOpenPath: actions.onOpenPath,
                                     onReview: actions.onReview)
         case .stopped(let item, let recap):
             if case .notice(let text, let kind) = item.kind {
@@ -144,7 +144,8 @@ struct ConversationRowView: View, Equatable {
     private func answer(_ text: String, at: String, reply: Bool,
                         media: (made: [ConversationMedia], named: [ConversationMedia]),
                         meta: ConversationReplyMeta? = nil) -> some View {
-        ConversationAnswer(text: text, links: actions.links, reply: reply, project: actions.source.project, media: media,
+        ConversationAnswer(text: text, links: actions.links, reply: reply, project: actions.source.project,
+                           source: actions.source, media: media,
                            reading: reply ? ConversationReading(id: "\(actions.source.terminal):\(row.id)",
                                                                 title: actions.agentName,
                                                                 subtitle: actions.source.project) : nil,

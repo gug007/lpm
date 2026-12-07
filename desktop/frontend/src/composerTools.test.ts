@@ -3,6 +3,7 @@ import {
   COMPOSER_TOOL_IDS,
   DEFAULT_COMPOSER_TOOLBAR,
   composerMenuTools,
+  fitComposerTools,
   isDefaultComposerToolbar,
   normalizeComposerToolbar,
   withComposerToolbar,
@@ -85,5 +86,29 @@ describe("withNewComposerTools", () => {
     const row = withNewComposerTools(["mic", "video", "model"], seenBefore);
     expect(row).toEqual(["mic", "video", "model"]);
     expect(composerMenuTools(row)).toContain("image");
+  });
+});
+
+describe("fitComposerTools", () => {
+  const tools = ["actions", "newInput", "drafts", "history", "video"] as const;
+
+  it("shows every button there's room for, beside the More menu", () => {
+    expect(fitComposerTools(tools, { slots: 6, more: true, keep: null })).toEqual({ row: [...tools], crowdedOut: [] });
+    expect(fitComposerTools(tools, { slots: 5, more: false, keep: null }).crowdedOut).toEqual([]);
+  });
+
+  it("leaves room for the More menu the rest go into", () => {
+    const { row, crowdedOut } = fitComposerTools(tools, { slots: 3, more: false, keep: null });
+    expect(row).toEqual(["actions", "newInput"]);
+    expect(crowdedOut).toEqual(["drafts", "history", "video"]);
+  });
+
+  it("keeps the answer asked for in sight", () => {
+    expect(fitComposerTools(tools, { slots: 3, more: true, keep: "video" }).row).toEqual(["actions", "video"]);
+    expect(fitComposerTools(tools, { slots: 1, more: true, keep: "video" }).row).toEqual(["video"]);
+  });
+
+  it("leaves only the More menu with no room at all", () => {
+    expect(fitComposerTools(tools, { slots: 1, more: true, keep: null })).toEqual({ row: [], crowdedOut: [...tools] });
   });
 });

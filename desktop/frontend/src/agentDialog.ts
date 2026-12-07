@@ -110,7 +110,7 @@ const MARKED = /^(\s*[❯›▶]\s+)\S/;
 const CONFIRM_HINT = /\benter to (?:confirm|select)\b/i;
 // How far in from the screen's edge such a dialog may wrap its rows.
 // The rule a named session's name is drawn in, under the dialog's hint.
-const NAMED_RULE = /^\s*[─━]{2,} \S.*? [─━]+\s*$/;
+export const NAMED_RULE = /^\s*[─━]{2,} \S.*? [─━]+\s*$/;
 const MAX_FOOTER_LINES = 3;
 
 function lastOptionRow(lines: string[]): number {

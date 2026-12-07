@@ -78,6 +78,15 @@ describe("spaceAbove", () => {
     expect(spaceAbove(words, steps, false)).toBe("pt-2.5");
   });
 
+  it("leaves more room above the prompt that starts the next turn", () => {
+    const prompt: ConversationRow = { kind: "item", id: "p", item: { id: "p", kind: "prompt", text: "Ship it" } };
+    const day: ConversationRow = { kind: "day", id: "d", day: 0 };
+    expect(spaceAbove(words, prompt, false)).toBe("pt-6");
+    expect(spaceAbove(words, prompt, true)).toBe("pt-6");
+    expect(spaceAbove(day, prompt, false)).toBe("pt-2.5");
+    expect(spaceAbove(undefined, prompt, false)).toBe("");
+  });
+
   it("spaces everything else as before", () => {
     expect(hugsWords(steps, words)).toBe(false);
     expect(spaceAbove(steps, words, true)).toBe("pt-2.5");

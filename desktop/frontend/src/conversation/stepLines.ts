@@ -46,8 +46,13 @@ export function thoughtTime(verb: string): string | undefined {
 export const hugsWords = (above: ConversationRow | undefined, row: ConversationRow) =>
   row.kind === "steps" && above?.kind === "item" && above.item.kind === "text";
 
+/** A prompt that starts a new turn, under the last one's end rather than a day or gap line. */
+export const opensNextTurn = (above: ConversationRow | undefined, row: ConversationRow) =>
+  row.kind === "item" && row.item.kind === "prompt" && above !== undefined && above.kind !== "day" && above.kind !== "gap";
+
 /** The room above a row in the conversation's list. */
 export function spaceAbove(above: ConversationRow | undefined, row: ConversationRow, compact: boolean): string {
   if (!above) return "";
+  if (opensNextTurn(above, row)) return "pt-6";
   return compact && hugsWords(above, row) ? "pt-0.5" : "pt-2.5";
 }

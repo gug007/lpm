@@ -77,6 +77,13 @@ final class AgentDialogStore {
         return read
     }
 
+    /// How the screen ends while the agent waits on something the Mac can't read
+    /// as a choice.
+    func screen(terminal: String, key: String) -> [String] {
+        guard let read = reads[terminal], read.key == key, read.dialog == nil else { return [] }
+        return read.screen
+    }
+
     /// Asks for the dialog while the agent waits and its row is on screen. A CLI
     /// can draw it a moment after its hook reports the wait, so a read with no
     /// dialog is tried again a few times.
