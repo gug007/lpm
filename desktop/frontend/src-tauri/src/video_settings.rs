@@ -1,11 +1,13 @@
 // The Video settings window: the choices that reach explaincast, which the agent runs
-// rather than lpm. The narrator goes through the environment of terminals lpm
-// starts; the OpenAI key through the Keychain item explaincast reads.
+// rather than lpm. The narrator goes into explaincast's own settings file, which it
+// reads on every run, so a change reaches agents already running; the OpenAI key
+// through the Keychain item explaincast reads.
 use serde::Serialize;
 #[cfg(any(target_os = "macos", test))]
 use serde_json::Value;
 
-/// What explaincast reads for the narrator when a video names none.
+/// What an explaincast too old to read its settings file takes the narrator
+/// from. It's fixed when a terminal starts.
 #[cfg(target_os = "macos")]
 pub(crate) const VOICE_ENV: &str = "EXPLAINCAST_VOICE";
 
@@ -43,6 +45,51 @@ fn narrator_from(settings: &Value) -> Option<String> {
         Some(v) => format!("{engine}/{v}"),
         None => engine.to_string(),
     })
+}
+
+/// Puts the saved narrator in explaincast's settings file, outside the skill so
+/// updating the skill keeps it. With no narrator picked the file is left alone.
+#[cfg(target_os = "macos")]
+pub(crate) fn sync_narrator(settings: &Value) {
+    static WRITTEN: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let Some(voice) = narrator_from(settings) else {
+        return;
+    };
+    let mut written = WRITTEN.lock().unwrap_or_else(|e| e.into_inner());
+    if written.as_deref() == Some(voice.as_str()) {
+        return;
+    }
+    match write_narrator(&voice) {
+        Ok(()) => *written = Some(voice),
+        Err(e) => eprintln!("warning: couldn't save the video narrator for explaincast: {e}"),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn write_narrator(voice: &str) -> std::io::Result<()> {
+    let home = dirs::home_dir().ok_or_else(|| std::io::Error::other("no home folder"))?;
+    let dir = home.join("Library/Application Support/explaincast");
+    let path = dir.join("settings.json");
+    let Some(bytes) = with_voice(std::fs::read(&path).ok().as_deref(), voice) else {
+        return Ok(());
+    };
+    std::fs::create_dir_all(&dir)?;
+    crate::fsatomic::write(&path, &bytes, crate::fsatomic::Mode::Preserve(0o644))
+}
+
+// The settings file with `voice` set, keeping its other fields, or None when
+// it already says so.
+#[cfg(any(target_os = "macos", test))]
+fn with_voice(file: Option<&[u8]>, voice: &str) -> Option<Vec<u8>> {
+    let mut doc = file
+        .and_then(|b| serde_json::from_slice::<Value>(b).ok())
+        .filter(Value::is_object)
+        .unwrap_or_else(|| Value::Object(Default::default()));
+    if doc.get("voice").and_then(Value::as_str) == Some(voice) {
+        return None;
+    }
+    doc["voice"] = Value::String(voice.to_string());
+    serde_json::to_vec_pretty(&doc).ok()
 }
 
 // Kokoro names a voice by accent and sex, then a name: af_heart, bm_george.
@@ -212,6 +259,26 @@ mod tests {
         assert_eq!(narrator_from(&s).as_deref(), Some("openai"));
         let s = json!({ "videoNarrator": "local", "videoLocalVoice": "af_heart; rm -rf" });
         assert_eq!(narrator_from(&s).as_deref(), Some("local"));
+    }
+
+    #[test]
+    fn the_settings_file_gets_the_voice_and_keeps_the_rest() {
+        let fresh = with_voice(None, "openai/marin").unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&fresh).unwrap(),
+            json!({ "voice": "openai/marin" })
+        );
+        let kept =
+            with_voice(Some(br#"{"voice":"local","style":"calm"}"#), "openai/cedar").unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&kept).unwrap(),
+            json!({ "voice": "openai/cedar", "style": "calm" })
+        );
+        assert_eq!(
+            with_voice(Some(br#"{"voice":"openai/cedar"}"#), "openai/cedar"),
+            None
+        );
+        assert!(with_voice(Some(b"not json"), "local").is_some());
     }
 
     #[test]

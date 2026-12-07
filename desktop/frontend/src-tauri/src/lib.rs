@@ -955,6 +955,9 @@ pub fn run() {
         })
         .setup(|app| {
             firstlaunch::seed_defaults();
+            // A narrator picked before explaincast read its settings file.
+            #[cfg(target_os = "macos")]
+            video_settings::sync_narrator(&config::load_settings());
             let handle = app.handle().clone();
             lesson::start(handle.clone());
             sharelink::init(&handle);

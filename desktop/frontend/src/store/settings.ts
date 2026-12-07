@@ -201,9 +201,9 @@ export interface Settings {
   generateImageModel?: string;
   generateVoice?: string;
   generateKeepOutOfGit?: boolean;
-  // Who narrates video answers, passed to explaincast as EXPLAINCAST_VOICE in
-  // new terminals (video_settings.rs). Unset leaves explaincast's own default,
-  // the voice on this Mac.
+  // Who narrates video answers, written to explaincast's settings file
+  // (video_settings.rs), which every run reads. Unset leaves explaincast's own
+  // default, the voice on this Mac.
   videoNarrator?: VideoNarrator;
   videoLocalVoice?: string;
   videoCloudVoice?: string;

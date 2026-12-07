@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Info } from "lucide-react";
 import { useVideoSettingsInfo } from "../../hooks/useVideoSettingsInfo";
 import { isMac } from "../../platform";
 import { saveSettings } from "../../store/settings";
@@ -72,10 +71,6 @@ export function VideoSettingsBody({ onDone }: { onDone: () => void }) {
           />
           {narrator === "openai" && <VideoOpenAIKeyRow saved={keySaved} onChange={refresh} />}
         </SettingsSection>
-        <p className="mt-3 flex items-center gap-1.5 px-0.5 text-[11.5px] text-[var(--text-muted)]">
-          <Info aria-hidden size={13} className="shrink-0" />
-          Agent tabs you open next use this voice. Open tabs keep theirs.
-        </p>
       </div>
       {footer(<VideoReadiness narrator={narrator} keySaved={keySaved} videosDir={info?.videosDir ?? null} />)}
     </>

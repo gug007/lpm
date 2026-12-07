@@ -50,6 +50,8 @@ pub fn load_settings() -> Value {
 #[tauri::command]
 pub fn save_settings(s: Value) -> Result<(), String> {
     config::save_settings(&s)?;
+    #[cfg(target_os = "macos")]
+    crate::video_settings::sync_narrator(&s);
     crate::hostautoupdate::nudge();
     crate::status::seen::nudge();
     crate::updateidle::nudge();
