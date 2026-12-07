@@ -83,14 +83,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     private var pendingToken: String?
     private var pendingTarget: NotificationOpenTarget?
     private let answers = MainActor.assumeIsolated { AgentAnswerSender() }
+    private let jobAnswers = MainActor.assumeIsolated { JobAnswerSender() }
     /// How an answer goes over the live session, while the app has one.
     @MainActor private var answerLive: ((AgentAnswer) async -> AgentAnswerSender.Outcome?)? {
         model.map { model in { (answer: AgentAnswer) in await model.answerLive(answer) } }
+    }
+    @MainActor private var jobAnswerLive: ((JobAnswer) async -> AgentAnswerSender.Outcome?)? {
+        model.map { model in { (answer: JobAnswer) in await model.answerJobLive(answer) } }
     }
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        WatchLink.shared.activate()
         MainActor.assumeIsolated {
             AgentAnswerSender.registerCategories()
             LiveAnswerIntent.handler = { [weak self] intent in
@@ -123,6 +128,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func attach(_ model: AppModel) {
         self.model = model
+        WatchLink.shared.model = model
         if let token = pendingToken { model.setApnsDeviceToken(token) }
         if let target = pendingTarget {
             model.pendingNotificationTarget = target
@@ -205,6 +211,21 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
+        // A button answered an automation's question: send it the same way.
+        if AgentAlertAsk.isAnswer(response.actionIdentifier) {
+            guard let answer = JobAnswer(response: response) else {
+                completionHandler()
+                return
+            }
+            MainActor.assumeIsolated {
+                let live = jobAnswerLive
+                Task { @MainActor in
+                    await jobAnswers.send(answer, live: live, notification: response.notification)
+                    completionHandler()
+                }
+            }
+            return
+        }
         // A button answered the agent: send it and stay in the background.
         if AgentAnswerAction(identifier: response.actionIdentifier) != nil {
             guard let answer = AgentAnswer(response: response) else {

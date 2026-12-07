@@ -11,6 +11,9 @@ import androidx.test.core.app.ApplicationProvider
 import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.AnswerOutcome
 import cx.lpm.mobile.core.data.push.PushAlert
+import cx.lpm.mobile.core.data.push.PushAsk
+import cx.lpm.mobile.core.data.push.PushChoices
+import cx.lpm.mobile.core.data.push.PushDialog
 import cx.lpm.mobile.core.data.push.PushKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -151,5 +154,133 @@ class AnswerNoticesTest {
         )
         assertNull(AnswerRequest.from(blank)!!.answer)
         assertNull(AnswerRequest.from(Intent("other")))
+    }
+
+    private val choices = PushChoices(
+        id = "abc",
+        question = "Which database?",
+        details = emptyList(),
+        choices = listOf(
+            PushChoices.Choice("1", "Postgres", "The main app database"),
+            PushChoices.Choice("2", "SQLite", "")
+        ),
+        inputKey = "3",
+        input = "Type something."
+    )
+
+    @Test
+    fun aQuestionsButtonsPickItsChoicesOrTakeWords() {
+        val asked = alert(listOf(AgentAnswerAction.Pick, AgentAnswerAction.Input))
+            .copy(choices = choices)
+        val actions = app.answerActions(asked, "c1")
+        assertEquals(listOf("Postgres", "SQLite", "Type something…"), actions.map { it.title })
+        assertNull(actions[0].remoteInputs)
+
+        val pick = AnswerRequest.from(Intent(shadowOf(actions[1].actionIntent).savedIntent))!!
+        assertEquals(asked, pick.alert)
+        assertEquals("abc", pick.answer?.dialog)
+        assertEquals("2", pick.answer?.option)
+
+        val written = Intent(shadowOf(actions[2].actionIntent).savedIntent)
+        RemoteInput.addResultsToIntent(
+            actions[2].remoteInputs!!,
+            written,
+            android.os.Bundle().apply { putCharSequence(AnswerRequest.REPLY_TEXT, " Use MySQL ") }
+        )
+        val answer = AnswerRequest.from(written)!!.answer
+        assertEquals("Use MySQL", answer?.text)
+        assertEquals("3", answer?.option)
+        assertEquals(AgentAnswerAction.Input, answer?.action)
+    }
+
+    @Test
+    fun tellClaudeComesBeforeAllowAndDeny() {
+        val prompt = alert(
+            listOf(AgentAnswerAction.Input, AgentAnswerAction.Allow, AgentAnswerAction.Deny)
+        ).copy(
+            dialog = PushDialog(
+                "abc",
+                "Do you want to proceed?",
+                listOf("rm -rf build"),
+                "Yes",
+                "1",
+                inputKey = "2",
+                input = "Tell Claude"
+            )
+        )
+        val actions = app.answerActions(prompt, "c1")
+        assertEquals(listOf("Tell Claude…", "Allow", "Deny"), actions.map { it.title })
+        assertNull(actions[1].remoteInputs)
+
+        val written = Intent(shadowOf(actions[0].actionIntent).savedIntent)
+        RemoteInput.addResultsToIntent(
+            actions[0].remoteInputs!!,
+            written,
+            android.os.Bundle().apply {
+                putCharSequence(AnswerRequest.REPLY_TEXT, "Use the clean script")
+            }
+        )
+        val request = AnswerRequest.from(written)!!
+        assertEquals(prompt, request.alert)
+        assertEquals("abc", request.answer?.dialog)
+        assertEquals("2", request.answer?.option)
+        assertEquals("Use the clean script", request.answer?.text)
+    }
+
+    @Test
+    fun anAutomationsQuestionTakesAPressOrWords() {
+        val asking = alert(emptyList()).copy(
+            target = "automation",
+            automationId = "nightly",
+            ask = PushAsk(
+                id = "a1",
+                question = "q1",
+                kind = PushAsk.Kind.Choice,
+                text = "Which branch?",
+                options = listOf("main", "release/2.4", "next", "legacy"),
+                other = true
+            )
+        )
+        val actions = app.askActions(asking, "c1")
+        assertEquals(listOf("main", "release/2.4", "Something else…"), actions.map { it.title })
+
+        val pick = AnswerRequest.from(Intent(shadowOf(actions[1].actionIntent).savedIntent))!!
+        assertNull(pick.answer)
+        assertEquals("a1", pick.jobAnswer?.askId)
+        assertEquals("nightly", pick.jobAnswer?.jobId)
+        assertEquals(
+            kotlinx.serialization.json.Json.parseToJsonElement("""{"q1":["release/2.4"]}"""),
+            pick.jobAnswer?.answers
+        )
+
+        val written = Intent(shadowOf(actions[2].actionIntent).savedIntent)
+        RemoteInput.addResultsToIntent(
+            actions[2].remoteInputs!!,
+            written,
+            android.os.Bundle().apply { putCharSequence(AnswerRequest.REPLY_TEXT, "hotfix") }
+        )
+        assertEquals(
+            kotlinx.serialization.json.Json.parseToJsonElement("""{"q1":["hotfix"]}"""),
+            AnswerRequest.from(written)!!.jobAnswer?.answers
+        )
+    }
+
+    @Test
+    fun aQuestionWithManyChoicesKeepsItsTextBox() {
+        val many = choices.copy(
+            choices = (1..4).map { PushChoices.Choice("$it", "Build $it", "") },
+            inputKey = "5"
+        )
+        val asked = alert(listOf(AgentAnswerAction.Pick, AgentAnswerAction.Input))
+            .copy(choices = many)
+        assertEquals(
+            listOf("Build 1", "Build 2", "Type something…"),
+            app.answerActions(asked, "c1").map { it.title }
+        )
+        assertEquals(
+            listOf("Build 1", "Build 2", "Build 3"),
+            app.answerActions(asked.copy(actions = listOf(AgentAnswerAction.Pick)), "c1")
+                .map { it.title }
+        )
     }
 }

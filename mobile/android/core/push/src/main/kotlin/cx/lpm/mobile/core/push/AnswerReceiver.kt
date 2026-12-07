@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import cx.lpm.mobile.core.data.di.ApplicationScope
 import cx.lpm.mobile.core.data.push.AgentAnswers
+import cx.lpm.mobile.core.data.push.JobAnswers
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -12,9 +13,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Where a notification's Allow, Deny and Reply buttons land. The answer goes to the
- * Mac while the broadcast is held open (within the 25 seconds [AgentAnswers] allows),
- * and the notification then says how it went.
+ * Where a notification's answer buttons land: an agent's (Allow, Deny, Reply, a
+ * question's choices) and an automation question's. The answer goes to the Mac
+ * while the broadcast is held open (within the 25 seconds the senders allow), and
+ * the notification then says how it went.
  */
 @AndroidEntryPoint
 class AnswerReceiver : BroadcastReceiver() {
@@ -31,6 +33,7 @@ class AnswerReceiver : BroadcastReceiver() {
 @Singleton
 class AnswerHandler @Inject constructor(
     private val answers: AgentAnswers,
+    private val jobAnswers: JobAnswers,
     private val notices: AnswerNotices,
     @param:ApplicationScope private val scope: CoroutineScope
 ) {
@@ -38,10 +41,11 @@ class AnswerHandler @Inject constructor(
         scope.launch {
             try {
                 val answer = request.answer
-                if (answer == null) {
-                    notices.restore(request)
-                } else {
-                    notices.show(request, answers.send(answer))
+                val jobAnswer = request.jobAnswer
+                when {
+                    answer != null -> notices.show(request, answers.send(answer))
+                    jobAnswer != null -> notices.show(request, jobAnswers.send(jobAnswer))
+                    else -> notices.restore(request)
                 }
             } finally {
                 finished()

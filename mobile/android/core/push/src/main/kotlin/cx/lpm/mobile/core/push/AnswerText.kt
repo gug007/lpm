@@ -18,6 +18,10 @@ internal fun Context.expandedText(alert: PushAlert, body: String): CharSequence 
     val text = SpannableStringBuilder(body)
     // A permission prompt shows what Allow approves: the command or file it's about.
     alert.dialog?.text?.takeIf { it.isNotEmpty() }?.let { text.append('\n').append(it) }
+    // A question shows each choice its buttons pick, and what it means.
+    alert.choices?.text?.takeIf { it.isNotEmpty() }?.let { text.append('\n').append(it) }
+    // An automation's question shows in full, above the buttons that answer it.
+    alert.ask?.text?.takeIf { it.isNotEmpty() }?.let { text.append('\n').append(it) }
     val answer = alert.answer?.let(::answerText) ?: alert.summary
     if (answer != null) text.append('\n').append(answer)
     if (alert.files.isNotEmpty()) {

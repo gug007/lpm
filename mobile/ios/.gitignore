@@ -5,6 +5,7 @@ NotificationService-Info.plist
 NotificationContent-Info.plist
 Widgets-Info.plist
 Share-Info.plist
+Watch-Info.plist
 # Entitlements are generated from project.yml (source of truth), like Info.plist.
 LpmMobile.entitlements
 LpmMobileNotificationService.entitlements

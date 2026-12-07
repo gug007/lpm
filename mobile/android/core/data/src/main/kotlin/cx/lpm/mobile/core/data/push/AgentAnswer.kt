@@ -8,7 +8,13 @@ package cx.lpm.mobile.core.data.push
 enum class AgentAnswerAction(val wire: String) {
     Allow("allow"),
     Deny("deny"),
-    Reply("reply")
+    Reply("reply"),
+
+    /** One of a question's choices. */
+    Pick("pick"),
+
+    /** Words written in a question's text box. */
+    Input("input")
     ;
 
     companion object {
@@ -16,13 +22,19 @@ enum class AgentAnswerAction(val wire: String) {
 
         /**
          * The buttons a payload's `actions` show: Allow and Deny together for a plain
-         * permission prompt, else Reply; none for anything else.
+         * permission prompt, after what to do instead when its no takes words, a
+         * question's choices and its text box, else Reply; none for anything else.
          */
         fun offered(actions: List<String>): List<AgentAnswerAction> {
             val offered = actions.mapNotNull(::of).toSet()
             return when {
-                offered.containsAll(listOf(Allow, Deny)) -> listOf(Allow, Deny)
+                offered.containsAll(listOf(Allow, Deny)) ->
+                    listOfNotNull(Input.takeIf { it in offered }, Allow, Deny)
+
+                Pick in offered -> listOfNotNull(Pick, Input.takeIf { it in offered })
+
                 Reply in offered -> listOf(Reply)
+
                 else -> emptyList()
             }
         }
@@ -33,7 +45,8 @@ enum class AgentAnswerAction(val wire: String) {
  * One answer to an alert's report: the Mac types it in only while that same
  * report (`key`, `terminalId`, `ts`) still stands. `serverId` names the Mac. An
  * Allow names the dialog the notification showed and the choice it named
- * (`dialog`, `option`), so Enter lands only while that choice is highlighted.
+ * (`dialog`, `option`), so Enter lands only while that choice is highlighted; a
+ * question's button names the dialog and the choice or text box it answers.
  */
 data class AgentAnswer(
     val serverId: String?,

@@ -55,6 +55,7 @@ use tauri::{AppHandle, Emitter, Listener, Manager, State};
 use tungstenite::{accept, Error as WsError, Message, WebSocket};
 
 pub(crate) mod answer;
+mod ask_alert;
 pub(crate) mod check_log;
 mod ci_push;
 mod conflicts;
@@ -6057,15 +6058,18 @@ fn send_alert_pushes(
     recipients: &[PushDevice],
     jobs: Vec<PushJob>,
 ) {
-    // A permission prompt's alert names what Allow approves, read off the
-    // terminal's screen, and offers Allow only when it could be read.
+    // A permission prompt's alert names what Allow approves and the no that
+    // takes words, and a question's its choices, read off the terminal's screen;
+    // each answer is offered only when what it answers could be read.
     let prepared: Vec<(PushJob, Value)> = jobs
         .into_iter()
         .filter(|j| recipients.iter().any(|dev| dev.wants_in(project, &j.value)))
         .map(|mut job| {
             let mut detail = push_detail::of(project, &job.key, &job.value, job.turn_start);
-            if answer::offers_allow(&job.actions) {
-                let read = dialog::for_alert(hub, app, &job.terminal_id);
+            if answer::reads_dialog(&job.actions) {
+                let choices = answer::offers_choices(&job.actions);
+                let agent = crate::agentkind::AgentKind::of_key(&job.key).map(|k| k.name());
+                let read = dialog::for_alert(hub, app, &job.terminal_id, choices, agent);
                 job.actions = answer::with_dialog(job.actions, read.as_ref());
                 if let Some(read) = read {
                     detail["dialog"] = read;
@@ -6343,6 +6347,8 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
     });
 }
 
+/// `ask` is the automation's question when a press or a few words on the
+/// notification can answer it (`ask_alert`).
 fn push_automation_notification(
     hub: &RemoteHub,
     project: &str,
@@ -6350,6 +6356,7 @@ fn push_automation_notification(
     label: &str,
     result: &str,
     detail: Option<&str>,
+    ask: Option<Value>,
 ) {
     if !hub.inner.enabled.load(Ordering::Relaxed) || !hub.inner.running.load(Ordering::Relaxed) {
         return;
@@ -6392,7 +6399,7 @@ fn push_automation_notification(
 
     let key = format!("automation:{job_id}");
     let collapse_id = push_collapse_id(&server_id, project, &key);
-    let plaintext = automation_alert_payload(
+    let mut plaintext = automation_alert_payload(
         &server_id,
         project,
         &crate::config::project_display_name(project),
@@ -6401,6 +6408,14 @@ fn push_automation_notification(
         &status,
         crate::status::now_millis(),
     );
+    let asking = ask.filter(|_| result == "asked");
+    if let (Some(ask), Ok(mut asking)) = (asking, serde_json::from_str::<Value>(&plaintext)) {
+        asking["ask"] = ask;
+        asking["actions"] = json!(["answerJob"]);
+        if asking.to_string().len() <= push_fit::PLAINTEXT_BYTES {
+            plaintext = asking.to_string();
+        }
+    }
 
     send_alerts(hub, relay, recipients, plaintext, collapse_id);
 }
@@ -6565,7 +6580,12 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
         if payload.get("notify").and_then(Value::as_bool) == Some(false) {
             return;
         }
-        push_automation_notification(&h, project, job_id, label, result, detail);
+        let ask = payload
+            .get("askId")
+            .and_then(Value::as_str)
+            .and_then(|id| crate::jobs::ask::current(project, job_id, id))
+            .and_then(|ask| ask_alert::for_alert(&ask));
+        push_automation_notification(&h, project, job_id, label, result, detail, ask);
     });
     // Plan-usage meters change when an agent CLI reports new numbers; the event
     // already carries the whole snapshot, so the phone renders without a round trip.

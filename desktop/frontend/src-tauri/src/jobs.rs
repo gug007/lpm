@@ -3376,6 +3376,9 @@ fn emit_status_detail(
     if !in_lpm {
         payload["notify"] = json!(false);
     }
+    if let SendOut::Asked(_, ask) = &send_out {
+        payload["askId"] = json!(ask.id);
+    }
     let _ = app.emit("job-status", payload);
     if in_lpm {
         notify_if_unattended(app, project, &label, result, detail.as_deref());

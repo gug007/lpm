@@ -2,10 +2,12 @@
 //! and the relay sends the plaintext sealed (28 bytes more) in base64 (a third
 //! more) beside ~110 bytes of its own, so a plaintext past ~2,960 bytes is
 //! refused. A finished turn's `answer` is the field that runs that long: it's cut
-//! to the room the rest leaves, keeping its start and its closing paragraph.
+//! to the room the rest leaves, keeping its start and its closing paragraph. A
+//! question's choices give up their descriptions, then the lines about it; a
+//! dialog that still doesn't fit goes with the answers that need it.
 use serde_json::{Map, Value};
 
-const PLAINTEXT_BYTES: usize = 2700;
+pub(super) const PLAINTEXT_BYTES: usize = 2700;
 
 /// Less of an answer than this says no more than its summary does.
 const MIN_ANSWER_BYTES: usize = 160;
@@ -33,6 +35,26 @@ fn fit_within(payload: &mut Value, budget: usize) {
     }
     if size(fields) > budget {
         fields.remove("files");
+    }
+    if size(fields) > budget {
+        slim_dialog(fields, budget);
+    }
+}
+
+fn slim_dialog(fields: &mut Map<String, Value>, budget: usize) {
+    if let Some(Value::Array(choices)) = fields.get_mut("dialog").and_then(|d| d.get_mut("choices")) {
+        for choice in choices.iter_mut().filter_map(Value::as_object_mut) {
+            choice.remove("description");
+        }
+    }
+    if size(fields) > budget {
+        if let Some(dialog) = fields.get_mut("dialog").and_then(Value::as_object_mut) {
+            dialog.insert("details".into(), Value::Array(Vec::new()));
+        }
+    }
+    if size(fields) > budget {
+        fields.remove("dialog");
+        fields.remove("actions");
     }
 }
 
@@ -172,6 +194,49 @@ mod tests {
         fit(&mut v);
         assert!(v.to_string().len() <= PLAINTEXT_BYTES);
         assert!(v["answer"].as_str().unwrap().ends_with("готово\n\n…"));
+    }
+
+    fn waiting(label: &str) -> Value {
+        json!({
+            "project": "storefront",
+            "status": "Waiting",
+            "actions": ["pick", "input"],
+            "dialog": {
+                "id": "0123456789abcdef",
+                "question": "Which database should the sync job use?",
+                "details": ["The job runs every five minutes."],
+                "choices": [
+                    { "key": "1", "label": label, "description": "The main app database" },
+                    { "key": "2", "label": "SQLite", "description": "One file per worker" },
+                ],
+                "inputKey": "3",
+            },
+        })
+    }
+
+    #[test]
+    fn a_question_gives_up_descriptions_then_details_then_its_buttons() {
+        let mut v = waiting("Postgres");
+        let full = v.to_string().len();
+        fit_within(&mut v, full - 20);
+        assert!(v["dialog"]["choices"][0].get("description").is_none());
+        assert_eq!(v["dialog"]["details"][0], "The job runs every five minutes.");
+
+        let mut v = waiting(&"Postgres ".repeat(40));
+        let bare = {
+            let mut b = v.clone();
+            b["dialog"]["choices"][0].as_object_mut().unwrap().remove("description");
+            b["dialog"]["choices"][1].as_object_mut().unwrap().remove("description");
+            b["dialog"]["details"] = json!([]);
+            b.to_string().len()
+        };
+        fit_within(&mut v, bare);
+        assert_eq!(v["dialog"]["details"], json!([]));
+        assert_eq!(v["actions"], json!(["pick", "input"]));
+
+        let mut v = waiting(&"Postgres ".repeat(40));
+        fit_within(&mut v, 200);
+        assert!(v.get("dialog").is_none() && v.get("actions").is_none());
     }
 
     #[test]

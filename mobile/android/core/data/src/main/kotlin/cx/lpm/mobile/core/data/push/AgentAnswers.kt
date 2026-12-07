@@ -61,9 +61,11 @@ class AgentAnswers @Inject constructor(
                 val reply = withTimeoutOrNull(LIVE_MS) { overLive(live.first, answer) }
                 if (reply != null) return@withTimeoutOrNull reply.outcome
                 // A quiet link: the Mac takes only the first answer to a prompt, so an
-                // Allow or Deny can be tried again on a connection of its own; a reply
-                // isn't sent twice.
-                if (answer.action == AgentAnswerAction.Reply) {
+                // Allow, Deny or pick can be tried again on a connection of its own;
+                // written words (a reply, an answer typed into a dialog) aren't sent twice.
+                if (answer.action == AgentAnswerAction.Reply ||
+                    answer.action == AgentAnswerAction.Input
+                ) {
                     return@withTimeoutOrNull AnswerOutcome.Unreachable(live.second)
                 }
             }

@@ -180,16 +180,26 @@ fn check_input(
 /// A Waiting report can land before the agent has drawn its dialog.
 const ALERT_READ: Duration = Duration::from_millis(1500);
 
-/// What a Waiting alert says Allow approves (PROTOCOL.md, `dialog`): the
-/// question the terminal shows, the lines about it and the highlighted choice
-/// Enter picks. None when no plain choice is on the screen, or the highlighted
-/// one says no (computer use highlights Deny), and then the alert offers no
-/// Allow, so a tap can only open the tab.
-pub(super) fn for_alert(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Option<Value> {
+/// What a Waiting alert says about its dialog (PROTOCOL.md, `dialog`): for a
+/// permission prompt, what Allow approves and where `agent` can be told what to
+/// do instead (`alert_json`); for a question form, the choices its buttons pick
+/// (`choices_json`). None when the screen shows nothing the alert can answer,
+/// and then a tap can only open the tab.
+pub(super) fn for_alert(
+    hub: &RemoteHub,
+    app: &AppHandle,
+    terminal: &str,
+    choices: bool,
+    agent: Option<&str>,
+) -> Option<Value> {
     let deadline = Instant::now() + ALERT_READ;
     loop {
         if let Some(dialog) = on_screen(hub, app, terminal) {
-            return alert_json(&dialog);
+            return if choices {
+                choices_json(&dialog)
+            } else {
+                alert_json(&dialog, agent)
+            };
         }
         if Instant::now() >= deadline {
             return None;
@@ -198,18 +208,66 @@ pub(super) fn for_alert(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Opt
     }
 }
 
-fn alert_json(dialog: &AgentDialog) -> Option<Value> {
+fn alert_json(dialog: &AgentDialog, agent: Option<&str>) -> Option<Value> {
     let allow = dialog
         .options
         .iter()
         .find(|o| o.selected && !o.typed && !agent_dialog::refuses(o))?;
-    Some(json!({
+    let mut out = json!({
         "id": agent_dialog::fingerprint(dialog),
         "question": clip(&dialog.question, 300),
         "details": dialog.details.iter().map(|d| clip(d, 200)).collect::<Vec<_>>(),
         "allow": clip(&allow.label, 120),
         "allowKey": allow.key,
-    }))
+    });
+    let instead = dialog
+        .options
+        .iter()
+        .find(|o| o.amends && agent_dialog::refuses(o));
+    if let (Some(no), Some(agent)) = (instead, agent) {
+        out["inputKey"] = json!(no.key);
+        out["input"] = json!(format!("Tell {agent}"));
+    }
+    Some(out)
+}
+
+/// Most choices an alert offers as buttons; a longer list needs the app.
+const MAX_ALERT_CHOICES: usize = 6;
+
+/// A question's choices, for an alert's buttons: the question, the lines about
+/// it, each plain choice, and the text box an answer can be written in (not
+/// "Chat about this", which ends the question). None for what one press can't
+/// answer: a form of several questions, a pick-many question, or no plain choice.
+fn choices_json(dialog: &AgentDialog) -> Option<Value> {
+    if dialog.tabs.is_some() || dialog.options.iter().any(|o| o.checked.is_some()) {
+        return None;
+    }
+    let choices: Vec<Value> = dialog
+        .options
+        .iter()
+        .filter(|o| !o.typed)
+        .map(|o| {
+            let mut choice = json!({ "key": o.key, "label": clip(&o.label, 80) });
+            if !o.description.is_empty() {
+                choice["description"] = json!(clip(&o.description, 100));
+            }
+            choice
+        })
+        .collect();
+    if choices.is_empty() || choices.len() > MAX_ALERT_CHOICES {
+        return None;
+    }
+    let mut out = json!({
+        "id": agent_dialog::fingerprint(dialog),
+        "question": clip(&dialog.question, 300),
+        "details": dialog.details.iter().map(|d| clip(d, 200)).collect::<Vec<_>>(),
+        "choices": choices,
+    });
+    if let Some(input) = dialog.options.iter().find(|o| o.input) {
+        out["inputKey"] = json!(input.key);
+        out["input"] = json!(clip(&input.label, 80));
+    }
+    Some(out)
 }
 
 /// Whether Enter on `terminal` still picks the choice an alert named: the

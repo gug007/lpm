@@ -8,7 +8,9 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.AgentAnswers
+import cx.lpm.mobile.core.data.push.JobAnswers
 import cx.lpm.mobile.core.data.push.PushAlert
+import cx.lpm.mobile.core.data.push.PushAsk
 import cx.lpm.mobile.core.data.push.PushKind
 import cx.lpm.mobile.core.model.string
 import cx.lpm.mobile.core.testing.TestSession
@@ -68,7 +70,9 @@ class AnswerHandlerTest {
         t.prober.reachable += "192.168.1.20"
         val answers =
             AgentAnswers(t.prefs, t.credentials, t.macStore, t.clients, t.prober, t.device)
-        return Run(t, AnswerHandler(answers, AnswerNotices(app), backgroundScope))
+        val jobAnswers =
+            JobAnswers(t.prefs, t.credentials, t.macStore, t.clients, t.prober, t.device)
+        return Run(t, AnswerHandler(answers, jobAnswers, AnswerNotices(app), backgroundScope))
     }
 
     private fun Run.tap(action: AgentAnswerAction) =
@@ -114,6 +118,70 @@ class AnswerHandlerTest {
         assertEquals(
             "Not sent: This prompt was already answered.",
             n.notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        )
+        assertTrue(run.finished)
+    }
+
+    private val asking = alert.copy(
+        body = "Nightly — Waiting for your answer",
+        target = "automation",
+        terminalId = null,
+        automationId = "nightly",
+        statusKey = "automation:nightly",
+        status = "Waiting for your answer · Ship it?",
+        actions = emptyList(),
+        ask = PushAsk(id = "a1", question = "go", kind = PushAsk.Kind.Confirm, text = "Ship it?")
+    )
+
+    /** An automation question's button, answered on the Mac's side with `reply`. */
+    private fun TestScope.pressAsk(run: Run, press: PushAsk.Press, reply: String) {
+        val shown = app.alertNotification(asking, "c1").build()
+        manager.notify("c1", AlertExtras.NOTIFICATION_ID, shown)
+        run.handler.handle(AnswerRequest(asking, "c1", null, null, press = press)) {
+            run.finished = true
+        }
+        testScheduler.runCurrent()
+        val socket = run.t.transport.last
+        socket.open()
+        testScheduler.runCurrent()
+        socket.receive("""{"t":"ready","serverId":"srv-1","features":[]}""")
+        testScheduler.runCurrent()
+        val frame = socket.sentOf("answerJobQuestion").single()
+        assertEquals("nightly", frame.string("jobId"))
+        assertEquals("a1", frame.string("askId"))
+        assertEquals("""{"go":false}""", frame["answers"].toString())
+        socket.receive(reply)
+        testScheduler.runCurrent()
+    }
+
+    @Test
+    fun anAutomationsAnswerThatWentThroughTakesTheAlertAway() = runTest {
+        val run = handler()
+        pressAsk(
+            run,
+            PushAsk.Press.No,
+            """{"t":"answerJobQuestion","ok":true,"project":"api","jobId":"nightly"}"""
+        )
+
+        assertTrue(manager.activeNotifications.isEmpty())
+        assertTrue(run.finished)
+    }
+
+    @Test
+    fun anAutomationsRefusedAnswerSaysWhy() = runTest {
+        val run = handler()
+        pressAsk(
+            run,
+            PushAsk.Press.No,
+            """{"t":"answerJobQuestion","ok":false,""" +
+                """"error":"This question was already answered.",""" +
+                """"project":"api","jobId":"nightly"}"""
+        )
+
+        assertEquals(
+            "Not sent: This question was already answered.",
+            manager.activeNotifications.single().notification.extras
+                .getCharSequence(Notification.EXTRA_TEXT).toString()
         )
         assertTrue(run.finished)
     }

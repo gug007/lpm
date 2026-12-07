@@ -15,6 +15,8 @@ see `desktop/frontend/src-tauri/src/remote.rs` and `../PROTOCOL.md`.
 mobile/ios/
 ├── ../PROTOCOL.md               # the wire contract (matches remote.rs exactly)
 ├── Package.swift                # SwiftTerm dependency pin (reference)
+├── Sources/Watch/               # lpm Link on Apple Watch: asks this app, which reaches the Mac
+├── Sources/WatchWire/           # what the Watch asks the iPhone (WatchConnectivity), in both
 └── Sources/LpmMobile/
     ├── LpmProtocol.swift        # Codable-ish wire types + framing
     ├── LpmClient.swift          # URLSessionWebSocketTask client: connect/auth/reconnect

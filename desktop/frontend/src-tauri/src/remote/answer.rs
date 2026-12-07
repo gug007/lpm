@@ -56,31 +56,53 @@ struct Request {
 
 /// The answers a notification about `entry` may offer. Allow and Deny are Enter
 /// and Esc on the dialog, which is what Claude Code's and Codex's permission
-/// prompts take; a question form, an MCP dialog and other agents' prompts need
-/// the app. Any agent that finished its turn takes a reply. Allow and Deny stay
-/// only on an alert whose dialog the Mac could read off the screen
-/// (`with_dialog`), so the phone always shows what Allow approves.
+/// prompts take, and a written answer goes in the no that takes words, to say
+/// what to do instead; a question form (a question, a plan to approve) offers its
+/// choices and its text box; an MCP dialog and other agents' prompts need the
+/// app. Any agent that finished its turn takes a reply. An answer to a dialog
+/// stays only on an alert whose dialog the Mac could read off the screen
+/// (`with_dialog`), so the phone always shows what it answers.
 pub(super) fn actions(entry: &StatusEntry) -> Vec<&'static str> {
     match entry.value.as_str() {
-        STATUS_WAITING if permission_prompt(entry) => vec![ALLOW, DENY],
+        STATUS_WAITING if permission_prompt(entry) => vec![ALLOW, DENY, INPUT],
+        STATUS_WAITING if question_form(entry) => vec![PICK, INPUT],
         STATUS_DONE if AgentKind::of_key(&entry.key).is_some() => vec![REPLY],
         _ => Vec::new(),
     }
 }
 
-/// The answers left once the alert's dialog was read (`Some`) or couldn't be.
+/// The answers left once the alert's dialog was read (`Some`) or couldn't be:
+/// Allow needs the choice it picks, a pick the choices, and a written answer
+/// the box it goes in (`dialog::for_alert`).
 pub(super) fn with_dialog(actions: Vec<&'static str>, dialog: Option<&Value>) -> Vec<&'static str> {
-    if dialog.is_some() {
-        return actions;
-    }
+    let has = |field: &str| dialog.and_then(|d| d.get(field)).is_some();
     actions
         .into_iter()
-        .filter(|a| *a != ALLOW && *a != DENY)
+        .filter(|a| match *a {
+            ALLOW | DENY => has("allowKey"),
+            PICK => has("choices"),
+            INPUT => has("inputKey"),
+            _ => true,
+        })
         .collect()
 }
 
 pub(super) fn offers_allow(actions: &[&'static str]) -> bool {
     actions.contains(&ALLOW)
+}
+
+/// Whether the alert's answers wait on the dialog read off the screen.
+pub(super) fn reads_dialog(actions: &[&'static str]) -> bool {
+    actions.iter().any(|a| *a == ALLOW || *a == PICK)
+}
+
+/// Whether the dialog to read is one of choices rather than a permission prompt.
+pub(super) fn offers_choices(actions: &[&'static str]) -> bool {
+    actions.contains(&PICK)
+}
+
+fn question_form(entry: &StatusEntry) -> bool {
+    entry.form && !entry.held && AgentKind::of_key(&entry.key).is_some()
 }
 
 fn permission_prompt(entry: &StatusEntry) -> bool {
@@ -203,13 +225,19 @@ fn prompt_still_open(entries: &[StatusEntry], r: &Request) -> Result<(), String>
             && e.pane_id == r.terminal
             && e.value == STATUS_WAITING
             && e.timestamp == r.ts
-            && (r.action == PICK || permission_prompt(e))
+            && (answers_dialog(&r.action) || permission_prompt(e))
     });
     if open {
         Ok(())
     } else {
         Err("This prompt was already answered.".into())
     }
+}
+
+/// Answers checked against the dialog still on screen (`super::dialog`), so
+/// they suit any agent's dialog, a question form's included.
+fn answers_dialog(action: &str) -> bool {
+    matches!(action, PICK | FORM | INPUT)
 }
 
 fn reply_text(text: &str) -> Result<String, String> {

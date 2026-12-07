@@ -223,6 +223,115 @@ class PushMessageTest {
         )
     }
 
+    private val question =
+        """{"project":"api","terminal":"Claude","terminalId":"t-1","key":"k","ts":5,""" +
+            """"status":"Waiting","actions":["pick","input"],"dialog":{"id":"abc",""" +
+            """"question":"Which database?","details":["Runs every five minutes."],""" +
+            """"choices":[{"key":"1","label":"Postgres","description":"The main app database"},""" +
+            """{"key":"2","label":"SQLite"},{"key":"","label":"No key"}],""" +
+            """"inputKey":"3","input":"Type something."}}"""
+
+    @Test
+    fun aQuestionShowsItsChoicesAndAnswersThem() {
+        val alert = PushAlert.parse(json(question))!!
+        assertEquals("Claude — Which database?", alert.body)
+        assertNull(alert.dialog)
+        assertEquals(listOf(AgentAnswerAction.Pick, AgentAnswerAction.Input), alert.actions)
+        assertEquals(
+            "Runs every five minutes.\nPostgres: The main app database\nSQLite",
+            alert.choices?.text
+        )
+        assertEquals("Type something…", alert.choices?.inputTitle)
+
+        val pick = alert.answer(AgentAnswerAction.Pick, option = "2")
+        assertEquals("abc", pick?.dialog)
+        assertEquals("2", pick?.option)
+        assertNull(alert.answer(AgentAnswerAction.Pick))
+        val written = alert.answer(AgentAnswerAction.Input, "Use MySQL", "3")
+        assertEquals("Use MySQL", written?.text)
+        assertEquals("3", written?.option)
+        assertNull(alert.answer(AgentAnswerAction.Allow))
+    }
+
+    @Test
+    fun aQuestionWithoutItsTextBoxOrChoicesOffersLess() {
+        val noBox = PushAlert.parse(json(question.replace(""""inputKey":"3",""", "")))!!
+        assertEquals(listOf(AgentAnswerAction.Pick), noBox.actions)
+        val noChoices = PushAlert.parse(
+            json(question.replace(Regex(""""choices":\[.*?\],"""), ""))
+        )!!
+        assertEquals(emptyList<AgentAnswerAction>(), noChoices.actions)
+        assertEquals("Claude — Agent is waiting for you", noChoices.body)
+    }
+
+    @Test
+    fun aPermissionPromptsNoTakesWhatToDoInstead() {
+        val alert = PushAlert.parse(
+            json(
+                """{"project":"api","terminal":"Claude","terminalId":"t-1","key":"k","ts":5,""" +
+                    """"status":"Waiting","actions":["allow","deny","input"],""" +
+                    """"dialog":{"id":"abc",""" +
+                    """"question":"Do you want to proceed?","details":["rm -rf build"],""" +
+                    """"allow":"Yes","allowKey":"1","inputKey":"2","input":"Tell Claude"}}"""
+            )
+        )!!
+        assertEquals(
+            listOf(AgentAnswerAction.Input, AgentAnswerAction.Allow, AgentAnswerAction.Deny),
+            alert.actions
+        )
+        assertEquals("Tell Claude…", alert.dialog?.inputTitle)
+        val instead = alert.answer(AgentAnswerAction.Input, "Use the clean script", "2")
+        assertEquals("abc", instead?.dialog)
+        assertEquals("2", instead?.option)
+        assertEquals("Use the clean script", instead?.text)
+
+        val plain = PushAlert.parse(
+            json(
+                """{"project":"api","terminal":"Claude","terminalId":"t-1","key":"k","ts":5,""" +
+                    """"status":"Waiting","actions":["allow","deny","input"],""" +
+                    """"dialog":{"id":"abc",""" +
+                    """"allow":"Yes","allowKey":"1"}}"""
+            )
+        )!!
+        assertEquals(listOf(AgentAnswerAction.Allow, AgentAnswerAction.Deny), plain.actions)
+    }
+
+    private val automationAsk =
+        """{"serverId":"srv-1","project":"api","target":"automation","terminal":"Nightly",""" +
+            """"automationId":"nightly","status":"Waiting for your answer · Which branch?",""" +
+            """"key":"automation:nightly","actions":["answerJob"],"ask":{"id":"a1",""" +
+            """"question":"q1","type":"choice","text":"Which branch?",""" +
+            """"options":["main","release/2.4"],"other":true}}"""
+
+    @Test
+    fun anAutomationsQuestionIsAnsweredFromItsAlert() {
+        val alert = PushAlert.parse(json(automationAsk))!!
+        assertEquals("Nightly — Waiting for your answer", alert.body)
+        val ask = alert.ask!!
+        assertEquals(
+            listOf(PushAsk.Press.Pick(0), PushAsk.Press.Pick(1), PushAsk.Press.Words),
+            ask.presses
+        )
+        assertEquals(json("""{"q1":["release/2.4"]}"""), ask.answers(PushAsk.Press.Pick(1)))
+        assertEquals(json("""{"q1":["hotfix"]}"""), ask.answers(PushAsk.Press.Words, " hotfix "))
+        assertNull(ask.answers(PushAsk.Press.Pick(2)))
+        assertNull(ask.answers(PushAsk.Press.Yes))
+        assertNull(ask.answers(PushAsk.Press.Words, "  "))
+
+        val confirm = PushAsk.parse(
+            json("""{"id":"a1","question":"go","type":"confirm","yes":"Ship it"}""")
+        )!!
+        assertEquals("Ship it", confirm.yes)
+        assertEquals(json("""{"go":false}"""), confirm.answers(PushAsk.Press.No))
+        assertEquals(PushAsk.Press.Pick(3), PushAsk.Press.of(PushAsk.Press.Pick(3).wire))
+
+        val older = PushAlert.parse(
+            json(automationAsk.replace(""""actions":["answerJob"],""", ""))
+        )!!
+        assertNull(older.ask)
+        assertEquals("Nightly — Waiting for your answer · Which branch?", older.body)
+    }
+
     @Test
     fun aWithdrawalNamesEntriesAndItsMac() {
         val clear = PushClear.parse(

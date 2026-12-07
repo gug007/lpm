@@ -8,16 +8,34 @@ import UserNotifications
 final class NotificationService: UNNotificationServiceExtension {
     private var contentHandler: ((UNNotificationContent) -> Void)?
     private var fallback: UNNotificationContent?
+    /// A question's buttons, registered before its notification is handed over.
+    private var buttons: UNNotificationCategory?
+    private let handOver = NSLock()
 
     override func didReceive(_ request: UNNotificationRequest,
                              withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
         self.contentHandler = contentHandler
         self.fallback = request.content
-        contentHandler(rewritten(request.content) ?? request.content)
+        let content = rewritten(request.content) ?? request.content
+        guard let buttons else {
+            deliver(content)
+            return
+        }
+        AlertCategories.register(buttons) { [self] in deliver(content) }
     }
 
     override func serviceExtensionTimeWillExpire() {
-        if let contentHandler, let fallback { contentHandler(fallback) }
+        if let fallback { deliver(fallback) }
+    }
+
+    /// Hands a notification over once, whichever comes first: the buttons'
+    /// registration or the time running out.
+    private func deliver(_ content: UNNotificationContent) {
+        handOver.lock()
+        let handler = contentHandler
+        contentHandler = nil
+        handOver.unlock()
+        handler?(content)
     }
 
     private func rewritten(_ original: UNNotificationContent) -> UNNotificationContent? {
@@ -45,6 +63,8 @@ final class NotificationService: UNNotificationServiceExtension {
             line += " · " + changes
         }
         let dialog = status == "Waiting" ? AgentAlertDialog(payload: payload["dialog"]) : nil
+        let choices = status == "Waiting" && dialog == nil ? AgentAlertChoices(payload: payload["dialog"]) : nil
+        let job = payload["target"] as? String == "automation" ? AgentAlertAsk(payload: payload["ask"]) : nil
         // A permission prompt shows what Allow approves: the question, then the
         // command or file it is about.
         if let dialog {
@@ -55,6 +75,14 @@ final class NotificationService: UNNotificationServiceExtension {
                 mutable.subtitle = dialog.headline(terminal: terminal)
                 mutable.body = details
             }
+        // A question shows each choice its buttons pick, and what it means.
+        } else if let choices {
+            mutable.subtitle = choices.headline(terminal: terminal)
+            mutable.body = choices.body
+        // An automation's question shows in full, above the buttons that answer it.
+        } else if let job, !job.text.isEmpty {
+            mutable.subtitle = body(terminal: terminal, status: "Waiting for your answer")
+            mutable.body = job.text
         // A finish carries the words the agent ended on, most often its question.
         } else if let summary = payload["summary"] as? String, !summary.isEmpty {
             mutable.subtitle = line
@@ -88,12 +116,19 @@ final class NotificationService: UNNotificationServiceExtension {
         AgentAnswerContent.carry(payload, into: &info)
         // The answers the Mac takes back from here, and the report they answer:
         // it types one in only while that same report still stands.
-        if let category = AgentAnswerAction.category(for: payload["actions"] as? [String] ?? []) {
+        let actions = payload["actions"] as? [String] ?? []
+        let asked = choices?.category(offering: actions)
+        let answered = job?.category(offering: actions)
+        let made = dialog?.category(offering: actions) ?? asked ?? answered
+        if let category = made?.identifier ?? AgentAnswerAction.category(for: actions) {
             mutable.categoryIdentifier = category
             if let ts = payload["ts"] as? Int { info["ts"] = ts }
             info["projectLabel"] = label
             info["terminal"] = terminal
             dialog?.carry(into: &info)
+            if asked != nil { choices?.carry(into: &info) }
+            if answered != nil { job?.carry(into: &info) }
+            buttons = made
         }
         mutable.userInfo = info
         return quieted(mutable, status: status)

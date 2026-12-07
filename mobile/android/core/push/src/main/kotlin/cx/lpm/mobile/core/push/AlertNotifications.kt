@@ -18,6 +18,7 @@ import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.NotificationOpenTarget
 import cx.lpm.mobile.core.data.push.PushAlert
 import cx.lpm.mobile.core.data.push.PushChangedFile
+import cx.lpm.mobile.core.data.push.PushChoices
 import cx.lpm.mobile.core.data.push.PushDialog
 import cx.lpm.mobile.core.data.push.PushKind
 import cx.lpm.mobile.core.data.push.PushMacNotice
@@ -43,6 +44,16 @@ internal object AlertExtras {
     const val DIALOG_DETAILS = "alert.dialog.details"
     const val DIALOG_ALLOW = "alert.dialog.allow"
     const val DIALOG_ALLOW_KEY = "alert.dialog.allowKey"
+    const val DIALOG_INPUT_KEY = "alert.dialog.inputKey"
+    const val DIALOG_INPUT = "alert.dialog.input"
+    const val CHOICES_ID = "alert.choices.id"
+    const val CHOICES_QUESTION = "alert.choices.question"
+    const val CHOICES_DETAILS = "alert.choices.details"
+    const val CHOICE_KEYS = "alert.choices.key"
+    const val CHOICE_LABELS = "alert.choices.label"
+    const val CHOICE_DESCRIPTIONS = "alert.choices.description"
+    const val CHOICES_INPUT_KEY = "alert.choices.inputKey"
+    const val CHOICES_INPUT = "alert.choices.input"
 
     /** Alerts share one id; the tag tells them apart. */
     const val NOTIFICATION_ID = 1
@@ -73,7 +84,23 @@ internal fun PushAlert.extras(): Bundle = Bundle().apply {
         putStringArrayList(AlertExtras.DIALOG_DETAILS, ArrayList(it.details))
         putString(AlertExtras.DIALOG_ALLOW, it.allow)
         putString(AlertExtras.DIALOG_ALLOW_KEY, it.allowKey)
+        putString(AlertExtras.DIALOG_INPUT_KEY, it.inputKey)
+        putString(AlertExtras.DIALOG_INPUT, it.input)
     }
+    choices?.let {
+        putString(AlertExtras.CHOICES_ID, it.id)
+        putString(AlertExtras.CHOICES_QUESTION, it.question)
+        putStringArrayList(AlertExtras.CHOICES_DETAILS, ArrayList(it.details))
+        putStringArrayList(AlertExtras.CHOICE_KEYS, ArrayList(it.choices.map { c -> c.key }))
+        putStringArrayList(AlertExtras.CHOICE_LABELS, ArrayList(it.choices.map { c -> c.label }))
+        putStringArrayList(
+            AlertExtras.CHOICE_DESCRIPTIONS,
+            ArrayList(it.choices.map { c -> c.description })
+        )
+        putString(AlertExtras.CHOICES_INPUT_KEY, it.inputKey)
+        putString(AlertExtras.CHOICES_INPUT, it.input)
+    }
+    ask?.let(::putAsk)
 }
 
 internal fun Bundle.toAlert(): PushAlert? = PushAlert(
@@ -93,8 +120,31 @@ internal fun Bundle.toAlert(): PushAlert? = PushAlert(
     answer = getString(AlertExtras.ANSWER),
     files = changedFiles(),
     changedFiles = getInt(AlertExtras.CHANGED_FILES),
-    dialog = dialog()
+    dialog = dialog(),
+    choices = choices(),
+    ask = ask()
 )
+
+private fun Bundle.choices(): PushChoices? {
+    val id = getString(AlertExtras.CHOICES_ID)?.takeIf { it.isNotEmpty() } ?: return null
+    val labels = getStringArrayList(AlertExtras.CHOICE_LABELS).orEmpty()
+    val descriptions = getStringArrayList(AlertExtras.CHOICE_DESCRIPTIONS).orEmpty()
+    val choices = getStringArrayList(AlertExtras.CHOICE_KEYS).orEmpty().mapIndexedNotNull {
+            i,
+            key
+        ->
+        labels.getOrNull(i)?.let { PushChoices.Choice(key, it, descriptions.getOrElse(i) { "" }) }
+    }
+    if (choices.isEmpty()) return null
+    return PushChoices(
+        id = id,
+        question = getString(AlertExtras.CHOICES_QUESTION).orEmpty(),
+        details = getStringArrayList(AlertExtras.CHOICES_DETAILS).orEmpty(),
+        choices = choices,
+        inputKey = getString(AlertExtras.CHOICES_INPUT_KEY)?.takeIf { it.isNotEmpty() },
+        input = getString(AlertExtras.CHOICES_INPUT).orEmpty()
+    )
+}
 
 private fun Bundle.dialog(): PushDialog? {
     val id = getString(AlertExtras.DIALOG_ID)?.takeIf { it.isNotEmpty() } ?: return null
@@ -105,7 +155,9 @@ private fun Bundle.dialog(): PushDialog? {
         question = getString(AlertExtras.DIALOG_QUESTION).orEmpty(),
         details = getStringArrayList(AlertExtras.DIALOG_DETAILS).orEmpty(),
         allow = getString(AlertExtras.DIALOG_ALLOW).orEmpty(),
-        allowKey = allowKey
+        allowKey = allowKey,
+        inputKey = getString(AlertExtras.DIALOG_INPUT_KEY)?.takeIf { it.isNotEmpty() },
+        input = getString(AlertExtras.DIALOG_INPUT).orEmpty()
     )
 }
 
@@ -173,6 +225,7 @@ internal fun Context.alertNotification(
         .addExtras(extras)
     if (answers) {
         answerActions(alert, tag).forEach(builder::addAction)
+        askActions(alert, tag).forEach(builder::addAction)
         // A finished turn that takes a reply also opens its review screen or its tab.
         if (AgentAnswerAction.Reply in alert.actions) {
             val changes = Bundle(extras).apply {

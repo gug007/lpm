@@ -125,6 +125,15 @@ final class TalkStore {
         }
     }
 
+    /// Talk from lpm Link on the Watch, on the live Mac: the requests the sheet sends.
+    func requestPlan(_ text: String) async throws -> TalkPlanReply {
+        try await plans.request { model?.client?.talkPlan(reqId: $0, text: text) }
+    }
+
+    func requestRun(_ plan: TalkPlan) async throws -> TalkRunReply {
+        try await runs.request { model?.client?.talkRun(reqId: $0, plan: plan) }
+    }
+
     func approve() {
         guard phase == .plan, !running, var plan, plan.canRun else { return }
         guard model?.link.isReady == true else {
@@ -182,21 +191,17 @@ extension TalkStore {
         project.label.isEmpty ? project.name : project.label
     }
 
-    func projectTitle(_ name: String) -> String {
-        model?.projects.first { $0.name == name }.map { projectTitle($0) } ?? name
+    var wording: TalkWording {
+        TalkWording(projects: model?.projects ?? [], agents: agentChoices, tabs: tabs)
     }
+
+    func projectTitle(_ name: String) -> String { wording.projectTitle(name) }
 
     var agentChoices: [AgentOption] { model?.agentLaunch.options ?? [] }
 
-    func agentLabel(_ id: String) -> String {
-        agentChoices.first { $0.id == id }?.label ?? id
-    }
+    func agentLabel(_ id: String) -> String { wording.agentLabel(id) }
 
-    /// A send plan's tab, as the desktop names it: its project, then its own name.
-    func tabTitle(_ key: String) -> String {
-        guard let tab = tabs.first(where: { $0.key == key }) else { return "Which agent?" }
-        return "\(projectTitle(tab.project)) · \(tab.label.isEmpty ? agentLabel(tab.agent) : tab.label)"
-    }
+    func tabTitle(_ key: String) -> String { wording.tabTitle(key) }
 
     func pickTab(_ key: String) {
         guard let tab = tabs.first(where: { $0.key == key }) else { return }
@@ -205,12 +210,7 @@ extension TalkStore {
         plan?.agent = tab.agent
     }
 
-    /// A step's project and what it acts on, as one line.
-    func stepLine(_ step: TalkStep) -> String {
-        let project = projectTitle(step.project)
-        if step.verb == .action { return "\(step.label.isEmpty ? step.action : step.label) · \(project)" }
-        return "\(project) · \(step.services.isEmpty ? "every service" : step.services.joined(separator: ", "))"
-    }
+    func stepLine(_ step: TalkStep) -> String { wording.stepLine(step) }
 
     func removeStep(at index: Int) {
         guard plan?.steps.indices.contains(index) == true else { return }
@@ -218,13 +218,5 @@ extension TalkStore {
     }
 
     /// The line over Approve: what Approve will do when it isn't plain.
-    var footnote: String {
-        guard let plan else { return "" }
-        if plan.kind == .agent && plan.when == .at {
-            return plan.project.isEmpty ? "Saves an automation" : "Saves an automation in \(projectTitle(plan.project))"
-        }
-        if plan.kind == .send && plan.when == .done { return "Waits for the agent to finish its turn" }
-        if plan.kind == .send && plan.when == .at { return "Waits in Send later until then" }
-        return "Nothing runs until you approve"
-    }
+    var footnote: String { plan.map(wording.footnote) ?? "" }
 }

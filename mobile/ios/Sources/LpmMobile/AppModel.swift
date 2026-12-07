@@ -469,6 +469,7 @@ final class AppModel {
     @ObservationIgnored private var lastSentPushPayload: PushRegistrar.Payload?
     // Notification answers sent over the live socket, waiting on the Mac's word.
     @ObservationIgnored var answerWaiters: [String: CheckedContinuation<String??, Never>] = [:]
+    @ObservationIgnored var jobAnswerWaiters: [String: CheckedContinuation<String??, Never>] = [:]
     // Rewinds sent to the Mac, waiting on its word.
     @ObservationIgnored var rewindWaiters: [String: CheckedContinuation<String??, Never>] = [:]
     /// The tabs whose agent is going back to before a prompt.
@@ -3144,6 +3145,7 @@ final class AppModel {
             let key = self.automationKey(project, jobId)
             self.automationPending.remove(key)
             self.automationAskError[key] = error
+            self.noteJobAnswer(project: project, jobId: jobId, error: error)
         }
         c.onJobConfig = { [weak self] project, jobId, job, error in
             guard let self else { return }

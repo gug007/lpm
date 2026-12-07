@@ -90,11 +90,32 @@ data class PushAlert(
     /** How many files changed in all; [files] names at most a few. */
     val changedFiles: Int = 0,
     /** What a permission prompt's Allow approves, read off the Mac's screen. */
-    val dialog: PushDialog? = null
+    val dialog: PushDialog? = null,
+    /** A question's choices and its text box, which its buttons answer. */
+    val choices: PushChoices? = null,
+    /** An automation's question, which its buttons answer (`answerJobQuestion`). */
+    val ask: PushAsk? = null
 ) {
-    /** What the Mac needs to take an answer to this alert. */
-    fun answer(action: AgentAnswerAction, text: String? = null): AgentAnswer? {
+    /**
+     * What the Mac needs to take an answer to this alert. A question's button
+     * names the choice or text box it answers (`option`).
+     */
+    fun answer(
+        action: AgentAnswerAction,
+        text: String? = null,
+        option: String? = null
+    ): AgentAnswer? {
         if (action !in actions) return null
+        if (action == AgentAnswerAction.Pick || action == AgentAnswerAction.Input) {
+            return reportAnswer(action, text)?.copy(
+                dialog = choices?.id ?: dialog?.id ?: return null,
+                option = option?.takeIf { it.isNotEmpty() } ?: return null
+            )
+        }
+        return reportAnswer(action, text)
+    }
+
+    private fun reportAnswer(action: AgentAnswerAction, text: String?): AgentAnswer? {
         return AgentAnswer(
             serverId = serverId,
             project = project,
@@ -122,11 +143,25 @@ data class PushAlert(
                 ts != null
             val changes = changesText(o.obj("changes"))
             val dialog = if (status == "Waiting") PushDialog.parse(o.obj("dialog")) else null
+            val choices = if (status == "Waiting" && dialog == null) {
+                PushChoices.parse(o.obj("dialog"))
+            } else {
+                null
+            }
+            val ask = if (target == "automation" &&
+                PushAsk.ACTION in o.strings("actions").orEmpty()
+            ) {
+                PushAsk.parse(o.obj("ask"))
+            } else {
+                null
+            }
             return PushAlert(
                 serverId = o.string("serverId")?.takeIf { it.isNotEmpty() },
                 project = project,
                 title = label.ifEmpty { project },
                 body = dialog?.headline(terminal)
+                    ?: choices?.headline(terminal)
+                    ?: ask?.let { body(terminal, "Waiting for your answer") }
                     ?: (body(terminal, status) + changes?.let { " · $it" }.orEmpty()),
                 kind = kind(target, status),
                 target = target,
@@ -136,7 +171,16 @@ data class PushAlert(
                 status = status,
                 ts = ts,
                 actions = if (answerable) {
-                    AgentAnswerAction.offered(o.strings("actions").orEmpty())
+                    AgentAnswerAction.offered(o.strings("actions").orEmpty()).filter {
+                        when (it) {
+                            AgentAnswerAction.Pick -> choices != null
+
+                            AgentAnswerAction.Input ->
+                                (choices?.inputKey ?: dialog?.inputKey) != null
+
+                            else -> true
+                        }
+                    }
                 } else {
                     emptyList()
                 },
@@ -144,7 +188,9 @@ data class PushAlert(
                 answer = o.string("answer")?.takeIf { it.isNotBlank() },
                 files = o.objects("files").orEmpty().mapNotNull(PushChangedFile::parse),
                 changedFiles = o.obj("changes")?.int("files") ?: 0,
-                dialog = dialog
+                dialog = dialog,
+                choices = choices,
+                ask = ask
             )
         }
 
@@ -195,8 +241,16 @@ data class PushDialog(
     val question: String,
     val details: List<String>,
     val allow: String,
-    val allowKey: String
+    val allowKey: String,
+    /** The no that takes words, to tell the agent what to do instead. */
+    val inputKey: String? = null,
+    /** Its button's name: "Tell Claude". */
+    val input: String = ""
 ) {
+    /** "Tell Claude…": the button that writes what to do instead. */
+    val inputTitle: String
+        get() = input.trim().ifEmpty { "Tell the agent" } + "…"
+
     /** "Claude — Do you want to proceed?" */
     fun headline(terminal: String): String {
         val asked = question.ifEmpty { "Agent is waiting for you" }
@@ -231,7 +285,9 @@ data class PushDialog(
                 question = o.string("question").orEmpty(),
                 details = o.strings("details").orEmpty().filter { it.isNotEmpty() },
                 allow = o.string("allow").orEmpty(),
-                allowKey = allowKey
+                allowKey = allowKey,
+                inputKey = o.string("inputKey")?.takeIf { it.isNotEmpty() },
+                input = o.string("input").orEmpty()
             )
         }
     }

@@ -14,18 +14,36 @@ struct AgentAnswer: Equatable {
     let action: AgentAnswerAction
     let text: String?
     /// For Allow: the dialog the notification showed and the choice it named,
-    /// so the Mac presses Enter only while that choice is still highlighted.
+    /// so the Mac presses Enter only while that choice is still highlighted. For
+    /// a question's button: the dialog and the choice or text box it answers.
     let dialog: String?
     let option: String?
 
     init?(response: UNNotificationResponse) {
-        guard let action = AgentAnswerAction(identifier: response.actionIdentifier) else { return nil }
-        let info = response.notification.request.content.userInfo
+        self.init(userInfo: response.notification.request.content.userInfo, action: response.actionIdentifier,
+                  text: (response as? UNTextInputNotificationResponse)?.userText)
+    }
+
+    /// A press of the button `identifier` on the notification that carries `info`,
+    /// from the notification itself or from lpm Link on the Watch.
+    init?(userInfo info: [AnyHashable: Any], action identifier: String, text: String?) {
+        guard let action = AgentAnswerAction(identifier: identifier) else { return nil }
         let string = { (key: String) in info[key] as? String ?? "" }
         guard !string("project").isEmpty, !string("terminalId").isEmpty, !string("statusKey").isEmpty,
               let ts = info["ts"] as? Int else { return nil }
-        let text = (response as? UNTextInputNotificationResponse)?.userText
-        if action == .reply, text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true { return nil }
+        let written = action == .reply || action == .input
+        if written, text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true { return nil }
+        let shown: (dialog: String, option: String)?
+        switch action {
+        case .allow:
+            shown = AgentAlertDialog(userInfo: info).map { ($0.id, $0.allowKey) }
+        case .pick, .input:
+            guard let dialog = AgentAlertChoices.dialogId(in: info),
+                  let option = AgentAnswerAction.option(in: identifier) else { return nil }
+            shown = (dialog, option)
+        case .deny, .reply:
+            shown = nil
+        }
         serverId = (info["serverId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         project = string("project")
         projectLabel = string("projectLabel")
@@ -34,10 +52,9 @@ struct AgentAnswer: Equatable {
         key = string("statusKey")
         self.ts = ts
         self.action = action
-        self.text = action == .reply ? text : nil
-        let shown = AgentAlertDialog(userInfo: info)
-        dialog = action == .allow ? shown?.id : nil
-        option = action == .allow ? shown?.allowKey : nil
+        self.text = written ? text : nil
+        dialog = shown?.dialog
+        option = shown?.option
     }
 
     /// Allow or Deny from the Live Activity, for the prompt its first agent waits on.

@@ -267,7 +267,7 @@ fn lead_dialog(hub: &RemoteHub, app: &AppHandle, lead: &StatusEntry) -> Option<V
             return read.clone();
         }
     }
-    let read = dialog::for_alert(hub, app, &lead.pane_id);
+    let read = dialog::for_alert(hub, app, &lead.pane_id, false, None);
     *last = Some((lead.pane_id.clone(), lead.timestamp, read.clone()));
     read
 }

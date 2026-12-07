@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 
 /// What a permission prompt's notification says Allow approves (PROTOCOL.md, a
 /// `Waiting` alert's `dialog`): the question the agent asks, the lines about it
@@ -11,6 +12,10 @@ struct AgentAlertDialog: Codable, Equatable {
     let details: [String]
     let allow: String
     let allowKey: String
+    /// The no that takes words, to tell the agent what to do instead, and its
+    /// button's name ("Tell Claude").
+    var inputKey: String?
+    var input = ""
 
     init?(payload value: Any?) {
         guard let dialog = value as? [String: Any],
@@ -22,6 +27,8 @@ struct AgentAlertDialog: Codable, Equatable {
         question = dialog["question"] as? String ?? ""
         details = (dialog["details"] as? [String] ?? []).filter { !$0.isEmpty }
         allow = dialog["allow"] as? String ?? ""
+        inputKey = (dialog["inputKey"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        input = dialog["input"] as? String ?? ""
     }
 
     /// As a Live Activity update carries it (`LiveSnapshot.Agent.dialog`).
@@ -51,6 +58,24 @@ struct AgentAlertDialog: Codable, Equatable {
     func carry(into info: inout [AnyHashable: Any]) {
         info[Key.id] = id
         info[Key.allowKey] = allowKey
+    }
+
+    /// Allow and Deny with "Tell Claude…" first, made for this alert when it
+    /// offers a written no: a Watch's Double Tap presses the first button, and
+    /// that opens the text field rather than allowing. Nil otherwise, and the
+    /// fixed permission set shows.
+    func category(offering actions: [String]) -> UNNotificationCategory? {
+        let offered = Set(actions.compactMap(AgentAnswerAction.init(rawValue:)))
+        guard offered.isSuperset(of: [.allow, .deny, .input]), let inputKey else { return nil }
+        let name = input.trimmingCharacters(in: .whitespaces)
+        let tell = UNTextInputNotificationAction(
+            identifier: AgentAnswerAction.input.identifier(option: inputKey),
+            title: (name.isEmpty ? "Tell the agent" : name) + "…", options: [.authenticationRequired],
+            icon: UNNotificationActionIcon(systemImageName: "text.bubble"),
+            textInputButtonTitle: "Send", textInputPlaceholder: "What to do instead…")
+        return UNNotificationCategory(identifier: AlertCategories.prefix + id,
+                                      actions: [tell, AgentAnswerAction.allowButton, AgentAnswerAction.denyButton],
+                                      intentIdentifiers: [])
     }
 
     /// "Claude — Do you want to proceed?"

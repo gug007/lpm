@@ -13,11 +13,138 @@ fn a_pick_needs_the_dialog_the_phone_was_shown() {
 
 #[test]
 fn an_alert_names_the_highlighted_choice() {
-    let alert = alert_json(&dialog()).unwrap();
+    let alert = alert_json(&dialog(), Some("Claude")).unwrap();
     assert_eq!(alert["question"], "Do you want to proceed?");
     assert_eq!(alert["allow"], "Yes");
     assert_eq!(alert["allowKey"], "1");
     assert_eq!(alert["id"], agent_dialog::fingerprint(&dialog()));
+    assert!(alert.get("inputKey").is_none(), "this no takes no words");
+}
+
+fn amendable() -> AgentDialog {
+    agent_dialog::parse(
+        &[
+            " Bash command",
+            "",
+            "   rm -rf build",
+            "   Clean the build folder",
+            "",
+            " Do you want to proceed?",
+            " ❯ 1. Yes",
+            "   2. No",
+            "",
+            " Esc to cancel · Tab to amend",
+        ],
+        60,
+    )
+    .unwrap()
+}
+
+#[test]
+fn an_alert_names_the_no_that_tells_the_agent_what_to_do_instead() {
+    let prompt = amendable();
+    let alert = alert_json(&prompt, Some("Claude")).unwrap();
+    assert_eq!(alert["allowKey"], "1");
+    assert_eq!(alert["inputKey"], "2");
+    assert_eq!(alert["input"], "Tell Claude");
+    let shown = alert["id"].as_str().unwrap();
+    assert_eq!(
+        check_input(&prompt, shown, "2", "Use the clean script", false),
+        Ok(vec![
+            "\x1b[B".into(),
+            "\t".into(),
+            "Use the clean script".into(),
+            "\r".into()
+        ])
+    );
+    assert!(alert_json(&prompt, None).unwrap().get("inputKey").is_none());
+}
+
+fn question() -> AgentDialog {
+    agent_dialog::parse(
+        &[
+            "Which color do you prefer?",
+            "",
+            "❯ 1. Red",
+            "     Choose red",
+            "  2. Green",
+            "  3. Type something.",
+            "──────────────────────────",
+            "  4. Chat about this",
+            "",
+            "Enter to select · Esc to cancel",
+        ],
+        60,
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_question_alert_names_its_choices_and_its_text_box() {
+    let alert = choices_json(&question()).unwrap();
+    assert_eq!(alert["id"], agent_dialog::fingerprint(&question()));
+    assert_eq!(alert["question"], "Which color do you prefer?");
+    assert_eq!(
+        alert["choices"],
+        json!([
+            { "key": "1", "label": "Red", "description": "Choose red" },
+            { "key": "2", "label": "Green" },
+        ])
+    );
+    assert_eq!(alert["inputKey"], "3");
+    assert_eq!(alert["input"], "Type something.");
+    assert!(alert.get("allowKey").is_none());
+}
+
+#[test]
+fn a_question_one_press_cant_answer_offers_no_choices() {
+    let many = agent_dialog::parse(
+        &[
+            "←  ☒ Colors  ✔ Submit  →",
+            "",
+            "Which colors do you like?",
+            "",
+            "❯ 1. [ ] Red",
+            "  2. [✔] Green",
+            "  3. [ ] Type something",
+            "     Submit",
+        ],
+        60,
+    )
+    .unwrap();
+    assert!(choices_json(&many).is_none());
+    let long = AgentDialog {
+        question: "Which build?".into(),
+        options: (1..=7)
+            .map(|n| agent_dialog::AgentDialogOption {
+                key: n.to_string(),
+                label: format!("Build {n}"),
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    };
+    assert!(choices_json(&long).is_none());
+}
+
+#[test]
+fn a_plan_alert_takes_feedback_in_its_box() {
+    let plan = agent_dialog::parse(
+        &[
+            " Would you like to proceed?",
+            "   ❯ 1. Yes, and use auto mode",
+            "     2. Yes, manually approve edits",
+            "     3. Tell Claude what to change",
+            "        shift+tab to approve with this feedback",
+        ],
+        60,
+    )
+    .unwrap();
+    let alert = choices_json(&plan).unwrap();
+    assert_eq!(alert["choices"].as_array().unwrap().len(), 2);
+    assert_eq!(alert["inputKey"], "3");
+    let shown = agent_dialog::fingerprint(&plan);
+    assert!(check_input(&plan, &shown, "3", "Split step two", false).is_ok());
 }
 
 #[test]
@@ -34,7 +161,7 @@ fn an_alert_offers_no_allow_where_enter_says_no() {
         60,
     )
     .unwrap();
-    assert!(alert_json(&deny).is_none());
+    assert!(alert_json(&deny, Some("Claude")).is_none());
     let shown = agent_dialog::fingerprint(&deny);
     assert_eq!(check(&deny, &shown, "2"), Ok("\x1b[B\r".into()));
 }

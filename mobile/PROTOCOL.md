@@ -1824,7 +1824,13 @@ Automation results use the same delivery path and connection exclusion. The
 found-work/pending-window, completed, and error/timed-out results respectively.
 An automation waiting on the user's answer is pushed with the status
 `Waiting for your answer · <question>` when the device has `waiting` or
-`automationDone` on.
+`automationDone` on. When a press or a few words answer it — one question that
+is yes or no, one pick from at most six options of up to 80 characters each, or
+words — the alert also carries `"actions": ["answerJob"]` and
+`"ask": { "id": "<ask id>", "question": "<question id>", "type": "confirm" |
+"choice" | "text", "text": "<the question, cut to 300 characters>", "yes"?,
+"no"?, "options"?: ["<label>"…], "other"?: true }` (see
+[Answering an automation's question from a notification](#answering-an-automations-question-from-a-notification)).
 `weeklyRecap` covers the weekly recap: when the desktop shows Monday's "Your
 week in lpm is ready" toast (once a week, Monday to Wednesday, while the recap
 is on), it also pushes it to every device with `weeklyRecap` on, through the
@@ -2005,13 +2011,17 @@ relay can serve one platform without the other.
 
 Only when `features` has `"answerAgent"`. A terminal alert's plaintext may carry
 `"actions"`: the answers the phone may send back without opening the app.
-`["allow", "deny"]` on a `Waiting` that is a plain permission prompt of Claude
-Code or Codex (not a question form — AskUserQuestion, a plan to approve — not an
-MCP dialog, and not another agent's prompt); `["reply"]` on any agent's `Done`.
-Absent means none — every other alert, and every alert from an older Mac. The
-phone shows them as notification buttons: **Allow** and **Deny** (both need the
-phone unlocked; Deny is destructive), and **Reply** with a text field; the plain
-tap still opens the tab.
+`["allow", "deny", "input"]` on a `Waiting` that is a plain permission prompt of
+Claude Code or Codex; `["pick", "input"]` on a `Waiting` for a question form
+(AskUserQuestion, a plan to approve); `["reply"]` on any agent's `Done`. An MCP
+dialog and another agent's prompt offer none. Absent means none — every other
+alert, and every alert from an older Mac. The phone shows them as notification
+buttons: **Allow** and **Deny** (both need the phone unlocked; Deny is
+destructive) after **Tell Claude…** with a text field when the prompt's no takes
+words, one button per choice, the form's text box as a button with a text
+field, and **Reply** with a text field; the plain tap still opens the tab. A
+phone that knows neither `pick` nor `input` shows no buttons for a question,
+and one that doesn't know `input` shows a permission prompt's Allow and Deny.
 
 A `Waiting` alert that offers Allow also carries `"dialog"`: what Allow
 approves, read off the terminal's screen (the Mac gives the agent up to 1.5 s to
@@ -2025,14 +2035,60 @@ opens the tab. The phone shows the question
 and its details in the notification, so nobody approves a command they never
 saw; an older Mac sends neither and keeps today's Allow and Deny.
 
+When the prompt's no takes words (Claude Code's "Tab to amend"), the `dialog`
+also has `"inputKey": "<the no's key>"` and `"input": "Tell <agent>"`, and the
+alert keeps `input`; otherwise `input` is dropped. The phone puts **Tell
+Claude…** (`input` + "…") first, before Allow and Deny, so a Watch's Double
+Tap, which presses the first button, opens the text field instead of allowing.
+It sends `answerAgent` `input` with the dialog's `id`, `inputKey` as `option`
+and the words typed: the Mac picks the no, opens its box and types them, only
+while the screen still shows that same dialog.
+
+A `Waiting` alert that offers `pick` carries `"dialog"` too, with the choices
+in place of Allow's: `{ "id": "<AgentDialog id>", "question": "…", "details":
+["…"], "choices": [{ "key": "1", "label": "…", "description"?: "…" }…],
+"inputKey"?: "<key>", "input"?: "<the text box's label>" }` (`question` and
+`details` cut as above, each `label` to 80 characters and `description` to
+100). `choices` are the options one press answers, at most six; `inputKey`
+names the text box an answer can be written in ("Type something.", a plan's
+"Tell Claude what to change"), and the alert offers `input` only when there
+is one. "Chat about this" is never a button. A form of several questions, a
+pick-many question, a list of more than six choices, or nothing drawn within
+1.5 s offers neither, so a tap only opens the tab. When the alert is too long
+for one push, the choices lose their descriptions first, then `details` goes,
+then the `dialog` with its `actions`. A choice's button sends `answerAgent`
+`pick` with the alert's `dialog` id and the choice's `key` as `option`, and
+the text box's sends `input` with `inputKey` as `option` and the words typed
+(see [Answering a dialog in the app](#answering-a-dialog-in-the-app)): the Mac
+types either only while the screen still shows that same question. iOS shows
+every choice; Android shows three buttons at most, so a longer question keeps
+its text box and as many of its first choices as fit.
+
 | Request | Reply |
 |---|---|
-| `{ "t": "answerAgent", "project": "<name>", "terminalId": "<id>", "key": "<status key>", "ts": N, "action": "allow"\|"deny"\|"reply", "text"?: "…", "dialog"?: "<id>", "option"?: "<allowKey>", "reqId"?: <any> }` | `{ "t": "answerAgent", "ok": true, "reqId": <any> }` / `{ "t": "answerAgent", "ok": false, "error": "…", "reqId": <any> }` — `project`, `terminalId`, `key` and `ts` are the alert's own. `allow` types Enter and `deny` Esc into the terminal, only while that same report (`key`, `terminalId`, `ts`) is still a plain permission prompt — otherwise `error: "This prompt was already answered."` and nothing is typed. An `allow` from an alert that carried `dialog` sends its `id` as `dialog` and its `allowKey` as `option`, and Enter is typed only while the screen still shows that dialog with that choice highlighted — otherwise `error` is "The question changed. Open the tab to answer it.", "Another choice is highlighted now. Open the tab to answer it." or "The question isn't on the screen any more. Open the tab to answer it." `reply` types `text` (trimmed; 1–4000 characters) into the agent and submits it, as the desktop composer does: bracketed paste when the program turned it on, then Enter as its own write once the screen is quiet, sent once more if nothing redrew. It's refused while the terminal has an agent `Waiting` or working on it, and once the agent has quit — the tab's shell back at its own prompt, or, where that can't be told (Windows, an SSH tab), the alert's `Done` report (`key`, `terminalId`, `ts`) no longer standing — so a late reply never runs as a shell command. The reply joins the shared prompt history. Runs off the read loop; `error` is a sentence to show the user |
+| `{ "t": "answerAgent", "project": "<name>", "terminalId": "<id>", "key": "<status key>", "ts": N, "action": "allow"\|"deny"\|"reply"\|"pick"\|"input", "text"?: "…", "dialog"?: "<id>", "option"?: "<allowKey or choice key>", "reqId"?: <any> }` | `{ "t": "answerAgent", "ok": true, "reqId": <any> }` / `{ "t": "answerAgent", "ok": false, "error": "…", "reqId": <any> }` — `project`, `terminalId`, `key` and `ts` are the alert's own. `allow` types Enter and `deny` Esc into the terminal, only while that same report (`key`, `terminalId`, `ts`) is still a plain permission prompt — otherwise `error: "This prompt was already answered."` and nothing is typed. An `allow` from an alert that carried `dialog` sends its `id` as `dialog` and its `allowKey` as `option`, and Enter is typed only while the screen still shows that dialog with that choice highlighted — otherwise `error` is "The question changed. Open the tab to answer it.", "Another choice is highlighted now. Open the tab to answer it." or "The question isn't on the screen any more. Open the tab to answer it." `reply` types `text` (trimmed; 1–4000 characters) into the agent and submits it, as the desktop composer does: bracketed paste when the program turned it on, then Enter as its own write once the screen is quiet, sent once more if nothing redrew. It's refused while the terminal has an agent `Waiting` or working on it, and once the agent has quit — the tab's shell back at its own prompt, or, where that can't be told (Windows, an SSH tab), the alert's `Done` report (`key`, `terminalId`, `ts`) no longer standing — so a late reply never runs as a shell command. The reply joins the shared prompt history. Runs off the read loop; `error` is a sentence to show the user |
 
 The phone sends it on its live connection to that Mac, or — when the app was
 woken in the background by the tap, or is talking to another Mac — on a
 short-lived connection of its own, as the push-registration sweep does, then
 tells the user how it went with a local notification only when it failed.
+
+#### Answering an automation's question from a notification
+
+An alert with `"actions": ["answerJob"]` shows its `ask` as buttons: `yes`
+and `no` (default "Yes" and "No") for `confirm`, one button per option for
+`choice` plus **Something else…** with a text field when `other` is true, and
+**Write an answer…** with a text field for `text`. Each needs the phone
+unlocked. The notification shows the question's `text` under "<name> — Waiting
+for your answer". A press sends
+`answerJobQuestion` (see [Requests](#requests-phone--desktop-and-their-replies)) with `askId` = `ask.id` and `answers` =
+`{ "<ask.question>": true | false | ["<label>"] | "<words>" }` (words for
+`other` go as a one-label list), on the live connection to that Mac or on a
+connection of its own. The first answer from any device wins; a refusal
+replaces the notification with "Not sent: <error>". Written words are never
+sent twice. A form of several questions, a pick of several options, or a
+longer list carries no `ask`, so a tap opens the automation; so does every
+alert from an older Mac.
 
 #### Answering a dialog in the app
 

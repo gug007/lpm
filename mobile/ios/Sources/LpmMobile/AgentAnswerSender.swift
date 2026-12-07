@@ -20,14 +20,10 @@ final class AgentAnswerSender {
     static let openTabAction = "lpm.open.tab"
 
     /// The buttons each answering category shows. Every one needs the phone
-    /// unlocked: they act on the Mac.
+    /// unlocked: they act on the Mac. The sets made for one alert (a question's
+    /// choices, "Tell Claude…") are registered with its notification
+    /// (`AlertCategories`), and kept here while it shows.
     static func registerCategories() {
-        let allow = UNNotificationAction(identifier: AgentAnswerAction.allow.identifier, title: "Allow",
-                                         options: [.authenticationRequired],
-                                         icon: UNNotificationActionIcon(systemImageName: "checkmark"))
-        let deny = UNNotificationAction(identifier: AgentAnswerAction.deny.identifier, title: "Deny",
-                                        options: [.authenticationRequired, .destructive],
-                                        icon: UNNotificationActionIcon(systemImageName: "xmark"))
         let reply = UNTextInputNotificationAction(identifier: AgentAnswerAction.reply.identifier,
                                                   title: "Reply", options: [.authenticationRequired],
                                                   icon: UNNotificationActionIcon(systemImageName: "arrowshape.turn.up.left"),
@@ -41,18 +37,20 @@ final class AgentAnswerSender {
         let retryShare = UNNotificationAction(identifier: AppModel.shareRetryAction, title: "Retry",
                                               options: [.foreground],
                                               icon: UNNotificationActionIcon(systemImageName: "arrow.clockwise"))
-        UNUserNotificationCenter.current().setNotificationCategories([
+        AlertCategories.register(fixed: [
             UNNotificationCategory(identifier: AppModel.shareFailedCategory,
                                    actions: [retryShare], intentIdentifiers: []),
             UNNotificationCategory(identifier: AgentAnswerAction.permissionCategory,
-                                   actions: [allow, deny], intentIdentifiers: []),
+                                   actions: [AgentAnswerAction.allowButton, AgentAnswerAction.denyButton],
+                                   intentIdentifiers: []),
             UNNotificationCategory(identifier: AgentAnswerAction.replyCategory,
                                    actions: [reply, review, openTab], intentIdentifiers: []),
         ])
     }
 
+    @discardableResult
     func send(_ answer: AgentAnswer, live: ((AgentAnswer) async -> Outcome?)?,
-              notification: UNNotification) async {
+              notification: UNNotification) async -> Outcome {
         let outcome = await deliver(answer, live: live)
         let center = UNUserNotificationCenter.current()
         switch outcome {
@@ -63,6 +61,7 @@ final class AgentAnswerSender {
             try? await center.add(failureNotice(reason, for: answer, identifier: notification.request.identifier,
                                                 userInfo: original.userInfo, thread: original.threadIdentifier))
         }
+        return outcome
     }
 
     /// Allow or Deny from the Live Activity. The Mac's next update takes the

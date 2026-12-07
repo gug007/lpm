@@ -2,9 +2,10 @@ import Foundation
 
 extension AppModel {
     /// Send a notification's answer over the live session, when that is with the
-    /// notification's Mac. Nil means it isn't — or, for an Allow or Deny, that the
-    /// session went quiet, which an errand connection can safely try again: the
-    /// Mac takes only the first answer to a prompt. A reply isn't sent twice.
+    /// notification's Mac. Nil means it isn't — or, for an Allow, Deny or pick,
+    /// that the session went quiet, which an errand connection can safely try
+    /// again: the Mac takes only the first answer to a prompt. Written words (a
+    /// reply, an answer typed into a dialog) aren't sent twice.
     func answerLive(_ answer: AgentAnswer) async -> AgentAnswerSender.Outcome? {
         guard case .ready = connection, let client, !client.isVerifying,
               client.hostFeatures.contains(LpmClient.answerAgentFeature),
@@ -21,7 +22,8 @@ extension AppModel {
         }
         switch reply {
         case .none:
-            return answer.action == .reply ? .failed("Couldn't reach \(record.displayName).") : nil
+            let written = answer.action == .reply || answer.action == .input
+            return written ? .failed("Couldn't reach \(record.displayName).") : nil
         case .some(.none):
             return .sent
         case .some(.some(let error)):

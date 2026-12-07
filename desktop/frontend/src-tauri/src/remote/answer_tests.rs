@@ -26,26 +26,36 @@ fn request(action: &str) -> Request {
 }
 
 #[test]
-fn a_plain_permission_prompt_offers_allow_and_deny() {
+fn a_plain_permission_prompt_offers_allow_deny_and_what_to_do_instead() {
     assert_eq!(
         actions(&entry("claude_code_s1", STATUS_WAITING)),
-        vec![ALLOW, DENY]
+        vec![ALLOW, DENY, INPUT]
     );
     assert_eq!(
         actions(&entry("codex_s1", STATUS_WAITING)),
-        vec![ALLOW, DENY]
+        vec![ALLOW, DENY, INPUT]
     );
 }
 
 #[test]
-fn forms_dialogs_and_other_agents_need_the_app() {
+fn a_question_form_offers_its_choices_and_its_text_box() {
     let mut form = entry("claude_code_s1", STATUS_WAITING);
     form.form = true;
+    assert_eq!(actions(&form), vec![PICK, INPUT]);
+    assert!(reads_dialog(&actions(&form)) && offers_choices(&actions(&form)));
+    assert!(!offers_allow(&actions(&form)));
+}
+
+#[test]
+fn mcp_dialogs_and_other_agents_need_the_app() {
     let mut held = entry("claude_code_s1", STATUS_WAITING);
     held.held = true;
-    assert!(actions(&form).is_empty());
+    held.form = true;
     assert!(actions(&held).is_empty());
     assert!(actions(&entry("gemini_s1", STATUS_WAITING)).is_empty());
+    let mut script = entry("lpm_job", STATUS_WAITING);
+    script.form = true;
+    assert!(actions(&script).is_empty());
 }
 
 #[test]
@@ -59,8 +69,27 @@ fn a_finished_agent_takes_a_reply_and_an_error_takes_nothing() {
 fn allow_and_deny_need_a_dialog_read_off_the_screen() {
     let offered = actions(&entry("claude_code_s1", STATUS_WAITING));
     assert!(with_dialog(offered.clone(), None).is_empty());
-    assert_eq!(with_dialog(offered, Some(&json!({}))), vec![ALLOW, DENY]);
+    assert!(with_dialog(offered.clone(), Some(&json!({}))).is_empty());
+    assert_eq!(
+        with_dialog(offered.clone(), Some(&json!({ "allowKey": "1" }))),
+        vec![ALLOW, DENY]
+    );
+    assert_eq!(
+        with_dialog(offered, Some(&json!({ "allowKey": "1", "inputKey": "2" }))),
+        vec![ALLOW, DENY, INPUT]
+    );
     assert_eq!(with_dialog(vec![REPLY], None), vec![REPLY]);
+}
+
+#[test]
+fn choices_need_the_choices_read_and_a_written_answer_its_box() {
+    let offered = vec![PICK, INPUT];
+    assert!(with_dialog(offered.clone(), None).is_empty());
+    let picks = json!({ "choices": [{ "key": "1", "label": "Red" }] });
+    assert_eq!(with_dialog(offered.clone(), Some(&picks)), vec![PICK]);
+    let mut both = picks.clone();
+    both["inputKey"] = json!("4");
+    assert_eq!(with_dialog(offered, Some(&both)), vec![PICK, INPUT]);
 }
 
 #[test]
@@ -73,6 +102,28 @@ fn allow_needs_the_same_report_still_open() {
     assert!(prompt_still_open(&[later], &request(ALLOW)).is_err());
     assert!(prompt_still_open(&[entry("claude_code_s1", "Running")], &request(ALLOW)).is_err());
     assert!(prompt_still_open(&[], &request(DENY)).is_err());
+    let open = [entry("claude_code_s1", STATUS_WAITING)];
+    assert!(prompt_still_open(&open, &request(INPUT)).is_ok());
+}
+
+#[test]
+fn a_question_form_takes_picks_typed_answers_and_form_moves() {
+    let mut form = entry("claude_code_s1", STATUS_WAITING);
+    form.form = true;
+    for action in [PICK, FORM, INPUT] {
+        assert!(
+            prompt_still_open(std::slice::from_ref(&form), &request(action)).is_ok(),
+            "{action} on an open question form"
+        );
+    }
+    let gemini = StatusEntry {
+        key: "gemini_s1".into(),
+        ..entry("gemini_s1", STATUS_WAITING)
+    };
+    let mut asked = request(INPUT);
+    asked.key = "gemini_s1".into();
+    assert!(prompt_still_open(&[gemini], &asked).is_ok());
+    assert!(prompt_still_open(&[form], &request(ALLOW)).is_err());
 }
 
 #[test]
