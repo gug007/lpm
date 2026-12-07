@@ -17,7 +17,7 @@ enum KeepAwakeChoice: String, AppEnum {
 /// "Keep my Mac awake with lpm": Keep awake on, set on the Mac itself.
 struct KeepMacAwakeIntent: AppIntent {
     static let title: LocalizedStringResource = "Keep Mac Awake"
-    static let description = IntentDescription("Keep your Mac from sleeping, until you turn it off or while agents work.")
+    static let description = IntentDescription("Keep your computer from sleeping, until you turn it off or while agents work.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "How Long", default: .always) var choice: KeepAwakeChoice
@@ -40,7 +40,7 @@ struct KeepMacAwakeIntent: AppIntent {
 /// "Let my Mac sleep with lpm": Keep awake off.
 struct LetMacSleepIntent: AppIntent {
     static let title: LocalizedStringResource = "Let Mac Sleep"
-    static let description = IntentDescription("Turn Keep awake off, so your Mac sleeps as it normally would.")
+    static let description = IntentDescription("Turn Keep awake off, so your computer sleeps as it normally would.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Mac") var mac: LpmMacEntity?

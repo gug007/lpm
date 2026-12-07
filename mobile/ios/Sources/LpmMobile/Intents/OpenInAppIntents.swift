@@ -3,7 +3,7 @@ import AppIntents
 /// "Talk to lpm": the app, with the Talk sheet up once the Mac can make plans.
 struct TalkToLpmIntent: AppIntent {
     static let title: LocalizedStringResource = "Talk to lpm"
-    static let description = IntentDescription("Say or type what to do, and lpm makes a plan for your Mac to run.")
+    static let description = IntentDescription("Say or type what to do, and lpm makes a plan for your computer to run.")
     static let openAppWhenRun = true
 
     @MainActor
