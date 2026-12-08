@@ -18,7 +18,14 @@ export interface TrayAgent {
   state: "working" | "back" | "failed";
 }
 
+/** The kind of a workflow Claude ran: one line for all of its agents, each
+ *  with a chat of its own, and none of its own. */
+export const WORKFLOW = "workflow";
+
 const isAgent = (item: ConversationItem): item is ToolItem => item.kind === "tool" && item.agent !== undefined;
+
+/** An agent whose own chat can open in place of main's. */
+export const hasChat = (item: ToolItem): boolean => item.agent?.kind !== WORKFLOW;
 
 /** Still out: at work, or sent to the background and not back. A call left
  *  running by an agent that's no longer live isn't. */
@@ -107,10 +114,11 @@ export function trayMainStep(agents: TrayAgent[], busy: boolean, activity: Worki
 }
 
 /** A subagent's kind, time and steps, as its card and its chat's bar say them:
- *  "Explore agent · 42s · 12 steps". */
+ *  "Explore agent · 42s · 12 steps", "Workflow · 3m 10s". */
 export function agentMeta(item: ToolItem, time: string | undefined): string {
   const { kind, steps } = item.agent ?? {};
-  return [kind ? `${capitalized(kind)} agent` : "Agent", time, steps !== undefined && count(steps, "step", "steps")]
+  const what = kind === WORKFLOW ? "Workflow" : kind ? `${capitalized(kind)} agent` : "Agent";
+  return [what, time, steps !== undefined && count(steps, "step", "steps")]
     .filter(Boolean)
     .join(" · ");
 }

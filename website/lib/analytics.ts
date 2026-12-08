@@ -90,6 +90,8 @@ export type DownloadSource =
   | "vs-iterm2-cta"
   | "vs-cmux-hero"
   | "vs-cmux-cta"
+  | "vs-conductor-hero"
+  | "vs-conductor-cta"
   | "vs-compose-hero"
   | "vs-compose-cta"
   | "vs-foreman-hero"

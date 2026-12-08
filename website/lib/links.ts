@@ -54,7 +54,7 @@ export const PLAY_STORE_URL =
 export const STORE_LINK_PATH = "/link";
 export const STORE_LINK_URL = `${SITE_URL}${STORE_LINK_PATH}`;
 export const VS_BASE_PATH = "/vs";
-export const VS_SLUGS = ["tmux", "cmux", "iterm2"] as const;
+export const VS_SLUGS = ["tmux", "cmux", "conductor", "iterm2"] as const;
 // Their pages are gone; each is a card on the hub that the old URL lands on.
 export const VS_HUB_ONLY = [
   "foreman",
@@ -70,6 +70,7 @@ export const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@lpmcx";
 export const TIKTOK_URL = "https://www.tiktok.com/@lpm06557";
 export const MAKER_X_URL = "https://x.com/gurgenabagyan";
 export const MAKER_LINKEDIN_URL = "https://www.linkedin.com/in/gug007/";
+export const VOICETOTEXT_URL = "https://voicetotext.cc";
 
 export function releaseAsset(filename: string): string {
   return `${RELEASES_URL}/download/${filename}`;

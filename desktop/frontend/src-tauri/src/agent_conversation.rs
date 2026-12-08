@@ -179,6 +179,9 @@ pub(crate) struct AgentRun {
     /// session heard back from it.
     #[serde(skip_serializing_if = "is_false")]
     pub(crate) ended: bool,
+    /// A workflow's run, the folder its agents work in.
+    #[serde(skip)]
+    pub(crate) workflow: String,
 }
 
 impl ToolCall {

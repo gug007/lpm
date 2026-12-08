@@ -50,6 +50,7 @@ const COMPARE: MenuLink[] = [
   { href: vsPath("tmux"), label: "tmux" },
   { href: vsPath("iterm2"), label: "iTerm2" },
   { href: vsPath("cmux"), label: "cmux" },
+  { href: vsPath("conductor"), label: "Conductor" },
   { href: VS_BASE_PATH, label: "All" },
 ];
 

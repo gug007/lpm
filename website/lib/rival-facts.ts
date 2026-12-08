@@ -29,6 +29,43 @@ export const CMUX_FACTS = {
   phoneApp: "an iOS app in beta on TestFlight, early access with the Pro plan",
 } satisfies RivalFacts;
 
+export const CONDUCTOR_FACTS = {
+  checked: "2026-12-08",
+  sources: [
+    {
+      href: "https://www.conductor.build/docs/installation",
+      label: "Conductor's install guide",
+    },
+    {
+      href: "https://www.conductor.build/docs/reference/scripts",
+      label: "its scripts reference",
+    },
+    {
+      href: "https://www.conductor.build/docs/reference/environment-variables",
+      label: "its workspace variables",
+    },
+    {
+      href: "https://www.conductor.build/docs/reference/files-to-copy",
+      label: "its Files to copy page",
+    },
+    {
+      href: "https://www.conductor.build/docs/reference/diff-viewer",
+      label: "its diff viewer docs",
+    },
+    { href: "https://www.conductor.build/docs/cloud/faq", label: "its Cloud FAQ" },
+    { href: "https://www.conductor.build/docs/api", label: "its API docs" },
+    { href: "https://www.conductor.build/changelog", label: "its changelog" },
+    {
+      href: "https://www.conductor.build/announcement",
+      label: "the joining-Meta announcement",
+    },
+    { href: "https://www.conductor.build/", label: "its homepage" },
+  ],
+  agents: "Claude Code, Codex, Cursor, OpenCode, Muse Code and Antigravity",
+  cloudPlans: "Pro, Teams and Enterprise",
+  latestRelease: "0.104.0 on December 4, 2026",
+} satisfies RivalFacts;
+
 const dateFmt = new Intl.DateTimeFormat("en-US", {
   month: "long",
   day: "numeric",

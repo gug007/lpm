@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { WorkingActivity } from "../../conversation/activity";
-import { findAgent, trayAgents, trayMainStep, type TrayAgent } from "../../conversation/agentsTray";
+import { findAgent, hasChat, trayAgents, trayMainStep, type TrayAgent } from "../../conversation/agentsTray";
 import type { ConversationItem } from "../../conversation/types";
 import { setOpenAgent, setTrayFolded, useOpenAgent, useTrayFolded, type OpenAgent } from "../../store/agentTray";
 import { focusComposer } from "../../store/composerDrafts";
@@ -51,6 +51,7 @@ export function useAgentTray(
   const openAgent = useCallback(
     (id: string) => {
       const agent = id === read.current.opened ? null : findAgent(read.current.items, id, read.current.live);
+      if (agent && !hasChat(agent.item)) return;
       setOpenAgent(terminalId, agent && opening(agent));
       focusComposer(terminalId);
     },

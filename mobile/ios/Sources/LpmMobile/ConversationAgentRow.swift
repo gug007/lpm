@@ -53,7 +53,7 @@ struct ConversationAgentRow: View {
                     .layoutPriority(1)
             }
         } detail: {
-            if let openAgent {
+            if let openAgent, tool.agent?.hasChat != false {
                 Button { openAgent(item.id) } label: { ConversationLinkLabel("Open its chat") }
                 .buttonStyle(.plain)
             }

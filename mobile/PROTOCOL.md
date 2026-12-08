@@ -1291,7 +1291,15 @@ predates it). And one of:
   newest turn read and wrote (Claude Code's own count): read from that transcript while
   it works, and from Claude Code's totals once it's back; a Mac that predates it and
   other agents leave it out. `"ended": true` says its own transcript is over
-  before the session heard back from it, so it no longer counts as at work. While any
+  before the session heard back from it, so it no longer counts as at work.
+  A workflow Claude Code runs (its Workflow tool) is one such call too, of kind
+  `"workflow"`: named after the workflow, it comes back at once with `note`
+  `"in the background"` and is out until the session hears it ended. While it runs its
+  `now` says how many of its agents work and are back and the newest at work ("2
+  working, 1 back · map-routes"), read from the run's journal
+  (<session>/subagents/workflows/<run>/); it has no `steps` or `tokens`. Its card says
+  "Workflow" in place of "… agent", and it has no chat of its own: its card offers no
+  Open its chat and its line on the agents' card opens nothing. While any
   subagent of the newest turns is out, the phone pins a card of them over the composer:
   main's line on top ("● main · Waiting on 2 agents", or Claude's own step while it
   works; filled while main's chat shows) with, at its end, "2 working, 1 back" where

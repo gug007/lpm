@@ -275,3 +275,21 @@ FAQ 6's cmux clause: "new features reach paying Founder's Edition users first" b
 - The hub still compares all seven tools: the table, the quick answer and the four cards are what a visitor from an old URL lands on, so none of that copy changed. Only the links out went: four `itemListJsonLd` entries, the FAQ 2 hand-off, and the heading link on four cards.
 - `/vs/tmux`'s related cards for Overmind and PM2 became iTerm2 and cmux; the mobile menu lost its PM2 chip; the footer and `/llms.txt` follow `VS_SLUGS`.
 - Do not bring the four back as pages. A new child is worth it only for a direct rival people search by name, the way cmux is.
+
+## Conductor added — 2026-12-08
+
+`/vs/conductor` is a new child page (see `app/vs/conductor/_copy.md`), so the hub now counts
+eight tools plus lpm: hero eyebrow, H1, jump label and the OG card say "eight", the matrix
+description says "nine columns", the QuickAnswer has a sixth family (agent workspace apps,
+Conductor), and "Five of the eight" run outside a Mac (Conductor has a waitlist only).
+
+- Matrix: a `conductor` column after cmux. Cells come from `CONDUCTOR_FACTS` sources; where its
+  docs say nothing (restarting one process, services after quitting) the cell reads
+  "not documented", never a bare ✗.
+- Router: a group "You run parallel agents in Conductor" with one card, linked because the
+  slug is in `VS_SLUGS`.
+- FAQ: Conductor added to the platform, agent-launch and licence answers (both `answer` and
+  `answerText`). Its prices are not quoted anywhere: conductor.build/pricing 308-redirects to
+  the homepage since the Meta deal, so only "cloud workspaces on Pro, Teams and Enterprise"
+  (its Cloud FAQ) is stated.
+- `HUB_SOURCES` gained Conductor's install guide and docs; `ItemList` gained the child page.

@@ -121,7 +121,7 @@ internal fun ConversationAgentRow(
             }
         }
         if (expanded) {
-            actions.onOpenAgent?.let { open ->
+            actions.onOpenAgent?.takeIf { run.hasChat }?.let { open ->
                 LinkButton(
                     text = stringResource(R.string.conversation_open_agent),
                     onClick = { open(item.id) },
@@ -155,15 +155,19 @@ internal fun agentTime(agent: ConversationRow.Agent, tone: MarkTone, now: Long):
     }
 }
 
-/** "Explore agent · 3m 5s · 31 steps", with the time [agentTime] gives. */
+/** "Explore agent · 3m 5s · 31 steps", "Workflow · 3m 5s", with the time [agentTime] gives. */
 @Composable
 internal fun agentMeta(run: ConversationAgentRun?, time: String?): String {
     val kind = run?.kind.orEmpty().replaceFirstChar { it.uppercase() }
     return listOfNotNull(
-        if (kind.isEmpty()) {
-            stringResource(R.string.conversation_agent)
-        } else {
-            stringResource(R.string.conversation_agent_kind, kind)
+        when {
+            run?.kind == ConversationAgentRun.WORKFLOW -> stringResource(
+                R.string.conversation_workflow
+            )
+
+            kind.isEmpty() -> stringResource(R.string.conversation_agent)
+
+            else -> stringResource(R.string.conversation_agent_kind, kind)
         },
         time,
         run?.steps?.let { agentSteps(it) }

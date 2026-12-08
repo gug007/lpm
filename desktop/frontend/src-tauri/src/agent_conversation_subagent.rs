@@ -9,6 +9,7 @@
 use crate::agent_conversation::{list, str_of, Body, Item, ToolCall, ToolState};
 use crate::agent_conversation_background::AWAY;
 use crate::agent_conversation_tools::started;
+use crate::agent_conversation_workflow::Run;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -21,18 +22,58 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const READ: usize = 1 << 20;
 /// A subagent whose transcript isn't there yet is looked for less often, and
 /// whether one is over is asked as often.
-const LOOK_AGAIN: Duration = Duration::from_secs(2);
+pub(crate) const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// A subagent that wrote nothing for this long was left behind by a session
 /// that ended without hearing back from it.
 const QUIET: Duration = Duration::from_secs(30 * 60);
+
+/// A file read as it grows, whole lines only.
+#[derive(Default)]
+pub(crate) struct Tail {
+    offset: u64,
+    /// The read ended inside a line too long to keep: the rest of it goes.
+    skipping: bool,
+}
+
+impl Tail {
+    /// The whole lines written since the last read.
+    pub(crate) fn read(&mut self, path: &Path) -> Vec<u8> {
+        let Some(mut bytes) = read_from(path, self.offset) else {
+            return Vec::new();
+        };
+        let mut start = 0;
+        if self.skipping {
+            let Some(end) = bytes.iter().position(|&b| b == b'\n') else {
+                self.offset += bytes.len() as u64;
+                return Vec::new();
+            };
+            start = end + 1;
+            self.skipping = false;
+        }
+        let Some(end) = bytes[start..].iter().rposition(|&b| b == b'\n') else {
+            if bytes.len() == READ {
+                self.offset += bytes.len() as u64;
+                self.skipping = true;
+            }
+            return Vec::new();
+        };
+        self.offset += (start + end + 1) as u64;
+        bytes.truncate(start + end + 1);
+        bytes.drain(..start);
+        bytes
+    }
+
+    /// The file grew past what was read.
+    pub(crate) fn behind(&self, path: &Path) -> bool {
+        fs::metadata(path).is_ok_and(|meta| meta.len() != self.offset)
+    }
+}
 
 /// One subagent's transcript, read as it grows.
 struct Follow {
     path: Option<PathBuf>,
     looked: Option<Instant>,
-    offset: u64,
-    /// The read ended inside a line too long to keep: the rest of it goes.
-    skipping: bool,
+    tail: Tail,
     steps: u64,
     /// Its context as its newest turn left it.
     tokens: Option<u64>,
@@ -46,8 +87,7 @@ impl Follow {
         Self {
             path: None,
             looked: None,
-            offset: 0,
-            skipping: false,
+            tail: Tail::default(),
             steps: 0,
             tokens: None,
             newest: None,
@@ -85,10 +125,9 @@ impl Follow {
         if self.looked.is_none_or(|at| at.elapsed() >= LOOK_AGAIN) {
             return true;
         }
-        let len = |path: &PathBuf| fs::metadata(path).map(|meta| meta.len());
         self.path
             .as_ref()
-            .is_some_and(|path| len(path).is_ok_and(|len| len != self.offset))
+            .is_some_and(|path| self.tail.behind(path))
     }
 
     /// Reads what was written since the last look, whole lines only.
@@ -96,30 +135,9 @@ impl Follow {
         let Some(path) = &self.path else {
             return;
         };
-        let Some(bytes) = read_from(path, self.offset) else {
-            return;
-        };
-        let mut start = 0;
-        if self.skipping {
-            let Some(end) = bytes.iter().position(|&b| b == b'\n') else {
-                self.offset += bytes.len() as u64;
-                return;
-            };
-            start = end + 1;
-            self.skipping = false;
-        }
-        let Some(end) = bytes[start..].iter().rposition(|&b| b == b'\n') else {
-            if bytes.len() == READ {
-                self.offset += bytes.len() as u64;
-                self.skipping = true;
-            }
-            return;
-        };
-        let whole = &bytes[start..start + end + 1];
-        for line in whole.split(|&b| b == b'\n') {
+        for line in self.tail.read(path).split(|&b| b == b'\n') {
             self.line(line);
         }
-        self.offset += (start + end + 1) as u64;
     }
 
     fn line(&mut self, line: &[u8]) {
@@ -194,6 +212,7 @@ fn context(usage: &Value) -> Option<u64> {
 #[derive(Default)]
 pub(crate) struct Subagents {
     follows: HashMap<String, Follow>,
+    workflows: HashMap<String, Run>,
 }
 
 impl Subagents {
@@ -202,26 +221,32 @@ impl Subagents {
     /// hasn't heard yet, and lets go of the ones that are back.
     pub(crate) fn fill(&mut self, transcript: &Path, items: &mut [Item]) {
         let out = out(items);
-        self.follows
-            .retain(|id, _| out.iter().any(|&at| items[at].id == *id));
+        let kept = |id: &String| out.iter().any(|&at| items[at].id == *id);
+        self.follows.retain(|id, _| kept(id));
+        self.workflows.retain(|id, _| kept(id));
         for at in out {
-            let item = &mut items[at];
-            let follow = self
-                .follows
-                .entry(item.id.clone())
-                .or_insert_with(Follow::new);
-            follow.look(transcript, &item.id, item.at);
-            follow.catch_up();
-            let Body::Tool(call) = &mut item.body else {
+            let Item { id, at, body } = &mut items[at];
+            let Body::Tool(call) = body else {
                 continue;
             };
-            if let Some(run) = call.agent.as_mut() {
-                run.ended = follow.ended;
-                if follow.path.is_some() {
-                    run.steps = (follow.steps > 0).then_some(follow.steps);
-                    run.tokens = follow.tokens;
-                    run.now = follow.now();
-                }
+            let Some(run) = call.agent.as_mut() else {
+                continue;
+            };
+            if !run.workflow.is_empty() {
+                let workflow = self.workflows.entry(id.clone()).or_default();
+                workflow.look(transcript, &run.workflow, *at);
+                run.ended = workflow.ended;
+                run.now = workflow.now();
+                continue;
+            }
+            let follow = self.follows.entry(id.clone()).or_insert_with(Follow::new);
+            follow.look(transcript, id, *at);
+            follow.catch_up();
+            run.ended = follow.ended;
+            if follow.path.is_some() {
+                run.steps = (follow.steps > 0).then_some(follow.steps);
+                run.tokens = follow.tokens;
+                run.now = follow.now();
             }
         }
     }
@@ -229,7 +254,7 @@ impl Subagents {
     /// Whether a subagent still at work may have got further since the last
     /// fill, so the conversation is read again.
     pub(crate) fn moved(&self) -> bool {
-        self.follows.values().any(Follow::moved)
+        self.follows.values().any(Follow::moved) || self.workflows.values().any(Run::moved)
     }
 }
 
@@ -256,7 +281,7 @@ fn finished(transcript: &Path) -> bool {
         .is_some_and(|meta| meta["finished"].as_bool() == Some(true))
 }
 
-fn quiet_since(at: Option<SystemTime>) -> bool {
+pub(crate) fn quiet_since(at: Option<SystemTime>) -> bool {
     at.and_then(|at| at.elapsed().ok())
         .is_some_and(|quiet| quiet >= QUIET)
 }

@@ -133,9 +133,8 @@ internal fun ConversationRoute(
     val isLive by rememberUpdatedState(live)
     val openAgent = remember(viewModel) {
         { id: String? ->
-            viewModel.openAgent(
-                id?.let { ConversationAgentsTray.find(items, it, isLive) }?.let(::OpenAgent)
-            )
+            val agent = id?.let { ConversationAgentsTray.find(items, it, isLive) }
+            if (agent?.tool?.agent?.hasChat != false) viewModel.openAgent(agent?.let(::OpenAgent))
         }
     }
     BackHandler(enabled = opened != null) { openAgent(null) }

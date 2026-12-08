@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { Bot } from "lucide-react";
-import { agentMeta } from "../../conversation/agentsTray";
+import { agentMeta, hasChat } from "../../conversation/agentsTray";
 import { plainText } from "../../conversation/plainText";
 import type { ToolItem } from "../../conversation/types";
 import { agentTone, ConversationMark } from "./ConversationMark";
@@ -47,7 +47,7 @@ export function ConversationAgent({ item }: { item: ToolItem }) {
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={LINK_BUTTON}>
           {`${open ? "Hide" : "Show"} ${report ? "the full report" : "details"}`}
         </button>
-        {openAgent && (
+        {openAgent && hasChat(item) && (
           <button type="button" onClick={() => openAgent(item.id)} className={LINK_BUTTON}>
             Open its chat
           </button>

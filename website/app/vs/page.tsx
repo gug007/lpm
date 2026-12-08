@@ -32,7 +32,7 @@ import ToolMatrix from "./_components/tool-matrix";
 
 const TITLE = "Run a Mac Dev Stack: tmux vs PM2 vs Docker Compose";
 const DESCRIPTION =
-  "tmux, iTerm2, cmux, Docker Compose, Foreman, Overmind, PM2 — compared for Mac local dev and for running Claude Code and Codex beside your services.";
+  "tmux, iTerm2, cmux, Conductor, Docker Compose, Foreman, Overmind, PM2 — compared for Mac local dev and for running Claude Code and Codex beside your services.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -111,6 +111,12 @@ const structuredData = [
       description:
         "Two desktop apps built for coding agents, compared row by row.",
     },
+    {
+      name: "lpm vs Conductor",
+      path: vsPath("conductor"),
+      description:
+        "A workspace per agent on a Mac, against a checkout per agent with its services, on any desktop.",
+    },
   ]),
   screenRecordingJsonLd("start-project"),
 ];
@@ -135,7 +141,7 @@ export default function ComparisonsHubPage() {
           and stop.
         </p>
         <p>
-          The five families, one line each.{" "}
+          The six families, one line each.{" "}
           <strong className="font-semibold text-gray-900 dark:text-gray-100">
             Terminal emulators
           </strong>{" "}
@@ -156,7 +162,12 @@ export default function ComparisonsHubPage() {
           <strong className="font-semibold text-gray-900 dark:text-gray-100">
             Supervisors
           </strong>{" "}
-          (PM2) keep processes alive and restart them when they die. lpm is a
+          (PM2) keep processes alive and restart them when they die.{" "}
+          <strong className="font-semibold text-gray-900 dark:text-gray-100">
+            Agent workspace apps
+          </strong>{" "}
+          (Conductor) give each coding agent a branch and checkout of its own,
+          and run whatever script you hand them. lpm is a
           shape of its own: the project is the object — start it, stop it,
           duplicate it, and give Claude Code or Codex a tab of its own next to
           the services.
@@ -167,7 +178,7 @@ export default function ComparisonsHubPage() {
           every start. lpm uses either one once, when you add the folder — a
           service per Procfile line, or a single <code>docker compose up</code>{" "}
           for the compose file — and keeps a list of its own after that. Five of
-          the seven also run somewhere other than a Mac. So does lpm, on
+          the eight also run somewhere other than a Mac. So does lpm, on
           Windows 11 and 64-bit x86 Linux; the table below says where each one
           runs.
         </p>

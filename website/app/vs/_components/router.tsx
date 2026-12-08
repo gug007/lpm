@@ -188,6 +188,20 @@ const GROUPS: Group[] = [
       },
     ],
   },
+  {
+    prompt: "You run parallel agents in Conductor",
+    cards: [
+      {
+        id: "conductor",
+        name: "Conductor",
+        what: "A Mac app that puts every coding agent on a separate branch and working tree, then carries the change through diff review to a pull request. Paid plans add cloud workspaces.",
+        switchIf:
+          "you are on Windows or Linux, or you want each checkout to come up with its services, plus local automations and a free phone app.",
+        stayIf:
+          "you rely on its cloud workspaces, line comments sent back to the agent, or teammates prompting in one workspace.",
+      },
+    ],
+  },
 ];
 
 function Line({ label, children }: { label: string; children: ReactNode }) {

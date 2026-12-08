@@ -1,6 +1,6 @@
 import { AtSign, BellRing, Bot, MessageSquareText, Radio, Slash } from "lucide-react";
 import { OTHER_STATUS_AGENT_NAMES, RESUME_AGENT_NAMES, STATUS_AGENT_NAMES } from "@/lib/app-facts";
-import { AI_AGENTS_PATH, PROJECT_SIDEBAR_PATH, lessonPath } from "@/lib/links";
+import { AI_AGENTS_PATH, PROJECT_SIDEBAR_PATH, VOICETOTEXT_URL, lessonPath } from "@/lib/links";
 import type { FeatureArea } from "./feature-types";
 
 export const AGENTS_AREA: FeatureArea = {
@@ -214,6 +214,8 @@ export const COMPOSER_AREA: FeatureArea = {
       title: "Voice dictation",
       body: "On macOS, tap the mic to dictate a prompt instead of typing it.",
       note: "Uses the separate, free VoiceToText Mac app. Not available on Windows or Linux.",
+      href: VOICETOTEXT_URL,
+      linkLabel: "Get VoiceToText",
     },
     {
       title: "Video answers",

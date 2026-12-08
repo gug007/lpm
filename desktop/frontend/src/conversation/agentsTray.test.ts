@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { findAgent, forwardedTo, isOut, shownAgents, trayAgents, trayKind, trayMainStep, traySince, trayTally, type TrayAgent } from "./agentsTray";
+import {
+  agentMeta,
+  findAgent,
+  forwardedTo,
+  hasChat,
+  isOut,
+  shownAgents,
+  trayAgents,
+  trayKind,
+  trayMainStep,
+  traySince,
+  trayTally,
+  WORKFLOW,
+  type TrayAgent,
+} from "./agentsTray";
 import type { ConversationItem, ToolItem } from "./types";
 
 const AWAY = "in the background";
@@ -113,5 +127,21 @@ describe("trayKind", () => {
     expect(trayKind([of("a", "Explore"), of("b", "general-purpose"), of("c", "Explore")])).toBe("Explore");
     expect(trayKind([of("a", "general-purpose"), of("b", "Explore")])).toBe("general-purpose");
     expect(trayKind([of("a")])).toBeUndefined();
+  });
+});
+
+describe("a workflow", () => {
+  const workflow = agent("w", { note: AWAY, subject: "zod4-migration-map", agent: { kind: WORKFLOW, now: "2 working · map-routes" } });
+
+  it("is listed while it runs in the background, as one line for its agents", () => {
+    const listed = trayAgents([prompt("p"), workflow], false);
+    expect(listed.map((a) => [a.name, a.state])).toEqual([["zod4-migration-map", "working"]]);
+    expect(trayAgents([prompt("p"), { ...workflow, note: "" }], false)).toEqual([]);
+  });
+
+  it("says it's a workflow and has no chat of its own", () => {
+    expect(agentMeta(workflow, "1m 4s")).toBe("Workflow · 1m 4s");
+    expect(hasChat(workflow)).toBe(false);
+    expect(hasChat(agent("a"))).toBe(true);
   });
 });

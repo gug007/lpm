@@ -1,6 +1,6 @@
 import type { FaqItem } from "@/components/vs/faq";
 import { STATUS_AGENT_CHOICES } from "@/lib/app-facts";
-import { CMUX_FACTS } from "@/lib/rival-facts";
+import { CMUX_FACTS, CONDUCTOR_FACTS } from "@/lib/rival-facts";
 
 const LINK =
   "underline underline-offset-2 hover:text-gray-900 dark:hover:text-white";
@@ -15,6 +15,11 @@ export const HUB_SOURCES = [
   },
   { href: "https://man.openbsd.org/tmux.1", label: "the tmux manual" },
   { href: "https://github.com/manaflow-ai/cmux", label: "the cmux README" },
+  {
+    href: "https://www.conductor.build/docs/installation",
+    label: "Conductor's install guide",
+  },
+  { href: "https://www.conductor.build/docs", label: "Conductor's docs" },
   { href: "https://docs.docker.com/compose/", label: "the Docker Compose docs" },
   {
     href: "https://docs.docker.com/reference/compose-file/services/",
@@ -85,13 +90,13 @@ export const HUB_FAQ: FaqItem[] = [
   {
     question: "Which of these run on Linux or Windows?",
     answer:
-      "tmux, Docker Compose, Foreman and PM2 all run on Linux, and Compose and PM2 run on Windows too; Overmind covers Linux, *BSD and macOS. iTerm2 and cmux are Mac apps. lpm's desktop app runs on macOS, and in beta on Windows 11 (with Git for Windows installed) and on 64-bit x86 Linux as a .deb, .rpm or AppImage; there is no ARM build for either. It can also drive a headless Linux server as a host.",
+      "tmux, Docker Compose, Foreman and PM2 all run on Linux, and Compose and PM2 run on Windows too; Overmind covers Linux, *BSD and macOS. iTerm2, cmux and Conductor are Mac apps; Conductor keeps a waitlist for Windows and Linux. lpm's desktop app runs on macOS, and in beta on Windows 11 (with Git for Windows installed) and on 64-bit x86 Linux as a .deb, .rpm or AppImage; there is no ARM build for either. It can also drive a headless Linux server as a host.",
   },
   {
     question: "Which of them will launch Claude Code or Codex for me?",
     answer: (
       <>
-        cmux and lpm, and as of September 2026{" "}
+        cmux, Conductor and lpm, and as of September 2026{" "}
         <a
           href="https://iterm2.com/news.html"
           target="_blank"
@@ -100,7 +105,8 @@ export const HUB_FAQ: FaqItem[] = [
         >
           iTerm2 has a Claude Code integration
         </a>{" "}
-        too. cmux is built around agent sessions in the terminal. lpm puts
+        too. cmux is built around agent sessions in the terminal, and
+        Conductor gives each agent a workspace on a branch of its own. lpm puts
         Claude Code and Codex a click away in every project from the first
         launch, offers Gemini CLI
         and OpenCode when they are installed, opens each agent in its own tab
@@ -110,7 +116,7 @@ export const HUB_FAQ: FaqItem[] = [
         runners with no opinion about agents.
       </>
     ),
-    answerText: `cmux and lpm, and as of September 2026 iTerm2 has a Claude Code integration too. cmux is built around agent sessions in the terminal. lpm puts Claude Code and Codex a click away in every project from the first launch, offers Gemini CLI and OpenCode when they are installed, opens each agent in its own tab alongside the running services, marks a ${STATUS_AGENT_CHOICES} tab working, needs-you or done as the agent goes, and can copy the whole project so two agents never edit the same files. The rest are process runners with no opinion about agents.`,
+    answerText: `cmux, Conductor and lpm, and as of September 2026 iTerm2 has a Claude Code integration too. cmux is built around agent sessions in the terminal, and Conductor gives each agent a workspace on a branch of its own. lpm puts Claude Code and Codex a click away in every project from the first launch, offers Gemini CLI and OpenCode when they are installed, opens each agent in its own tab alongside the running services, marks a ${STATUS_AGENT_CHOICES} tab working, needs-you or done as the agent goes, and can copy the whole project so two agents never edit the same files. The rest are process runners with no opinion about agents.`,
   },
   {
     question: "Can I run more than one of these at once?",
@@ -126,6 +132,8 @@ export const HUB_FAQ: FaqItem[] = [
         under GPL-3.0-or-later; an organisation that cannot live with that can
         ask for commercial terms, and its terminal costs nothing while paid
         plans, from {CMUX_FACTS.cheapestPlan}, rent {CMUX_FACTS.paidPlansAdd}.
+        Conductor is a free download with no public source, and its cloud
+        workspaces need one of its {CONDUCTOR_FACTS.cloudPlans} plans.
         Docker Desktop — how most Mac developers get Compose — is
         the one that can cost money: past{" "}
         <a
@@ -139,6 +147,6 @@ export const HUB_FAQ: FaqItem[] = [
         a company needs a paid subscription.
       </>
     ),
-    answerText: `tmux, Foreman, Overmind, PM2 and Docker Compose are all open source and free; iTerm2 is free under GPLv2 and lpm is free under MIT. cmux ships under GPL-3.0-or-later; an organisation that cannot live with that can ask for commercial terms, and its terminal costs nothing while paid plans, from ${CMUX_FACTS.cheapestPlan}, rent ${CMUX_FACTS.paidPlansAdd}. Docker Desktop — how most Mac developers get Compose — is the one that can cost money: past Docker's size and revenue thresholds a company needs a paid subscription.`,
+    answerText: `tmux, Foreman, Overmind, PM2 and Docker Compose are all open source and free; iTerm2 is free under GPLv2 and lpm is free under MIT. cmux ships under GPL-3.0-or-later; an organisation that cannot live with that can ask for commercial terms, and its terminal costs nothing while paid plans, from ${CMUX_FACTS.cheapestPlan}, rent ${CMUX_FACTS.paidPlansAdd}. Conductor is a free download with no public source, and its cloud workspaces need one of its ${CONDUCTOR_FACTS.cloudPlans} plans. Docker Desktop — how most Mac developers get Compose — is the one that can cost money: past Docker's size and revenue thresholds a company needs a paid subscription.`,
   },
 ];
