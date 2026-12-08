@@ -611,3 +611,12 @@ commercial terms on request. Four cmux cells and two pieces of copy no longer di
 Still true: opening a pull request is not documented (`sidebar.makePullRequestsClickable` only
 opens an existing PR's link), and there is no fan-out of one prompt. Counts after this pass:
 **eighteen rows, two to cmux**, unchanged.
+
+## Facts pass — 2026-12-08
+
+FanOut card 1 said a worktree arrives without your `.env`. Since `worktree_files.rs` (commit
+a7d14c7c8), a new worktree copies the ignored files that look like local configuration —
+`.env`, `.env.*`, `*.local`, key and credential files — unless the project's `worktreeFiles`
+says otherwise (`worktree_files.rs:1-10`, `:75-92`, `:218-235`). The card now says lpm copies
+them; node_modules still stays behind. The §7 row "A worktree carries tracked files only —
+neither `.env` nor `node_modules`" is superseded by this note.

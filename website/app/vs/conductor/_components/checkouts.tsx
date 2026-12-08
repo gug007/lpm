@@ -1,0 +1,78 @@
+import Link from "next/link";
+import { SectionHeader } from "@/components/section-header";
+import { PORT_IN_USE_PATH } from "@/lib/links";
+
+type Checkout = {
+  name: string;
+  body: string;
+};
+
+const CHECKOUTS: Checkout[] = [
+  {
+    name: "Worktree",
+    body: "Made with git worktree from the current commit, on a branch named for the copy. Your .env, *.local overrides and key files come across by default, and any of them can be a symlink instead so a secret lives in one place. Tick Install dependencies and lpm runs the repo's npm, yarn, pnpm or bun install inside it.",
+  },
+  {
+    name: "Full copy",
+    body: "The folder exactly as it is on disk, edits you haven't committed included unless you strip them, with a Git repository of its own. Two full copies can sit on the same branch name, which two worktrees of one repo never can.",
+  },
+];
+
+export default function Checkouts() {
+  return (
+    <section className="py-16 sm:py-20">
+      <div className="max-w-3xl mx-auto px-6">
+        <SectionHeader
+          eyebrow="Workspaces and copies"
+          title="Same isolation, with the services attached"
+          description="Both tools keep agents out of each other's folder. lpm also knows what that folder has to run."
+          className="mb-12"
+        />
+
+        <p className="text-sm sm:text-base leading-relaxed text-gray-600 dark:text-gray-400">
+          A Conductor workspace is a branch and working tree, a setup script
+          that runs once it exists, and a Run button for the commands you gave
+          it. An lpm copy arrives with the parent project&apos;s services,
+          profiles and actions already declared, so bringing its stack up is
+          the Start button rather than a script you maintain. You choose which
+          kind of checkout each batch gets:
+        </p>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          {CHECKOUTS.map((checkout) => (
+            <article
+              key={checkout.name}
+              className="rounded-2xl border border-gray-200 dark:border-gray-800 p-6"
+            >
+              <h3 className="font-semibold text-gray-900 dark:text-gray-100">
+                {checkout.name}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+                {checkout.body}
+              </p>
+            </article>
+          ))}
+        </div>
+
+        <p className="mt-6 rounded-2xl border border-gray-200 bg-gray-50/60 p-6 text-sm leading-relaxed text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
+          Ports are where Conductor is ahead. It sets aside ten for every
+          workspace and gives your scripts the first as{" "}
+          <code className="font-mono text-xs">CONDUCTOR_PORT</code>, so three
+          copies of one app can listen at once untouched. lpm reads the port
+          each service declares and, as a copy starts, asks, frees it or stops
+          with an error, your pick per service. It never moves a copy to a
+          different port: to run two side by side, change that service&apos;s
+          port and its <code className="font-mono text-xs">PORT</code>{" "}
+          variable in the copy&apos;s own config. More on{" "}
+          <Link
+            href={PORT_IN_USE_PATH}
+            className="font-medium text-gray-900 underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:text-gray-100 dark:decoration-gray-700 dark:hover:decoration-gray-100"
+          >
+            what holds a port and how to free it
+          </Link>
+          .
+        </p>
+      </div>
+    </section>
+  );
+}

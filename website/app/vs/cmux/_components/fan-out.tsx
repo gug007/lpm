@@ -10,7 +10,7 @@ type CopyMode = {
 const COPY_MODES: CopyMode[] = [
   {
     name: "Worktree",
-    body: "A real linked worktree per agent, on its own branch. Git carries tracked files only, so neither your .env nor your node_modules arrive — flip on Install dependencies and lpm runs npm, yarn, pnpm or bun install in each copy.",
+    body: "A real linked worktree per agent, on its own branch. Git carries tracked files only, so lpm copies your .env and other local config files across itself; node_modules stays behind — flip on Install dependencies and lpm runs npm, yarn, pnpm or bun install in each copy.",
   },
   {
     name: "Standalone copy",

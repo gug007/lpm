@@ -51,6 +51,7 @@ export type FooterGroup = {
 export const COMPARE_LABELS: Record<VsSlug, string> = {
   tmux: "tmux",
   cmux: "cmux",
+  conductor: "Conductor",
   iterm2: "iTerm2",
 };
 
