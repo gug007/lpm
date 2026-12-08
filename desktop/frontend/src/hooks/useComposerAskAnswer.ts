@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { sameDialog } from "../agentDialog";
 import { readAgentDialog, useAgentDialog, writeAgentDialog } from "../agentDialogScreen";
 import { toast } from "../notifications/toast";
-import { clearAskAnswer, useAskAnswer } from "../store/askAnswer";
+import { clearAskAnswer, dropAskAnswer, settleAskAnswer, useAskAnswer } from "../store/askAnswer";
 import { hasComposerText, insertComposerText } from "../store/composerDrafts";
 
 type Build = (text: string, images: Record<string, string>) => Promise<string | string[]>;
@@ -19,7 +19,7 @@ export function useComposerAskAnswer(terminalId: string, historyKey: string, bui
   useEffect(() => {
     if (target && !sameDialog(dialog ?? readAgentDialog(terminalId), target.dialog)) clearAskAnswer(terminalId);
   }, [target, dialog, terminalId]);
-  useEffect(() => () => clearAskAnswer(terminalId), [terminalId]);
+  useEffect(() => () => dropAskAnswer(terminalId), [terminalId]);
 
   const started = useRef<typeof target>(null);
   useEffect(() => {
@@ -39,8 +39,11 @@ export function useComposerAskAnswer(terminalId: string, historyKey: string, bui
         const payload = await latest.current(text, images);
         const line = typeof payload === "string" ? payload : payload.join("");
         const result = await writeAgentDialog(terminalId, now.dialog, now.option, line, approve);
+        if (result === "sent") {
+          settleAskAnswer(terminalId, now);
+          return true;
+        }
         clearAskAnswer(terminalId);
-        if (result === "sent") return true;
         toast.error("The question changed on screen. Look at it again.");
       } catch (err) {
         toast.error(`Couldn't answer: ${String(err)}`);

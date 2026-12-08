@@ -634,3 +634,51 @@ fn an_entry_is_at_the_time_it_was_written_and_a_call_at_its_start() {
     );
     assert_eq!(only_call(&items[1..]).state, ToolState::Done);
 }
+
+#[test]
+fn a_thought_after_a_queued_prompt_leaves_out_the_step_it_waited_for() {
+    let at = |mut record: Value, ts: &str| {
+        record["timestamp"] = json!(ts);
+        record
+    };
+    let thinking = json!({"type": "thinking", "thinking": "Now the second one."});
+    let queued = json!({
+        "type": "attachment", "uuid": "q", "parentUuid": "r-t1",
+        "attachment": {"type": "queued_command", "commandMode": "prompt", "prompt": "And then?"},
+    });
+    let sleep = call("t1", "Bash", json!({"command": "sleep 30"}));
+    let items = parse(&[
+        at(said("u1", None, "Wait a bit"), "2026-12-03T10:00:00Z"),
+        at(answer("a1", "u1", sleep), "2026-12-03T10:00:01Z"),
+        at(result("t1", "", json!({})), "2026-12-03T10:00:31Z"),
+        at(queued, "2026-12-03T10:00:05Z"),
+        at(answer("a2", "q", thinking), "2026-12-03T10:00:34Z"),
+    ]);
+    let thought = items.iter().find_map(|item| match &item.body {
+        Body::Tool(call) if !call.thinking.is_empty() => Some(call),
+        _ => None,
+    });
+    let line = thought.map(|call| format!("{} {}", call.verb, call.subject));
+    assert!(line.as_deref().is_some_and(|l| l.contains("3s")), "{line:?}");
+}
+
+#[test]
+fn a_turn_background_work_starts_says_what_it_ran_on() {
+    let notified = "<task-notification><tool-use-id>t</tool-use-id><status>completed</status><summary>Background command \"Sleep\" completed</summary></task-notification>";
+    let mut reply = answer("a2", "n", text("It's done."));
+    reply["message"]["model"] = json!("claude-opus-5-5");
+    reply["effort"] = json!("high");
+    let items = parse(&[
+        said("p1", None, "sleep in the background"),
+        answer("a1", "p1", text("Started.")),
+        json!({"type": "user", "uuid": "n", "parentUuid": "a1", "message": {"content": notified}}),
+        reply,
+    ]);
+    let Body::Notice { turn: Some(turn), .. } = &items[2].body else {
+        panic!("{:?}", items[2].body);
+    };
+    assert_eq!(
+        (turn.model.as_str(), turn.effort.as_str()),
+        ("claude-opus-5-5", "high")
+    );
+}

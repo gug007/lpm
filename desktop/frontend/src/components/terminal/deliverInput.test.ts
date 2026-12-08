@@ -98,7 +98,7 @@ describe("deliverInput", () => {
   it("holds a message back while a permission prompt would take its Enter as Yes", () => {
     expect(deliverInput(showing(PERMISSION), "t1", "wait, use another name")).toBe(false);
     expect(writes).toEqual([]);
-    expect(toastError).toHaveBeenCalledWith("Answer the question first", expect.anything());
+    expect(toastError).toHaveBeenCalledWith("Answer the question first", expect.objectContaining({ duration: 5000 }));
   });
 
   it("holds it back with Codex's notes open, where Enter submits the highlighted answer too", () => {

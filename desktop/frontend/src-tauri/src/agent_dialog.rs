@@ -117,8 +117,13 @@ pub(crate) static NAMED_RULE: LazyLock<Regex> =
     LazyLock::new(|| re(r"^\s*[─━]{2,} \S.*? [─━]+\s*$"));
 // An answer that says no: the agent then waits to hear what to do instead.
 static REFUSAL: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^(?:no|deny)\b"));
+// Under the "Ask" tabs the last option is the text box, whose text wraps over
+// as many rows as it needs, down to this hint.
+static ASK_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*↑/↓ to navigate · "));
+static SUBMIT_ANSWERS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^submit answers$"));
 
 const MAX_FOOTER_LINES: usize = 3;
+const MAX_BOX_LINES: usize = 20;
 const MAX_BODY_LINES: usize = 24;
 const MAX_DETAILS: usize = 3;
 // A row this close to the screen's width was wrapped by the CLI itself, so the
@@ -134,6 +139,12 @@ fn width(line: &str) -> usize {
 }
 
 fn last_option_row<S: AsRef<str>>(lines: &[S]) -> Option<usize> {
+    let hint = lines.iter().map(AsRef::as_ref).rfind(|line| !is_blank(line));
+    let most = if hint.is_some_and(|hint| ASK_HINT.is_match(hint)) {
+        MAX_BOX_LINES
+    } else {
+        MAX_FOOTER_LINES
+    };
     let mut footer = 0;
     for (i, line) in lines.iter().enumerate().rev() {
         let line = line.as_ref();
@@ -147,7 +158,7 @@ fn last_option_row<S: AsRef<str>>(lines: &[S]) -> Option<usize> {
         }
         if !is_blank(line) && !ANY_RULE.is_match(line) {
             footer += 1;
-            if footer > MAX_FOOTER_LINES {
+            if footer > most {
                 return None;
             }
         }
@@ -189,13 +200,16 @@ fn read_options<S: AsRef<str>>(
     first: usize,
     last: usize,
     cols: usize,
+    ask: bool,
 ) -> (Vec<AgentDialogOption>, Option<AgentDialogOption>) {
     let mut options: Vec<AgentDialogOption> = Vec::new();
     let mut ruled = Vec::new();
     let mut rule = false;
     let mut submit = None;
     let mut above = 0;
-    for line in &lines[first..=last] {
+    let below = lines[last + 1..].iter();
+    let rest = below.take_while(|line| ask && !is_blank(line.as_ref())).count();
+    for line in &lines[first..=last + rest] {
         let line = line.as_ref();
         if let Some(m) = OPTION.captures(line) {
             options.push(AgentDialogOption {
@@ -252,14 +266,20 @@ fn read_options<S: AsRef<str>>(
         option.checked = boxed.map(|(checked, _)| checked);
         option.label = boxed.map_or(label.clone(), |(_, len)| label[len..].to_string());
     }
-    let options = input::with_inputs(options, &ruled, &lines[last + 1..]);
+    let options = input::with_inputs(options, &ruled, &lines[last + 1..], ask);
     (options, submit)
 }
 
 fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
     let last = last_option_row(lines)?;
     let first = first_option_row(lines, last)?;
-    let (options, submit) = read_options(lines, first, last, cols);
+    let row = form::tabs_row(lines, first);
+    let ask = row.is_some_and(form::is_ask);
+    let submits = ask
+        && OPTION
+            .captures(lines[first].as_ref())
+            .is_some_and(|m| SUBMIT_ANSWERS.is_match(&m[4]));
+    let (options, submit) = read_options(lines, first, last, cols, ask && !submits);
     let options: Vec<AgentDialogOption> = options
         .into_iter()
         .filter(|option| option.key.chars().count() == 1)
@@ -270,8 +290,12 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
         return None;
     }
     let body = read_body(lines, first);
-    let tabs = form::form_tabs(lines, first).filter(|tabs| tabs.len() > 1);
-    let review = tabs.as_ref().and_then(|_| form::read_review(&body));
+    let tabs = row.map(form::read_tabs).filter(|tabs| tabs.len() > 1);
+    let review = if submits {
+        Some(form::read_ask_review(&body))
+    } else {
+        tabs.as_ref().and_then(|_| form::read_review(&body))
+    };
     let tabs = match (tabs, &review) {
         (Some(mut tabs), Some(_)) => {
             let last = tabs.len() - 1;
@@ -418,6 +442,10 @@ mod unnumbered_tests;
 #[cfg(test)]
 #[path = "agent_dialog_form_tests.rs"]
 mod form_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_ask_tests.rs"]
+mod ask_tests;
 
 #[cfg(test)]
 #[path = "agent_dialog_input_tests.rs"]

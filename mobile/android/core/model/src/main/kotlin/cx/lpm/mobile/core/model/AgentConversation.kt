@@ -16,7 +16,7 @@ data class ConversationItem(
     /** On an answer: the pictures and videos it names that are files on the Mac. */
     val media: List<ConversationMedia> = emptyList(),
     /**
-     * On a prompt, or what teammates sent: the model that answered it and the tokens its
+     * On an entry that starts a turn: the model that answered it and the tokens its
      * replies used.
      */
     val turn: ConversationTurnStats? = null,
@@ -39,15 +39,13 @@ data class ConversationItem(
     val tool: ConversationTool? get() = (kind as? Kind.Tool)?.tool
     val isPrompt: Boolean get() = kind is Kind.Prompt
 
-    /** A turn starts at it: what the person asked, or what teammates sent. */
-    val opensTurn: Boolean get() = kind is Kind.Prompt || kind is Kind.Teammate
-
     /**
-     * A turn starts at it: an entry that opens one, or the notice that work the agent
-     * sent to the background is over, which the agent takes up on its own.
+     * A turn starts at it: what the person asked, what teammates sent, or the notice that
+     * work the agent sent to the background is over, which the agent takes up on its own.
      */
     val startsTurn: Boolean
-        get() = opensTurn || (kind as? Kind.Notice)?.notice == ConversationNoticeKind.Background
+        get() = kind is Kind.Prompt || kind is Kind.Teammate ||
+            (kind as? Kind.Notice)?.notice == ConversationNoticeKind.Background
     val prompt: String? get() = (kind as? Kind.Prompt)?.text
 
     companion object {

@@ -9,7 +9,7 @@ use crate::agent_conversation::{
     capped, flag, str_of, Body, Item, NoticeKind, ToolCall, ToolState, PROMPT_CHARS, TEXT_CHARS,
 };
 use crate::agent_conversation_artifact::Artifacts;
-use crate::agent_conversation_background as background;
+use crate::agent_conversation_background::{self as background, HandedBack};
 use crate::agent_conversation_plan::PlanFile;
 use crate::agent_conversation_sidechain as sidechain;
 use crate::agent_conversation_teammate as teammate;
@@ -55,6 +55,8 @@ pub(crate) struct ClaudeParser {
     asked: bool,
     /// The calls that started teammates, by the teammate's name.
     teammates: HashMap<String, String>,
+    /// What subagents handed back ahead of the word that they ended.
+    reports: HandedBack,
 }
 
 #[derive(Deserialize)]
@@ -120,7 +122,8 @@ impl ClaudeParser {
         if let Some(uuid) = record.get("uuid").and_then(Value::as_str) {
             self.mark(uuid.to_string());
         }
-        self.last_at = timestamp_millis(&record).or(self.last_at);
+        // A queued prompt carries the time it was typed, before what it waited for.
+        self.last_at = timestamp_millis(&record).max(self.last_at);
     }
 
     /// A record that shows nothing can still be what the next prompt follows.
@@ -150,6 +153,7 @@ impl ClaudeParser {
             }
             return;
         }
+        self.reports.take(record);
         if let Some(text) = content.and_then(background::notification) {
             self.came_back(text);
             self.background_done(record, text);
@@ -239,6 +243,7 @@ impl ClaudeParser {
         let notice = Body::Notice {
             text: capped(text.trim(), 300),
             notice: NoticeKind::Warning,
+            turn: None,
         };
         self.push(record, id, notice);
     }
@@ -279,6 +284,7 @@ impl ClaudeParser {
             return;
         };
         self.plan.named(attachment);
+        self.reports.take(attachment);
         if str_of(attachment, "type") != "queued_command" {
             return;
         }
@@ -435,7 +441,7 @@ impl ClaudeParser {
     fn came_back(&mut self, text: &str) {
         let id = background::call_id(text).unwrap_or_default();
         if let Some(call) = call_mut(&self.calls, &mut self.items, id) {
-            background::came_back(call, text);
+            background::came_back(call, text, &self.reports);
         }
     }
 
@@ -503,7 +509,12 @@ impl ClaudeParser {
     fn notice(&mut self, record: &Value, notice: NoticeKind, text: &str) {
         let id = str_of(record, "uuid").to_string();
         let text = capped(text.lines().next().unwrap_or_default().trim(), 300);
-        self.push(record, id, Body::Notice { text, notice });
+        let body = Body::Notice {
+            text,
+            notice,
+            turn: None,
+        };
+        self.push(record, id, body);
     }
 
     /// An entry of `record`, at the time it was written: a call's result comes

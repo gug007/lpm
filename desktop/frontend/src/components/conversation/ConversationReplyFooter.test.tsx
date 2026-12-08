@@ -118,7 +118,7 @@ describe("a reply's footer", () => {
     ];
     show({ ...meta, worked: 134, files });
     const line = container.querySelector("p[data-find-skip]")?.textContent ?? "";
-    expect(line).toMatch(/^Worked 2m 14s·2 files\+42−7·Fable 5\.2·High/);
+    expect(line).toMatch(/^·Worked 2m 14s·2 files\+42−7·Fable 5\.2·High/);
     const chip = [...container.querySelectorAll<HTMLButtonElement>("p[data-find-skip] button")][0];
     expect(chip?.textContent).toContain("2 files");
     expect(chip?.getAttribute("aria-expanded")).toBe("false");
@@ -134,6 +134,6 @@ describe("a reply's footer", () => {
     show({ ...meta, worked: 134, workLine: true });
     const line = container.querySelector("p[data-find-skip]")?.textContent ?? "";
     expect(line).not.toContain("Worked");
-    expect(line).toMatch(/^Fable 5\.2·High/);
+    expect(line).toMatch(/^·Fable 5\.2·High/);
   });
 });

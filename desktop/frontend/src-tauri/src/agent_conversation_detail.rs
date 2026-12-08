@@ -2,11 +2,14 @@
 //! the list itself carries only the line.
 use crate::agent_conversation::{capped, flag, list, str_of, Transcript};
 use crate::agent_conversation_answers::answered;
+use crate::agent_conversation_background as background;
 use crate::agent_conversation_claude::tool_results;
 use crate::agent_conversation_codex::{error, item_id, output, script};
 use crate::agent_conversation_plan as plan;
 use crate::agent_conversation_proposal::proposed;
-use crate::agent_conversation_tools::{cut_short, result_text, subagent_report, teammate_started};
+use crate::agent_conversation_tools::{
+    cut_short, refused_with, result_text, subagent_report, teammate_started,
+};
 use crate::agent_session_titles::AgentProvider;
 use serde::Serialize;
 use serde_json::Value;
@@ -48,6 +51,7 @@ fn claude(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<Part>>> {
     let mut call: Option<(String, Vec<Part>)> = None;
     let mut proposal = None;
     let mut approved = None;
+    let mut sent_off = None;
     each_line_with(transcript, id, |line| {
         let Ok(record) = serde_json::from_str::<Value>(line) else {
             return true;
@@ -71,7 +75,12 @@ fn claude(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<Part>>> {
         if !cut_short(&record) {
             claude_result(parts, name, result, record.get("toolUseResult"));
         }
-        approved = plan::approved(record.get("toolUseResult"));
+        let detail = record.get("toolUseResult");
+        sent_off = detail
+            .filter(|d| flag(d, "isAsync"))
+            .map(|d| str_of(d, "agentId").to_string())
+            .filter(|agent| !agent.is_empty());
+        approved = plan::approved(detail);
         proposal = None;
         false
     })?;
@@ -85,7 +94,25 @@ fn claude(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<Part>>> {
         };
         parts.splice(0..0, part("", Style::Markdown, &plan));
     }
+    if let Some(agent) = sent_off {
+        let report = reported(transcript, &agent)?;
+        parts.extend(ending_part("Output", Style::Markdown, &report));
+    }
     Ok(Some(parts.into_iter().chain(proposal).collect()))
+}
+
+/// What a subagent sent to the background reported last.
+fn reported(transcript: &Transcript, agent: &str) -> io::Result<String> {
+    let mut report = String::new();
+    each_line_with(transcript, agent, |line| {
+        if let Ok(record) = serde_json::from_str::<Value>(line) {
+            if let Some(found) = background::report_in(&record, agent) {
+                report = found.to_string();
+            }
+        }
+        true
+    })?;
+    Ok(report)
 }
 
 fn tool_use<'a>(content: Option<&'a Value>, id: &str) -> Option<(&'a str, &'a Value)> {
@@ -148,6 +175,12 @@ fn claude_result(parts: &mut Vec<Part>, name: &str, result: &Value, detail: Opti
     let started = detail.is_some_and(|d| flag(d, "isAsync") || teammate_started(d));
     if (name == "Read" || started) && !failed {
         return;
+    }
+    if failed {
+        if let Some(said) = refused_with(&result_text(result)) {
+            parts.extend(part("Your note", Style::Markdown, said));
+            return;
+        }
     }
     let text = match detail {
         _ if matches!(name, "Agent" | "Task") && !failed => subagent_report(result, detail),

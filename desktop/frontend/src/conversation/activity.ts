@@ -1,5 +1,5 @@
 import { waitingStep } from "./ask";
-import { opensTurn, startsTurn } from "./teammates";
+import { startsTurn, turnStats } from "./teammates";
 import type { ConversationItem } from "./types";
 
 export interface WorkingActivity {
@@ -34,6 +34,5 @@ function waitingOnAgents(items: ConversationItem[], subject?: string): WorkingAc
 /** What the live turn has written so far, as the terminal's "↓ 7.1k tokens"
  *  counts it: kept on the entry that opened the turn, and undefined until then. */
 export function turnTokens(items: ConversationItem[]): number | undefined {
-  const opened = items.findLast(startsTurn);
-  return (opensTurn(opened) && opened.turn?.tokens?.outputTokens) || undefined;
+  return turnStats(items.findLast(startsTurn))?.tokens?.outputTokens || undefined;
 }

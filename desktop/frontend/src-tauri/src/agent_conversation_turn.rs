@@ -140,7 +140,8 @@ impl TurnTally {
     /// The turn so far, onto the entry it opened with.
     pub(crate) fn write(&self, items: &mut [Item]) {
         let Some(Item {
-            body: Body::Prompt { turn, .. } | Body::Teammate { turn, .. },
+            body:
+                Body::Prompt { turn, .. } | Body::Teammate { turn, .. } | Body::Notice { turn, .. },
             ..
         }) = self.prompt.and_then(|at| items.get_mut(at))
         else {

@@ -34,7 +34,7 @@ fn a_subagent_in_the_background_comes_back_with_its_report() {
     );
     assert_eq!(notification(&json!(text)), Some(text.as_str()));
     assert_eq!(call_id(&text), Some("t1"));
-    came_back(&mut call, &text);
+    came_back(&mut call, &text, &HandedBack::default());
     let run = call.agent.clone().unwrap();
     assert_eq!(run.report, "- `src/notes.js`: 26\n\n**Total: 39 lines**");
     assert_eq!((run.took, run.steps), (Some(38), Some(3)));
@@ -59,6 +59,7 @@ fn background_work_that_failed_or_was_stopped_says_so() {
             "Background command \"Run e2e\" failed with exit code 2",
             "",
         ),
+        &HandedBack::default(),
     );
     assert_eq!(
         (failed.state, failed.note.as_str()),
@@ -73,6 +74,7 @@ fn background_work_that_failed_or_was_stopped_says_so() {
             "Background command \"Run e2e\" completed (exit code 0)",
             "",
         ),
+        &HandedBack::default(),
     );
     assert_eq!((done.state, done.note.as_str()), (ToolState::Done, AWAY));
     let mut agent = sent_off(
@@ -83,6 +85,7 @@ fn background_work_that_failed_or_was_stopped_says_so() {
     came_back(
         &mut agent,
         &notified("t3", "killed", "Agent \"Audit\" was stopped by Claude", ""),
+        &HandedBack::default(),
     );
     assert_eq!(
         (agent.state, agent.note.as_str()),
@@ -101,6 +104,7 @@ fn background_work_that_failed_or_was_stopped_says_so() {
             "Agent \"Audit\" is waiting on its own background work",
             "",
         ),
+        &HandedBack::default(),
     );
     assert_eq!(
         (waiting.state, waiting.note.as_str()),
@@ -115,4 +119,37 @@ fn only_a_notification_reads_as_one() {
         notification(&json!([{"type": "text", "text": "<task-notification>x"}])),
         Some("<task-notification>x")
     );
+}
+
+#[test]
+fn a_report_sent_as_a_message_stands_in_for_the_word_that_it_was() {
+    let handed = json!({"type": "user", "isMeta": true, "origin": {
+        "kind": "peer", "from": "a1", "handback": true,
+        "handbackReportText": format!("Three files.\n\n{}", "x".repeat(2 * REPORT_CHARS)),
+    }});
+    let queued = json!({"type": "attachment", "attachment": {"type": "queued_command", "origin": handed["origin"]}});
+    let stub = "<result>This agent's report was delivered to you as a message from \"a1\" (its SubagentHandback call). Read it there; it is not repeated here.\n</result>\n";
+    let ended = notified("t1", "completed", "Agent \"List files\" finished", stub);
+    let launched = || sent_off("Agent", json!({"description": "List files"}), json!({"isAsync": true}));
+
+    let mut reports = HandedBack::default();
+    reports.take(&handed);
+    let mut call = launched();
+    came_back(&mut call, &ended, &reports);
+    let report = call.agent.unwrap().report;
+    assert!(report.starts_with("Three files."));
+    assert!(report.chars().count() <= REPORT_CHARS + 1);
+
+    let mut unknown = launched();
+    came_back(&mut unknown, &ended, &HandedBack::default());
+    assert_eq!(unknown.agent.unwrap().report, "");
+
+    let whole = handed["origin"]["handbackReportText"].as_str();
+    assert_eq!(report_in(&handed, "a1"), whole);
+    assert_eq!(report_in(&queued, "a1"), whole);
+    assert_eq!(report_in(&handed, "a2"), None);
+    let told = |text: &str| json!({"type": "user", "message": {"content": text}});
+    assert_eq!(report_in(&told(&ended), "a1"), None);
+    let result = notified("t1", "completed", "", "<result>All of it.</result>\n");
+    assert_eq!(report_in(&told(&result), "a1"), Some("All of it."));
 }

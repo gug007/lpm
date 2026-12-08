@@ -64,6 +64,9 @@ pub(crate) enum Body {
     Notice {
         text: String,
         notice: NoticeKind,
+        /// On a background one, what the turn it starts ran on and took.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        turn: Option<crate::agent_conversation_turn::Turn>,
     },
     /// What other Claude sessions on the team sent, delivered together. It wakes
     /// the agent, so a turn starts here as at a prompt.

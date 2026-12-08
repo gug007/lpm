@@ -7,7 +7,7 @@ import { formatCost, formatDuration } from "../jobsFormat";
 import { clockLabel } from "../sendLater/time";
 import type { TokenUsage } from "../types";
 import type { ReplyDetail } from "./replyFooter";
-import { opensTurn, startsTurn } from "./teammates";
+import { startsTurn, turnStats } from "./teammates";
 import { changedFiles, filesTotal, type ChangedFile } from "./turnEnd";
 import type { ConversationItem, TextItem, TurnStats } from "./types";
 
@@ -34,10 +34,10 @@ export function replyMetaOf(
 ): ReplyMeta | undefined {
   const last = reply?.at(-1);
   if (!last) return undefined;
-  const prompt = opensTurn(turn[0]) ? turn[0] : undefined;
+  const stats = turnStats(turn[0]);
   const started = startsTurn(turn[0]);
   const meta: ReplyMeta = {};
-  if (prompt?.turn) meta.turn = prompt.turn;
+  if (stats) meta.turn = stats;
   if (last.at !== undefined) meta.at = last.at;
   if (worked !== undefined) meta.worked = worked;
   const files = started && withFiles ? changedFiles(turn, 1) : undefined;

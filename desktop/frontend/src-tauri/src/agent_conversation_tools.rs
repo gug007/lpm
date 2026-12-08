@@ -14,6 +14,8 @@ use serde_json::Value;
 const SHORT_COMMAND: usize = 48;
 const SUBJECT_CHARS: usize = 120;
 const DENIED: &str = "The user doesn't want to proceed";
+/// What comes before the words a call was refused with.
+const REFUSED_WITH: &str = "the user said:\n";
 /// What a question answered with "Chat about this" comes back saying.
 const CLARIFY: &str = "The user wants to clarify these questions";
 const CHATTED: &str = "chose to chat";
@@ -301,9 +303,17 @@ fn counts(patch: &[Value]) -> (usize, usize) {
     (added, removed)
 }
 
+/// What the person said as they refused a call, when it's one they did.
+pub(crate) fn refused_with(text: &str) -> Option<&str> {
+    let refusal = text.strip_prefix(DENIED)?;
+    Some(refusal.split_once(REFUSED_WITH).map_or("", |(_, said)| said.trim()))
+}
+
 fn failure(text: &str) -> String {
-    if text.starts_with(DENIED) {
-        return "denied".into();
+    match refused_with(text) {
+        Some("") => return "denied".into(),
+        Some(said) => return format!("denied · {}", one_line(said)),
+        None => {}
     }
     match text.strip_prefix("Exit code ") {
         Some(rest) => {

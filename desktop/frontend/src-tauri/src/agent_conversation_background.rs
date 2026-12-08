@@ -1,13 +1,16 @@
 //! Work Claude Code sent to the background, a subagent or a command, ends after
 //! its call did: the CLI tells the session in a `<task-notification>` that
 //! names the call, says how the work ended and holds what a subagent reported.
-use crate::agent_conversation::{capped, first_text, ToolCall};
+use crate::agent_conversation::{capped, first_text, flag, str_of, ToolCall};
 use crate::agent_conversation_claude::tagged;
 use crate::agent_conversation_thought::secs;
 use crate::agent_conversation_tools::{exited, stopped, REPORT_CHARS};
 use serde_json::Value;
+use std::collections::HashMap;
 
 pub(crate) const OPEN: &str = "<task-notification";
+/// The result of a subagent whose report came as a message.
+const SENT: &str = "This agent's report was delivered to you as a message";
 /// What a call sent to the background says until it's back.
 pub(crate) const AWAY: &str = "in the background";
 
@@ -21,14 +24,54 @@ pub(crate) fn call_id(text: &str) -> Option<&str> {
     tagged(text, "tool-use-id").map(str::trim)
 }
 
+/// The reports subagents sent the session as messages, by the subagent. The
+/// notification that follows one says only that it was sent.
+#[derive(Default)]
+pub(crate) struct HandedBack(HashMap<String, String>);
+
+impl HandedBack {
+    /// Keeps the report `record`, a user record or a queued one, delivers.
+    pub(crate) fn take(&mut self, record: &Value) {
+        if let Some((agent, report)) = handed_back(record) {
+            self.0.insert(agent.into(), capped(report, REPORT_CHARS));
+        }
+    }
+}
+
+fn handed_back(record: &Value) -> Option<(&str, &str)> {
+    let origin = record.get("origin").filter(|o| flag(o, "handback"))?;
+    let report = str_of(origin, "handbackReportText").trim();
+    (!report.is_empty()).then(|| (str_of(origin, "from"), report))
+}
+
+/// The whole report of subagent `agent` that `record` delivers, as a message or
+/// in the notification that it ended.
+pub(crate) fn report_in<'a>(record: &'a Value, agent: &str) -> Option<&'a str> {
+    let queued = record.get("attachment");
+    if let Some((from, report)) = handed_back(queued.unwrap_or(record)) {
+        return (from == agent).then_some(report);
+    }
+    let content = match queued {
+        Some(queued) => queued.get("prompt"),
+        None => record.get("message").and_then(|m| m.get("content")),
+    };
+    let text = notification(content?).filter(|text| tag(text, "task-id") == agent)?;
+    let report = tag(text, "result");
+    (!report.is_empty() && !report.starts_with(SENT)).then_some(report)
+}
+
 /// The call once the work it sent off is over: a subagent with what it
 /// reported, how long it took and its steps, and work that failed or was
 /// stopped as failed. One still "running" waits on work of its own.
-pub(crate) fn came_back(call: &mut ToolCall, text: &str) {
+pub(crate) fn came_back(call: &mut ToolCall, text: &str, handed: &HandedBack) {
     if let Some(run) = call.agent.as_mut() {
         let report = tag(text, "result");
-        if !report.is_empty() {
-            run.report = capped(report, REPORT_CHARS);
+        if !report.starts_with(SENT) {
+            if !report.is_empty() {
+                run.report = capped(report, REPORT_CHARS);
+            }
+        } else if let Some(report) = handed.0.get(tag(text, "task-id")) {
+            run.report = report.clone();
         }
         let after = text.rfind("</result>").map_or(text, |end| &text[end..]);
         let usage = tag(after, "usage");

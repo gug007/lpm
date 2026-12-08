@@ -1,4 +1,4 @@
-import type { AgentDialog, AgentDialogOption } from "../agentDialog";
+import { sameDialog, type AgentDialog, type AgentDialogOption } from "../agentDialog";
 import { startsTurn } from "./teammates";
 import type { ConversationItem, ConversationPart, ToolItem } from "./types";
 
@@ -36,6 +36,19 @@ export function askedSteps(items: ConversationItem[]): ToolItem[] {
     if (item.kind === "tool" && item.state === "running" && item.agent === undefined) steps.unshift(item);
   }
   return steps;
+}
+
+/** Whether two reads show one question, whatever has been typed into it. */
+export function sameQuestion(a: AgentDialog | null, b: AgentDialog | null): boolean {
+  if (sameDialog(a, b)) return true;
+  if (!a || !b || a.mcpForm || b.mcpForm) return false;
+  return (
+    a.question === b.question &&
+    a.details.join("\n") === b.details.join("\n") &&
+    a.more?.join("\n") === b.more?.join("\n") &&
+    a.options.length === b.options.length &&
+    a.options.every((option, i) => option.checked === b.options[i].checked)
+  );
 }
 
 // How much of a long command the screen is sure to show.

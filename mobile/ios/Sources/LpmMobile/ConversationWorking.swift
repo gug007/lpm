@@ -30,7 +30,7 @@ struct WorkingActivity: Equatable {
     /// What the live turn has written so far, as the terminal's "↓ 7.1k tokens"
     /// counts it: kept on the entry that opened the turn, nil until then.
     static func tokens(_ items: [ConversationItem]) -> Int? {
-        guard let opened = items.last(where: \.startsTurn), opened.opensTurn,
+        guard let opened = items.last(where: \.startsTurn),
               let written = opened.turn?.tokens?.outputTokens, written > 0 else { return nil }
         return written
     }

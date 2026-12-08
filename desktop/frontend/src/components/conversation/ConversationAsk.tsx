@@ -5,7 +5,7 @@ import type { FormAction } from "../../agentDialogForm";
 import type { McpFormAction } from "../../agentDialogMcpForm";
 import { amendBox } from "../../agentDialogInput";
 import { askKey } from "../../conversation/askKeys";
-import { stepAsked } from "../../conversation/ask";
+import { sameQuestion, stepAsked } from "../../conversation/ask";
 import type { ToolItem } from "../../conversation/types";
 import { toast } from "../../notifications/toast";
 import { answerInComposer, clearAskAnswer, useAskAnswer } from "../../store/askAnswer";
@@ -84,10 +84,20 @@ export function ConversationAsk({
       answered.current = null;
       return;
     }
-    if (sameDialog(answered.current, dialog)) return;
+    if (sameQuestion(answered.current, dialog)) return;
     setSent(false);
     setChanged(false);
   }, [dialog]);
+  const fromBox = useAskAnswer((s) => s.sent[terminalId]);
+  const seenFromBox = useRef(fromBox);
+  useEffect(() => {
+    if (seenFromBox.current === fromBox) return;
+    seenFromBox.current = fromBox;
+    if (!fromBox || !ends(fromBox.dialog, fromBox.option)) return;
+    answered.current = dialog;
+    setSent(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromBox]);
   useEffect(() => {
     if (!sent || !dialog?.mcpForm) return;
     const timer = setTimeout(() => setSent(false), FORM_STUCK_MS);

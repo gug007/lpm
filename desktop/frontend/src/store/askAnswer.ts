@@ -14,11 +14,14 @@ export interface AskAnswerTarget {
 
 interface AskAnswerStore {
   targets: Record<string, AskAnswerTarget>;
+  /** The last answer each message box sent. */
+  sent: Record<string, AskAnswerTarget>;
   set: (terminalId: string, target: AskAnswerTarget | null) => void;
 }
 
 export const useAskAnswer = create<AskAnswerStore>((set) => ({
   targets: {},
+  sent: {},
   set: (terminalId, target) =>
     set((s) => {
       if ((s.targets[terminalId] ?? null) === target) return s;
@@ -53,6 +56,21 @@ export function askAnswerPlaceholder(agent: string | null | undefined, option: A
 
 export function clearAskAnswer(terminalId: string): void {
   useAskAnswer.getState().set(terminalId, null);
+}
+
+/** The message box's answer went into the question it was for. */
+export function settleAskAnswer(terminalId: string, target: AskAnswerTarget): void {
+  clearAskAnswer(terminalId);
+  useAskAnswer.setState((s) => ({ sent: { ...s.sent, [terminalId]: target } }));
+}
+
+/** The terminal's message box is gone. */
+export function dropAskAnswer(terminalId: string): void {
+  clearAskAnswer(terminalId);
+  useAskAnswer.setState((s) => {
+    const { [terminalId]: gone, ...sent } = s.sent;
+    return gone ? { sent } : s;
+  });
 }
 
 /** Writes the answer to `option` of `dialog` in the terminal's message box;

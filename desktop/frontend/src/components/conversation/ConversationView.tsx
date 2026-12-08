@@ -16,12 +16,10 @@ import { usePendingPrompts } from "../../conversation/usePendingPrompts";
 import { useLateAsk } from "../../conversation/useLateAsk";
 import { usePromptAhead } from "../../conversation/usePromptAhead";
 import { useContentZoom } from "../../hooks/useContentZoom";
-import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
 import { setConversationAsked } from "../../store/conversationAsked";
 import { focusComposer } from "../../store/composerDrafts";
 import { setConversationUsage, type TerminalUsage } from "../../store/conversationUsage";
-import { blockingDialogOpen } from "../ui/blockingDialog";
 import { AgentConversationView } from "./AgentConversationView";
 import { ConversationAsk } from "./ConversationAsk";
 import { ConversationAskedReply } from "./ConversationAskedReply";
@@ -47,7 +45,7 @@ import {
   type ConversationScope,
   type ConversationState,
 } from "./conversationScope";
-import { useConversationFind } from "./useConversationFind";
+import { useChatFind } from "./useChatFind";
 import { useFindIntent } from "./useFindIntent";
 import { useHandedBack } from "./useHandedBack";
 import { useRewind } from "./useRewind";
@@ -186,32 +184,10 @@ export function ConversationView({
     if (pending.length > shownPending.current) jumpToEnd();
     shownPending.current = pending.length;
   }, [pending.length, jumpToEnd]);
-  const findPlace = useMemo(
-    () => ({
-      hold: (y?: number) => rowsPlace.current?.hold(y),
-      letGo: () => rowsPlace.current?.letGo(),
-      moved: leaveEnd,
-    }),
-    [leaveEnd],
-  );
-  const find = useConversationFind(scroller, rows, findPlace);
+  const findable = active && focused && !agentOpen;
+  const { find, focusKey, focusField } = useChatFind(scroller, rows, rowsPlace, leaveEnd, findable);
   const revealed = find.searching;
-  // ⌘F finds in the conversation, not in the terminal under it. Each press lands
-  // in the field again.
-  const [findFocus, setFindFocus] = useState(0);
-  const focusFind = useCallback(() => setFindFocus((n) => n + 1), []);
-  useFindIntent(find, sessionId, active, focusFind);
-  useKeyboardShortcut(
-    { key: "f", meta: true, shift: false, whileTyping: false },
-    (event) => {
-      if (blockingDialogOpen()) return;
-      event.stopPropagation();
-      find.show();
-      setFindFocus((n) => n + 1);
-    },
-    active && focused && !agentOpen,
-    true,
-  );
+  useFindIntent(find, sessionId, active, focusField);
   const quotes = usePromptQuotes(list.items, rows, rowsPlace, providerMeta(provider).short);
   const { openAgent } = tray;
   const scope = useMemo<ConversationScope>(
@@ -342,6 +318,7 @@ export function ConversationView({
               session={session}
               agent={tray.open}
               active={active}
+              focused={focused}
               zoom={zoom.zoom}
               actions={actions}
               onBack={tray.close}
@@ -351,7 +328,7 @@ export function ConversationView({
               {find.open && (
                 <ConversationFindBar
                   find={find}
-                  focusKey={findFocus}
+                  focusKey={focusKey}
                   more={list.more}
                   loadingEarlier={loadingEarlier}
                   onEarlier={loadEarlier}

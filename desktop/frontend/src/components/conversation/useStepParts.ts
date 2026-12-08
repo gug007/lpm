@@ -5,14 +5,14 @@ import type { ConversationPart as Part, ToolItem } from "../../conversation/type
 import { useConversationScope } from "./conversationScope";
 
 // What a step was given and returned, read once per state it reaches: a call
-// still running is read again when it ends.
+// still running is read again when it ends, as a subagent's is once it reports.
 const read = new Kept<Part[]>(200);
 
 export function useStepParts(
-  item: Pick<ToolItem, "id" | "state"> | undefined,
+  item: Pick<ToolItem, "id" | "state" | "agent"> | undefined,
 ): { parts: Part[] | null; error: string | null } {
   const { projectName, session } = useConversationScope();
-  const key = item ? `${session.sessionId}\u0000${item.id}\u0000${item.state}` : "";
+  const key = item ? `${session.sessionId}\u0000${item.id}\u0000${item.state}\u0000${!!item.agent?.report}` : "";
   // The parts held, with the step they're of: a step that moves on keeps
   // showing what it had until what it has now is read, rather than "Loading…".
   const [held, setHeld] = useState<{ id: string; parts: Part[] } | null>(() => {

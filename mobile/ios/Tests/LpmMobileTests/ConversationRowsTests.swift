@@ -205,17 +205,19 @@ final class ConversationRowsTests: XCTestCase {
     }
 
     func testStartsATurnWhereBackgroundWorkThatEndedWakesTheAgentSoTheAnswerBeforeItStaysOut() {
-        let back = entry(["id": "b", "kind": "notice", "notice": "background", "text": "Background command finished"], 4)
+        let back = entry(["id": "b", "kind": "notice", "notice": "background", "text": "Background command finished",
+                          "turn": ["model": "claude-opus-5-5"]], 4)
         XCTAssertEqual(back.kind, .notice("Background command finished", .background))
         let items = [prompt("p1", 0), text("started", 1), prompt("p2", 2), text("four", 3), back,
                      tool("x1", "run"), tool("x2", "run"), text("t2", 5)]
         let done = rows(items)
         XCTAssertEqual(done.map(\.id), ["p1", "started", "p2", "four", "b", "work:b", "t2"])
-        let replies = done.compactMap { row -> String? in
-            if case .reply(let item, _, _) = row { return item.id }
+        let replies = done.compactMap { row -> (String, String?)? in
+            if case .reply(let item, _, let meta) = row { return (item.id, meta?.turn?.model) }
             return nil
         }
-        XCTAssertEqual(replies, ["started", "four", "t2"])
+        XCTAssertEqual(replies.map(\.0), ["started", "four", "t2"])
+        XCTAssertEqual(replies.map(\.1), [nil, nil, "claude-opus-5-5"])
         XCTAssertEqual(ids(Array(items.prefix(5)), live: true).last, "b")
     }
 

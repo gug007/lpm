@@ -33,8 +33,14 @@ pub enum FormAction {
     Cancel,
 }
 
-// "☐ Color", or "←  ☐ Color  ☒ Size  ✔ Submit  →".
-pub(super) static FORM_TABS: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(?:←\s*)?[☐☒✔]\s"));
+// "☐ Color", or "←  ☐ Color  ☒ Size  ✔ Submit  →". From Claude Code 2.1.339,
+// "Ask · Color", or "Ask  Color   Size ✔   Submit".
+pub(super) static FORM_TABS: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^\s*(?:(?:←\s*)?[☐☒✔]\s|Ask(?: · | {2,})\S)"));
+static ASK_TITLE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*Ask(?: · | {2,})"));
+static ASK_GAP: LazyLock<Regex> = LazyLock::new(|| re(r"\s{2,}"));
+// "Color:  Red", under the "Ask" tabs.
+static ASK_REVIEW: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(\S.*?):\s{2,}(\S.*)$"));
 static TAB_SPLIT: LazyLock<Regex> = LazyLock::new(|| re(r"\s{2,}[☐☒✔]\s"));
 static NOTE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*Notes:\s?(.*?)\s*$"));
 // What the notes row says while it holds nothing: before n, and once open.
@@ -54,10 +60,36 @@ const CLEAR_LINE: &str = "\x15";
 const MAX_NOTE_CHARS: usize = 1000;
 
 const MARKS: [char; 3] = ['☐', '☒', '✔'];
+const REVIEW_TITLE: &str = "Review your answers";
+
+/// Whether a form's row of tabs is the "Ask" one.
+pub(super) fn is_ask(row: &str) -> bool {
+    FORM_TABS.is_match(row) && ASK_TITLE.is_match(row)
+}
+
+fn read_ask_tabs(row: &str) -> Vec<AgentDialogTab> {
+    let row = ASK_TITLE.replace(row, "");
+    let labels: Vec<&str> = ASK_GAP.split(row.trim()).collect();
+    labels
+        .iter()
+        .enumerate()
+        .map(|(i, tab)| {
+            let (label, chosen) = chosen_label(tab);
+            AgentDialogTab {
+                label,
+                done: chosen || i + 1 == labels.len(),
+                current: false,
+            }
+        })
+        .collect()
+}
 
 /// The tabs a form's tabs row names, none of them current: the screen's text
 /// can't tell which is (see `with_current_tab`).
 pub(super) fn read_tabs(row: &str) -> Vec<AgentDialogTab> {
+    if is_ask(row) {
+        return read_ask_tabs(row);
+    }
     let row = row.trim();
     let row = row.strip_prefix('←').unwrap_or(row).trim_start();
     let row = row.strip_suffix('→').unwrap_or(row).trim_end();
@@ -85,7 +117,7 @@ pub(super) fn read_tabs(row: &str) -> Vec<AgentDialogTab> {
 /// Marks current the tab drawn highlighted: `lit` is the text of the tabs
 /// row's highlighted cells, its box and label.
 pub(super) fn with_current_tab(tabs: &mut [AgentDialogTab], lit: &str) {
-    let label = lit.trim().trim_start_matches(MARKS).trim();
+    let (label, _) = chosen_label(lit.trim().trim_start_matches(MARKS).trim());
     if label.is_empty() || !tabs.iter().any(|tab| tab.label == label) {
         return;
     }
@@ -132,6 +164,19 @@ pub(super) fn read_review(body: &[String]) -> Option<(String, Vec<String>)> {
         .map(|(asked, answer)| format!("{asked} → {answer}"))
         .collect();
     Some((title.join(" "), details))
+}
+
+/// The same, under the "Ask" tabs: each question's tab and its answer.
+pub(super) fn read_ask_review(body: &[String]) -> (String, Vec<String>) {
+    let mut details: Vec<String> = Vec::new();
+    for row in body.iter().filter(|row| !row.is_empty()) {
+        if let Some(pair) = ASK_REVIEW.captures(row) {
+            details.push(format!("{} → {}", &pair[1], pair[2].trim()));
+        } else if let Some(last) = details.last_mut() {
+            *last = format!("{last} {}", row.trim());
+        }
+    }
+    (REVIEW_TITLE.into(), details)
 }
 
 /// The preview box's rows between its top (`top`) and bottom (`bottom`)
@@ -221,15 +266,15 @@ pub fn form_writes(tabs: Option<&[AgentDialogTab]>, action: &FormAction) -> Opti
     Some(writes.into_iter().map(String::from).collect())
 }
 
-/// A form's tabs, from its row above the question, up to where the dialog starts.
-pub(super) fn form_tabs<S: AsRef<str>>(lines: &[S], first: usize) -> Option<Vec<AgentDialogTab>> {
+/// A form's row of tabs above the question, up to where the dialog starts.
+pub(super) fn tabs_row<S: AsRef<str>>(lines: &[S], first: usize) -> Option<&str> {
     for line in lines[..first].iter().rev().take(MAX_BODY_LINES * 2) {
         let line = line.as_ref();
         if SOLID_RULE.is_match(line) || TRANSCRIPT_LINE.is_match(line) {
             return None;
         }
         if FORM_TABS.is_match(line) {
-            return Some(read_tabs(line));
+            return Some(line);
         }
     }
     None

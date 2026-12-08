@@ -69,6 +69,8 @@ export interface NoticeItem extends Entry {
   text: string;
   /** What happened; absent from a host older than the kinds. */
   notice?: NoticeKind;
+  /** On a background one: what the turn it starts ran on and took. */
+  turn?: TurnStats;
 }
 
 export type TodoState = "pending" | "active" | "done";

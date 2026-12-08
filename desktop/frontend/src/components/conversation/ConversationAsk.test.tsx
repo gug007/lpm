@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentDialog } from "../../agentDialog";
-import { useAskAnswer } from "../../store/askAnswer";
+import { settleAskAnswer, useAskAnswer } from "../../store/askAnswer";
 import { focusComposer } from "../../store/composerDrafts";
 import { ConversationAsk } from "./ConversationAsk";
 import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
@@ -37,7 +37,7 @@ beforeEach(() => {
   screen.write.mockClear();
   showTerminal.mockClear();
   vi.mocked(focusComposer).mockReset();
-  useAskAnswer.setState({ targets: {} });
+  useAskAnswer.setState({ targets: {}, sent: {} });
 });
 
 afterEach(() => {
@@ -162,6 +162,49 @@ describe("ConversationAsk", () => {
     expect(container.textContent).toContain(question.question);
   });
 
+  it("is answered once the message box sends the answer, and asks the next question", () => {
+    show(question);
+    const answered = { dialog: question, option: question.options[2] };
+    act(() => settleAskAnswer("t", answered));
+    expect(container.textContent).toBe("Sent");
+    const typed = { ...question.options[2], label: "Only on Safari" };
+    show({ ...question, options: question.options.map((o) => (o.key === "3" ? typed : o)) });
+    expect(container.textContent).toBe("Sent");
+    show(null);
+    expect(container.textContent).toBe("Sent");
+    show({ ...question, question: "And Google Pay?" });
+    expect(container.textContent).toContain("And Google Pay?");
+  });
+
+  it("asks again when the next prompt differs only past its first lines", async () => {
+    const asks = (call: string): AgentDialog => ({
+      question: "Do you want to proceed?",
+      details: ["Bash command", "python3 - <<'PY'", "import db"],
+      more: [call, "PY"],
+      options: [
+        { key: "1", label: "Yes", description: "", selected: true, typed: false },
+        { key: "2", label: "No", description: "", selected: false, typed: false },
+      ],
+    });
+    show(asks("db.report()"));
+    await act(async () => button("1Yes").click());
+    expect(container.textContent).toBe("Sent");
+    show(asks("db.drop_all()"));
+    expect(container.textContent).toContain("Do you want to proceed?");
+  });
+
+  it("isn't answered by what the message box sent before it came up, or to a form that goes on", () => {
+    settleAskAnswer("t", { dialog: question, option: question.options[2] });
+    show(question);
+    expect(container.textContent).toContain("Claude is asking");
+    const tabs = [
+      { label: "Pay", done: false, current: true },
+      { label: "Submit", done: true, current: false },
+    ];
+    act(() => settleAskAnswer("t", { dialog: { ...question, tabs }, option: question.options[2] }));
+    expect(container.textContent).toContain("Claude is asking");
+  });
+
   it("tells a plan what to change, or approves it with that", async () => {
     const plan: AgentDialog = {
       question: "Would you like to proceed?",
@@ -259,7 +302,7 @@ describe("ConversationAsk", () => {
     expect(useAskAnswer.getState().targets.t).toEqual({ dialog: bash, option: no });
     expect(container.textContent).toContain("Write it in the message box below.");
     vi.mocked(focusComposer).mockReturnValue(false);
-    useAskAnswer.setState({ targets: {} });
+    useAskAnswer.setState({ targets: {}, sent: {} });
     await act(async () => button("Yes, and tell Claude what to do next").click());
     const field = container.querySelector<HTMLInputElement>('input[aria-label="What to do next"]')!;
     expect(field.placeholder).toBe("Tell Claude what to do next");

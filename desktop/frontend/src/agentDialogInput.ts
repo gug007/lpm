@@ -3,7 +3,8 @@
 // plan's "Tell Claude what to change"), and "Chat about this", which ends the
 // question to talk it over in a message. Text typed into a box shows in place
 // of its label, so a box is also known by where it sits: over "Chat about
-// this", past the rule, or over the hint that Shift+Tab approves a plan with it.
+// this", past the rule, last under the "Ask" tabs, or over the hint that
+// Shift+Tab approves a plan with it.
 // A permission prompt's yes and no open a box on Tab, to answer with words for
 // the agent.
 
@@ -11,7 +12,8 @@ import type { AgentDialog, AgentDialogOption } from "./agentDialog";
 import { ANY_RULE, isBlank, refuses } from "./agentDialogBody";
 import { DOWN, UP } from "./agentDialogForm";
 
-const PLACEHOLDER = /^(?:type something\.?|tell \S+ what to change|yes, and tell \S+ what to do next)$/i;
+const PLACEHOLDER = /^(?:type something(?: else)?\.?|tell \S+ what to change|yes, and tell \S+ what to do next)$/i;
+const SOMETHING_ELSE = /^type something else\.?$/i;
 const CHAT = /^chat about this$/i;
 const APPROVE_HINT = /^\s*shift\+tab to approve with this feedback\s*$/i;
 // Beside a preview, "Chat about this" is drawn past a rule without a number.
@@ -31,26 +33,34 @@ const TAB = "\t";
 /** `options`, read top down (`ruled`: which had a rule drawn above them), with
  *  their text boxes and "Chat about this" marked. A box holding text is named
  *  by what it is, and holds the text. `below` is the rows under the last. Where
- *  its hint offers Tab to amend, the first answer and the no are marked `amends`. */
-export function withInputs(options: AgentDialogOption[], ruled: boolean[], below: string[]): AgentDialogOption[] {
+ *  its hint offers Tab to amend, the first answer and the no are marked `amends`.
+ *  Under the "Ask" tabs (`ask`) the last is a box. */
+export function withInputs(
+  options: AgentDialogOption[],
+  ruled: boolean[],
+  below: string[],
+  ask = false,
+): AgentDialogOption[] {
   const plan = below.slice(0, 4).some((row) => APPROVE_HINT.test(row));
   const amend = below.slice(0, 4).some((row) => AMEND_HINT.test(row));
   return options.map((option, i) => {
     if (CHAT.test(option.label)) return { ...option, typed: true, chat: true };
     const next = options[i + 1];
     const placeholder = PLACEHOLDER.test(option.label) || (amend && AMENDED_NO.test(option.label));
-    const own = !!next && ruled[i + 1] && CHAT.test(next.label);
+    const own = next ? ruled[i + 1] && CHAT.test(next.label) : ask;
     const approves = plan && i === options.length - 1;
     if (!placeholder && !own && !approves) {
       const amends = amend && (i === 0 || refuses(option));
       return { ...option, typed: false, ...(amends && { amends: true }) };
     }
+    const named = placeholder && !SOMETHING_ELSE.test(option.label);
     return {
       ...option,
-      label: placeholder ? option.label : approves ? PLAN_CHANGE : OWN_ANSWER,
+      label: named ? option.label : approves ? PLAN_CHANGE : OWN_ANSWER,
+      ...(own && { description: "" }),
       typed: true,
       input: true,
-      text: placeholder ? "" : option.label,
+      text: placeholder ? "" : own && option.description ? `${option.label} ${option.description}` : option.label,
       ...(approves && { approves: true }),
     };
   });

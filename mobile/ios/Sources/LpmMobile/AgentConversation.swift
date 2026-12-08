@@ -19,8 +19,8 @@ struct ConversationItem: Identifiable, Equatable {
     let at: Date?
     /// On an answer: the pictures and videos it names that are files on the Mac.
     let media: [ConversationMedia]
-    /// On a prompt, or what teammates sent: the model and level that answered it, and
-    /// the tokens its replies used.
+    /// On an entry that starts a turn: the model and level that answered it, and the
+    /// tokens its replies used.
     let turn: ConversationTurnStats?
     /// On a prompt lpm typed in: where it came from.
     let origin: PromptOrigin?
@@ -35,19 +35,14 @@ struct ConversationItem: Identifiable, Equatable {
         return false
     }
 
-    /// A turn starts at it: what the person asked, or what teammates sent.
-    var opensTurn: Bool {
+    /// A turn starts at it: what the person asked, what teammates sent, or the notice
+    /// that work the agent sent to the background is over, which the agent takes up on
+    /// its own.
+    var startsTurn: Bool {
         switch kind {
-        case .prompt, .teammate: return true
+        case .prompt, .teammate, .notice(_, .background?): return true
         default: return false
         }
-    }
-
-    /// A turn starts at it: an entry that opens one, or the notice that work the
-    /// agent sent to the background is over, which the agent takes up on its own.
-    var startsTurn: Bool {
-        if case .notice(_, .background?) = kind { return true }
-        return opensTurn
     }
 
     var prompt: String? {

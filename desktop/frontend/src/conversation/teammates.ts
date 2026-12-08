@@ -1,13 +1,13 @@
-import type { ConversationItem, PromptItem, TeammateItem, TeammateMessage } from "./types";
+import type { ConversationItem, TeammateMessage, TurnStats } from "./types";
 
-/** An entry a turn starts at: what the person asked, or what teammates sent. */
-export const opensTurn = (item: ConversationItem | undefined): item is PromptItem | TeammateItem =>
-  item?.kind === "prompt" || item?.kind === "teammate";
-
-/** A turn starts at it: an entry that opens one, or the notice that work the
- *  agent sent to the background is over, which the agent takes up on its own. */
+/** A turn starts at it: what the person asked, what teammates sent, or the notice that
+ *  work the agent sent to the background is over, which the agent takes up on its own. */
 export const startsTurn = (item: ConversationItem | undefined): boolean =>
-  opensTurn(item) || (item?.kind === "notice" && item.notice === "background");
+  item?.kind === "prompt" || item?.kind === "teammate" || (item?.kind === "notice" && item.notice === "background");
+
+/** What the turn that starts at `item` ran on and took. */
+export const turnStats = (item: ConversationItem | undefined): TurnStats | undefined =>
+  item && "turn" in item ? item.turn : undefined;
 
 // The colors Claude gives teammates, each a theme accent.
 const ACCENTS = new Set(["blue", "green", "yellow", "purple", "orange", "cyan", "pink", "red"]);

@@ -251,3 +251,45 @@ fn a_plan_put_up_without_writing_one_is_the_one_it_was_given() {
         [("", Style::Markdown, "# Given plan")]
     );
 }
+
+#[test]
+fn a_refused_call_shows_only_what_the_person_said() {
+    let refused = |text: &str| {
+        claude_call(
+            "Bash",
+            json!({"command": "touch a.txt"}),
+            json!({"is_error": true, "content": text}),
+            json!(format!("Error: {text}")),
+        )
+    };
+    let command = ("Command", Style::Code, "touch a.txt");
+    let no = "The user doesn't want to proceed with this tool use. The tool use was rejected.";
+    assert_eq!(brief(&refused(&format!("{no} STOP what you are doing."))), [command]);
+    assert_eq!(
+        brief(&refused(&format!(
+            "{no} To tell you how to proceed, the user said:\nUse b.txt.\nThanks."
+        ))),
+        [command, ("Your note", Style::Markdown, "Use b.txt.\nThanks.")]
+    );
+}
+
+#[test]
+fn a_subagent_in_the_background_shows_its_whole_report() {
+    let report = "Three files. ".repeat(100);
+    let (_dir, transcript) = written(
+        AgentProvider::Claude,
+        &[
+            json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Agent", "input": {"prompt": "List the files"}}]}}),
+            json!({"type": "user", "toolUseResult": {"isAsync": true, "agentId": "a1"}, "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "launched"}]}}),
+            json!({"type": "user", "isMeta": true, "origin": {"from": "a1", "handback": true, "handbackReportText": report}, "message": {"content": "…"}}),
+        ],
+    );
+    let parts = read(&transcript, "t1").unwrap().unwrap();
+    assert_eq!(
+        brief(&parts),
+        [
+            ("Task", Style::Markdown, "List the files"),
+            ("Output", Style::Markdown, report.trim())
+        ]
+    );
+}

@@ -7,8 +7,10 @@ import { ConversationReplyDetails } from "./ConversationReplyDetails";
 import { useConversationScope } from "./conversationScope";
 
 // In a narrow column the model and level give up room, the model first; the
-// short counts and the time keep theirs.
+// short counts and the time keep theirs. One with too little left to read wraps
+// under the empty span before it, out of sight, and takes its dot along.
 const GIVES: Partial<Record<ReplyDetail, string>> = { model: "shrink-[3]", effort: "shrink" };
+const PART = "flex h-5 items-center";
 
 // Beside a finished turn's reply actions, on one line: how long the turn took,
 // unless its work line over the reply says so, the files it changed, which open their list, the model and level that wrote
@@ -38,35 +40,40 @@ export function ConversationReplyMeta({
       align="start"
       wide
       delay={500}
-      triggerClassName="flex min-w-0"
+      triggerClassName="flex min-w-0 overflow-hidden"
     >
-      <p data-find-skip className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11.5px] text-[var(--text-muted)]">
-        {parts.map((part, i) => (
-          <span
-            key={part.item}
-            className={`flex min-w-0 items-center gap-1.5 ${GIVES[part.item] ?? "shrink-0"}`}
-          >
-            {i > 0 && (
-              <span aria-hidden="true" className="shrink-0">
-                ·
+      {/* Pulled left by a dot's width, which cuts off the dot of whichever part comes first. */}
+      <p data-find-skip className="-ml-[15px] flex min-w-0 items-center whitespace-nowrap text-[11.5px] text-[var(--text-muted)]">
+        {parts.map((part) => {
+          const gives = GIVES[part.item];
+          return (
+            <span
+              key={part.item}
+              className={gives ? `flex h-5 min-w-0 flex-wrap overflow-hidden ${gives}` : "shrink-0"}
+            >
+              {gives && <span className="h-5" />}
+              <span className={gives ? `${PART} min-w-0 max-w-max grow basis-9` : PART}>
+                <span aria-hidden="true" className="w-[15px] shrink-0 text-center">
+                  ·
+                </span>
+                {part.item === "files" && onFiles ? (
+                  <button
+                    type="button"
+                    aria-expanded={!!filesOpen}
+                    onClick={onFiles}
+                    className="-mx-1 flex h-5 items-center gap-1 rounded px-1 hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)] hover:text-[var(--text-primary)]"
+                  >
+                    {part.text}
+                    {part.lines && <LineCounts {...part.lines} />}
+                    <ChevronDown size={11} aria-hidden="true" className={filesOpen ? "rotate-180" : ""} />
+                  </button>
+                ) : (
+                  <span className="min-w-0 truncate">{part.text}</span>
+                )}
               </span>
-            )}
-            {part.item === "files" && onFiles ? (
-              <button
-                type="button"
-                aria-expanded={!!filesOpen}
-                onClick={onFiles}
-                className="-mx-1 flex h-5 items-center gap-1 rounded px-1 hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)] hover:text-[var(--text-primary)]"
-              >
-                {part.text}
-                {part.lines && <LineCounts {...part.lines} />}
-                <ChevronDown size={11} aria-hidden="true" className={filesOpen ? "rotate-180" : ""} />
-              </button>
-            ) : (
-              <span className="min-w-0 truncate">{part.text}</span>
-            )}
-          </span>
-        ))}
+            </span>
+          );
+        })}
       </p>
     </Tooltip>
   );

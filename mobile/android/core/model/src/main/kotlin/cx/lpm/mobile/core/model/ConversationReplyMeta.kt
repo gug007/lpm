@@ -74,7 +74,7 @@ data class ConversationReplyMeta(
         ): ConversationReplyMeta? {
             val last = reply.lastOrNull() ?: return null
             val started = prompt?.startsTurn == true
-            val turn = prompt?.takeIf { it.opensTurn }?.turn
+            val turn = prompt?.takeIf { it.startsTurn }?.turn
             val changes = if (started && files) ConversationChanges.of(items, least = 1) else null
             if (turn == null && last.at == null && worked == null && changes == null) return null
             return ConversationReplyMeta(turn, last.at, worked, changes, workLine)

@@ -20,7 +20,7 @@ struct ConversationReplyMeta: Equatable {
           worked: TimeInterval? = nil, files: Bool = true, workLine: Bool = false) {
         guard let last = reply.last else { return nil }
         let started = prompt?.startsTurn == true
-        turn = prompt?.opensTurn == true ? prompt?.turn : nil
+        turn = started ? prompt?.turn : nil
         at = last.at
         self.worked = worked
         changes = started && files ? ConversationChanges(items[...], least: 1) : nil

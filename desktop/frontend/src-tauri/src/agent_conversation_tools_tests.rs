@@ -113,6 +113,10 @@ fn a_failure_says_how() {
         "denied"
     );
     assert_eq!(
+        failed("The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said:\nUse todo.txt instead\nand skip the rest").1,
+        "denied · Use todo.txt instead"
+    );
+    assert_eq!(
         failed("<tool_use_error>File has not been read yet.</tool_use_error>").1,
         "File has not been read yet."
     );

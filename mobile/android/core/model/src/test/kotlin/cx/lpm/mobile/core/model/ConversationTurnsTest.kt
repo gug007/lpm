@@ -535,7 +535,8 @@ class ConversationTurnsTest {
             ConversationItem.parse(
                 Json.parseToJsonElement(
                     """{"id":"b","kind":"notice","notice":"background",
-                        "text":"Background command finished","at":${at(4)}}"""
+                        "text":"Background command finished","at":${at(4)},
+                        "turn":{"model":"claude-opus-5-5"}}"""
                 ).jsonObject
             )
         )
@@ -552,9 +553,11 @@ class ConversationTurnsTest {
         )
         val done = rows(items)
         assertEquals(listOf("p1", "started", "p2", "four", "b", "work:b", "t2"), done.map { it.id })
+        val replies = done.filterIsInstance<ConversationRow.Reply>()
+        assertEquals(listOf("started", "four", "t2"), replies.map { it.id })
         assertEquals(
-            listOf("started", "four", "t2"),
-            done.filterIsInstance<ConversationRow.Reply>().map { it.id }
+            listOf(null, null, "claude-opus-5-5"),
+            replies.map { it.meta?.turn?.model }
         )
         assertEquals("b", ids(items.take(5), live = true).last())
     }

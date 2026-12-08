@@ -13,8 +13,10 @@ export interface AgentDialogTab {
   current: boolean;
 }
 
-// "☐ Color", or "←  ☐ Color  ☒ Size  ✔ Submit  →".
-export const FORM_TABS = /^\s*(?:←\s*)?[☐☒✔]\s/;
+// "☐ Color", or "←  ☐ Color  ☒ Size  ✔ Submit  →". From Claude Code 2.1.339,
+// "Ask · Color", or "Ask  Color   Size ✔   Submit".
+export const FORM_TABS = /^\s*(?:(?:←\s*)?[☐☒✔]\s|Ask(?: · | {2,})\S)/;
+export const ASK_TABS = /^\s*Ask(?: · | {2,})(?=\S)/;
 const TAB_SPLIT = /\s{2,}(?=[☐☒✔]\s)/;
 const NOTE = /^\s*Notes:\s?(.*?)\s*$/;
 // What the notes row says while it holds nothing: before n, and once open.
@@ -23,6 +25,9 @@ const NO_NOTE = /^(?:press n to add notes|add notes on this design…?)$/i;
 const CHOSEN = /\s✔$/;
 const REVIEW_QUESTION = /^\s*●\s+(.*)$/;
 const REVIEW_ANSWER = /^\s*→\s+(.*)$/;
+// "Color:  Red", under the "Ask" tabs.
+const ASK_REVIEW = /^\s*(\S.*?):\s{2,}(\S.*)$/;
+const REVIEW_TITLE = "Review your answers";
 const PREVIEW_ROW = /\s│(.*)│\s*$/;
 
 const RIGHT = "\x1b[C";
@@ -35,6 +40,13 @@ const CLEAR_LINE = "\x15";
 /** The tabs a form's tabs row names, none of them current: the screen's text
  *  can't tell which is (see withCurrentTab). */
 export function readTabs(row: string): AgentDialogTab[] {
+  if (ASK_TABS.test(row)) {
+    const labels = row.replace(ASK_TABS, "").trim().split(/\s{2,}/);
+    return labels.map((tab, i) => {
+      const { label, chosen } = chosenLabel(tab);
+      return { label, done: chosen || i === labels.length - 1, current: false };
+    });
+  }
   return row
     .trim()
     .replace(/^←\s*/, "")
@@ -46,7 +58,7 @@ export function readTabs(row: string): AgentDialogTab[] {
 /** `tabs` with the one drawn highlighted marked current: `lit` is the text of
  *  the tabs row's highlighted cells, its box and label. */
 export function withCurrentTab(tabs: AgentDialogTab[], lit: string): AgentDialogTab[] {
-  const label = lit.trim().replace(/^[☐☒✔]\s*/, "");
+  const { label } = chosenLabel(lit.trim().replace(/^[☐☒✔]\s*/, ""));
   if (!label || !tabs.some((tab) => tab.label === label)) return tabs;
   return tabs.map((tab) => ({ ...tab, current: tab.label === label }));
 }
@@ -80,6 +92,17 @@ export function readReview(body: string[]): { question: string; details: string[
     question: rows.slice(0, first).map((row) => row.trim()).join(" "),
     details: pairs.map(([asked, answer]) => `${asked} → ${answer}`),
   };
+}
+
+/** The same, under the "Ask" tabs: each question's tab and its answer. */
+export function readAskReview(body: string[]): { question: string; details: string[] } {
+  const details: string[] = [];
+  for (const row of body.filter(Boolean)) {
+    const pair = ASK_REVIEW.exec(row);
+    if (pair) details.push(`${pair[1]} → ${pair[2].trim()}`);
+    else if (details.length) details[details.length - 1] += ` ${row.trim()}`;
+  }
+  return { question: REVIEW_TITLE, details };
 }
 
 /** The preview box's rows, between its top (`top`) and bottom (`bottom`)

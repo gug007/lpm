@@ -33,6 +33,7 @@ import { isLinux, isMac, isWindows } from "../platform";
 import { ConsoleContextMenu } from "./terminal/ConsoleContextMenu";
 import { quoteSelectionInPrompt, quoteTarget } from "./terminal/quoteInPrompt";
 import { ArrowDownIcon } from "./terminal/icons";
+import { coveredSize, shownElsewhere } from "./terminal/coveredSize";
 import { followPtySize } from "./terminal/followPtySize";
 import { applyFilterQuery, FilterMirror } from "./terminal/FilterMirror";
 import {
@@ -72,6 +73,7 @@ import {
   onMirrorSnapshot,
   broadcastMirrorAcking,
   onMirrorAcking,
+  type MirrorSize,
 } from "../mirror";
 import {
   amControlOwner,
@@ -311,6 +313,8 @@ interface InteractiveSession {
   // this window becomes the control owner: a no-op fit() emits no onResize, so
   // the size would otherwise never reach the PTY.
   reassertSize?: () => void;
+  // Size the PTY while this window shows its chat in place of it.
+  resizeCovered?: (size: MirrorSize) => void;
   destroy: () => void;
 }
 
@@ -1029,6 +1033,14 @@ function createInteractiveSession(
     }
   };
 
+  session.resizeCovered = ({ cols, rows }) => {
+    if (IS_MIRROR_WINDOW) return broadcastMirrorDesired(terminalId, { cols, rows });
+    try {
+      term.resize(cols, rows);
+    } catch {}
+    driveOwnerSize(cols, rows);
+  };
+
   // Drive the PTY (and mirror) from a local fit only when this window holds size
   // authority. Without the focus gate an unfocused owner's ResizeObserver — e.g.
   // triggered by the mirror re-laying-out the owner's panes after a forwarded
@@ -1685,6 +1697,26 @@ export function InteractivePane({
       }
     });
   }, [visible, covered]);
+
+  useEffect(() => {
+    if (!visible || !covered) return;
+    let on = true;
+    const size = async () => {
+      const session = sessionRef.current;
+      if (!session || session.sessionDead || !coveredSize(session.term)) return;
+      if (await shownElsewhere(terminalId).catch(() => true)) return;
+      const wanted = on && !session.sessionDead ? coveredSize(session.term) : null;
+      if (wanted) session.resizeCovered?.(wanted);
+    };
+    void size();
+    const off = onControlChange((id) => {
+      if (id === terminalId) void size();
+    });
+    return () => {
+      on = false;
+      off();
+    };
+  }, [terminalId, visible, covered]);
 
   // Presence + focus-follows control: while its pane is the visible active tab,
   // this window shows the terminal. If the window is focused it OWNS it (claim →

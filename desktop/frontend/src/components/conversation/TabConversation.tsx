@@ -4,6 +4,7 @@ import type { AgentSessionRef } from "../../agentSession";
 import type { AgentSessionSummary } from "../../agentSessions";
 import { providerMeta } from "../../agentStatus";
 import { setAgentTabView } from "../../conversation/agentTabView";
+import { heldFromPanel } from "../../conversation/heldFromPanel";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
 import { toast } from "../../notifications/toast";
 import { joinAbs, relTo } from "../../path";
@@ -91,13 +92,14 @@ export function TabConversation({
     const toComposer = (text: string) => {
       if (!insertComposerText(terminalId, historyKey, text, true)) useComposerStore.getState().setOpen(true);
     };
-    const agentAway = () =>
-      heldFromShell({
-        projectName,
-        terminalId,
-        agent: providerMeta(latest.current.session.provider).short,
-        launchCmd: latest.current.launchCmd,
-      });
+    const agentAway = () => {
+      const { session, launchCmd } = latest.current;
+      const agent = providerMeta(session.provider).short;
+      return (
+        heldFromShell({ projectName, terminalId, agent, launchCmd }) ||
+        (session.provider === "claude" && heldFromPanel(terminalId))
+      );
+    };
     const tab: PromptComposerTab = {
       terminalId,
       historyKey,

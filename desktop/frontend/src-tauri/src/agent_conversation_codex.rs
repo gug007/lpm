@@ -260,6 +260,7 @@ fn notice(notice: NoticeKind, text: &str) -> Body {
     Body::Notice {
         text: text.into(),
         notice,
+        turn: None,
     }
 }
 

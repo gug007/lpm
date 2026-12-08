@@ -10,9 +10,11 @@
 // questions and plans a text box to answer in (agentDialogInput.ts).
 
 import {
+  ASK_TABS,
   chosenLabel,
   DOWN,
   FORM_TABS,
+  readAskReview,
   readNote,
   readPreview,
   readReview,
@@ -112,15 +114,22 @@ const CONFIRM_HINT = /\benter to (?:confirm|select)\b/i;
 // The rule a named session's name is drawn in, under the dialog's hint.
 export const NAMED_RULE = /^\s*[─━]{2,} \S.*? [─━]+\s*$/;
 const MAX_FOOTER_LINES = 3;
+// Under the "Ask" tabs the last option is the text box, whose text wraps over
+// as many rows as it needs, down to this hint.
+const ASK_HINT = /^\s*↑\/↓ to navigate · /;
+const MAX_BOX_LINES = 20;
+const SUBMIT_ANSWERS = /^submit answers$/i;
 
 function lastOptionRow(lines: string[]): number {
+  const hint = lines.findLast((line) => !isBlank(line));
+  const most = hint && ASK_HINT.test(hint) ? MAX_BOX_LINES : MAX_FOOTER_LINES;
   let footer = 0;
   for (let i = lines.length - 1; i >= 0; i--) {
     if (OPTION.test(lines[i])) return i;
     // A numbered message the user just sent reads like options, but has the
     // prompt below it.
     if (PROMPT_ROW.test(lines[i])) return -1;
-    if (!isBlank(lines[i]) && !ANY_RULE.test(lines[i]) && ++footer > MAX_FOOTER_LINES) return -1;
+    if (!isBlank(lines[i]) && !ANY_RULE.test(lines[i]) && ++footer > most) return -1;
   }
   return -1;
 }
@@ -152,13 +161,16 @@ function readOptions(
   first: number,
   last: number,
   cols: number,
+  ask: boolean,
 ): Pick<AgentDialog, "options" | "submit"> {
   const options: AgentDialogOption[] = [];
   const ruled: boolean[] = [];
   let rule = false;
   let submit: AgentDialogOption | undefined;
   let above = 0;
-  for (let i = first; i <= last; i++) {
+  let end = last;
+  while (ask && end + 1 < lines.length && !isBlank(lines[end + 1])) end++;
+  for (let i = first; i <= end; i++) {
     const line = lines[i];
     const width = line.trimEnd().length;
     const m = OPTION.exec(line);
@@ -197,7 +209,7 @@ function readOptions(
     if (!box) return { ...option, label };
     return { ...option, label: label.slice(box[0].length), checked: box[1] !== " " };
   });
-  return { options: withInputs(read, ruled, lines.slice(last + 1)), ...(submit && { submit }) };
+  return { options: withInputs(read, ruled, lines.slice(last + 1), ask), ...(submit && { submit }) };
 }
 
 /** The rows with the preview box beside the options cut away, and the notes
@@ -217,11 +229,11 @@ function withoutPreview(lines: string[]): (Pick<AgentDialog, "preview" | "note">
   return { rows, preview: readPreview(lines, top, bottom), ...(note !== undefined && { note }) };
 }
 
-/** A form's tabs, from its row above the question, up to where the dialog starts. */
-function formTabs(lines: string[], first: number): AgentDialogTab[] | undefined {
+/** A form's row of tabs above the question, up to where the dialog starts. */
+function tabsRow(lines: string[], first: number): string | undefined {
   for (let i = first - 1; i >= 0 && first - i <= MAX_BODY_LINES * 2; i--) {
     if (SOLID_RULE.test(lines[i]) || TRANSCRIPT_LINE.test(lines[i])) return undefined;
-    if (FORM_TABS.test(lines[i])) return readTabs(lines[i]);
+    if (FORM_TABS.test(lines[i])) return lines[i];
   }
   return undefined;
 }
@@ -231,12 +243,15 @@ function readDialog(lines: string[], cols: number): AgentDialog | null {
   if (last < 0) return null;
   const first = firstOptionRow(lines, last);
   if (first < 0) return null;
-  const { options: read, submit } = readOptions(lines, first, last, cols);
+  const row = tabsRow(lines, first);
+  const ask = row !== undefined && ASK_TABS.test(row);
+  const submits = ask && SUBMIT_ANSWERS.test(OPTION.exec(lines[first])![4]);
+  const { options: read, submit } = readOptions(lines, first, last, cols, ask && !submits);
   const options = read.filter((option) => option.key.length === 1);
   if (options.length < 2 || !(options.some((option) => option.selected) || submit?.selected)) return null;
   const body = readBody(lines, first);
-  const tabs = formTabs(lines, first);
-  const review = tabs && readReview(body);
+  const tabs = row === undefined ? undefined : readTabs(row);
+  const review = submits ? readAskReview(body) : tabs && readReview(body);
   return {
     ...(review || splitBody(body, cols)),
     options,

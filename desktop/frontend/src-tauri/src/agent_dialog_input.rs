@@ -3,15 +3,18 @@
 // plan's "Tell Claude what to change"), and "Chat about this", which ends the
 // question to talk it over in a message. Text typed into a box shows in place
 // of its label, so a box is also known by where it sits: over "Chat about
-// this", past the rule, or over the hint that Shift+Tab approves a plan with it.
+// this", past the rule, last under the "Ask" tabs, or over the hint that
+// Shift+Tab approves a plan with it.
 // The twin of src/agentDialogInput.ts: keep the two in step.
 use super::{is_blank, re, refuses, AgentDialog, AgentDialogOption, ANY_RULE, SUBMIT_KEY};
 use regex::Regex;
 use std::sync::LazyLock;
 
 static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| {
-    re(r"(?i)^(?:type something\.?|tell \S+ what to change|yes, and tell \S+ what to do next)$")
+    re(r"(?i)^(?:type something(?: else)?\.?|tell \S+ what to change|yes, and tell \S+ what to do next)$")
 });
+static SOMETHING_ELSE: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)^type something else\.?$"));
 static CHAT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^chat about this$"));
 static APPROVE_HINT: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^\s*shift\+tab to approve with this feedback\s*$"));
@@ -40,10 +43,12 @@ const MAX_TEXT_CHARS: usize = 1000;
 /// their text boxes and "Chat about this" marked. A box holding text is named
 /// by what it is, and holds the text. `below` is the rows under the last. Where
 /// its hint offers Tab to amend, the first answer and the no are marked `amends`.
+/// Under the "Ask" tabs (`ask`) the last is a box.
 pub(super) fn with_inputs<S: AsRef<str>>(
     options: Vec<AgentDialogOption>,
     ruled: &[bool],
     below: &[S],
+    ask: bool,
 ) -> Vec<AgentDialogOption> {
     let plan = below
         .iter()
@@ -66,7 +71,10 @@ pub(super) fn with_inputs<S: AsRef<str>>(
             }
             let placeholder = PLACEHOLDER.is_match(&option.label)
                 || (amend && AMENDED_NO.is_match(&option.label));
-            let own = chats.get(i + 1) == Some(&true) && ruled.get(i + 1) == Some(&true);
+            let own = match chats.get(i + 1) {
+                Some(chat) => *chat && ruled.get(i + 1) == Some(&true),
+                None => ask,
+            };
             let approves = plan && i == last;
             option.typed = placeholder || own || approves;
             if !option.typed {
@@ -75,11 +83,18 @@ pub(super) fn with_inputs<S: AsRef<str>>(
             }
             option.input = true;
             option.approves = approves;
-            if placeholder {
+            if placeholder && !SOMETHING_ELSE.is_match(&option.label) {
                 option.text = Some(String::new());
             } else {
                 let name = if approves { PLAN_CHANGE } else { OWN_ANSWER };
-                option.text = Some(std::mem::replace(&mut option.label, name.into()));
+                let mut text = std::mem::replace(&mut option.label, name.into());
+                let rest = if own { std::mem::take(&mut option.description) } else { String::new() };
+                if placeholder {
+                    text.clear();
+                } else if !rest.is_empty() {
+                    text = format!("{text} {rest}");
+                }
+                option.text = Some(text);
             }
             option
         })

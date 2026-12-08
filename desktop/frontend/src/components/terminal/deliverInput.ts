@@ -18,6 +18,8 @@ import {
   crWasSwallowed,
 } from "./submitGate";
 
+const ANSWER_FIRST_MS = 5000;
+
 export const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|tiff?|heic|heif)$/i;
 
 // Permissive match so a label change ("[Image #1]" → "[Image:" …) still counts.
@@ -58,6 +60,8 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   if (screenDialog(session.term)) {
     toast.error("Answer the question first", {
       description: "The agent is waiting for an answer, and Enter would pick the highlighted one. Your message is still here.",
+      // The answers are under it, at the foot of the chat.
+      duration: ANSWER_FIRST_MS,
     });
     return false;
   }
