@@ -1,5 +1,6 @@
 import {
   AI_AGENTS_PATH,
+  WATCH_PATH,
   AUTOMATIONS_PATH,
   CHAT_VIEW_PATH,
   COPY_TEXT_PATH,
@@ -90,6 +91,7 @@ export const FOOTER_GROUPS: FooterGroup[] = [
       { href: COPY_TEXT_PATH, label: "Copy text from Claude Code" },
       { href: PARALLEL_PATH, label: "Run Claude Code in parallel" },
       { href: AUTOMATIONS_PATH, label: "Schedule Claude Code tasks" },
+      { href: WATCH_PATH, label: "AI agents on Apple Watch" },
       { href: CONNECT_AGENTS_PATH, label: "Connect AI agents" },
       { href: CLAUDE_ACCOUNTS_PATH, label: "Multiple Claude accounts" },
       { href: SKILLS_PATH, label: "Agent skills" },

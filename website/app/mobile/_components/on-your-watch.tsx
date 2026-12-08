@@ -1,5 +1,8 @@
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { SectionHeader } from "@/components/section-header";
+import { WATCH_PATH } from "@/lib/links";
 
 // Real Watch screens from the simulator, against lpm Link's sample projects.
 const SCREENS: { src: string; title: string; body: string; alt: string }[] = [
@@ -61,6 +64,15 @@ export default function OnYourWatch() {
           Works with lpm Link on your iPhone nearby, on watchOS 10 or later.
           Answers need your Watch unlocked on your wrist.
         </p>
+        <div className="mt-4 text-center">
+          <Link
+            href={WATCH_PATH}
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-gray-700 transition-colors hover:text-gray-950 dark:text-gray-300 dark:hover:text-white"
+          >
+            Everything lpm does on Apple Watch
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          </Link>
+        </div>
       </div>
     </section>
   );
