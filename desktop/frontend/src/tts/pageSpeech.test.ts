@@ -29,6 +29,13 @@ describe("pageSpeech", () => {
     expect(speech.text).toBe("Run this:\nThen lint it.");
   });
 
+  it("reads a block of plain text marked to speak, each line on its own", () => {
+    const speech = page("<pre data-speech><code>Say hi.\nThen  wave\n\nbye</code></pre><pre>npm test</pre>");
+    expect(speech.text).toBe("Say hi.\nThen wave\nbye");
+    expect(speech.words.map((w) => w.range.toString())).toEqual(["Say", "hi", "Then", "wave", "bye"]);
+    expect(sentenceRange(speech, speech.words[3]).toString()).toBe("Then  wave");
+  });
+
   it("skips links and decoration, and reads a file's path as the file", () => {
     const speech = page("<p>✅ Fixed src/components/App.tsx: see https://example.com/x and/or 2024/01/02 under /docs/api.</p>");
     expect(speech.text).toBe("Fixed App.tsx: see and/or 2024/01/02 under /docs/api.");

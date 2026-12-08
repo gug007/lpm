@@ -1,12 +1,10 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { ensureLang, tokenizeLines, tokenStyle, type Token } from "../highlight";
+import { isPlainTextLang, isProseLang } from "./codeBlockInfo";
 import { CodeRevealContext } from "./codeRun";
 import { renderWithLinks } from "./messageLinks";
 
-// A fence with no language, or a prose one, holds words (an agent's draft of a
-// reply, a quoted message), which wrap; code keeps its lines and scrolls.
-const PROSE_LANGS = new Set(["", "text", "txt", "plain", "plaintext", "markdown", "md"]);
 // Past this many lines a block folds to its first fifteen or so.
 const FOLD_LINES = 25;
 
@@ -46,11 +44,12 @@ export function MessageCodeLines({ code, lang }: { code: string; lang: string })
   }, [code]);
   const folds = count > FOLD_LINES && !revealed;
   const folded = folds && !whole;
-  const wrap = PROSE_LANGS.has(lang.toLowerCase()) ? "whitespace-pre-wrap break-words" : "overflow-x-auto";
+  const wrap = isProseLang(lang) ? "whitespace-pre-wrap break-words" : "overflow-x-auto";
   return (
     <>
       <div className="relative">
         <pre
+          data-speech={isPlainTextLang(lang) || undefined}
           className={`select-text px-3 py-2 text-[12.5px] leading-5 ${wrap} ${folded ? "max-h-[19rem] overflow-y-hidden" : ""}`}
         >
           <code className="font-mono">

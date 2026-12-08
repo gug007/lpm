@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrowserOpenURL } from "../../bridge/runtime";
+import { pageSpeech } from "../tts/pageSpeech";
 import { MessageMarkdown } from "./MessageMarkdown";
 
 vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: vi.fn() }));
@@ -49,6 +50,16 @@ describe("MessageMarkdown", () => {
     expect(pre().className).toContain("whitespace-pre-wrap");
     expect(pre().className).not.toContain("overflow-x-auto");
     expect(pre().textContent).toBe(draft);
+  });
+
+  it("reads a block of plain text aloud, a line at a time, but not code", async () => {
+    await show(
+      "Short clips\n\n```text\n/explaincast Bitcoin in 30 seconds --vertical\nWhat happens next\n```\n\n" +
+        "```\nNo language either\n```\n\n```bash\nnpm test\n```\n\nTip: say who it's for.",
+    );
+    expect(pageSpeech(host).text).toBe(
+      "Short clips\n/explaincast Bitcoin in 30 seconds --vertical\nWhat happens next\nNo language either\nTip: say who it's for.",
+    );
   });
 
   it("keeps code on its own lines, scrolling sideways", async () => {

@@ -73,7 +73,7 @@ class SpeechStoreTest {
 
         assertEquals(ReadAloudResult.Stopped, f.toggle(DOC))
         assertEquals(Mode.Idle, f.store.state.value.mode)
-        assertEquals(ReadAloudResult.NothingToRead, f.toggle("```\nnpm test\n```"))
+        assertEquals(ReadAloudResult.NothingToRead, f.toggle("```bash\nnpm test\n```"))
         assertEquals(Mode.Idle, f.store.state.value.mode)
     }
 

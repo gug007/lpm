@@ -13,8 +13,8 @@ struct SpeechSegment: Identifiable {
 
 /// Turns an automation's markdown into text worth listening to. Read literally, a
 /// result is unlistenable: heading hashes become "hash hash hash" and a single
-/// link swallows twenty seconds of URL. Link targets, emphasis markers, fences and
-/// rules all come out; link text, list items and table cells stay.
+/// link swallows twenty seconds of URL. Link targets, emphasis markers, code and
+/// rules all come out; link text, list items, table cells and a fence of plain text stay.
 enum SpeechText {
     static func segments(_ markdown: String) -> [SpeechSegment] {
         var out: [SpeechSegment] = []
@@ -31,8 +31,12 @@ enum SpeechText {
             // splits the syntax in half and leaves the halves unrecognizable.
             let text = stripNotation(block.text)
             switch block.kind {
+            case .code where block.isPlainText:
+                for line in text.components(separatedBy: "\n") {
+                    emitSentences(line, id: block.id, emit: emit)
+                }
             case .code, .rule:
-                continue // a fence read aloud is noise, not information
+                continue // code read aloud is noise, not information
             case .heading:
                 emit(text, block: block.id, pause: 0.5)
             case .listItem:
@@ -67,8 +71,11 @@ enum SpeechText {
             return
         }
 
-        let joined = lines.joined(separator: " ")
-        let parts = sentences(joined)
+        emitSentences(lines.joined(separator: " "), id: id, emit: emit)
+    }
+
+    private static func emitSentences(_ text: String, id: Int, emit: (String, Int, TimeInterval) -> Void) {
+        let parts = sentences(text)
         for (i, s) in parts.enumerated() {
             emit(s, id, i == parts.count - 1 ? 0.3 : 0.1)
         }

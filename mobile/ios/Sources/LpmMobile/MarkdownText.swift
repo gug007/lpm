@@ -101,14 +101,14 @@ struct MarkdownText: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .code(let wraps, let language, let file):
-            MarkdownCodeBlock(code: block.text, language: language, file: file, wraps: wraps, run: run, link: link)
+            MarkdownCodeBlock(code: block.text, language: language, file: file, wraps: wraps, run: run, link: link,
+                              reading: block.id == speakingBlock)
         case .rule:
             Divider().padding(.vertical, 2)
         }
     }
 
-    /// Code blocks paint their own background and are never spoken, so they stay
-    /// out of the highlight.
+    /// Code blocks paint their own background, so one being read tints itself.
     private func highlight(_ block: MarkdownBlock) -> Color {
         guard block.id == speakingBlock, !block.isCode else { return .clear }
         return Color.accentColor.opacity(Self.speakingOpacity)
@@ -150,6 +150,12 @@ struct MarkdownBlock: Identifiable {
     let text: String
 
     var isCode: Bool { if case .code = kind { return true }; return false }
+
+    /// A fence of plain words, with no language or a text one, which reading aloud reads.
+    var isPlainText: Bool {
+        if case .code(_, let language, _) = kind { return Self.plainTextLanguages.contains(language.lowercased()) }
+        return false
+    }
 }
 
 extension MarkdownBlock {
@@ -245,7 +251,8 @@ extension MarkdownBlock {
         return blocks
     }
 
-    private static let proseLanguages: Set<String> = ["", "text", "txt", "plain", "plaintext", "markdown", "md"]
+    private static let plainTextLanguages: Set<String> = ["", "text", "txt", "plain", "plaintext"]
+    private static let proseLanguages = plainTextLanguages.union(["markdown", "md"])
 
     /// A fence that holds words rather than code, by the language that opens it.
     private static func codeKind(_ opening: String) -> Kind {

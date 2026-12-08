@@ -9,7 +9,7 @@
 {"markdown":"Also www.example.org and <https://auto.link/x>.","segments":[{"block":0,"pauseMs":300,"text":"Also and"}]}
 {"markdown":"This is *emphasis*, __strong__, ~~struck~~ and `code`.","segments":[{"block":0,"pauseMs":300,"text":"This is emphasis, strong, struck and code."}]}
 {"markdown":"Unclosed *emphasis and **bold here. Stray_underscore_name.","segments":[{"block":0,"pauseMs":100,"text":"Unclosed emphasis and bold here."},{"block":0,"pauseMs":300,"text":"Stray underscore name."}]}
-{"markdown":"```\nnpm install\nnpm test\n```\n\nAfter the fence.","segments":[{"block":1,"pauseMs":300,"text":"After the fence."}]}
+{"markdown":"```\nnpm install\nnpm test\n```\n\nAfter the fence.","segments":[{"block":0,"pauseMs":300,"text":"npm install"},{"block":0,"pauseMs":300,"text":"npm test"},{"block":1,"pauseMs":300,"text":"After the fence."}]}
 {"markdown":"Before\n\n---\n\nAfter the rule.\n\n***\n\n___","segments":[{"block":0,"pauseMs":300,"text":"Before"},{"block":2,"pauseMs":300,"text":"After the rule."}]}
 {"markdown":"| Package | Current | Latest |\n|---|:--:|---:|\n| react | 18.2 | 18.3 |\n| # | - | — |\n| next | 14.1 | 14.2 |","segments":[{"block":0,"pauseMs":350,"text":"Package, Current, Latest"},{"block":0,"pauseMs":350,"text":"react, 18.2, 18.3"},{"block":0,"pauseMs":350,"text":"next, 14.1, 14.2"}]}
 {"markdown":"Intro line\n| a | b |\n|---|---|\n| 1 | 2 |\ntrailing line","segments":[{"block":0,"pauseMs":200,"text":"Intro line"},{"block":0,"pauseMs":350,"text":"a, b"},{"block":0,"pauseMs":350,"text":"1, 2"},{"block":0,"pauseMs":200,"text":"trailing line"}]}
@@ -52,3 +52,5 @@
 {"markdown":"Tabs\tand  double  spaces   here.","segments":[{"block":0,"pauseMs":300,"text":"Tabs and double spaces here."}]}
 {"markdown":"Ellipsis… then more… end","segments":[{"block":0,"pauseMs":300,"text":"Ellipsis… then more… end"}]}
 {"markdown":"Trailing spaces.   \nNext line.  ","segments":[{"block":0,"pauseMs":100,"text":"Trailing spaces."},{"block":0,"pauseMs":300,"text":"Next line."}]}
+{"markdown":"Short clips\n\n```text\n/explaincast Bitcoin in 30 seconds --vertical\nSay hi. Then wave\n```\n\nTip: say who it's for.","segments":[{"block":0,"pauseMs":300,"text":"Short clips"},{"block":1,"pauseMs":300,"text":"/explaincast Bitcoin in 30 seconds --vertical"},{"block":1,"pauseMs":100,"text":"Say hi."},{"block":1,"pauseMs":300,"text":"Then wave"},{"block":2,"pauseMs":200,"text":"Tip."},{"block":2,"pauseMs":300,"text":"Say who it's for."}]}
+{"markdown":"Run it:\n\n```TS\nconst x = 1;\n```\n\n~~~plaintext\nplain words\n~~~","segments":[{"block":0,"pauseMs":300,"text":"Run it:"},{"block":2,"pauseMs":300,"text":"plain words"}]}

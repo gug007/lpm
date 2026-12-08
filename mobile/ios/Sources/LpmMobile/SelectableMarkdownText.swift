@@ -57,7 +57,8 @@ struct SelectableMarkdownText: View {
                         .accessibilityLabel("Ask: \(text)")
                     }
                 case .code(let code, let language, let wraps, let file):
-                    MarkdownCodeBlock(code: code, language: language, file: file, wraps: wraps, run: run, link: link)
+                    MarkdownCodeBlock(code: code, language: language, file: file, wraps: wraps, run: run, link: link,
+                                      reading: mark?.block == piece.id)
                 case .rule:
                     Divider().padding(.vertical, 2)
                 }

@@ -25,6 +25,20 @@ describe("markdownToSpeech", () => {
     expect(out).toContain("Done.");
   });
 
+  it("reads a fence of plain text a line at a time", () => {
+    const blocks = speechBlocks(
+      "Try:\n\n```text\n/explaincast Bitcoin --vertical\nOne more\n```\n\n```\nBare words\n```\n\n" +
+        "```notes.txt\nNamed file\n```\n\n```ts title=\"a.txt\"\nconst x = 1;\n```",
+    );
+    expect(blocks).toEqual([
+      { line: 1, text: "Try:" },
+      { line: 4, text: "/explaincast Bitcoin --vertical" },
+      { line: 5, text: "One more" },
+      { line: 9, text: "Bare words" },
+      { line: 13, text: "Named file" },
+    ]);
+  });
+
   it("reads table rows as cells and drops the separator", () => {
     const out = markdownToSpeech("| # | Title |\n|---|-------|\n| 6 | MCP for LLMs |");
     expect(out).toContain("Title");
@@ -65,7 +79,7 @@ describe("speakingLineAt", () => {
   });
 
   it("returns null for text with nothing speakable", () => {
-    expect(speakingLineAt(speechBlocks("```\ncode\n```"), 0.5)).toBeNull();
+    expect(speakingLineAt(speechBlocks("```ts\ncode\n```"), 0.5)).toBeNull();
   });
 
   it("maps blocks back to their source lines", () => {

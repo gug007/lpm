@@ -17,6 +17,8 @@ struct MarkdownCodeBlock: View {
     let wraps: Bool
     var run: ((String) -> Void)?
     var link: ((String) -> URL?)?
+    /// Being read aloud: a block of plain text is read, and tinted while it is.
+    var reading = false
     @State private var copied = false
     @State private var whole = false
     @State private var drawn: DiagramDrawing?
@@ -41,6 +43,13 @@ struct MarkdownCodeBlock: View {
         .background(Color(.secondarySystemBackground),
                     in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            if reading {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.accentColor.opacity(MarkdownText.speakingOpacity))
+                    .allowsHitTesting(false)
+            }
+        }
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(1.5))
