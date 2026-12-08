@@ -296,6 +296,13 @@ const LESSONS = {
       "Running agents in several projects at once? Choose how much each one tells you, mute a noisy one for a while, and give each a sound of its own, even your own file.",
     uploadDate: "2026-12-06T09:00:00+00:00",
   },
+  "claude-code-codex-apple-watch": {
+    id: "Pzxf6uRMTrc",
+    name: "Answer Claude Code or Codex from your Apple Watch",
+    description:
+      "Approve Claude Code's permission prompts, answer Codex's questions and reply to finished agents from your Apple Watch, with lpm and lpm Link.",
+    uploadDate: "2026-12-08T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

@@ -6630,5 +6630,123 @@
    85.9,
    "While it's on, that project stays out of the count on lpm's app icon, too."
   ]
+ ],
+ "claude-code-codex-apple-watch": [
+  [
+   0.5,
+   "Answer Claude Code or Codex from your Apple Watch."
+  ],
+  [
+   4.1,
+   "When an agent stops to ask you something, you can answer it from your wrist."
+  ],
+  [
+   8.5,
+   "Here's lpm on a computer."
+  ],
+  [
+   10.8,
+   "In saas-app, Claude Code wants permission to run a database migration."
+  ],
+  [
+   15.4,
+   "In auth-service, Codex has a question. Both are waiting on you."
+  ],
+  [
+   20.2,
+   "Open lpm on your Apple Watch."
+  ],
+  [
+   22.8,
+   "It lists every agent that needs you:"
+  ],
+  [
+   25.1,
+   "one wants permission, one has a question, and one has finished."
+  ],
+  [
+   29.3,
+   "Tap the permission to see what Claude wants to run."
+  ],
+  [
+   32.9,
+   "Below it are Deny, Allow, and Tell Claude, to say what to do instead."
+  ],
+  [
+   37.9,
+   "Tap Allow, and on the computer, Claude carries on with its work."
+  ],
+  [
+   43.3,
+   "Codex asks how many login tries a minute one address should get."
+  ],
+  [
+   47.9,
+   "Its choices are buttons, so tap 10 tries, and Codex keeps going."
+  ],
+  [
+   52.5,
+   "When an agent finishes, open it to see what it did."
+  ],
+  [
+   56,
+   "Then tap Reply, and pick a suggestion,"
+  ],
+  [
+   59,
+   "like Run the tests, or say your own."
+  ],
+  [
+   61.9,
+   "Once nothing needs you, tap the microphone to start new work."
+  ],
+  [
+   66.1,
+   "Say or type what should happen,"
+  ],
+  [
+   67.7,
+   "like: have Codex fix the login screen in mobile-app."
+  ],
+  [
+   71.4,
+   "Tap Done, and lpm turns it into a plan:"
+  ],
+  [
+   74.6,
+   "in mobile-app, start Codex, now."
+  ],
+  [
+   77.2,
+   "Tap Approve, and Codex starts on your computer."
+  ],
+  [
+   80.1,
+   "Add lpm to your watch face, and it shows how many agents need you,"
+  ],
+  [
+   84.8,
+   "so you know when to look."
+  ],
+  [
+   87.1,
+   "To set it up, pair lpm Link on your iPhone with lpm:"
+  ],
+  [
+   91.3,
+   "click plus above your projects,"
+  ],
+  [
+   92.9,
+   "then Phone. The Watch app comes with lpm Link."
+  ],
+  [
+   96.8,
+   "Now, when Claude Code or Codex stops for you,"
+  ],
+  [
+   100.3,
+   "you can answer from your wrist and keep it working."
+  ]
  ]
 }

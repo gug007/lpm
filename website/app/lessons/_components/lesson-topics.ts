@@ -115,6 +115,7 @@ const LESSONS: Record<YouTubeLessonId, { topic: TopicId; title: string }> = {
   "chat-mode": { topic: "agents", title: "Read an agent's work as a chat" },
   "lpm-read-aloud": { topic: "agents", title: "Hear an agent's answer read aloud" },
   "project-notifications": { topic: "agents", title: "Quiet a noisy project" },
+  "claude-code-codex-apple-watch": { topic: "devices", title: "Answer agents from your Apple Watch" },
 };
 
 export type LessonCardData = { lesson: YouTubeLessonId; title: string };

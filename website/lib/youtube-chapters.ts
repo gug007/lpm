@@ -451,4 +451,14 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [75, "All in one place"],
     ],
   },
+  "claude-code-codex-apple-watch": {
+    seconds: 107,
+    chapters: [
+      [0, "Needs you"],
+      [29, "Permissions"],
+      [43, "Questions and replies"],
+      [61, "Start new work"],
+      [80, "Watch face and setup"],
+    ],
+  },
 };

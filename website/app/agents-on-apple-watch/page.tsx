@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { RelatedPages } from "@/components/related-pages";
 import { AI_AGENTS_PATH, AUTOMATIONS_PATH, MOBILE_PATH, WATCH_PATH } from "@/lib/links";
-import { breadcrumbJsonLd, jsonLdString, webPageJsonLd } from "@/lib/structured-data";
+import { breadcrumbJsonLd, jsonLdString, webPageJsonLd, youtubeLessonJsonLd } from "@/lib/structured-data";
 import Cta from "./_components/cta";
 import Faq from "./_components/faq";
 import FeatureSection from "./_components/feature-section";
 import { FEATURES } from "./_components/features-data";
 import Hero from "./_components/hero";
 import Setup from "./_components/setup";
+import WatchLesson from "./_components/watch-lesson";
 
 // Google autocomplete offers "claude code apple watch app / notification",
 // "control claude code from apple watch" and "codex apple watch app".
@@ -63,6 +64,7 @@ const structuredData = [
     { name: "Home", path: "/" },
     { name: "AI agents on Apple Watch", path: WATCH_PATH },
   ]),
+  youtubeLessonJsonLd("claude-code-codex-apple-watch"),
 ];
 
 export default function AgentsOnAppleWatchPage() {
@@ -73,6 +75,7 @@ export default function AgentsOnAppleWatchPage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
+      <WatchLesson />
       {FEATURES.map((feature, i) => (
         <FeatureSection key={feature.id} feature={feature} tinted={i % 2 === 1} />
       ))}

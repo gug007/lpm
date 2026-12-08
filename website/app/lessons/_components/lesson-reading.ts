@@ -19,6 +19,7 @@ import {
   SKILLS_PATH,
   STATUSLINE_PATH,
   TOKEN_USAGE_PATH,
+  WATCH_PATH,
   WORKTREE_AGENTS_PATH,
 } from "@/lib/links";
 import type { YouTubeLessonId } from "@/lib/youtube-lessons";
@@ -61,6 +62,7 @@ const READING: Record<YouTubeLessonId, string[]> = {
   "chat-mode": [docsPath("agents"), CHAT_VIEW_PATH, AI_AGENTS_PATH, MOBILE_PATH],
   "lpm-read-aloud": [docsPath("agents"), CHAT_VIEW_PATH, AI_AGENTS_PATH],
   "project-notifications": [AI_AGENTS_PATH, docsPath("agents")],
+  "claude-code-codex-apple-watch": [WATCH_PATH, MOBILE_PATH],
   "manage-claude-code-codex-skills": [SKILLS_PATH],
   "organize-claude-code-codex-skills-folders": [SKILLS_PATH],
   "multiple-accounts": [

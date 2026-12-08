@@ -202,6 +202,10 @@ const LESSON_CAPTION: Record<
     heading: "Quiet a noisy project",
     blurb: "A short video: set a project to speak up only when it needs you, give it a sound of its own, and mute it until a time you pick.",
   },
+  "claude-code-codex-apple-watch": {
+    heading: "Answer Claude Code or Codex from your Apple Watch",
+    blurb: "A short video: allow a permission, pick an answer to a question, reply to a finished agent, and start new work with Talk, all from the Watch.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting
