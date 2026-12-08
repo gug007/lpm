@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
-const { REPO, CACHE, SRC, APP } = require("./paths");
+const { REPO, CACHE, SRC, PHONE_APP, WATCH_APP } = require("./paths");
 
 // [file, anchor, replacement] — each anchor must appear exactly once.
 const PATCHES = [
@@ -18,6 +18,10 @@ const PATCHES = [
   ["DemoTerminals.swift", "        seedTerminalFixtures()\n", "        seedTerminalFixtures()\n        shotPrefill()\n"],
   ["DemoTerminals.swift", "    private func claudeWelcome(", "    func claudeWelcome("],
   ["DemoTerminals.swift", "    private func claudeScriptSteps()", "    func claudeScriptSteps()"],
+  ["../Shared/LiveSnapshot.swift", "PushPayload.plaintext(blob: blob).flatMap {", "Data(base64Encoded: blob).flatMap {"],
+  ["../Shared/LiveSnapshot.swift", ".flatMap(PushPayload.seal)", ".map { $0.base64EncodedString() }"],
+  ["../Watch/NeedsYouView.swift", "    @State private var talking = false\n", "    @State private var talking = false\n    @State private var shotPath = ShotWatch.path\n"],
+  ["../Watch/NeedsYouView.swift", "        NavigationStack {\n", "        NavigationStack(path: $shotPath) {\n"],
 ];
 
 function applyPatches(sources) {
@@ -42,8 +46,10 @@ function build({ log = console.log } = {}) {
 
   const sources = path.join(SRC, "mobile/ios/Sources/LpmMobile");
   applyPatches(sources);
-  for (const f of fs.readdirSync(path.join(__dirname, "swift"))) {
-    fs.copyFileSync(path.join(__dirname, "swift", f), path.join(sources, f));
+  for (const [from, to] of [["swift", sources], ["swift-watch", path.join(sources, "../Watch")]]) {
+    for (const f of fs.readdirSync(path.join(__dirname, from))) {
+      fs.copyFileSync(path.join(__dirname, from, f), path.join(to, f));
+    }
   }
   execFileSync("xcodegen", ["generate", "--quiet"], { cwd: path.join(SRC, "mobile/ios"), stdio: "inherit" });
 
@@ -60,8 +66,10 @@ function build({ log = console.log } = {}) {
     const errors = String(e.stdout || "").split("\n").filter((l) => l.includes("error:")).slice(0, 10).join("\n");
     throw new Error(`build failed (log: ${logFile})\n${errors}`);
   }
-  if (!fs.existsSync(APP)) throw new Error(`build succeeded but ${APP} is missing`);
-  log(`built ${APP}`);
+  for (const app of [PHONE_APP, WATCH_APP]) {
+    if (!fs.existsSync(app.path)) throw new Error(`build succeeded but ${app.path} is missing`);
+  }
+  log(`built ${PHONE_APP.path}`);
 }
 
 module.exports = { build };

@@ -67,6 +67,8 @@ extension ConversationRow {
     /// - a finished turn's work, from its prompt to its answer, folds behind one
     ///   line, its neighbouring edits as one; a turn with no reply ends with the
     ///   files it changed, which a reply's own line says otherwise;
+    /// - a turn with no such fold, the live one, folds each run of steps the agent
+    ///   has written past behind a line of its own (`markOver`);
     /// - to-do updates draw as the list they leave: a finished turn's last one where
     ///   it happened, while the live turn's newest is pinned under the list (`livePlan`);
     /// - a plan put up for approval is a document of its own, kept out of the fold,
@@ -119,7 +121,7 @@ extension ConversationRow {
                 rows.append(.work(ConversationWork(turn: prompt.id, worked: worked, tally: work, rows: inner)))
                 rows += drawer.draw(turn[fold...], plan: plan, reply: reply, meta: meta)
             } else {
-                rows += drawer.draw(turn[...], plan: plan, reply: reply, meta: meta)
+                rows += markOver(drawer.draw(turn[...], plan: plan, reply: reply, meta: meta))
             }
             if let recap, let at = rows.lastIndex(where: { $0.id == recap.notice.id }) {
                 rows[at] = .stopped(recap.notice, recap: recap)

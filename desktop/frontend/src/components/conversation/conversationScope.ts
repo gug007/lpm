@@ -93,6 +93,8 @@ export interface ConversationState {
   revealed: boolean;
   /** The last entry, the only one a next step is offered under. */
   newest?: string;
+  /** The reply that offers the next steps it ends on: the last entry, between turns. */
+  nextSteps?: string;
   /** How long each stopped turn ran, by its notice. */
   stopped: ReadonlyMap<string, number>;
   /** The edit whose diff shows under its row: the newest in the turn the agent is on. */
@@ -105,6 +107,8 @@ export interface ConversationState {
   /** How full the context window is now, which the newest compaction tells. */
   meter?: TerminalUsage;
   compaction?: string;
+  /** The agents on the list over the composer, by call. */
+  listed?: ReadonlySet<string>;
 }
 
 export const ConversationScopeContext = createContext<ConversationScope | null>(null);

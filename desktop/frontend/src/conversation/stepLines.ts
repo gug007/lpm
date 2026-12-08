@@ -9,7 +9,7 @@ export interface StepLine {
   thought?: ToolItem;
 }
 
-const isThought = (entry: StepEntry) => entry.kind === "tool" && entry.item.what === "think";
+export const isThought = (entry: StepEntry) => entry.kind === "tool" && entry.item.what === "think";
 const joins = (entry: StepEntry) => entry.kind === "tool" && isThought(entry) && !thoughtGistOf(entry.item);
 
 // A thought joins the step it led to, or the one before it when it's last in

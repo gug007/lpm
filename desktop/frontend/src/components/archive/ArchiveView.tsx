@@ -15,7 +15,7 @@ import {
 import { useAppStore } from "../../store/app";
 import { useProjectArchiveStore } from "../../store/projectArchive";
 import { formatBytes } from "../../syncApi";
-import { GlobalPageHeader } from "../GlobalPageHeader";
+import { GLOBAL_COLUMN, GLOBAL_SCROLL, GlobalPageHeader } from "../GlobalPageHeader";
 import { PORT_ACTION } from "../ports/portsStyles";
 import { CAPS_LABEL } from "../settings/sectionStyles";
 import { CARD_CLASS } from "../ui/fields";
@@ -139,90 +139,92 @@ export function ArchiveView() {
         }
       />
 
-      <div className="mt-5 min-h-0 flex-1 overflow-auto pb-1">
-        {all.length === 0 ? (
-          <div className={`flex flex-col items-center px-6 py-12 text-center ${CARD_CLASS}`}>
-            <span className="mb-3 grid h-10 w-10 place-items-center rounded-full bg-[var(--bg-hover)] text-[var(--text-muted)]">
-              <Archive size={18} aria-hidden />
-            </span>
-            <p className="text-[13px] font-medium text-[var(--text-primary)]">Nothing is archived</p>
-            <p className="mt-1 max-w-md text-[12px] leading-relaxed text-[var(--text-muted)]">
-              Right-click a project in the sidebar and pick Archive project to take it out of
-              the list. Its setup, notes and folder stay, and it waits here.
-            </p>
-          </div>
-        ) : (
-          <div className={`min-w-[49rem] overflow-hidden ${CARD_CLASS}`}>
-            {picked.length > 0 ? (
-              <div className="sticky top-0 z-[1] flex h-10 items-center gap-3 border-b border-[var(--border)] bg-[var(--accent-cyan)]/10 px-4 text-[12px]">
-                <input
-                  type="checkbox"
-                  checked={allShownPicked}
-                  onChange={(e) =>
-                    setSelected(e.target.checked ? new Set(shown.map((p) => p.name)) : new Set())
-                  }
-                  aria-label="Select every project shown"
-                  className="h-3.5 w-3.5 accent-[var(--accent-cyan)]"
-                />
-                <span className="font-medium text-[var(--text-primary)]">{picked.length} selected</span>
-                {pickedBytes > 0 && (
-                  <span className="tabular-nums text-[var(--text-muted)]">{formatBytes(pickedBytes)}</span>
-                )}
-                <span className="flex-1" />
-                <button type="button" onClick={() => setSelected(new Set())} className={PORT_ACTION}>
-                  Clear
-                </button>
-                <button type="button" onClick={() => bringBack(picked)} className={ARCHIVE_PRIMARY}>
-                  Unarchive {picked.length}
-                </button>
-              </div>
-            ) : (
-              <div
-                className={`${ARCHIVE_GRID} sticky top-0 z-[1] h-10 border-b border-[var(--border)] bg-[var(--bg-secondary)] px-4 ${CAPS_LABEL}`}
-              >
-                <input
-                  type="checkbox"
-                  checked={false}
-                  onChange={() => setSelected(new Set(shown.map((p) => p.name)))}
-                  aria-label="Select every project shown"
-                  className="h-3.5 w-3.5 accent-[var(--accent-cyan)]"
-                />
-                <ArchiveSortHeader id="name" label="Project" sort={sort} onSort={setSort} />
-                <ArchiveSortHeader id="archived" label="Archived" sort={sort} onSort={setSort} />
-                <ArchiveSortHeader id="size" label="Size" sort={sort} onSort={setSort} />
-                <span>Automations</span>
-                <span />
-              </div>
-            )}
-            {shown.map((p) => (
-              <ArchiveRow
-                key={p.name}
-                project={p}
-                size={sizes.get(p.name)}
-                machineName={machineName(p)}
-                selected={selected.has(p.name)}
-                onToggle={() => toggle(p.name)}
-                onOpen={() => void openArchived(p.name)}
-                onUnarchive={() => bringBack([p])}
-                onFree={() => setFreeing([p])}
-                onRemove={() => setRemoval({ project: p, from: "lpm" })}
-                onTrash={() => setRemoval({ project: p, from: "disk" })}
-              />
-            ))}
-            {shown.length === 0 && (
-              <p className="px-4 py-8 text-center text-[12px] text-[var(--text-muted)]">
-                No archived project matches “{query}”.
+      <div className={`mt-5 pb-1 ${GLOBAL_SCROLL}`}>
+        <div className={GLOBAL_COLUMN}>
+          {all.length === 0 ? (
+            <div className={`flex flex-col items-center px-6 py-12 text-center ${CARD_CLASS}`}>
+              <span className="mb-3 grid h-10 w-10 place-items-center rounded-full bg-[var(--bg-hover)] text-[var(--text-muted)]">
+                <Archive size={18} aria-hidden />
+              </span>
+              <p className="text-[13px] font-medium text-[var(--text-primary)]">Nothing is archived</p>
+              <p className="mt-1 max-w-md text-[12px] leading-relaxed text-[var(--text-muted)]">
+                Right-click a project in the sidebar and pick Archive project to take it out of
+                the list. Its setup, notes and folder stay, and it waits here.
               </p>
-            )}
-          </div>
-        )}
-        {all.length > 0 && (
-          <p className="mt-3 max-w-3xl px-1 text-[12px] leading-relaxed text-[var(--text-muted)]">
-            Archived projects stay out of the sidebar, the project switcher and the phone, and
-            their automations don't run. Open shows one in the sidebar until you leave it, still
-            archived. Unarchive puts one back where it was, set up as before.
-          </p>
-        )}
+            </div>
+          ) : (
+            <div className={`min-w-[49rem] overflow-hidden ${CARD_CLASS}`}>
+              {picked.length > 0 ? (
+                <div className="sticky top-0 z-[1] flex h-10 items-center gap-3 border-b border-[var(--border)] bg-[var(--accent-cyan)]/10 px-4 text-[12px]">
+                  <input
+                    type="checkbox"
+                    checked={allShownPicked}
+                    onChange={(e) =>
+                      setSelected(e.target.checked ? new Set(shown.map((p) => p.name)) : new Set())
+                    }
+                    aria-label="Select every project shown"
+                    className="h-3.5 w-3.5 accent-[var(--accent-cyan)]"
+                  />
+                  <span className="font-medium text-[var(--text-primary)]">{picked.length} selected</span>
+                  {pickedBytes > 0 && (
+                    <span className="tabular-nums text-[var(--text-muted)]">{formatBytes(pickedBytes)}</span>
+                  )}
+                  <span className="flex-1" />
+                  <button type="button" onClick={() => setSelected(new Set())} className={PORT_ACTION}>
+                    Clear
+                  </button>
+                  <button type="button" onClick={() => bringBack(picked)} className={ARCHIVE_PRIMARY}>
+                    Unarchive {picked.length}
+                  </button>
+                </div>
+              ) : (
+                <div
+                  className={`${ARCHIVE_GRID} sticky top-0 z-[1] h-10 border-b border-[var(--border)] bg-[var(--bg-secondary)] px-4 ${CAPS_LABEL}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={false}
+                    onChange={() => setSelected(new Set(shown.map((p) => p.name)))}
+                    aria-label="Select every project shown"
+                    className="h-3.5 w-3.5 accent-[var(--accent-cyan)]"
+                  />
+                  <ArchiveSortHeader id="name" label="Project" sort={sort} onSort={setSort} />
+                  <ArchiveSortHeader id="archived" label="Archived" sort={sort} onSort={setSort} />
+                  <ArchiveSortHeader id="size" label="Size" sort={sort} onSort={setSort} />
+                  <span>Automations</span>
+                  <span />
+                </div>
+              )}
+              {shown.map((p) => (
+                <ArchiveRow
+                  key={p.name}
+                  project={p}
+                  size={sizes.get(p.name)}
+                  machineName={machineName(p)}
+                  selected={selected.has(p.name)}
+                  onToggle={() => toggle(p.name)}
+                  onOpen={() => void openArchived(p.name)}
+                  onUnarchive={() => bringBack([p])}
+                  onFree={() => setFreeing([p])}
+                  onRemove={() => setRemoval({ project: p, from: "lpm" })}
+                  onTrash={() => setRemoval({ project: p, from: "disk" })}
+                />
+              ))}
+              {shown.length === 0 && (
+                <p className="px-4 py-8 text-center text-[12px] text-[var(--text-muted)]">
+                  No archived project matches “{query}”.
+                </p>
+              )}
+            </div>
+          )}
+          {all.length > 0 && (
+            <p className="mt-3 max-w-3xl px-1 text-[12px] leading-relaxed text-[var(--text-muted)]">
+              Archived projects stay out of the sidebar, the project switcher and the phone, and
+              their automations don't run. Open shows one in the sidebar until you leave it, still
+              archived. Unarchive puts one back where it was, set up as before.
+            </p>
+          )}
+        </div>
       </div>
 
       <ArchiveRemoveDialog removal={removal} onClose={() => setRemoval(null)} />

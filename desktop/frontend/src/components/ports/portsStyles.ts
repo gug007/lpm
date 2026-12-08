@@ -1,5 +1,5 @@
 export const PORTS_GRID =
-  "grid grid-cols-[4.5rem_minmax(7rem,1fr)_minmax(9rem,1.3fr)_minmax(6rem,0.8fr)_3.5rem_14rem] items-center gap-3";
+  "grid grid-cols-[3.5rem_minmax(6rem,1fr)_minmax(9rem,2.2fr)_minmax(6rem,1fr)_3rem_14rem] items-center gap-3";
 
 export const FOCUS = "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-blue)]";
 

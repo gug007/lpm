@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// The agents card's top line is main's, Claude itself, as the terminal lists it
-/// above its agents: filled while its chat is the one showing, with what it's at.
+/// above its agents: filled while its chat is the one showing, with what it's at
+/// unless the chat says it.
 /// At its end, where there's room, how many agents work and are back, then the time
 /// since the first was sent and the arrow that folds the card. A tap on main goes
 /// back to its chat; the end folds (desktop ConversationTrayMain.tsx).
 struct ConversationTrayMain: View {
-    let step: String
+    let step: String?
     let tally: String
     let since: Date?
     let current: Bool
@@ -25,18 +26,19 @@ struct ConversationTrayMain: View {
                     Text("main")
                         .fontWeight(current ? .semibold : .regular)
                         .foregroundStyle(.primary)
-                    Text("· \(step)")
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let step {
+                        Text("· \(step)")
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
-                .frame(minHeight: 32)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
                 .padding(.leading, 12)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("main: \(step)")
+            .accessibilityLabel(step.map { "main: \($0)" } ?? "main")
             .accessibilityAddTraits(current ? [.isButton, .isSelected] : .isButton)
             Button(action: onFold) {
                 HStack(spacing: 6) {

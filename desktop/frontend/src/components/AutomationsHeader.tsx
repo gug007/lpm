@@ -121,7 +121,7 @@ export function AutomationsHeader({
       {scoped ? (
         <PageHeader {...header} className="pt-5" />
       ) : (
-        <GlobalPageHeader {...header} column />
+        <GlobalPageHeader {...header} />
       )}
       {hasJobs && (
         <div className={`mt-4 flex items-center gap-2 ${scoped ? "" : GLOBAL_COLUMN}`}>

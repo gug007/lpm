@@ -9,8 +9,13 @@ tags: [demo, usage, projects]
     timeout: 5000
 # On a project's screen an expanded Claude account row switches the project to it.
 - scrollUntilVisible:
+    element: "4 more accounts"
+    direction: DOWN
+- tapOn: "4 more accounts"
+- scrollUntilVisible:
     element: "Work, pool"
     direction: DOWN
+    centerElement: true
 - tapOn: "Work, pool"
 - extendedWaitUntil:
     visible: "Switch to Work"

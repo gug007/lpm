@@ -50,15 +50,7 @@ let conversationRowGap: CGFloat = 14
 /// Steps right under the words that said they'd take them, which the compact chat keeps close.
 func hugsWords(_ above: ConversationRow?, _ row: ConversationRow) -> Bool {
     guard case .steps = row, let above else { return false }
-    switch above {
-    case .item(let item):
-        if case .text = item.kind { return true }
-        return false
-    case .reply:
-        return true
-    default:
-        return false
-    }
+    return above.isWords
 }
 
 /// A prompt that starts a new turn, under the last one's end rather than a day or gap line.
@@ -84,7 +76,7 @@ extension View {
     }
 }
 
-private extension ConversationStep {
+extension ConversationStep {
     var isThought: Bool {
         if case .tool(let item) = self { return item.tool?.isThought == true }
         return false

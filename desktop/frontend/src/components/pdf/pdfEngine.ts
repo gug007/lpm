@@ -1,8 +1,9 @@
 // PDF.js, loaded only when a PDF is first shown. The legacy build, because the
 // modern one needs a newer WebKit than older macOS versions ship.
+import "./pdfPolyfills";
 import { getDocument, GlobalWorkerOptions, TextLayer } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { PDFPageProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
-import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import workerUrl from "./pdfWorker?worker&url";
 import "./pdfTextLayer.css";
 
 GlobalWorkerOptions.workerSrc = workerUrl;

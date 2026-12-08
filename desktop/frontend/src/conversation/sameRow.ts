@@ -25,7 +25,7 @@ export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
     case "plan":
       return a.todos === (b as typeof a).todos;
     case "steps":
-      return sameSteps(a.steps, (b as typeof a).steps);
+      return a.over === (b as typeof a).over && sameSteps(a.steps, (b as typeof a).steps);
     case "work": {
       // Its totals all come from the calls its rows hold.
       const other = (b as typeof a).work;

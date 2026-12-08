@@ -20,6 +20,7 @@ android {
 dependencies {
     api(libs.androidx.compose.foundation)
     api(libs.androidx.compose.ui)
+    implementation(projects.core.designsystem)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.core)

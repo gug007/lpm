@@ -14,4 +14,7 @@ struct OpenConversationAgent: Equatable {
 extension EnvironmentValues {
     /// Nil where the Mac can't read an agent's own chat.
     @Entry var openConversationAgent: OpenConversationAgent? = nil
+    /// The agents on the list over the composer, by call: their cards in the chat would
+    /// only repeat it, so they fold to their headings.
+    @Entry var listedConversationAgents: Set<String> = []
 }

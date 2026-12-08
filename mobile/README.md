@@ -7,7 +7,8 @@ the phone is a display and input client.
 ```
 mobile/
 ├── PROTOCOL.md     # the wire contract both apps implement (matches remote.rs)
-├── shared/web/     # xterm.js terminal + markdown pages, bundled by both apps' WebViews
+├── shared/web/     # xterm.js terminal + markdown + diagram pages, bundled by both apps' WebViews
+│                   # (diagram/diagram.js is built: `npm run build:phone-diagram` in desktop/frontend)
 ├── shared/demo/    # Demo Mode sample files (images) both apps ship
 ├── ios/            # iOS app (SwiftUI) — the reference; see ios/README.md
 ├── android/        # Android app (Kotlin, Jetpack Compose) — see android/PORTING.md

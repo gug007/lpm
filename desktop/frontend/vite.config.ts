@@ -29,6 +29,7 @@ export default defineConfig({
     include: [
       "monaco-yaml",
       "monaco-yaml/yaml.worker.js",
+      "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
       "prettier/plugins/yaml",
       "prettier/standalone",
     ],

@@ -2,7 +2,8 @@ import { useMemo, type ReactNode } from "react";
 import { formatDuration } from "../../jobsFormat";
 import { useCompactChat } from "../../conversation/chatDensity";
 import { failedLabel } from "../../conversation/failures";
-import { workParts, type StepEntry, type TurnWork } from "../../conversation/rows";
+import { workParts, type StepEntry } from "../../conversation/rows";
+import type { WorkTally } from "../../conversation/workTally";
 import { CalloutRoomContext } from "./calloutRoom";
 import { ConversationMark } from "./ConversationMark";
 import { ConversationFoldRow, FIRST_LINE } from "./ConversationFoldRow";
@@ -16,8 +17,19 @@ import { StepLineContext } from "./stepLine";
 // a narrow pane; it opens to the steps and words between the
 // prompt and the answer. A step still failed when the turn ended shows under
 // the line while it's shut, so a failure never folds into a clean-looking turn.
-// The compact chat draws the line as a plain one, as it does steps.
-export function ConversationWork({ id, work, children }: { id: string; work: TurnWork; children: ReactNode }) {
+// The compact chat draws the line as a plain one, as it does steps. Steps of a
+// turn still going have no time to say; theirs says the lines their edits came to.
+export function ConversationWork({
+  id,
+  work,
+  edits,
+  children,
+}: {
+  id: string;
+  work: WorkTally & { worked?: number };
+  edits?: { added: number; removed: number };
+  children: ReactNode;
+}) {
   const [shown, toggle] = useFold(id);
   const compact = useCompactChat();
   const failed = failedLabel(work);
@@ -34,12 +46,14 @@ export function ConversationWork({ id, work, children }: { id: string; work: Tur
             <span className={FIRST_LINE}>
               <ConversationMark tone={allFailed ? "failed" : "done"} />
             </span>
-            <span className="shrink-0 whitespace-nowrap text-[var(--text-secondary)]">
-              {work.worked !== undefined ? `Worked ${formatDuration(work.worked)}` : "Worked"}
-            </span>
+            {!edits && (
+              <span className="shrink-0 whitespace-nowrap text-[var(--text-secondary)]">
+                {work.worked !== undefined ? `Worked ${formatDuration(work.worked)}` : "Worked"}
+              </span>
+            )}
             <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[var(--text-muted)]">
               {workParts(work).map((part) => (
-                <ConversationWorkPart key={part.kind} part={part} />
+                <ConversationWorkPart key={part.kind} part={part} lines={part.kind === "edited" ? edits : undefined} />
               ))}
               {failed.fixed && <span className="truncate">{failed.fixed}</span>}
               {failed.open && <span className="truncate text-[var(--accent-red-text)]">{failed.open}</span>}

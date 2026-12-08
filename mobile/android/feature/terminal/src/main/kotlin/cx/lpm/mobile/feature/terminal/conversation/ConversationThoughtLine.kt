@@ -45,6 +45,7 @@ internal fun ConversationThoughtLine(
 ) {
     val thought = line.thought?.tool
     var open by rememberSaveable(line.thought?.id) { mutableStateOf(false) }
+    StepOpen(open)
     Column(modifier) {
         ConversationStepEntry(
             line.step,

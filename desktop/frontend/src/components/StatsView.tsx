@@ -89,6 +89,7 @@ export function StatsView() {
       }}
     >
       <GlobalPageHeader
+        wide
         title="Stats"
         badge={
           (scope.project || view.rangeText) && (

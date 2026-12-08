@@ -8,6 +8,7 @@ import { useTTSStore } from "../../store/tts";
 import { ConversationNewDivider } from "./ConversationNewDivider";
 import { ConversationRowView } from "./ConversationRowView";
 import { COLUMN } from "./conversationScope";
+import { useFoldedRows } from "./useFoldedRows";
 import { useHeldPlace, type HeldPlace } from "./useHeldPlace";
 import { useHeldRows, type HeldEnd } from "./useHeldRows";
 
@@ -168,10 +169,13 @@ export function ConversationRows({
 
   // A row out of sight above the screen that comes out another height moves
   // the scroll with it whichever way the reader is going, so what's on screen
-  // stays put: rows find drew with their folds open shrink back unseen.
-  virtualizer.shouldAdjustScrollPositionOnItemSizeChange ??= (item, _delta, v) => {
+  // stays put: rows find drew with their folds open shrink back unseen. Steps
+  // that fold where the top of the screen cuts them keep what's under them put.
+  const folded = useFoldedRows(rows);
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange ??= (item, delta, v) => {
     const offset = v.scrollOffset ?? 0;
-    return v.itemSizeCache.has(item.key) ? item.end <= offset : item.start < offset;
+    const folding = folded.current.delete(String(item.key)) && delta < 0;
+    return folding || !v.itemSizeCache.has(item.key) ? item.start < offset : item.end <= offset;
   };
   const heldPlace = useHeldPlace(scroller, list, virtualizer);
   putBack.current = heldPlace.keep;

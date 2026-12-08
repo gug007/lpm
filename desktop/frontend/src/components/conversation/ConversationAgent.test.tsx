@@ -28,8 +28,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function show(item: ToolItem, live: boolean, openAgent?: (id: string) => void) {
-  const state: ConversationState = { live, revealed: false, stopped: new Map() };
+function show(item: ToolItem, live: boolean, openAgent?: (id: string) => void, listed?: ReadonlySet<string>) {
+  const state: ConversationState = { live, revealed: false, stopped: new Map(), listed };
   const scope = { openAgent } as unknown as ConversationScope;
   act(() =>
     root.render(
@@ -69,6 +69,16 @@ describe("ConversationAgent", () => {
     show(working, false);
     expect(container.textContent).toContain("Explore agent · Stopped · 7 steps");
     expect(container.textContent).not.toContain("Searching sendWebhook(");
+  });
+
+  it("shows only what it was asked while the list over the composer has it, until it's opened", () => {
+    show(working, true, undefined, new Set(["a"]));
+    expect(container.textContent).toBe("Find every caller of sendWebhook· running");
+    act(() => container.querySelector<HTMLButtonElement>("button")?.click());
+    expect(container.textContent).toContain("Explore agent · 38s · 7 steps");
+    show({ ...working, state: "done", agent: { kind: "Explore", took: 41 } }, true, undefined, new Set());
+    expect(container.textContent).toContain("Explore agent · 41s");
+    expect(container.textContent).not.toContain("· done");
   });
 
   it("shows a workflow at work in the background, with no chat of its own to open", () => {

@@ -21,6 +21,8 @@ struct UsageRow: Identifiable {
     /// When the window resets, today's spend without a window, or a dash.
     let detail: String
     let percentText: String
+    /// The window in `percentText` is nearly used up.
+    let nearLimit: Bool
     let windowLabel: String
     /// "5h" beside the reset when the numbers are about the 5-hour window;
     /// empty for the weekly one, which needs no label.
@@ -58,6 +60,10 @@ struct UsageLane {
 }
 
 private let usageTools = ["claude", "codex"]
+
+/// A window this far gone is near its limit: the desktop's `SWITCH_AT`, past which
+/// new sessions take turns elsewhere.
+private let usageNearLimit = 90.0
 
 private struct UsageIdentity {
     let id: String
@@ -129,6 +135,7 @@ func usageRows(_ snapshot: LimitsSnapshot?, today: AgentStats?, accounts: [Claud
             pace: reading.pace,
             detail: detail,
             percentText: reading.percentText,
+            nearLimit: (reading.used ?? 0) >= usageNearLimit,
             windowLabel: windowed ? reading.main.label : "",
             windowShort: windowed ? reading.main.short : "",
             lane: windowed || c.tokens == 0 ? reading.other.map { laneFor($0.win) } : nil,

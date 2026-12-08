@@ -1,6 +1,10 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -18,7 +22,8 @@ import cx.lpm.mobile.feature.terminal.R
 
 /**
  * Subagents sent off together, on one card: how many and how many still work, then a
- * line each, what it was asked and where it is. A line opens to what it found.
+ * line each, what it was asked and where it is. A line opens to what it found. While the
+ * list over the composer shows them, only the heading, which opens the rest.
  */
 @Composable
 internal fun ConversationAgentsCard(
@@ -37,9 +42,16 @@ internal fun ConversationAgentsCard(
             append(agentsStatus(agents, live))
         }
     }
+    val listed = LocalListedAgents.current
+    var unfolded by rememberSaveable { mutableStateOf(false) }
+    val fold = if (agents.any { it.item.id in listed }) {
+        CardFold(unfolded, onToggle = { unfolded = !unfolded })
+    } else {
+        null
+    }
     // One clock for every line that counts up.
     val now = tickingNow(
-        enabled = agents.any {
+        enabled = fold?.open != false && agents.any {
             ConversationAgentsTray.working(it.tool, live) &&
                 it.item.at != null
         }
@@ -49,7 +61,8 @@ internal fun ConversationAgentsCard(
         title = header,
         rows = agents,
         rowKey = { _, agent -> agent.item.id },
-        modifier = modifier
+        modifier = modifier,
+        fold = fold
     ) { agent -> ConversationAgentRow(agent, live, now, actions) }
 }
 

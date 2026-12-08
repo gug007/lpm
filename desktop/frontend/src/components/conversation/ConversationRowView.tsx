@@ -10,7 +10,7 @@ import { ConversationNotice } from "./ConversationNotice";
 import { ConversationPlan } from "./ConversationPlan";
 import { ConversationPrompt } from "./ConversationPrompt";
 import { ConversationProposal } from "./ConversationProposal";
-import { ConversationSteps } from "./ConversationSteps";
+import { ConversationStepsRow } from "./ConversationStepsRow";
 import { ConversationTeammates } from "./ConversationTeammates";
 import { ConversationTurnEnd } from "./ConversationTurnEnd";
 import { ConversationWork } from "./ConversationWork";
@@ -25,7 +25,7 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
     case "turnEnd":
       return <ConversationTurnEnd id={row.id} end={row.end} />;
     case "steps":
-      return <ConversationSteps steps={row.steps} />;
+      return <ConversationStepsRow id={row.id} steps={row.steps} over={row.over} />;
     case "agent":
       return <ConversationAgent item={row.item} />;
     case "agents":

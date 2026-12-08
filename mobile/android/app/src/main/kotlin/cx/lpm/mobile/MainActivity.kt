@@ -27,7 +27,9 @@ import cx.lpm.mobile.core.data.push.NotificationOpenTarget
 import cx.lpm.mobile.core.data.push.NotificationOpens
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.designsystem.component.ConfirmRisky
+import cx.lpm.mobile.core.designsystem.component.DiagramDrawer
 import cx.lpm.mobile.core.designsystem.component.LocalConfirmRisky
+import cx.lpm.mobile.core.designsystem.component.LocalDiagramDrawer
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.MachineNoun
 import cx.lpm.mobile.core.push.PushNotifier
@@ -67,6 +69,9 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var reminders: AgentReminders
+
+    @Inject
+    lateinit var diagrams: DiagramDrawer
 
     private val viewModel: AppViewModel by viewModels()
 
@@ -113,6 +118,7 @@ class MainActivity : FragmentActivity() {
                         }.collectAsStateWithLifecycle(MachineNoun.UNKNOWN)
                         CompositionLocalProvider(
                             LocalConfirmRisky provides confirmRisky,
+                            LocalDiagramDrawer provides diagrams,
                             LocalMachineNoun provides noun,
                             LocalAgentReminders provides reminders
                         ) {

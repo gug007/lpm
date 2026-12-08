@@ -39,7 +39,7 @@ final class ConversationRowsTests: XCTestCase {
     }
 
     private func steps(_ row: ConversationRow) -> [String]? {
-        if case .steps(let steps) = row { return steps.map(\.id) }
+        if case .steps(let steps, _) = row { return steps.map(\.id) }
         return nil
     }
 
@@ -63,7 +63,7 @@ final class ConversationRowsTests: XCTestCase {
         let items = [prompt("p"), think("k0"), tool("r1", "read"), think("k1"), tool("r2", "read"), tool("e1", "edit")]
         let drawn = rows(items, live: true)
         XCTAssertEqual(steps(drawn[1]), ["k0", "lookups:r1", "e1"])
-        if case .steps(let run) = drawn[1], case .lookups(let calls) = run[1] {
+        if case .steps(let run, _) = drawn[1], case .lookups(let calls) = run[1] {
             XCTAssertEqual(calls.map(\.id), ["r1", "k1", "r2"])
         } else {
             XCTFail("no lookups")
@@ -83,7 +83,7 @@ final class ConversationRowsTests: XCTestCase {
                      run("x4", ["verb": "Running", "state": "running"])]
         let drawn = rows(items, live: true)
         XCTAssertEqual(steps(drawn[1]), ["commands:x1", "x4"])
-        if case .steps(let steps) = drawn[1], case .commands(let calls) = steps[0] {
+        if case .steps(let steps, _) = drawn[1], case .commands(let calls) = steps[0] {
             XCTAssertEqual(calls.map(\.id), ["x1", "x2", "k1", "x3"])
             XCTAssertEqual(commandsLabel(calls), "Ran 3 commands")
         } else {
@@ -151,9 +151,9 @@ final class ConversationRowsTests: XCTestCase {
         func retried(_ drawn: [ConversationRow]) -> [String: Bool] {
             let calls = drawn.flatMap { row -> [ConversationItem] in
                 switch row {
-                case .steps(let steps): return steps.flatMap(\.calls)
+                case .steps(let steps, _): return steps.flatMap(\.calls)
                 case .work(let work): return work.rows.flatMap { row -> [ConversationItem] in
-                    if case .steps(let steps) = row { return steps.flatMap(\.calls) }
+                    if case .steps(let steps, _) = row { return steps.flatMap(\.calls) }
                     return []
                 }
                 default: return []

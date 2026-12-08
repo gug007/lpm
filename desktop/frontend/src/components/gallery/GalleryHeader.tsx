@@ -35,5 +35,5 @@ export function GalleryHeader({ global, scope, currentLabel, back, onScope, summ
       />
     ),
   };
-  return global ? <GlobalPageHeader {...props} /> : <PageHeader {...props} className="mb-0" />;
+  return global ? <GlobalPageHeader {...props} wide /> : <PageHeader {...props} className="mb-0" />;
 }

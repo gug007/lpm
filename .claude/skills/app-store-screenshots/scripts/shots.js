@@ -1,6 +1,7 @@
 #!/usr/bin/env node
+const fs = require("fs");
 const path = require("path");
-const { config, appVersion } = require("./paths");
+const { config, appVersion, WATCH_APP } = require("./paths");
 const { build } = require("./build");
 const sim = require("./sim");
 const { compose, sheet } = require("./compose");
@@ -14,7 +15,7 @@ const USAGE = `shots.js <command> [--device iphone|ipad|duo-closed|duo-open] [--
   cleanup    clear status bars, shut down simulators this skill booted
 
 shots.json holds the devices, the order, captions and routes. Route steps, joined by " > ":
-  list | project:<name> | terminal:<project>/<terminalId> | changes:<project>
+  list | live | project:<name> | terminal:<project>/<terminalId> | changes:<project>
   usage | stats | automations | automation:<project>/<jobId>`;
 
 function args(argv) {
@@ -44,17 +45,29 @@ function dirs(c, opts, device) {
 }
 
 function prepare(c, opts) {
-  return Object.fromEntries(plan(c, opts).map(({ device, dev }) => [device, sim.prepare(dev.simulator)]));
+  const wanted = plan(c, opts);
+  const udids = Object.fromEntries(wanted.map(({ device, dev }) => [device, sim.prepare(dev.simulator)]));
+  if (wanted.some(({ shots }) => shots.some((s) => s.on === "watch"))) udids.watch = sim.prepare(c.watch, WATCH_APP);
+  return udids;
 }
 
 function capture(c, opts, udids) {
+  let watch;
   for (const { device, dev, shots } of plan(c, opts)) {
     const udid = udids?.[device] || sim.prepare(dev.simulator);
     const { raw } = dirs(c, opts, device);
     if (dev.pose) sim.awaitDisplay(udid, dev.simulator, dev.display, dev.size, dev.pose);
     for (const s of shots) {
       const out = path.join(raw, `${s.name}.png`);
-      sim.capture(udid, s.route, out, s.wait || 4, dev.display);
+      const wait = s.wait || 4;
+      const route = s.routes?.[device] || s.route;
+      if (s.on === "watch") {
+        if (watch) fs.cpSync(watch, out);
+        else sim.captureWatch(udids?.watch || sim.prepare(c.watch, WATCH_APP), route, out, wait);
+        watch = out;
+      } else {
+        sim.capture(udid, route, out, { wait, display: dev.display, lockScreen: s.on === "lockScreen" });
+      }
       console.log(`${device} ${s.name} → ${out}`);
     }
   }
@@ -84,7 +97,7 @@ function main() {
       capture(c, opts, udids);
       return composeAll(c, opts);
     }
-    case "cleanup": return sim.cleanup(Object.values(c.devices).map((d) => d.simulator));
+    case "cleanup": return sim.cleanup([...Object.values(c.devices).map((d) => d.simulator), c.watch]);
     default: console.log(USAGE);
   }
 }

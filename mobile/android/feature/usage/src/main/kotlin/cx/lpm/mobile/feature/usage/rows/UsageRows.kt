@@ -37,6 +37,8 @@ data class UsageRow(
     /** When the window resets, today's spend without a window, or a dash. */
     val detail: String,
     val percentText: String,
+    /** The window in [percentText] is nearly used up. */
+    val nearLimit: Boolean,
     val windowLabel: String,
     /** "5h" beside the reset for the 5-hour window; empty for the weekly one. */
     val windowShort: String,
@@ -81,6 +83,12 @@ data class UsageLane(val fraction: Double) {
 
 private const val CLAUDE_PREFIX = "claude:"
 private val UsageTools = listOf("claude", "codex")
+
+/**
+ * A window this far gone is near its limit: the desktop's `SWITCH_AT`, past which new
+ * sessions take turns elsewhere.
+ */
+private const val USAGE_NEAR_LIMIT = 90.0
 
 private data class UsageIdentity(
     val id: String,
@@ -170,6 +178,7 @@ private fun row(c: Candidate, peak: Long, macNow: Double): UsageRow {
         pace = reading.pace,
         detail = detail,
         percentText = reading.percentText,
+        nearLimit = (reading.used ?: 0.0) >= USAGE_NEAR_LIMIT,
         windowLabel = if (windowed) reading.main.label else "",
         windowShort = if (windowed) reading.main.short else "",
         lane = if (windowed || c.tokens == 0L) reading.other?.let { laneFor(it.win) } else null,

@@ -5,14 +5,14 @@ import type { ToolItem } from "../../conversation/types";
 import { ConversationStepEntry } from "./ConversationStepEntry";
 import { ConversationThinking } from "./ConversationThinking";
 import { ROW_HOVER } from "./conversationScope";
-import { useKept } from "./useKept";
+import { thoughtKey, useKept } from "./useKept";
 
 const CHIP = "flex h-[22px] shrink-0 items-center gap-1 rounded-[5px] px-1.5 text-[12px] text-[var(--text-muted)]";
 
 // A step with the thought that came with it at the end of its line, "24s"
 // beside a brain, which opens to the words when the transcript kept them.
 export function ConversationThoughtLine({ entry, thought }: { entry: StepEntry; thought: ToolItem }) {
-  const [open, setOpen] = useKept(`thought:${thought.id}`);
+  const [open, setOpen] = useKept(thoughtKey(thought.id));
   const time = thoughtTime(thought.verb);
   const shown = (
     <>

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Ellipsis, Reply } from "lucide-react";
 import { answerText } from "../../conversation/answerText";
 import { useCompactChat } from "../../conversation/chatDensity";
@@ -12,12 +12,14 @@ import type { ConversationMenuItem } from "./ConversationMenu";
 import { ConversationMarkdown } from "./ConversationMarkdown";
 import { ConversationEntryActions } from "./ConversationEntryActions";
 import { ConversationChangedFiles } from "./ConversationChangedFiles";
+import { ConversationNextSteps } from "./ConversationNextSteps";
 import { ConversationReplyMeta } from "./ConversationReplyMeta";
 import { copyAction } from "./copyAction";
 import { MediaMade } from "./media/MediaMade";
 import { MediaShots } from "./media/MediaShots";
 import { useMediaViewer } from "./media/useMediaViewer";
 import { useConversationScope } from "./conversationScope";
+import { createNextStepsFound, NextStepsContext } from "./nextStepsFound";
 import { useConversationMenu } from "./useConversationMenu";
 import { useFooterPanel } from "./useFooterPanel";
 import { useKept } from "./useKept";
@@ -33,6 +35,7 @@ import { useReplyFooter } from "./useReplyFooter";
 // choice (replyFooter.ts), made from that ⋯ menu.
 // A reply's line says what its turn came to; the files it changed open under it.
 // What lpm made for it shows large under its words, other pictures it names small after that.
+// The newest reply ends with the next steps it offers, as buttons.
 // In the compact chat, words in the middle of a turn keep one ⋯ in the column's
 // margin, holding the rest, so nothing covers their last line.
 export function ConversationAnswer({
@@ -80,6 +83,7 @@ export function ConversationAnswer({
     canRead: readAloud !== null,
     onMore,
   });
+  const [nextSteps] = useState(createNextStepsFound);
   const compact = useCompactChat();
   const gutter = compact && !reply;
   const inRow = gutter
@@ -99,7 +103,9 @@ export function ConversationAnswer({
     >
       <div ref={shown} className={lead ? "flex flex-col gap-2.5" : undefined}>
         {lead?.map((piece, i) => <ConversationMarkdown key={i} text={piece} answer />)}
-        <ConversationMarkdown text={text} answer followUps={reply} />
+        <NextStepsContext.Provider value={latest ? nextSteps : null}>
+          <ConversationMarkdown text={text} answer followUps={reply} />
+        </NextStepsContext.Provider>
       </div>
       {made.length > 0 && <MediaMade media={made} src={src} onOpen={open} />}
       {named.length > 0 && <MediaShots media={named} src={src} onOpen={(i) => open(made.length + i)} />}
@@ -129,6 +135,7 @@ export function ConversationAnswer({
           <ConversationChangedFiles id={`allFiles:${id}`} files={files} />
         </div>
       )}
+      {latest && id && <ConversationNextSteps reply={id} found={nextSteps} />}
       {menu(
         fromMore
           ? [...tucked, copyMarkdown, ...forks, ...(reply ? [customize] : [])]

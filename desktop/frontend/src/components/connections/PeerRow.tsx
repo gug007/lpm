@@ -1,7 +1,7 @@
 import { Server } from "lucide-react";
 import { PeerSetEnabled } from "../../../bridge/commands";
 import type { PeerClient } from "../../peer/usePeerState";
-import { Toggle } from "./Toggle";
+import { Toggle } from "../ui/Toggle";
 import { HostDiskLine } from "./HostDiskLine";
 import { Row } from "./GroupedList";
 import { LaptopIcon } from "./LaptopIcon";
@@ -53,7 +53,7 @@ export function PeerRow({
         <RowMenu ariaLabel={`Options for ${name}`} items={menu} />
         <Toggle
           enabled={peer.enabled}
-          ariaLabel={`Connect to ${name}`}
+          aria-label={`Connect to ${name}`}
           onChange={(v) => void PeerSetEnabled(peer.slug, v).then(refresh)}
         />
       </Row>

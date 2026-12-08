@@ -3,7 +3,7 @@ import { PeerSetAutoSync } from "../../../bridge/commands";
 import type { PeerClient } from "../../peer/usePeerState";
 import { autoSyncHint, canSyncNow, lastSyncedText, syncPill, usePeerSync } from "../../peer/usePeerSync";
 import { GroupHeader, Group } from "./GroupedList";
-import { Toggle } from "./Toggle";
+import { Toggle } from "../ui/Toggle";
 import { SyncPreviewModal } from "./SyncPreviewModal";
 import { MACHINE as M } from "../../machineWords";
 
@@ -69,7 +69,7 @@ export function SyncSection({ peers }: { peers: PeerClient[] }) {
                 </div>
                 <Toggle
                   enabled={!!p.autoSync}
-                  ariaLabel={`Keep config in sync with ${p.alias || p.host} automatically`}
+                  aria-label={`Keep config in sync with ${p.alias || p.host} automatically`}
                   onChange={(v) => void PeerSetAutoSync(p.slug, v)}
                 />
               </div>

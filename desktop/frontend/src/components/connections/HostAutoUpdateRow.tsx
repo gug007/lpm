@@ -1,7 +1,7 @@
 import { useSettingsStore } from "../../store/settings";
 import { rowProps } from "../../settings-registry";
 import { Group, Row } from "./GroupedList";
-import { Toggle } from "./Toggle";
+import { Toggle } from "../ui/Toggle";
 
 // A host never updates itself, so without this every release of this app leaves
 // each one behind until someone presses Update on it.
@@ -22,7 +22,7 @@ export function HostAutoUpdateRow() {
           </div>
           <Toggle
             enabled={enabled}
-            ariaLabel={row.label}
+            aria-label={row.label}
             onChange={(v) => void update({ autoUpdateHosts: v })}
           />
         </Row>

@@ -4,27 +4,37 @@ import { useAppStore } from "../store/app";
 import { collapsedTitleInset } from "./MainTopBar";
 import { PageHeader } from "./ui/PageHeader";
 
-// The measure an app-wide page keeps its content to when it reads as a list
-// rather than a dashboard, starting at the same edge as its header.
-export const GLOBAL_COLUMN = "w-full max-w-[848px]";
+// The column an app-wide page keeps its header and content to, as wide as a
+// project's own pages (SUBPAGE_COLUMN).
+export const GLOBAL_COLUMN = "mx-auto w-full max-w-[848px]";
 
-// The header of an app-wide page (Stats, Ports, Automations). Every one puts its
-// title in the window's title-bar row at the same place, and steps clear of the
-// traffic lights while the sidebar is folded away. `column` keeps its actions
-// over a page held to GLOBAL_COLUMN.
+// A page's scroller, with GLOBAL_COLUMN inside it. The scrollbar takes room on
+// both sides, outside the page's, so the column stays in line with the header's.
+export const GLOBAL_SCROLL =
+  "min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges] supports-[scrollbar-gutter:stable]:-mx-2";
+
+// How far the column's title still has to move over to clear the traffic lights,
+// beyond the room the centered column leaves (see collapsedTitleInset).
+function collapsedColumnInset(isFullscreen: boolean): string {
+  return isFullscreen
+    ? "pl-[clamp(0px,20px-(100%-848px)/2,20px)]"
+    : "pl-[clamp(0px,88px-(100%-848px)/2,88px)] native-chrome:pl-[clamp(0px,20px-(100%-848px)/2,20px)]";
+}
+
+// The header of an app-wide page (Stats, Ports, Automations), in the window's
+// title-bar row, clear of the traffic lights while the sidebar is folded away.
+// `wide` is for a page that needs the whole window: a dashboard, a photo grid.
 export function GlobalPageHeader({
-  column = false,
+  wide = false,
   ...props
-}: Omit<ComponentProps<typeof PageHeader>, "className"> & { column?: boolean }) {
+}: Omit<ComponentProps<typeof PageHeader>, "className"> & { wide?: boolean }) {
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const isFullscreen = useIsFullscreen();
+  const collapsedInset = (wide ? collapsedTitleInset : collapsedColumnInset)(isFullscreen);
+  const inset = `transition-[padding] duration-200 ${sidebarCollapsed ? collapsedInset : ""}`;
   return (
-    <div
-      className={`app-drag -mx-6 shrink-0 px-6 pt-1 transition-[padding] duration-200 ${
-        sidebarCollapsed ? collapsedTitleInset(isFullscreen) : ""
-      }`}
-    >
-      <div className={column ? GLOBAL_COLUMN : ""}>
+    <div className={`app-drag -mx-6 shrink-0 px-6 pt-1 ${wide ? inset : ""}`}>
+      <div className={wide ? "" : `${GLOBAL_COLUMN} ${inset}`}>
         <PageHeader {...props} className="mb-0" />
       </div>
     </div>

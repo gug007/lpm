@@ -46,8 +46,11 @@ internal fun ConversationTray(
     agents: List<TrayAgent>,
     open: String?,
     folded: Boolean,
-    /** What main, Claude itself, is at: "Waiting on 3 agents". */
-    mainStep: String,
+    /**
+     * What main, Claude itself, is at: "Waiting on 3 agents". Null where the chat's own
+     * line over the list says it.
+     */
+    mainStep: String?,
     onOpen: (String) -> Unit,
     /** Back to main's chat. */
     onMain: () -> Unit,

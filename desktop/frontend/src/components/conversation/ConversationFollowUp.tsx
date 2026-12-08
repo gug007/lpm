@@ -3,11 +3,13 @@ import { ArrowUp } from "lucide-react";
 import { speakingClass } from "../MessageMarkdown";
 import { Tooltip } from "../ui/Tooltip";
 import { useConversationScope } from "./conversationScope";
+import { useNextStep } from "./nextStepsFound";
 
 // A next step the reply ends on, with a button after its words that puts it in
 // the composer, to change or send. It shows while the item is pointed at or focused.
 export function ConversationFollowUp({ text, node, children }: { text: string; node: unknown; children: ReactNode }) {
   const { edit } = useConversationScope();
+  useNextStep(text);
   return (
     <li className={`group/follow my-0.5${speakingClass(node)}`}>
       {children}

@@ -18,7 +18,7 @@ struct ConversationRowActions {
     let onForkCopy: ((String) -> Void)?
     /// Opens a new terminal with a shell block's commands typed; nil where the Mac can't.
     var onRunCommand: ((String) -> Void)?
-    /// The finished turns' work rows opened, by row.
+    /// The work rows opened, finished turns' and runs of steps', by row.
     let opened: Binding<Set<String>>
     /// The agent, as a notice names it.
     var agent = "the agent"
@@ -85,8 +85,8 @@ struct ConversationRowView: View, Equatable {
 
     var body: some View {
         switch row {
-        case .steps(let steps):
-            ConversationStepsCard(steps: steps, live: live, preview: preview, actions: actions)
+        case .steps(let steps, let over):
+            ConversationStepsRow(id: row.id, steps: steps, over: over, live: live, preview: preview, actions: actions)
         case .agent(let item):
             if let tool = item.tool, let run = tool.agent {
                 ConversationAgentCard(source: actions.source, item: item, tool: tool, run: run, live: live,

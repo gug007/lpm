@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, Coffee, Hash, ShieldCheck, Smartphone } from "lucide-react";
-import { Toggle } from "../connections/Toggle";
+import { Toggle } from "../ui/Toggle";
 import { WayInRow } from "./WayInRow";
 import { keepAwakeText, type KeepAwakeStatus } from "../../mobile/reachStatus";
 import { useMachineWords } from "../settings/useMachineWords";
@@ -86,7 +86,7 @@ export function ReachOptions({
               tone={awake ? "live" : keepAwakeStatus === "failed" ? "problem" : "idle"}
             >
               {supported && (
-                <Toggle enabled={keepAwake} onChange={onKeepAwake} ariaLabel={`Keep ${words.thisMachine} awake`} />
+                <Toggle enabled={keepAwake} onChange={onKeepAwake} aria-label={`Keep ${words.thisMachine} awake`} />
               )}
             </WayInRow>
           </div>
@@ -98,7 +98,7 @@ export function ReachOptions({
             subtitle={`When lpm is closed, lpm Link can start it again. A small helper starts with ${words.thisMachine} and answers only your paired devices, on the same network or over the Tailscale app.`}
             tone={openFromPhone ? "live" : "idle"}
           >
-            <Toggle enabled={openFromPhone} onChange={onOpenFromPhone} ariaLabel="Open lpm from your phone" />
+            <Toggle enabled={openFromPhone} onChange={onOpenFromPhone} aria-label="Open lpm from your phone" />
           </WayInRow>
         )}
         {identityCode && (

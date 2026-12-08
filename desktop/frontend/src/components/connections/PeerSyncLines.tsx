@@ -10,7 +10,7 @@ import {
   type SyncDiff,
 } from "../../peer/usePeerSync";
 import { DetailLine } from "./DetailLine";
-import { Toggle } from "./Toggle";
+import { Toggle } from "../ui/Toggle";
 import { SECONDARY_BUTTON } from "../mobile/styles";
 
 // Config sync with one computer, inside its opened row.
@@ -66,7 +66,7 @@ export function PeerSyncLines({
       >
         <Toggle
           enabled={!!peer.autoSync}
-          ariaLabel={`Keep config in sync with ${peer.alias || peer.host} automatically`}
+          aria-label={`Keep config in sync with ${peer.alias || peer.host} automatically`}
           onChange={(v) => void PeerSetAutoSync(peer.slug, v)}
         />
       </DetailLine>

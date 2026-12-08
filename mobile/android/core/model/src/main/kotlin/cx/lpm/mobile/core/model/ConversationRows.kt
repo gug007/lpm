@@ -35,8 +35,12 @@ sealed interface ConversationRow {
                 .joinToString("\n\n")
     }
 
-    /** Neighbouring calls on one card, a line each. */
-    data class Steps(val steps: List<ConversationStep>) : ConversationRow {
+    /**
+     * Neighbouring calls on one card, a line each; [over] once the agent has written past
+     * them in a turn still going, when they fold behind one line.
+     */
+    data class Steps(val steps: List<ConversationStep>, val over: Boolean = false) :
+        ConversationRow {
         override val id: String get() = "steps:" + steps.first().items.first().id
     }
 

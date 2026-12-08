@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { Switch } from "./ui/Switch";
 
 export function StatusLineToggle({
   checked,
@@ -31,18 +32,7 @@ export function StatusLineToggle({
       <span id={descriptionId} className="sr-only">
         {description}
       </span>
-      <span
-        aria-hidden
-        className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${
-          checked ? "bg-[var(--accent-green)]" : "bg-[var(--bg-active)]"
-        }`}
-      >
-        <span
-          className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${
-            checked ? "translate-x-3" : ""
-          }`}
-        />
-      </span>
+      <Switch checked={checked} />
     </button>
   );
 }

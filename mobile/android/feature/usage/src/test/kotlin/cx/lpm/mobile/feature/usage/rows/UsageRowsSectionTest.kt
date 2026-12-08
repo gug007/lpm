@@ -117,6 +117,25 @@ class UsageRowsSectionTest {
     }
 
     @Test
+    fun theOtherAccountsOpenInPlaceAndFoldAgain() {
+        val all = state(ClaudeInUse("default", listOf("work"), null, pinned = false))
+        val (shown, folded) = all.rows.partition { it.mark == UsageAccountMark.Current }
+        show(all.copy(rows = shown, folded = folded + folded.map { other(it) }))
+        compose.onNodeWithContentDescription("Claude, in use").assertExists()
+        compose.onNodeWithContentDescription("Work, pool").assertDoesNotExist()
+
+        compose.onNodeWithText("2 more accounts").performClick()
+        compose.onNodeWithContentDescription("Work, pool").assertExists()
+
+        compose.onNodeWithText("Show fewer").performClick()
+        compose.onNodeWithContentDescription("Work, pool").assertDoesNotExist()
+        compose.onNodeWithText("2 more accounts").assertExists()
+    }
+
+    private fun other(item: UsageRowItem) =
+        item.copy(row = item.row.copy(id = "claude:other", label = "Other"), mark = null)
+
+    @Test
     fun theRowsStayHiddenUntilTheListAboveHasLoaded() {
         show(state(ClaudeInUse("default", listOf("work"), null, pinned = false), shown = false))
         compose.onNodeWithContentDescription("Work, pool").assertDoesNotExist()

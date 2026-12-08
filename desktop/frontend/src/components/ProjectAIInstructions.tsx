@@ -3,7 +3,7 @@ import { Sparkles } from "lucide-react";
 import { ProjectCommitInstructionsEditor } from "./ProjectCommitInstructionsEditor";
 import { ProjectPRInstructionsEditor } from "./ProjectPRInstructionsEditor";
 import { ProjectBranchNameInstructionsEditor } from "./ProjectBranchNameInstructionsEditor";
-import { ProjectSubpage } from "./project-detail/ProjectSubpage";
+import { ProjectSubpage, SUBPAGE_COLUMN } from "./project-detail/ProjectSubpage";
 import { BTN_SECONDARY } from "./ui/buttons";
 import { CARD_CLASS } from "./ui/fields";
 import { StatusChip } from "./ui/StatusChip";
@@ -60,7 +60,7 @@ export function ProjectAIInstructions({ projectName, back }: { projectName: stri
   if (active) {
     const { Editor } = active;
     return (
-      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden px-6 pt-6">
+      <div className={`${SUBPAGE_COLUMN} flex min-h-0 flex-1 flex-col overflow-hidden pt-6`}>
         <Editor projectName={projectName} onBack={() => setActiveId(null)} />
       </div>
     );

@@ -3,7 +3,7 @@ import { LoaderCircle, RefreshCw, Search } from "lucide-react";
 import { usePeerState } from "../../peer/usePeerState";
 import { useAppStore } from "../../store/app";
 import { useListeningPorts } from "../../store/listeningPorts";
-import { GlobalPageHeader } from "../GlobalPageHeader";
+import { GLOBAL_COLUMN, GLOBAL_SCROLL, GlobalPageHeader } from "../GlobalPageHeader";
 import { CAPS_LABEL } from "../settings/sectionStyles";
 import { CARD_CLASS } from "../ui/fields";
 import { Switch } from "../ui/Switch";
@@ -81,53 +81,57 @@ export function PortsView() {
         }
       />
 
-      {error && (
-        <div className="mt-3 rounded-xl border border-[var(--accent-red)]/30 bg-[var(--accent-red)]/8 px-4 py-3 text-sm text-[var(--accent-red-text)]">
-          Could not read the ports: {error}
-        </div>
-      )}
-      {failed.map((m) => (
-        <p key={m.id} className="mt-2 text-xs text-[var(--accent-amber-text)]">
-          {m.name}: {m.error}
-        </p>
-      ))}
-
-      <div className="mt-5 min-h-0 flex-1 overflow-auto pb-1">
-        <div className={`min-w-[46rem] overflow-hidden ${CARD_CLASS}`}>
-          <div
-            className={`${PORTS_GRID} sticky top-0 z-[1] border-b border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-2 ${CAPS_LABEL}`}
-          >
-            <span>Port</span>
-            <span>Process</span>
-            <span>Owner</span>
-            <span>Computer</span>
-            <span>Up</span>
-            <span className="text-right">Actions</span>
+      <div className={GLOBAL_COLUMN}>
+        {error && (
+          <div className="mt-3 rounded-xl border border-[var(--accent-red)]/30 bg-[var(--accent-red)]/8 px-4 py-3 text-sm text-[var(--accent-red-text)]">
+            Could not read the ports: {error}
           </div>
-          {shown.map((p) => (
-            <PortsRow
-              key={portKey(p)}
-              port={p}
-              nowMs={now}
-              onOpen={() => void openPort(p)}
-              onCopy={() => void copyPortUrl(p)}
-              onStop={() => void stopPortService(p)}
-              onKill={() => setKilling(p)}
-              onSelectProject={() => selectProject(p.project)}
-            />
-          ))}
-          {!overview && (
-            <p className="px-4 py-8 text-center text-[12px] text-[var(--text-muted)]">Reading the ports…</p>
-          )}
-          {overview && shown.length === 0 && (
-            <p className="px-4 py-8 text-center text-[12px] text-[var(--text-muted)]">
-              {ports.length === 0 ? "Nothing is listening on a TCP port." : `No port matches “${query}”.`}
-            </p>
-          )}
+        )}
+        {failed.map((m) => (
+          <p key={m.id} className="mt-2 text-xs text-[var(--accent-amber-text)]">
+            {m.name}: {m.error}
+          </p>
+        ))}
+      </div>
+
+      <div className={`mt-5 pb-1 ${GLOBAL_SCROLL}`}>
+        <div className={GLOBAL_COLUMN}>
+          <div className={`min-w-[46rem] overflow-hidden ${CARD_CLASS}`}>
+            <div
+              className={`${PORTS_GRID} sticky top-0 z-[1] border-b border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-2 ${CAPS_LABEL}`}
+            >
+              <span>Port</span>
+              <span>Process</span>
+              <span>Owner</span>
+              <span>Computer</span>
+              <span>Up</span>
+              <span className="text-right">Actions</span>
+            </div>
+            {shown.map((p) => (
+              <PortsRow
+                key={portKey(p)}
+                port={p}
+                nowMs={now}
+                onOpen={() => void openPort(p)}
+                onCopy={() => void copyPortUrl(p)}
+                onStop={() => void stopPortService(p)}
+                onKill={() => setKilling(p)}
+                onSelectProject={() => selectProject(p.project)}
+              />
+            ))}
+            {!overview && (
+              <p className="px-4 py-8 text-center text-[12px] text-[var(--text-muted)]">Reading the ports…</p>
+            )}
+            {overview && shown.length === 0 && (
+              <p className="px-4 py-8 text-center text-[12px] text-[var(--text-muted)]">
+                {ports.length === 0 ? "Nothing is listening on a TCP port." : `No port matches “${query}”.`}
+              </p>
+            )}
+          </div>
+          <p className="mt-3 px-1 text-[12px] text-[var(--text-muted)]">
+            Ports held by your projects show the project and a Stop button. Updates every 5 seconds.
+          </p>
         </div>
-        <p className="mt-3 px-1 text-[12px] text-[var(--text-muted)]">
-          Ports held by your projects show the project and a Stop button. Updates every 5 seconds.
-        </p>
       </div>
 
       <PortsKillDialog

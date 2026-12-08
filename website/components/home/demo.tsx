@@ -225,12 +225,12 @@ function DemoStage({
   tour: script,
   lesson,
   clip,
-  posterPriority,
+  firstScreen,
 }: {
   tour: Tour;
   lesson: YouTubeLessonId;
   clip?: PhoneClip;
-  posterPriority: boolean;
+  firstScreen: boolean;
 }) {
   // null until the media query is read on the client. While null, both shells
   // stay mounted and CSS picks the visible one, so the first paint matches the
@@ -265,6 +265,17 @@ function DemoStage({
     return () => mq.removeEventListener("change", update);
   }, []);
 
+  const steps = (
+    <DemoSteps
+      steps={script.steps}
+      tour={tour}
+      done={script.done}
+      onRun={runStep}
+      onRestart={restart}
+      className={firstScreen ? "mt-4" : "mb-4"}
+    />
+  );
+
   return (
     <div ref={ref} className="demo-stage mx-auto max-w-[1040px]">
       {isDesktop !== true && (
@@ -274,7 +285,7 @@ function DemoStage({
             message="lpm is a desktop app with a multi-pane terminal workspace. Open this page on your computer to try the interactive demo."
             clip={clip}
             deferMedia={isDesktop === null}
-            posterPriority={posterPriority}
+            posterPriority={firstScreen}
           />
         </div>
       )}
@@ -286,13 +297,7 @@ function DemoStage({
           >
             Skip the interactive demo
           </a>
-          <DemoSteps
-            steps={script.steps}
-            tour={tour}
-            done={script.done}
-            onRun={runStep}
-            onRestart={restart}
-          />
+          {!firstScreen && steps}
           {isDesktop && inView && idle ? (
             <DemoFrame
               key={demoRun}
@@ -335,6 +340,7 @@ function DemoStage({
               <DemoSkeleton status={<DemoLoadStatus progress={0} />} />
             </div>
           )}
+          {firstScreen && steps}
           {isDesktop && <DemoAlertsToggle alerts={alerts} />}
           <div id="demo-next" tabIndex={-1} className="outline-none" />
         </div>
@@ -356,15 +362,16 @@ export type PageDemo = {
   clip?: PhoneClip;
 };
 
-// Only a page whose demo sits in the first screen should set posterPriority.
+// firstScreen is for a page whose demo follows its hero: the window comes
+// straight after it, with the steps underneath and no heading of its own.
 export function DemoSection({
   tour = HOME_TOUR,
   heading = "Start a project, then hand it to Claude Code or Codex — one click each",
   blurb = "Click a step to run it, or anything in the window. It all runs in your browser.",
   lesson = "lpm-in-3-minutes",
   clip,
-  posterPriority = false,
-}: PageDemo & { posterPriority?: boolean }) {
+  firstScreen = false,
+}: PageDemo & { firstScreen?: boolean }) {
   const headingId = useId();
   return (
     <section
@@ -379,13 +386,14 @@ export function DemoSection({
           phoneHeading={clip?.heading ?? LESSON_CAPTION[lesson].heading}
           phoneBlurb={clip?.blurb ?? LESSON_CAPTION[lesson].blurb}
           headingId={headingId}
+          phoneOnly={firstScreen}
         />
         <div data-nosnippet>
           <DemoStage
             tour={tour}
             lesson={lesson}
             clip={clip}
-            posterPriority={posterPriority}
+            firstScreen={firstScreen}
           />
         </div>
       </div>

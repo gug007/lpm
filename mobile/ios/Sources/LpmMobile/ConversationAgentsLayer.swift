@@ -35,7 +35,8 @@ struct ConversationAgentsLayer: ViewModifier {
                 if !agents.isEmpty {
                     ConversationTray(agents: agents, open: opened?.id,
                                      folded: model.conversations.foldedTrays.contains(source.terminal),
-                                     mainStep: tray.mainStep,
+                                     // The chat's own line says it while Claude works.
+                                     mainStep: busy && opened == nil ? nil : tray.mainStep,
                                      onOpen: { openAgent($0 == opened?.id ? nil : $0) },
                                      onMain: { openAgent(nil) },
                                      onFold: { model.conversations.foldTray(source.terminal, $0) })
@@ -49,6 +50,7 @@ struct ConversationAgentsLayer: ViewModifier {
             }
             .environment(\.openConversationAgent,
                          shows ? OpenConversationAgent(terminal: source.terminal, open: openAgent) : nil)
+            .environment(\.listedConversationAgents, shows ? tray.listed : [])
     }
 
     private func openAgent(_ id: String?) {
@@ -72,12 +74,15 @@ private final class ConversationTrayCache {
     private var live = false
     private var busy = false
     private var agents: [TrayAgent] = []
+    /// The same agents, by call.
+    private(set) var listed: Set<String> = []
     private(set) var mainStep = ""
 
     func read(_ items: [ConversationItem], live: Bool, busy: Bool) -> [TrayAgent] {
         // An unchanged list is the same array, which compares at once.
         if let made = self.items, made == items, live == self.live, busy == self.busy { return agents }
         agents = ConversationAgentsTray.agents(items, live: live)
+        listed = Set(agents.map(\.id))
         let doing = WorkingActivity.of(items).map { [$0.verb, $0.subject].filter { !$0.isEmpty }.joined(separator: " ") }
         mainStep = agents.isEmpty ? "" : ConversationAgentsTray.mainStep(agents, busy: busy, activity: doing)
         self.items = items

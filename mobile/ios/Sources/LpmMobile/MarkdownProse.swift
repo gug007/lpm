@@ -28,7 +28,7 @@ enum MarkdownProse {
             switch block.kind {
             case .heading(let level):
                 font = headingFont(level, traits: traits)
-                style.paragraphSpacingBefore = level <= 2 ? 8 : 2
+                style.paragraphSpacingBefore = MarkdownText.headingSpace(level)
             case .listItem(let symbol, let depth):
                 let markerFont = body.monospacedDigits
                 let indent = CGFloat(depth) * 16
@@ -154,10 +154,10 @@ enum MarkdownProse {
 
     private static func headingFont(_ level: Int, traits: UITraitCollection) -> UIFont {
         switch level {
-        case 1: return UIFont.preferredFont(forTextStyle: .title3, compatibleWith: traits).adding(bold: true)
-        case 2: return UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traits)
-        case 3: return UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits).weighted(.semibold)
-        default: return UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits).weighted(.semibold)
+        case 1: return UIFont.preferredFont(forTextStyle: .title2, compatibleWith: traits).adding(bold: true)
+        case 2: return UIFont.preferredFont(forTextStyle: .title3, compatibleWith: traits).weighted(.semibold)
+        case 3: return UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traits)
+        default: return UIFont.preferredFont(forTextStyle: .callout, compatibleWith: traits).weighted(.semibold)
         }
     }
 }

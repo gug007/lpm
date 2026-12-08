@@ -1,5 +1,5 @@
 import { DetailLine } from "./DetailLine";
-import { Toggle } from "./Toggle";
+import { Toggle } from "../ui/Toggle";
 import { useSaving } from "./useSaving";
 
 // Whether a computer's agents may run commands on another (`lpm exec --on`).
@@ -18,7 +18,7 @@ export function AgentRunLine({
   const { busy, run } = useSaving("Couldn't change whether agents may run commands");
   return (
     <DetailLine title={title} subtitle={subtitle}>
-      <Toggle enabled={on} ariaLabel={title} disabled={busy} onChange={(next) => void run(() => save(next))} />
+      <Toggle enabled={on} aria-label={title} disabled={busy} onChange={(next) => void run(() => save(next))} />
     </DetailLine>
   );
 }

@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, type ReactNode } from "react";
 import { Check, Copy, FileText, Play } from "lucide-react";
 import { copyToClipboard } from "../copyToClipboard";
 import { useConfirmFlash } from "../hooks/useConfirmFlash";
@@ -10,8 +10,19 @@ const BUTTON =
 
 // Over every code block, always in sight: what it's written in and the file it
 // shows, then Run in terminal for a shell block where a project is at hand,
-// Open for a file the block names where it can open, and Copy.
-export function CodeBlockHeader({ code, lang, file }: { code: string; lang: string; file?: CodeFile }) {
+// Open for a file the block names where it can open, and Copy. `children` go
+// ahead of them all.
+export function CodeBlockHeader({
+  code,
+  lang,
+  file,
+  children,
+}: {
+  code: string;
+  lang: string;
+  file?: CodeFile;
+  children?: ReactNode;
+}) {
   const run = useContext(CodeRunContext);
   const open = useContext(CodeOpenContext);
   const [copied, flashCopied] = useConfirmFlash();
@@ -32,6 +43,7 @@ export function CodeBlockHeader({ code, lang, file }: { code: string; lang: stri
         </span>
       )}
       <span className="ml-auto flex shrink-0 items-center gap-0.5 font-sans">
+        {children}
         {run && command && (
           <button
             type="button"

@@ -107,7 +107,7 @@ export function JobRowTrailing({
         </span>
       </span>
 
-      <span className="flex w-8 justify-end">
+      <span className="flex w-[38px] justify-end">
         {switchable && (
           <button
             type="button"

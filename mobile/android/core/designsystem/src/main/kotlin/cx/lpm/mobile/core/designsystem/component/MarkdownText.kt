@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.MarkdownBlock.Kind
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -179,7 +180,7 @@ private fun MarkdownBlockView(
             headingStyle(kind.level),
             Modifier
                 .fillMaxWidth()
-                .padding(top = if (kind.level <= 2) 8.dp else 2.dp)
+                .padding(top = headingSpace(kind.level))
         )
 
         Kind.Paragraph -> Words(type.callout, Modifier.fillMaxWidth())
@@ -320,9 +321,19 @@ fun markdownPlainText(text: String): String =
 private fun headingStyle(level: Int): TextStyle {
     val type = LpmTheme.typography
     return when (level) {
-        1 -> type.title3.copy(fontWeight = FontWeight.Bold)
-        2 -> type.headline
-        3 -> type.subheadline.copy(fontWeight = FontWeight.SemiBold)
-        else -> type.footnote.copy(fontWeight = FontWeight.SemiBold)
+        1 -> type.title2.copy(fontWeight = FontWeight.Bold)
+        2 -> type.title3.copy(fontWeight = FontWeight.SemiBold)
+        3 -> type.headline
+        else -> type.callout.copy(fontWeight = FontWeight.SemiBold)
     }
+}
+
+/**
+ * The room above a heading beyond what's between blocks, so a long answer's sections
+ * stand apart.
+ */
+private fun headingSpace(level: Int): Dp = when {
+    level <= 2 -> 14.dp
+    level == 3 -> 8.dp
+    else -> 4.dp
 }

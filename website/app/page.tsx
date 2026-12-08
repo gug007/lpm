@@ -40,11 +40,7 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
-      <DemoSection
-        posterPriority
-        blurb="It all runs in your browser."
-        clip={NEEDS_YOU_CLIP}
-      />
+      <DemoSection firstScreen clip={NEEDS_YOU_CLIP} />
       <Personas />
       <BeforeAfter />
       <ChatView />

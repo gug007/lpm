@@ -30,6 +30,7 @@ struct ConversationThoughtRow: View {
         .padding(.horizontal, nested || plain ? 0 : 10)
         .padding(.vertical, nested ? 2 : plain ? 3 : 7)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .preference(key: ConversationStepOpen.self, value: expanded)
     }
 
     private var line: some View {

@@ -1,6 +1,7 @@
 import { HOUR, startOfDay } from "../sendLater/time";
 import { markRetried } from "./failures";
 import { replyMetaOf, type ReplyMeta } from "./replyMeta";
+import { markOver } from "./stepsOver";
 import { stopRecap, type StopRecap } from "./stopRecap";
 import { turnEnd, workedOf, type TurnEnd } from "./turnEnd";
 import { tally, type WorkTally } from "./workTally";
@@ -43,7 +44,13 @@ export type ConversationRow =
       /** A stop that ended its turn: where the turn had got to. */
       recap?: StopRecap;
     }
-  | { kind: "steps"; id: string; steps: StepEntry[] }
+  | {
+      kind: "steps";
+      id: string;
+      steps: StepEntry[];
+      /** The agent has written past them, in a turn still going: they fold behind one line. */
+      over?: true;
+    }
   | { kind: "agent"; id: string; item: ToolItem }
   /** Subagents sent off together, one after another with nothing between. */
   | { kind: "agents"; id: string; items: ToolItem[] }
@@ -69,6 +76,8 @@ const proposalRow = (item: ToolItem): ConversationRow => ({ kind: "proposal", id
 // - a finished turn's work, from its prompt to its answer, folds behind one
 //   line, its neighbouring edits as one; a turn with no reply ends with the
 //   files it changed, which a reply's own line says otherwise;
+// - a turn with no such fold, the live one, folds each run of steps the agent
+//   has written past behind a line of its own (`markOver`);
 // - to-do updates draw as the list they leave: a finished turn's last one where
 //   it happened, while the live turn's newest is pinned under the list (`livePlan`);
 // - a plan put up for approval is a document of its own, kept out of the fold,
@@ -126,7 +135,7 @@ export function conversationRows(
       });
       rows.push(...draw(turn.slice(fold), plan, reply));
     } else {
-      rows.push(...draw(turn, plan, reply));
+      rows.push(...markOver(draw(turn, plan, reply)));
     }
     if (recap) {
       const at = rows.findLastIndex((row) => row.id === recap.notice.id);

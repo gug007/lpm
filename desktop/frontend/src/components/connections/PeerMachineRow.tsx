@@ -11,7 +11,7 @@ import { AgentFilesHereLine } from "./AgentFilesHereLine";
 import { AgentRunThereLine } from "./AgentRunThereLine";
 import { AgentRunHereLine } from "./AgentRunHereLine";
 import { PeerSyncLines } from "./PeerSyncLines";
-import { Toggle } from "./Toggle";
+import { Toggle } from "../ui/Toggle";
 
 // A computer this one opens, and — when it opens this one too — that direction
 // in the same row.
@@ -73,7 +73,7 @@ export function PeerMachineRow({
         >
           <Toggle
             enabled={peer.enabled}
-            ariaLabel={`Open ${name}'s projects here`}
+            aria-label={`Open ${name}'s projects here`}
             onChange={(v) => void PeerSetEnabled(peer.slug, v).then(refresh)}
           />
         </DetailLine>

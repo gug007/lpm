@@ -28,7 +28,7 @@ internal fun ConversationRowView(
     meter: ConversationMeterState? = null
 ) {
     when (row) {
-        is ConversationRow.Steps -> ConversationStepsCard(row, live, actions, modifier, preview)
+        is ConversationRow.Steps -> ConversationStepsRow(row, live, actions, modifier, preview)
 
         is ConversationRow.Agent -> ConversationAgentCard(row, live, actions, modifier)
 
@@ -38,7 +38,7 @@ internal fun ConversationRowView(
 
         is ConversationRow.Proposal -> ConversationProposalCard(row, live, modifier)
 
-        is ConversationRow.Work -> ConversationWorkRow(row, live, actions, modifier)
+        is ConversationRow.Work -> ConversationWorkRow(row.work, live, actions, modifier)
 
         is ConversationRow.Day -> ConversationDayDivider(row.day, modifier)
 

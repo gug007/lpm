@@ -13,8 +13,9 @@ interface ConversationTrayProps {
   /** The agent whose own chat shows, or null for main. */
   open: string | null;
   folded: boolean;
-  /** What main, Claude itself, is at: "Waiting on 3 agents". */
-  mainStep: string;
+  /** What main, Claude itself, is at: "Waiting on 3 agents". Left out where the
+   *  chat's own line over the list says it. */
+  mainStep?: string;
   zoom: number;
   onOpen: (id: string) => void;
   /** Back to main's chat. */

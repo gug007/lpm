@@ -5,6 +5,10 @@ import { createContext, useCallback, useContext, useState } from "react";
 // drawn, so a row scrolled away and back is drawn anew and reads it from here.
 export const ConversationKeptContext = createContext<Map<string, boolean> | null>(null);
 
+/** What a step and a thought are kept open under. */
+export const stepKey = (id: string) => `step:${id}`;
+export const thoughtKey = (id: string) => `thought:${id}`;
+
 // An open-or-shut kept under `key`, shut until the reader picks; held by the
 // component alone where there's no conversation or no key.
 export function useKept(key: string | undefined): [boolean, (open: boolean) => void] {

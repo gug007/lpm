@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,7 +47,8 @@ private const val REPORT_LINES = 3
 
 /**
  * A subagent's call: what it was sent to do, how it went, and the start of its report,
- * opening to the same detail a step's line opens to.
+ * opening to the same detail a step's line opens to. While the list over the composer
+ * shows it, only what it was sent to do and a word for how it stands.
  */
 @Composable
 internal fun ConversationAgentCard(
@@ -61,12 +60,20 @@ internal fun ConversationAgentCard(
     val item = row.item
     val tool = row.tool
     val colors = LpmTheme.colors
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    val listed = item.id in LocalListedAgents.current
+    var unfolded by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val title = tool.subject.ifEmpty { tool.verb }
-    val report = remember(row.run.report) { markdownPlainText(row.run.report).trim() }
     val tone = MarkTone.of(tool.state, running = ConversationAgentsTray.working(tool, live))
-    if (expanded) LaunchedEffect(item.id, tool.state) { actions.onLoadDetail(item) }
+    val fold = if (listed) {
+        CardFold(
+            open = unfolded,
+            onToggle = { unfolded = !unfolded },
+            onLongClick = { menuOpen = true }
+        )
+    } else {
+        null
+    }
     Box(modifier) {
         Column(
             Modifier
@@ -79,82 +86,19 @@ internal fun ConversationAgentCard(
                         true
                     }
                 }
-                .padding(vertical = 10.dp, horizontal = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    painter = painterResource(DesignR.drawable.ic_memory),
-                    contentDescription = null,
-                    tint = colors.secondaryLabel,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = title,
-                    style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ConversationMark(tone)
-                Text(
-                    text = meta(row, tone),
-                    style = LpmTheme.typography.caption1,
-                    color = colors.tertiaryLabel
-                )
-            }
-            if (tone == MarkTone.Running && row.run.now.isNotEmpty()) {
-                Text(
-                    text = row.run.now,
-                    style = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace),
-                    color = colors.secondaryLabel,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (report.isNotEmpty()) {
-                Text(
-                    text = report,
-                    style = LpmTheme.typography.footnote,
-                    color = colors.secondaryLabel,
-                    maxLines = REPORT_LINES,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Row(
-                Modifier.heightIn(min = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LinkButton(
-                    text = stringResource(link(expanded, report = report.isNotEmpty())),
-                    onClick = { expanded = !expanded },
-                    color = colors.blue,
-                    textStyle = LpmTheme.typography.caption1
-                )
-                actions.onOpenAgent?.takeIf { row.run.hasChat }?.let { open ->
-                    LinkButton(
-                        text = stringResource(R.string.conversation_open_agent),
-                        onClick = { open(item.id) },
-                        color = colors.blue,
-                        textStyle = LpmTheme.typography.caption1
-                    )
-                }
-            }
-            if (expanded) {
-                ConversationToolDetail(
-                    actions.detail(item),
-                    tool.path,
-                    actions.onOpenPath,
-                    report = row.run.report
+            ConversationCardHeading(
+                icon = painterResource(DesignR.drawable.ic_memory),
+                title = AnnotatedString(title, SpanStyle(fontWeight = FontWeight.SemiBold)),
+                status = fold?.let { stringResource(tone.word).lowercase() },
+                fold = fold
+            )
+            if (fold?.open != false) {
+                Details(
+                    row,
+                    tone,
+                    actions,
+                    Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
                 )
             }
         }
@@ -166,6 +110,81 @@ internal fun ConversationAgentCard(
             detail = actions.detail(item),
             onOpenPath = actions.onOpenPath
         )
+    }
+}
+
+/** How it's going, what it found and the ways further in, under what it was sent to do. */
+@Composable
+private fun Details(
+    row: ConversationRow.Agent,
+    tone: MarkTone,
+    actions: ConversationActions,
+    modifier: Modifier = Modifier
+) {
+    val item = row.item
+    val tool = row.tool
+    val colors = LpmTheme.colors
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val report = remember(row.run.report) { markdownPlainText(row.run.report).trim() }
+    if (expanded) LaunchedEffect(item.id, tool.state) { actions.onLoadDetail(item) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ConversationMark(tone)
+            Text(
+                text = meta(row, tone),
+                style = LpmTheme.typography.caption1,
+                color = colors.tertiaryLabel
+            )
+        }
+        if (tone == MarkTone.Running && row.run.now.isNotEmpty()) {
+            Text(
+                text = row.run.now,
+                style = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace),
+                color = colors.secondaryLabel,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (report.isNotEmpty()) {
+            Text(
+                text = report,
+                style = LpmTheme.typography.footnote,
+                color = colors.secondaryLabel,
+                maxLines = REPORT_LINES,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(
+            Modifier.heightIn(min = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LinkButton(
+                text = stringResource(link(expanded, report = report.isNotEmpty())),
+                onClick = { expanded = !expanded },
+                color = colors.blue,
+                textStyle = LpmTheme.typography.caption1
+            )
+            actions.onOpenAgent?.takeIf { row.run.hasChat }?.let { open ->
+                LinkButton(
+                    text = stringResource(R.string.conversation_open_agent),
+                    onClick = { open(item.id) },
+                    color = colors.blue,
+                    textStyle = LpmTheme.typography.caption1
+                )
+            }
+        }
+        if (expanded) {
+            ConversationToolDetail(
+                actions.detail(item),
+                tool.path,
+                actions.onOpenPath,
+                report = row.run.report
+            )
+        }
     }
 }
 

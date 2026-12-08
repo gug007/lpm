@@ -177,7 +177,11 @@ private fun RowHeader(row: UsageRow, mark: UsageAccountMark?, expanded: Boolean)
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"
                 ),
-                color = if (row.stale) colors.secondaryLabel else colors.label,
+                color = when {
+                    row.stale -> colors.secondaryLabel
+                    row.nearLimit -> usagePalette.ahead
+                    else -> colors.label
+                },
                 textAlign = TextAlign.End,
                 modifier = Modifier.widthIn(min = 40.dp)
             )

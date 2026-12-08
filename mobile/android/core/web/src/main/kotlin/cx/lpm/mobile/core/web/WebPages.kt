@@ -16,6 +16,7 @@ internal object WebPages {
     const val PAGES = "$ORIGIN$PATH"
     const val TERMINAL_URL = "${PAGES}terminal.html"
     const val MARKDOWN_URL = "${PAGES}markdown/markdown.html"
+    const val DIAGRAM_URL = "${PAGES}diagram/diagram.html"
 
     fun isPageOrigin(uri: Uri): Boolean =
         uri.scheme == "https" && uri.host == HOST && uri.port == -1

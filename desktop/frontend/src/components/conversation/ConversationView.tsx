@@ -189,7 +189,7 @@ export function ConversationView({
   const revealed = find.searching;
   useFindIntent(find, sessionId, active, focusField);
   const quotes = usePromptQuotes(list.items, rows, rowsPlace, providerMeta(provider).short);
-  const { openAgent } = tray;
+  const { openAgent, listed } = tray;
   const scope = useMemo<ConversationScope>(
     () => ({
       ...actions,
@@ -205,6 +205,9 @@ export function ConversationView({
   );
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
   const newest = last?.id;
+  const offersSteps =
+    !feed.live && !ahead && pending.length === 0 && last?.kind === "text" && !(asked && asked.options.length > 0);
+  const nextSteps = offersSteps ? newest : undefined;
   const tokens = useMemo(() => turnTokens(list.items), [list.items]);
   const { rewind, resend, ask } = useRewind({
     terminalId,
@@ -221,11 +224,12 @@ export function ConversationView({
     [list.items],
   );
   const state = useMemo<ConversationState>(
-    () => ({ live: feed.live, revealed, newest, stopped, rewind, resend, preview, meter, compaction }),
-    [feed.live, revealed, newest, stopped, rewind, resend, preview, meter, compaction],
+    () => ({ live: feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed }),
+    [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed],
   );
   const needsYou = status?.state === "needs-you" && !ahead;
   const lateAsk = useLateAsk(needsYou, busy);
+  const workingShown = busy && !lateAsk.asking;
   const tailShown =
     pending.length > 0 || awaiting || Boolean(plan) || busy || needsYou || Boolean(asked) || Boolean(list.error);
 
@@ -284,7 +288,7 @@ export function ConversationView({
                     ))}
                     {awaiting && <ConversationAwaiting />}
                     {plan && <ConversationPlan id={plan.id} todos={plan.todos} />}
-                    {status && busy && !lateAsk.asking && (
+                    {status && workingShown && (
                       <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} />
                     )}
                     {status && (needsYou || lateAsk.late) && (
@@ -355,7 +359,7 @@ export function ConversationView({
               agents={tray.agents}
               open={tray.open?.id ?? null}
               folded={tray.folded}
-              mainStep={tray.mainStep}
+              mainStep={workingShown && !agentOpen ? undefined : tray.mainStep}
               zoom={zoom.zoom}
               onOpen={tray.openAgent}
               onMain={tray.close}

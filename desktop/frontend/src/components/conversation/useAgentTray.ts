@@ -7,6 +7,8 @@ import { focusComposer } from "../../store/composerDrafts";
 
 export interface AgentTray {
   agents: TrayAgent[];
+  /** The same agents, by call. */
+  listed: ReadonlySet<string>;
   /** The agent whose own chat shows in place of main's. */
   open: TrayAgent | null;
   folded: boolean;
@@ -33,6 +35,7 @@ export function useAgentTray(
   activity: WorkingActivity | null,
 ): AgentTray {
   const agents = useMemo(() => trayAgents(items, live), [items, live]);
+  const listed = useMemo(() => new Set(agents.map((agent) => agent.id)), [agents]);
   const opened = useOpenAgent(terminalId)?.id;
   const folded = useTrayFolded(terminalId);
   const open = useMemo(() => (opened ? findAgent(items, opened, live) : null), [opened, items, live]);
@@ -60,5 +63,5 @@ export function useAgentTray(
   const close = useCallback(() => setOpenAgent(terminalId, null), [terminalId]);
   const onFold = useCallback((fold: boolean) => setTrayFolded(terminalId, fold), [terminalId]);
   const mainStep = trayMainStep(agents, busy, activity);
-  return { agents, open, folded, mainStep, openAgent, close, onFold };
+  return { agents, listed, open, folded, mainStep, openAgent, close, onFold };
 }

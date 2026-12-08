@@ -9,8 +9,9 @@ struct ConversationTray: View {
     /// The agent whose chat shows, by its call.
     let open: String?
     let folded: Bool
-    /// What main, Claude itself, is at: "Waiting on 3 agents".
-    let mainStep: String
+    /// What main, Claude itself, is at: "Waiting on 3 agents". Nil where the chat's own
+    /// line over the list says it.
+    let mainStep: String?
     let onOpen: (String) -> Void
     /// Back to main's chat.
     let onMain: () -> Void

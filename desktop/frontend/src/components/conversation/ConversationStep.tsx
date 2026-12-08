@@ -12,7 +12,7 @@ import { ConversationStepLink } from "./ConversationStepLink";
 import { ConversationStepTail } from "./ConversationStepTail";
 import { FAILED_TINT, MONO, useConversationScope, useConversationState } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
-import { useKept } from "./useKept";
+import { stepKey, useKept } from "./useKept";
 
 function stepText(item: ToolItem): string {
   return [item.verb, item.subject, item.note && `· ${item.note}`].filter(Boolean).join(" ");
@@ -30,7 +30,7 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
   const running = tone === "running" && item.what === "run";
   const verb = tone === "stopped" ? (item.past ?? item.verb) : item.verb;
   const note = tone === "stopped" ? [item.note, "stopped"].filter(Boolean).join(" · ") : item.note;
-  const [open, setOpen] = useKept(`step:${item.id}`);
+  const [open, setOpen] = useKept(stepKey(item.id));
   const { onContextMenu, menu } = useConversationMenu();
 
   const copy = (text: string) => void copyToClipboard(text);

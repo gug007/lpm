@@ -34,21 +34,28 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.designsystem.theme.isLargeText
+import cx.lpm.mobile.core.model.ConversationEditsSum
 import cx.lpm.mobile.core.model.ConversationRow
+import cx.lpm.mobile.core.model.ConversationTurnWork
 import cx.lpm.mobile.core.model.ConversationWorkPart
 import cx.lpm.mobile.core.model.formatDuration
+import cx.lpm.mobile.core.ui.R as UiR
 import cx.lpm.mobile.feature.terminal.R
 import kotlin.math.roundToLong
 
@@ -60,21 +67,33 @@ private const val LARGE_TEXT_LINES = 4
  * A finished turn's work behind one line, "Worked 4m 12s" and then what it came to a part
  * a kind, each with its icon and spaced apart: "1 agent", "read 3", "edited 5", "ran 2".
  * It opens to its rows below it. The compact chat draws the line plain, as it does steps.
+ * Steps of a turn still going have no time to say; theirs says the lines their [edits]
+ * came to.
  */
 @Composable
 internal fun ConversationWorkRow(
-    row: ConversationRow.Work,
+    work: ConversationTurnWork,
     live: Boolean,
     actions: ConversationActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    edits: ConversationEditsSum? = null
 ) {
-    val work = row.work
     val colors = LpmTheme.colors
     val compact = compactChat()
-    var expanded by rememberSaveable(row.id) { mutableStateOf(false) }
-    val worked = work.worked?.let {
-        stringResource(R.string.conversation_worked, formatDuration(it.roundToLong()))
-    } ?: stringResource(R.string.conversation_worked_untimed)
+    var expanded by rememberSaveable(work.turn) { mutableStateOf(false) }
+    val seconds = work.worked
+    val worked = when {
+        edits != null -> null
+        seconds == null -> stringResource(R.string.conversation_worked_untimed)
+        else -> stringResource(R.string.conversation_worked, formatDuration(seconds.roundToLong()))
+    }
+    val added = edits?.added?.takeIf { it > 0 }
+        ?.let { stringResource(UiR.string.ui_diff_added, it) }
+    val removed = edits?.removed?.takeIf { it > 0 }
+        ?.let { stringResource(UiR.string.ui_diff_removed, it) }
+    val changes = edits?.let {
+        stringResource(R.string.conversation_changes, "${it.added}", "${it.removed}")
+    }
     val parts = work.parts
     val state = stringResource(
         if (expanded) R.string.conversation_expanded else R.string.conversation_collapsed
@@ -87,9 +106,16 @@ internal fun ConversationWorkRow(
                     expanded = !expanded
                 }
                 .clearAndSetSemantics {
-                    val said = listOf(worked) + parts.map { it.text } +
-                        listOfNotNull(work.fixedLabel, work.failedLabel)
-                    contentDescription = said.joinToString(", ")
+                    val said = buildList {
+                        add(worked)
+                        for (part in parts) {
+                            add(part.text)
+                            if (part.kind == ConversationWorkPart.Kind.Edited) add(changes)
+                        }
+                        add(work.fixedLabel)
+                        add(work.failedLabel)
+                    }
+                    contentDescription = said.filterNotNull().joinToString(", ")
                     stateDescription = state
                 }
                 .fillMaxWidth()
@@ -111,19 +137,23 @@ internal fun ConversationWorkRow(
             // the line wraps between parts and never inside one.
             Text(
                 text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = colors.secondaryLabel)) { append(worked) }
-                    withStyle(SpanStyle(color = colors.tertiaryLabel)) {
-                        parts.forEach { part ->
-                            append("\u2003")
+                    fun piece(color: Color, words: AnnotatedString.Builder.() -> Unit) {
+                        if (length > 0) append("\u2003")
+                        withStyle(SpanStyle(color = color)) { words() }
+                    }
+                    if (worked != null) piece(colors.secondaryLabel) { append(worked) }
+                    parts.forEach { part ->
+                        piece(colors.tertiaryLabel) {
                             appendInlineContent(part.kind.name, part.text)
                             append("\u00A0" + part.text.replace(' ', '\u00A0'))
+                            if (part.kind == ConversationWorkPart.Kind.Edited) {
+                                lines(added, colors.green)
+                                lines(removed, colors.red)
+                            }
                         }
-                        if (fixed != null) append("\u2003$fixed")
                     }
-                    if (failed != null) {
-                        append("\u2003")
-                        withStyle(SpanStyle(color = colors.red)) { append(failed) }
-                    }
+                    if (fixed != null) piece(colors.tertiaryLabel) { append(fixed) }
+                    if (failed != null) piece(colors.red) { append(failed) }
                 },
                 modifier = Modifier.weight(1f),
                 style = LpmTheme.typography.subheadline,
@@ -161,6 +191,20 @@ internal fun ConversationWorkRow(
             ConversationRowView(ConversationRow.Steps(work.failed), live = live, actions = actions)
         }
     }
+}
+
+/** " +39", as `DiffStat` draws it. */
+private fun AnnotatedString.Builder.lines(change: String?, color: Color) {
+    if (change == null) return
+    append("\u00A0")
+    withStyle(
+        SpanStyle(
+            color = color,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    ) { append(change) }
 }
 
 /** The desktop's lucide Bot, FileText, Search, Pencil, SquareTerminal and Ellipsis. */

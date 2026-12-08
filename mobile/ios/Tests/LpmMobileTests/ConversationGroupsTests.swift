@@ -55,10 +55,10 @@ final class ConversationGroupsTests: XCTestCase {
         let items = [prompt("p"), edit("e1", "a.ts"), edit("e2", "a.ts"), edit("e3", "b.ts", state: "failed"),
                      edit("e4", "c.ts"), tool("x1", "run")]
         let done = rows(items + [text("t")])
-        guard case .steps(let steps)? = work(done[1])?.rows.first else { return XCTFail("no steps") }
+        guard case .steps(let steps, _)? = work(done[1])?.rows.first else { return XCTFail("no steps") }
         XCTAssertEqual(steps.map(\.id), ["edits:e1", "e3", "e4", "x1"])
         XCTAssertEqual(steps.first, .edits([items[1], items[2]]))
-        guard case .steps(let live)? = rows(items, live: true).last else { return XCTFail("no steps") }
+        guard case .steps(let live, _)? = rows(items, live: true).last else { return XCTFail("no steps") }
         XCTAssertEqual(live.map(\.id), ["e1", "e2", "e3", "e4", "x1"])
     }
 

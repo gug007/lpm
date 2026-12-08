@@ -71,6 +71,7 @@ import {
   type ComposerHistoryEntry,
   type ComposerInputTab,
 } from "../store/composerDrafts";
+import { setComposerWriting } from "../store/composerWriting";
 import { recallRing, stepRecall } from "./composerRecall";
 import { recordMessage } from "../store/messageHistory";
 import { runChatCommand } from "../conversation/chatCommands";
@@ -654,12 +655,14 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const reportUnsent = useReportUnsentText(terminalId, isRemotePeer, guest);
   const refreshTabView = useCallback(() => {
     const list = tabs.current;
-    reportUnsent(list.some((t) => t.text.trim() !== ""));
+    const unsent = list.some((t) => t.text.trim() !== "");
+    reportUnsent(unsent);
+    setComposerWriting(terminalId, unsent);
     const multi = list.length > 1;
     const next = list.map((t) => ({ id: t.id, label: multi ? previewLabel(t.text, t.imagePaths) : "" }));
     setTabView((prev) => (sameTabView(prev, next) ? prev : next));
     setActiveTabId(activeId.current);
-  }, [reportUnsent]);
+  }, [reportUnsent, terminalId]);
 
   // Swap a stored tab into the live editor + refs, making it the active one.
   const loadTab = useCallback((tab: ComposerInputTab) => {

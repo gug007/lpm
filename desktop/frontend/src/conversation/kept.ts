@@ -1,5 +1,5 @@
-// What the Mac already sent for an entry, kept so a view opened again needn't
-// ask; the oldest goes once there are `limit`.
+// What the Mac already sent for an entry, or a picture already drawn, kept so a
+// view opened again needn't ask; the oldest goes once there are `limit`.
 export class Kept<V> {
   private readonly entries = new Map<string, V>();
 

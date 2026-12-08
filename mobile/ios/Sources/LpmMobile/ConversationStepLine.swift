@@ -39,6 +39,7 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
                 ConversationThinking(text: thought.thinking)
             }
         }
+        .preference(key: ConversationStepOpen.self, value: expanded || thinking)
     }
 
     private var button: some View {

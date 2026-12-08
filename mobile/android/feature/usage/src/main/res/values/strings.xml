@@ -136,6 +136,11 @@
     <string name="rows_details">Details</string>
     <string name="rows_in_use">in use</string>
     <string name="rows_pool">pool</string>
+    <plurals name="rows_more_accounts">
+        <item quantity="one">%1$d more account</item>
+        <item quantity="other">%1$d more accounts</item>
+    </plurals>
+    <string name="rows_show_fewer">Show fewer</string>
     <string name="rows_hint_hide">Hides the details</string>
     <string name="rows_hint_show">Shows both windows</string>
     <string name="rows_value">%1$s of the %2$s window used, resets in %3$s</string>

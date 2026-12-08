@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,8 +58,9 @@ import kotlinx.coroutines.launch
  * what it's written in and the [file] it shows, then Run in Terminal for a shell block
  * where [run] is given, Open for a file that [link] names a place for (opened through
  * [onLink]), and Copy. A long one folds to its first lines behind a fade that says how
- * many it has. As the desktop's code blocks have them. Code keeps its lines and scrolls
- * sideways; a block of words ([wraps]) wraps.
+ * many it has. A diagram's code is drawn, with a button for the code. As the desktop's
+ * code blocks have them. Code keeps its lines and scrolls sideways; a block of words
+ * ([wraps]) wraps.
  */
 @Composable
 fun MarkdownCodeBlock(
@@ -73,9 +75,10 @@ fun MarkdownCodeBlock(
 ) {
     val colors = LpmTheme.colors
     val lines = remember(code) { code.count { it == '\n' } + 1 }
-    val folds = lines > FOLD_LINES
-    var whole by rememberSaveable { mutableStateOf(false) }
-    val folded = folds && !whole
+    val drawer = LocalDiagramDrawer.current?.takeIf { isDiagram(language) }
+    val drawing = drawer?.let { rememberDrawing(it, code) }
+    val draws = drawer != null && (drawing == null || drawing.picture != null)
+    var showsCode by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier
             .fillMaxWidth()
@@ -83,45 +86,73 @@ fun MarkdownCodeBlock(
             .background(colors.secondarySystemBackground)
     ) {
         DisableSelection {
-            CodeHeader(code, language, file, run, file?.let { link?.invoke(it.raw) }, onLink)
-        }
-        Rule()
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .animateContentSize()
-                .then(if (folded) Modifier.heightIn(max = FOLDED_HEIGHT) else Modifier)
-                .clipToBounds()
-        ) {
-            Text(
-                text = code,
-                style = LpmTheme.typography.footnote.copy(fontFamily = FontFamily.Monospace),
-                softWrap = wraps,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight(Alignment.Top, unbounded = true)
-                    .then(if (wraps) Modifier else Modifier.horizontalScroll(rememberScrollState()))
-                    .padding(10.dp)
-            )
-            if (folded) {
-                val fill = colors.secondarySystemBackground
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .background(Brush.verticalGradient(listOf(fill.copy(alpha = 0f), fill)))
-                )
+            CodeHeader(
+                code,
+                language,
+                file,
+                run,
+                file?.let { link?.invoke(it.raw) },
+                onLink
+            ) {
+                if (draws) {
+                    val other = when {
+                        showsCode -> R.string.markdown_code_diagram
+                        else -> R.string.markdown_code_code
+                    }
+                    HeaderButton(stringResource(other)) { showsCode = !showsCode }
+                }
             }
         }
-        if (folds) {
-            Rule()
-            DisableSelection { FoldButton(whole, lines) { whole = !whole } }
+        Rule()
+        if (draws && !showsCode) {
+            MarkdownDiagram(drawing, lines)
+        } else {
+            CodeLines(code, lines, wraps)
         }
     }
 }
 
-/** What the block is written in and the file it shows, then what it offers. */
+/** The block's own lines, a long one's folded. */
+@Composable
+private fun ColumnScope.CodeLines(code: String, lines: Int, wraps: Boolean) {
+    val folds = lines > FOLD_LINES
+    var whole by rememberSaveable { mutableStateOf(false) }
+    val folded = folds && !whole
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .animateContentSize()
+            .then(if (folded) Modifier.heightIn(max = FOLDED_HEIGHT) else Modifier)
+            .clipToBounds()
+    ) {
+        Text(
+            text = code,
+            style = LpmTheme.typography.footnote.copy(fontFamily = FontFamily.Monospace),
+            softWrap = wraps,
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight(Alignment.Top, unbounded = true)
+                .then(if (wraps) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+                .padding(10.dp)
+        )
+        if (folded) {
+            val fill = LpmTheme.colors.secondarySystemBackground
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .background(Brush.verticalGradient(listOf(fill.copy(alpha = 0f), fill)))
+            )
+        }
+    }
+    if (folds) {
+        Rule()
+        DisableSelection { FoldButton(whole, lines) { whole = !whole } }
+    }
+}
+
+/** What the block is written in and the file it shows, then what it offers, [extra] first. */
 @Composable
 private fun CodeHeader(
     code: String,
@@ -129,11 +160,11 @@ private fun CodeHeader(
     file: CodeFile?,
     run: ((String) -> Unit)?,
     opens: String?,
-    onLink: (String) -> Unit
+    onLink: (String) -> Unit,
+    extra: @Composable () -> Unit
 ) {
     val colors = LpmTheme.colors
     val mono = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace)
-    val haptics = LocalHapticFeedback.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -159,25 +190,20 @@ private fun CodeHeader(
         } else {
             Spacer(Modifier.weight(1f))
         }
+        extra()
         val command = if (run != null && ShellCommand.isShell(language)) {
             ShellCommand.commands(code)
         } else {
             ""
         }
         if (run != null && command.isNotEmpty()) {
-            HeaderButton(stringResource(R.string.markdown_code_run)) {
-                haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                run(command)
-            }
+            HeaderButton(stringResource(R.string.markdown_code_run)) { run(command) }
         }
         if (file != null && opens != null) {
             HeaderButton(
                 stringResource(R.string.markdown_code_open),
                 stringResource(R.string.markdown_code_open_file, file.label)
-            ) {
-                haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                onLink(opens)
-            }
+            ) { onLink(opens) }
         }
         CopyButton(code)
     }
@@ -185,6 +211,7 @@ private fun CodeHeader(
 
 @Composable
 private fun HeaderButton(text: String, said: String = text, onClick: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
     Text(
         text = text,
         style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.Medium),
@@ -192,7 +219,10 @@ private fun HeaderButton(text: String, said: String = text, onClick: () -> Unit)
         maxLines = 1,
         modifier = Modifier
             .heightIn(min = 32.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button) {
+                haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                onClick()
+            }
             .semantics { contentDescription = said }
             .padding(horizontal = 6.dp)
             .wrapContentHeight()

@@ -55,13 +55,14 @@ data class ConversationStepLine(
         fun hugsWords(above: ConversationRow?, row: ConversationRow): Boolean =
             row is ConversationRow.Steps && above.isWords
 
-        private val ConversationRow?.isWords: Boolean
-            get() = this is ConversationRow.Reply ||
-                (this is ConversationRow.Entry && item.kind is ConversationItem.Kind.Text)
-
         private val THOUGHT_FOR = Regex("Thought for (.+)")
     }
 }
 
-private val ConversationStep.isThought: Boolean
+internal val ConversationStep.isThought: Boolean
     get() = this is ConversationStep.Call && tool.isThought
+
+/** What the agent wrote, rather than did. */
+internal val ConversationRow?.isWords: Boolean
+    get() = this is ConversationRow.Reply ||
+        (this is ConversationRow.Entry && item.kind is ConversationItem.Kind.Text)

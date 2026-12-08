@@ -57,7 +57,7 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
 
   return (
     <aside aria-label="To-do" className="flex w-[22rem] shrink-0 flex-col gap-3 overflow-y-auto border-l border-[var(--border)] pl-5">
-      <div className="flex items-center gap-1">
+      <div className="app-drag flex items-center gap-1 pt-1.5">
         <span className="text-[12px] text-[var(--text-muted)]">Added {relativeAgo(Math.floor(todo.createdAt / 1000))}</span>
         <span className="flex-1" />
         <button type="button" onClick={() => void removeTodo(todo.id).catch(failed("Couldn't delete the to-do"))} aria-label="Delete to-do" title="Delete" className={ICON_ACTION_DANGER}>

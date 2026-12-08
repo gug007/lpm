@@ -86,6 +86,7 @@ internal fun StepLine(
     words: @Composable RowScope.() -> Unit
 ) {
     val said = tone?.let { "${stringResource(it.word)}, $spoken" } ?: spoken
+    StepOpen(expanded)
     if (aside == null) {
         StepLineRow(expanded, said, onClick, onLongClick, enabled, mark, trailing, words = words)
     } else {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -120,6 +121,7 @@ internal fun ConversationRoute(
     val tray = remember(state.items, live, showsAgents) {
         if (showsAgents) ConversationAgentsTray.agents(state.items, live) else emptyList()
     }
+    val listed = remember(tray) { tray.mapTo(HashSet()) { it.id } }
     val opened = remember(agentsShown.open, showsAgents, tray, state.items, live) {
         agentsShown.open?.takeIf { showsAgents }?.let { id ->
             tray.firstOrNull { it.id == id } ?: ConversationAgentsTray.find(state.items, id, live)
@@ -234,17 +236,19 @@ internal fun ConversationRoute(
     val readPrefix = "${target.terminal}:"
     Column(modifier) {
         Box(Modifier.weight(1f)) {
-            ConversationScreen(
-                state = state,
-                background = background,
-                actions = actions,
-                meter = meterState,
-                onReadUpTo = viewModel::markSeen,
-                reading = follow,
-                readingRow = follow?.source?.takeIf { it.startsWith(readPrefix) }
-                    ?.removePrefix(readPrefix),
-                reveal = reveal
-            )
+            CompositionLocalProvider(LocalListedAgents provides listed) {
+                ConversationScreen(
+                    state = state,
+                    background = background,
+                    actions = actions,
+                    meter = meterState,
+                    onReadUpTo = viewModel::markSeen,
+                    reading = follow,
+                    readingRow = follow?.source?.takeIf { it.startsWith(readPrefix) }
+                        ?.removePrefix(readPrefix),
+                    reveal = reveal
+                )
+            }
             opened?.let { agent ->
                 ConversationAgentChat(
                     target = target,
@@ -280,7 +284,8 @@ internal fun ConversationRoute(
                 agents = tray,
                 open = opened?.id,
                 folded = agentsShown.folded,
-                mainStep = mainStep,
+                // The chat's own line says it while Claude works.
+                mainStep = mainStep.takeUnless { state.working && opened == null },
                 onOpen = { id -> openAgent(id.takeIf { it != opened?.id }) },
                 onMain = { openAgent(null) },
                 onFold = viewModel::foldAgents,

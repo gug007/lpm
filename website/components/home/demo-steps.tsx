@@ -18,6 +18,8 @@ type Props = {
   done: string;
   onRun: (index: number) => void;
   onRestart: () => void;
+  // The gap to the window, which the steps can sit above or below.
+  className?: string;
 };
 
 // How long the active step's bar takes to fill: the gap between its beat and
@@ -78,7 +80,7 @@ function Marker({
 
 // The end of the tour is where a visitor has just seen the whole thing work,
 // so the row turns into the download for their system. It stays one line at
-// every width, so the window under it doesn't move.
+// every width, so what's under it doesn't move.
 function DoneRow({ done, onRestart }: { done: string; onRestart: () => void }) {
   const platform = usePlatform();
   const macDefault = platform === null || platform === "mac-unknown";
@@ -114,7 +116,14 @@ function DoneRow({ done, onRestart }: { done: string; onRestart: () => void }) {
   );
 }
 
-export function DemoSteps({ steps, tour, done, onRun, onRestart }: Props) {
+export function DemoSteps({
+  steps,
+  tour,
+  done,
+  onRun,
+  onRestart,
+  className = "mb-4",
+}: Props) {
   const allDone = tour.stage >= steps.length;
   const activeIndex = allDone ? -1 : tour.stage;
   const status = allDone
@@ -124,7 +133,7 @@ export function DemoSteps({ steps, tour, done, onRun, onRestart }: Props) {
       : "Click a step to run it in the window.";
 
   return (
-    <div className="mb-4 flex justify-center">
+    <div className={`flex justify-center ${className}`}>
       {allDone ? (
         <DoneRow done={done} onRestart={onRestart} />
       ) : (
@@ -162,7 +171,7 @@ export function DemoSteps({ steps, tour, done, onRun, onRestart }: Props) {
                     <Marker index={i} done={stepDone} active={active} />
                     {step.title}
                     {/* Kept while the tour plays, so the row wraps the same way
-                        in every state and the window under it stays put. */}
+                        in every state and what's under it stays put. */}
                     {active && (
                       <span
                         aria-hidden={tour.playing || undefined}

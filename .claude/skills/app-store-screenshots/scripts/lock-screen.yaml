@@ -1,0 +1,21 @@
+appId: cx.lpm.mobile
+---
+# The Lock Screen, pulled down over the app: the iPhone Duo simulator ignores the lock button.
+- swipe:
+    start: "20%,0%"
+    end: "20%,90%"
+    duration: 600
+# iOS asks under the first Live Activity a new install puts there, and under the next
+# one whether to keep allowing them.
+- runFlow:
+    when:
+      visible: "Allow Live Activities from .*"
+    commands:
+      - tapOn:
+          text: "Allow"
+          below: "Allow Live Activities from .*"
+- runFlow:
+    when:
+      visible: "Always Allow"
+    commands:
+      - tapOn: "Always Allow"

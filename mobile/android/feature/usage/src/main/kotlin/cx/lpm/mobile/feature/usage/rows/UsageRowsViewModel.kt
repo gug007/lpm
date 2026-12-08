@@ -62,7 +62,10 @@ internal fun usageAccountMark(row: UsageRow, inUse: ClaudeInUse?): UsageAccountM
 data class UsageRowItem(val row: UsageRow, val mark: UsageAccountMark?)
 
 data class UsageRowsUiState(
+    /** The accounts in use and any near their limit. */
     val rows: List<UsageRowItem> = emptyList(),
+    /** The others, folded into one line. */
+    val folded: List<UsageRowItem> = emptyList(),
     /** Which account new sessions use, for the main accounts or the project. */
     val inUse: ClaudeInUse? = null,
     /** A project's screen with an account beyond the main login can switch accounts. */
@@ -81,7 +84,8 @@ data class UsageRowsUiState(
 /**
  * The usage rows (iOS `UsageRowsSection`): on the projects list the tags speak for
  * the main accounts, since nothing is selected; on a project's screen they speak for
- * that project, and an expanded Claude account row switches the project to it.
+ * that project, and an expanded Claude account row switches the project to it. The
+ * accounts in use and any near their limit come first, the others fold into one line.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = UsageRowsViewModel.Factory::class)
@@ -115,8 +119,15 @@ class UsageRowsViewModel @AssistedInject constructor(
             )
         // As on the desktop, a lone account needs no tag to tell it apart.
         val tagged = rows.count { it.account != null } >= 2
+        val item = { row: UsageRow ->
+            UsageRowItem(row, if (tagged) usageAccountMark(row, inUse) else null)
+        }
+        // An SSH project's agents use no account of this Mac's: the main one stands in.
+        val current = (inUse ?: accounts?.inUse(null, null))?.current ?: CLAUDE_MAIN_LOGIN
+        val fold = foldUsageRows(rows, current)
         UsageRowsUiState(
-            rows = rows.map { UsageRowItem(it, if (tagged) usageAccountMark(it, inUse) else null) },
+            rows = fold.shown.map(item),
+            folded = fold.folded.map(item),
             inUse = inUse,
             switches = project != null && accounts?.hasAdded == true,
             now = now.toDouble(),

@@ -13,7 +13,7 @@ import { useAutomationOpenRequest } from "../hooks/useAutomationOpenRequest";
 import { useJobScopeLabel } from "../hooks/useJobScopeLabel";
 import { useJobRemoval } from "../hooks/useJobRemoval";
 import { AutomationsPlaceholder } from "./AutomationsPlaceholder";
-import { GLOBAL_COLUMN } from "./GlobalPageHeader";
+import { GLOBAL_COLUMN, GLOBAL_SCROLL } from "./GlobalPageHeader";
 import { AutomationsHeader, type AutomationsViewMode } from "./AutomationsHeader";
 import { useJobListFilter } from "./project-detail/jobs/useJobListFilter";
 import { usePeerState } from "../peer/usePeerState";
@@ -250,66 +250,65 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
     />
   );
 
-  if (open && openJob && openRun === "live") {
-    return (
-      <JobLiveRunView
-        project={open.project}
-        job={openJob}
-        zoom={zoom}
-        onBack={() => setOpenRun(null)}
-        onStop={() => stopRun(open.project, openJob.id)}
-        onLanded={setOpenRun}
-      />
-    );
-  }
-
-  if (open && openJob && typeof openRun === "number") {
-    return (
-      <JobTaskView
-        project={open.project}
-        job={openJob}
-        rootAt={openRun}
-        refreshKey={refreshKey}
-        zoom={zoom}
-        onBack={() => setOpenRun(null)}
-        onStop={() => stopRun(open.project, openJob.id)}
-        onChanged={() => void refetch()}
-        onOpenCopy={(name) => selectProject(name)}
-      />
-    );
-  }
+  const scoped = project !== undefined;
 
   if (open && openJob) {
     return (
-      <>
-        <JobMessages
-          project={open.project}
-          job={openJob}
-          refreshKey={refreshKey}
-          zoom={zoom}
-          onBack={() => setOpen(null)}
-          onEdit={() =>
-            setEditing({ mode: "edit", project: open.project, job: openJob })
-          }
-          onRunNow={() => runNowJob(openJob)}
-          onStop={() => stopRunJob(openJob)}
-          onRemove={() => removal.setRemoving({ project: open.project, job: openJob })}
-          onChanged={() => void refetch()}
-          onToggleEnabled={(enabled) => toggleEnabledJob(openJob, enabled)}
-          onOpenCopy={(name) => selectProject(name)}
-          onOpenTask={setOpenRun}
-          onOpenLive={() => setOpenRun("live")}
-          onSeenUpTo={(at) => void markSeenJob(openJob, at)}
-        />
-        {dialogs}
-      </>
+      // A project's tab already holds these to its own column.
+      <div className={scoped ? "contents" : `${GLOBAL_COLUMN} flex min-h-0 flex-1 flex-col`}>
+        {openRun === "live" ? (
+          <JobLiveRunView
+            project={open.project}
+            job={openJob}
+            zoom={zoom}
+            onBack={() => setOpenRun(null)}
+            onStop={() => stopRun(open.project, openJob.id)}
+            onLanded={setOpenRun}
+          />
+        ) : openRun !== null ? (
+          <JobTaskView
+            project={open.project}
+            job={openJob}
+            rootAt={openRun}
+            refreshKey={refreshKey}
+            zoom={zoom}
+            onBack={() => setOpenRun(null)}
+            onStop={() => stopRun(open.project, openJob.id)}
+            onChanged={() => void refetch()}
+            onOpenCopy={(name) => selectProject(name)}
+          />
+        ) : (
+          <>
+            <JobMessages
+              project={open.project}
+              job={openJob}
+              refreshKey={refreshKey}
+              zoom={zoom}
+              onBack={() => setOpen(null)}
+              onEdit={() =>
+                setEditing({ mode: "edit", project: open.project, job: openJob })
+              }
+              onRunNow={() => runNowJob(openJob)}
+              onStop={() => stopRunJob(openJob)}
+              onRemove={() => removal.setRemoving({ project: open.project, job: openJob })}
+              onChanged={() => void refetch()}
+              onToggleEnabled={(enabled) => toggleEnabledJob(openJob, enabled)}
+              onOpenCopy={(name) => selectProject(name)}
+              onOpenTask={setOpenRun}
+              onOpenLive={() => setOpenRun("live")}
+              onSeenUpTo={(at) => void markSeenJob(openJob, at)}
+            />
+            {dialogs}
+          </>
+        )}
+      </div>
     );
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className={`flex min-h-0 flex-1 flex-col ${scoped ? "overflow-hidden" : ""}`}>
       <AutomationsHeader
-        scoped={project !== undefined}
+        scoped={scoped}
         hasJobs={shown.length > 0}
         unreadCount={unreadCount}
         view={view}
@@ -324,14 +323,14 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
 
       <div
         ref={zoom.surfaceRef}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-6 pt-3"
+        className={`overflow-x-hidden pb-6 pt-3 ${scoped ? "min-h-0 flex-1 overflow-y-auto" : GLOBAL_SCROLL}`}
       >
-        <div className={project === undefined ? GLOBAL_COLUMN : ""}>
+        <div className={scoped ? "" : GLOBAL_COLUMN}>
           {shown.length === 0 ? (
             <AutomationsPlaceholder
               error={error}
               loading={rows === null}
-              scoped={project !== undefined}
+              scoped={scoped}
               onRetry={() => void refetch()}
               onNewJob={newJob}
             />

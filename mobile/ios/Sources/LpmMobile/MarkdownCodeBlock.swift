@@ -4,10 +4,12 @@ import UIKit
 /// A fenced block of Markdown under its header, always in sight: what it's written
 /// in and the file it shows, then Run in Terminal for a shell block where `run` is
 /// given, Open for a file that `link` can open, and Copy. A long one folds to its
-/// first lines behind a fade that says how many it has. As the desktop's code blocks
-/// have them.
+/// first lines behind a fade that says how many it has. A diagram's code is drawn, with
+/// a button for the code. As the desktop's code blocks have them.
 struct MarkdownCodeBlock: View {
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.diagrams) private var diagrams
     let code: String
     let language: String
     var file: CodeFile?
@@ -17,6 +19,8 @@ struct MarkdownCodeBlock: View {
     var link: ((String) -> URL?)?
     @State private var copied = false
     @State private var whole = false
+    @State private var drawn: DiagramDrawing?
+    @State private var showsCode = false
 
     /// Past this many lines a block folds.
     private static let foldLines = 25
@@ -24,36 +28,13 @@ struct MarkdownCodeBlock: View {
 
     var body: some View {
         let lineCount = code.utf8.lazy.filter { $0 == UInt8(ascii: "\n") }.count + 1
-        let folds = lineCount > Self.foldLines
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider()
-            content
-                .frame(maxHeight: folds && !whole ? Self.foldedHeight : nil, alignment: .top)
-                .clipped()
-                .overlay(alignment: .bottom) {
-                    if folds && !whole {
-                        LinearGradient(colors: [Color(.secondarySystemBackground).opacity(0),
-                                                Color(.secondarySystemBackground)],
-                                       startPoint: .top, endPoint: .bottom)
-                            .frame(height: 44)
-                            .allowsHitTesting(false)
-                    }
-                }
-            if folds {
-                Divider()
-                Button {
-                    withAnimation(.snappy) { whole.toggle() }
-                } label: {
-                    Label(whole ? "Show Less" : "Show All \(lineCount) Lines",
-                          systemImage: whole ? "chevron.up" : "chevron.down")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-                        .padding(.horizontal, 10)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+            if canDraw && !showsCode {
+                MarkdownDiagram(picture: drawing?.picture, lineCount: lineCount)
+            } else {
+                lines(lineCount)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,6 +45,68 @@ struct MarkdownCodeBlock: View {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(1.5))
             copied = false
+        }
+        .task(id: drawer == nil ? "" : "\(colorScheme)\n\(code)") { await draw() }
+    }
+
+    // MARK: A diagram
+
+    private var drawer: (any DiagramDrawer)? { MarkdownDiagram.isDiagram(language) ? diagrams : nil }
+
+    private var drawing: DiagramDrawing? {
+        drawn ?? drawer?.drawn(code, dark: colorScheme == .dark)
+    }
+
+    /// Code not drawn yet is taken to be a diagram.
+    private var canDraw: Bool {
+        guard drawer != nil else { return false }
+        return drawing == nil || drawing?.picture != nil
+    }
+
+    private func draw() async {
+        guard let drawer else { return }
+        let dark = colorScheme == .dark
+        if let known = drawer.drawn(code, dark: dark) {
+            drawn = known
+            return
+        }
+        try? await Task.sleep(for: MarkdownDiagram.settle)
+        guard !Task.isCancelled else { return }
+        let drawing = await drawer.draw(code, dark: dark)
+        if !Task.isCancelled { drawn = drawing }
+    }
+
+    // MARK: Its lines
+
+    @ViewBuilder
+    private func lines(_ lineCount: Int) -> some View {
+        let folds = lineCount > Self.foldLines
+        content
+            .frame(maxHeight: folds && !whole ? Self.foldedHeight : nil, alignment: .top)
+            .clipped()
+            .overlay(alignment: .bottom) {
+                if folds && !whole {
+                    LinearGradient(colors: [Color(.secondarySystemBackground).opacity(0),
+                                            Color(.secondarySystemBackground)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 44)
+                        .allowsHitTesting(false)
+                }
+            }
+        if folds {
+            Divider()
+            Button {
+                withAnimation(.snappy) { whole.toggle() }
+            } label: {
+                Label(whole ? "Show Less" : "Show All \(lineCount) Lines",
+                      systemImage: whole ? "chevron.up" : "chevron.down")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -80,6 +123,15 @@ struct MarkdownCodeBlock: View {
                     .truncationMode(.head)
             }
             Spacer(minLength: 8)
+            if canDraw {
+                Button(showsCode ? "Diagram" : "Code") {
+                    Haptics.tap()
+                    showsCode.toggle()
+                }
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 6)
+                .frame(minHeight: 32)
+            }
             if let run, ShellCommand.isShell(language) {
                 let command = ShellCommand.commands(code)
                 if !command.isEmpty {

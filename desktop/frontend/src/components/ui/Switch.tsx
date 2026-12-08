@@ -1,17 +1,16 @@
-// Presentational toggle track. The on-state is the modal's single accent moment
-// for this control, so cyan reads as "this is on". The parent button owns the
-// click and the switch role/state, so this stays purely visual.
+// The app's one on/off switch, as a look only: the button around it owns the
+// click and the switch role. Toggle is the same switch as a button of its own.
 export function Switch({ checked }: { checked: boolean }) {
   return (
     <span
       aria-hidden
-      className={`relative inline-block h-[18px] w-8 shrink-0 rounded-full transition-colors ${
-        checked ? "bg-[var(--accent-cyan)]" : "bg-[var(--bg-active)]"
+      className={`inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full transition-colors duration-200 ease-out ${
+        checked ? "bg-[var(--accent-green)]" : "bg-[var(--bg-active)]"
       }`}
     >
       <span
-        className={`absolute left-[3px] top-[3px] h-3 w-3 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.3)] transition-transform ${
-          checked ? "translate-x-3.5" : ""
+        className={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.3)] transition-transform duration-200 ease-out ${
+          checked ? "translate-x-[18px]" : "translate-x-0.5"
         }`}
       />
     </span>

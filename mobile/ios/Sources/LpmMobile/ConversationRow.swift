@@ -9,8 +9,9 @@ enum ConversationRow: Identifiable, Equatable {
     /// entry when written in pieces, `lead` the pieces before `item`, and `meta`
     /// what the turn ran on and took.
     case reply(ConversationItem, lead: [ConversationItem], meta: ConversationReplyMeta? = nil)
-    /// Neighbouring calls on one card.
-    case steps([ConversationStep])
+    /// Neighbouring calls on one card; `over` once the agent has written past them in a
+    /// turn still going, when they fold behind one line.
+    case steps([ConversationStep], over: Bool = false)
     /// A subagent's call, on a card of its own.
     case agent(ConversationItem)
     /// Subagents sent off together, one after another with nothing between.
@@ -35,7 +36,7 @@ enum ConversationRow: Identifiable, Equatable {
             return item.id
         case .agents(let items): return "agents:" + (items.first?.id ?? "")
         case .plan(let id, _): return id
-        case .steps(let steps): return "steps:" + (steps.first?.firstCall?.id ?? "")
+        case .steps(let steps, _): return "steps:" + (steps.first?.firstCall?.id ?? "")
         case .work(let work): return "work:" + work.turn
         case .day(_, let first): return "day:" + first
         case .gap(_, let first): return "gap:" + first
@@ -50,7 +51,7 @@ enum ConversationRow: Identifiable, Equatable {
         case .reply(let item, let lead, _): return item.id == id || lead.contains { $0.id == id }
         case .agents(let items): return items.contains { $0.id == id }
         case .plan(let plan, _): return plan == id
-        case .steps(let steps): return steps.contains { $0.calls.contains { $0.id == id } }
+        case .steps(let steps, _): return steps.contains { $0.calls.contains { $0.id == id } }
         case .work(let work): return work.rows.contains { $0.holds(id) }
         case .day, .gap, .turnEnd: return false
         }

@@ -5,16 +5,18 @@
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
-const { CACHE, APP, BUNDLE_ID } = require("./paths");
+const { CACHE, PHONE_APP, WATCH_APP } = require("./paths");
+const { sleep, today941, zoneFor941, await941 } = require("./clock");
 
 const STATE = path.join(CACHE, "booted.json");
+// Minutes a Watch gets to boot and launch before it turns 9:41, and then a second try.
+const LEADS = [3, 6];
 
 const simctl = (args, opts = {}) => execFileSync("xcrun", ["simctl", ...args], { encoding: "utf8", ...opts });
-const sleep = (s) => execFileSync("sleep", [String(s)]);
 
 function findDevice(name) {
   const { devices } = JSON.parse(simctl(["list", "devices", "available", "-j"]));
-  const runtimes = Object.keys(devices).filter((r) => /iOS/.test(r)).sort().reverse();
+  const runtimes = Object.keys(devices).filter((r) => /iOS|watchOS/.test(r)).sort().reverse();
   for (const r of runtimes) {
     const d = devices[r].find((x) => x.name === name);
     if (d) return d;
@@ -27,9 +29,9 @@ function createDevice(name) {
   const type = devicetypes.find((t) => t.name === name);
   if (!type) throw new Error(`no simulator device type named "${name}" (xcrun simctl list devicetypes)`);
   const { runtimes } = JSON.parse(simctl(["list", "runtimes", "-j"]));
-  const runtime = runtimes.filter((r) => r.isAvailable && r.platform === "iOS" &&
+  const runtime = runtimes.filter((r) => r.isAvailable &&
     (r.supportedDeviceTypes || []).some((t) => t.identifier === type.identifier)).pop();
-  if (!runtime) throw new Error(`no installed iOS simulator runtime runs "${name}" (xcodebuild -downloadPlatform iOS)`);
+  if (!runtime) throw new Error(`no installed simulator runtime runs "${name}" (xcodebuild -downloadAllPlatforms)`);
   simctl(["create", name, type.identifier, runtime.identifier]);
   return findDevice(name);
 }
@@ -38,21 +40,41 @@ function readBooted() {
   try { return JSON.parse(fs.readFileSync(STATE, "utf8")); } catch { return []; }
 }
 
-function boot(udid) {
-  try { simctl(["boot", udid], { stdio: "pipe" }); } catch (e) {
+function noteBooted(udid) {
+  const booted = readBooted();
+  if (!booted.includes(udid)) fs.writeFileSync(STATE, JSON.stringify([...booted, udid]));
+}
+
+function boot(udid, env = {}) {
+  try { simctl(["boot", udid], { stdio: "pipe", env: { ...process.env, ...env } }); } catch (e) {
     if (!/current state: Booted/.test(String(e.stderr))) throw e;
   }
   simctl(["bootstatus", udid, "-b"], { stdio: "pipe" });
 }
 
-function prepare(name, { log = console.log } = {}) {
-  if (!fs.existsSync(APP)) throw new Error("no screenshot build yet: run `build` first");
+function shutdown(udid) {
+  try { simctl(["shutdown", udid], { stdio: "pipe" }); } catch (e) {
+    if (!/current state: Shutdown/.test(String(e.stderr))) throw e;
+  }
+}
+
+function terminate(udid, bundle) {
+  try { simctl(["terminate", udid, bundle], { stdio: "pipe" }); } catch {}
+}
+
+/** The status bar of a store picture. A Watch has none to set. */
+function dress(udid) {
+  simctl(["status_bar", udid, "override", "--time", today941(), "--dataNetwork", "wifi", "--wifiMode", "active",
+    "--wifiBars", "3", "--cellularMode", "active", "--cellularBars", "4", "--operatorName", "",
+    "--batteryState", "discharging", "--batteryLevel", "100"]);
+  simctl(["ui", udid, "appearance", "light"]);
+}
+
+function prepare(name, app = PHONE_APP, { log = console.log } = {}) {
+  if (!fs.existsSync(app.path)) throw new Error("no screenshot build yet: run `build` first");
   const device = findDevice(name) || createDevice(name);
   const udid = device.udid;
-  if (device.state !== "Booted") {
-    const booted = readBooted();
-    if (!booted.includes(udid)) fs.writeFileSync(STATE, JSON.stringify([...booted, udid]));
-  }
+  if (device.state !== "Booted") noteBooted(udid);
   boot(udid);
   let locale = "";
   try { locale = simctl(["spawn", udid, "defaults", "read", "-g", "AppleLocale"], { stdio: "pipe" }).trim(); } catch {}
@@ -61,34 +83,58 @@ function prepare(name, { log = console.log } = {}) {
     simctl(["spawn", udid, "defaults", "write", "-g", "AppleLocale", "en_US"]);
     simctl(["spawn", udid, "defaults", "write", "-g", "AppleLanguages", "-array", "en-US"]);
     simctl(["spawn", udid, "defaults", "write", "-g", "AppleICUForce24HourTime", "-bool", "false"]);
-    simctl(["shutdown", udid]);
+    shutdown(udid);
     boot(udid);
   }
-  simctl(["status_bar", udid, "override", "--time", "9:41", "--dataNetwork", "wifi", "--wifiMode", "active",
-    "--wifiBars", "3", "--cellularMode", "active", "--cellularBars", "4", "--operatorName", "",
-    "--batteryState", "discharging", "--batteryLevel", "100"]);
-  simctl(["ui", udid, "appearance", "light"]);
-  try { simctl(["terminate", udid, BUNDLE_ID], { stdio: "pipe" }); } catch {}
-  simctl(["install", udid, APP]);
+  if (app === PHONE_APP) dress(udid);
+  terminate(udid, app.bundle);
+  simctl(["install", udid, app.path]);
   // The first launch after an install is slow enough that a shot catches placeholders.
-  simctl(["launch", udid, BUNDLE_ID], { stdio: "pipe" });
+  simctl(["launch", udid, app.bundle], { stdio: "pipe" });
   sleep(5);
-  simctl(["terminate", udid, BUNDLE_ID], { stdio: "pipe" });
+  terminate(udid, app.bundle);
   log(`${name} ready (${udid})`);
   return udid;
 }
 
 function screenshot(udid, display, out) {
+  fs.mkdirSync(path.dirname(out), { recursive: true });
   simctl(["io", udid, "screenshot", ...(display ? [`--display=${display}`] : []), out], { stdio: "pipe" });
 }
 
-function capture(udid, route, out, wait, display) {
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  simctl(["launch", "--terminate-running-process", udid, BUNDLE_ID], {
+function launch(udid, app, route, wait) {
+  simctl(["launch", "--terminate-running-process", udid, app.bundle], {
     env: { ...process.env, SIMCTL_CHILD_LPM_SHOT_ROUTE: route }, stdio: "pipe",
   });
   sleep(wait);
+}
+
+function capture(udid, route, out, { wait, display, lockScreen }) {
+  launch(udid, PHONE_APP, route, wait);
+  if (lockScreen) showLockScreen(udid);
   screenshot(udid, display, out);
+}
+
+function captureWatch(udid, route, out, wait) {
+  for (const lead of LEADS) {
+    const { tz, at } = zoneFor941(lead);
+    noteBooted(udid);
+    shutdown(udid);
+    boot(udid, { SIMCTL_CHILD_TZ: tz });
+    launch(udid, WATCH_APP, route, wait);
+    if (await941(at)) return screenshot(udid, null, out);
+  }
+  throw new Error(`${udid}: too slow to be ready by 9:41, try again when the Mac is less busy`);
+}
+
+/** Shows the Lock Screen. simctl has no gestures, so a UI driver pulls it down. */
+function showLockScreen(udid) {
+  try {
+    execFileSync("maestro", ["--device", udid, "test", "--test-output-dir", path.join(CACHE, "maestro"),
+      path.join(__dirname, "lock-screen.yaml")], { cwd: CACHE, stdio: "pipe" });
+  } catch (e) {
+    throw new Error(`could not show the Lock Screen with maestro (${e.code || "it needs Java: set JAVA_HOME"})\n${e.stdout || ""}`);
+  }
 }
 
 function lit(file, [w, h]) {
@@ -122,13 +168,14 @@ function cleanup(names, { log = console.log } = {}) {
     const d = findDevice(name);
     if (!d || d.state !== "Booted") continue;
     try { simctl(["status_bar", d.udid, "clear"], { stdio: "pipe" }); } catch {}
-    try { simctl(["terminate", d.udid, BUNDLE_ID], { stdio: "pipe" }); } catch {}
+    terminate(d.udid, PHONE_APP.bundle);
     if (booted.includes(d.udid)) {
-      simctl(["shutdown", d.udid]);
+      shutdown(d.udid);
       log(`shut down ${d.name}`);
     }
   }
   fs.rmSync(STATE, { force: true });
+  fs.rmSync(path.join(CACHE, "maestro"), { recursive: true, force: true });
 }
 
-module.exports = { prepare, capture, awaitDisplay, cleanup, findDevice };
+module.exports = { prepare, capture, captureWatch, awaitDisplay, cleanup, findDevice };

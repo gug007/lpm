@@ -1,5 +1,5 @@
 import { Grip, Smartphone, Wifi } from "lucide-react";
-import { Toggle } from "../connections/Toggle";
+import { Toggle } from "../ui/Toggle";
 import { RowMenu } from "../connections/RowMenu";
 import { WayInRow } from "./WayInRow";
 import { RouteChip } from "./RouteChip";
@@ -84,7 +84,7 @@ export function ReachCard({
             <span style={{ color: tone.text }}>{headline.label}</span>
           </div>
         </div>
-        <Toggle enabled={reach.enabled} onChange={onEnabled} ariaLabel="Remote control" />
+        <Toggle enabled={reach.enabled} onChange={onEnabled} aria-label="Remote control" />
       </div>
       <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
         {reach.tailscaleHost && (

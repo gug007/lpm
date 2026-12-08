@@ -73,6 +73,7 @@ fun UsageRowsSection(
 ) {
     if (state.rows.isEmpty()) return
     var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var unfolded by rememberSaveable { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (state.shown) 1f else 0f, tween(150), label = "shown")
     ListSection(
         modifier = modifier
@@ -83,7 +84,8 @@ fun UsageRowsSection(
             LinkButton(text = stringResource(R.string.rows_details), onClick = onDetails)
         }
     ) {
-        state.rows.forEach { item ->
+        val rows = if (unfolded) state.rows + state.folded else state.rows
+        rows.forEach { item ->
             val id = item.row.id
             key(id) {
                 UsageRowView(
@@ -96,6 +98,13 @@ fun UsageRowsSection(
                     onSwitch = onSwitch
                 )
             }
+        }
+        if (state.folded.isNotEmpty()) {
+            UsageFoldLine(
+                folded = state.folded.size,
+                expanded = unfolded,
+                onToggle = { unfolded = !unfolded }
+            )
         }
     }
 }

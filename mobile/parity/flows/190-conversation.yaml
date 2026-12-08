@@ -70,12 +70,22 @@ tags: [demo, terminal, conversation]
 - assertVisible: "Control C"
 - assertNotVisible: "Yes"
 - takeScreenshot: 2-conversation
+# The agent wrote past its steps in the turn it's on: they're behind one line, which
+# opens to them. Off the end, the jump pill floats over the bottom of the list: the line
+# is lifted clear of it from the top, before the tap.
+- assertNotVisible: "(.*, )?Edited README.md.*"
 - scrollUntilVisible:
-    element: "(.*, )?Ran npm test.*"
+    element: "Implement the checkout redesign.*"
     direction: UP
-    centerElement: true
-# Off the end, the jump pill floats over the bottom of the list: the step is lifted
-# clear of it before the tap.
+    timeout: 60000
+- swipe:
+    start: "50%, 55%"
+    end: "50%, 38%"
+    duration: 1200
+- tapOn: "edited 4, .*ran 1"
+- extendedWaitUntil:
+    visible: "(.*, )?Ran npm test.*"
+    timeout: 5000
 - swipe:
     start: "50%, 55%"
     end: "50%, 38%"
@@ -90,9 +100,12 @@ tags: [demo, terminal, conversation]
     element: "(.*, )?Ran npm test.*"
     direction: UP
 - tapOn: "(.*, )?Ran npm test.*"
+# To the end: an answer still behind the message box counts as visible.
 - scrollUntilVisible:
     element: "Option 2: Not now"
     direction: DOWN
+    centerElement: true
+    timeout: 60000
 - tapOn: "Option 2: Not now"
 - extendedWaitUntil:
     visible: "Noted.*"

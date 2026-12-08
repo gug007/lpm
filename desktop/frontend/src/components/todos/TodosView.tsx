@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { AudioLines, Search } from "lucide-react";
 import { selectTodo, useTodos } from "../../store/todos";
 import { ALL_TODOS, openCount, todoProjects, type Todo, type TodoScope } from "../../todos";
-import { GlobalPageHeader } from "../GlobalPageHeader";
+import { GLOBAL_COLUMN, GLOBAL_SCROLL, GlobalPageHeader } from "../GlobalPageHeader";
 import { TodoAddRow } from "./TodoAddRow";
 import { TodoChips } from "./TodoChips";
 import { TodoEmpty } from "./TodoEmpty";
@@ -40,54 +40,56 @@ export function TodosView() {
   const addFor = scope.kind === "project" ? scope.name : "";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <GlobalPageHeader
-        title="To-dos"
-        description={description}
-        actions={
-          <label className="flex h-8 w-56 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2 text-[12px] focus-within:border-[var(--text-muted)]">
-            <Search size={13} className="shrink-0 text-[var(--text-muted)]" />
-            <input
-              ref={searchRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search to-dos"
-              aria-label="Search to-dos"
-              className="min-w-0 flex-1 bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+    <div className="flex min-h-0 flex-1 gap-6">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <GlobalPageHeader
+          title="To-dos"
+          description={description}
+          actions={
+            <label className="flex h-8 w-56 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2 text-[12px] focus-within:border-[var(--text-muted)]">
+              <Search size={13} className="shrink-0 text-[var(--text-muted)]" />
+              <input
+                ref={searchRef}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search to-dos"
+                aria-label="Search to-dos"
+                className="min-w-0 flex-1 bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+              />
+            </label>
+          }
+        />
+        <div className={`mt-4 flex flex-col pb-2 ${GLOBAL_SCROLL}`}>
+          <div className={`flex flex-[1_0_auto] flex-col gap-3 ${GLOBAL_COLUMN}`}>
+            <TodoChips todos={items} scope={scope} onScope={setScope} projectOrder={projectOrder} projectLabel={label} />
+            <TodoAddRow
+              key={addFor}
+              project={addFor}
+              picker={picker}
+              placeholder={"New to-do. The first line is its title, and @ picks the project.\nPress Return to save."}
+              focusRequest={addFocus}
             />
-          </label>
-        }
-      />
-      <div className="mt-4 flex min-h-0 flex-1 gap-5">
-        <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto pb-2">
-          <TodoChips todos={items} scope={scope} onScope={setScope} projectOrder={projectOrder} projectLabel={label} />
-          <TodoAddRow
-            key={addFor}
-            project={addFor}
-            picker={picker}
-            placeholder={"New to-do. The first line is its title, and @ picks the project.\nPress Return to save."}
-            focusRequest={addFocus}
-          />
-          <TodoList
-            todos={shown}
-            scope={scope}
-            showProjects={scope.kind === "all"}
-            projectLabel={label}
-            selectedId={selectedId}
-            onOpen={(todo) => selectTodo(todo.id === selectedId ? null : todo.id)}
-            empty={query ? "No to-do matches." : <TodoEmpty project={scope.kind === "project" ? label(scope.name) : null} />}
-            onNew={() => setAddFocus((n) => n + 1)}
-            onSearch={() => searchRef.current?.focus()}
-          />
-          <p className="mt-auto flex items-center gap-2 px-2.5 pt-4 text-[12px] text-[var(--text-muted)]">
-            <AudioLines size={13} aria-hidden />
-            Talk takes them too: “add a to-do for saas-app…”, “run the Stripe one with Codex”.
-          </p>
+            <TodoList
+              todos={shown}
+              scope={scope}
+              showProjects={scope.kind === "all"}
+              projectLabel={label}
+              selectedId={selectedId}
+              onOpen={(todo) => selectTodo(todo.id === selectedId ? null : todo.id)}
+              empty={query ? "No to-do matches." : <TodoEmpty project={scope.kind === "project" ? label(scope.name) : null} />}
+              onNew={() => setAddFocus((n) => n + 1)}
+              onSearch={() => searchRef.current?.focus()}
+            />
+            <p className="mt-auto flex items-center gap-2 px-2.5 pt-4 text-[12px] text-[var(--text-muted)]">
+              <AudioLines size={13} aria-hidden />
+              Talk takes them too: “add a to-do for saas-app…”, “run the Stripe one with Codex”.
+            </p>
+          </div>
         </div>
-        {selected && (
-          <TodoPanel key={selected.id} todo={selected} projects={options} projectLabel={label} onClose={() => selectTodo(null)} />
-        )}
       </div>
+      {selected && (
+        <TodoPanel key={selected.id} todo={selected} projects={options} projectLabel={label} onClose={() => selectTodo(null)} />
+      )}
     </div>
   );
 }

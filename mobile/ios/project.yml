@@ -293,6 +293,7 @@ targets:
       - Sources/LpmMobile/MarkdownCallout.swift
       - Sources/LpmMobile/MarkdownCodeInfo.swift
       - Sources/LpmMobile/MarkdownCodeBlock.swift
+      - Sources/LpmMobile/MarkdownDiagram.swift
       - Sources/LpmMobile/ShellCommand.swift
       - Sources/LpmMobile/Haptics.swift
       - Sources/LpmMobile/ScrollReveal.swift

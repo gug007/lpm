@@ -1,7 +1,7 @@
 ---
 name: app-store-screenshots
 description: "Make the App Store screenshots for lpm Link (iPhone 6.3\" 1206x2622, iPad 13\" 2064x2752 and iPhone Duo closed 1398x2034 and open 2007x2853) from the current mobile/ source: a screenshot build of the app opens each screen straight into Demo Mode sample data in the iOS Simulator (no taps, no personal data), and each capture is laid into a store image with a headline, a subline and a device frame. Captions, order and screens live in shots.json. Use when the user asks for new, updated or regenerated App Store / App Store Connect screenshots, store images, or product page screenshots for the iOS app."
-version: 1.1.0
+version: 1.2.0
 argument-hint: "[--device iphone|ipad|duo-closed|duo-open] [--only name,name]"
 metadata:
   lpm-created: "true"
@@ -13,25 +13,33 @@ per screen in the iOS Simulator, and composes the store images. The one manual s
 the iPhone Duo (below).
 
 ```
-node scripts/shots.js all          # build, prepare, capture, compose (~2.5 min)
+node scripts/shots.js all          # build, prepare, capture, compose (~7 min)
 node scripts/shots.js capture --only diff,stats --device iphone
 node scripts/shots.js compose      # after editing captions only (seconds)
 node scripts/shots.js cleanup      # clear status bars, shut down simulators it booted
 ```
 
 - `build` copies `mobile/` to `~/Library/Caches/lpm-app-store-shots/src` (the repo is never
-  touched), applies the `PATCHES` in `scripts/build.js`, adds `scripts/swift/*.swift`, runs
-  `xcodegen` and a Release simulator build. The copy shows Demo Mode as a real Mac: no purple
-  Demo banner, the Mac is "MacBook Pro", the status line reads "Connected · on your network",
-  a busier sample seed (`ShotSeed.swift`), and the storefront Claude session already finished
-  and waiting on you, in the terminal and the chat (the chat ends on Claude's closing words,
-  without the sample run's summary-card picture, right above its question).
+  touched), applies the `PATCHES` in `scripts/build.js`, adds `scripts/swift/*.swift` to the app
+  and `scripts/swift-watch/*.swift` to the Watch app, runs `xcodegen` and a Release simulator
+  build. The copy shows Demo Mode as a real Mac: no purple Demo banner, the Mac is "MacBook
+  Pro", the status line reads "Connected · on your network", a busier sample seed
+  (`ShotSeed.swift`), and the storefront Claude session already finished and waiting on you, in
+  the terminal and the chat (the chat ends on Claude's closing words, without the sample run's
+  summary-card picture, right above its question).
 - `prepare` finds (or creates) the simulators named in `shots.json`, sets US English (the clock
   reads 9:41, not 09:41; reboots once), a full non-charging battery, light mode, installs the
   build and launches it once (the first launch after an install is slow).
 - `capture` launches the app with `LPM_SHOT_ROUTE=<route>` (`ShotDriver.swift` enters Demo
   Mode and pushes the route), waits, and saves `simctl io screenshot` at native size (the
   device's `display` when it has one).
+  The shots that open the listing are real captures too (`"on"` in `shots.json`):
+  - `lockScreen`: the route `live` puts up the Live Activity of a waiting agent
+    (`ShotLive.swift`), then Maestro pulls the Lock Screen down over the app
+    (`lock-screen.yaml`), so the Mac needs `maestro` and Java on the PATH.
+  - `watch`: the Watch app opens on a permission prompt (`ShotWatch.swift`) in its own simulator
+    (`"watch"` in `shots.json`). A Watch's clock can't be set, so it boots in a time zone where it
+    is about to be 9:41 and the capture waits for that minute (`clock.js`, about 3 minutes).
 - `compose` (`compose.swift`) writes the store images without an alpha channel (App Store
   Connect rejects one) and a contact sheet per device.
 
@@ -46,10 +54,13 @@ raw pixels, one number or top-left/top-right/bottom-right/bottom-left, `cutout` 
 simctl leaves out as x/y/width/height in raw pixels, and for the Duo the `pose` and the
 `display` to capture) and `shots` in store order, each with
 `name`, `route`, `title` (`\n` for the line break, two lines at most), `subtitle` (one line,
-about 50 characters on iPhone), `devices`, an optional `wait` in seconds (default 4), and
-optional `captions` to give one device its own `title`/`subtitle`.
+about 50 characters on iPhone), `devices`, an optional `wait` in seconds (default 4), an
+optional `on` (`lockScreen` or `watch`, above), and optional `captions` and `routes` to give one
+device its own `title`/`subtitle` or `route`.
+The first three show in search results, so they're about answering agents, which the listing's
+subtitle promises. Don't say "without unlocking" of the Lock Screen: its buttons ask for Face ID.
 Route steps, joined by ` > `, are pushed in order:
-`list` · `project:<name>` · `terminal:<project>/<terminalId>` · `changes:<project>` ·
+`list` · `live` · `project:<name>` · `terminal:<project>/<terminalId>` · `changes:<project>` ·
 `usage` · `stats` · `automations` · `automation:<project>/<jobId>`.
 Demo names: projects `storefront`, `api-gateway`, `analytics`, `mobile-app`, `blog`, …;
 terminal `demo-storefront-claude`; automation `nightly-tests`
@@ -77,9 +88,9 @@ are nearly square and its camera is a circle top-right, which `compose` draws ba
    Version page → App Previews and Screenshots → "iPhone with Dynamic Island (medium display)",
    "iPad 13\" display" and "iPhone Duo" → Remove All, then upload in order. The iPhone Duo slot
    (10 at most) takes both sizes in one set, and the user wants the terminal shown closed, then
-   open: outer `agent`, then the inner set in `shots.json` order (its `agent` is captioned
-   "Unfold for more room"), then outer `project` last (the only other closed shot whose caption
-   the open set doesn't already use). Duo screenshots put an
+   open: outer `lock-screen`, `watch` and `agent`, then the inner set in `shots.json` order (its
+   `agent` is captioned "Unfold for more room"), then outer `project` last (the only other closed
+   shot whose caption the open set doesn't already use). Duo screenshots put an
    "optimized for iPhone Duo" badge on the product page, and from April 2027 Apple requires them
    for builds made with the iOS 27.1 SDK or later. Chrome's `file_upload` only reads files this
    session may read, and at most 10 MB per call: copy the PNGs into the scratchpad first and

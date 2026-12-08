@@ -7,7 +7,7 @@ import { builtInReachable } from "../../tailnetStatus";
 import { useTailnetState } from "../../hooks/useTailnetState";
 import { useKeepAwake } from "../../hooks/useKeepAwake";
 import { rowProps } from "../../settings-registry";
-import { Toggle } from "./Toggle";
+import { Toggle } from "../ui/Toggle";
 import { LaptopIcon } from "./LaptopIcon";
 import { StatusLine } from "./StatusLine";
 import { WayInRow } from "../mobile/WayInRow";
@@ -68,7 +68,7 @@ export function ThisMachineCard({
           </div>
           <Toggle
             enabled={host.enabled}
-            ariaLabel={`Allow control of ${M.thisMachine}`}
+            aria-label={`Allow control of ${M.thisMachine}`}
             onChange={(v) => void applyHost({ enabled: v })}
           />
         </div>

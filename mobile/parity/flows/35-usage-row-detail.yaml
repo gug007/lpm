@@ -3,6 +3,15 @@ name: 35-usage-row-detail
 tags: [demo, usage]
 ---
 - runFlow: subflows/enter-demo.yaml
+# The account in use and the one near its limit show; the others are folded.
+- scrollUntilVisible:
+    element: "4 more accounts"
+    direction: DOWN
+- assertVisible: "Claude, in use"
+- assertVisible: "Codex"
+- assertNotVisible: "Work, pool"
+- takeScreenshot: 0-folded
+- tapOn: "4 more accounts"
 # A usage row reads out its account and tag ("Work, pool"); tapping it opens
 # both of its windows, which the desktop shows on hover. The row comes to the
 # middle first: just scrolled into view at the foot, Android doesn't open it.
@@ -23,21 +32,36 @@ tags: [demo, usage]
 - scrollUntilVisible:
     element: "The main accounts can switch to this account"
     direction: DOWN
-# Back to the top: the row can count as "visible" while it sits under the header.
-- scrollUntilVisible:
-    element: "storefront"
-    direction: UP
-# Android leaves the open row at the foot here. iOS leaves its header in view,
-# and there the open row's middle is its detail, which doesn't close it.
+# Its header closes it. On iOS the open row's name covers its detail too, so the
+# tap lands near the top. On Android the row can count as "visible" while it sits
+# under the header, so the list goes back to the top first.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "Work, pool"
+          point: "50%,5%"
 - runFlow:
     when:
       platform: Android
     commands:
       - scrollUntilVisible:
+          element: "storefront"
+          direction: UP
+      - scrollUntilVisible:
           element: "Work, pool"
           direction: DOWN
           centerElement: true
-- tapOn: "Work, pool"
+      - tapOn: "Work, pool"
 - waitForAnimationToEnd:
     timeout: 3000
 - assertNotVisible: "The main accounts can switch to this account"
+- scrollUntilVisible:
+    element: "Show fewer"
+    direction: DOWN
+- tapOn: "Show fewer"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "4 more accounts"
+- assertNotVisible: "Work, pool"

@@ -7,13 +7,15 @@ import SwiftUI
 ///
 /// On the projects list the tags speak for the main accounts, since nothing is
 /// selected; on a project's screen they speak for that project, and an expanded
-/// Claude account row switches the project to it.
+/// Claude account row switches the project to it. The accounts in use and any near
+/// their limit come first, the others fold into one line.
 struct UsageRowsSection: View {
     @Environment(AppModel.self) private var model
     @Environment(\.detailOpener) private var opener
     var project: Project?
     var rest = UsageRest(shown: true)
     @State private var expanded: Set<String> = []
+    @State private var unfolded = false
     @State private var clock = Date()
 
     var body: some View {
@@ -24,10 +26,13 @@ struct UsageRowsSection: View {
         let switches = project != nil && model.claudeAccounts?.hasAdded == true
         // As on the desktop, a lone account needs no tag to tell it apart.
         let tagged = rows.filter { $0.account != nil }.count >= 2
+        // An SSH project's agents use no account of this Mac's: the main one stands in.
+        let current = (inUse ?? model.claudeAccounts?.inUse(nil, parent: nil))?.current
+        let fold = foldUsageRows(rows, current: current ?? claudeMainLogin)
 
         if !rows.isEmpty {
             Section {
-                ForEach(rows) { row in
+                ForEach(unfolded ? fold.shown + fold.folded : fold.shown) { row in
                     UsageRowView(
                         row: row,
                         mark: tagged ? mark(row, inUse) : nil,
@@ -38,13 +43,11 @@ struct UsageRowsSection: View {
                         toggle: { toggle(row.id) },
                         onSwitch: switches ? { switchTo($0) } : nil
                     )
-                    // Rules span the row, as its bar does.
-                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-                    .opacity(rest.shown ? 1 : 0)
-                    .listRowBackground(rest.shown ? nil : Color.clear)
-                    .listRowSeparator(rest.shown ? .automatic : .hidden)
-                    .accessibilityHidden(!rest.shown)
-                    .tracksListRow(ListEdgeRow.usageID(row.id))
+                    .modifier(UsageListRow(id: row.id, shown: rest.shown))
+                }
+                if !fold.folded.isEmpty {
+                    UsageFoldLine(folded: fold.folded.count, expanded: unfolded) { unfolded.toggle() }
+                        .modifier(UsageListRow(id: UsageFoldLine.id, shown: rest.shown))
                 }
             } header: {
                 header
@@ -104,6 +107,23 @@ struct UsageRowsSection: View {
     private func switchTo(_ account: String) {
         guard let project else { return }
         model.setClaudeAccount(project, .pin(account == claudeMainLogin ? "" : account))
+    }
+}
+
+/// A row of the section, hidden until the section's spot is known.
+private struct UsageListRow: ViewModifier {
+    let id: String
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        content
+            // Rules span the row, as its bar does.
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+            .opacity(shown ? 1 : 0)
+            .listRowBackground(shown ? nil : Color.clear)
+            .listRowSeparator(shown ? .automatic : .hidden)
+            .accessibilityHidden(!shown)
+            .tracksListRow(ListEdgeRow.usageID(id))
     }
 }
 

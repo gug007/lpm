@@ -89,7 +89,7 @@ struct UsageRowView: View {
                 Text(row.percentText)
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(row.stale ? Color.secondary : Color.primary)
+                    .foregroundStyle(row.stale ? Color.secondary : row.nearLimit ? usageAheadTint : Color.primary)
                     .frame(minWidth: 40, alignment: .trailing)
             }
             Image(systemName: expanded ? "chevron.down" : "chevron.right")

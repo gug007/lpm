@@ -36,14 +36,15 @@ import cx.lpm.mobile.feature.terminal.R
 
 /**
  * The agents card's top line is main's, Claude itself, as the terminal lists it above
- * its agents: filled while its chat is the one showing, with what it's at. At its end,
+ * its agents: filled while its chat is the one showing, with what it's at unless the
+ * chat says it. At its end,
  * where there's [wide] room, how many agents work and are back, then the time since the
  * first was sent and the arrow that folds the card. A tap on main goes back to its
  * chat; the end folds (iOS `ConversationTrayMain`).
  */
 @Composable
 internal fun ConversationTrayMain(
-    step: String,
+    step: String?,
     tally: String,
     since: Long?,
     current: Boolean,
@@ -69,7 +70,7 @@ internal fun ConversationTrayMain(
                 .fillMaxHeight()
                 .clickable(role = Role.Button, onClick = onMain)
                 .clearAndSetSemantics {
-                    contentDescription = "$main: $step"
+                    contentDescription = if (step == null) main else "$main: $step"
                     role = Role.Button
                     selected = current
                 }
@@ -91,14 +92,16 @@ internal fun ConversationTrayMain(
                 ),
                 color = colors.label
             )
-            Text(
-                "· $step",
-                Modifier.weight(1f),
-                style = font,
-                color = colors.secondaryLabel,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (step != null) {
+                Text(
+                    "· $step",
+                    Modifier.weight(1f),
+                    style = font,
+                    color = colors.secondaryLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         Row(
             Modifier

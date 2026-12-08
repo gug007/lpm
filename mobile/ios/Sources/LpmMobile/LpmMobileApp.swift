@@ -27,6 +27,7 @@ struct LpmMobileApp: App {
         WindowGroup {
             ContentView()
                 .environment(model)
+                .environment(\.diagrams, WebDiagramDrawer.shared)
                 .onAppear { appDelegate.attach(model) }
                 .preferredColorScheme((AppearanceMode(rawValue: appearanceRaw) ?? .system).colorScheme)
         }

@@ -28,8 +28,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function show(items: ToolItem[], live: boolean) {
-  const state: ConversationState = { live, revealed: false, stopped: new Map() };
+function show(items: ToolItem[], live: boolean, extra: Partial<ConversationState> = {}) {
+  const state: ConversationState = { live, revealed: false, stopped: new Map(), ...extra };
   act(() =>
     root.render(
       <ConversationStateProvider value={state}>
@@ -66,5 +66,31 @@ describe("ConversationAgents", () => {
     expect(container.textContent).toContain("1 running");
     show([{ ...scout, note: "" }, { ...counter, note: "" }], false);
     expect(container.textContent).toContain("all done");
+  });
+
+  it("shows only its heading while the list over the composer has the agents, until it's opened", () => {
+    const items = [started("a", "List exported functions"), started("b", "Count lines per file")];
+    const listed = new Set(["a", "b"]);
+    show(items, true, { listed });
+    expect(container.textContent).toBe("2 agents· 2 running");
+    const heading = () => container.querySelector<HTMLButtonElement>("button[aria-expanded]");
+    expect(heading()?.getAttribute("aria-expanded")).toBe("false");
+
+    act(() => heading()?.click());
+    expect(container.textContent).toContain("Count lines per file");
+    act(() => heading()?.click());
+    expect(container.textContent).not.toContain("Count lines per file");
+  });
+
+  it("opens by itself while find looks through the chat and once that list is gone", () => {
+    const items = [started("a", "List exported functions"), started("b", "Count lines per file")];
+    const listed = new Set(["a", "b"]);
+    show(items, true, { listed, revealed: true });
+    expect(container.textContent).toContain("Count lines per file");
+    show(items, true, { listed });
+    expect(container.textContent).not.toContain("Count lines per file");
+    show(items.map((item) => ({ ...item, note: "" })), true, { listed: new Set() });
+    expect(container.textContent).toContain("2 agents· all done");
+    expect(container.textContent).toContain("Count lines per file");
   });
 });

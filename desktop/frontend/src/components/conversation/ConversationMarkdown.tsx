@@ -10,7 +10,10 @@ import { remarkCallouts } from "../remarkCallouts";
 import { markedPath, remarkPaths } from "./answerPaths";
 import { ConversationCode } from "./ConversationCode";
 import { ConversationFollowUp } from "./ConversationFollowUp";
+import { ConversationHeading } from "./ConversationHeading";
 import { ConversationPathLink } from "./ConversationPathLink";
+import { ConversationTable } from "./ConversationTable";
+import { ConversationTableCell } from "./ConversationTableCell";
 import { CalloutRoomContext } from "./calloutRoom";
 import { ConversationScopeContext, useConversationState } from "./conversationScope";
 import { remarkFollowUps } from "./remarkFollowUps";
@@ -26,6 +29,16 @@ const MarkdownItem = markdownComponents.li as ComponentType<ComponentProps<"li">
 const COMPONENTS: Components = {
   ...markdownComponents,
   code: ConversationCode,
+  h1: ({ children }) => <ConversationHeading level={1}>{children}</ConversationHeading>,
+  h2: ({ children }) => <ConversationHeading level={2}>{children}</ConversationHeading>,
+  h3: ({ children }) => <ConversationHeading level={3}>{children}</ConversationHeading>,
+  table: ConversationTable,
+  th: ({ children, style }) => (
+    <ConversationTableCell head style={style}>
+      {children}
+    </ConversationTableCell>
+  ),
+  td: ConversationTableCell,
   a(props) {
     const path = markedPath(props);
     if (!path) return <MarkdownLink {...props} />;

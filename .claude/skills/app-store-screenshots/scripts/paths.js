@@ -5,8 +5,9 @@ const fs = require("fs");
 const REPO = path.resolve(__dirname, "../../../..");
 const CACHE = path.join(os.homedir(), "Library/Caches/lpm-app-store-shots");
 const SRC = path.join(CACHE, "src");
-const APP = path.join(CACHE, "dd/Build/Products/Release-iphonesimulator/LpmMobile.app");
-const BUNDLE_ID = "cx.lpm.mobile";
+const PRODUCTS = path.join(CACHE, "dd/Build/Products");
+const PHONE_APP = { path: path.join(PRODUCTS, "Release-iphonesimulator/LpmMobile.app"), bundle: "cx.lpm.mobile" };
+const WATCH_APP = { path: path.join(PRODUCTS, "Release-watchsimulator/LpmWatch.app"), bundle: "cx.lpm.mobile.watchkitapp" };
 const CONFIG = path.resolve(__dirname, "../shots.json");
 
 fs.mkdirSync(CACHE, { recursive: true });
@@ -24,4 +25,4 @@ function appVersion() {
   return m[1];
 }
 
-module.exports = { REPO, CACHE, SRC, APP, BUNDLE_ID, CONFIG, config, appVersion };
+module.exports = { REPO, CACHE, SRC, PHONE_APP, WATCH_APP, CONFIG, config, appVersion };
