@@ -181,6 +181,7 @@
     <string name="conversation_todo_pending">To do</string>
     <string name="conversation_agent">Agent</string>
     <string name="conversation_agent_kind">%1$s agent</string>
+    <string name="conversation_workflow">Workflow</string>
     <string name="conversation_mark_running">Running</string>
     <string name="conversation_mark_done">Done</string>
     <string name="conversation_mark_failed">Failed</string>

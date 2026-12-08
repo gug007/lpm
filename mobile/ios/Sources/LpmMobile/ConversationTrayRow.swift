@@ -3,7 +3,8 @@ import SwiftUI
 /// One agent on the agents card: its mark and what it was asked; where there's
 /// room its kind when it differs from the rest's, the step it's on or how it
 /// ended, and its tokens; then its time.
-/// The one whose own chat shows is lit (desktop ConversationTrayRow.tsx).
+/// The one whose own chat shows is lit; a workflow's has none to open
+/// (desktop ConversationTrayRow.tsx).
 struct ConversationTrayRow: View {
     let agent: TrayAgent
     let current: Bool
@@ -52,7 +53,7 @@ struct ConversationTrayRow: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(agent.name): \(step)")
-        .accessibilityAddTraits(current ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(agent.tool.agent?.hasChat == false ? [] : current ? [.isButton, .isSelected] : .isButton)
     }
 
     @ViewBuilder

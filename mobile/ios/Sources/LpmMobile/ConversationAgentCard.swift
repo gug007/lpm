@@ -57,7 +57,7 @@ struct ConversationAgentCard: View {
             HStack(spacing: 16) {
                 Button { expanded.toggle() } label: { ConversationLinkLabel(link(report: !report.isEmpty)) }
                     .buttonStyle(.plain)
-                if let openAgent {
+                if let openAgent, tool.agent?.hasChat != false {
                     Button { openAgent(item.id) } label: { ConversationLinkLabel("Open its chat") }
                         .buttonStyle(.plain)
                 }

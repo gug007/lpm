@@ -180,4 +180,19 @@ class ConversationAgentsTrayTest {
             ConversationAgentsTray.mainStep(agents.drop(1), busy = false, activity = null)
         )
     }
+
+    @Test
+    fun `a workflow is out in the background with no chat of its own`() {
+        val workflow = agent(
+            "w",
+            note = away,
+            run = ConversationAgentRun(
+                kind = ConversationAgentRun.WORKFLOW,
+                now = "2 working · map-routes"
+            )
+        ).tool!!
+        assertTrue(ConversationAgentsTray.isOut(workflow, live = false))
+        assertFalse(workflow.agent!!.hasChat)
+        assertTrue(agent("a").tool!!.agent!!.hasChat)
+    }
 }

@@ -1,13 +1,14 @@
 import { memo } from "react";
 import { count } from "../../count";
 import { capitalized } from "../../generate";
-import type { TrayAgent } from "../../conversation/agentsTray";
+import { hasChat, type TrayAgent } from "../../conversation/agentsTray";
 import { tokenCount } from "../../conversation/replyMeta";
 import { ConversationAgentTime } from "./ConversationAgentTime";
 import { ConversationMark, type MarkTone } from "./ConversationMark";
 import { MONO, ROW_HOVER } from "./conversationScope";
 
-export const TRAY_LINE = `flex w-full min-w-0 items-center gap-2 px-3 text-left text-[13px] outline-none ${ROW_HOVER} focus-visible:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)]`;
+const TRAY_STILL = "flex w-full min-w-0 items-center gap-2 px-3 text-left text-[13px] outline-none focus-visible:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)]";
+export const TRAY_LINE = `${TRAY_STILL} ${ROW_HOVER}`;
 export const TRAY_CURRENT = "bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)]";
 // Kind, step and tokens show only where the list has room for them.
 export const TRAY_WIDE = "hidden @[34rem]:block";
@@ -28,7 +29,7 @@ export function trayStep({ item, state }: TrayAgent): string {
 // One agent Claude sent off, as the agents' card lists it: its mark, what it
 // was asked, its kind when it differs from the rest's, the step it's on or how
 // it ended, its time and tokens. The one whose own chat shows is lit; clicking
-// it again goes back to main.
+// it again goes back to main. A workflow's line has no chat to open.
 export const ConversationTrayRow = memo(function ConversationTrayRow({
   agent,
   current,
@@ -48,14 +49,16 @@ export const ConversationTrayRow = memo(function ConversationTrayRow({
   const kind = item.agent?.kind !== shared ? item.agent?.kind : undefined;
   const used = item.agent?.tokens;
   const step = trayStep(agent);
+  const opens = hasChat(item);
   return (
     <button
       type="button"
       data-tray-line
       aria-current={current || undefined}
+      aria-disabled={!opens || undefined}
       aria-label={`${name}: ${step}`}
-      onClick={() => onOpen(agent.id)}
-      className={`${TRAY_LINE} h-[22px] ${current ? TRAY_CURRENT : ""}`}
+      onClick={opens ? () => onOpen(agent.id) : undefined}
+      className={`${opens ? TRAY_LINE : `${TRAY_STILL} cursor-default`} h-[22px] ${current ? TRAY_CURRENT : ""}`}
     >
       <ConversationMark tone={trayTone(state)} />
       <span className={`min-w-0 shrink truncate text-[var(--text-primary)] ${current ? "font-semibold" : ""}`}>{name}</span>

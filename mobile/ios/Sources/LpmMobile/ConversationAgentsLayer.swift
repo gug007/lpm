@@ -54,6 +54,7 @@ struct ConversationAgentsLayer: ViewModifier {
     private func openAgent(_ id: String?) {
         let items = model.conversations.list(source.terminal).items
         let agent = id.flatMap { ConversationAgentsTray.find(items, $0, live: live) }
+        if agent?.tool.agent?.hasChat == false { return }
         model.conversations.openAgent(source.terminal, agent.map(OpenAgent.init))
     }
 

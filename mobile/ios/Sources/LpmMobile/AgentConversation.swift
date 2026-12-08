@@ -237,6 +237,13 @@ struct ConversationAgentRun: Equatable {
 
     /// "Explore" for the kind "explore"; nil for none.
     var kindName: String? { kind.isEmpty ? nil : kind.prefix(1).uppercased() + kind.dropFirst() }
+
+    /// The kind of a workflow Claude ran: one line for all of its agents, each with
+    /// a chat of its own, and none of its own (desktop agentsTray.ts).
+    static let workflow = "workflow"
+
+    /// Its own chat can open in place of main's.
+    var hasChat: Bool { kind != Self.workflow }
 }
 
 extension ConversationTool {
@@ -250,7 +257,8 @@ extension ConversationTool {
 
     /// "Explore agent · 3m 5s · 31 steps", the time counted up to `date` while it works.
     func agentMeta(since start: Date?, running: Bool, at date: Date = .now) -> String {
-        var parts = [agent?.kindName.map { "\($0) agent" } ?? "Agent"]
+        let what = agent?.kind == ConversationAgentRun.workflow ? "Workflow" : agent?.kindName.map { "\($0) agent" }
+        var parts = [what ?? "Agent"]
         if let time = agentTime(since: start, running: running, at: date) { parts.append(time) }
         if let steps = agent?.steps { parts.append(conversationCount(steps, "step", "steps")) }
         return parts.joined(separator: " · ")

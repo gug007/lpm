@@ -7,6 +7,7 @@ use crate::agent_conversation_answers::{answered, answers_line};
 use crate::agent_conversation_background as background;
 use crate::agent_conversation_outcome::{plain, test_summary};
 use crate::agent_conversation_thought::secs;
+use crate::agent_conversation_workflow as workflow;
 use crate::agent_sessions::content_text;
 use serde_json::Value;
 
@@ -60,6 +61,7 @@ pub(crate) fn started(name: &str, input: &Value) -> Option<ToolCall> {
             });
             call
         }
+        "Workflow" => workflow::started(input),
         "Skill" => {
             let skill = field("skill").trim_start_matches('/');
             let call = ToolCall::new(What::Other, "Using skill", format!("/{skill}"));
@@ -159,6 +161,8 @@ fn described(call: &mut ToolCall, detail: &Value) {
             call.verb = "Edited".into();
             (call.added, call.removed) = (Some(added), Some(removed));
         }
+    } else if workflow::launched(detail) {
+        workflow::went_away(call, detail);
     } else if flag(detail, "isAsync") || teammate_started(detail) {
         call.verb = "Started agent".into();
         call.note = background::AWAY.into();
@@ -172,7 +176,7 @@ fn described(call: &mut ToolCall, detail: &Value) {
 /// What a subagent came back with. One started in the background isn't back yet.
 fn back(run: &mut AgentRun, result: &Value, detail: Option<&Value>) {
     let detail = detail.unwrap_or(&Value::Null);
-    if flag(detail, "isAsync") || teammate_started(detail) {
+    if flag(detail, "isAsync") || teammate_started(detail) || workflow::launched(detail) {
         return;
     }
     if run.kind.is_empty() {

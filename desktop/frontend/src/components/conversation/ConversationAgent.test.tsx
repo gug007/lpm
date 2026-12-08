@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationAgent } from "./ConversationAgent";
-import { type ConversationState } from "./conversationScope";
+import { ConversationScopeContext, type ConversationScope, type ConversationState } from "./conversationScope";
 import { ConversationStateProvider } from "./ConversationStateProvider";
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -28,13 +28,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function show(item: ToolItem, live: boolean) {
+function show(item: ToolItem, live: boolean, openAgent?: (id: string) => void) {
   const state: ConversationState = { live, revealed: false, stopped: new Map() };
+  const scope = { openAgent } as unknown as ConversationScope;
   act(() =>
     root.render(
-      <ConversationStateProvider value={state}>
-        <ConversationAgent item={item} />
-      </ConversationStateProvider>,
+      <ConversationScopeContext.Provider value={scope}>
+        <ConversationStateProvider value={state}>
+          <ConversationAgent item={item} />
+        </ConversationStateProvider>
+      </ConversationScopeContext.Provider>,
     ),
   );
 }
@@ -66,5 +69,24 @@ describe("ConversationAgent", () => {
     show(working, false);
     expect(container.textContent).toContain("Explore agent · Stopped · 7 steps");
     expect(container.textContent).not.toContain("Searching sendWebhook(");
+  });
+
+  it("shows a workflow at work in the background, with no chat of its own to open", () => {
+    const openAgent = vi.fn();
+    const workflow: ToolItem = {
+      ...working,
+      verb: "Started workflow",
+      past: "Ran workflow",
+      subject: "zod4-migration-map",
+      state: "done",
+      note: "in the background",
+      agent: { kind: "workflow", now: "2 working, 1 back · map-routes" },
+    };
+    show(workflow, true, openAgent);
+    expect(container.textContent).toContain("Workflow · 38s · in the background");
+    expect(container.textContent).toContain("2 working, 1 back · map-routes");
+    expect(container.textContent).not.toContain("Open its chat");
+    show(working, true, openAgent);
+    expect(container.textContent).toContain("Open its chat");
   });
 });

@@ -33,6 +33,7 @@ mod agent_conversation_tools;
 mod agent_conversation_turn;
 mod agent_conversation_usage;
 mod agent_conversation_whole;
+mod agent_conversation_workflow;
 mod agent_dialog;
 mod agent_handoff;
 mod agent_handoff_doc;

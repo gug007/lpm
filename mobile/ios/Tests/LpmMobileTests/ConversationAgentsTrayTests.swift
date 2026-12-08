@@ -92,4 +92,14 @@ final class ConversationAgentsTrayTests: XCTestCase {
         XCTAssertEqual(ConversationAgentsTray.forwarded(to: "Find callers", "Also tests"),
                        "Pass this message on to the \"Find callers\" agent with SendMessage, word for word:\n\nAlso tests")
     }
+
+    func testAWorkflowIsOutInTheBackgroundAndSaysSoWithNoChatOfItsOwn() {
+        let workflow = agent("w", note: away, run: ["kind": "workflow", "now": "2 working · map-routes"]).tool!
+        XCTAssertTrue(ConversationAgentsTray.isOut(workflow, live: false))
+        XCTAssertFalse(workflow.agent!.hasChat)
+        XCTAssertTrue(agent("a").tool!.agent!.hasChat)
+        XCTAssertEqual(workflow.agentMeta(since: nil, running: false), "Workflow")
+        XCTAssertEqual(agent("a", run: ["kind": "explore", "steps": 3]).tool!.agentMeta(since: nil, running: false),
+                       "Explore agent · 3 steps")
+    }
 }

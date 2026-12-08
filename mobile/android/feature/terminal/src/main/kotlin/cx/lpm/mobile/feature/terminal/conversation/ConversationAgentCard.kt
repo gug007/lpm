@@ -140,7 +140,7 @@ internal fun ConversationAgentCard(
                     color = colors.blue,
                     textStyle = LpmTheme.typography.caption1
                 )
-                actions.onOpenAgent?.let { open ->
+                actions.onOpenAgent?.takeIf { row.run.hasChat }?.let { open ->
                     LinkButton(
                         text = stringResource(R.string.conversation_open_agent),
                         onClick = { open(item.id) },

@@ -194,7 +194,16 @@ data class ConversationAgentRun(
     /** Its own transcript says it's over, before the session heard back from it. */
     val ended: Boolean = false
 ) {
+    /** Its own chat can open in place of main's. */
+    val hasChat: Boolean get() = kind != WORKFLOW
+
     companion object {
+        /**
+         * The kind of a workflow Claude ran: one line for all of its agents, each
+         * with a chat of its own, and none of its own (desktop agentsTray.ts).
+         */
+        const val WORKFLOW = "workflow"
+
         fun parse(o: JsonObject): ConversationAgentRun = ConversationAgentRun(
             kind = o.string("kind").orEmpty(),
             took = o.number("took"),
