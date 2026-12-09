@@ -57,11 +57,17 @@ export function onPromptSent(terminalId: string, listener: Listener): () => void
 
 const words = (text: string) => text.replace(/\s+/g, " ").trim();
 
+// The newest entry that stays where it is: a compaction at the end of the list
+// moves after the next prompt once that comes (agent_conversation_claude.rs).
+export function newestSettled(items: ConversationItem[]): string | null {
+  return items.findLast((item) => item.kind !== "notice" || item.notice !== "compacted")?.id ?? null;
+}
+
 // The prompts still on their way once the list holds `items`. `known` is the
-// newest entry the last look saw: null when the list was empty, undefined when
-// it was never read. Each prompt after it takes the pending one with its words,
-// else the oldest still on its way, as an agent takes them in order; with
-// nothing to go from, only the words count.
+// newest settled entry the last look saw: null when there was none, undefined
+// when the list was never read. Each prompt after it takes the pending one with
+// its words, else the oldest still on its way, as an agent takes them in order;
+// with nothing to go from, only the words count.
 export function settlePending(
   pending: PendingPrompt[],
   items: ConversationItem[],

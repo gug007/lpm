@@ -1,3 +1,11 @@
+const PLAIN_TEXT_LANGS = new Set(["", "text", "txt", "plain", "plaintext"]);
+const PROSE_LANGS = new Set([...PLAIN_TEXT_LANGS, "markdown", "md"]);
+
+// A fence with no language, or a text one, holds plain words, which read aloud reads.
+export const isPlainTextLang = (lang: string) => PLAIN_TEXT_LANGS.has(lang.toLowerCase());
+// A prose fence holds words (an agent's draft of a reply, a quoted message), which wrap.
+export const isProseLang = (lang: string) => PROSE_LANGS.has(lang.toLowerCase());
+
 // The file a code block shows lines of, as the fence names it, and where in it.
 export interface CodeFile {
   raw: string;

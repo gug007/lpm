@@ -15,12 +15,8 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +68,7 @@ private const val LARGE_TEXT_LINES = 4
  */
 @Composable
 internal fun ConversationWorkRow(
+    id: String,
     work: ConversationTurnWork,
     live: Boolean,
     actions: ConversationActions,
@@ -80,7 +77,7 @@ internal fun ConversationWorkRow(
 ) {
     val colors = LpmTheme.colors
     val compact = compactChat()
-    var expanded by rememberSaveable(work.turn) { mutableStateOf(false) }
+    val (expanded, toggle) = rememberOpenedRow(id)
     val seconds = work.worked
     val worked = when {
         edits != null -> null
@@ -103,7 +100,7 @@ internal fun ConversationWorkRow(
             Modifier
                 .then(if (compact) Modifier else Modifier.clip(RoundedCornerShape(10.dp)))
                 .clickable(interactionSource = null, indication = null, role = Role.Button) {
-                    expanded = !expanded
+                    toggle()
                 }
                 .clearAndSetSemantics {
                     val said = buildList {

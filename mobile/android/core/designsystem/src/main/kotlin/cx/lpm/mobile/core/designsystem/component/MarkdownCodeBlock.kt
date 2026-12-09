@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ClipEntry
@@ -60,7 +61,7 @@ import kotlinx.coroutines.launch
  * [onLink]), and Copy. A long one folds to its first lines behind a fade that says how
  * many it has. A diagram's code is drawn, with a button for the code. As the desktop's
  * code blocks have them. Code keeps its lines and scrolls sideways; a block of words
- * ([wraps]) wraps.
+ * ([wraps]) wraps, and one of plain text is tinted while [reading] aloud reads it.
  */
 @Composable
 fun MarkdownCodeBlock(
@@ -71,7 +72,8 @@ fun MarkdownCodeBlock(
     run: ((String) -> Unit)? = null,
     file: CodeFile? = null,
     link: ((String) -> String?)? = null,
-    onLink: (String) -> Unit = {}
+    onLink: (String) -> Unit = {},
+    reading: Boolean = false
 ) {
     val colors = LpmTheme.colors
     val lines = remember(code) { code.count { it == '\n' } + 1 }
@@ -84,6 +86,10 @@ fun MarkdownCodeBlock(
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(colors.secondarySystemBackground)
+            .drawWithContent {
+                drawContent()
+                if (reading) drawRect(colors.tint.copy(alpha = SPEAKING_ALPHA))
+            }
     ) {
         DisableSelection {
             CodeHeader(

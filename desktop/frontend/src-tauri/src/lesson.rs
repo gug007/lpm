@@ -202,6 +202,9 @@ fn handle(app: &AppHandle, op: &str, req: &Value) -> Result<Value, String> {
             .map_err(|e| e.to_string()),
         "quit" => {
             let app = app.clone();
+            // A recording's data directory is thrown away after it, so nothing
+            // it ran may outlive it.
+            crate::termkeep::decide(false);
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 app.exit(0);

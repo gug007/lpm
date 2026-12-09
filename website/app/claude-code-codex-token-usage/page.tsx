@@ -14,6 +14,7 @@ import {
   faqJsonLd,
   jsonLdString,
   webPageJsonLd,
+  youtubeLessonJsonLd,
 } from "@/lib/structured-data";
 import CheckUsage from "./_components/check-usage";
 import Comparison from "./_components/comparison";
@@ -22,6 +23,7 @@ import FactsChecked from "./_components/facts-checked";
 import Faq from "./_components/faq";
 import { FAQ_ITEMS } from "./_components/faq-data";
 import Hero from "./_components/hero";
+import Lesson from "./_components/lesson";
 import LimitsSection from "./_components/limits-section";
 import MidCta from "./_components/mid-cta";
 import NumbersFlow from "./_components/numbers-flow";
@@ -96,6 +98,7 @@ const structuredData = [
     { name: "Claude Code & Codex Usage Tracker", path: TOKEN_USAGE_PATH },
   ]),
   faqJsonLd(FAQ_ITEMS),
+  youtubeLessonJsonLd("claude-code-cost-per-answer"),
 ];
 
 export default function ClaudeCodeCodexTokenUsagePage() {
@@ -111,6 +114,7 @@ export default function ClaudeCodeCodexTokenUsagePage() {
       <ResetSection />
       <MidCta />
       <StatsSection />
+      <Lesson />
       <NumbersFlow />
       <Comparison />
       <FactsChecked />

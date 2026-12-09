@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.CapsuleTag
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
+import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.component.ListRow
@@ -48,6 +49,8 @@ import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
  * tab doesn't offer it, as the desktop's own tab menu wouldn't.
  */
 class TabMenuExtras(
+    /** Show on <computer>: the computer's name and what a tap does. */
+    val showOn: Pair<String, () -> Unit>? = null,
     val useTitle: (() -> Unit)? = null,
     val fork: (() -> Unit)? = null,
     val forkCopy: (() -> Unit)? = null,
@@ -174,6 +177,14 @@ fun TabRow(
         }
         Box {
             ContextMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                extras.showOn?.let { (place, show) ->
+                    ContextMenuItem(
+                        title = stringResource(ProjectsR.string.tab_show_on, place),
+                        onClick = show,
+                        icon = painterResource(R.drawable.ic_desktop_mac)
+                    )
+                    ContextMenuDivider()
+                }
                 ContextMenuItem(title = pinLabel, onClick = onPin, icon = painterResource(pinIcon))
                 ContextMenuItem(
                     title = renameLabel,

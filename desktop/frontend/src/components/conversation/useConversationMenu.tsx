@@ -1,14 +1,17 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useContext, useEffect, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { ConversationMenu, type ConversationMenuAt, type ConversationMenuItem } from "./ConversationMenu";
+import { collapseChatLabel } from "./keptFolds";
+import { ConversationKeptContext } from "./useKept";
 
 const hostOf = (el: HTMLElement) => el.closest<HTMLElement>(".conversation-surface");
 
 // An entry's menu: where it opened, and the menu to draw there. It's drawn on
 // the conversation's surface, which gives it the terminal theme's colors,
 // rather than in the entries' column, whose reader zoom would scale the spot it
-// opens at.
+// opens at. While the reader has folds open, it can shut them all.
 export function useConversationMenu() {
+  const kept = useContext(ConversationKeptContext);
   const [at, setAt] = useState<(ConversationMenuAt & { host: HTMLElement | null }) | null>(null);
   const onContextMenu = (e: MouseEvent) => {
     e.preventDefault();
@@ -28,8 +31,11 @@ export function useConversationMenu() {
     host.addEventListener("scroll", close, true);
     return () => host.removeEventListener("scroll", close, true);
   }, [at]);
-  const menu = (items: ConversationMenuItem[]) => {
+  const menu = (entry: ConversationMenuItem[]) => {
     if (!at) return null;
+    const items = kept?.anyOpen()
+      ? [...entry, { label: "Collapse all", shortcut: collapseChatLabel(), group: true, onClick: () => kept.shut() }]
+      : entry;
     const shown = <ConversationMenu at={at} bounds={at.host} items={items} onClose={() => setAt(null)} />;
     return at.host ? createPortal(shown, at.host) : shown;
   };

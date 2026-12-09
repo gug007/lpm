@@ -169,6 +169,11 @@ struct WebTerminalView: UIViewRepresentable {
         let keeper: TerminalScreenKeeper
         private var ready = false
         private var announcedContent = false
+        // Whether the page shows the live terminal, and what was sent before it
+        // did: the page had no lpmSubmit yet, and the paste needs the program's
+        // bracketed-paste mode, which the seed turns on.
+        private var drawn = false
+        private var unsent: [String] = []
         // Live output is coalesced: instead of one evaluateJavaScript per server
         // message (each a cross-process hop to WebContent), we accumulate bytes and
         // flush a single write per runloop tick. Big win under bursty output.
@@ -253,8 +258,17 @@ struct WebTerminalView: UIViewRepresentable {
 
         /// Submit a composed message via the page's bracketed-paste-aware helper.
         func submit(_ text: String) {
-            let b64 = Data(text.utf8).base64EncodedString()
-            web?.evaluateJavaScript("window.lpmSubmit('\(b64)')")
+            unsent.append(text)
+            sendUnsent()
+        }
+
+        private func sendUnsent() {
+            guard !unsent.isEmpty, ready, drawn else { return }
+            for text in unsent {
+                let b64 = Data(text.utf8).base64EncodedString()
+                web?.evaluateJavaScript("window.lpmSubmit('\(b64)')")
+            }
+            unsent.removeAll()
         }
 
         /// Capture the last `lines` of this phone's xterm buffer as text, for the
@@ -301,14 +315,18 @@ struct WebTerminalView: UIViewRepresentable {
             feedBuffer.removeAll(keepingCapacity: true)
             web?.evaluateJavaScript("window.lpmFeed('\(b64)')")
             keeper.noteLive()
+            drawn = true
             announceContent()
+            sendUnsent()
         }
 
         private func evalSeed(_ data: String, cols: Int) {
             let b64 = Data(data.utf8).base64EncodedString()
             web?.evaluateJavaScript("window.lpmSeed('\(b64)', \(cols))")
             keeper.noteLive()
+            drawn = true
             announceContent()
+            sendUnsent()
         }
 
         private func announceContent() {
@@ -336,6 +354,7 @@ struct WebTerminalView: UIViewRepresentable {
         /// Reload the page and re-drive the ready → seed flow to self-heal.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             ready = false
+            drawn = false
             keeper.pageLost()
             feedBuffer.removeAll(keepingCapacity: true)
             pendingSeed = nil

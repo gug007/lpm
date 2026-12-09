@@ -30,12 +30,12 @@ class SpeechTextIosParityTest {
             if (actual == expected) null else "$markdown\n  iOS:     $expected\n  Android: $actual"
         }
         assertEquals(mismatches.joinToString("\n\n"), 0, mismatches.size)
-        assertEquals(54, readings.size)
+        assertEquals(56, readings.size)
     }
 
     @Test
     fun `segment ids count the spoken segments`() {
-        val segments = SpeechText.segments("# Title\n\n```\ncode\n```\n\nOne. Two.")
+        val segments = SpeechText.segments("# Title\n\n```kotlin\ncode()\n```\n\nOne. Two.")
         assertEquals(listOf(0, 1, 2), segments.map { it.id })
         assertEquals(listOf(0, 2, 2), segments.map { it.blockId })
     }

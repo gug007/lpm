@@ -5,6 +5,7 @@ import {
   cancelQuit,
   checkWaitingToQuit,
   quitNow,
+  quitStoppingEverything,
   quitWhenAgentsFinish,
   requestQuit,
   useQuitGuard,
@@ -13,11 +14,13 @@ import { onStatusEntriesChange } from "../projectStatusEntries";
 import { QuitBusyAgentsDialog } from "./QuitBusyAgentsDialog";
 
 /** The app menu's Quit, asked here first: agents mid-task are listed and the
- *  user picks whether to end them now or once they are done. Pressing Quit
- *  again while asked quits at once. */
+ *  user picks whether they keep running with lpm closed or stop — or, where
+ *  they can't outlive lpm, whether to end them now or once they are done.
+ *  Pressing Quit again while asked quits at once. */
 export function QuitGuardHost() {
   const asking = useQuitGuard((s) => s.asking);
   const waiting = useQuitGuard((s) => s.waiting);
+  const canKeep = useQuitGuard((s) => s.canKeep);
 
   useEffect(
     () =>
@@ -37,9 +40,11 @@ export function QuitGuardHost() {
   return (
     <QuitBusyAgentsDialog
       places={asking}
+      canKeep={canKeep}
       onCancel={cancelQuit}
       onQuitNow={quitNow}
       onQuitWhenDone={quitWhenAgentsFinish}
+      onStopEverything={quitStoppingEverything}
     />
   );
 }

@@ -133,6 +133,10 @@ fun ProjectDetailRoute(
                 if (viewModel.busyAgents(it.id) > 0) closingBusy = it else viewModel.close(it.id)
             },
             keepOpen = viewModel::keepOpen,
+            showOnMac = {
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                viewModel.showOnMac(it)
+            },
             useTitle = viewModel::useConversationTitle,
             moveTo = viewModel::moveTerminal,
             fork = { viewModel.fork(it, openSpawned) },

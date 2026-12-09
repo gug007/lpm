@@ -448,12 +448,16 @@
     post('input', '\r');
   };
   let delivering = Promise.resolve();
+  // xterm parses writes later: a send right behind the seed waits for it, so the
+  // program's bracketed-paste mode is known before the paste goes out.
+  const parsed = () => new Promise(resolve => term.write('', resolve));
   // A send jumps to the live end: left scrolled back, the reply lands out of
   // sight and the viewport, pinned to the oldest retained line once scrollback
   // trims, reads as a frozen terminal.
   window.lpmSubmit = b64 => {
     term.scrollToBottom();
-    delivering = delivering.then(() => deliver(b64), () => deliver(b64));
+    const send = () => parsed().then(() => deliver(b64));
+    delivering = delivering.then(send, send);
   };
 
   // Find in the terminal, as the desktop's search bar does: every match marked,

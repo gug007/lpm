@@ -6630,5 +6630,371 @@
    85.9,
    "While it's on, that project stays out of the count on lpm's app icon, too."
   ]
+ ],
+ "claude-code-codex-apple-watch": [
+  [
+   0.5,
+   "Answer Claude Code or Codex from your Apple Watch."
+  ],
+  [
+   4.1,
+   "When an agent stops to ask you something, you can answer it from your wrist."
+  ],
+  [
+   8.5,
+   "Here's lpm on a computer."
+  ],
+  [
+   10.8,
+   "In saas-app, Claude Code wants permission to run a database migration."
+  ],
+  [
+   15.4,
+   "In auth-service, Codex has a question. Both are waiting on you."
+  ],
+  [
+   20.2,
+   "Open lpm on your Apple Watch."
+  ],
+  [
+   22.8,
+   "It lists every agent that needs you:"
+  ],
+  [
+   25.1,
+   "one wants permission, one has a question, and one has finished."
+  ],
+  [
+   29.3,
+   "Tap the permission to see what Claude wants to run."
+  ],
+  [
+   32.9,
+   "Below it are Deny, Allow, and Tell Claude, to say what to do instead."
+  ],
+  [
+   37.9,
+   "Tap Allow, and on the computer, Claude carries on with its work."
+  ],
+  [
+   43.3,
+   "Codex asks how many login tries a minute one address should get."
+  ],
+  [
+   47.9,
+   "Its choices are buttons, so tap 10 tries, and Codex keeps going."
+  ],
+  [
+   52.5,
+   "When an agent finishes, open it to see what it did."
+  ],
+  [
+   56,
+   "Then tap Reply, and pick a suggestion,"
+  ],
+  [
+   59,
+   "like Run the tests, or say your own."
+  ],
+  [
+   61.9,
+   "Once nothing needs you, tap the microphone to start new work."
+  ],
+  [
+   66.1,
+   "Say or type what should happen,"
+  ],
+  [
+   67.7,
+   "like: have Codex fix the login screen in mobile-app."
+  ],
+  [
+   71.4,
+   "Tap Done, and lpm turns it into a plan:"
+  ],
+  [
+   74.6,
+   "in mobile-app, start Codex, now."
+  ],
+  [
+   77.2,
+   "Tap Approve, and Codex starts on your computer."
+  ],
+  [
+   80.1,
+   "Add lpm to your watch face, and it shows how many agents need you,"
+  ],
+  [
+   84.8,
+   "so you know when to look."
+  ],
+  [
+   87.1,
+   "To set it up, pair lpm Link on your iPhone with lpm:"
+  ],
+  [
+   91.3,
+   "click plus above your projects,"
+  ],
+  [
+   92.9,
+   "then Phone. The Watch app comes with lpm Link."
+  ],
+  [
+   96.8,
+   "Now, when Claude Code or Codex stops for you,"
+  ],
+  [
+   100.3,
+   "you can answer from your wrist and keep it working."
+  ]
+ ],
+ "claude-code-video-answer-chat": [
+  [
+   0.5,
+   "In lpm, you can ask Claude Code a question,"
+  ],
+  [
+   3.5,
+   "and get the answer back as a short narrated video, right in the chat."
+  ],
+  [
+   8.2,
+   "Open your project, and click Claude at the top."
+  ],
+  [
+   11.4,
+   "Claude Code starts in a tab of lpm's terminal."
+  ],
+  [
+   14.9,
+   "Now click Chat in the tab's corner,"
+  ],
+  [
+   17.4,
+   "and the same session reads like a chat."
+  ],
+  [
+   21.2,
+   "Under it is the composer. Click its Video button."
+  ],
+  [
+   25.2,
+   "The first time, lpm lists what a video needs."
+  ],
+  [
+   28.8,
+   "Click Install all, and it adds each part. You only do this once."
+  ],
+  [
+   34.6,
+   "When it's done, Video is on, and the box turns violet."
+  ],
+  [
+   39.2,
+   "Now type your question, the way you'd ask for a text answer."
+  ],
+  [
+   43.2,
+   "Send now reads Send for a video, so click it."
+  ],
+  [
+   47.9,
+   "lpm sends your question to Claude as an explaincast request,"
+  ],
+  [
+   52.2,
+   "then turns Video off, so only this answer comes back as a video."
+  ],
+  [
+   56.6,
+   "In the chat, you can follow along as Claude loads the skill,"
+  ],
+  [
+   60.4,
+   "reads the code, writes the script,"
+  ],
+  [
+   62.4,
+   "then voices and records the video."
+  ],
+  [
+   64.7,
+   "That takes a few minutes,"
+  ],
+  [
+   66.6,
+   "so you can keep working in another tab while it records."
+  ],
+  [
+   70.5,
+   "When it's done, the video is right in Claude's reply,"
+  ],
+  [
+   73.3,
+   "with a still from it and its length."
+  ],
+  [
+   76,
+   "Now click Play, and it plays right here in the chat."
+  ],
+  [
+   79.5,
+   "Its bar is split into the video's"
+  ],
+  [
+   81.7,
+   "chapters, so you can jump to any part."
+  ],
+  [
+   85.1,
+   "Or click Full window to watch it bigger."
+  ],
+  [
+   87.9,
+   "Its menu can copy the path, or reveal the file in Finder."
+  ],
+  [
+   92.1,
+   "So whenever an answer would be easier to watch than to read,"
+  ],
+  [
+   95.9,
+   "turn on Video before you send."
+  ]
+ ],
+ "claude-code-cost-per-answer": [
+  [
+   0.5,
+   "In lpm, every Claude Code and Codex answer can show what it took:"
+  ],
+  [
+   6.1,
+   "how many tokens it used, and what it would cost."
+  ],
+  [
+   9.2,
+   "Open your project and click Claude at the top."
+  ],
+  [
+   12.4,
+   "Then click Chat, so the session reads like a conversation."
+  ],
+  [
+   16,
+   "Type what you want Claude to do,"
+  ],
+  [
+   18.8,
+   "like adding a free trial to new subscriptions, and send it."
+  ],
+  [
+   23,
+   "While it works, you can follow each step it takes."
+  ],
+  [
+   27.2,
+   "When it's done, a row sits under the reply:"
+  ],
+  [
+   30.6,
+   "the files it changed, the model,"
+  ],
+  [
+   32.9,
+   "the reasoning level, and the time."
+  ],
+  [
+   35.2,
+   "To add tokens and cost, click the three dots, then Customize footer."
+  ],
+  [
+   40.6,
+   "This panel picks what the row shows,"
+  ],
+  [
+   42.5,
+   "in every conversation."
+  ],
+  [
+   44.4,
+   "Each detail shows this reply's own value beside it."
+  ],
+  [
+   47.9,
+   "Turn on Tokens, and the row shows how many tokens Claude wrote for this answer."
+  ],
+  [
+   53.3,
+   "Turn on Cost, and it shows what this answer would cost at API prices."
+  ],
+  [
+   59,
+   "Under When to show, keep the row up always,"
+  ],
+  [
+   62.1,
+   "only on hover, or under the latest reply. Then click Done."
+  ],
+  [
+   66.7,
+   "Point at the row for the full breakdown:"
+  ],
+  [
+   69.4,
+   "the tokens written, read new, and read from cache, and the cost."
+  ],
+  [
+   73.7,
+   "If you're on a subscription,"
+  ],
+  [
+   75.5,
+   "that cost is what the same work would cost through the API, not what you're billed."
+  ],
+  [
+   80.6,
+   "Ask something else, like running the tests,"
+  ],
+  [
+   84.2,
+   "and the next answer gets its own tokens and cost."
+  ],
+  [
+   87.5,
+   "With Claude,"
+  ],
+  [
+   88.4,
+   "you can also point at the context meter to see what the whole session has cost so"
+  ],
+  [
+   92.7,
+   "far."
+  ],
+  [
+   94.1,
+   "It works the same for Codex."
+  ],
+  [
+   96.2,
+   "Open a Codex chat, and ask it something, like running the tests."
+  ],
+  [
+   100,
+   "Its answers show their tokens and cost too,"
+  ],
+  [
+   103.1,
+   "because the footer applies to every conversation."
+  ],
+  [
+   106.2,
+   "So you always know what each answer took,"
+  ],
+  [
+   108.7,
+   "in Claude Code or Codex, and which ones cost the most."
+  ]
  ]
 }

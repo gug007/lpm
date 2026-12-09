@@ -85,7 +85,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
     /// iPhone's reach.
     @MainActor
     private func listed() async -> [WatchItem] {
-        let items = await WatchItems.current()
+        let items = await WatchItems.current(adding: demoAlerts())
         let session = WCSession.default
         if session.activationState == .activated, session.isPaired, session.isWatchAppInstalled {
             try? session.updateApplicationContext(WatchWire.message(WatchReply(items: items)))
@@ -96,10 +96,11 @@ final class WatchLink: NSObject, WCSessionDelegate {
     @MainActor
     private func answer(item: String, action: String, text: String?) async -> String? {
         let center = UNUserNotificationCenter.current()
-        guard let note = await center.deliveredNotifications().first(where: { $0.request.identifier == item })
+        let demo = demoAlerts()
+        let note = await center.deliveredNotifications().first { $0.request.identifier == item }
+        guard let content = note?.request.content ?? demo.first(where: { $0.shown.id == item })?.shown.content
         else { return "It was answered or cleared already." }
-        let content = note.request.content
-        let offered = await center.notificationCategories()
+        let offered = await center.notificationCategories().union(demo.compactMap(\.category))
             .first { $0.identifier == content.categoryIdentifier }?
             .actions.contains { $0.identifier == action } ?? false
         guard offered, WatchItems.answers(action) else { return "That button isn't on it any more." }
@@ -108,16 +109,24 @@ final class WatchLink: NSObject, WCSessionDelegate {
             guard let answer = JobAnswer(content: content, action: action, text: text) else {
                 return "Write an answer first."
             }
+            guard let note else { return WatchDemoItems.failure(await model?.answerJobLive(answer) ?? nil) }
             let live = model.map { model in { (answer: JobAnswer) in await model.answerJobLive(answer) } }
             outcome = await jobAnswers.send(answer, live: live, notification: note)
         } else {
             guard let answer = AgentAnswer(userInfo: content.userInfo, action: action, text: text) else {
                 return "Write an answer first."
             }
+            guard let note else { return WatchDemoItems.failure(await model?.answerLive(answer) ?? nil) }
             let live = model.map { model in { (answer: AgentAnswer) in await model.answerLive(answer) } }
             outcome = await answers.send(answer, live: live, notification: note)
         }
         if case .failed(let reason) = outcome { return reason }
         return nil
+    }
+
+    @MainActor
+    private func demoAlerts() -> [WatchDemoItems.Alert] {
+        guard let model, model.demoMode, let client = model.client else { return [] }
+        return WatchDemoItems.alerts(client.demoWatchAlerts())
     }
 }

@@ -44,6 +44,7 @@
     <string name="mac_update_downloading_percent">Downloading · %1$d%%</string>
     <string name="mac_update_installing">Installing…</string>
     <string name="mac_update_footer">Updating restarts lpm there, which stops agents mid-task. Running services keep going.</string>
+    <string name="mac_update_footer_kept">Updating restarts lpm there. Agents and running services keep going.</string>
     <string name="mac_update_check_now">Check for lpm Updates…</string>
 
     <!-- Machines the live Mac connects to -->

@@ -107,6 +107,15 @@ sealed interface WireTerminals {
         put("id", id)
     }
 
+    /**
+     * Brings lpm forward on the Mac with the tab selected. Only for a Mac whose
+     * `features` has "revealTab".
+     */
+    fun revealTerminal(project: String, id: String): String = frame("revealTerminal") {
+        put("project", project)
+        put("id", id)
+    }
+
     fun renameTerminal(project: String, id: String, label: String): String =
         frame("renameTerminal") {
             put("project", project)

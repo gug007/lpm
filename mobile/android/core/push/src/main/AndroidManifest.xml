@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Lets Android 16 promote the agents-at-work card to a Live Update. -->
@@ -35,6 +36,22 @@
         <receiver
             android:name=".ReminderReceiver"
             android:exported="false" />
+        <!--
+          lpm Link on the watch: its requests, over the Wearable Data Layer. Google Play
+          services binds it, and WearableListenerService takes calls from nothing else.
+        -->
+        <service
+            android:name=".watch.WatchListenerService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/lpm"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

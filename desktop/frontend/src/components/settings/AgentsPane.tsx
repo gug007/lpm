@@ -31,8 +31,8 @@ export function AgentsPane({ onNavigate }: { onNavigate: (view: View) => void })
 
   return (
     <>
-      {shows("terminal.pickAgentOnNewTab") && (
-        <SettingsSection title="Starting agents">
+      <SettingsSection title="Starting agents">
+        {shows("terminal.pickAgentOnNewTab") && (
           <SettingsRow {...rowProps("terminal.pickAgentOnNewTab")}>
             <Toggle
               aria-label="Pick an agent for new tabs"
@@ -40,8 +40,15 @@ export function AgentsPane({ onNavigate }: { onNavigate: (view: View) => void })
               onChange={(v) => void update({ pickAgentOnNewTab: v })}
             />
           </SettingsRow>
-        </SettingsSection>
-      )}
+        )}
+        <SettingsRow {...rowProps("agents.keepRunning")}>
+          <Toggle
+            aria-label="Keep agents running when lpm quits"
+            enabled={settings.keepTerminalsRunning ?? true}
+            onChange={(v) => void update({ keepTerminalsRunning: v })}
+          />
+        </SettingsRow>
+      </SettingsSection>
 
       {shows("git.aiModel") && (
         <SettingsSection title="AI writing">

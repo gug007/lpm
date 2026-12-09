@@ -27,6 +27,10 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
 
     val isCode: Boolean get() = kind is Kind.Code
 
+    /** A fence of plain words, with no language or a text one, which reading aloud reads. */
+    val isPlainText: Boolean
+        get() = (kind as? Kind.Code)?.language?.lowercase() in plainTextLanguages
+
     companion object {
         /**
          * One pass over the lines: a fence swallows everything up to its closing fence,
@@ -126,8 +130,8 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
             return blocks
         }
 
-        private val proseLanguages =
-            setOf("", "text", "txt", "plain", "plaintext", "markdown", "md")
+        private val plainTextLanguages = setOf("", "text", "txt", "plain", "plaintext")
+        private val proseLanguages = plainTextLanguages + setOf("markdown", "md")
 
         /** A fence holds words rather than code when the language it opens with is a prose one. */
         private fun code(opening: String): Kind.Code {

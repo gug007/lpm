@@ -1,3 +1,4 @@
+import { plural } from "./projectArchive";
 import type { BusyAgentPlace } from "./updateBusyAgents";
 
 /** What a place's agents are doing: "working", "2 working, waiting for you". */
@@ -7,6 +8,11 @@ export function busyPlaceState(place: BusyAgentPlace): string {
   if (working > 0) parts.push(working === 1 ? "working" : `${working} working`);
   if (place.asking > 0) parts.push(place.asking === 1 ? "waiting for you" : `${place.asking} waiting for you`);
   return parts.join(", ");
+}
+
+/** "1 agent keeps running", "3 agents keep running". */
+export function agentsKeepRunning(total: number): string {
+  return `${plural(total, "agent")} ${total === 1 ? "keeps" : "keep"} running`;
 }
 
 export function busyTitle(total: number): string {

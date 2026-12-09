@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAgentDialog, sameDialog } from "./agentDialog";
+import { answerKeys, parseAgentDialog, sameDialog } from "./agentDialog";
 import { CLAUDE_ASK_PARAGRAPHS, CLAUDE_ASK_PREVIEW } from "./agentDialog.fixtures";
 import { formWrites, readTabs, tabKeys, withCurrentTab } from "./agentDialogForm";
 import {
@@ -61,6 +61,13 @@ describe("a question form", () => {
     expect(dialog.tabs?.map((tab) => tab.done)).toEqual([false, false, false, true]);
     expect(dialog.submit).toMatchObject({ label: "Next", selected: false });
     expect(dialog.options.slice(0, 2).map((option) => option.checked)).toEqual([false, false]);
+  });
+
+  // Claude Code 2.1.340: on a form of several questions Tab goes straight on to
+  // the next one, so an Enter after it would answer that question unasked.
+  it("answers Next on a pick-many question of several with Tab alone", () => {
+    const dialog = parseAgentDialog(CLAUDE_FORM_MANY, COLS)!;
+    expect(answerKeys(dialog, dialog.submit!)).toBe("\t");
   });
 
   it("leaves a single question's lone tab out", () => {

@@ -76,59 +76,62 @@ internal fun ConversationAgentChat(
             onReplyFooter = tab.onReplyFooter
         )
     }
-    Column(
-        modifier
-            .fillMaxSize()
-            .background(conversationSurface(background))
-            .pointerInput(Unit) { detectTapGestures {} }
-    ) {
-        ConversationAgentBar(agent, onBack)
-        HorizontalDivider(color = LpmTheme.colors.separator)
-        Box(Modifier.weight(1f)) {
-            if (!list.loaded && list.error == null) {
-                ConversationLoading(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = ROW_GAP)
-                        .readable()
-                )
-            }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                reverseLayout = true,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = ROW_GAP),
-                verticalArrangement = Arrangement.spacedBy(ROW_GAP, Alignment.Top),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (list.loaded) {
-                    item(key = "status") { ConversationAgentStatus(agent, Modifier.readable()) }
-                }
-                list.error?.let { error ->
-                    item(key = "error") {
-                        Text(
-                            error,
-                            Modifier.readable(),
-                            style = LpmTheme.typography.footnote,
-                            color = LpmTheme.colors.red
-                        )
-                    }
-                }
-                items(rows.asReversed(), key = { it.id }, contentType = { it::class }) { row ->
-                    ConversationRowView(
-                        row,
-                        live = working,
-                        actions = actions,
-                        modifier = Modifier.readable()
+    // Its own opened rows: no new prompt comes in to shut them.
+    ProvideOpenedRows(newestPrompt = null) {
+        Column(
+            modifier
+                .fillMaxSize()
+                .background(conversationSurface(background))
+                .pointerInput(Unit) { detectTapGestures {} }
+        ) {
+            ConversationAgentBar(agent, onBack)
+            HorizontalDivider(color = LpmTheme.colors.separator)
+            Box(Modifier.weight(1f)) {
+                if (!list.loaded && list.error == null) {
+                    ConversationLoading(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 16.dp, vertical = ROW_GAP)
+                            .readable()
                     )
                 }
-                if (list.more) {
-                    item(key = "earlier") {
-                        ShowEarlier(
-                            list.loadingEarlier,
-                            enabled = true,
-                            onLoad = viewModel::loadEarlier,
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    reverseLayout = true,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = ROW_GAP),
+                    verticalArrangement = Arrangement.spacedBy(ROW_GAP, Alignment.Top),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (list.loaded) {
+                        item(key = "status") { ConversationAgentStatus(agent, Modifier.readable()) }
+                    }
+                    list.error?.let { error ->
+                        item(key = "error") {
+                            Text(
+                                error,
+                                Modifier.readable(),
+                                style = LpmTheme.typography.footnote,
+                                color = LpmTheme.colors.red
+                            )
+                        }
+                    }
+                    items(rows.asReversed(), key = { it.id }, contentType = { it::class }) { row ->
+                        ConversationRowView(
+                            row,
+                            live = working,
+                            actions = actions,
                             modifier = Modifier.readable()
                         )
+                    }
+                    if (list.more) {
+                        item(key = "earlier") {
+                            ShowEarlier(
+                                list.loadingEarlier,
+                                enabled = true,
+                                onLoad = viewModel::loadEarlier,
+                                modifier = Modifier.readable()
+                            )
+                        }
                     }
                 }
             }

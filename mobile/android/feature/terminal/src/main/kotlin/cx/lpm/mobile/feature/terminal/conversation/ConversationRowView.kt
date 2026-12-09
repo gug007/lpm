@@ -1,11 +1,7 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationMedia
@@ -38,7 +34,7 @@ internal fun ConversationRowView(
 
         is ConversationRow.Proposal -> ConversationProposalCard(row, live, modifier)
 
-        is ConversationRow.Work -> ConversationWorkRow(row.work, live, actions, modifier)
+        is ConversationRow.Work -> ConversationWorkRow(row.id, row.work, live, actions, modifier)
 
         is ConversationRow.Day -> ConversationDayDivider(row.day, modifier)
 
@@ -68,7 +64,8 @@ internal fun ConversationRowView(
                 links = remember(actions, row.item.id) { actions.promptLinks(row.item.id) },
                 onCompose = { actions.onEditPrompt(it, row.item.id, kind.images) },
                 onRewind = actions.onRewind?.let { rewind -> { rewind(row.item) } },
-                onFork = actions.onFork?.let { fork -> { fork(row.item.id) } }
+                onFork = actions.onFork?.let { fork -> { fork(row.item.id) } },
+                onCollapse = LocalOpenedRows.current?.let { rows -> { rows.clear() } }
             )
 
             is Kind.Text -> ConversationAnswer(
@@ -112,7 +109,7 @@ private fun ReplyRow(
     actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
-    var filesOpen by rememberSaveable(row.id) { mutableStateOf(false) }
+    val (filesOpen, toggleFiles) = rememberOpenedRow(row.id)
     ConversationAnswer(
         text = row.text,
         links = actions.links,
@@ -127,6 +124,6 @@ private fun ReplyRow(
         reading = actions.reading?.invoke(row.id, row.text),
         meta = row.meta,
         filesOpen = filesOpen,
-        onFiles = { filesOpen = !filesOpen }
+        onFiles = toggleFiles
     )
 }

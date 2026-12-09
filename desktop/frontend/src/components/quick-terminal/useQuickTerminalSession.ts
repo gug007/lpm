@@ -26,7 +26,8 @@ export function useQuickTerminalSession(): QuickTerminalSession {
     starting.current = true;
     try {
       const dir: string = await QuickTerminalCwd();
-      const id: string = await StartTerminalWithCwdEnv(GLOBAL_TERMINALS_KEY, dir, {});
+      // Ends with lpm: kept, it would come back unclaimed and open as a Terminals tab.
+      const id: string = await StartTerminalWithCwdEnv(GLOBAL_TERMINALS_KEY, dir, {}, null, null, null, false);
       setCwd(dir);
       setTerminalId(id);
     } catch (err) {

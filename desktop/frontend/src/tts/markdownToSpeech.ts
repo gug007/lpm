@@ -7,6 +7,8 @@
 // Notation is removed before sentences matter, then a final rule drops any token
 // with no letter or digit in it — the safety net for syntax not handled above.
 
+import { codeInfo, isPlainTextLang } from "../components/codeBlockInfo";
+
 const IMAGE = /!\[([^\]]*)\]\([^)]*\)/g;
 const FOOTNOTE = /\[\^[^\]]*\]/g;
 const HTML_TAG = /<\/?[A-Za-z][^>]*>/g;
@@ -14,7 +16,7 @@ const TASK_BOX = /^\s*\[[ xX]?\]\s*/;
 const LINK_DEFINITION = /^\s*\[[^\]]+\]:\s*\S*\s*$/;
 const INLINE_LINK = /\[([^\]]*)\]\([^)]*\)/g;
 const URL = /\b(?:https?:\/\/|www\.)\S+/gi;
-const FENCE = /^\s*(```|~~~)/;
+const FENCE = /^\s*(?:```|~~~)\s*(\S*)\s*(.*)$/;
 const RULE = /^\s*([-*_])\1{2,}\s*$/;
 const HEADING = /^\s*#{1,6}\s+/;
 const LIST_MARKER = /^\s*(?:[-*+]|\d+\.)\s+/;
@@ -51,15 +53,22 @@ export function markdownToSpeech(markdown: string): string {
 export function speechBlocks(markdown: string): SpeechBlock[] {
   const lines = markdown.split("\n");
   const out: SpeechBlock[] = [];
-  let inFence = false;
+  let fence: "read" | "skip" | null = null;
 
   for (const [i, raw] of lines.entries()) {
     const line = i + 1; // react-markdown positions are 1-based
-    if (FENCE.test(raw)) {
-      inFence = !inFence; // a fence read aloud is noise, not information
+    const opening = FENCE.exec(raw);
+    if (opening) {
+      const { lang } = codeInfo(`language-${opening[1]}`, opening[2]);
+      fence = fence ? null : isPlainTextLang(lang) ? "read" : "skip";
       continue;
     }
-    if (inFence) continue;
+    if (fence === "skip") continue;
+    if (fence === "read") {
+      const spoken = clean(raw);
+      if (spoken) out.push({ line, text: spoken });
+      continue;
+    }
     if (RULE.test(raw)) continue;
     if (LINK_DEFINITION.test(raw)) continue;
 

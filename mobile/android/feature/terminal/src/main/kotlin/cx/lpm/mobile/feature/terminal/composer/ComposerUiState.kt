@@ -66,11 +66,6 @@ data class ComposerUiState(
     /** The app's recorder, and this composer's name for it. */
     val dictation: DictationState = DictationState(),
     val dictationOwner: String = "",
-    /**
-     * The prompt last sent in this tab: one this phone sent, else the newest the Mac's
-     * history has for the tab.
-     */
-    val lastPrompt: String? = null,
     /** A History pick went after the draft: the toast offers the draft back. */
     val restore: ComposerRestore? = null,
     /** Answers other than text the terminal's agent can make, and the one picked. */
@@ -122,14 +117,6 @@ data class ComposerUiState(
 
     fun micBesideSend(enabled: Boolean): Boolean =
         enabled && !stripShown && !micInSendSeat(enabled = true)
-
-    /**
-     * [lastPrompt], offered inside the empty field of a terminal's composer. It sits in
-     * the field rather than on a row of its own, so the terminal never changes height.
-     */
-    fun recallPrompt(enabled: Boolean): String? = lastPrompt?.takeIf {
-        terminalTools && micInSendSeat(enabled) && !stripShown && composer.attachments.isEmpty()
-    }
 
     val canSend: Boolean
         get() = when (composer.sendState) {

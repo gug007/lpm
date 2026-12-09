@@ -32,6 +32,7 @@ import cx.lpm.mobile.core.data.machines.MachineImporter
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.push.AgentAnswers
+import cx.lpm.mobile.core.data.push.NotificationOpens
 import cx.lpm.mobile.core.data.push.PushRegistrar
 import cx.lpm.mobile.core.data.push.PushStore
 import cx.lpm.mobile.core.data.push.ResolvedPush
@@ -44,6 +45,7 @@ import cx.lpm.mobile.core.data.session.SessionEnvironment
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
+import cx.lpm.mobile.core.data.terminals.OpenTabStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.data.usage.StatsStore
@@ -78,6 +80,7 @@ class SessionHarness(test: TestScope) {
         ClientEnvironment(scope, clock, transport, NoTailnet, { credentials.phoneId }, Random(SEED))
     )
     val pushTokens = FakePushTokens()
+    val opens = NotificationOpens()
     val registrar = PushRegistrar(
         ResolvedPush(pushTokens),
         credentials,
@@ -139,7 +142,8 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::RunAfterStore),
             SessionStore.Factory(::TodosStore),
             SessionStore.Factory(::QueuedPromptsStore),
-            SessionStore.Factory(::LinkIconStore)
+            SessionStore.Factory(::LinkIconStore),
+            SessionStore.Factory { OpenTabStore(it, opens) }
         )
     )
     val session = MacSession(env, visitHost = null)

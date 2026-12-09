@@ -44,6 +44,8 @@ data class MacUpdateState(
     /** The bar was closed for this release, so it stays away until the next one. */
     val dismissed: String? = null,
     val lookup: MacUpdateLookup? = null,
+    /** The Mac's agents keep running through the restart an update ends in. */
+    val keepsAgents: Boolean = false,
     val error: String? = null
 ) {
     val canInstall: Boolean get() = canUpdate && newer != null && phase?.inProgress != true

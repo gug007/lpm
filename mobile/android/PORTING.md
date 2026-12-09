@@ -96,7 +96,21 @@ a commit's line under its subject (hash ·
   Project, Keep Mac Awake, Let Mac Sleep) have no Android counterpart, and Quick Settings
   tiles (Talk, Keep awake, Agents) stand in for iOS's Control Center controls, opening the
   app the way its controls do once the phone is unlocked, the Agents tile's count line
-  showing from Android 10.
+  showing from Android 10; lpm Link on the watch is a Wear OS app (`:wear`) where iOS
+  has a watchOS app, fed by the phone over the Wearable Data Layer where iOS uses
+  WatchConnectivity: its watch-face widget is a tile plus a short- and long-text
+  complication, whose colors are the watch face's own, an old list says the time it came
+  ("Updated 3:42 PM") where iOS counts up ("Updated 20 min ago"), and the phone also
+  leaves the list with the watch whenever an alert is posted, so the tile and
+  complication stay current between launches; a press that acts on the Mac needs the
+  watch to have a screen lock and be unlocked, where iOS checks wrist detection; the
+  watch's input screen (voice, handwriting or keyboard) takes written answers and Talk
+  sentences where iOS dictates into a text field; Wear OS has no Double Tap, so a
+  prompt's Allow isn't the watch's primary action; and a bridged notification carries
+  every button with its suggestions through a `WearableExtender` where iOS draws its own
+  long look; Android has no Handoff, so an open tab isn't offered to another device the
+  way iOS offers it to an iPad or iPhone on the same Apple Account (Show on <computer>
+  and the computer's Open on <phone> work the same).
 - **Same persisted keys and semantics** as iOS (table below), so behavior and
   defaults match.
 - Desktop changes that touch the phone now update both apps (AGENTS.md).
@@ -193,16 +207,18 @@ Modularized by layer and feature; create a module when its milestone starts.
 | Module | Kind | Holds |
 |---|---|---|
 | `:app` | application | `LpmApplication`, `MainActivity`, the `NavDisplay` |
+| `:wear` | application | lpm Link on Wear OS: the Needs you list, answers, Talk, the tile and complication (`cx.lpm.mobile`, as the phone, so the Data Layer pairs them) |
 | `:core:model` | JVM | data types shared by every layer (`MacRecord`, projects, services, jobs…) |
 | `:core:protocol` | JVM | wire frames (kotlinx.serialization), client interface, OkHttp WebSocket + pin |
 | `:core:demo` | JVM | `DemoServer` and the seed |
+| `:core:watch` | JVM | what the watch and phone send each other (`WatchRequest`, `WatchReply`, `WatchItem`, `WatchPlan`, `WatchGlance`), suggestions and recents |
 | `:core:data` | Android | repositories, Mac session, DataStore, Keystore, NSD discovery, connectivity |
 | `:core:navigation` | JVM | `NavKey`s |
 | `:core:designsystem` | Android | theme, iOS palette, shared components (exists) |
 | `:core:ui` | Android | shared UI that needs domain types (agent tones, elapsed time, notification access) |
 | `:core:web` | Android | WebView host, `WebViewAssetLoader`, the `window.webkit` shim |
 | `:core:testing` | Android | fakes, test rules, Hilt test runner |
-| `:core:push`, `:core:tailnet` | Android | FCM, built-in Tailscale |
+| `:core:push`, `:core:tailnet` | Android | FCM and the watch's side on the phone (`watch/`), built-in Tailscale |
 | `:feature:<name>` | Android | screens + ViewModels, one per row of the feature map |
 
 ### Build setup
@@ -287,6 +303,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | Speech (read aloud) → `:feature:speech` | SpeechBar, SpeechClip, SpeechPrefs, SpeechSettingsView, SpeechStore, SpeechText | 1,171 |
 | Settings → `:feature:settings` | SettingsSheet, AppearanceMode | 112 |
 | Push → `:core:push` | AppDelegate, PushRegistrar, NotificationSettingsSheet, Shared/PushKey, Shared/PushPayload, NotificationService | 661 |
+| lpm Link on the watch → `:wear`, `:core:watch`, `:core:push` (`watch/`: `WatchFeed`, `WatchLink`, `WatchItems`, `WatchButtons`, `WatchTalk`), `:core:data` (`TalkRequests`, `DemoAlerts`), `:core:demo` (`DemoWatch`) | Watch/* (LpmWatchApp, NeedsYouView, AnswerView, AnswerButtons, AnswerOutcomeView, ItemRow, ItemLabel, ItemDetails, WrittenAnswerView, ChipFlow, TalkView, TalkPlanCard, TalkPickView, PhoneLink, WristCheck, WatchRecents, WatchKind+Look, ReplyNotificationController/View, WatchAppDelegate, DoubleTap), WatchWire, WatchGlance, WatchWidgets/*, LpmMobile/WatchItems, WatchLink, WatchTalk, WatchDemoItems, DemoWatch | 1,766 |
 | Built-in Tailscale → `:core:tailnet` | BuiltInTailscale, TailnetSettingsView (+ Go `tailnet/`) | 452 |
 | Widgets, app icon shortcuts → `:feature:widgets`, `:core:data` (`AgentWidgetStore`, `ProjectOpens`), `:core:model` (`AgentWidget`) | Widgets/AgentListWidget, Widgets/AgentListView, Shared/AgentWidgetStore, AppModel+Widget, AppShortcuts | 581 |
 | Send to lpm → `:feature:share`, `:core:data` (`share/`: directory, inbox, choices, delivery), `:core:model` (`Share.kt`) | ShareKit/ShareDirectory, ShareKit/PendingShare, ShareKit/ShareMacLink, ShareKit/ShareDelivery, ShareExtension/SharedItems, ShareExtension/ShareModel, ShareExtension/ShareView, ShareExtension/ShareViewController, AppModel+ShareInbox | 879 |
@@ -297,7 +314,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | iOS | Android |
 |---|---|
 | APNs + Notification Service Extension (decrypts AES-GCM payload, rewrites text) | FCM **data** messages decrypted in `FirebaseMessagingService`, notification posted by the app; `POST_NOTIFICATIONS` on 13+ |
-| Notification categories (Allow / Deny / Reply, `authenticationRequired`) | notification actions to `AnswerReceiver` (`goAsync`, `RemoteInput` for Reply, `setAuthenticationRequired`); the answer goes over the live link or a short-lived connection (`AgentAnswers`, `MacErrand`) |
+| Notification categories (Allow / Deny / Reply, `authenticationRequired`) | notification actions to `AnswerReceiver` (`goAsync`, `RemoteInput` for Reply, `setAuthenticationRequired`); the answer goes over the live link or a short-lived connection (`AgentAnswers`, `JobAnswers`, `MacErrand`) |
 | Notification content extension (`NotificationContent`: a finished turn's answer as Markdown and its changed files) | `BigTextStyle` text drawn from the same fields (`AnswerText`) |
 | ActivityKit Live Activity (Lock Screen, Dynamic Island), updated by `liveactivity` pushes | one ongoing notification per Mac on the "Agents at work" channel (`LiveNotifier`), requesting promotion to a Live Update (Android 16, `POST_PROMOTED_NOTIFICATIONS`); fed by the live link (`LivePublisher`) and FCM `liveactivity` data messages alike |
 | `NWBrowser` Bonjour `_lpm._tcp` (TXT `id`, `name`, `v`, `rp`, `dev`) | `NsdManager` + `MulticastLock` |
@@ -315,6 +332,11 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | WidgetKit (Usage widget: app-group file the app writes while a Mac is live, with each row's windows so the widget keeps the countdowns moving; a timeline entry a minute for an hour) | Glance (`:feature:usage`): a file in `filesDir` the live session writes, redrawn by an inexact non-wakeup alarm each minute while it has rows |
 | WidgetKit (Token activity widget: app-group file the app writes after a 30-day `stats` read; its pills run an App Intent in the widget; a timeline entry at midnight) | Glance (`:feature:usage`): a file in `filesDir` the live session writes; the pills run an `ActionCallback`; `updatePeriodMillis` of an hour moves "Today" past midnight |
 | `UIApplicationShortcutItem` (the app icon's quick actions, written as the app leaves the screen) | `ShortcutManagerCompat` dynamic shortcuts (`AppShortcutPublisher`), written when the process stops; a pick opens through `PushNotifier.ACTION_OPEN` as a notification tap does |
+| WatchConnectivity (`sendMessage` with a reply handler; `updateApplicationContext` for the list) | Wearable Data Layer: `MessageClient.sendRequest` to the node with the `lpm_link_phone` capability, answered by `WatchListenerService` (`onRequest`); the list left as an urgent `DataItem` at `/lpm/glance` for a node with `lpm_link_watch`, read by the watch's `GlanceListenerService`. Both apps declare their capability in `android_wear_capabilities` |
+| watchOS app (SwiftUI, `NavigationStack`) | Wear OS app (`:wear`): Compose for Wear OS Material 3, Navigation 3 with `SwipeDismissableSceneStrategy`, Hilt |
+| WidgetKit on the watch (`accessoryCircular/Corner/Inline/Rectangular`, a timeline entry for when the list turns old) | `Material3TileService` (tile) and `SuspendingTimelineComplicationDataSourceService` (`SHORT_TEXT`, `LONG_TEXT`), each with an entry for when the list turns old; redrawn by `TileService.getUpdater` and `ComplicationDataSourceUpdateRequester` when the phone's list is news |
+| Watch dictation and Scribble in a `TextField` | `RemoteInputIntentHelper.createActionRemoteInputIntent` (voice, handwriting or keyboard) |
+| `WKInterfaceDevice` wrist detection (`WristCheck`) | `KeyguardManager.isDeviceSecure` / `isDeviceLocked` |
 | Keyboard handling (steady terminal frame, hardware Return sends, no smart punctuation) | `WindowInsets.ime`, `onPreviewKeyEvent`, `KeyboardOptions(autoCorrectEnabled = false)` |
 | Embedded Go `LpmTailnet` static lib | `gomobile bind` AAR from a new `tailnet/android` module (own `go.mod` with `replace lpm.cx/tailnet => ..` and `tool golang.org/x/mobile/cmd/gobind`, so the desktop sidecar's module stays clean). Android 11+ blocks netlink, so register a netmon interface getter fed from `ConnectivityManager` (the role `defaultroute_darwin.go` plays on iOS). The `.so` is already 16 KB page-aligned, as Play requires for native code |
 
@@ -351,6 +373,9 @@ intents beyond the Token activity widget's pills, speech recognition, biometrics
 | App group `group.cx.lpm.mobile` | `token-activity.json` (Android: `filesDir`); UserDefaults `tokenActivity.range` (7, 14 or 30; missing = 7) | the Token activity widget's last 30-day read and the range its pills picked |
 | App group `group.cx.lpm.mobile` | `share-directory.json`, `share-inbox/<id>/` (`share.json`, `image-<n>.jpg`) (Android: `filesDir`); UserDefaults `share.mac`, `share.project`, `share.destination`, `share.agent` | the Macs, local projects and agents the share sheet offers, the shares it kept for later, and its last choices |
 | App group `group.cx.lpm.mobile` | `usage-widget.json` (Android: `filesDir`) | the Usage widget's rows from the Mac last live, and when the phone last had them |
+| Watch UserDefaults | `recentReplies`, `recentInstead` (Android: the watch's `recents` SharedPreferences, JSON string arrays, the last 3) | the words last sent from the watch for a finished turn's Reply and for what a prompt does instead |
+| Watch UserDefaults | `recentTalk` (Android: the watch's `recents` SharedPreferences, a JSON array of `{"text","icon"}`, the last 3) | the Talk sentences last run from the watch |
+| Watch UserDefaults (app group) | `watchGlance` (Android: the watch's `glance` SharedPreferences, `WatchGlance` JSON) | the last list the watch had from the phone and when, for a launch out of reach and for the tile and complication |
 
 ## Demo Mode
 
@@ -436,6 +461,12 @@ Needs an account:
   `keytool -genkeypair -keystore ~/keys/lpm-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`.
   Then in `~/.gradle/gradle.properties`: `lpmUploadStoreFile`, `lpmUploadStorePassword`,
   `lpmUploadKeyAlias`, `lpmUploadKeyPassword` (CI: `ORG_GRADLE_PROJECT_lpmUpload…`).
+- **Watch app**: `./gradlew :wear:bundleRelease` → `wear/build/outputs/bundle/release/wear-release.aab`,
+  uploaded to the Wear OS track of the same Play listing. It shares the phone's package
+  and upload key; its `versionCode` is the phone's with `1_000_000` added, so the two
+  never collide. Its Demo Mode is the phone's: while lpm Link is in Demo Mode the phone
+  adds the demo Mac's questions to the list it serves the watch (`DemoAlerts`, iOS
+  `WatchDemoItems`), so a reviewer without a Mac can answer one from the wrist.
 - **Build**: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`.
   It refuses to run without the upload key or `google-services.json`; `assembleRelease`
   (CI) still builds unsigned. Bump `versionCode` for every upload; `versionName` follows

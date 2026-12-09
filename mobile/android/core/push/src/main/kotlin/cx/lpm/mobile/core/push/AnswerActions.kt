@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.push
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 import cx.lpm.mobile.core.data.push.AgentAnswer
@@ -20,78 +21,97 @@ import cx.lpm.mobile.core.data.push.PushAsk
  * with more keeps its text box and as many of its first choices as fit.
  */
 internal fun Context.answerActions(alert: PushAlert, tag: String): List<NotificationCompat.Action> =
-    fitted(buttonsOf(alert)).map { (action, option, title) ->
-        val intent = Intent(this, AnswerReceiver::class.java)
-            .setAction(AnswerRequest.ACTION)
-            .putExtras(alert.extras())
-            .putExtra(AnswerRequest.TAG, tag)
-            .putExtra(AnswerRequest.ANSWER, action.wire)
-            .putExtra(AnswerRequest.OPTION, option)
-        val written = action.written
-        // Written words are filled in by the system, so only those intents are mutable.
-        val mutability = if (written) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
-        val pending = PendingIntent.getBroadcast(
-            this,
-            "$tag|${action.wire}|${option.orEmpty()}".hashCode(),
-            intent,
-            mutability or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val builder = NotificationCompat.Action.Builder(null, title, pending)
-            .setAuthenticationRequired(true)
-        if (written) {
-            val hint = when {
-                action == AgentAnswerAction.Reply -> R.string.answer_reply_hint
-                alert.choices == null -> R.string.answer_instead_hint
-                else -> R.string.answer_input_hint
-            }
-            builder
-                .addRemoteInput(
-                    RemoteInput.Builder(AnswerRequest.REPLY_TEXT)
-                        .setLabel(getString(hint))
-                        .build()
-                )
-                .setAllowGeneratedReplies(false)
-            if (action == AgentAnswerAction.Reply) {
-                builder.setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-            }
+    fitted(buttonsOf(alert)).map { answerAction(alert, tag, it) }
+
+/** One answer button; a written one offers `choices` to answer with in a tap. */
+internal fun Context.answerAction(
+    alert: PushAlert,
+    tag: String,
+    button: AnswerButton,
+    choices: List<String> = emptyList()
+): NotificationCompat.Action {
+    val (action, option, title) = button
+    val intent = Intent(this, AnswerReceiver::class.java)
+        .setAction(AnswerRequest.ACTION)
+        .putExtras(alert.extras())
+        .putExtra(AnswerRequest.TAG, tag)
+        .putExtra(AnswerRequest.ANSWER, action.wire)
+        .putExtra(AnswerRequest.OPTION, option)
+    val written = action.written
+    // Written words are filled in by the system, so only those intents are mutable.
+    val mutability = if (written) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
+    val pending = PendingIntent.getBroadcast(
+        this,
+        "$tag|${action.wire}|${option.orEmpty()}".hashCode(),
+        intent,
+        mutability or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+    val builder = NotificationCompat.Action.Builder(null, title, pending)
+        .setAuthenticationRequired(true)
+    if (written) {
+        val input = RemoteInput.Builder(AnswerRequest.REPLY_TEXT)
+            .setLabel(getString(answerHint(alert, action)))
+        if (choices.isNotEmpty()) input.setChoices(choices.toTypedArray())
+        builder
+            .addRemoteInput(input.build())
+            .setAllowGeneratedReplies(false)
+        if (action == AgentAnswerAction.Reply) {
+            builder.setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
         }
-        builder.build()
     }
+    return builder.build()
+}
+
+/** What a written button's field says before anything is in it. */
+@StringRes
+internal fun answerHint(alert: PushAlert, action: AgentAnswerAction): Int = when {
+    action == AgentAnswerAction.Reply -> R.string.answer_reply_hint
+    alert.choices == null -> R.string.answer_instead_hint
+    else -> R.string.answer_input_hint
+}
 
 private const val MAX_BUTTONS = 3
 
-private fun fitted(buttons: List<Button>): List<Button> {
+private fun fitted(buttons: List<AnswerButton>): List<AnswerButton> {
     if (buttons.size <= MAX_BUTTONS) return buttons
     val (written, picks) = buttons.partition { it.action.written }
     return picks.take(MAX_BUTTONS - written.size) + written
 }
 
-private data class Button(val action: AgentAnswerAction, val option: String?, val title: String)
+internal data class AnswerButton(
+    val action: AgentAnswerAction,
+    val option: String?,
+    val title: String
+)
 
-private val AgentAnswerAction.written: Boolean
+internal val AgentAnswerAction.written: Boolean
     get() = this == AgentAnswerAction.Reply || this == AgentAnswerAction.Input
 
 /** Each button in order: one per choice for a pick, the text box after them. */
-private fun Context.buttonsOf(alert: PushAlert): List<Button> = alert.actions.flatMap { action ->
-    when (action) {
-        AgentAnswerAction.Allow -> listOf(Button(action, null, getString(R.string.answer_allow)))
+internal fun Context.buttonsOf(alert: PushAlert): List<AnswerButton> =
+    alert.actions.flatMap { action ->
+        when (action) {
+            AgentAnswerAction.Allow ->
+                listOf(AnswerButton(action, null, getString(R.string.answer_allow)))
 
-        AgentAnswerAction.Deny -> listOf(Button(action, null, getString(R.string.answer_deny)))
+            AgentAnswerAction.Deny ->
+                listOf(AnswerButton(action, null, getString(R.string.answer_deny)))
 
-        AgentAnswerAction.Reply -> listOf(Button(action, null, getString(R.string.answer_reply)))
+            AgentAnswerAction.Reply ->
+                listOf(AnswerButton(action, null, getString(R.string.answer_reply)))
 
-        AgentAnswerAction.Pick ->
-            alert.choices?.choices.orEmpty().map { Button(action, it.key, it.label) }
+            AgentAnswerAction.Pick ->
+                alert.choices?.choices.orEmpty().map { AnswerButton(action, it.key, it.label) }
 
-        AgentAnswerAction.Input -> listOfNotNull(
-            alert.choices?.let { choices ->
-                choices.inputKey?.let { Button(action, it, choices.inputTitle) }
-            } ?: alert.dialog?.let { dialog ->
-                dialog.inputKey?.let { Button(action, it, dialog.inputTitle) }
-            }
-        )
+            AgentAnswerAction.Input -> listOfNotNull(
+                alert.choices?.let { choices ->
+                    choices.inputKey?.let { AnswerButton(action, it, choices.inputTitle) }
+                } ?: alert.dialog?.let { dialog ->
+                    dialog.inputKey?.let { AnswerButton(action, it, dialog.inputTitle) }
+                }
+            )
+        }
     }
-}
 
 /** A tapped answer button: the alert it belongs to, its notification and what was chosen. */
 internal data class AnswerRequest(
@@ -121,7 +141,8 @@ internal data class AnswerRequest(
                 project = alert.project,
                 jobId = alert.automationId ?: return null,
                 askId = ask.id,
-                answers = ask.answers(press ?: return null, text) ?: return null
+                answers = ask.answers(press ?: return null, text) ?: return null,
+                written = press == PushAsk.Press.Words
             )
         }
 

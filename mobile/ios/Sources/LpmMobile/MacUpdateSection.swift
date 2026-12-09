@@ -21,7 +21,9 @@ struct MacUpdateSection: View {
                 Text("lpm")
             } footer: {
                 if store.canUpdate {
-                    Text("Updating restarts lpm there, which stops agents mid-task. Running services keep going.")
+                    Text(store.keepsAgents
+                        ? "Updating restarts lpm there. Agents and running services keep going."
+                        : "Updating restarts lpm there, which stops agents mid-task. Running services keep going.")
                 }
             }
         }

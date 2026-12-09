@@ -34,7 +34,15 @@ export function ConversationAskMcpForm({ form, onAct }: { form: McpForm; onAct: 
     <>
       <p className="text-[15px] font-semibold leading-snug text-[var(--text-primary)]">{form.message}</p>
       <p className="-mt-1.5 text-xs text-[var(--text-muted)]">From the {form.server} MCP server</p>
-      <div className="flex flex-col gap-1.5">
+      {form.url && (
+        <div className="flex flex-col gap-1">
+          <p className="select-text whitespace-pre-wrap break-all rounded-[8px] bg-[color-mix(in_srgb,var(--text-primary)_5%,transparent)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)]">
+            {form.url.join("\n")}
+          </p>
+          <p className="text-xs text-[var(--text-muted)]">Accept opens it in your browser.</p>
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5 empty:hidden">
         {form.above > 0 && (
           <button type="button" className={MORE} onClick={() => act({ kind: "field", to: -1 })}>
             {form.above} more above
@@ -56,6 +64,9 @@ export function ConversationAskMcpForm({ form, onAct }: { form: McpForm; onAct: 
                 {field.value || <span className="text-[var(--text-muted)]">Not set</span>}
               </span>
             </button>
+            {field.description && (
+              <p className="-mt-1 text-xs text-[var(--text-muted)]">{field.description}</p>
+            )}
             {field.current && field.kind === "text" && (
               <div className="flex items-center gap-1.5">
                 <input

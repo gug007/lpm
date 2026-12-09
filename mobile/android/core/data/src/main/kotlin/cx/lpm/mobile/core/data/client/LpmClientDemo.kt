@@ -1,9 +1,13 @@
 package cx.lpm.mobile.core.data.client
 
+import cx.lpm.mobile.core.data.push.PushAlert
 import cx.lpm.mobile.core.demo.DemoServer
+import cx.lpm.mobile.core.demo.watchAlerts
 import cx.lpm.mobile.core.protocol.Wire
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -32,6 +36,7 @@ internal fun LpmClient.connectDemo() {
             putJsonArray("features") {
                 add(LpmClient.FILE_UPLOAD_FEATURE)
                 add(LpmClient.SERVICE_LOGS_WATCH_FEATURE)
+                add(LpmClient.ANSWER_AGENT_FEATURE)
                 add(LpmClient.AGENT_CONVERSATION_FEATURE)
                 add(LpmClient.CONVERSATION_AGENTS_FEATURE)
                 add(LpmClient.REWIND_AGENT_FEATURE)
@@ -48,6 +53,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.MOVE_TAB_FEATURE)
                 add(LpmClient.CONTINUE_IN_AGENT_FEATURE)
                 add(LpmClient.CLOSE_WHEN_DONE_FEATURE)
+                add(LpmClient.REVEAL_TAB_FEATURE)
                 add(LpmClient.TAB_ACCOUNT_FEATURE)
                 add(LpmClient.WEEKLY_RECAP_FEATURE)
                 add(LpmClient.RECAP_MONTH_FEATURE)
@@ -93,4 +99,9 @@ internal fun LpmClient.connectDemo() {
         }
         injectInbound(Wire.json(ready))
     }
+}
+
+/** The demo Mac's alerts for lpm Link on the watch, as their pushes would read; none on a real link. */
+fun LpmClient.demoWatchAlerts(): List<PushAlert> = demoServer?.watchAlerts().orEmpty().mapNotNull {
+    (Json.parseToJsonElement(it) as? JsonObject)?.let(PushAlert::parse)
 }

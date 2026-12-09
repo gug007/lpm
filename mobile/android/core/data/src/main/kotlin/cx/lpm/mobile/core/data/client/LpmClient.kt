@@ -395,6 +395,7 @@ class LpmClient internal constructor(
 
         // `whenDone` on a close, and `keepTerminal`.
         const val CLOSE_WHEN_DONE_FEATURE = "closeWhenDone"
+        const val REVEAL_TAB_FEATURE = "revealTab"
 
         // `switchTerminalAccount`, and each terminal's Claude account fields.
         const val TAB_ACCOUNT_FEATURE = "tabAccount"
@@ -508,6 +509,9 @@ class LpmClient internal constructor(
 
         // `amends` on a permission prompt's yes and no, answered with `action: "input"`.
         const val AGENT_DIALOG_AMEND_FEATURE = "agentDialogAmend"
+
+        // `answerAgent` with `action: "mcpForm"`, and an MCP server's form as `mcpForm`.
+        const val AGENT_DIALOG_MCP_FORM_FEATURE = "agentDialogMcpForm"
 
         // `gitDiscardFiles`: Discard Changes… on one file of the review.
         const val GIT_DISCARD_FILES_FEATURE = "gitDiscardFiles"

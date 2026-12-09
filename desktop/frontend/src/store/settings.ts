@@ -103,6 +103,8 @@ export interface Settings {
   terminalOpenInDefaultApp?: boolean;
   // The shell new plain terminals open in (shells.rs); unset is the login shell.
   terminalShell?: string;
+  // Terminals run in the terminal host and outlive lpm (termkeep.rs); unset is on.
+  keepTerminalsRunning?: boolean;
   editorFontSize?: number;
   windowWidth?: number;
   windowHeight?: number;
@@ -299,6 +301,7 @@ function normalize(s: main.Settings): Settings {
     terminalLineHeight: s.terminalLineHeight,
     terminalOpenInDefaultApp: s.terminalOpenInDefaultApp,
     terminalShell: s.terminalShell || undefined,
+    keepTerminalsRunning: s.keepTerminalsRunning,
     editorFontSize: s.editorFontSize,
     windowWidth: s.windowWidth,
     windowHeight: s.windowHeight,

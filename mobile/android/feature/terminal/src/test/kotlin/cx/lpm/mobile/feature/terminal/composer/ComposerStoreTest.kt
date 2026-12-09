@@ -381,14 +381,4 @@ class ComposerStoreTest {
         store.restoreText("gone", "no-such-tab")
         assertEquals(listOf("first, as it was", "second"), store.current.tabs.map { it.text })
     }
-
-    @Test
-    fun `the last prompt sent outlives the send that cleared the field`() = runTest {
-        val store = composer(link, media)
-        store.setText("ship it")
-        store.rememberSent("ship it")
-        store.afterSend()
-        assertEquals("", store.current.text)
-        assertEquals("ship it", store.current.lastSent)
-    }
 }

@@ -12,11 +12,16 @@ use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize}
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Read, Write};
-use std::sync::atomic::{AtomicI64, AtomicU16, AtomicU64, Ordering};
-use std::sync::mpsc::{sync_channel, RecvTimeoutError};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU64, Ordering};
+use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
+
+#[path = "ptyhost.rs"]
+mod host;
+pub(crate) use host::{adopt_hosted, hide_terminal, is_hosted, open_pty, show_terminal, Io};
+use host::{host_meta, register, replay, Terminal};
 
 // Constants mirror pty.go exactly (watermarks count UTF-8 runes, not bytes).
 const HEX_MARKER: &str = "\u{0}HEX:"; // null + "HEX:" (pty.go:23)
@@ -26,6 +31,8 @@ const READ_BUF: usize = 16_384;
 const FLUSH_SIZE: usize = 32_768;
 const FLUSH_MS: u64 = 4;
 const PENDING_CAP: usize = 65_536;
+/// The most recent output a reattached terminal replays onto its new screen.
+const REPLAY_CAP: usize = 256 * 1024;
 /// Cursor sets this for the hooks it runs, and lpm's Claude hooks step aside for
 /// Cursor's own when they see it (hooks/claude.rs): inherited from whatever
 /// launched the app, it would switch off every Claude hook in every terminal.
@@ -34,6 +41,15 @@ const CURSOR_VERSION: &str = "CURSOR_VERSION";
 struct FlowState {
     unacked: i64,
     paused: bool,
+}
+
+/// What the reader hands the flush thread.
+enum Feed {
+    Bytes(Vec<u8>),
+    End,
+    /// A window has a fresh screen for this terminal: rebuild it from the
+    /// recent output, then show it everything from there on.
+    Replay,
 }
 
 pub struct PtySession {
@@ -74,6 +90,12 @@ pub struct PtySession {
     /// tells a working agent from a dialog that only blinks.
     recent_output: Mutex<std::collections::VecDeque<i64>>,
     command_marks: Mutex<crate::cmdmarks::Scanner>,
+    /// Run by the terminal host (termhost.rs), so it outlives this app.
+    pub hosted: bool,
+    /// Whether the windows are sent its output. An adopted terminal's is held
+    /// back until its pane has a screen to replay onto.
+    shown: AtomicBool,
+    feed: SyncSender<Feed>,
 }
 
 /// How many of a pane's latest output times are kept.
@@ -199,6 +221,9 @@ impl PtySession {
 /// would wait forever for an EOF that only closing the pseudoconsole sends.
 #[cfg(windows)]
 fn close_on_exit(sess: &Arc<PtySession>) {
+    if sess.hosted {
+        return;
+    }
     let Some(pid) = sess.child.lock().unwrap().process_id() else {
         return;
     };
@@ -270,13 +295,15 @@ pub fn project_of(state: &PtyState, id: &str) -> Option<String> {
 /// Its shell keeps running where it is; what it reports from now on is filed
 /// under the new project.
 pub fn move_to_project(state: &PtyState, id: &str, to: &str) -> Result<String, String> {
-    let sessions = state.sessions.lock().unwrap();
-    let sess = sessions.get(id).ok_or("That terminal isn't running.")?;
+    let sess = session(state, id).ok_or("That terminal isn't running.")?;
     if sess.remote {
         return Err("A terminal on a remote host can't move to another project.".into());
     }
-    let mut project = sess.project_name.write().unwrap();
-    Ok(std::mem::replace(&mut *project, to.to_string()))
+    let left = std::mem::replace(&mut *sess.project_name.write().unwrap(), to.to_string());
+    if sess.hosted {
+        crate::termhosted::set_meta(id, &host_meta(&sess));
+    }
+    Ok(left)
 }
 
 /// True when a pane id maps to a live PTY session. Guards the status socket:
@@ -400,8 +427,10 @@ fn emit_output(bytes: &[u8], app: &AppHandle, sess: &Arc<PtySession>) {
     // from_utf8_lossy == strings.ToValidUTF8(..., "\u{FFFD}"): invalid byte runs
     // become U+FFFD.
     let text = String::from_utf8_lossy(bytes).into_owned();
-    let runes = text.chars().count() as i64; // RuneCountInString — MUST be runes
-    let _ = app.emit(&format!("pty-output-{}", sess.id), &text);
+    let shown = sess.shown.load(Ordering::Acquire);
+    if shown {
+        let _ = app.emit(&format!("pty-output-{}", sess.id), &text);
+    }
     // Mirror the same chunk to any connected mobile client (no-op when the
     // remote server is off). Kept off the emit/ack path so it can never stall
     // the reader — it only appends to a bounded ring + non-blocking client queues.
@@ -420,7 +449,9 @@ fn emit_output(bytes: &[u8], app: &AppHandle, sess: &Arc<PtySession>) {
             .unwrap()
             .scan(app, &sess.id, &text);
     }
-    add_unacked(sess, runes);
+    if shown {
+        add_unacked(sess, text.chars().count() as i64); // RuneCountInString — MUST be runes
+    }
 }
 
 fn spawn_io_threads(
@@ -428,8 +459,10 @@ fn spawn_io_threads(
     sess: Arc<PtySession>,
     sessions: SessionMap,
     reader: Box<dyn Read + Send>,
+    rx: Receiver<Feed>,
+    offset: u64,
 ) {
-    let (tx, rx) = sync_channel::<Result<Vec<u8>, ()>>(8);
+    let tx = sess.feed.clone();
 
     // Inner read thread: blocking read() -> channel. Pauses BETWEEN reads when
     // backpressured (so one buffer can always be produced first, like Go).
@@ -443,16 +476,20 @@ fn spawn_io_threads(
             loop {
                 match reader.read(&mut buf) {
                     Ok(0) | Err(_) => {
-                        let _ = tx.send(Err(()));
+                        let _ = tx.send(Feed::End);
                         return;
                     }
                     Ok(n) => {
                         sess.drew(crate::status::now_millis());
                         #[cfg(windows)]
-                        let chunk = handshake.answer(&buf[..n], &sess.writer);
+                        let chunk = if sess.hosted {
+                            buf[..n].to_vec()
+                        } else {
+                            handshake.answer(&buf[..n], &sess.writer)
+                        };
                         #[cfg(not(windows))]
                         let chunk = buf[..n].to_vec();
-                        if tx.send(Ok(chunk)).is_err() {
+                        if tx.send(Feed::Bytes(chunk)).is_err() {
                             return;
                         }
                         let mut f = sess.flow.lock().unwrap();
@@ -475,6 +512,8 @@ fn spawn_io_threads(
     std::thread::spawn(move || {
         let mut pending: Vec<u8> = Vec::with_capacity(PENDING_CAP);
         let mut flush_owed = false;
+        // The stream offset just past everything taken from the reader.
+        let mut read_to = offset;
         loop {
             let next = if flush_owed {
                 rx.recv_timeout(Duration::from_millis(FLUSH_MS))
@@ -482,7 +521,8 @@ fn spawn_io_threads(
                 rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
             };
             match next {
-                Ok(Ok(chunk)) => {
+                Ok(Feed::Bytes(chunk)) => {
+                    read_to += chunk.len() as u64;
                     pending.extend_from_slice(&chunk);
                     flush_owed = true;
                     if pending.len() >= FLUSH_SIZE {
@@ -490,7 +530,12 @@ fn spawn_io_threads(
                         flush_owed = false;
                     }
                 }
-                Ok(Err(())) | Err(RecvTimeoutError::Disconnected) => {
+                Ok(Feed::Replay) => {
+                    flush(&mut pending, &app, &sess);
+                    flush_owed = !pending.is_empty();
+                    replay(&app, &sess, read_to - pending.len() as u64);
+                }
+                Ok(Feed::End) | Err(RecvTimeoutError::Disconnected) => {
                     flush_all(&mut pending, &app, &sess);
                     break;
                 }
@@ -569,6 +614,8 @@ struct SpawnTarget {
     claude_account: Option<String>,
     /// A plain terminal's chosen shell (shells.rs); None is the login shell.
     shell: Option<crate::shells::Shell>,
+    /// Run by the terminal host while the setting has it keep terminals running.
+    keep: bool,
 }
 
 fn start_internal(
@@ -651,7 +698,7 @@ fn start_internal(
         #[cfg(windows)]
         if let Some(wsl) = crate::wsl::parse(&dir).filter(|_| target.shell.is_none()) {
             let builder = crate::wslterm::builder(app, &wsl, project_name, &id, extra_env);
-            return spawn_with_builder(app, state, id, project_name, None, None, builder);
+            return spawner(target)(app, state, id, project_name, None, None, builder);
         }
         let shell = match &target.shell {
             Some(chosen) => {
@@ -736,7 +783,7 @@ fn start_internal(
         }
     }
 
-    spawn_with_builder(
+    spawner(target)(
         app,
         state,
         id,
@@ -745,6 +792,24 @@ fn start_internal(
         target.claude_account.clone(),
         builder,
     )
+}
+
+type Spawn = fn(
+    &AppHandle,
+    &State<'_, PtyState>,
+    String,
+    &str,
+    Option<config::SshSettings>,
+    Option<String>,
+    CommandBuilder,
+) -> Result<String, String>;
+
+fn spawner(target: &SpawnTarget) -> Spawn {
+    if target.keep {
+        spawn_with_builder
+    } else {
+        spawn_local
+    }
 }
 
 /// Open a PTY for an already-built command, register the session, and start its
@@ -761,57 +826,60 @@ fn spawn_with_builder(
     claude_account: Option<String>,
     builder: CommandBuilder,
 ) -> Result<String, String> {
-    let is_remote = ssh.is_some();
-    let pair = native_pty_system()
-        .openpty(PtySize {
-            rows: 24,
-            cols: 80,
-            pixel_width: 0,
-            pixel_height: 0,
-        })
-        .map_err(|e| e.to_string())?;
-    let child = pair
-        .slave
-        .spawn_command(builder)
-        .map_err(|e| e.to_string())?;
-    drop(pair.slave); // close slave in parent so EOF propagates on child exit
-    let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
-    let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
+    let meta = crate::termhosted::Meta {
+        project: project_name.to_string(),
+        remote: ssh.is_some(),
+        claude_account: claude_account.clone(),
+    };
+    let io = match crate::termkeep::hosting().then(|| {
+        // Not before startup has taken back what the host kept, or retired a host
+        // of another build that holds none: one started in it now would go with it.
+        crate::termkeep::wait_adopted();
+        crate::termhosted::spawn(&id, &meta, builder.clone(), 80, 24)
+    }) {
+        Some(Ok(parts)) => Io::from_hosted(parts),
+        Some(Err(e)) => {
+            eprintln!("lpm: terminal {id} runs in the app, so it ends when lpm quits: {e}");
+            Io::local(builder)?
+        }
+        None => Io::local(builder)?,
+    };
+    put(app, state, id, project_name, ssh, claude_account, io)
+}
 
-    let sess = Arc::new(PtySession {
+/// `spawn_with_builder` for a terminal that ends when the app does.
+fn spawn_local(
+    app: &AppHandle,
+    state: &State<'_, PtyState>,
+    id: String,
+    project_name: &str,
+    ssh: Option<config::SshSettings>,
+    claude_account: Option<String>,
+    builder: CommandBuilder,
+) -> Result<String, String> {
+    let io = Io::local(builder)?;
+    put(app, state, id, project_name, ssh, claude_account, io)
+}
+
+fn put(
+    app: &AppHandle,
+    state: &State<'_, PtyState>,
+    id: String,
+    project_name: &str,
+    ssh: Option<config::SshSettings>,
+    claude_account: Option<String>,
+    io: Io,
+) -> Result<String, String> {
+    let terminal = Terminal {
         id: id.clone(),
-        remote: is_remote,
+        project: project_name.to_string(),
         ssh,
-        project_name: RwLock::new(project_name.to_string()),
-        declared: if is_remote {
-            config::declared_service_ports(project_name)
-        } else {
-            HashSet::new()
-        },
         claude_account,
-        writer: Mutex::new(writer),
-        master: Mutex::new(Some(pair.master)),
-        child: Mutex::new(child),
-        flow: Mutex::new(FlowState {
-            unacked: 0,
-            paused: false,
-        }),
-        resume: Condvar::new(),
-        closed: RwLock::new(false),
-        cols: AtomicU16::new(80),
-        rows: AtomicU16::new(24),
-        last_output: AtomicI64::new(0),
-        recent_output: Mutex::new(std::collections::VecDeque::with_capacity(RECENT_OUTPUTS)),
-        command_marks: Mutex::default(),
-    });
-    state
-        .sessions
-        .lock()
-        .unwrap()
-        .insert(id.clone(), sess.clone());
-    #[cfg(windows)]
-    close_on_exit(&sess);
-    spawn_io_threads(app.clone(), sess, state.sessions.clone(), reader);
+        cols: 80,
+        rows: 24,
+        shown: true,
+    };
+    register(app, state, terminal, io);
     Ok(id)
 }
 
@@ -885,6 +953,7 @@ fn resolve_spawn(
         claude_env: spawn.env,
         claude_account: spawn.account,
         shell: None,
+        keep: true,
     })
 }
 
@@ -901,7 +970,7 @@ fn resolve_terminal_spawn(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn start_terminal(
     app: AppHandle,
     state: State<'_, PtyState>,
@@ -923,7 +992,7 @@ pub fn start_terminal(
     start_internal(&app, &state, &project_name, &target, "", &BTreeMap::new())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn start_terminal_with_cwd_env(
     app: AppHandle,
     state: State<'_, PtyState>,
@@ -932,13 +1001,15 @@ pub fn start_terminal_with_cwd_env(
     env: HashMap<String, String>,
     session_id: Option<String>,
     fixed_account: Option<bool>,
+    keep: Option<bool>,
 ) -> Result<String, String> {
-    let target = resolve_spawn(&project_name, session_id.as_deref(), fixed_account, None)?;
+    let mut target = resolve_spawn(&project_name, session_id.as_deref(), fixed_account, None)?;
+    target.keep = keep != Some(false);
     let env: BTreeMap<String, String> = env.into_iter().collect();
     start_internal(&app, &state, &project_name, &target, &cwd, &env)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn start_terminal_for_restore(
     app: AppHandle,
     state: State<'_, PtyState>,
@@ -957,7 +1028,7 @@ pub fn start_terminal_for_restore(
     start_internal(&app, &state, &project_name, &target, &cwd, &env)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn start_terminal_for_config(
     app: AppHandle,
     state: State<'_, PtyState>,
@@ -985,7 +1056,7 @@ pub fn start_terminal_for_config(
 /// its Tauri event ids don't collide with any project's. Bypasses project
 /// resolution but reuses the shared PTY plumbing so the frontend terminal
 /// component attaches unchanged.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn start_claude_login(
     app: AppHandle,
     state: State<'_, PtyState>,
@@ -1030,7 +1101,9 @@ pub fn start_claude_login(
     // CLAUDE_CONFIG_DIR can leak the login into the wrong account's store.
     builder.env(config::CLAUDE_CONFIG_DIR_ENV, &dir);
 
-    spawn_with_builder(&app, &state, id, "claude-login", None, None, builder)
+    // The login belongs to its dialog: kept past a quit, it would come back with
+    // no tab to claim it.
+    spawn_local(&app, &state, id, "claude-login", None, None, builder)
 }
 
 /// The Claude account a terminal was started for, so a tab can say which
@@ -1180,30 +1253,35 @@ pub fn stop_project_terminals(app: &AppHandle, project_name: &str) {
     crate::proctree::kill_pids(&crate::proctree::trees(&roots));
 }
 
-/// Reap every live terminal's process tree, synchronously. RunEvent::Exit calls
-/// this: tab close reaps via stop_terminal, but quitting the app used to tear
-/// down everything else and never touch the pty sessions, so HUP-ignoring or
-/// setsid'd grandchildren (dev servers spawned by agent CLIs) survived quit and
-/// kept their ports. One aggregated kill_pids call over all roots bounds the
-/// wait at a single grace period, not one per pane. Service sessions are
-/// deliberately untouched — projects keep running across quit by design.
-pub fn kill_all_trees(state: &PtyState) {
+/// Reap the live terminals' process trees, synchronously — all of them, or with
+/// `keep_hosted` only those the app runs itself, leaving the host's to the next
+/// lpm. RunEvent::Exit calls this: tab close reaps via stop_terminal, but
+/// quitting the app used to tear down everything else and never touch the pty
+/// sessions, so HUP-ignoring or setsid'd grandchildren (dev servers spawned by
+/// agent CLIs) survived quit and kept their ports. One aggregated kill_pids call
+/// over all roots bounds the wait at a single grace period, not one per pane.
+/// Service sessions are deliberately untouched — projects keep running across
+/// quit by design.
+pub fn end_terminals(state: &PtyState, keep_hosted: bool) {
     let roots: Vec<i32> = state
         .sessions
         .lock()
         .unwrap()
         .values()
+        .filter(|s| !(keep_hosted && s.hosted))
         .filter_map(|s| s.child.lock().unwrap().process_id().map(|p| p as i32))
         .collect();
     crate::proctree::kill_pids(&crate::proctree::trees(&roots));
 }
 
-/// Whether `id` still names a live session. A local pty dies with the app, so
-/// this is only ever interesting across the peer proxy: the other machine keeps
-/// its terminals (and their output rings) running while we are closed, and
-/// restore uses this to tell one that outlived us from a genuinely stale id.
-#[tauri::command]
+/// Whether `id` still names a live session: one the terminal host kept while
+/// lpm was away, or one across the peer proxy, whose machine keeps its
+/// terminals (and their output rings) running while we are closed. Restore uses
+/// this to tell one that outlived us from a genuinely stale id, so it first lets
+/// the host's terminals be taken back.
+#[tauri::command(async)]
 pub fn terminal_exists(state: State<'_, PtyState>, id: String) -> bool {
+    crate::termkeep::wait_adopted();
     state.sessions.lock().unwrap().contains_key(&id)
 }
 

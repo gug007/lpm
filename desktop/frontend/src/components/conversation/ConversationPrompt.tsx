@@ -12,6 +12,7 @@ import { ConversationPromptOrigin } from "./ConversationPromptOrigin";
 import { copyAction } from "./copyAction";
 import { useConversationScope, useConversationState } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
+import { editKey } from "./keptFolds";
 import { useKept } from "./useKept";
 
 const ON_HOVER = "opacity-0 transition-opacity group-focus-within/entry:opacity-100 group-hover/entry:opacity-100";
@@ -22,7 +23,7 @@ const SHOWN_ON_HOVER = `-my-1 ${ON_HOVER}`;
 // time; Edit opens it in the composer, in its place.
 export function ConversationPrompt({ item }: { item: PromptItem }) {
   const { projectName, fork } = useConversationScope();
-  const [editing, setEditing] = useKept(`edit:${item.id}`);
+  const [editing, setEditing] = useKept(editKey(item.id));
   const rewind = useConversationState((state) => state.rewind);
   const { onContextMenu, menu } = useConversationMenu();
   const said = item.text.trim() !== "";

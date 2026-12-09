@@ -1,0 +1,197 @@
+package cx.lpm.mobile.core.push.watch
+
+import android.Manifest
+import android.app.Application
+import android.app.NotificationManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import cx.lpm.mobile.core.data.automations.AutomationsStore
+import cx.lpm.mobile.core.data.push.AgentAnswerAction
+import cx.lpm.mobile.core.data.push.AgentAnswers
+import cx.lpm.mobile.core.data.push.DemoAlerts
+import cx.lpm.mobile.core.data.push.JobAnswers
+import cx.lpm.mobile.core.data.push.PushAlert
+import cx.lpm.mobile.core.data.push.PushKind
+import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.talk.TalkRequests
+import cx.lpm.mobile.core.model.string
+import cx.lpm.mobile.core.push.AlertExtras
+import cx.lpm.mobile.core.push.AnswerHandler
+import cx.lpm.mobile.core.push.AnswerNotices
+import cx.lpm.mobile.core.push.alertNotification
+import cx.lpm.mobile.core.testing.TestSession
+import cx.lpm.mobile.core.watch.WatchReply
+import cx.lpm.mobile.core.watch.WatchRequest
+import cx.lpm.mobile.core.watch.WatchWire
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+
+/** A press on the watch, sent to the Mac as the notification's own button sends it. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class WatchLinkTest {
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    private val alert = PushAlert(
+        serverId = "srv-1",
+        project = "api",
+        title = "API",
+        body = "Claude — Agent is waiting for you",
+        kind = PushKind.Waiting,
+        target = "terminal",
+        terminalId = "t-1",
+        automationId = null,
+        statusKey = "claude_code_t-1",
+        status = "Waiting",
+        ts = 42,
+        actions = listOf(AgentAnswerAction.Allow, AgentAnswerAction.Deny),
+        terminal = "Claude"
+    )
+
+    @Before
+    fun showTheAlert() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        manager.notify(
+            "c1",
+            AlertExtras.NOTIFICATION_ID,
+            app.alertNotification(alert, "c1").build()
+        )
+    }
+
+    private suspend fun TestScope.link(): Pair<TestSession, WatchLink> {
+        val t = TestSession(this, setOf(SessionStore.Factory(::AutomationsStore)))
+        t.credentials.load()
+        t.prefs.load()
+        t.savedMac(name = "MacBook Pro")
+        t.prober.reachable += "192.168.1.20"
+        val handler = AnswerHandler(
+            AgentAnswers(t.prefs, t.credentials, t.macStore, t.clients, t.prober, t.device),
+            JobAnswers(
+                t.session,
+                t.prefs,
+                t.credentials,
+                t.macStore,
+                t.clients,
+                t.prober,
+                t.device
+            ),
+            AnswerNotices(app),
+            backgroundScope
+        )
+        val talk = WatchTalk(
+            app,
+            TalkRequests(
+                t.session,
+                t.prefs,
+                t.credentials,
+                t.macStore,
+                t.clients,
+                t.prober,
+                t.device
+            )
+        )
+        return t to
+            WatchLink(
+                app,
+                WatchFeed(app, backgroundScope, DemoAlerts(t.session)),
+                handler,
+                talk,
+                backgroundScope
+            )
+    }
+
+    private suspend fun WatchLink.ask(request: WatchRequest): WatchReply =
+        handle(WatchWire.encode(request))
+
+    @Test
+    fun theListIsTheNotificationsShowing() = runTest {
+        val (_, link) = link()
+        val item = link.ask(WatchRequest.Items).items!!.single()
+
+        assertEquals("c1", item.id)
+        assertEquals(listOf("allow", "deny"), item.buttons.map { it.id })
+    }
+
+    @Test
+    fun aPressGoesToTheMacAndTakesTheNotificationAway() = runTest {
+        val (t, link) = link()
+        val reply = async { link.ask(WatchRequest.Answer("c1", "deny")) }
+        testScheduler.runCurrent()
+        val socket = t.transport.last
+        socket.open()
+        testScheduler.runCurrent()
+        socket.receive("""{"t":"ready","serverId":"srv-1","features":["answerAgent"]}""")
+        testScheduler.runCurrent()
+        val frame = socket.sentOf("answerAgent").single()
+        assertEquals("deny", frame.string("action"))
+        socket.receive("""{"t":"answerAgent","ok":true,"reqId":"${frame.string("reqId")}"}""")
+        testScheduler.runCurrent()
+
+        val answered = reply.await()
+        assertNull(answered.error)
+        assertEquals(emptyList<Any>(), answered.items)
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test
+    fun inDemoModeTheDemoMacsQuestionsListAndAPressAnswersTheDemoMac() = runTest {
+        val (t, link) = link()
+        t.enterDemo()
+        testScheduler.advanceTimeBy(1_000)
+        testScheduler.runCurrent()
+        val items = link.ask(WatchRequest.Items).items!!
+        assertEquals(listOf("c1", "demo:automation:release-notes"), items.map { it.id }.sorted())
+        val job = items.single { it.id == "demo:automation:release-notes" }
+        assertEquals("Publish the v2.4 release notes to the blog?", job.headline)
+        assertEquals(listOf("Publish", "Not yet"), job.buttons.map { it.title })
+
+        val reply = async {
+            link.ask(WatchRequest.Answer(job.id, job.buttons.first { it.title == "Publish" }.id))
+        }
+        testScheduler.advanceTimeBy(1_000)
+        testScheduler.runCurrent()
+
+        val answered = reply.await()
+        assertNull(answered.error)
+        assertEquals(listOf("c1"), answered.items!!.map { it.id })
+        assertEquals(listOf("c1"), manager.activeNotifications.map { it.tag })
+    }
+
+    @Test
+    fun aPressOnAnAnsweredItemSaysSo() = runTest {
+        val (_, link) = link()
+        val reply = link.ask(WatchRequest.Answer("gone", "allow"))
+
+        assertEquals("It was answered or cleared already.", reply.error)
+        assertEquals(listOf("c1"), reply.items!!.map { it.id })
+    }
+
+    @Test
+    fun aButtonTheNotificationNoLongerHasIsntPressed() = runTest {
+        val (_, link) = link()
+        assertEquals(
+            "That button isn't on it any more.",
+            link.ask(WatchRequest.Answer("c1", "reply")).error
+        )
+    }
+
+    @Test
+    fun aRequestThePhoneCantReadAsksForAnUpdate() = runTest {
+        val (_, link) = link()
+        assertEquals(
+            "Update lpm Link on your phone.",
+            link.handle("""{"t":"later"}""".encodeToByteArray()).error
+        )
+    }
+}

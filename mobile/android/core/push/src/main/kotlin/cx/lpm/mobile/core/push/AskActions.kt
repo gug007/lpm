@@ -24,38 +24,46 @@ internal fun Context.askActions(alert: PushAlert, tag: String): List<Notificatio
         val words = presses.filter { it == PushAsk.Press.Words }
         presses.filterNot { it == PushAsk.Press.Words }.take(MAX_ASK_BUTTONS - words.size) + words
     }
-    return fitted.map { press ->
-        val intent = Intent(this, AnswerReceiver::class.java)
-            .setAction(AnswerRequest.ACTION)
-            .putExtras(alert.extras())
-            .putExtra(AnswerRequest.TAG, tag)
-            .putExtra(AnswerRequest.ASK_PRESS, press.wire)
-        val written = press == PushAsk.Press.Words
-        val mutability = if (written) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
-        val pending = PendingIntent.getBroadcast(
-            this,
-            "$tag|ask|${press.wire}".hashCode(),
-            intent,
-            mutability or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val builder = NotificationCompat.Action.Builder(null, title(ask, press), pending)
-            .setAuthenticationRequired(true)
-        if (written) {
-            builder
-                .addRemoteInput(
-                    RemoteInput.Builder(AnswerRequest.REPLY_TEXT)
-                        .setLabel(getString(R.string.answer_input_hint))
-                        .build()
-                )
-                .setAllowGeneratedReplies(false)
-        }
-        builder.build()
+    return fitted.map { askAction(alert, tag, ask, it) }
+}
+
+/** One of an automation question's buttons. */
+internal fun Context.askAction(
+    alert: PushAlert,
+    tag: String,
+    ask: PushAsk,
+    press: PushAsk.Press
+): NotificationCompat.Action {
+    val intent = Intent(this, AnswerReceiver::class.java)
+        .setAction(AnswerRequest.ACTION)
+        .putExtras(alert.extras())
+        .putExtra(AnswerRequest.TAG, tag)
+        .putExtra(AnswerRequest.ASK_PRESS, press.wire)
+    val written = press == PushAsk.Press.Words
+    val mutability = if (written) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
+    val pending = PendingIntent.getBroadcast(
+        this,
+        "$tag|ask|${press.wire}".hashCode(),
+        intent,
+        mutability or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+    val builder = NotificationCompat.Action.Builder(null, askTitle(ask, press), pending)
+        .setAuthenticationRequired(true)
+    if (written) {
+        builder
+            .addRemoteInput(
+                RemoteInput.Builder(AnswerRequest.REPLY_TEXT)
+                    .setLabel(getString(R.string.answer_input_hint))
+                    .build()
+            )
+            .setAllowGeneratedReplies(false)
     }
+    return builder.build()
 }
 
 private const val MAX_ASK_BUTTONS = 3
 
-private fun Context.title(ask: PushAsk, press: PushAsk.Press): String = when (press) {
+internal fun Context.askTitle(ask: PushAsk, press: PushAsk.Press): String = when (press) {
     PushAsk.Press.Yes -> ask.yes
 
     PushAsk.Press.No -> ask.no

@@ -31,6 +31,7 @@ import cx.lpm.mobile.core.model.ConversationPreview
 import cx.lpm.mobile.core.model.ConversationPromptAhead
 import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.ConversationRow
+import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.SessionKey
@@ -369,6 +370,10 @@ class ConversationViewModel @AssistedInject constructor(
 
     fun act(ask: AgentAsk, action: AgentFormAction) {
         dialogs?.act(action, ask.read)
+    }
+
+    fun act(ask: AgentAsk, action: McpFormAction, first: McpFormAction?) {
+        dialogs?.act(action, ask.read, first)
     }
 
     fun write(ask: AgentAsk, option: AgentDialogOption, text: String, approve: Boolean) {

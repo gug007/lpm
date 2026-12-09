@@ -12,13 +12,14 @@ enum WatchItems {
         let date: Date
     }
 
+    /// The notifications showing, and in Demo Mode the demo Mac's alerts.
     @MainActor
-    static func current() async -> [WatchItem] {
+    static func current(adding demo: [WatchDemoItems.Alert] = []) async -> [WatchItem] {
         let center = UNUserNotificationCenter.current()
         let delivered = await center.deliveredNotifications()
         let categories = await center.notificationCategories()
-        return items(delivered.map { Shown(id: $0.request.identifier, content: $0.request.content, date: $0.date) },
-                     categories: categories)
+        let shown = delivered.map { Shown(id: $0.request.identifier, content: $0.request.content, date: $0.date) }
+        return items(shown + demo.map(\.shown), categories: categories.union(demo.compactMap(\.category)))
     }
 
     static func items(_ shown: [Shown], categories: Set<UNNotificationCategory>) -> [WatchItem] {

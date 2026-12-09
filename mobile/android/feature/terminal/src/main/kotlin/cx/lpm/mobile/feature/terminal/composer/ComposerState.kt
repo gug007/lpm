@@ -101,8 +101,6 @@ data class ComposerState(
     val transformError: String? = null,
     /** Why an attachment couldn't be sent, when retrying won't help. */
     val uploadError: String? = null,
-    /** The last prompt this phone sent here, offered back in the empty field. */
-    val lastSent: String? = null,
     /** What the next prompt asks the agent for instead of a text answer. */
     val answer: AnswerKind? = null,
     /** Prompts sent while the Mac was away, in the order they were sent. */

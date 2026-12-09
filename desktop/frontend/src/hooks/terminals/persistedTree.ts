@@ -1,4 +1,5 @@
 import {
+  AdoptTerminal,
   StartTerminal,
   StartTerminalForRestore,
   StartTerminalWithCwdEnv,
@@ -54,8 +55,9 @@ export async function reifyTreeWithFreshPtys(
   dropped: PersistedTab[] = [],
   discarded: PersistedTab[] = [],
   replacedIds: string[] = [],
+  keptIds: string[] = [],
 ): Promise<PaneNode | null> {
-  const restored = await reifyTree(node, projectName, startedIds, dropped, discarded, replacedIds);
+  const restored = await reifyTree(node, projectName, startedIds, dropped, discarded, replacedIds, keptIds);
   return restored ? disambiguateRestoredSessionTitles(restored) : null;
 }
 
@@ -97,6 +99,8 @@ async function shouldAdoptPeerTerminal(id: string): Promise<boolean> {
 interface ReifiedTab {
   id: string;
   adopted: boolean;
+  /** Our own terminal, which the terminal host kept running. */
+  kept?: boolean;
   replacedPeer?: boolean;
 }
 
@@ -112,8 +116,11 @@ interface ReifiedTab {
  * hostFollows) brings back the tabs this Mac opened there too, under the names
  * and in the places it gave them, so those are left to it as well.
  *
- * A local pty dies with the app, so its persisted id is always stale. Two kinds
- * of tab persist an id because their pty isn't ours:
+ * Our own terminal may still be running too: the terminal host keeps them while
+ * lpm is closed or restarting (`keptId`). Taken back, the pane replays what it
+ * missed; gone, the tab starts afresh like any other.
+ *
+ * Two kinds of tab persist an id because their pty isn't ours:
  *
  *   - a PEER terminal (client side, marked id): it belongs to the other machine,
  *     which kept it running along with its scrollback ring. Relaunching would
@@ -127,6 +134,9 @@ interface ReifiedTab {
  *     amplifier that once turned 6 tabs into 81.
  */
 async function reifyTab(t: PersistedTab, projectName: string): Promise<ReifiedTab | null> {
+  if (t.keptId && (await AdoptTerminal(t.keptId).catch(() => false))) {
+    return { id: t.keptId, adopted: true, kept: true };
+  }
   if (t.id) {
     if (isPeerMarked(t.id)) {
       if (await shouldAdoptPeerTerminal(t.id)) return { id: t.id, adopted: true };
@@ -166,6 +176,7 @@ async function reifyTree(
   dropped: PersistedTab[],
   discarded: PersistedTab[],
   replacedIds: string[],
+  keptIds: string[],
 ): Promise<PaneNode | null> {
   if (node.kind === "leaf") {
     const persistedTabs = node.tabs ?? [];
@@ -189,11 +200,12 @@ async function reifyTree(
         discarded.push(t);
         return;
       }
-      const { id, adopted, replacedPeer } = result.value;
+      const { id, adopted, kept, replacedPeer } = result.value;
       // Only ptys we launched go in `startedIds` — the caller stops those when
       // the restore fails outright, and an adopted terminal is someone's live
       // session (very possibly a running agent), not ours to kill.
       if (!adopted) startedIds.push(id);
+      if (kept) keptIds.push(id);
       if (replacedPeer) replacedIds.push(id);
       newIdx.push(tabs.length);
       tabs.push(
@@ -212,9 +224,9 @@ async function reifyTree(
           pinned: t.pinned,
           emoji: t.emoji,
           color: t.color,
-          peerAdopted: adopted && !isPeerMarked(id),
+          peerAdopted: adopted && !kept && !isPeerMarked(id),
           fromHost: t.fromHost,
-          restoreHere: adopted && t.restoreHere,
+          restoreHere: adopted && !kept && t.restoreHere,
           forkOf: t.forkOf,
         }),
       );
@@ -229,8 +241,8 @@ async function reifyTree(
   }
   if (!node.a || !node.b) return null;
   const [a, b] = await Promise.all([
-    reifyTree(node.a, projectName, startedIds, dropped, discarded, replacedIds),
-    reifyTree(node.b, projectName, startedIds, dropped, discarded, replacedIds),
+    reifyTree(node.a, projectName, startedIds, dropped, discarded, replacedIds, keptIds),
+    reifyTree(node.b, projectName, startedIds, dropped, discarded, replacedIds, keptIds),
   ]);
   if (!a || !b) return a ?? b;
   return {
@@ -270,9 +282,9 @@ function disambiguateRestoredSessionTitles(node: PaneNode): PaneNode {
 }
 
 /**
- * Strips live PTY ids before persisting — a local pty dies with the app, so its
- * id won't be valid after a restart. label/startCmd/resumeCmd are kept so
- * restore can re-inject them.
+ * Saves each tab's pty id for restore to take back: our own as `keptId`, since
+ * the terminal host may keep it running while lpm is closed, and label/startCmd/
+ * resumeCmd so restore can relaunch it when it didn't.
  *
  * A tab whose pty a peer owns is the exception worth keeping: whether the pty
  * lives on the other machine (peer-marked id) or here on behalf of a peer
@@ -292,7 +304,7 @@ export function treeToPersisted(node: PaneNode): PersistedPaneNode {
         .filter(isTerminalTab)
         .map((t) => ({
           label: t.label,
-          ...(isPeerMarked(t.id) || t.peerAdopted ? { id: t.id } : {}),
+          ...(isPeerMarked(t.id) || t.peerAdopted ? { id: t.id } : { keptId: t.id }),
           ...(t.fromHost ? { fromHost: true } : {}),
           ...(t.peerAdopted && t.restoreHere ? { restoreHere: true } : {}),
           ...(t.sessionTitle ? { sessionTitle: t.sessionTitle } : {}),

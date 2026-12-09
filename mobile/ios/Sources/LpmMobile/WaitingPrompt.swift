@@ -87,14 +87,13 @@ extension ComposerStore {
         }
     }
 
-    /// What a prompt that went out leaves behind: history, the slash menu's Most
-    /// used, the prompt to recall. `label` is the tab's name as it shows now.
+    /// What a prompt that went out leaves behind: history and the slash menu's Most
+    /// used. `label` is the tab's name as it shows now.
     func noteSent(_ text: String, label: String) {
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             model?.recordHistory(project: project, id: termId, label: label, text: text)
         }
         model?.noteSentCommand(text, termId: termId, project: project)
-        lastSent = text
     }
 
     private func armWaitingExpiry(_ id: UUID) {

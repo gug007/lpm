@@ -5,7 +5,7 @@
 //! was shown.
 use super::RemoteHub;
 use crate::action_exec::clip;
-use crate::agent_dialog::{self, AgentDialog, FormAction};
+use crate::agent_dialog::{self, AgentDialog, FormAction, McpFormAction};
 use crate::status::{StatusEntry, StatusStore, STATUS_WAITING};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -23,6 +23,9 @@ pub(super) const INPUT_FEATURE: &str = "agentDialogInput";
 /// The dialog marks the answers Tab amends, and `answerAgent`'s `input` takes
 /// one with words for the agent.
 pub(super) const AMEND_FEATURE: &str = "agentDialogAmend";
+/// The dialog may be an MCP server's form (`mcpForm`), and `answerAgent` takes
+/// `action: "mcpForm"` to fill it in and send it.
+pub(super) const MCP_FORM_FEATURE: &str = "agentDialogMcpForm";
 
 /// The report waiting on `terminal`, if any.
 fn waiting(app: &AppHandle, project: &str, terminal: &str) -> Option<StatusEntry> {
@@ -70,6 +73,10 @@ pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
         out["ts"] = json!(entry.timestamp);
         if let Some(dialog) = on_screen(hub, app, terminal) {
             out["dialog"] = dialog_json(&dialog);
+            // A phone that predates MCP forms reads none of it: it shows the screen.
+            if dialog.mcp_form.is_some() {
+                out["screen"] = json!(tail_on_screen(hub, app, terminal));
+            }
         } else {
             let tail = tail_on_screen(hub, app, terminal);
             if !tail.is_empty() {
@@ -133,6 +140,34 @@ fn check_form(
         writes.insert(0, off.into());
     }
     Ok(writes)
+}
+
+/// The writes that do `action` on the MCP form `terminal` shows, while it still
+/// shows the form a phone was shown (`shown`, its id).
+pub(super) fn mcp_form_still_shown(
+    hub: &RemoteHub,
+    app: &AppHandle,
+    terminal: &str,
+    shown: &str,
+    action: &McpFormAction,
+) -> Result<Vec<String>, String> {
+    let dialog = on_screen(hub, app, terminal)
+        .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
+    check_mcp_form(&dialog, shown, action)
+}
+
+fn check_mcp_form(
+    dialog: &AgentDialog,
+    shown: &str,
+    action: &McpFormAction,
+) -> Result<Vec<String>, String> {
+    let form = dialog
+        .mcp_form
+        .as_ref()
+        .filter(|_| agent_dialog::fingerprint(dialog) == shown)
+        .ok_or("The question changed. Check it again before answering.")?;
+    agent_dialog::mcp_form_writes(form, action)
+        .ok_or_else(|| "The form changed on screen. Look again.".to_string())
 }
 
 /// The writes that answer with `text` in the text box `option` names, while

@@ -62,7 +62,11 @@ fun MacUpdateSection(
         modifier = modifier,
         header = stringResource(R.string.mac_update_section),
         headerStyle = ListHeaderStyle.Title,
-        footer = if (update.canUpdate) stringResource(R.string.mac_update_footer) else null
+        footer = when {
+            !update.canUpdate -> null
+            update.keepsAgents -> stringResource(R.string.mac_update_footer_kept)
+            else -> stringResource(R.string.mac_update_footer)
+        }
     ) {
         ValueRow(stringResource(R.string.mac_update_version), version)
         Status(state, actions)

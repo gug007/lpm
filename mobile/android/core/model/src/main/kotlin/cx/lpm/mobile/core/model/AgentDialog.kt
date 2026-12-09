@@ -77,7 +77,14 @@ data class AgentDialog(
     /** The rows of the preview beside the options, the highlighted option's. */
     val preview: List<String>? = null,
     /** The note its question takes with the answer, "" before one is written; null for none. */
-    val note: String? = null
+    val note: String? = null,
+    /**
+     * The rest of what it is about, past [details], for a card with room for it: an MCP
+     * tool's description under its name.
+     */
+    val more: List<String> = emptyList(),
+    /** An MCP server's form, in place of options: [question] is its message. */
+    val mcpForm: McpForm? = null
 ) {
     /**
      * Whether answering [option] ends the question: a ticked box doesn't, nor a form's
@@ -87,11 +94,12 @@ data class AgentDialog(
         option.chat || (!option.boxed && tabs?.lastOrNull()?.current != false)
 
     companion object {
-        /** Null without an id, or with fewer than two options to pick from. */
+        /** Null without an id, or with fewer than two options to pick from and no MCP form. */
         fun parse(o: JsonObject?): AgentDialog? {
             val id = o?.string("id")?.takeIf { it.isNotEmpty() } ?: return null
             val options = o.objects("options").orEmpty().mapNotNull(AgentDialogOption::parse)
-            if (options.size < 2) return null
+            val mcpForm = McpForm.parse(o.obj("mcpForm"))
+            if (options.size < 2 && mcpForm == null) return null
             return AgentDialog(
                 id = id,
                 question = o.string("question").orEmpty(),
@@ -100,7 +108,9 @@ data class AgentDialog(
                 submit = o.obj("submit")?.let(AgentDialogOption::parse),
                 tabs = o.objects("tabs")?.map(AgentDialogTab::parse)?.takeIf { it.isNotEmpty() },
                 preview = o.strings("preview"),
-                note = o.string("note")
+                note = o.string("note"),
+                more = o.strings("more").orEmpty(),
+                mcpForm = mcpForm
             )
         }
     }

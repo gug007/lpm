@@ -91,7 +91,7 @@ shows it before the reader reaches the table. Nothing else moves.
 ### Hero (`components/vs/comparison-hero.tsx`)
 
 - eyebrow `cmux alternative · Mac, Windows, Linux` (2026-11-19: it said `· macOS` under a title that names all three; the OG card already used this wording)
-- H1 `A cmux alternative that runs Claude Code and Codex on whole projects.`
+- H1 `A cmux alternative for Windows, Linux and Mac that runs Claude Code and Codex on whole projects.` (2026-12-09: the H1 now names the platforms the title does; the conductor page does the same)
 - description (2026-09-23, replaces the reused meta `DESCRIPTION` so the hero has copy of
   its own): "cmux is a programmable terminal for agents. lpm is the project they work in: it
   starts the services, checks the ports, and can split the repo so each Claude Code or Codex
@@ -115,10 +115,19 @@ shows it before the reader reaches the table. Nothing else moves.
 
 ### Quick answer (`components/vs/quick-answer.tsx`)
 
-- H2 = the query: `Is there a cmux alternative that also runs my dev services?`
-- Paragraph 1 is the extractable answer and names cmux first, not lpm.
-- Paragraph 2: both free to use, both macOS-only, running both is normal. "free to use"
-  rather than "free", because FAQ 2 names cmux's paid plans.
+- H2 = the query: `Is there a cmux for Windows or Linux?` (2026-12-09, was `Is there a cmux
+  alternative that also runs my dev services?`: in the 28 days to 12-07 the Windows and Linux
+  queries — "cmux windows" 436 impressions, "cmux for windows" 259, "cmux windows
+  alternative" 114, "cmux alternative for windows" 108, "cmux linux" 99 — outnumbered every
+  other cmux query, at positions 5–9 and about 1% CTR)
+- Paragraph 1 answers it: no — cmux's README FAQ says "macOS only, for now" and every
+  release asset is a macOS DMG; cmux ssh reaches a Linux machine but the app needs a Mac;
+  lpm runs on Windows 11 x64 and x86-64 Linux, in beta (the wording /vs/conductor uses).
+- Paragraph 2 is the old extractable answer, on a Mac, naming cmux first.
+- Paragraph 3: both free to use, running both on a Mac is normal. "free to use"
+  rather than "free", because the FAQ names cmux's paid plans.
+- FAQ gains "Is there a cmux for Windows?" and "Does cmux run on Linux?" after "What is
+  cmux?"; WhenToPick gains the Windows/Linux point first in lpm's list.
 - `CodeBlock filename="Three agents, one prompt"` — `lpm start api` /
   `lpm worktree api --count 3 --run claude --prompt "fix the flaky auth test"` /
   `lpm status --json`.

@@ -8,6 +8,11 @@ import { MACHINE } from "../machineWords";
 // peer_term_attach's prefixed id, intentionally carry markers we must not
 // strip). Everything else is project-scoped and safe to forward.
 const LOCAL_ONLY_EXACT = new Set<string>([
+  // The terminals this Mac's host kept are taken back by this Mac's windows; a
+  // paired Mac's windows take back its own.
+  "adopt_terminal",
+  "show_terminal",
+  "unclaimed_terminals",
   "talk_plan",
   "focus_detached_window",
   "focus_main_window",
@@ -101,7 +106,12 @@ const LOCAL_ONLY_EXACT = new Set<string>([
   "popup_view_close",
 ]);
 
+// Opening a tab on a phone goes to the computer the tab runs on, whose own phones
+// can open it: `project` names that computer.
+const ROUTED_REMOTE = new Set<string>(["remote_tab_phones", "remote_open_on_phone"]);
+
 export function isLocalOnlyCommand(cmd: string): boolean {
+  if (ROUTED_REMOTE.has(cmd)) return false;
   return (
     cmd.startsWith("peer_") ||
     cmd.startsWith("remote_") ||

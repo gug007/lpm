@@ -113,6 +113,8 @@ const RESERVED_SHARED = [
   "cmd++",
   "cmd+-",
   "cmd+0",
+  // useChatFolds.ts — every fold in the chat shut
+  "cmd+alt+x",
   // useFilesChords.ts — path chords and the Markdown preview flip in the
   // Files tab (its file-stepping chords differ per platform, see below)
   "cmd+shift+v",

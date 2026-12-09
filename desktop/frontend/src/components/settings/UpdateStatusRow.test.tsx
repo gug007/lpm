@@ -18,6 +18,7 @@ vi.mock("../../../bridge/commands", () => ({
   ScheduledUpdate: vi.fn(() => Promise.resolve(null)),
   CancelScheduledUpdate: bridge.cancelScheduled,
   CheckForUpdate: vi.fn(),
+  TerminalsSurviveQuit: vi.fn(() => Promise.resolve(false)),
 }));
 vi.mock("../../../bridge/runtime", () => ({
   EventsOn: (name: string, cb: (payload: unknown) => void) => {

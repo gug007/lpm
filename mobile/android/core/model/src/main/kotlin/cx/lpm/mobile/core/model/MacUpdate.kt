@@ -51,7 +51,9 @@ data class MacUpdateCheck(
     val latestVersion: String?,
     val updateAvailable: Boolean,
     val error: String?,
-    val step: MacUpdateStep
+    val step: MacUpdateStep,
+    /** The Mac's agents keep running through the restart an update ends in. */
+    val keepsAgents: Boolean = false
 ) {
     companion object {
         fun parse(o: JsonObject): MacUpdateCheck {
@@ -61,7 +63,8 @@ data class MacUpdateCheck(
                 latestVersion = if (ok) o.string("latestVersion") else null,
                 updateAvailable = ok && (o.bool("updateAvail") ?: false),
                 error = if (ok) null else o.string("error") ?: "The check didn't go through.",
-                step = MacUpdateStep.parse(o)
+                step = MacUpdateStep.parse(o),
+                keepsAgents = o.bool("keepsAgents") ?: false
             )
         }
     }

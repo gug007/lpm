@@ -184,6 +184,8 @@ class MiscModelTest {
         assertNull(failed.currentVersion)
         assertFalse(failed.updateAvailable)
         assertEquals(MacUpdateStep(MacUpdateStep.Phase.Downloading, 40), failed.step)
+        assertFalse(failed.keepsAgents)
+        assertTrue(MacUpdateCheck.parse(obj("""{"ok": true, "keepsAgents": true}""")).keepsAgents)
     }
 
     @Test

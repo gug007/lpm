@@ -13,6 +13,10 @@ macro_rules! all_command_handlers {
     () => {
         tauri::generate_handler![
             ack_terminal_data,
+            adopt_terminal,
+            show_terminal,
+            unclaimed_terminals,
+            terminals_survive_quit,
             set_attention_badge,
             agent_limits,
             claude_read_usage,
@@ -511,6 +515,8 @@ macro_rules! all_command_handlers {
             remote_rename_device,
             remote_respond_pair_request,
             remote_revoke_device,
+            remote_open_on_phone,
+            remote_tab_phones,
             remote_set_agent_options,
             remote_set_composer_draft,
             remote_set_config,

@@ -31,8 +31,11 @@ export interface PersistedTab {
   //   - a PEER terminal (client side), whose pty lives on the other machine and
   //     survives our restart, so restore can adopt the running session instead
   //     of relaunching it — a peer-marked id.
-  // Our own local ids are never persisted: they die with the app.
+  // Our own local ids go in `keptId` instead.
   id?: string;
+  // The tab's own terminal, which the terminal host may have kept running while
+  // lpm was closed; restore takes it back when it has (keptTerminals.ts).
+  keptId?: string;
   // A peer terminal the host opened, not this Mac (see TerminalInstance).
   fromHost?: boolean;
   // A peer opened it here and leaves bringing it back to us (see TerminalInstance).

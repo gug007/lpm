@@ -296,6 +296,27 @@ const LESSONS = {
       "Running agents in several projects at once? Choose how much each one tells you, mute a noisy one for a while, and give each a sound of its own, even your own file.",
     uploadDate: "2026-12-06T09:00:00+00:00",
   },
+  "claude-code-codex-apple-watch": {
+    id: "Pzxf6uRMTrc",
+    name: "Answer Claude Code or Codex from your Apple Watch",
+    description:
+      "Approve Claude Code's permission prompts, answer Codex's questions and reply to finished agents from your Apple Watch, with lpm and lpm Link.",
+    uploadDate: "2026-12-08T09:00:00+00:00",
+  },
+  "claude-code-video-answer-chat": {
+    id: "THBbxadALVQ",
+    name: "Ask Claude in the lpm Terminal, Get a Video Back",
+    description:
+      "Ask Claude Code a question in lpm's terminal and get the answer back as a short narrated video, playing right in the chat.",
+    uploadDate: "2026-12-09T09:00:00+00:00",
+  },
+  "claude-code-cost-per-answer": {
+    id: "kPiPnZyB7J0",
+    name: "See the Cost and Tokens of Every Claude Code and Codex Answer in lpm",
+    description:
+      "See how many tokens each Claude Code or Codex answer used and what it would cost, right under the reply in lpm's chat.",
+    uploadDate: "2026-12-09T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

@@ -265,9 +265,24 @@ class TerminalWebControllerTest {
 
     @Test
     fun submitSendsBase64() {
+        send("ready", "{}")
+        controller.seed("live", reset = true, ptyCols = 0, ptyRows = 0)
+        surface.scripts.clear()
         controller.submit("fix the \"build\"\nnow")
         assertEquals("fix the \"build\"\nnow", decoded(surface.scripts.single()))
         assertTrue(surface.scripts.single().startsWith("window.lpmSubmit('"))
+    }
+
+    @Test
+    fun aMessageSentBeforeThePageDrawsGoesOutBehindTheSeed() {
+        controller.submit("first")
+        send("ready", "{}")
+        controller.submit("second")
+        assertTrue(surface.scripts.none { it.startsWith("window.lpmSubmit") })
+
+        controller.seed("live", reset = true, ptyCols = 0, ptyRows = 0)
+        val sent = surface.scripts.dropWhile { !it.startsWith("window.lpmSeed") }
+        assertEquals(listOf("live", "first", "second"), sent.map(::decoded))
     }
 
     @Test

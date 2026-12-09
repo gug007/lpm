@@ -25,7 +25,7 @@ const QUIT_HEARD_WITHIN: Duration = Duration::from_secs(2);
 pub fn teardown(app: &AppHandle, farewell: bool) {
     use crate::{
         agentexit, autosync, gitfollow, ignoredkeep, keepawake, mainwindow, peer, peerclient,
-        portforward, pty, remote, socketsrv, sshsync, statusfwd, tailnet, telegrampoll, tts,
+        portforward, remote, socketsrv, sshsync, statusfwd, tailnet, telegrampoll, tts,
     };
     use tauri::Manager;
     mainwindow::persist_now(app); // capture the final window bounds before teardown
@@ -33,7 +33,8 @@ pub fn teardown(app: &AppHandle, farewell: bool) {
     if farewell {
         remote::farewell(&app.state::<remote::RemoteHub>(), "quit"); // before the terminals end
     }
-    pty::kill_all_trees(&app.state::<pty::PtyState>()); // reap in-app terminal trees (services stay up)
+    // An update always keeps the host's terminals; a quit unless told to stop.
+    crate::termkeep::end_terminals(app, !farewell || crate::termkeep::keep_on_quit(app)); // services stay up
     tts::stop_on_exit(app); // kill any suspended python TTS child
     portforward::stop_on_exit(app); // kill ssh -L tunnels + pollers
     statusfwd::stop_all(app); // kill ssh -R status forwards
@@ -51,9 +52,11 @@ pub fn teardown(app: &AppHandle, farewell: bool) {
     socketsrv::release();
 }
 
-/// Quit for real: runs `teardown` through RunEvent::Exit.
+/// Quit for real: runs `teardown` through RunEvent::Exit. `keep` says whether
+/// the terminals the host runs go on running.
 #[tauri::command]
-pub fn quit_app(app: AppHandle) {
+pub fn quit_app(app: AppHandle, keep: bool) {
+    crate::termkeep::decide(keep);
     app.exit(0);
 }
 

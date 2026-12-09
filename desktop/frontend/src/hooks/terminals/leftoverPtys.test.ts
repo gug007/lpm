@@ -30,6 +30,14 @@ describe("leftover ptys", () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
+  // Their tabs take them back from the terminal host instead, replaying what
+  // the reload's blank screens missed.
+  it("leaves the ones a saved tab takes back", () => {
+    rememberLivePtys("api", makePaneLeaf("pane-1", [makeTerminal("api-1", "A"), makeTerminal("api-2", "B")], 0));
+    stopLeftoverPtys("api", new Set(["api-2"]));
+    expect(stop.mock.calls).toEqual([["api-1"]]);
+  });
+
   it("forgets a project whose last terminal closed", () => {
     rememberLivePtys("api", makePaneLeaf("pane-1", [makeTerminal("api-1", "T")], 0));
     rememberLivePtys("api", null);

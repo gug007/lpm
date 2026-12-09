@@ -86,7 +86,8 @@ struct AgentAskCard: View {
             if let step {
                 step
             } else {
-                ForEach(Array(dialog.details.enumerated()), id: \.offset) { index, detail in
+                ForEach(Array((clampDetails ? dialog.details : dialog.details + dialog.more).enumerated()),
+                        id: \.offset) { index, detail in
                     Text(detail)
                         .font(.footnote.monospaced())
                         .foregroundStyle(.secondary)

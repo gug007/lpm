@@ -14,6 +14,7 @@ import { DemoLoadStatus } from "@/components/home/demo-load-status";
 import { DemoSkeleton } from "@/components/home/demo-skeleton";
 import { DemoAlertsToggle } from "@/components/home/demo-alerts-toggle";
 import { DemoSteps } from "@/components/home/demo-steps";
+import { NOT_LOADING } from "@/components/home/use-demo-frame";
 import { useDemoAlerts } from "@/components/home/use-demo-alerts";
 import { DesktopOnlyPrompt } from "@/components/home/desktop-only-prompt";
 import { WINDOW_FRAME } from "@/components/home/demo-window";
@@ -202,6 +203,18 @@ const LESSON_CAPTION: Record<
     heading: "Quiet a noisy project",
     blurb: "A short video: set a project to speak up only when it needs you, give it a sound of its own, and mute it until a time you pick.",
   },
+  "claude-code-codex-apple-watch": {
+    heading: "Answer Claude Code or Codex from your Apple Watch",
+    blurb: "A short video: allow a permission, pick an answer to a question, reply to a finished agent, and start new work with Talk, all from the Watch.",
+  },
+  "claude-code-video-answer-chat": {
+    heading: "Ask Claude Code, and watch the answer in the chat",
+    blurb: "A short video: turn on Video, ask in Chat view, follow Claude's steps, and play the answer by chapter.",
+  },
+  "claude-code-cost-per-answer": {
+    heading: "See what each Claude Code answer cost",
+    blurb: "A short video: turn on Tokens and Cost under the replies in Chat view, hover for the full breakdown, and see the same under Codex answers.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting
@@ -306,11 +319,12 @@ function DemoStage({
               tourRef={tourRef}
               onTour={setTour}
               onTurnEnd={alerts.onTurnEnd}
-              placeholder={(progress) => (
+              placeholder={(load) => (
                 <DemoSkeleton
+                  load={load}
                   status={
                     <DemoLoadStatus
-                      progress={progress}
+                      load={load}
                       lesson={lesson}
                       onWatch={() => {
                         setWatching(true);
@@ -337,7 +351,10 @@ function DemoStage({
               className={WINDOW_FRAME}
               style={{ height: DEMO_HEIGHT_DESKTOP }}
             >
-              <DemoSkeleton status={<DemoLoadStatus progress={0} />} />
+              <DemoSkeleton
+                load={NOT_LOADING}
+                status={<DemoLoadStatus load={NOT_LOADING} />}
+              />
             </div>
           )}
           {firstScreen && steps}

@@ -1,0 +1,231 @@
+// The terminals of pty.rs that the terminal host runs (termhost.rs): opening
+// one there or in the app, taking one back after a restart, and replaying what
+// a pane missed onto its fresh screen.
+use super::*;
+
+/// A terminal's pty, writer, reader and program: its own, or the host's.
+pub(crate) struct Io {
+    pub(crate) master: Box<dyn MasterPty + Send>,
+    pub(crate) writer: Box<dyn Write + Send>,
+    pub(crate) reader: Box<dyn Read + Send>,
+    pub(crate) child: Box<dyn Child + Send + Sync>,
+    hosted: bool,
+    offset: u64,
+}
+
+/// `command` in a pty of its own: one the app runs itself, or the terminal
+/// host runs for it.
+pub(crate) fn open_pty(command: CommandBuilder, cols: u16, rows: u16) -> Result<Io, String> {
+    let pair = native_pty_system()
+        .openpty(crate::termproto::pty_size(cols, rows))
+        .map_err(|e| e.to_string())?;
+    let child = pair
+        .slave
+        .spawn_command(command)
+        .map_err(|e| e.to_string())?;
+    drop(pair.slave); // close slave in parent so EOF propagates on child exit
+    let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+    let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
+    Ok(Io {
+        master: pair.master,
+        writer,
+        reader,
+        child,
+        hosted: false,
+        offset: 0,
+    })
+}
+
+impl Io {
+    pub(super) fn local(builder: CommandBuilder) -> Result<Self, String> {
+        open_pty(builder, 80, 24)
+    }
+
+    pub(super) fn from_hosted(parts: crate::termhosted::Parts) -> Self {
+        Self {
+            master: parts.master,
+            writer: parts.writer,
+            reader: parts.reader,
+            child: parts.child,
+            hosted: true,
+            offset: parts.offset,
+        }
+    }
+}
+
+pub(super) struct Terminal {
+    pub(super) id: String,
+    pub(super) project: String,
+    pub(super) ssh: Option<config::SshSettings>,
+    pub(super) claude_account: Option<String>,
+    pub(super) cols: u16,
+    pub(super) rows: u16,
+    pub(super) shown: bool,
+}
+
+/// Register a session and start its I/O threads.
+pub(super) fn register(app: &AppHandle, state: &PtyState, t: Terminal, io: Io) -> Arc<PtySession> {
+    let is_remote = t.ssh.is_some();
+    let (feed, rx) = sync_channel::<Feed>(8);
+    let sess = Arc::new(PtySession {
+        id: t.id.clone(),
+        remote: is_remote,
+        ssh: t.ssh,
+        declared: if is_remote {
+            config::declared_service_ports(&t.project)
+        } else {
+            HashSet::new()
+        },
+        project_name: RwLock::new(t.project),
+        claude_account: t.claude_account,
+        writer: Mutex::new(io.writer),
+        master: Mutex::new(Some(io.master)),
+        child: Mutex::new(io.child),
+        flow: Mutex::new(FlowState {
+            unacked: 0,
+            paused: false,
+        }),
+        resume: Condvar::new(),
+        closed: RwLock::new(false),
+        cols: AtomicU16::new(t.cols),
+        rows: AtomicU16::new(t.rows),
+        last_output: AtomicI64::new(0),
+        recent_output: Mutex::new(std::collections::VecDeque::with_capacity(RECENT_OUTPUTS)),
+        command_marks: Mutex::default(),
+        hosted: io.hosted,
+        shown: AtomicBool::new(t.shown),
+        feed,
+    });
+    state
+        .sessions
+        .lock()
+        .unwrap()
+        .insert(t.id, sess.clone());
+    #[cfg(windows)]
+    close_on_exit(&sess);
+    spawn_io_threads(
+        app.clone(),
+        sess.clone(),
+        state.sessions.clone(),
+        io.reader,
+        rx,
+        io.offset,
+    );
+    sess
+}
+
+/// Take back a terminal the host kept running while lpm was away. Its output
+/// reaches the windows once a pane asks for it (`show_terminal`), replayed.
+pub(crate) fn adopt_hosted(
+    app: &AppHandle,
+    state: &PtyState,
+    info: &crate::termproto::TermInfo,
+    meta: crate::termhosted::Meta,
+    ssh: Option<config::SshSettings>,
+) -> Result<(), String> {
+    if session_exists(state, &info.id) {
+        return Ok(());
+    }
+    let parts = crate::termhosted::open(&info.id, None, info.cols, info.rows)?;
+    if crate::remote::records_output(app) {
+        seed_viewers(app, &info.id, &meta.project, parts.offset);
+    }
+    if let Some(serial) = info.id.rsplit('-').next().and_then(|n| n.parse::<u64>().ok()) {
+        state.counter.fetch_max(serial, Ordering::SeqCst);
+    }
+    let terminal = Terminal {
+        id: info.id.clone(),
+        project: meta.project,
+        ssh,
+        claude_account: meta.claude_account,
+        cols: info.cols,
+        rows: info.rows,
+        shown: false,
+    };
+    register(app, state, terminal, Io::from_hosted(parts));
+    Ok(())
+}
+
+/// Phones and peer Macs replay a terminal from their own record of its output,
+/// which a restarted app starts empty: it begins with the host's replay instead,
+/// ahead of anything live, as the reader hasn't started.
+fn seed_viewers(app: &AppHandle, id: &str, project: &str, upto: u64) {
+    let seed = crate::termhosted::replay(id, upto, REPLAY_CAP).unwrap_or_default();
+    if seed.is_empty() {
+        return;
+    }
+    crate::remote::tee_output(app, id, project, &seed);
+    crate::peer::tee_output(app, id, project, &seed);
+}
+
+/// Replay a terminal onto a pane's fresh screen and show it from there on.
+/// False for one already showing, or not running.
+pub(crate) fn show_terminal(state: &PtyState, id: &str) -> bool {
+    session(state, id)
+        .filter(|sess| !sess.shown.load(Ordering::Acquire))
+        .is_some_and(|sess| sess.feed.send(Feed::Replay).is_ok())
+}
+
+/// Hold a terminal's output back from the windows until a pane asks for it
+/// replayed: the screen a reloaded window had for it is gone.
+pub(crate) fn hide_terminal(state: &PtyState, id: &str) {
+    if let Some(sess) = session(state, id) {
+        sess.shown.store(false, Ordering::Release);
+    }
+}
+
+pub(crate) fn is_hosted(state: &PtyState, id: &str) -> bool {
+    session(state, id).is_some_and(|s| s.hosted)
+}
+
+pub(super) fn host_meta(sess: &PtySession) -> crate::termhosted::Meta {
+    crate::termhosted::Meta {
+        project: sess.project(),
+        remote: sess.remote,
+        claude_account: sess.claude_account.clone(),
+    }
+}
+
+/// Rebuild a window's fresh screen for a terminal the app took back from the
+/// host, from the host's record of its output up to `upto`, then show it the
+/// output live. The flow count starts over with it: a screen that is gone acks
+/// nothing it was sent.
+pub(super) fn replay(app: &AppHandle, sess: &Arc<PtySession>, upto: u64) {
+    let text = if sess.hosted {
+        crate::termhosted::replay(&sess.id, upto, REPLAY_CAP).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    {
+        let mut f = sess.flow.lock().unwrap();
+        f.unacked = 0;
+        f.paused = false;
+        sess.resume.notify_one();
+    }
+    let _ = app.emit(&format!("pty-replay-{}", sess.id), &text);
+    sess.shown.store(true, Ordering::Release);
+    add_unacked(sess, text.chars().count() as i64);
+    if sess.hosted {
+        nudge_repaint(app, sess);
+    }
+}
+
+/// A replay only approximates the screen a full-screen program thinks it owns,
+/// and nothing makes it redraw while its size stays the same: a row more for a
+/// moment does, unless the window resized it in the meantime.
+fn nudge_repaint(app: &AppHandle, sess: &Arc<PtySession>) {
+    let (cols, rows) = (sess.cols.load(Ordering::Relaxed), sess.rows.load(Ordering::Relaxed));
+    let Some(grown) = rows.checked_add(1).filter(|_| cols > 0 && rows > 0) else {
+        return;
+    };
+    if remote_resize(app, &sess.id, cols, grown).is_err() {
+        return;
+    }
+    let (app, id) = (app.clone(), sess.id.clone());
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(80));
+        if remote_dims(&app.state::<PtyState>(), &id) == Some((cols, grown)) {
+            let _ = remote_resize(&app, &id, cols, rows);
+        }
+    });
+}

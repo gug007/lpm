@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ConversationList } from "./list";
-import { onPromptSent, settlePending, type PendingPrompt } from "./pending";
+import { newestSettled, onPromptSent, settlePending, type PendingPrompt } from "./pending";
 import { useCommandPanel } from "./useCommandPanel";
 
 // How long a prompt may take to show up once the agent isn't at work, as on
@@ -37,7 +37,7 @@ export function usePendingPrompts(
 
   useLayoutEffect(() => {
     if (!list.loaded) return;
-    const newest = list.items[list.items.length - 1]?.id ?? null;
+    const newest = newestSettled(list.items);
     const from = known.current;
     if (newest === from) return;
     known.current = newest;

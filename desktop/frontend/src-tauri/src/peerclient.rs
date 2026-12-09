@@ -101,7 +101,7 @@ struct Pending {
 }
 
 /// The features a host advertised, each under its key in the peers row.
-const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 18] = [
+const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 19] = [
     ("supportsSync", |c| &c.supports_sync),
     ("supportsSync2", |c| &c.supports_sync2),
     ("supportsGitBring", |c| &c.supports_git_bring),
@@ -120,6 +120,7 @@ const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 18] = [
     ("supportsTabShare", |c| &c.supports_tab_share),
     ("supportsAgentFiles", |c| &c.supports_agent_files),
     ("supportsAgentExec", |c| &c.supports_agent_exec),
+    ("keepsTerminals", |c| &c.keeps_terminals),
 ];
 
 /// Live state for a single paired peer's connection.
@@ -166,6 +167,7 @@ struct PeerConn {
     supports_handoff: AtomicBool, // host takes a session from here and gives one back (handoffhost.rs)
     supports_agent_files: AtomicBool, // agents here may copy files there, as far as it allows (agentcp.rs)
     supports_agent_exec: AtomicBool,  // ...and run commands there, when it allows (agentexec.rs)
+    keeps_terminals: AtomicBool, // its terminals outlive a restart of lpm there (termkeep.rs)
     agent_policy: Mutex<crate::agentfiles::Policy>, // ...what it allows them, as it last said
     host_home: Mutex<String>, // its home folder as it writes paths; empty when it didn't say
     // The phones this Mac is relaying to the host, by channel: where the frames
@@ -248,6 +250,7 @@ impl PeerConn {
             supports_handoff: AtomicBool::new(false),
             supports_agent_files: AtomicBool::new(false),
             supports_agent_exec: AtomicBool::new(false),
+            keeps_terminals: AtomicBool::new(false),
             agent_policy: Mutex::new(Default::default()),
             host_home: Mutex::new(String::new()),
             phones: Mutex::new(HashMap::new()),
@@ -2494,6 +2497,10 @@ fn connect_session(
     );
     conn.supports_agent_exec
         .store(has_feature(crate::agentexec::FEATURE), Ordering::Relaxed);
+    conn.keeps_terminals.store(
+        has_feature(crate::termkeep::KEEPS_TERMINALS_FEATURE),
+        Ordering::Relaxed,
+    );
     *conn.agent_policy.lock().unwrap() = rv
         .get("agentFiles")
         .filter(|_| !guest)

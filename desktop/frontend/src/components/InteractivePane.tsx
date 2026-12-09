@@ -26,6 +26,7 @@ import { sendTerminalInput, shellQuote } from "../terminal-io";
 import { inPassiveColumn } from "../sideBySide";
 import { quoteImagePathForPaste } from "../composerValue";
 import { canFitHost, getTerminalTheme, isAtBottom, openTerminalLink, TERMINAL_FONT_FAMILY } from "./terminal-utils";
+import { replayKeptTerminal } from "./terminal/keptReplay";
 import { handleCopyShortcut, handleNativeCopy, handleSelectAllShortcut, handleClearShortcut, isCopyShortcut, isPasteShortcut } from "./terminal/copySelection";
 import { terminalYieldsToApp } from "./terminal/terminalKeys";
 import { readBackendImage, readPasteContent } from "./terminal/clipboardRead";
@@ -342,9 +343,10 @@ export function hasInteractivePaneSession(terminalId: string): boolean {
   return interactiveSessions.has(terminalId);
 }
 
-/** When the pane last received output (a performance.now() stamp; 0 for no
- *  session). Cheap enough to poll, so a reader of the pane's text can re-read
- *  only when something actually arrived instead of on every tick. */
+/** When the pane last received output, or last finished drawing it (a
+ *  performance.now() stamp; 0 for no session). Cheap enough to poll, so a reader
+ *  of the pane's text can re-read only when something actually changed instead
+ *  of on every tick. */
 export function interactivePaneOutputAt(terminalId: string): number {
   return interactiveSessions.get(terminalId)?.lastOutputAt ?? 0;
 }
@@ -1056,6 +1058,13 @@ function createInteractiveSession(
     session.onScrollState?.(isAtBottom(term));
   });
 
+  // Output is parsed after it arrives, sometimes a frame or more later, so the
+  // stamp moves again once it's on screen: a reader that looked in between
+  // reads again. Strictly later, for a clock that may not have ticked since.
+  term.onWriteParsed(() => {
+    session.lastOutputAt = Math.max(performance.now(), session.lastOutputAt + 0.001);
+  });
+
   if (!IS_MIRROR_WINDOW && amOwner()) {
     driveOwnerSize(term.cols, term.rows);
   }
@@ -1102,6 +1111,7 @@ function createInteractiveSession(
   textarea?.addEventListener("paste", handlePaste, true);
 
   const placeNotice = relaunchNoticePlacer(relaunchNotice);
+  const stopReplay = IS_MIRROR_WINDOW ? null : replayKeptTerminal(terminalId, writeData);
   const cleanupOutput = EventsOn("pty-output-" + terminalId, (data: string) => {
     session.lastOutputAt = performance.now();
     const placed = placeNotice(data, session.fitted);
@@ -1321,6 +1331,7 @@ function createInteractiveSession(
   session.destroy = () => {
     textarea?.removeEventListener("paste", handlePaste, true);
     if (typeof cleanupOutput === "function") cleanupOutput();
+    stopReplay?.();
     if (typeof cleanupExit === "function") cleanupExit();
     if (typeof cleanupGone === "function") cleanupGone();
     if (typeof cleanupSize === "function") cleanupSize();

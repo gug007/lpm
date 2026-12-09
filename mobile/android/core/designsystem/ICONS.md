@@ -58,7 +58,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `flashlight.off.fill` / `flashlight.on.fill` | `flashlight_off` / `flashlight_on` (fill) | 26 dp | the QR scanner's torch | "Turn Torch On" / "Turn Torch Off" |
 | `keyboard` | `keyboard_alt` | 24 dp, 18 dp | "Enter a code", a typed option of an agent's question | |
 | `lock.shield` | `shield_lock` | 24 dp | Local Network access off | |
-| `desktopcomputer` | `desktop_mac` | 26 dp, 22 dp in menus and headers, 17 dp in the @ menu | nearby Mac, saved Mac, Mac switcher row, machine section header, a place on another computer in the @ menu | |
+| `desktopcomputer` | `desktop_mac` | 26 dp, 22 dp in menus and headers, 17 dp in the @ menu | nearby Mac, saved Mac, Mac switcher row, machine section header, a place on another computer in the @ menu, the tab menu's Show on <computer> | |
 | `hourglass` | `hourglass` | 44 dp | "Mac is busy" | |
 | `exclamationmark.triangle` | `warning` | 44 dp | "Address not usable", fallback issue icon | |
 | `hand.raised.slash` | `do_not_touch` | 44 dp | "Pairing declined" | |
@@ -234,7 +234,6 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `checkmark.circle.fill` (share) | `check_circle` (fill) | 52 dp | the share sheet's "Sent to …" | |
 | `clock.badge.checkmark` | `alarm_on` | 48 dp | the share sheet's "Saved for later" | |
 | `bell.fill` / `exclamationmark.circle.fill` / `checkmark` / `terminal` / `plus` (app icon) | `notifications` (fill) / `error` (fill) / `check` / `terminal` / `add` | 40 dp canvas in a 108 dp adaptive icon, in the app tint (`feature/widgets` `app_shortcut_*`) | the app icon's long-press shortcuts: needs you, problem, done, working, New Tab | |
-| `arrow.counterclockwise` / `clock` (last prompt) | `replay` / `schedule` | 14 dp in the capsule, 22 dp in its menu | the empty composer's "Last prompt" capsule; its long-press "Use Last Prompt", "History" | "Last prompt" |
 | `arrow.up.circle.fill` (History row) | `arrow_upward` on a 27 dp white circle | 19 dp in a 44 dp target | a History row's send | "Send now" |
 | `at` / `plus.forwardslash.minus` / `doc.on.doc` / `checkmark` (file preview bar) | `alternate_email` / `exposure` / `content_copy` / `check` | 22 dp | the file preview's "Mention", "Diff", "Copy Path" / "Copied" | |
 | `video` / `play.fill` (video answer) | `videocam` / `play_arrow` (fill) | 22 dp in the "+" menu, 23 dp on Send | the composer's "Answer as a video": its "+" row, and Send while it's on | "Answer as a video" / "Send for a video" / "Back to a text answer" |
@@ -290,3 +289,20 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `arrow.turn.down.left` (ask option) / `xmark.circle.fill` (note) | `keyboard_return` / `cancel` (fill) | 16 dp / 18 dp | the answer Enter would pick in a conversation's question card; closing a question form's note | "Close the note" |
 | `pencil.line` / `message` (ask option) | `edit` / `chat_bubble` | 18 dp | a question card's text box, written in the card, and its "Chat about this", on a Mac that writes answers | |
 | `pencil.line` / `xmark` (answer in the message box) | `edit` / `close` | 15 dp | the strip over the message box while it writes the answer to the agent's question, and putting it away | "Don't answer here" |
+
+## The watch app
+
+`:wear` (lpm Link on Wear OS) keeps its own copies of the drawables it draws, in
+`wear/src/main/res/drawable`, with the same names and the same mapping as above; copy one
+from this module, or add it with `tools/add-icon.sh` and move it there. A Talk step's
+symbol comes from the phone by its SF Symbol name and `stepIcon` maps it.
+
+| SF Symbol | Material Symbol | Draw size | Where | iOS name |
+|---|---|---|---|---|
+| `hand.raised.fill` / `questionmark.circle` / `checkmark.circle` (watch kind) | `back_hand` (fill) / `help` / `check_circle` | 14 dp | a watch item's kind, in its color: Permission, Question, Finished | |
+| `mic.fill` | `mic` (fill) | 24 dp | the list's Talk button | "Talk" |
+| `mic` (watch) | `mic` | 18 dp | a button that takes words, and the words field | |
+| `clock` (watch chip) | `schedule` | 14 dp | a suggestion said on this watch before | "Recent" |
+| `checkmark.circle.fill` / `exclamationmark.triangle.fill` (watch outcome) | `check_circle` (fill) / `warning` | 44 dp | "Sent to Claude" / "Not sent" | |
+| `chevron.right` (watch plan) | `chevron_right` | 18 dp | a plan's missing project or agent, which opens the pick list | |
+| `clock` / `plus.square.on.square` / `sparkle` / `terminal` / `paperplane` / `play` / `stop` / `arrow.clockwise` / `bolt` (watch plan steps) | `schedule` / `library_add` / `auto_awesome` (fill) / `terminal` / `send` / `play_arrow` (fill) / `stop` (fill) / `refresh` / `bolt` | 16 dp in a plan, 18 dp in Recent | a Talk plan's rows and recent sentences | |

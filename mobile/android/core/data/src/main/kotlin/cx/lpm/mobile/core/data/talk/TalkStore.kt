@@ -79,17 +79,32 @@ class TalkStore(private val session: MacSession) : SessionStore {
     private val plans = MacRequests<TalkPlanReply>(PLAN_TIMEOUT_MS)
     private val runs = MacRequests<TalkRunReply>(RUN_TIMEOUT_MS)
 
+    // lpm Link on the watch asks apart from the sheet: closing the sheet leaves these be.
+    private val watchPlans = MacRequests<TalkPlanReply>(PLAN_TIMEOUT_MS)
+    private val watchRuns = MacRequests<TalkRunReply>(RUN_TIMEOUT_MS)
+
     // Bumped whenever the request on screen is left, so a late reply is dropped.
     private var turn = 0
 
     override fun wire(client: LpmClient) {
-        client.onTalkPlan = { if (client === session.client) plans.deliver(it.reqId, it) }
-        client.onTalkRun = { if (client === session.client) runs.deliver(it.reqId, it) }
+        client.onTalkPlan = {
+            if (client === session.client) {
+                plans.deliver(it.reqId, it)
+                watchPlans.deliver(it.reqId, it)
+            }
+        }
+        client.onTalkRun = {
+            if (client === session.client) {
+                runs.deliver(it.reqId, it)
+                watchRuns.deliver(it.reqId, it)
+            }
+        }
     }
 
     override fun reset() {
         turn += 1
         failRequests()
+        failWatchRequests()
         mutable.value = TalkState()
     }
 
@@ -98,12 +113,31 @@ class TalkStore(private val session: MacSession) : SessionStore {
         mutable.update { it.copy(available = available) }
     }
 
-    override fun onConnectionReset() = failRequests()
+    override fun onConnectionReset() {
+        failRequests()
+        failWatchRequests()
+    }
 
     private fun failRequests() {
         plans.failAll()
         runs.failAll()
     }
+
+    private fun failWatchRequests() {
+        watchPlans.failAll()
+        watchRuns.failAll()
+    }
+
+    /** lpm Link on the watch: the live Mac's plan for `sentence`; null when none came. */
+    suspend fun watchPlan(sentence: String): TalkPlanReply? =
+        watchPlans.request { session.client?.talkPlan(it, sentence) }
+
+    /** lpm Link on the watch: runs an approved plan; null once the Mac started it, else why not. */
+    suspend fun watchRun(plan: TalkPlan): String? =
+        when (val answer = watchRuns.ask { session.client?.talkRun(it, plan) }) {
+            is MacAnswer.Reply -> answer.value.error
+            is MacAnswer.None -> answer.why.message
+        }
 
     fun begin() {
         mutable.update {

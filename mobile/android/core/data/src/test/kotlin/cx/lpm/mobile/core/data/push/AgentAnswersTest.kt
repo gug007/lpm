@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.data.push
 
 import cx.lpm.mobile.core.data.mac.MacRecord
+import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.model.long
 import cx.lpm.mobile.core.model.string
@@ -207,5 +208,54 @@ class AgentAnswersTest {
         val outcome = async { h.answers.send(answer(serverId = "srv-9")) }
         settle()
         assertEquals(AnswerOutcome.UnknownMac, outcome.await())
+    }
+
+    @Test
+    fun inDemoModeTheDemoMacsQuestionIsAnsweredOnTheDemoLink() = runTest {
+        val h = SessionHarness(this)
+        h.session.enterDemo()
+        settle(1_000)
+        h.session.client!!.subscribe("demo-storefront-claude")
+        settle(40_000)
+        val alert = DemoAlerts(h.session).current().single { it.target == "terminal" }
+        val notNow = alert.choices!!.choices.single { it.label == "Not now" }
+
+        val outcome =
+            async { h.answers.send(alert.answer(AgentAnswerAction.Pick, option = notNow.key)!!) }
+        settle(1_000)
+
+        assertEquals(AnswerOutcome.Sent, outcome.await())
+        assertTrue(DemoAlerts(h.session).current().none { it.target == "terminal" })
+    }
+
+    @Test
+    fun inDemoModeTheDemoAutomationsQuestionIsAnsweredOnTheDemoLink() = runTest {
+        val h = SessionHarness(this)
+        h.session.enterDemo()
+        settle(1_000)
+        val alert = DemoAlerts(h.session).current().single { it.target == "automation" }
+        val ask = alert.ask!!
+        val jobs = JobAnswers(
+            h.session,
+            h.prefs,
+            h.credentials,
+            h.macStore,
+            h.clients,
+            h.prober,
+            ThisDevice("Test Phone")
+        )
+        val answer = JobAnswer(
+            serverId = alert.serverId,
+            project = alert.project,
+            jobId = alert.automationId!!,
+            askId = ask.id,
+            answers = ask.answers(PushAsk.Press.Yes, null)!!
+        )
+
+        val outcome = async { jobs.send(answer) }
+        settle(1_000)
+
+        assertEquals(AnswerOutcome.Sent, outcome.await())
+        assertTrue(DemoAlerts(h.session).current().isEmpty())
     }
 }

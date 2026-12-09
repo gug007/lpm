@@ -72,8 +72,7 @@ export const metadata: Metadata = {
   },
 };
 
-const QUICK_ANSWER_QUESTION =
-  "Is there a cmux alternative that also runs my dev services?";
+const QUICK_ANSWER_QUESTION = "Is there a cmux for Windows or Linux?";
 
 const VERDICT_CARDS: [VerdictCard, VerdictCard, VerdictCard] = [
   {
@@ -100,6 +99,16 @@ const FAQ_ITEMS: FaqItem[] = [
       "A native macOS terminal from Manaflow built around AI coding agents: vertical tabs showing branch and PR status, split panes, a notification panel, a scriptable browser pane, and a CLI plus Unix socket to control all of it. It renders through libghostty and reads your Ghostty config for themes and fonts.",
   },
   {
+    question: "Is there a cmux for Windows?",
+    answer:
+      "No. cmux is written in Swift and AppKit, and its own FAQ says macOS only, for now. lpm has a Windows 11 x64 build, in beta. Install Git for Windows first: lpm runs services, agents and Git in its Git Bash. Code that lives in WSL works too — add it with + → WSL folder and its services, terminals and agents run inside that distro.",
+  },
+  {
+    question: "Does cmux run on Linux?",
+    answer:
+      "Not as an app. cmux ssh opens a workspace on a Linux machine, but the cmux window itself needs a Mac. lpm installs on x86-64 Linux with glibc 2.35 or newer, from a .deb, an .rpm or an AppImage, in beta, and the same build can run on a server you drive from lpm on another computer.",
+  },
+  {
     question: "Is cmux free and open source?",
     answer:
       `Yes. The terminal is free and ships under GPL-3.0-or-later; its repository adds that commercial terms may be available where the GPL will not do. Paid plans start at ${CMUX_FACTS.cheapestPlan} and add ${CMUX_FACTS.paidPlansAdd}, and the Pro plan brings early access to its iOS app. lpm is MIT and has nothing to buy, its phone app included. Cost is not the reason to choose between them.`,
@@ -112,7 +121,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Can lpm and cmux run side by side?",
     answer:
-      "Yes, and it is a reasonable setup. cmux configures your terminal; lpm describes your projects. Neither reads the other's config.",
+      "Yes, on a Mac, and it is a reasonable setup. cmux configures your terminal; lpm describes your projects. Neither reads the other's config.",
   },
   {
     question: "How do I move a cmux setup to lpm?",
@@ -157,7 +166,7 @@ export default function LpmVsCmuxPage() {
       />
       <ComparisonHero
         eyebrow="cmux alternative · Mac, Windows, Linux"
-        title="A cmux alternative that runs Claude Code and Codex on whole projects."
+        title="A cmux alternative for Windows, Linux and Mac that runs Claude Code and Codex on whole projects."
         description="cmux is a programmable terminal for agents. lpm is the project they work in: it starts the services, checks the ports, and can split the repo so each Claude Code or Codex session edits its own checkout."
         verdictLine="cmux owns the terminal. lpm owns the project the agents run inside."
         jumpHref="#matrix"
@@ -175,8 +184,16 @@ export default function LpmVsCmuxPage() {
 
       <QuickAnswer question={QUICK_ANSWER_QUESTION}>
         <p>
-          cmux and lpm both give Claude Code and Codex a native window on the
-          Mac, and they draw the line in different places. cmux is the terminal:
+          No. cmux is a native Swift and AppKit app, and its own FAQ says macOS
+          only, for now. It can open a workspace on a Linux machine over cmux
+          ssh, but the app itself needs a Mac. lpm runs on Windows 11 x64 and
+          x86-64 Linux as well as macOS, in beta on both, and gives each Claude
+          Code or Codex agent the same project there: its services, a port
+          check at start, and a checkout of its own.
+        </p>
+        <p>
+          On a Mac, where both run, they draw the line in different places.
+          cmux is the terminal:
           vertical tabs showing branch and PR status, split panes, a browser
           pane that scripts can click through, and a Unix socket that can create
           workspaces and read the screen. lpm is the project: it starts and
@@ -187,10 +204,8 @@ export default function LpmVsCmuxPage() {
           lands on top of another&apos;s work.
         </p>
         <p>
-          Both are free to use and native on macOS — cmux only there, while lpm
-          also has builds for Windows 11 and 64-bit x86 Linux — and their
-          configs describe different things, so running both is a normal setup
-          rather than a compromise.
+          Both are free to use, and their configs describe different things,
+          so running both on a Mac is a normal setup rather than a compromise.
         </p>
         <CodeBlock filename="Three agents, one prompt">
           {`lpm start api
@@ -216,12 +231,13 @@ lpm status --json`}
       <WhenToPick
         eyebrow="Which one to pick"
         title="Terminal-first, or project-first"
-        description="Both are macOS-native and open source. The split is which half of the agent workflow you want the tool to own."
+        description="On a Mac both are native and open source, and the split is which half of the agent workflow you want the tool to own. On Windows and Linux, only lpm runs."
         lpm={{
           name: "lpm",
           headline:
             "You want one switcher that owns starting, stopping, duplicating, and switching whole projects.",
           points: [
+            "You work on Windows or Linux, where cmux doesn't run, or move between one of them and a Mac.",
             "You want the whole project to come up with the agent: services, profiles, a port check at start, and a diff pane before you keep anything.",
             "You keep several repos in play at once and want one window that already knows each one's services and which agents are busy in it.",
             "You want lpm to list the services as the repo is added, with an agent CLI on hand for a second draft.",

@@ -70,6 +70,7 @@ mod live;
 mod mac_alert;
 mod mentions;
 mod notify_levels;
+mod open_tab;
 mod paused;
 mod power;
 mod push_detail;
@@ -93,6 +94,7 @@ mod todos;
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
 pub(crate) use generate::push_generate_request;
 pub(crate) use mac_alert::send_all as send_mac_alert;
+pub(crate) use open_tab::{remote_open_on_phone, remote_tab_phones};
 pub(crate) use paused::push_pause_notice;
 pub(crate) use recap_push::send_weekly_recap;
 pub(crate) use reminders::push_limit_reminder;
@@ -205,6 +207,7 @@ const PHONE_FEATURES: &[&str] = &[
     dialog::FORM_FEATURE,
     dialog::INPUT_FEATURE,
     dialog::AMEND_FEATURE,
+    dialog::MCP_FORM_FEATURE,
     rewind::FEATURE,
     agent_status::FEATURE,
     GIT_DISCARD_FILES_FEATURE,
@@ -257,6 +260,9 @@ pub(crate) fn phone_features() -> Vec<&'static str> {
     }
     if queued::available() {
         features.push(queued::FEATURE);
+    }
+    if open_tab::available() {
+        features.push(open_tab::FEATURE);
     }
     features
 }
@@ -910,6 +916,12 @@ pub fn tee_exit(app: &AppHandle, id: &str, code: i32) {
 /// Whether terminal output is kept for phones: this machine's own phone server
 /// is on, or a Mac it hosts as a peer may relay a phone here, whose terminals
 /// have to open on their recent output like any other phone's.
+/// Whether terminal output is recorded for phones or peer Macs to replay.
+pub(crate) fn records_output(app: &AppHandle) -> bool {
+    app.try_state::<RemoteHub>()
+        .is_some_and(|hub| keeps_output(app, &hub))
+}
+
 fn keeps_output(app: &AppHandle, hub: &RemoteHub) -> bool {
     hub.inner.enabled.load(Ordering::Relaxed) || crate::peer::hosting(app)
 }
@@ -3659,6 +3671,7 @@ fn handle_msg(
             }
             send(ws, json!({ "t": t, "ok": true }))?;
         }
+        "revealTerminal" => send(ws, open_tab::reveal(app, &v))?,
         // A Claude tab's limit bar put away on the phone, as its × does on the Mac.
         "dismissLimitStop" => {
             if let Some(id) = str_field("id") {

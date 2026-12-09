@@ -54,6 +54,18 @@ class MacUpdateSectionTest {
     }
 
     @Test
+    fun aMacThatKeepsItsAgentsSaysTheyKeepGoing() {
+        show(upToDate.copy(keepsAgents = true))
+        compose.onNodeWithText(
+            "Updating restarts lpm there. Agents and running services keep going."
+        )
+            .assertExists()
+        compose.onNodeWithText(
+            "Updating restarts lpm there, which stops agents mid-task. Running services keep going."
+        ).assertDoesNotExist()
+    }
+
+    @Test
     fun aMacThatCantUpdateOnlyShowsItsVersion() {
         show(upToDate.copy(canUpdate = false))
         compose.onNodeWithText("0.6.10").assertExists()

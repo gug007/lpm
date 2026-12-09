@@ -65,6 +65,9 @@ struct ContentView: View {
         .onOpenURL { url in
             if url.scheme == "lpm" { model.openPairingLink(url) } else { model.openAgentWidgetLink(url) }
         }
+        .onContinueUserActivity(TabHandoff.activityType) { activity in
+            if let target = TabHandoff.target(activity) { model.pendingNotificationTarget = target }
+        }
         .onChange(of: model.macs.isEmpty) { _, _ in model.presentPairLink() }
         .onChange(of: BuiltInTailscale.shared.status.state) { _, state in model.tailnetChanged(state) }
         .onChange(of: scenePhase) { _, phase in

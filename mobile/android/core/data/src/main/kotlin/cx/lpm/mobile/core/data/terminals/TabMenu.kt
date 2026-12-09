@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.data.client.forkTerminal
 import cx.lpm.mobile.core.data.client.forkTerminalCopy
 import cx.lpm.mobile.core.data.client.keepTerminal
 import cx.lpm.mobile.core.data.client.moveTerminal
+import cx.lpm.mobile.core.data.client.revealTerminal
 import cx.lpm.mobile.core.data.client.titleTerminal
 import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -25,6 +26,20 @@ const val UNDO_CLOSE_MS = 5_000L
 /** The Mac takes fork / title / close-others (`tabMenu`). */
 val TerminalsStore.canUseTabMenu: Boolean
     get() = client?.hostFeatures?.contains(LpmClient.TAB_MENU_FEATURE) == true
+
+/** What Show on names: the computer, when it can bring a tab forward (`revealTab`). */
+val TerminalsStore.revealTabPlace: String?
+    get() {
+        if (client?.hostFeatures?.contains(LpmClient.REVEAL_TAB_FEATURE) != true) return null
+        val record = session.state.value.activeRecord ?: return null
+        return if (record.isAddressName) record.noun else record.displayName
+    }
+
+/** Show on <computer>: lpm comes forward there with the tab selected. */
+fun TerminalsStore.revealOnMac(term: TerminalInfo) {
+    if (revealTabPlace == null) return
+    client?.revealTerminal(term.project, term.id)
+}
 
 /**
  * Close a tab. It leaves the list at once but reaches the Mac only once the undo

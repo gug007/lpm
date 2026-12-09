@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentPause
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.ClosingQuestion
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.WorkingActivity
@@ -20,8 +21,9 @@ import cx.lpm.mobile.core.ui.providerMeta
 
 /**
  * How the turn stands, at the end of the list: at work, or waiting on an answer — with
- * the question to answer here when the Mac can read it, and how the [screen] ends when
- * it can't.
+ * the question to answer here when the Mac can read it, the one the agent's last reply
+ * asks ([question]) when it waits at its own input, and how the [screen] ends when
+ * neither.
  */
 @Composable
 internal fun ConversationStatus(
@@ -32,13 +34,25 @@ internal fun ConversationStatus(
     modifier: Modifier = Modifier,
     activity: WorkingActivity? = null,
     tokens: Long? = null,
-    screen: List<String> = emptyList()
+    screen: List<String> = emptyList(),
+    question: ClosingQuestion? = null
 ) {
     when (agent.state) {
         AgentState.Working -> Working(agent, activity, tokens, modifier)
 
         AgentState.NeedsYou -> if (ask != null) {
             ConversationAskCard(agent, ask, step, actions, modifier)
+        } else if (question != null) {
+            ConversationAskQuestion(
+                agent = providerMeta(agent.provider).short,
+                since = agent.since,
+                question = question,
+                screen = screen,
+                onSend = actions.onSend,
+                onAnswer = actions.onFocusComposer,
+                onShowTerminal = actions.onShowTerminal,
+                modifier = modifier
+            )
         } else {
             Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ConversationAskHeader(

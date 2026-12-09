@@ -25,6 +25,8 @@ final class AgentDialogStore {
     @ObservationIgnored private var redrawing: Set<String> = []
     /// The dialog a pick that reached the Mac answered, until the agent moves on.
     @ObservationIgnored private var answered: [String: String] = [:]
+    /// An MCP form action waiting on the words written before it to show, by terminal id.
+    @ObservationIgnored private var queued: [String: McpFormAction] = [:]
     @ObservationIgnored private let timers = GenerationTimeout<String>()
 
     /// How long a pick that reached the Mac may leave its dialog on screen before
@@ -66,6 +68,9 @@ final class AgentDialogStore {
         inputAvailable && client?.hostFeatures.contains(LpmClient.agentDialogAmendFeature) == true
     }
 
+    /// The Mac reads an MCP server's form and fills it in.
+    var mcpFormAvailable: Bool { client?.hostFeatures.contains(LpmClient.agentDialogMcpFormFeature) == true }
+
     /// The boxes Tab opens on `dialog`'s answers that amend, on a Mac that writes them.
     func amendBoxes(_ dialog: AgentDialog, agent: String) -> [AgentDialogOption] {
         amendAvailable ? dialog.amendBoxes(agent: agent) : []
@@ -99,8 +104,13 @@ final class AgentDialogStore {
 
     func apply(_ read: AgentDialogRead) {
         guard !read.terminalId.isEmpty else { return }
+        var next: McpFormAction?
         if redrawing.remove(read.terminalId) != nil {
             acting.remove(read.terminalId)
+            next = queued.removeValue(forKey: read.terminalId)
+        }
+        defer {
+            if let next, read.dialog?.mcpForm != nil { send(next, on: read) }
         }
         if let shown = answered[read.terminalId], read.key.isEmpty || read.dialog?.id != shown {
             answered[read.terminalId] = nil
@@ -178,6 +188,33 @@ final class AgentDialogStore {
         }
     }
 
+    /// Fills in an MCP server's form the way its keys do; Accept and Decline end it.
+    /// With `first` (words written in its text field and not sent yet), that goes
+    /// first, and `action` once the form shows it.
+    func act(_ action: McpFormAction, on read: AgentDialogRead, first: McpFormAction? = nil) {
+        guard read.dialog?.mcpForm != nil, mcpFormAvailable, picking[read.terminalId] == nil,
+              !acting.contains(read.terminalId) else { return }
+        queued[read.terminalId] = first == nil ? nil : action
+        send(first ?? action, on: read)
+    }
+
+    private func send(_ action: McpFormAction, on read: AgentDialogRead) {
+        guard let dialog = read.dialog, let form = dialog.mcpForm, let client else { return }
+        if action.ends { Haptics.tap() }
+        let reqId = UUID().uuidString
+        sent[reqId] = Sent(terminal: read.terminalId, dialog: dialog.id, after: action.ends ? .ends : .redraws)
+        acting.insert(read.terminalId)
+        errors[read.terminalId] = nil
+        client.actOnMcpForm(read, action, reqId: reqId)
+        // The Mac types the keys a fifth of a second apart before it answers.
+        timers.arm(reqId, seconds: 10 + 0.25 * Double(action.keys(on: form))) { [weak self] in
+            guard let self, self.sent.removeValue(forKey: reqId) != nil else { return }
+            self.acting.remove(read.terminalId)
+            self.queued[read.terminalId] = nil
+            self.errors[read.terminalId] = "Couldn't reach your Mac. Try again."
+        }
+    }
+
     /// The Mac's word on a pick or a form action. False when `reqId` isn't one of
     /// this store's.
     func applyAnswer(reqId: String, error: String?) -> Bool {
@@ -187,6 +224,7 @@ final class AgentDialogStore {
         if let error {
             Haptics.warning()
             acting.remove(pick.terminal)
+            queued[pick.terminal] = nil
             errors[pick.terminal] = error
             refresh(pick.terminal)
             pick.failed?(error, true)
@@ -226,6 +264,7 @@ final class AgentDialogStore {
     /// The agent was stopped: what it asked is gone.
     func forget(_ terminal: String) {
         reads[terminal] = nil
+        queued[terminal] = nil
         answers.clear(terminal)
     }
 
@@ -247,6 +286,7 @@ final class AgentDialogStore {
         sent = [:]
         redrawing = []
         answered = [:]
+        queued = [:]
     }
 }
 

@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.refuses
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.AgentAskCard
+import cx.lpm.mobile.core.ui.AgentAskMcpForm
 import cx.lpm.mobile.core.ui.diff.extension
 import cx.lpm.mobile.core.ui.providerMeta
 
@@ -33,9 +34,27 @@ internal fun ConversationAskCard(
     actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
+    val name = providerMeta(agent.provider).short
+    val form = ask.read.dialog?.mcpForm
+    if (form != null) {
+        AgentAskMcpForm(
+            ask = ask,
+            form = form,
+            onAct = actions.onMcpForm,
+            header = {
+                ConversationAskHeader(
+                    agent = name,
+                    asking = true,
+                    since = agent.since,
+                    onShowTerminal = actions.onShowTerminal
+                )
+            },
+            modifier = modifier
+        )
+        return
+    }
     val tool = step?.tool
     if (step != null) LaunchedEffect(step.id, tool?.state) { actions.onLoadDetail(step) }
-    val name = providerMeta(agent.provider).short
     val title = ConversationAsk.title(name, tool)
     val loaded = (step?.let(actions.detail) as? ConversationDetail.Parts)?.parts.orEmpty()
     val parts = loaded.filterNot { title != null && it.label == "File" }

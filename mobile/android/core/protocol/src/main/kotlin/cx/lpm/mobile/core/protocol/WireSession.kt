@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
+import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.WakeTarget
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.put
@@ -269,6 +270,32 @@ sealed interface WireSession {
                     is AgentFormAction.Move -> put("by", form.by)
                     is AgentFormAction.Note -> put("text", form.text)
                     AgentFormAction.Cancel -> Unit
+                }
+            }
+            put("reqId", reqId)
+        }
+
+    /**
+     * Do [action] on the MCP server's form [read] shows, the way its keys would, naming the
+     * report and dialog as a pick does. Only for a Mac whose `features` has
+     * "agentDialogMcpForm".
+     */
+    fun actOnMcpForm(read: AgentDialogRead, action: McpFormAction, reqId: String): String =
+        frame("answerAgent") {
+            put("project", read.project)
+            put("terminalId", read.terminalId)
+            put("key", read.key)
+            put("ts", read.ts)
+            put("action", "mcpForm")
+            put("dialog", read.dialog?.id.orEmpty())
+            putJsonObject("mcpForm") {
+                put("kind", action.kind)
+                when (action) {
+                    is McpFormAction.Field -> put("to", action.to)
+                    is McpFormAction.Text -> put("text", action.text)
+                    is McpFormAction.Choose -> put("to", action.to)
+                    is McpFormAction.Toggle -> put("to", if (action.yes) "Yes" else "No")
+                    else -> Unit
                 }
             }
             put("reqId", reqId)

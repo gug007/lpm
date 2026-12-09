@@ -52,5 +52,7 @@
  "Code `a.b()` inside. And `x. y` too.",
  "Tabs\tand  double  spaces   here.",
  "Ellipsis… then more… end",
- "Trailing spaces.   \nNext line.  "
+ "Trailing spaces.   \nNext line.  ",
+ "Short clips\n\n```text\n/explaincast Bitcoin in 30 seconds --vertical\nSay hi. Then wave\n```\n\nTip: say who it's for.",
+ "Run it:\n\n```TS\nconst x = 1;\n```\n\n~~~plaintext\nplain words\n~~~"
 ]

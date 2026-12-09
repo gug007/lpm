@@ -4,6 +4,7 @@ import type { ComposerValue } from "../../composerValue";
 import type { TrayAgent } from "../../conversation/agentsTray";
 import { conversationRows } from "../../conversation/rows";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
+import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
 import { ConversationAgentBar } from "./ConversationAgentBar";
 import { ConversationAgentStatus } from "./ConversationAgentStatus";
 import { ConversationEarlier } from "./ConversationEarlier";
@@ -21,6 +22,7 @@ import {
 import { useChatFind } from "./useChatFind";
 import { useConversationScroll } from "./useConversationScroll";
 import { useEarlierNearTop } from "./useEarlierNearTop";
+import { COLLAPSE_CHAT_CHORD, KeptFolds } from "./keptFolds";
 import { ConversationKeptContext } from "./useKept";
 
 interface AgentConversationViewProps {
@@ -60,7 +62,8 @@ export function AgentConversationView({
   const rows = useMemo(() => conversationRows(list.items, working), [list.items, working]);
   const scroller = useRef<HTMLDivElement>(null);
   const rowsPlace = useRef<ConversationRowsPlace | null>(null);
-  const [kept] = useState(() => new Map<string, boolean>());
+  const [kept] = useState(() => new KeptFolds());
+  useKeyboardShortcut(COLLAPSE_CHAT_CHORD, () => kept.shut(), active && focused);
   const [drafts] = useState(() => new Map<string, ComposerValue>());
   const scroll = useConversationScroll(scroller, "", list.items, list.loaded, agent.state, active, zoom, rowsPlace);
   const { find, focusKey } = useChatFind(scroller, rows, rowsPlace, scroll.leaveEnd, active && focused);
@@ -106,6 +109,7 @@ export function AgentConversationView({
                     all={revealed}
                     place={rowsPlace}
                     onResize={scroll.onRowsResize}
+                    pin={!find.open}
                     header={<div className={`${COLUMN} ${find.open ? "pt-12" : "pt-4"}`} style={{ zoom }} />}
                     earlier={list.more && <ConversationEarlier loading={loadingEarlier} zoom={zoom} onLoad={loadEarlier} />}
                     footer={

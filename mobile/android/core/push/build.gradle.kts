@@ -5,10 +5,13 @@ plugins {
 
 dependencies {
     implementation(projects.core.data)
+    implementation(projects.core.watch)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.process)
+    implementation(libs.play.services.wearable)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     testImplementation(projects.core.testing)
     testImplementation(libs.robolectric)

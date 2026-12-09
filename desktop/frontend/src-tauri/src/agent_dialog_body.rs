@@ -106,7 +106,8 @@ fn question_rows(body: &[String], cols: usize) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
-pub(super) fn split_body(body: &[String], cols: usize) -> (String, Vec<String>) {
+/// The question, then what it is about: the first `MAX_DETAILS` lines, and the rest.
+pub(super) fn split_body(body: &[String], cols: usize) -> (String, Vec<String>, Vec<String>) {
     let span = question_rows(body, cols);
     let in_question = |i: usize| span.is_some_and(|(start, end)| i >= start && i <= end);
     let question = span
@@ -118,7 +119,7 @@ pub(super) fn split_body(body: &[String], cols: usize) -> (String, Vec<String>) 
             join_rows(&rows)
         })
         .unwrap_or_default();
-    let details = body
+    let mut details: Vec<String> = body
         .iter()
         .enumerate()
         .filter(|(i, row)| !row.is_empty() && !in_question(*i))
@@ -126,7 +127,7 @@ pub(super) fn split_body(body: &[String], cols: usize) -> (String, Vec<String>) 
             let row = REPORT_HINT.replace(row, "");
             GUTTER.replace(&row, "").trim().to_string()
         })
-        .take(MAX_DETAILS)
         .collect();
-    (question, details)
+    let more = details.split_off(details.len().min(MAX_DETAILS));
+    (question, details, more)
 }

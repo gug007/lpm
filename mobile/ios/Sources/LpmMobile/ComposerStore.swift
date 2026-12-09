@@ -86,8 +86,6 @@ final class ComposerStore: ObservableObject {
 
     @Published var tabs: [ComposerTab] = [ComposerTab()]
     @Published var activeIndex: Int = 0
-    /// The last prompt this phone sent here, offered back in the empty field.
-    @Published var lastSent: String?
     /// Prompts sent while the Mac was away, in the order they were sent.
     @Published var waiting: [WaitingPrompt] = []
     /// What the next prompt asks the agent for instead of a text answer.

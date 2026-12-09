@@ -19,13 +19,15 @@ private val FOLLOW_SLACK = 40.dp
  * Where the reader is in a list laid out from the end up (iOS `FollowingScrollView`):
  * whether they're at the end, so new entries keep it in view, and the newest entry
  * when they left it. Only scrolling decides it; new entries just grow the list.
- * [endGap] is the room the first item, the end marker, takes with the gap after it.
+ * [endGap] is the room the first item, the end marker, takes with the gap after it;
+ * [above] the room left over an item brought to the top, for a bar drawn across it.
  */
 @Stable
 internal class ConversationFollow(
     val list: LazyListState,
     private val endGap: Int,
-    private val slack: Int
+    private val slack: Int,
+    private val above: Int = 0
 ) {
     enum class Heading { End, Start }
 
@@ -75,14 +77,17 @@ internal class ConversationFollow(
         }
     }
 
-    /** Opens on item [index], its top at the top; less than a screen from the end shows the end. */
+    /**
+     * Opens on item [index], its top [above] below the top; less than a screen from the
+     * end shows the end.
+     */
     suspend fun open(index: Int) {
         heading = Heading.Start
         try {
             list.scrollToItem(index)
             val info = list.layoutInfo
             info.visibleItemsInfo.firstOrNull { it.index == index }?.let { item ->
-                list.scrollBy((item.offset + item.size - info.viewportEndOffset).toFloat())
+                list.scrollBy((item.offset + item.size - info.viewportEndOffset + above).toFloat())
             }
         } finally {
             heading = null
@@ -92,11 +97,20 @@ internal class ConversationFollow(
 }
 
 @Composable
-internal fun rememberConversationFollow(list: LazyListState, endGap: Dp): ConversationFollow {
+internal fun rememberConversationFollow(
+    list: LazyListState,
+    endGap: Dp,
+    above: Dp = 0.dp
+): ConversationFollow {
     val density = LocalDensity.current
-    return remember(list, density, endGap) {
+    return remember(list, density, endGap, above) {
         with(density) {
-            ConversationFollow(list, endGap.roundToPx(), FOLLOW_SLACK.roundToPx())
+            ConversationFollow(
+                list,
+                endGap.roundToPx(),
+                FOLLOW_SLACK.roundToPx(),
+                above.roundToPx()
+            )
         }
     }
 }

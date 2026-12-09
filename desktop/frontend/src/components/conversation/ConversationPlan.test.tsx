@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Todo } from "../../conversation/types";
 import { ConversationPlan } from "./ConversationPlan";
+import { KeptFolds } from "./keptFolds";
 import { ConversationKeptContext } from "./useKept";
 
 let container: HTMLDivElement;
@@ -42,7 +43,7 @@ describe("ConversationPlan", () => {
   });
 
   it("keeps it open by its entry, so the finished turn's row opens as the pinned list was", () => {
-    const kept = new Map<string, boolean>();
+    const kept = new KeptFolds();
     const draw = (id: string) => (
       <ConversationKeptContext.Provider value={kept}>
         <ConversationPlan id={id} todos={list("done")} />

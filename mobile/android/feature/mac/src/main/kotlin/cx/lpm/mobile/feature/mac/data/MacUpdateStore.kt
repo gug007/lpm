@@ -38,9 +38,16 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
     private var fade: Job? = null
     private var lookupFade: Job? = null
 
-    /** Where agents are mid-task now, which the restart an update ends in would cut off. */
+    /**
+     * Where agents are mid-task now, which the restart an update ends in would cut
+     * off: nowhere on a Mac that keeps them running through it.
+     */
     val busyPlaces: List<BusyAgentPlace>
-        get() = busyAgentPlaces(session.store<ProjectsStore>().state.value.projects)
+        get() = if (state.value.keepsAgents) {
+            emptyList()
+        } else {
+            busyAgentPlaces(session.store<ProjectsStore>().state.value.projects)
+        }
 
     override fun wire(client: LpmClient) {
         client.onBuild = { build ->
@@ -102,7 +109,8 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
         mutable.update {
             it.copy(
                 version = check.currentVersion ?: it.version,
-                newer = if (check.updateAvailable) check.latestVersion else null
+                newer = if (check.updateAvailable) check.latestVersion else null,
+                keepsAgents = check.keepsAgents
             )
         }
         if (state.value.lookup == MacUpdateLookup.Checking) answer(check)

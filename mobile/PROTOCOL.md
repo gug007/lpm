@@ -188,7 +188,9 @@ typed into Go to file leads (`locatePath`); the last five under
 `forkTerminalCopy`, `titleTerminal` and `closeOtherTerminals`; `"moveTab"` —
 `moveTerminal`; `"continueInAgent"` — `continueInAgent` and each Terminal's
 `canContinueIn`; `"closeWhenDone"` — `whenDone` on `closeTerminal` and
-`closeOtherTerminals`, `keepTerminal`, and each Terminal's `closesWhenDone`; `"tabAccount"` —
+`closeOtherTerminals`, `keepTerminal`, and each Terminal's `closesWhenDone`; `"revealTab"` —
+`revealTerminal` and the `openTab` push (see [Show on the Mac, open on the
+phone](#show-on-the-mac-open-on-the-phone)); `"tabAccount"` —
 `switchTerminalAccount`, and each Terminal's `canSwitchAccount`, `claudeAccount`,
 `switchingTo` and `switchedFrom`; `"weeklyRecap"` — the
 desktop's weekly recap card (`weeklyRecap`); `"recapMonth"` — `weeklyRecap` with
@@ -453,6 +455,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "backgroundRuns", "project": "<name>" }` | `{ "t": "backgroundRuns", "ok": true, "project": "<name>", "runs": [{ "runId", "label", "startedAt", "running", "success", "error" }…] }` — running plus recently-finished background runs for the project (newest first), so a reconnecting phone can re-attach to a run it started before relaunch |
 | `{ "t": "newTerminal", "project": "<name>", "agent"?: "<agent id>", "model"?: "<value>", "effort"?: "<value>", "prompt"?: "<text>", "typed"?: "<command>" }` | `{ "t": "newTerminal", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "…" }` — same relay; opens a new tab in the project, behind whatever the Mac shows. Without `agent` (or with `""`) it is a plain terminal; a non-blank `typed` (only when `features` has `"terminalTyped"`, and ignored with an `agent`) is left at its prompt once the shell is up, pasted as a paste is so a command of several lines waits whole, and is **not** run. With one (an `id` from `agentOptions`, only when `features` has `"agentLaunch"`) the tab starts that agent — see [Agent tabs and files](#agent-tabs-and-files). The new terminal appears on a subsequent `terminals` re-request |
 | `{ "t": "closeTerminal", "project": "<name>", "id": "<termId>", "whenDone"?: bool }` | `{ "t": "closeTerminal", "ok": true }` — owner-window relay; kills the terminal and removes its tab. Re-request `terminals` to refresh. The Mac doesn't ask, so the phone does when the tab's agent is mid-task (`Running` or `Waiting` in the project's status), as the desktop does: **Close Now** sends the close, **Close When Done** sends it with `whenDone: true` (only when `features` has `"closeWhenDone"`). The tab then stays, listed with `closesWhenDone`, and closes by itself once its agents report `Done` and it stands for a few seconds. A turn interrupted or stopped by an error, an agent that quits, a finish someone looks at and unsent text take the wait back: the tab stays, listed without it. A pinned tab isn't marked |
+| `{ "t": "revealTerminal", "project": "<name>", "id": "<termId>" }` | `{ "t": "revealTerminal", "ok": true }` / `{ "t": "revealTerminal", "ok": false, "project": "<name>", "error": "…" }` — the phone's tab menu › **Show on <Mac>**: brings lpm's window forward on the Mac with the project open and the tab selected, in the project's own window when it's open in one. `ok: false` when lpm's window isn't open there ("Open the lpm app on your Mac to see this tab there."). Only when `features` has `"revealTab"`, which a headless Linux host never sends |
 | `{ "t": "keepTerminal", "project": "<name>", "id": "<termId>" }` | `{ "t": "keepTerminal", "ok": true }` — relay; the desktop's tab menu › **Keep open**: takes back a close that waits. A tab that was to close with its whole pane keeps the pane open. Only for a terminal listed with `closesWhenDone` |
 | `{ "t": "renameTerminal", "project": "<name>", "id": "<termId>", "label": "<new>" }` | `{ "t": "renameTerminal", "ok": true }` — relay; renames the desktop tab (a `terminals.json` write, no PTY op) |
 | `{ "t": "pinTerminal", "project": "<name>", "id": "<termId>" }` | `{ "t": "pinTerminal", "ok": true }` — relay; toggles the tab's pinned flag |
@@ -1030,7 +1033,7 @@ run on a worker, so the reply arrives on the out-queue.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "updateCheck", "force": bool? }` | `{ "t": "updateCheck", "ok": true, "currentVersion": "0.6.10", "latestVersion": "0.6.12", "updateAvail": true, "phase": "idle", "progress": -1 }` / `{ "t": "updateCheck", "ok": false, "error": "…", "phase": …, "progress": … }` — the newest release on the Mac's update channel (Stable, or Beta when the Mac's Settings choose it) and whether this Mac is behind it. The release check is cached on the Mac for an hour, and a change of channel starts it over, so asking on every connect is fine. `force: true` (the phone's **Check for lpm Updates…**) skips that cache and asks GitHub now, refreshing it; a Mac that predates `force` ignores it and answers from the cache. `phase`/`progress` are the install running now, as in `updateProgress` below, and ride a failed check too — a phone that reconnects mid-install sends this to catch up |
+| `{ "t": "updateCheck", "force": bool? }` | `{ "t": "updateCheck", "ok": true, "currentVersion": "0.6.10", "latestVersion": "0.6.12", "updateAvail": true, "keepsAgents": true, "phase": "idle", "progress": -1 }` / `{ "t": "updateCheck", "ok": false, "error": "…", "keepsAgents": bool, "phase": …, "progress": … }` — the newest release on the Mac's update channel (Stable, or Beta when the Mac's Settings choose it) and whether this Mac is behind it. The release check is cached on the Mac for an hour, and a change of channel starts it over, so asking on every connect is fine. `force: true` (the phone's **Check for lpm Updates…**) skips that cache and asks GitHub now, refreshing it; a Mac that predates `force` ignores it and answers from the cache. `phase`/`progress` are the install running now, as in `updateProgress` below, and ride a failed check too — a phone that reconnects mid-install sends this to catch up. `keepsAgents: true` says every terminal there runs in lpm's terminal host, so the restart an update ends in leaves the agents in them working and the phone installs without warning that it would stop them; absent (a Mac that predates it) or false, warn as before |
 | `{ "t": "updateInstall" }` | Steps arrive as `updateProgress` (below). A finished install restarts lpm, so there is **no** reply: the connection drops, and the next `ready` carries the new `version`. A reply means it stopped short: `{ "t": "updateInstall", "ok": true, "cancelled": true }`, or `{ "t": "updateInstall", "ok": false, "error": "…" }` (already up to date, another install already running, the app can't replace itself where it sits, a failed download…) |
 | `{ "t": "updateCancel" }` | `{ "t": "updateCancel", "ok": true, "stopping": bool }` — stops the install while it is still checking or downloading. `stopping` is false once it has started replacing the app (it then runs on to the restart) or when none is running |
 
@@ -2007,6 +2010,21 @@ sleeps: `{ "serverId", "target": "keepAwake", "title", "body", "ts", "key": "pow
 (`title` like "Studio is asleep", `body` like "3 agents finished."). If it then fails to
 sleep, a second push with the same `key` replaces it ("Couldn't put Studio to sleep").
 
+#### Show on the Mac, open on the phone
+
+A tab moves both ways. The phone's tab menu starts with **Show on <Mac>**
+(`revealTerminal`, above), and the desktop's tab menu offers **Open on <phone>** for
+every phone paired with the tab's computer that is on screen or can be pushed. The
+desktop sends `openTab` over the socket to a phone whose app is on screen, and
+otherwise pushes, whatever the phone's `notify` settings, since someone asked for it
+just now:
+`{ "serverId", "target": "openTab", "project", "projectLabel", "terminalId", "terminal", "title", "body", "ts", "key": "openTab:<termId>" }`
+(`title` is the project's name, `body` like "Tap to open “Claude”, sent from Studio.").
+Show `title` and `body` as given, even in quiet hours, and open the tab when it's
+tapped. On iPhone and iPad the open tab is also offered to Handoff
+(`cx.lpm.mobile.tab`, with `serverId`, `project` and `terminalId`), so another device
+paired with the same Mac picks it up.
+
 An `Error` alert for a Claude tab that stopped at a usage limit (see LimitStop) carries
 `"summary"`: what stopped and where the conversation can go on, e.g. "Main login hit its
 weekly limit. Tap to continue on Claude 2." Show it as the body, as for a finish; tapping
@@ -2243,10 +2261,13 @@ the question and its options under the agent's row and answer with one tap.
 | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "reqId"?: <any> }` | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "key"?: "<status key>", "ts"?: N, "dialog": AgentDialog\|null, "screen"?: ["…"], "reqId"?: <any> }` — `key` and `ts` name the `Waiting` report on that terminal (absent when nothing waits there); `dialog` is what its screen shows, or null when it shows no choice (a plain prompt, or a dialog not drawn yet). With `dialog: null` while something waits, `screen` is how the screen ends: its last rows that hold words, at most 8, without the rules and box sides drawn around them and their shared indent (`agent_screen_tail.rs`, the desktop's `screenTail.ts`). The chat shows them under its "needs you" line, so a question the app can't read still says what it asks. Absent when the agent's own input box is at the bottom, and from an older Mac. Inline |
 | `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "pick", "option": "<key>", "dialog": "<AgentDialog id>", "reqId"?: <any> }` | as `answerAgent` above — types the keys that pick `option` (an option's number, or `submit`'s key) into the terminal, only while the same `Waiting` report (`key`, `ts`) stands and the screen still shows the dialog the phone was shown (`dialog` is its `id`); otherwise `error` says why: "This prompt was already answered.", "The question changed. Check it again before answering.", or "The question isn't on the screen any more. Open the tab to answer it." |
 
-`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true, "input"?: true, "text"?: "…", "approves"?: true, "chat"?: true, "amends"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…" }` (the last four, from a Mac with `"agentDialogForm"`: see A question form; `input`, `text`, `approves` and `chat`, from a Mac with `"agentDialogInput"`: see Answering in words).
+`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true, "input"?: true, "text"?: "…", "approves"?: true, "chat"?: true, "amends"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…", "more"?: ["…"], "mcpForm"?: McpForm }` (`submit`, `tabs`, `preview` and `note`, from a Mac with `"agentDialogForm"`: see A question form; `input`, `text`, `approves` and `chat`, from a Mac with `"agentDialogInput"`: see Answering in words; `mcpForm`, from a Mac with `"agentDialogMcpForm"`: see An MCP server's form).
 `id` changes when the question, details or options change, a box ticked
 included, not when the highlighted option moves. `details` are up to three lines about what is asked
-(the command, the file, the reason). An option that is `typed` ("Type
+(the command, the file, the reason); `more` is the rest of them, for a card with
+room for it (an MCP tool's description under its name, say), absent when there
+is none and from an older Mac. The chat's card shows `details` and `more`
+whole; an alert or a small card, `details` alone. An option that is `typed` ("Type
 something.", "Chat about this") doesn't answer by itself; without
 `"agentDialogInput"` the phone picks it and then opens the tab. In a pick-many
 question each option carries `checked`, and picking one ticks or clears its box
@@ -2355,6 +2376,59 @@ Mac sends a note's Esc in the same write as the text before it, since an Esc
 written alone is what stops the agent. After an `input` that doesn't end the
 dialog (a pick-many box, a form before its review step), the phone asks for
 the dialog again.
+
+##### An MCP server's form
+
+Only when `features` has `"agentDialogMcpForm"`. An MCP server can ask for
+input (an elicitation): Claude Code draws its message, a field per thing it
+asks, one highlighted, and Accept and Decline under them — or no fields, only
+the question, or a link it asks to open. The Mac reads it as the desktop does
+(`agent_dialog_mcp.rs`, the desktop's `agentDialogMcpForm.ts`) into a dialog
+with no options, `question` the server's message, and `mcpForm`:
+
+`McpForm`: `{ "server": "<name>", "message": "…", "fields": [Field…], "above": N, "below": N, "button"?: "accept" | "decline", "url"?: ["…"] }`
+
+- `fields`: the fields on screen, top first:
+  `{ "label": "Size", "required": bool, "value": "…", "current": bool, "kind"?: "text" | "list" | "toggle", "choices"?: [{ "label", "picked": bool, "current": bool }…], "many"?: true, "description"?: "…", "error"?: "…" }`.
+  `value` is `""` while it holds nothing; `kind` is said only on the current
+  field: written words, a list to pick from (`choices` while it's open, any
+  number picked when `many`), or a yes/no. `description` is what the server
+  says the field is for, `error` what the form says is wrong with it.
+- `above` / `below`: fields scrolled out of sight.
+- `button`: the button highlighted, when no field is.
+- `url`: the link the server asks to open, as its rows show it, in place of
+  fields; Accept opens it in the Mac's browser.
+
+`id` covers the server, the message, the link and each field's label and
+error, not what is filled in, so a form stays the same dialog while the phone
+fills it in. With a form, the reply also carries `screen`, so a phone that
+predates it still shows what it asks.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "mcpForm", "dialog": "<AgentDialog id>", "mcpForm": McpFormAction, "reqId"?: <any> }` | as a `pick` — types the keys that do the action into the terminal, 200 ms apart, only while the same `Waiting` report stands and the screen still shows the form the phone was shown; the same errors as a pick, and "The form changed on screen. Look again." for an action the form can't take now |
+
+`McpFormAction` is one of:
+
+- `{ "kind": "field", "to": N }` — move to field `N` (from 0; -1 is the one
+  hidden above, the field count the one hidden below): ↑/↓, after ← off an open
+  list or off Decline.
+- `{ "kind": "text", "text": "…" }` — on a `text` field: Backspace over what it
+  holds, then `text` (up to 1000 characters, newlines read as spaces, control
+  keys dropped).
+- `{ "kind": "open" }` / `{ "kind": "close" }` — open a `list` field (→) or close
+  it (←).
+- `{ "kind": "choose", "to": N }` — in an open list, move to choice `N` and press
+  Space: picks it, or ticks or clears it when `many`.
+- `{ "kind": "toggle", "to": "Yes" | "No" }` — on a `toggle` field: Space until
+  it says so (not set → Yes → No → Yes).
+- `{ "kind": "unset" }` — Backspace on a `list` or `toggle` field.
+- `{ "kind": "accept" }` / `{ "kind": "decline" }` — ↓ past the last field (and →
+  for Decline), then Enter: sends the form, or turns it down.
+
+After every action but Accept and Decline the phone asks for the dialog again,
+so the card shows the form as it is now; a text field being written isn't sent
+until the phone moves on.
 
 #### Rewinding a Claude Code tab
 
@@ -2471,6 +2545,7 @@ retires the activity token (APNs) or the push token (FCM).
 | `{ "t": "limitReminders", "reminders": [LimitReminder…] }` | A limit reminder was set, cleared or fired, from the desktop or any phone. Replace the list. Only from a Mac whose `features` has `"limitReminders"`. |
 | `{ "t": "composerDraft", "id": "<termId>", "text": "…", "rev": N, "origin": "mac"\|"<deviceId>" }` | The terminal composer's active-input text changed on another surface. Apply it to that terminal's composer input (see composer draft sync below). `origin` is `"mac"` for a desktop-typed draft, else the deviceId of the phone that sent it — drop the frame when `origin` is your own deviceId (your echo). `rev` is monotonic; drop a frame whose `rev` is ≤ the last one applied for this terminal. |
 | `{ "t": "updateProgress", "phase": "checking"\|"downloading"\|"installing"\|"idle", "progress": N }` | A step of an lpm install on the Mac, whoever started it. See [Updating lpm](#updating-lpm). |
+| `{ "t": "openTab", "project": "<name>", "id": "<termId>" }` | The desktop's tab menu › **Open on <phone>** picked this phone: open that tab, as a tapped notification for it would. Sent only to the phone it names, and only while its app is on screen; otherwise the Mac sends the `openTab` push instead. See [Show on the Mac, open on the phone](#show-on-the-mac-open-on-the-phone). Only from a Mac whose `features` has `"revealTab"`. |
 | `{ "t": "keepAwake", "state": KeepAwake }` | Keep awake changed on the Mac. See [Keep awake](#keep-awake). Only from a Mac whose `features` has `"keepAwake"`. |
 | `{ "t": "power", "state": MacPower }` | Lock or sleep changed on the Mac. See [Lock or sleep](#lock-or-sleep). Only from a Mac whose `features` has `"power"`. |
 | `{ "t": "bye", "reason": "sleep"\|"quit"\|"off", "at": unix MILLIS }` | The desktop is about to close this connection on purpose: the machine is going to sleep (macOS and Windows), lpm is quitting, or remote control was turned off. Sent just before the socket closes — for `sleep`, just before the machine sleeps, so the socket may stay open until the phone notices it went quiet. Remember it per machine until the next `ready`, and say so ("asleep since 11:42 PM", "lpm was closed") instead of reporting the drop as a network problem; keep reconnecting as usual. Older desktops never send it. |

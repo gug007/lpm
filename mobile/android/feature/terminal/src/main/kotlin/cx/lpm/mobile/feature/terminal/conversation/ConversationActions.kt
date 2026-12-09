@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationLimitMove
+import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.ReplyFooter
 import cx.lpm.mobile.core.model.TerminalInfo
 
@@ -65,6 +66,8 @@ internal class ConversationActions(
     ) -> Unit = { _, _, _ -> },
     /** A question form's tab, step, move, note or cancel. */
     val onForm: (AgentFormAction) -> Unit = {},
+    /** An MCP server's form filled in or sent, after the words written before it (`first`). */
+    val onMcpForm: (action: McpFormAction, first: McpFormAction?) -> Unit = { _, _ -> },
     /** The files the steps touched, for the names answers give them. */
     val links: ConversationFileLinks = ConversationFileLinks(emptyList()),
     /** The Mac sends prompts' images, so they show rather than a count. */

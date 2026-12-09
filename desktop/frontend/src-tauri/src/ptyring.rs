@@ -42,12 +42,38 @@ impl Ring {
         self.base + self.buf.len() as u64
     }
 
+    /// The stream offset of the oldest byte still held.
+    pub fn start(&self) -> u64 {
+        self.base
+    }
+
+    /// Append up to `max` raw bytes from stream offset `from`, which must be
+    /// held, to `into`; how many it appended.
+    pub fn copy_since(&self, from: u64, max: usize, into: &mut Vec<u8>) -> usize {
+        let skip = (from.saturating_sub(self.base) as usize).min(self.buf.len());
+        let end = self.buf.len().min(skip.saturating_add(max));
+        let (front, back) = self.buf.as_slices();
+        let split = front.len();
+        if skip < split {
+            into.extend_from_slice(&front[skip..end.min(split)]);
+        }
+        if end > split {
+            into.extend_from_slice(&back[skip.max(split) - split..end - split]);
+        }
+        end - skip
+    }
+
     /// Append a chunk, returning the stream offset it ends at. The oldest bytes
     /// fall off once the ring is full; `base` tracks them so offsets stay
     /// absolute for the terminal's whole life.
     pub fn push(&mut self, text: &str) -> u64 {
-        self.modes.feed(text.as_bytes());
-        self.buf.extend(text.as_bytes());
+        self.push_bytes(text.as_bytes())
+    }
+
+    /// `push` for raw output, which a read can cut part-way through a character.
+    pub fn push_bytes(&mut self, bytes: &[u8]) -> u64 {
+        self.modes.feed(bytes);
+        self.buf.extend(bytes);
         let over = self.buf.len().saturating_sub(RING_CAP);
         if over > 0 {
             self.buf.drain(..over);
@@ -67,16 +93,24 @@ impl Ring {
     /// Nothing before stream offset `floor` is replayed. Cut there, the text
     /// starts where a chunk did, so no partial line is dropped.
     pub fn seed(&self, floor: u64) -> (String, u64) {
-        let start = (floor.saturating_sub(self.base) as usize).min(self.buf.len());
-        let skip = self.buf.len().saturating_sub(SEED_CAP).max(start);
-        let bytes: Vec<u8> = self.buf.iter().skip(skip).copied().collect();
+        (self.seed_until(floor, self.total(), SEED_CAP), self.total())
+    }
+
+    /// `seed`, ending at stream offset `upto` rather than at the newest byte and
+    /// holding up to `cap` bytes, for a screen that already gets everything from
+    /// `upto` on.
+    pub fn seed_until(&self, floor: u64, upto: u64, cap: usize) -> String {
+        let end = (upto.saturating_sub(self.base) as usize).min(self.buf.len());
+        let start = (floor.saturating_sub(self.base) as usize).min(end);
+        let skip = end.saturating_sub(cap).max(start);
+        let bytes: Vec<u8> = self.buf.range(skip..end).copied().collect();
         let s = String::from_utf8_lossy(&bytes).into_owned();
         let partial = skip > start || (start == 0 && self.truncated);
         let tail = match (partial, s.find('\n')) {
             (true, Some(i)) => &s[i + 1..],
             _ => &s,
         };
-        (format!("{}{tail}", self.modes.prelude()), self.total())
+        format!("{}{tail}", self.modes.prelude())
     }
 
     /// The output missed since stream offset `from`, with the offset it ends at.
@@ -175,6 +209,28 @@ impl PtyRings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copy_since_reads_across_the_point_the_ring_wraps() {
+        let mut buf = std::collections::VecDeque::with_capacity(8);
+        buf.extend([3u8, 4, 5, 6, 7]);
+        buf.push_front(2);
+        buf.push_front(1);
+        assert!(!buf.as_slices().1.is_empty(), "the deque wraps");
+        let ring = Ring {
+            buf,
+            base: 100,
+            ..Ring::default()
+        };
+        let all = [1u8, 2, 3, 4, 5, 6, 7];
+        for (from, max) in [(100, 7), (101, 3), (100, 1), (103, 9), (106, 1), (107, 4), (90, 2)] {
+            let mut into = vec![0];
+            let n = ring.copy_since(from, max, &mut into);
+            let at = (from.max(100) - 100) as usize;
+            let end = all.len().min(at + max);
+            assert_eq!((n, &into[1..]), (end - at, &all[at..end]), "from {from}, max {max}");
+        }
+    }
 
     // A viewer that was away must get back exactly the bytes it missed: replaying
     // the screen instead leaves a running full-screen program drawing its next

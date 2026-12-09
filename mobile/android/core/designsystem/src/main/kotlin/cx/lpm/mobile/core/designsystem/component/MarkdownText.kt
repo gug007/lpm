@@ -110,7 +110,7 @@ fun MarkdownText(
     val content = @Composable {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             blocks.forEach { block ->
-                // Code blocks paint their own background and are never spoken.
+                // Code blocks paint their own background, so one being read tints itself.
                 val highlight = if (block.id == speakingBlock && !block.isCode) {
                     colors.tint.copy(alpha = SPEAKING_ALPHA)
                 } else {
@@ -126,6 +126,7 @@ fun MarkdownText(
                         named,
                         run,
                         words,
+                        block.isCode && (block.id == speakingBlock || words != null),
                         followSpoken,
                         onSpokenTap,
                         spanLink,
@@ -154,6 +155,7 @@ private fun MarkdownBlockView(
     named: ((String) -> LinkAnnotation?)?,
     run: ((String) -> Unit)?,
     spoken: SpokenMark?,
+    reading: Boolean,
     follow: Int?,
     onSpokenTap: ((block: Int, offset: Int) -> Unit)?,
     fileLink: ((String) -> String?)?,
@@ -238,7 +240,8 @@ private fun MarkdownBlockView(
             run = run,
             file = kind.file,
             link = fileLink,
-            onLink = onFileLink
+            onLink = onFileLink,
+            reading = reading
         )
 
         Kind.Rule -> Spacer(
@@ -297,7 +300,7 @@ private operator fun TextRange.plus(by: Int?): TextRange =
     if (by == null || by == 0) this else TextRange(start + by, end + by)
 
 /** How deep the tint washes what's being read aloud: a block, or a reply's sentence. */
-private const val SPEAKING_ALPHA = 0.14f
+internal const val SPEAKING_ALPHA = 0.14f
 private const val WORD_ALPHA = 0.4f
 
 /** The words without their Markdown, a line a block (iOS `MarkdownText.plainText`). */

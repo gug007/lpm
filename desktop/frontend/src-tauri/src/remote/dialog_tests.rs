@@ -285,7 +285,7 @@ fn a_pick_types_what_the_dialog_takes() {
     assert_eq!(check(&many, &shown, "1"), Ok("1".into()));
     assert_eq!(
         check(&many, &shown, agent_dialog::SUBMIT_KEY),
-        Ok("\t".into())
+        Ok("\t\r".into())
     );
 }
 
@@ -369,3 +369,26 @@ fn a_permission_prompts_no_takes_what_to_do_instead() {
     assert!(check_input(&prompt, &shown, "2", " ", false).is_err());
 }
 
+
+#[test]
+fn an_mcp_form_is_filled_in_only_while_it_is_the_form_the_phone_was_shown() {
+    let rows = [
+        "  MCP server “asker” requests your input",
+        "  Delete the staging database?",
+        "",
+        "    Accept  ❯ Decline",
+        "",
+        "  ↑/↓ to navigate · Esc to cancel",
+    ];
+    let form = agent_dialog::read_screen(&rows.join("\r\n"), 80, 12).unwrap();
+    let shown = agent_dialog::fingerprint(&form);
+    assert_eq!(
+        check_mcp_form(&form, &shown, &McpFormAction::Accept),
+        Ok(vec!["\x1b[D".into(), "\r".into()])
+    );
+    assert!(check_mcp_form(&form, "0123456789abcdef", &McpFormAction::Accept).is_err());
+    assert!(check_mcp_form(&form, &shown, &McpFormAction::Open).is_err());
+    let prompt = dialog();
+    let prompt_id = agent_dialog::fingerprint(&prompt);
+    assert!(check_mcp_form(&prompt, &prompt_id, &McpFormAction::Accept).is_err());
+}

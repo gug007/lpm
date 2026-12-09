@@ -26,6 +26,7 @@ struct ProjectTabsSection: View {
             ForEach(terminals, id: \.tabKey) { t in
                 TabRow(term: t, agent: agents[t.id], onOpen: { onOpen(t) })
                     .tabMenu(term: t, agent: agents[t.id]) {
+                        ShowOnMacButton(term: t)
                         pinButton(t)
                         renameButton(t)
                         TabMenuExtras(term: t, onSpawned: onSpawned, forkingIntoCopy: $forkingIntoCopy)

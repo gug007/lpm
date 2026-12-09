@@ -58,7 +58,11 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {
     let out = out.clone();
     std::thread::spawn(move || {
         let mut reply = match verb.as_str() {
-            "updateCheck" => check(force),
+            "updateCheck" => {
+                let mut reply = check(force);
+                reply["keepsAgents"] = json!(crate::termkeep::terminals_survive_quit(app.clone()));
+                reply
+            }
             "updateInstall" => install(&app),
             _ => json!({ "ok": true, "stopping": crate::updates::cancel_update(app.state()) }),
         };

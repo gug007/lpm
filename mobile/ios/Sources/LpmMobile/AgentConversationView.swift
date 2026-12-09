@@ -46,6 +46,9 @@ struct AgentConversationView: View {
     @State private var rewinding: ConversationRewind.Plan?
     /// A row a quote's reply is in, to bring into view.
     @State private var reveal: ConversationReveal?
+    /// The row at the top of the screen, for the prompt of the turn it's in.
+    @State private var top = ConversationTopRow()
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var ready: Bool { model.demoMode || model.link.isReady }
     private var surface: Color { scheme == .dark ? background : Color(.systemBackground) }
@@ -97,9 +100,15 @@ struct AgentConversationView: View {
                     && (list.items.last?.startsTurn ?? true)))
         // A finished reply that ends on a question waits on the reader.
         let asked = live || ahead || !list.sending.isEmpty ? nil : closingQuestion(list.items.last)
+        // An agent waiting at its own input after one: the status card puts the
+        // question, when there's no dialog on its screen.
+        let waitingOn = agent?.state == .needsYou && !ahead && list.sending.isEmpty
+            ? closingQuestion(list.items.last) : nil
+        let room = ConversationPinnedPrompt.room(typeSize)
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
                             returnToEnd: list.sending.contains { !$0.failed }, entries: shown.entries, note: note,
-                            start: newRow, reveal: reveal, onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
+                            start: newRow, reveal: reveal, above: room,
+                            onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
             VStack(alignment: .leading, spacing: 14) {
                 LazyVStack(alignment: .leading, spacing: conversationRowGap) {
                     if list.more { ConversationEarlierButton(source: source, list: list, ready: ready) }
@@ -118,6 +127,12 @@ struct AgentConversationView: View {
                         .spaced(spaceAbove(index > 0 ? shown.rows[index - 1] : nil, row,
                                            compact: density == .compact && row.id != newRow))
                         .id(row.id)
+                        .onGeometryChange(for: Bool.self) { proxy in
+                            let frame = proxy.frame(in: .scrollView)
+                            return frame.minY <= room && frame.maxY > room
+                        } action: { atTop in
+                            if atTop, top.row != row.id { top.row = row.id }
+                        }
                     }
                 }
                 if let plan = shown.plan { ConversationPlanCard(todos: plan) }
@@ -138,6 +153,7 @@ struct AgentConversationView: View {
                 ConversationStatus(source: source, agent: ahead ? nil : agent, step: ConversationAsk.askedStep(list.items),
                                    activity: WorkingActivity.of(list.items),
                                    tokens: WorkingActivity.tokens(list.items),
+                                   question: waitingOn, onSend: onSend,
                                    onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer)
                 if let asked, !asked.options.isEmpty {
                     ConversationAskedReply(agent: named ?? "The agent", asked: asked, onSend: onSend,
@@ -151,7 +167,15 @@ struct AgentConversationView: View {
             .frame(maxWidth: .infinity)
             .background(SpeechDragWatcher { model.speech.follow.leave() })
         }
+        .overlay(alignment: .top) {
+            ConversationPinnedPromptOver(rows: shown.rows, top: top) { reveal = ConversationReveal($0) }
+        }
         .overlay { placeholder(list, live: live) }
+        // What was opened to read the turns before a new prompt shuts, so it doesn't
+        // push the new turn down.
+        .onChange(of: list.items.last(where: \.isPrompt)?.id) { was, now in
+            if was != nil, now != nil { opened.removeAll() }
+        }
         .modifier(ConversationAgentsLayer(source: source, items: list.items, live: live,
                                           busy: agent?.state == .working, surface: surface,
                                           onOpenPath: onOpenPath, onCompose: onCompose))
@@ -249,6 +273,9 @@ private struct ConversationStatus: View {
     /// What the agent is at, for the line under its newest entry.
     var activity: WorkingActivity?
     var tokens: Int?
+    /// What the agent's last reply asks, when it waits at its own input.
+    var question: ClosingQuestion?
+    var onSend: (String) -> Bool = { _ in false }
     let onShowTerminal: () -> Void
     let onFocusComposer: () -> Void
 
@@ -282,6 +309,12 @@ private struct ConversationStatus: View {
             if let read = model.agentDialogs.read(terminal: source.terminal, key: agent.id), let dialog = read.dialog {
                 ConversationAskCard(source: source, agent: agent, read: read, dialog: dialog, step: step,
                                     open: onShowTerminal, onFocusComposer: onFocusComposer)
+            } else if let question {
+                ConversationAskQuestion(agent: providerMeta(agent.provider).short, since: agent.since,
+                                        question: question,
+                                        screen: model.agentDialogs.screen(terminal: source.terminal, key: agent.id),
+                                        onSend: onSend, onAnswer: onFocusComposer, open: onShowTerminal)
+                    .id(question.question)
             } else {
                 let screen = model.agentDialogs.screen(terminal: source.terminal, key: agent.id)
                 VStack(alignment: .leading, spacing: 8) {

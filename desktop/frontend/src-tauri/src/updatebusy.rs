@@ -2,7 +2,8 @@
 // or stopped on a question) and background actions hold any install back. One
 // nobody is there to start also waits for terminals running a program that
 // isn't an agent — an editor, ssh, a test run: a tab brings its agent back
-// after a restart, but not those.
+// after a restart, but not those. Terminals the terminal host runs hold
+// nothing back: the restart leaves them running (termkeep.rs).
 use crate::pty::PtyState;
 use crate::status::StatusStore;
 use std::collections::{BTreeMap, BTreeSet};
@@ -27,7 +28,11 @@ struct Counts {
 pub fn busy(app: &AppHandle, with_terminals: bool) -> Vec<Busy> {
     let mut places: BTreeMap<String, Counts> = BTreeMap::new();
     let store = app.state::<Arc<StatusStore>>();
+    let ptys = app.state::<PtyState>();
     for (project, entry) in store.live_agent_entries() {
+        if crate::pty::is_hosted(&ptys, &entry.pane_id) {
+            continue;
+        }
         places
             .entry(project)
             .or_default()
@@ -38,7 +43,7 @@ pub fn busy(app: &AppHandle, with_terminals: bool) -> Vec<Busy> {
         places.entry(project).or_default().actions += 1;
     }
     if with_terminals {
-        let jobs = front_jobs(&app.state::<PtyState>(), None);
+        let jobs = jobs_of(&ptys, |sess| !sess.hosted);
         for job in jobs.into_iter().filter(|job| job.busy == Some(true)) {
             let counts = places.entry(job.project).or_default();
             if !counts.agent_panes.contains(&job.pane) {
@@ -67,12 +72,16 @@ pub(crate) struct FrontJob {
 
 /// What each terminal's shell has in front of it, of one project or of all.
 pub(crate) fn front_jobs(ptys: &PtyState, project: Option<&str>) -> Vec<FrontJob> {
+    jobs_of(ptys, |sess| project.is_none_or(|p| sess.project() == p))
+}
+
+fn jobs_of(ptys: &PtyState, keep: impl Fn(&crate::pty::PtySession) -> bool) -> Vec<FrontJob> {
     let sessions: Vec<_> = ptys
         .sessions
         .lock()
         .unwrap()
         .values()
-        .filter(|sess| project.is_none_or(|p| sess.project() == p))
+        .filter(|sess| keep(sess))
         .cloned()
         .collect();
     #[cfg(windows)]

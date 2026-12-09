@@ -167,6 +167,16 @@ fn reads_the_review_before_submit_on_the_submit_tab() {
     assert_eq!(current, [false, false, false, true]);
 }
 
+// Claude Code 2.1.340: on a form of several questions Tab goes straight on to
+// the next one, so an Enter after it would answer that question unasked.
+#[test]
+fn next_on_a_pick_many_question_of_several_is_tab_alone() {
+    let dialog = parse(FORM_MANY, COLS).unwrap();
+    let next = dialog.submit.as_ref().unwrap();
+    assert!(!next.selected);
+    assert_eq!(answer_keys(&dialog, next), "\t");
+}
+
 #[test]
 fn reads_the_current_tab_from_the_one_drawn_highlighted() {
     let mut rows: Vec<&str> = FORM_MANY.to_vec();

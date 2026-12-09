@@ -168,15 +168,16 @@ elif command -v ps >/dev/null 2>&1; then
 fi
 
 # The app is deliberately not the parent of the work it starts: services live in
-# lpm's session daemon and scheduled job agents `setsid` away, both of which
-# survive the unit stopping (KillMode=process, so a restart doesn't end them).
+# lpm's session daemon, terminals in its terminal host, and scheduled job agents
+# `setsid` away, all of which survive the unit stopping (KillMode=process, so a
+# restart doesn't end them).
 # That is right for a restart and wrong for a removal — it would leave dev
 # servers and agents running on a machine with nothing left to manage them, and
 # no UI to find them from.
 #
 # The binary about to be removed is what ends its own work: --stop-sessions
-# reaches the daemon, tears every session down, waits for the processes, and
-# retires it. Scoped to the service account, so a session belonging to someone
+# ends the terminal host's terminals and the host with them, then reaches the
+# daemon, tears every session down, waits for the processes, and retires it. Scoped to the service account, so a session belonging to someone
 # else on this machine is not lpm's to end.
 if [ -x "$PREFIX/lpm-desktop" ]; then
     echo "==> Stopping services and agents"

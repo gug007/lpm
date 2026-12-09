@@ -16,13 +16,24 @@ struct ConversationAskCard: View {
     let onFocusComposer: () -> Void
 
     var body: some View {
+        if let form = dialog.mcpForm {
+            ConversationAskMcpForm(read: read, form: form, header: AnyView(
+                ConversationAskHeader(agent: providerMeta(agent.provider).short, asking: true, since: agent.since,
+                                      open: open)))
+                .id(dialog.id)
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
         let tool = step?.tool
         let title = ConversationAsk.title(agent: providerMeta(agent.provider).short, tool: tool)
         let loaded = loadedParts
         let parts = loaded.filter { !(title != nil && $0.label == "File") }
         let ext = ((tool?.path ?? "") as NSString).pathExtension
         let name = providerMeta(agent.provider).short
-        AgentAskCard(read: read, dialog: dialog, agent: name, open: open,
+        return AgentAskCard(read: read, dialog: dialog, agent: name, open: open,
                      header: AnyView(ConversationAskHeader(agent: name, asking: true, since: agent.since, open: open)),
                      title: title,
                      counts: ConversationAsk.counts(loaded), clampDetails: false,

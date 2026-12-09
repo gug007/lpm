@@ -86,6 +86,8 @@ data class ProjectDetailUiState(
     val canLaunchAgents: Boolean = false,
     /** The Mac takes the tab menu's fork / title / close-others (`tabMenu`). */
     val canUseTabMenu: Boolean = false,
+    /** The computer Show on names, when it can bring a tab forward (`revealTab`). */
+    val revealTabPlace: String? = null,
     /** The projects a tab here can move to, on the same Mac (`moveTab`). */
     val moveDestinations: List<Project> = emptyList(),
     /** The Mac lets a tab's agent finish before it closes it (`closeWhenDone`). */
@@ -139,6 +141,7 @@ data class DetailInputs(
     val canStopServices: Boolean = false,
     val canLaunchAgents: Boolean = false,
     val canUseTabMenu: Boolean = false,
+    val revealTabPlace: String? = null,
     val canMoveTabs: Boolean = false,
     val canCloseWhenDone: Boolean = false,
     val canContinueInAgent: Boolean = false,
@@ -169,6 +172,7 @@ fun ProjectsState.detail(
             hasBackgroundRuns = inputs.hasBackgroundRuns,
             canLaunchAgents = inputs.canLaunchAgents,
             canUseTabMenu = inputs.canUseTabMenu,
+            revealTabPlace = inputs.revealTabPlace,
             canCloseWhenDone = inputs.canCloseWhenDone,
             canContinueInAgent = inputs.canContinueInAgent,
             pendingClose = inputs.pendingClose
@@ -214,6 +218,7 @@ fun ProjectsState.detail(
         hasBackgroundRuns = inputs.hasBackgroundRuns,
         canLaunchAgents = inputs.canLaunchAgents,
         canUseTabMenu = inputs.canUseTabMenu,
+        revealTabPlace = inputs.revealTabPlace,
         moveDestinations = if (inputs.canMoveTabs && !project.isRemote) {
             projects.filter { it.name != name && !it.isRemote }.sortedBy { it.label.lowercase() }
         } else {

@@ -29,6 +29,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     var start: String?
     /// A view to bring to the top now, each time it's set again.
     var reveal: ConversationReveal?
+    /// Room left over a row brought to the top, for a bar drawn across it.
+    var above: CGFloat = 0
     /// Whether the end is on screen, each time that changes.
     var onSeesEnd: ((Bool) -> Void)?
     /// Given, it's called while the reader nears the start of `entries`, or all of it
@@ -234,12 +236,23 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
             proxy.scrollTo(id, anchor: .top)
             DispatchQueue.main.async {
                 guard heading == .start else { return }
+                leaveAbove()
                 heading = nil
                 if let placed { atEnd = nearEnd(placed) }
                 settle()
                 endIfPast(proxy)
             }
         }
+    }
+
+    /// Move the row just brought to the top `above` further down, short of the start.
+    /// Stopped by the end, it didn't reach the top, and moving it would leave the end.
+    private func leaveAbove() {
+        guard above > 0, let view = scroller.view else { return }
+        let insets = view.adjustedContentInset
+        let most = view.contentSize.height + insets.bottom - view.bounds.height
+        guard view.contentOffset.y < most - 1 else { return }
+        view.contentOffset.y = max(-insets.top, view.contentOffset.y - above)
     }
 }
 

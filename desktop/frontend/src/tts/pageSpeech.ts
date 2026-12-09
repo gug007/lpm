@@ -4,10 +4,11 @@ import { lastAtOrBefore, SPEAKABLE, STOP } from "./timedWords";
 
 // A rendered message as the voice reads it: its words in order, each with the
 // stretch of the page it came from, so the word being heard can be marked
-// where it shows without touching the markup. Code blocks, buttons and
-// whatever is marked `data-speech-skip` or `data-find-skip` aren't read; each
-// block (paragraph, list item, heading, table cell) is a line of its own, which
-// both engines take as a pause.
+// where it shows without touching the markup. Code blocks (all but a block of
+// plain text marked `data-speech`), buttons and whatever is marked
+// `data-speech-skip` or `data-find-skip` aren't read; each block (paragraph,
+// list item, heading, table cell, a line of plain text) is a line of its own,
+// which both engines take as a pause.
 
 export interface PageWord {
   /** Where the word is in the spoken text. */
@@ -27,11 +28,11 @@ export interface PageSpeech {
   sentences: { first: number; last: number }[];
 }
 
-const SKIP = "pre, button, svg, img, video, audio, [data-speech-skip], [data-find-skip], [aria-hidden='true']";
+const SKIP = "pre:not([data-speech]), button, svg, img, video, audio, [data-speech-skip], [data-find-skip], [aria-hidden='true']";
 const BLOCKS = new Set([
   "P", "LI", "UL", "OL", "DL", "DT", "DD", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE",
   "TABLE", "THEAD", "TBODY", "TR", "TD", "TH", "DIV", "SECTION", "ARTICLE", "FIGURE", "FIGCAPTION",
-  "DETAILS", "SUMMARY", "HR", "BR",
+  "DETAILS", "SUMMARY", "HR", "BR", "PRE",
 ]);
 const URL = /^\(?(?:https?:\/\/|www\.)/i;
 const DASH = /^[—–-]+$/;
@@ -43,10 +44,15 @@ export function pageSpeech(root: HTMLElement): PageSpeech {
   let nodes: Text[] = [];
   let offsets: number[] = [];
   let newBlock = true;
+  let inPre = false;
 
   const addText = (node: Text) => {
     const value = node.data;
     for (let i = 0; i < value.length; i++) {
+      if (inPre && value[i] === "\n") {
+        endBlock();
+        continue;
+      }
       if (/\s/.test(value[i])) {
         if (!run || run.endsWith(" ")) continue;
         run += " ";
@@ -95,7 +101,12 @@ export function pageSpeech(root: HTMLElement): PageSpeech {
     const el = node as Element;
     const block = BLOCKS.has(el.tagName);
     if (block) endBlock();
-    if (!el.matches(SKIP)) el.childNodes.forEach(walk);
+    if (!el.matches(SKIP)) {
+      const pre = el.tagName === "PRE";
+      if (pre) inPre = true;
+      el.childNodes.forEach(walk);
+      if (pre) inPre = false;
+    }
     if (block) endBlock();
   };
 

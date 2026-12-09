@@ -399,6 +399,26 @@ html {
   --demo-stage-h: min(694px, 76vh);
 }
 
+/* The demo's loading line while the app starts, and a name arriving in the
+   drawn window. */
+@keyframes demo-load-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+
+@keyframes demo-load-arrive {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* A progress bar timed to its step in the demo tour. */
 @keyframes demo-step-fill {
   from {

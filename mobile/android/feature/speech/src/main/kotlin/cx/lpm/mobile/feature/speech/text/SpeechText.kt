@@ -15,8 +15,8 @@ data class SpeechSegment(val id: Int, val blockId: Int, val text: String, val pa
 /**
  * Turns an automation's markdown into text worth listening to (iOS `SpeechText`).
  * Read literally, a result is unlistenable: heading hashes become "hash hash hash" and
- * a single link swallows twenty seconds of URL. Link targets, emphasis markers, fences
- * and rules all come out; link text, list items and table cells stay.
+ * a single link swallows twenty seconds of URL. Link targets, emphasis markers, code and
+ * rules all come out; link text, list items, table cells and a fence of plain text stay.
  */
 object SpeechText {
     fun segments(markdown: String): List<SpeechSegment> {
@@ -30,7 +30,14 @@ object SpeechText {
             // sentence for the tokenizer, which would split the syntax in half.
             val text = stripNotation(block.text)
             when (val kind = block.kind) {
-                is MarkdownBlock.Kind.Code, MarkdownBlock.Kind.Rule -> Unit
+                is MarkdownBlock.Kind.Code ->
+                    if (block.isPlainText) {
+                        text.split("\n").forEach {
+                            emitSentences(it, block.id, emit)
+                        }
+                    }
+
+                MarkdownBlock.Kind.Rule -> Unit
 
                 is MarkdownBlock.Kind.Heading -> emit(text, block.id, 500)
 
@@ -67,7 +74,11 @@ object SpeechText {
             }
             return
         }
-        val parts = Sentences.split(lines.joinToString(" "))
+        emitSentences(lines.joinToString(" "), id, emit)
+    }
+
+    private fun emitSentences(text: String, id: Int, emit: (String, Int, Long) -> Unit) {
+        val parts = Sentences.split(text)
         parts.forEachIndexed { i, s -> emit(s, id, if (i == parts.lastIndex) 300 else 100) }
     }
 
