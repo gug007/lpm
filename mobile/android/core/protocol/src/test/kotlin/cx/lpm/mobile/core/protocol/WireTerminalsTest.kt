@@ -51,6 +51,10 @@ class WireTerminalsTest {
             Wire.keepTerminal("api", "api-2")
         )
         assertFrame(
+            """{ "t": "revealTerminal", "project": "api", "id": "api-2" }""",
+            Wire.revealTerminal("api", "api-2")
+        )
+        assertFrame(
             """{ "t": "renameTerminal", "project": "api", "id": "api-2", "label": "Logs" }""",
             Wire.renameTerminal("api", "api-2", "Logs")
         )

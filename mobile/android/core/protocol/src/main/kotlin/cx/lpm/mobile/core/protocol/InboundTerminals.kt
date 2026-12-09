@@ -62,6 +62,16 @@ internal val terminalParsers = parsers {
             }
         }
     }
+    put("revealTerminal") { o ->
+        if (o.bool("ok") ?: true) {
+            null
+        } else {
+            Inbound.RevealTerminalFailed(
+                o.string("error") ?: "Couldn't reach the lpm app on your Mac."
+            )
+        }
+    }
+    put("openTab") { o -> Inbound.OpenTab(o.str("project"), o.str("id")) }
     put("agentOptions") { o -> Inbound.AgentOptions(o.list("agents", AgentOption::parse)) }
     put("agentSessions") { o -> Inbound.AgentSessions(AgentSessionsPage.parse(o)) }
     put("chatSearch") { o -> Inbound.ChatSearch(ChatSearchPage.parse(o)) }

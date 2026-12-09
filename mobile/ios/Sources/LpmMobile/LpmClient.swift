@@ -88,6 +88,8 @@ final class LpmClient: NSObject {
     // A runAction/newTerminal the Mac couldn't execute — stop the creating
     // placeholder for the project and surface the message.
     var onActionFailed: ((_ project: String, _ message: String) -> Void)?
+    // The Mac's Open on <phone>: a tab to open here.
+    var onOpenTab: ((_ project: String, _ id: String) -> Void)?
     var onAgentOptions: ((_ agents: [AgentOption]) -> Void)?
     var onAgentSessions: ((AgentSessionsPage) -> Void)?
     var onChatSearch: ((ChatSearchPage) -> Void)?
@@ -338,6 +340,7 @@ final class LpmClient: NSObject {
     static let moveTabFeature = "moveTab"
     static let continueInAgentFeature = "continueInAgent"
     static let closeWhenDoneFeature = "closeWhenDone"
+    static let revealTabFeature = "revealTab"
     static let tabAccountFeature = "tabAccount"
     static let answerAgentFeature = "answerAgent"
     static let rewindAgentFeature = "rewindAgent"
@@ -377,6 +380,8 @@ final class LpmClient: NSObject {
     static let agentDialogInputFeature = "agentDialogInput"
     /// The Mac marks the answers Tab amends, and writes words for the agent with one.
     static let agentDialogAmendFeature = "agentDialogAmend"
+    /// The Mac reads an MCP server's form and fills it in.
+    static let agentDialogMcpFormFeature = "agentDialogMcpForm"
     static let gitDiscardFilesFeature = "gitDiscardFiles"
     /// The Mac lists a stopped merge's conflicts and works through them.
     static let gitConflictsFeature = "gitConflicts"
@@ -585,6 +590,9 @@ final class LpmClient: NSObject {
         session = URLSession(configuration: config, delegate: pinning, delegateQueue: nil)
     }
 
+    /// The demo Mac's alerts for lpm Link on the Watch; none on a real link.
+    func demoWatchAlerts() -> [[String: Any]] { demoServer?.demoWatchAlerts() ?? [] }
+
     /// Build a client backed by an in-process `DemoServer` (offline Demo Mode). No
     /// socket is ever opened; a pre-set demo credential (deviceId "demo-device")
     /// makes control-ownership comparisons work before the scripted `ready` lands.
@@ -639,13 +647,13 @@ final class LpmClient: NSObject {
             if case .ready = self.state { return }
             self.injectInbound(Wire.json([
                 "t": "ready", "serverId": DemoServer.serverId, "serverName": DemoServer.serverName,
-                "features": [ChunkedUpload.feature, Self.serviceLogsWatchFeature, Self.agentAnswersFeature,
+                "features": [ChunkedUpload.feature, Self.serviceLogsWatchFeature, Self.agentAnswersFeature, Self.answerAgentFeature,
                              Self.agentConversationFeature, Self.conversationAgentsFeature, Self.rewindAgentFeature,
                              Self.agentStatusFeature,
                              Self.restartTerminalFeature, Self.agentLaunchFeature, Self.agentSessionsFeature,
                              Self.chatSearchFeature,
                              Self.actionPromptFeature, Self.typedTerminalFeature, Self.listDirFeature, Self.locatePathFeature, Self.tabMenuFeature,
-                             Self.moveTabFeature, Self.continueInAgentFeature, Self.closeWhenDoneFeature,
+                             Self.moveTabFeature, Self.continueInAgentFeature, Self.closeWhenDoneFeature, Self.revealTabFeature,
                              Self.tabAccountFeature,
                              Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature,
                              Self.limitRemindersFeature, Self.readUsageFeature, Self.projectPinsFeature, Self.gitHistoryFeature,
@@ -1201,6 +1209,7 @@ final class LpmClient: NSObject {
         send(Wire.renameTerminal(project: project, id: id, label: label))
     }
     func pinTerminal(project: String, id: String) { send(Wire.pinTerminal(project: project, id: id)) }
+    func revealTerminal(project: String, id: String) { send(Wire.revealTerminal(project: project, id: id)) }
     func restartTerminal(project: String, id: String) { send(Wire.restartTerminal(project: project, id: id)) }
     func forkTerminal(project: String, id: String, at: String? = nil) {
         send(Wire.forkTerminal(project: project, id: id, at: at))
@@ -1498,6 +1507,9 @@ final class LpmClient: NSObject {
     }
     func actOnAgentDialog(_ read: AgentDialogRead, form: AgentDialogFormAction, reqId: String) {
         send(Wire.actOnAgentDialog(read, form: form, reqId: reqId))
+    }
+    func actOnMcpForm(_ read: AgentDialogRead, _ action: McpFormAction, reqId: String) {
+        send(Wire.actOnMcpForm(read, action, reqId: reqId))
     }
     func writeAgentDialog(_ read: AgentDialogRead, option: String, text: String, approve: Bool, reqId: String) {
         send(Wire.writeAgentDialog(read, option: option, text: text, approve: approve, reqId: reqId))
@@ -1883,6 +1895,9 @@ final class LpmClient: NSObject {
             case .fileChunk(let chunk): self.onFileChunk?(chunk)
             case .actionFailed(let project, let error):
                 self.onActionFailed?(project, error)
+            case .revealTerminal(let error):
+                if let error { self.onActionError?(error) }
+            case .openTab(let project, let id): self.onOpenTab?(project, id)
             case .agentOptions(let agents): self.onAgentOptions?(agents)
             case .agentSessions(let page): self.onAgentSessions?(page)
             case .chatSearch(let page): self.onChatSearch?(page)

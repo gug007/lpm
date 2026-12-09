@@ -41,6 +41,23 @@ struct TabMenuExtras: View {
     }
 }
 
+/// Show on <computer>, first in the menu: lpm comes forward there with the tab
+/// selected.
+struct ShowOnMacButton: View {
+    @Environment(AppModel.self) private var model
+    let term: TerminalInfo
+
+    var body: some View {
+        if let place = model.revealTabPlace {
+            Section {
+                Button { model.revealOnMac(term) } label: {
+                    Label("Show on \(place)", systemImage: "desktopcomputer")
+                }
+            }
+        }
+    }
+}
+
 /// Close Other Tabs, below Close as on the desktop; only while there are other
 /// unpinned tabs to close.
 struct CloseOtherTabsButton: View {

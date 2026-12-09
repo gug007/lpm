@@ -38,6 +38,8 @@ struct MacUpdateCheck {
     var updateAvailable: Bool
     var error: String?
     var step: MacUpdateStep
+    /// The Mac's agents keep running through the restart an update ends in.
+    var keepsAgents: Bool
 
     init(_ o: [String: Any]) {
         let ok = o["ok"] as? Bool ?? false
@@ -46,6 +48,7 @@ struct MacUpdateCheck {
         latestVersion = ok ? o["latestVersion"] as? String : nil
         updateAvailable = ok && (o["updateAvail"] as? Bool ?? false)
         step = MacUpdateStep(o)
+        keepsAgents = o["keepsAgents"] as? Bool ?? false
     }
 }
 

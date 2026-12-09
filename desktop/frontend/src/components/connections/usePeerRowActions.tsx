@@ -292,8 +292,10 @@ export function usePeerRowActions({
           <>
             This installs the current release on{" "}
             <span className="font-medium text-[var(--text-primary)]">{name}</span> and restarts lpm
-            there. Its terminals close and agents stop mid-task; Claude Code and Codex tabs can
-            resume their conversations when you reopen the project. Services keep running.
+            there.{" "}
+            {peer.keepsTerminals
+              ? "Its terminals, agents and services keep running through the restart."
+              : "Its terminals close and agents stop mid-task; Claude Code and Codex tabs can resume their conversations when you reopen the project. Services keep running."}
           </>
         }
         onCancel={() => setConfirming(false)}

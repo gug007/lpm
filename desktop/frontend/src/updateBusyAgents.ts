@@ -1,3 +1,4 @@
+import { TerminalsSurviveQuit } from "../bridge/commands";
 import { countBusy } from "./agentStatus";
 import { displayNameForProjectName } from "./components/ProjectNameDisplay";
 import { isPeerName } from "./peer/markers";
@@ -15,6 +16,15 @@ export interface BusyAgentPlace {
 
 function busyCounts(entries: StatusEntry[] | undefined, now: number) {
   return countBusy(projectAgentRows({ statusEntries: entries ?? [] }, now).map((row) => row.state));
+}
+
+/** Whether every open terminal outlives a quit or restart, so no agent's work
+ *  ends with lpm. False when that can't be asked. */
+export function terminalsSurviveQuit(): Promise<boolean> {
+  return TerminalsSurviveQuit().then(
+    (survive: unknown) => survive === true,
+    () => false,
+  );
 }
 
 export function busyTotal(places: BusyAgentPlace[]): number {

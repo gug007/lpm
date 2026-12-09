@@ -2,7 +2,7 @@
 // Rust return type. defaults.test.ts fails on a bridge command that is neither
 // handled by a demo module nor listed here.
 const NULL: string[] = [
-  "handoff_send", "handoff_take",
+  "handoff_send", "handoff_take", "remote_open_on_phone",
   "accept_claude_pool_pick", "ack_terminal_data", "add_port_forward", "agent_last_answer", "allow_repo_commands",
   "agent_session_title", "answer_tab_request", "apply_claude_limits", "apply_claude_statusline",
   "apply_claude_statusline_custom", "apply_codex_statusline", "attach_project",
@@ -75,6 +75,7 @@ const NULL: string[] = [
 ];
 
 const EMPTY_LIST: string[] = [
+  "remote_tab_phones",
   "agent_mention_computers", "agent_recent_answers", "check_action_port_conflict", "check_port_conflicts",
   "check_port_conflicts_for_services", "duplicate_projects", "follow_list", "get_suggested_ports",
   "git_changed_files_staged", "git_discarded", "git_log_branch", "git_recent_commits", "git_merge_conflicts",
@@ -83,13 +84,14 @@ const EMPTY_LIST: string[] = [
   "message_history_query",
   "openai_voices", "peer_agent_requests", "read_clipboard_files", "recent_folders", "remote_take_restore_requests",
   "remote_take_run_actions", "search_branches", "telegram_find_chats",
-  "video_setup_check", "wsl_distros",
+  "video_setup_check", "wsl_distros", "unclaimed_terminals",
 ];
 
 const FALSE: string[] = [
   "cancel_ai_generate", "cancel_scheduled_update", "cancel_update", "check_ghcli", "check_kokoro_installed", "claude_conversation_unsaved",
   "crash_reports_allowed", "daily_ping_available", "focus_detached_window", "git_push_rebasing", "github_starred", "has_openai_key", "is_terminal_remote",
   "peer_cancel_mac_update", "save_text_file", "voice_to_text_available",
+  "adopt_terminal", "show_terminal", "terminals_survive_quit",
 ];
 
 const EMPTY_STRING: string[] = [

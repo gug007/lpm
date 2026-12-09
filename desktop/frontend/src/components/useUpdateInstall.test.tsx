@@ -10,6 +10,8 @@ const bridge = vi.hoisted(() => ({
   scheduled: vi.fn<() => Promise<unknown>>(),
   cancelScheduled: vi.fn<() => Promise<boolean>>(),
   notes: vi.fn<() => Promise<unknown>>(),
+  survives: vi.fn<() => Promise<boolean>>(),
+  info: vi.fn(),
   listeners: new Map<string, (payload: unknown) => void>(),
   projects: [] as ProjectInfo[],
 }));
@@ -20,7 +22,9 @@ vi.mock("../../bridge/commands", () => ({
   ScheduledUpdate: bridge.scheduled,
   CancelScheduledUpdate: bridge.cancelScheduled,
   ReleaseNotes: bridge.notes,
+  TerminalsSurviveQuit: bridge.survives,
 }));
+vi.mock("../notifications/toast", () => ({ toast: Object.assign(vi.fn(), { info: bridge.info }) }));
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: (name: string, cb: (payload: unknown) => void) => {
     bridge.listeners.set(name, cb);
@@ -94,6 +98,8 @@ beforeEach(() => {
   bridge.scheduled.mockReset().mockResolvedValue(null);
   bridge.cancelScheduled.mockReset().mockResolvedValue(true);
   bridge.notes.mockReset().mockResolvedValue({ releases: [], complete: true });
+  bridge.survives.mockReset().mockResolvedValue(false);
+  bridge.info.mockReset();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -128,6 +134,15 @@ describe("useUpdateInstall with the sidebar row", () => {
     await click(button("Update anyway"));
     expect(bridge.install).toHaveBeenCalledTimes(1);
     expect(text()).not.toContain("An agent is still running");
+  });
+
+  it("installs without asking when agents keep running through the restart, and says so", async () => {
+    bridge.survives.mockResolvedValue(true);
+    bridge.projects = [busyProject()];
+    await click(row());
+    expect(text()).not.toContain("An agent is still running");
+    expect(bridge.install).toHaveBeenCalledTimes(1);
+    expect(bridge.info).toHaveBeenCalledWith("Updating · 1 agent keeps running", expect.anything());
   });
 
   it("does nothing when the warning is dismissed", async () => {

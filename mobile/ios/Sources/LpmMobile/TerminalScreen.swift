@@ -302,6 +302,7 @@ struct TerminalScreen: View {
             .toolbarBackground(ground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(chrome, for: .navigationBar)
+            .tabHandoff(term)
     }
 
     // The new terminal is owned by the desktop that opened it; claim it for this

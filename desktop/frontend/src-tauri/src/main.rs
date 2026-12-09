@@ -11,6 +11,8 @@ fn main() {
     // a process that has already spawned threads copies only the caller.
     match std::env::args().nth(1).as_deref() {
         Some(lpm_desktop_lib::DAEMON_ARG) => lpm_desktop_lib::run_session_daemon(),
+        // Terminal tabs, kept running across quits and updates the same way.
+        Some(lpm_desktop_lib::TERMINAL_HOST_ARG) => lpm_desktop_lib::run_terminal_host(),
         // lpm Link's login helper: answers a paired phone while lpm is closed.
         Some(lpm_desktop_lib::LINK_HELPER_ARG) => lpm_desktop_lib::run_link_helper(),
         // Uninstall's "stop everything on this machine", which needs no app and

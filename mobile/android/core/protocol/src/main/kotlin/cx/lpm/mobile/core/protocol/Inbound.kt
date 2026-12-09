@@ -270,6 +270,12 @@ sealed interface Inbound {
     // A runAction/newTerminal/resumeSession the Mac couldn't execute; success acks parse to null.
     data class ActionFailed(val project: String, val error: String) : Inbound
 
+    // A Show on <computer> the Mac couldn't do; one it did parses to null.
+    data class RevealTerminalFailed(val error: String) : Inbound
+
+    // The Mac's Open on <phone>: open this tab here.
+    data class OpenTab(val project: String, val id: String) : Inbound
+
     // The agents a new tab can start, past conversations to resume, one project folder
     // for Files, and where a path typed into Go to File leads.
     data class AgentOptions(val agents: List<AgentOption>) : Inbound

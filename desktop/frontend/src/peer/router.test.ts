@@ -483,6 +483,13 @@ describe("isLocalOnlyCommand", () => {
     expect(isLocalOnlyCommand("peer_term_attach")).toBe(true);
     expect(isLocalOnlyCommand("remote_state")).toBe(true);
     expect(isLocalOnlyCommand("tailnet_sign_in")).toBe(true);
+    // A tab opens on the phones of the computer it runs on.
+    expect(isLocalOnlyCommand("remote_tab_phones")).toBe(false);
+    expect(isLocalOnlyCommand("remote_open_on_phone")).toBe(false);
+    // Each Mac takes back the terminals its own host kept.
+    expect(isLocalOnlyCommand("adopt_terminal")).toBe(true);
+    expect(isLocalOnlyCommand("show_terminal")).toBe(true);
+    expect(isLocalOnlyCommand("unclaimed_terminals")).toBe(true);
     expect(isLocalOnlyCommand("save_settings")).toBe(true);
     expect(isLocalOnlyCommand("install_update")).toBe(true);
     expect(isLocalOnlyCommand("cancel_update")).toBe(true);

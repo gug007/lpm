@@ -37,6 +37,8 @@ interface TabContextMenuProps {
   accountMenu?: ReactNode;
   // "Continue on", where the tab's session can move to another computer.
   continueMenu?: ReactNode;
+  // "Open on <phone>", where a phone is paired with the tab's computer.
+  phoneMenu?: ReactNode;
   // "Continue in", the other agents the tab's conversation can move to.
   agentMenu?: ReactNode;
   // "Move to", the other projects on the tab's computer.
@@ -75,6 +77,7 @@ export function TabContextMenu({
   viewMenu,
   accountMenu,
   continueMenu,
+  phoneMenu,
   agentMenu,
   moveMenu,
   onMoveToNewPane,
@@ -144,6 +147,7 @@ export function TabContextMenu({
       )}
       {accountMenu}
       {continueMenu}
+      {phoneMenu}
       {agentMenu}
       {moveMenu}
       {canShare && (

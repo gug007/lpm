@@ -28,6 +28,8 @@ import cx.lpm.mobile.core.data.terminals.forkTerminalIntoCopy
 import cx.lpm.mobile.core.data.terminals.keepTerminalOpen
 import cx.lpm.mobile.core.data.terminals.moveTerminal
 import cx.lpm.mobile.core.data.terminals.otherClosableTerminals
+import cx.lpm.mobile.core.data.terminals.revealOnMac
+import cx.lpm.mobile.core.data.terminals.revealTabPlace
 import cx.lpm.mobile.core.data.terminals.undoTabClose
 import cx.lpm.mobile.core.data.terminals.useConversationTitle
 import cx.lpm.mobile.core.data.tips.TipsStore
@@ -116,6 +118,7 @@ class ProjectDetailViewModel @AssistedInject constructor(
             canStopServices = s.store<ProjectsStore>().canRestartServices,
             canLaunchAgents = s.store<AgentLaunchStore>().canLaunchAgents,
             canUseTabMenu = s.store<TerminalsStore>().canUseTabMenu,
+            revealTabPlace = s.store<TerminalsStore>().revealTabPlace,
             canMoveTabs = s.store<TerminalsStore>().canMoveTabs,
             canCloseWhenDone = s.store<TerminalsStore>().canCloseWhenDone,
             canContinueInAgent = s.store<TerminalsStore>().canContinueInAgent,
@@ -214,6 +217,10 @@ class ProjectDetailViewModel @AssistedInject constructor(
 
     fun keepOpen(term: TerminalInfo) {
         terminals?.keepTerminalOpen(term)
+    }
+
+    fun showOnMac(term: TerminalInfo) {
+        terminals?.revealOnMac(term)
     }
 
     fun undoClose() {

@@ -166,6 +166,10 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
 
         is Inbound.ActionFailed -> onActionFailed?.invoke(frame.project, frame.error)
 
+        is Inbound.RevealTerminalFailed -> onActionError?.invoke(frame.error)
+
+        is Inbound.OpenTab -> onOpenTab?.invoke(frame.project, frame.id)
+
         is Inbound.AgentOptions -> onAgentOptions?.invoke(frame.agents)
 
         is Inbound.AgentSessions -> onAgentSessions?.invoke(frame.page)

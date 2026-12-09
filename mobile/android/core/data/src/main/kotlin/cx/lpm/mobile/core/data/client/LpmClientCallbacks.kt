@@ -190,6 +190,9 @@ abstract class LpmClientCallbacks {
     // A runAction/newTerminal/resumeSession the Mac couldn't execute.
     var onActionFailed: ((project: String, message: String) -> Unit)? = null
 
+    // The Mac's Open on <phone>: a tab to open here.
+    var onOpenTab: ((project: String, id: String) -> Unit)? = null
+
     // The agents a new tab can start, past conversations to resume, one folder for Files.
     var onAgentOptions: ((agents: List<AgentOption>) -> Unit)? = null
     var onAgentSessions: ((page: AgentSessionsPage) -> Unit)? = null

@@ -139,7 +139,7 @@ class DemoServerTest {
         "closeTerminal", "renameTerminal", "pinTerminal", "reorderTerminals", "restartTerminal",
         "forkTerminal", "forkTerminalCopy", "titleTerminal", "closeOtherTerminals",
         "continueInAgent",
-        "keepTerminal",
+        "keepTerminal", "revealTerminal",
         "switchTerminalAccount", "dismissLimitStop",
         "slash", "mentions",
         "upload", "composerActions", "composerDraft", "transform", "history", "historyAdd", "git",

@@ -100,9 +100,13 @@ pub fn uninstall_app(
     crate::updates::spawn_detached_bash(&script)?;
 
     // Resolve the invoke first, then exit through the normal shutdown path so
-    // tunnels, forwarders, and peer threads are torn down.
+    // tunnels, forwarders, and peer threads are torn down. The terminal host
+    // ends with its terminals: nothing would be left to reach it, its socket
+    // gone with the data.
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(600));
+        crate::termkeep::decide(false);
+        crate::termclient::retire();
         app.exit(0);
     });
     Ok(())

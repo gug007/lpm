@@ -26,6 +26,7 @@ import {
 } from "../../peer/relaunchNotices";
 import { reifyTreeWithFreshPtys, legacyEntriesToTree } from "./persistedTree";
 import { stopLeftoverPtys } from "./leftoverPtys";
+import { claimUnclaimedTerminals, keptIdsOf, withTabsFor } from "./keptTerminals";
 
 interface UseSessionRestoreProps {
   projectName: string;
@@ -54,8 +55,9 @@ export function useSessionRestore({
   holdPersistedPanes,
   scheduleCmdInject,
 }: UseSessionRestoreProps) {
-  // Restore saved tree on mount. Each leaf's terminals get re-launched
-  // with fresh PTY ids; restore commands are re-injected (resumeCmd takes
+  // Restore saved tree on mount. Each leaf's terminals are taken back from the
+  // terminal host when it kept them running, else re-launched with fresh PTY
+  // ids; restore commands are re-injected (resumeCmd takes
   // precedence so programs with session resume land back in their
   // previous conversation instead of restarting fresh). Falls back to
   // converting the legacy terminals[] array into a single root pane.
@@ -90,10 +92,25 @@ export function useSessionRestore({
       };
     }
 
-    stopLeftoverPtys(projectName);
     const saved = getProjectTerminals(projectName);
     const persistedTree = saved.panes ?? legacyEntriesToTree(saved.terminals);
-    if (!persistedTree) return;
+    stopLeftoverPtys(projectName, keptIdsOf(persistedTree));
+    if (!persistedTree) {
+      let gone = false;
+      const claimed: string[] = [];
+      void claimUnclaimedTerminals(projectName).then((ids) => {
+        claimed.push(...ids);
+        if (gone) return claimed.forEach((id) => StopTerminal(id).catch(() => {}));
+        if (ids.length === 0) return;
+        const tree = withTabsFor(ids, treeRef.current);
+        applyTree(tree, focusedRef.current ?? firstPaneId(tree));
+        onCountRef.current?.(collectTerminals(tree).length);
+      });
+      return () => {
+        gone = true;
+        claimed.forEach((id) => StopTerminal(id).catch(() => {}));
+      };
+    }
 
     let settle!: () => void;
     restoreSettled.current = new Promise((r) => (settle = r));
@@ -103,21 +120,28 @@ export function useSessionRestore({
     const savedFocusedPath = saved.focusedPanePath;
     let cancelled = false;
     const allStartedIds: string[] = [];
+    // Terminals the host kept that this restore took back: stopped with the
+    // project's view, like the ones it started.
+    const keptIds: string[] = [];
     const replacedIds: string[] = [];
 
     (async () => {
       const dropped: PersistedTab[] = [];
       const discarded: PersistedTab[] = [];
-      const restored = await reifyTreeWithFreshPtys(
+      const reified = await reifyTreeWithFreshPtys(
         persistedTree,
         projectName,
         allStartedIds,
         dropped,
         discarded,
         replacedIds,
+        keptIds,
       );
+      const unclaimed = cancelled ? [] : await claimUnclaimedTerminals(projectName, reified);
+      keptIds.push(...unclaimed);
+      const restored = unclaimed.length > 0 ? withTabsFor(unclaimed, reified) : reified;
       if (cancelled || !restored) {
-        allStartedIds.forEach((id) => StopTerminal(id).catch(() => {}));
+        [...allStartedIds, ...keptIds].forEach((id) => StopTerminal(id).catch(() => {}));
         if (!cancelled) {
           // Nothing came back. When every tab was a peer tab the host brings back
           // itself, that's a clean outcome, not a failure: write the empty tree so
@@ -191,7 +215,7 @@ export function useSessionRestore({
       // A restore still in flight stops its peer ptys itself when it lands, since
       // they never made it into a tree. One that finished handed them to the tree,
       // and like every peer terminal they run on while this project is off screen.
-      allStartedIds
+      [...allStartedIds, ...keptIds]
         .filter((id) => !isPeerName(id))
         .forEach((id) => StopTerminal(id).catch(() => {}));
       discardRelaunchNotices(replacedIds);

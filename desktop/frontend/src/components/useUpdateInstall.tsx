@@ -16,7 +16,14 @@ import {
   type UpdateInstallState,
   type UpdatePhase,
 } from "../store/updateInstall";
-import { busyAgentPlaces, type BusyAgentPlace } from "../updateBusyAgents";
+import { toast } from "../notifications/toast";
+import { agentsKeepRunning } from "../busyPlaceState";
+import {
+  busyAgentPlaces,
+  busyTotal,
+  terminalsSurviveQuit,
+  type BusyAgentPlace,
+} from "../updateBusyAgents";
 import { UpdateBusyAgentsDialog } from "./UpdateBusyAgentsDialog";
 
 function isUpdatePhase(value: string): value is UpdatePhase {
@@ -58,10 +65,11 @@ export interface UpdateInstall extends UpdateInstallState {
   dialogs: ReactNode;
 }
 
-/** Installing an update in place: a warning first when agents are mid-task,
- *  then progress the caller shows, which can cancel until the app starts being
- *  replaced. `dialogs` renders the warning; mount it once beside the caller's
- *  other modals. */
+/** Installing an update in place, then progress the caller shows, which can
+ *  cancel until the app starts being replaced. Agents mid-task carry on through
+ *  the restart in the terminal host, which a notice says; where they can't, a
+ *  warning asks first. `dialogs` renders the warning; mount it once beside the
+ *  caller's other modals. */
 export function useUpdateInstall(): UpdateInstall {
   const state = useUpdateInstallState();
   const [busy, setBusy] = useState<{ places: BusyAgentPlace[]; run: Run } | null>(null);
@@ -90,8 +98,14 @@ export function useUpdateInstall(): UpdateInstall {
       useAppStore.getState().projects,
       useGlobalAgentStatus.getState().entries,
     );
-    if (places.length > 0) setBusy({ places, run });
-    else void install(run);
+    if (places.length === 0) return void install(run);
+    void terminalsSurviveQuit().then((kept) => {
+      if (!kept) return setBusy({ places, run });
+      toast.info(`Updating · ${agentsKeepRunning(busyTotal(places))}`, {
+        description: "lpm restarts once it's ready, and they carry on through it.",
+      });
+      void install(run);
+    });
   };
 
   const dialogs: ReactNode = (

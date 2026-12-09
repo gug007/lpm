@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STATUS_RUNNING, STATUS_WAITING, type ProjectInfo, type StatusEntry } from "./types";
 
 const bridge = vi.hoisted(() => ({
-  quit: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+  quit: vi.fn<(keep?: boolean) => Promise<void>>(() => Promise.resolve()),
+  survives: vi.fn<() => Promise<boolean>>(() => Promise.resolve(false)),
   projects: [] as ProjectInfo[],
   toasts: [] as { kind: string; message: unknown; options?: { id?: string } }[],
   dismissed: [] as unknown[],
 }));
 
-vi.mock("../bridge/commands", () => ({ QuitApp: bridge.quit }));
+vi.mock("../bridge/commands", () => ({ QuitApp: bridge.quit, TerminalsSurviveQuit: bridge.survives }));
 vi.mock("./store/app", () => ({
   useAppStore: { getState: () => ({ projects: bridge.projects }) },
 }));
@@ -30,6 +31,7 @@ import {
   cancelQuit,
   checkWaitingToQuit,
   quitNow,
+  quitStoppingEverything,
   quitWhenAgentsFinish,
   requestQuit,
   stopWaitingToQuit,
@@ -63,28 +65,35 @@ function project(name: string, statusEntries: StatusEntry[]): ProjectInfo {
   };
 }
 
+/** The question is asked once the app says whether terminals outlive it. */
+const asked = () => vi.waitFor(() => expect(useQuitGuard.getState().asking).not.toBeNull());
+
 beforeEach(() => {
   bridge.quit.mockClear();
+  bridge.survives.mockReset();
+  bridge.survives.mockImplementation(() => Promise.resolve(false));
   bridge.projects = [];
   bridge.toasts = [];
   bridge.dismissed = [];
-  useQuitGuard.setState({ asking: null, waiting: false });
+  useQuitGuard.setState({ asking: null, waiting: false, canKeep: false });
 });
 
 describe("quit guard", () => {
-  it("quits at once when no agent is mid-task", () => {
+  it("quits at once when no agent is mid-task, stopping every terminal", () => {
     bridge.projects = [project("api", [])];
     requestQuit();
     expect(bridge.quit).toHaveBeenCalledTimes(1);
+    expect(bridge.quit).toHaveBeenCalledWith(false);
     expect(useQuitGuard.getState().asking).toBeNull();
   });
 
-  it("asks first when an agent is working or waiting on a question", () => {
+  it("asks first when an agent is working or waiting on a question", async () => {
     bridge.projects = [
       project("api", [entry("claude_code_a", STATUS_RUNNING)]),
       project("web", [entry("codex_b", STATUS_WAITING)]),
     ];
     requestQuit();
+    await asked();
     expect(bridge.quit).not.toHaveBeenCalled();
     expect(useQuitGuard.getState().asking).toEqual([
       { key: "api", name: "api", count: 1, asking: 0 },
@@ -92,27 +101,68 @@ describe("quit guard", () => {
     ]);
   });
 
-  it("cancel keeps lpm open", () => {
+  it("cancel keeps lpm open", async () => {
     bridge.projects = [project("api", [entry("claude_code_a", STATUS_RUNNING)])];
     requestQuit();
+    await asked();
     cancelQuit();
     expect(useQuitGuard.getState().asking).toBeNull();
     expect(bridge.quit).not.toHaveBeenCalled();
   });
 
-  it("quit now ends the agents", () => {
+  it("quit now ends the agents", async () => {
     bridge.projects = [project("api", [entry("claude_code_a", STATUS_RUNNING)])];
     requestQuit();
+    await asked();
     quitNow();
     expect(bridge.quit).toHaveBeenCalledTimes(1);
-    expect(useQuitGuard.getState()).toEqual({ asking: null, waiting: false });
+    expect(bridge.quit).toHaveBeenCalledWith(false);
+    expect(useQuitGuard.getState()).toEqual({ asking: null, waiting: false, canKeep: false });
   });
 
-  it("waits for the last agent to finish, then quits", () => {
+  it("offers to keep agents running when their terminals can outlive lpm", async () => {
+    bridge.survives.mockImplementation(() => Promise.resolve(true));
+    bridge.projects = [project("api", [entry("claude_code_a", STATUS_RUNNING)])];
+    requestQuit();
+    await asked();
+    expect(useQuitGuard.getState().canKeep).toBe(true);
+    quitNow();
+    expect(bridge.quit).toHaveBeenCalledWith(true);
+    expect(useQuitGuard.getState().asking).toBeNull();
+  });
+
+  it("stops everything when asked to, even where agents could keep running", async () => {
+    bridge.survives.mockImplementation(() => Promise.resolve(true));
+    bridge.projects = [project("api", [entry("claude_code_a", STATUS_RUNNING)])];
+    requestQuit();
+    await asked();
+    quitStoppingEverything();
+    expect(bridge.quit).toHaveBeenCalledWith(false);
+  });
+
+  it("a second Quit while asked keeps agents running where they can be", async () => {
+    bridge.survives.mockImplementation(() => Promise.resolve(true));
+    bridge.projects = [project("api", [entry("claude_code_a", STATUS_RUNNING)])];
+    requestQuit();
+    await asked();
+    requestQuit();
+    expect(bridge.quit).toHaveBeenCalledWith(true);
+  });
+
+  it("asks the old way when the app can't tell whether terminals outlive it", async () => {
+    bridge.survives.mockImplementation(() => Promise.reject(new Error("gone")));
+    bridge.projects = [project("api", [entry("claude_code_a", STATUS_RUNNING)])];
+    requestQuit();
+    await asked();
+    expect(useQuitGuard.getState().canKeep).toBe(false);
+  });
+
+  it("waits for the last agent to finish, then quits", async () => {
     bridge.projects = [project("api", [entry("claude_code_a", STATUS_RUNNING), entry("codex_b", STATUS_RUNNING)])];
     requestQuit();
+    await asked();
     quitWhenAgentsFinish();
-    expect(useQuitGuard.getState()).toEqual({ asking: null, waiting: true });
+    expect(useQuitGuard.getState()).toEqual({ asking: null, waiting: true, canKeep: false });
     expect(bridge.toasts.at(-1)?.message).toBe("lpm quits when 2 agents finish");
 
     bridge.projects = [project("api", [entry("claude_code_a", STATUS_RUNNING)])];

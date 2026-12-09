@@ -34,7 +34,8 @@ class InboundCoverageTest {
         "notesRenameChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
         "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesAttachment", "updateCheck",
         "updateProgress", "updateInstall", "updateCancel", "pong", "restartService",
-        "stopService", "resumeSession", "agentOptions", "agentSessions", "chatSearch", "listDir",
+        "stopService", "resumeSession", "revealTerminal", "openTab",
+        "agentOptions", "agentSessions", "chatSearch", "listDir",
         "locatePath",
         "answerAgent", "rewindAgent", "agentStatus",
         "liveActivity", "weeklyRecap", "limitReminders", "readUsage", "wake", "sidebar-changed",
@@ -65,7 +66,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(217, iosTypes.size)
+        assertEquals(219, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

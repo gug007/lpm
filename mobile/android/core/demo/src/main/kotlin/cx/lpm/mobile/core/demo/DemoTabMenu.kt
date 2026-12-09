@@ -158,6 +158,8 @@ internal fun DemoServer.registerTabMenuHandlers() {
         push(mapOf("t" to "keepTerminal", "ok" to true))
         push(world.terminalsPayload(project))
     }
+    // No Mac to bring forward: the sample's Show on succeeds quietly.
+    register("revealTerminal") { push(mapOf("t" to "revealTerminal", "ok" to true)) }
 }
 
 internal fun DemoServer.demoBusy(project: String, id: String): Boolean =

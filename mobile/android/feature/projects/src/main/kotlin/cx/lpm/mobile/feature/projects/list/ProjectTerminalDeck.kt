@@ -162,7 +162,7 @@ private fun AskingAgentRow(
     LaunchedEffect(row.id, row.since) { asking.follow(row, terminal) }
     Column {
         DeckAgentRow(row = row, onOpen = onOpen, enabled = enabled, actions = actions)
-        asking.asks[row.id]?.let { ask ->
+        asking.asks[row.id]?.takeIf { it.read.dialog?.mcpForm == null }?.let { ask ->
             AgentAskCard(
                 ask = ask,
                 onPick = { asking.pick(ask.read, it) },

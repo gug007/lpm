@@ -47,6 +47,8 @@ final class MacUpdateStore {
     /// The bar was closed for this release, so it stays away until the next one.
     private(set) var dismissed: String?
     private(set) var lookup: Lookup?
+    /// The Mac's agents keep running through the restart an update ends in.
+    private(set) var keepsAgents = false
     var error: String?
 
     /// What the Mac ran when the install began. Coming back on anything else is
@@ -77,7 +79,9 @@ final class MacUpdateStore {
         return newer != dismissed
     }
 
-    var busyPlaces: [BusyAgentPlace] { busyAgentPlaces(model?.projects ?? []) }
+    /// Where agents are mid-task now, which the restart an update ends in would
+    /// cut off: nowhere on a Mac that keeps them running through it.
+    var busyPlaces: [BusyAgentPlace] { keepsAgents ? [] : busyAgentPlaces(model?.projects ?? []) }
 
     // MARK: from the Mac
 
@@ -98,6 +102,7 @@ final class MacUpdateStore {
     func apply(_ check: MacUpdateCheck) {
         if let current = check.currentVersion { version = current }
         newer = check.updateAvailable ? check.latestVersion : nil
+        keepsAgents = check.keepsAgents
         if lookup == .checking { answer(check) }
         apply(check.step, caughtUp: true)
     }

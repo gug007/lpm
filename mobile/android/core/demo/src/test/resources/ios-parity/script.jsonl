@@ -367,6 +367,7 @@
 {"at": 44150, "frame": {"t": "closeTerminal", "project": "storefront", "id": "demo-storefront-claude", "whenDone": true}}
 {"at": 44160, "frame": {"t": "keepTerminal", "project": "storefront", "id": "demo-storefront-claude"}}
 {"at": 44160, "frame": {"t": "keepTerminal", "project": "storefront", "id": "nope"}}
+{"at": 44160, "frame": {"t": "revealTerminal", "project": "storefront", "id": "demo-storefront-claude"}}
 {"at": 44170, "frame": {"t": "closeOtherTerminals", "project": "storefront", "id": "nope", "whenDone": true}}
 {"at": 44400, "frame": {"t": "agentDialog", "project": "storefront", "terminalId": "demo-storefront-claude"}}
 {"at": 44400, "frame": {"t": "agentDialog", "project": "storefront", "terminalId": "demo-storefront-1", "reqId": "d1"}}

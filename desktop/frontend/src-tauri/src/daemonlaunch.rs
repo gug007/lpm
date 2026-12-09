@@ -27,6 +27,72 @@ pub fn program() -> Result<PathBuf, String> {
     Ok(exe)
 }
 
+#[cfg(all(not(test), unix))]
+const STARTUP_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+/// A first start on Windows may copy the executable and have it scanned by the
+/// antivirus before it runs.
+#[cfg(all(not(test), windows))]
+const STARTUP_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Start the daemon `arg` turns this binary into, serving `socket`, and wait
+/// until `connect` reaches it. On Unix it forks itself into its own session
+/// immediately, so the child spawned here exits at once and leaves nothing to
+/// reap; Windows spawns it detached instead.
+#[cfg(not(test))]
+pub fn start<T>(
+    arg: &str,
+    socket: &std::path::Path,
+    what: &str,
+    connect: impl Fn() -> Option<T>,
+) -> Result<T, String> {
+    let exe = program()?;
+    #[cfg(unix)]
+    {
+        let _ = socket;
+        let mut launcher = std::process::Command::new(exe);
+        #[cfg(target_os = "linux")]
+        if let Some(key) = crate::webengine::app_only_env() {
+            launcher.env_remove(key);
+        }
+        let mut child = launcher
+            .arg(arg)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| format!("could not start {what}: {e}"))?;
+        let _ = child.wait(); // the launcher half; the daemon has already forked away
+    }
+    #[cfg(windows)]
+    windows::spawn(&exe, arg, socket, what)?;
+
+    let deadline = std::time::Instant::now() + STARTUP_WAIT;
+    loop {
+        if let Some(connection) = connect() {
+            return Ok(connection);
+        }
+        if std::time::Instant::now() >= deadline {
+            return Err(format!("{what} did not start"));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+}
+
+/// A daemon whose socket path is too long fails to bind; say so up front rather
+/// than after the startup wait.
+#[cfg(not(target_os = "macos"))]
+pub fn check_socket_length(socket: &std::path::Path, what: &str) -> Result<(), String> {
+    let len = socket.as_os_str().len();
+    if len > crate::ipc::MAX_SOCKET_PATH {
+        return Err(format!(
+            "{what} can't start: its socket path {} is {len} bytes, over the {} this system allows",
+            socket.display(),
+            crate::ipc::MAX_SOCKET_PATH
+        ));
+    }
+    Ok(())
+}
+
 /// The AppImage file this process runs from, mounted or extracted.
 #[cfg(target_os = "linux")]
 pub fn running_appimage() -> Option<PathBuf> {
@@ -213,11 +279,8 @@ mod windows {
 
     /// Where the daemon's stdout and stderr go: it prints nothing in normal
     /// operation, so this holds a panic or a startup failure, nothing else.
-    fn log_file() -> Option<File> {
-        let stem = crate::sessiond::socket_path()
-            .file_stem()?
-            .to_string_lossy()
-            .into_owned();
+    fn log_file(socket: &Path) -> Option<File> {
+        let stem = socket.file_stem()?.to_string_lossy().into_owned();
         let dir = crate::config::lpm_dir().join("logs");
         fs::create_dir_all(&dir).ok()?;
         let path = dir.join(format!("{stem}.log"));
@@ -227,14 +290,14 @@ mod windows {
         File::options().create(true).append(true).open(path).ok()
     }
 
-    /// Start the daemon detached from this process's console, process group and
-    /// job, so closing the app (or the job a launcher put it in) leaves it
-    /// running. Nothing to wait for: unlike the Unix launcher there is no
-    /// intermediate process.
-    pub fn spawn(program: &Path) -> Result<(), String> {
+    /// Start the daemon `arg` turns this binary into, detached from this
+    /// process's console, process group and job, so closing the app (or the job
+    /// a launcher put it in) leaves it running. Nothing to wait for: unlike the
+    /// Unix launcher there is no intermediate process. `socket` names its log.
+    pub fn spawn(program: &Path, arg: &str, socket: &Path, what: &str) -> Result<(), String> {
         let mut cmd = Command::new(program);
-        cmd.arg(crate::sessiond::DAEMON_ARG).stdin(Stdio::null());
-        match log_file().and_then(|log| Some((log.try_clone().ok()?, log))) {
+        cmd.arg(arg).stdin(Stdio::null());
+        match log_file(socket).and_then(|log| Some((log.try_clone().ok()?, log))) {
             Some((out, err)) => cmd.stdout(out).stderr(err),
             None => cmd.stdout(Stdio::null()).stderr(Stdio::null()),
         };
@@ -251,12 +314,9 @@ mod windows {
         };
         spawned
             .map(drop)
-            .map_err(|e| format!("could not start the session daemon: {e}"))
+            .map_err(|e| format!("could not start {what}: {e}"))
     }
 }
-
-#[cfg(all(windows, not(test)))]
-pub use windows::spawn;
 
 #[cfg(test)]
 mod tests {
@@ -266,6 +326,20 @@ mod tests {
 
     fn os(p: &Path) -> Option<std::ffi::OsString> {
         Some(p.as_os_str().to_owned())
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_socket_path_too_long_to_bind_is_refused_up_front() {
+        use crate::ipc::MAX_SOCKET_PATH;
+        let fits = format!("/{}", "a".repeat(MAX_SOCKET_PATH - 1));
+        assert_eq!(check_socket_length(Path::new(&fits), "the daemon"), Ok(()));
+        let over = format!("{fits}a");
+        let err = check_socket_length(Path::new(&over), "the daemon").unwrap_err();
+        assert!(
+            err.contains(&format!("{} bytes", MAX_SOCKET_PATH + 1)),
+            "{err}"
+        );
     }
 
     #[test]

@@ -791,6 +791,18 @@ export function IsTerminalRemote(id) {
 export function TerminalExists(id) {
   return invoke("terminal_exists", { id });
 }
+export function AdoptTerminal(id) {
+  return invoke("adopt_terminal", { id });
+}
+export function ShowTerminal(id) {
+  return invoke("show_terminal", { id });
+}
+export function UnclaimedTerminals(project) {
+  return invoke("unclaimed_terminals", { project });
+}
+export function TerminalsSurviveQuit() {
+  return invoke("terminals_survive_quit");
+}
 export function ListProjectTerminals(projectName, withTabs) {
   return invoke("list_project_terminals", { projectName, withTabs });
 }
@@ -1044,6 +1056,13 @@ export function RemoteStartPairing() {
 export function RemoteRevokeDevice(id) {
   return invoke("remote_revoke_device", { id });
 }
+// `project` routes the call to the computer the tab runs on.
+export function RemoteTabPhones(project) {
+  return invoke("remote_tab_phones", { project });
+}
+export function RemoteOpenOnPhone(project, terminalId, device) {
+  return invoke("remote_open_on_phone", { project, terminalId, device });
+}
 export function RemoteRenameDevice(id, name) {
   return invoke("remote_rename_device", { id, name });
 }
@@ -1167,8 +1186,8 @@ export function PickImageFile() {
 export function PullBranch(cwd, strategy, flags) {
   return invoke("pull_branch", { cwd, strategy, flags });
 }
-export function QuitApp() {
-  return invoke("quit_app");
+export function QuitApp(keep) {
+  return invoke("quit_app", { keep });
 }
 export function QuitRequestHeard(seq) {
   return invoke("quit_request_heard", { seq });
@@ -1489,8 +1508,8 @@ export function StartTerminalForConfig(projectName, terminalName, fixedAccount, 
 export function StartTerminalForRestore(projectName, terminalName, sessionId, account) {
   return invoke("start_terminal_for_restore", { projectName, terminalName, sessionId, account });
 }
-export function StartTerminalWithCwdEnv(projectName, cwd, env, sessionId, fixedAccount, tab) {
-  return invoke("start_terminal_with_cwd_env", { projectName, cwd, env, sessionId, fixedAccount, tab });
+export function StartTerminalWithCwdEnv(projectName, cwd, env, sessionId, fixedAccount, tab, keep) {
+  return invoke("start_terminal_with_cwd_env", { projectName, cwd, env, sessionId, fixedAccount, tab, keep });
 }
 export function SetOpenAIKey(key) {
   return invoke("set_openai_key", { key });

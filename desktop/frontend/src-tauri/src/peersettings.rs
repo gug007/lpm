@@ -131,6 +131,7 @@ const SHARED: &[(&str, Kind)] = &[
     ("terminalThemeLight", Kind::Name),
     ("terminalOpenInDefaultApp", Kind::Flag),
     ("terminalShell", Kind::Path),
+    ("keepTerminalsRunning", Kind::Flag),
     ("composerOpen", Kind::Flag),
     ("filesTreeSide", Kind::OneOf(&["left", "right"])),
     ("autoCloseComposerOnSend", Kind::Flag),

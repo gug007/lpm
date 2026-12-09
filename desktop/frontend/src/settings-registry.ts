@@ -601,6 +601,16 @@ export const ROWS = {
     description: "Kokoro TTS engine",
     keywords: ["speech", "install", "engine"],
   },
+  "agents.keepRunning": {
+    kind: "row",
+    tab: "agents",
+    id: "agents.keepRunning",
+    reach: "any",
+    label: "Keep agents running when lpm quits",
+    description:
+      "Agents and terminals carry on through a quit, a restart or an update, and their tabs pick up where they are. Applies to tabs opened from now on",
+    keywords: ["terminals", "background", "detach", "persist", "restart", "update", "quit", "session", "survive"],
+  },
   "terminal.pickAgentOnNewTab": {
     kind: "row",
     tab: "agents",

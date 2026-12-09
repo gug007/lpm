@@ -11,6 +11,7 @@ import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.HistoryCursor
 import cx.lpm.mobile.core.model.MacKeepAwake
+import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.core.protocol.Wire
@@ -130,6 +131,8 @@ fun LpmClient.closeTerminal(project: String, id: String, whenDone: Boolean = fal
     send(Wire.closeTerminal(project, id, whenDone))
 
 fun LpmClient.keepTerminal(project: String, id: String) = send(Wire.keepTerminal(project, id))
+
+fun LpmClient.revealTerminal(project: String, id: String) = send(Wire.revealTerminal(project, id))
 
 fun LpmClient.renameTerminal(project: String, id: String, label: String) =
     send(Wire.renameTerminal(project, id, label))
@@ -276,6 +279,9 @@ fun LpmClient.pickAgentDialog(read: AgentDialogRead, option: String, reqId: Stri
 
 fun LpmClient.actOnAgentDialog(read: AgentDialogRead, form: AgentFormAction, reqId: String) =
     send(Wire.actOnAgentDialog(read, form, reqId))
+
+fun LpmClient.actOnMcpForm(read: AgentDialogRead, action: McpFormAction, reqId: String) =
+    send(Wire.actOnMcpForm(read, action, reqId))
 
 fun LpmClient.writeAgentDialog(
     read: AgentDialogRead,

@@ -133,6 +133,10 @@ extension DemoServer {
             self.push(["t": "keepTerminal", "ok": true])
             self.push(self.world.terminalsPayload(project))
         }
+        // No Mac to bring forward: the sample's Show on succeeds quietly.
+        register("revealTerminal") { [weak self] _ in
+            self?.push(["t": "revealTerminal", "ok": true])
+        }
     }
 
     func demoBusy(_ project: String, _ id: String) -> Bool {

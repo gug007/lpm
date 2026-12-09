@@ -536,14 +536,15 @@ fn install(
     spawn_detached_bash(&script)?;
 
     // process::exit skips the RunEvent::Exit handler, so mirror its cleanup
-    // here: reap in-app terminal trees and ssh tunnels (the relaunched instance
-    // reopens the tunnels on their ports) and remove the socket (it also clears
-    // a stale socket before binding). Service sessions live in the session
-    // daemon and are intentionally left running, so projects survive the
+    // here: reap the terminal trees the app runs itself and ssh tunnels (the
+    // relaunched instance reopens the tunnels on their ports) and remove the
+    // socket (it also clears a stale socket before binding). Service sessions
+    // live in the session daemon and terminals in the terminal host, and both
+    // are intentionally left running, so projects and agents survive the
     // restart. Agents dying with their terminals are not the user quitting
     // them, so stop watching first or they restore as shells.
     crate::agentexit::stop();
-    crate::pty::kill_all_trees(&app.state::<crate::pty::PtyState>());
+    crate::termkeep::end_terminals(app, true);
     crate::portforward::stop_on_exit(app);
     crate::socketsrv::release();
     std::thread::sleep(Duration::from_millis(300));

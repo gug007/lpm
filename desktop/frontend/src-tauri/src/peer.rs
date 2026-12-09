@@ -125,6 +125,9 @@ fn host_features() -> Vec<&'static str> {
     if crate::peerupdate::advertised() {
         features.push(crate::peerupdate::SELF_UPDATE_FEATURE);
     }
+    if crate::termkeep::hosting() {
+        features.push(crate::termkeep::KEEPS_TERMINALS_FEATURE);
+    }
     features
 }
 
@@ -2215,7 +2218,8 @@ pub(crate) fn dispatch_timeout(cmd: &str) -> Duration {
 }
 
 /// This host's own phone and Tailscale settings, which a paired Mac changes from
-/// its Settings for this machine, as this machine's Settings would. Pairing a
+/// its Settings for this machine, as this machine's Settings would, and one of
+/// this host's tabs opened on its phones from that tab's menu. Pairing a
 /// phone has its own frame (`remotePair`). Switching the tailnet off or signing
 /// out stays this machine's alone: a host reached only over it would be cut off
 /// for good.
@@ -2225,6 +2229,8 @@ const HOST_MOBILE_COMMANDS: &[&str] = &[
     "remote_set_keep_awake",
     "remote_rename_device",
     "remote_revoke_device",
+    "remote_tab_phones",
+    "remote_open_on_phone",
     "tailnet_state",
     "tailnet_sign_in",
 ];
@@ -2374,6 +2380,11 @@ fn is_denied(cmd: &str) -> bool {
         "terminal_claim_control"
             | "terminal_present_control"
             | "terminal_unpresent_control"
+            // the terminals the host kept are this machine's windows' to take
+            // back: one taken by a paired Mac never gets a tab here.
+            | "adopt_terminal"
+            | "show_terminal"
+            | "unclaimed_terminals"
             // this machine's window answering lpm itself
             | "answer_tab_request"
             // global host mutators (sidebar / project order / composer + generator
@@ -3170,6 +3181,11 @@ mod tests {
         // ...and so are its own phone and Tailscale settings, but not pairing.
         assert!(!is_denied("remote_state"));
         assert!(!is_denied("remote_revoke_device"));
+        assert!(!is_denied("remote_tab_phones"));
+        assert!(!is_denied("remote_open_on_phone"));
+        assert!(is_denied("unclaimed_terminals"));
+        assert!(is_denied("adopt_terminal"));
+        assert!(is_denied("show_terminal"));
         assert!(!is_denied("tailnet_sign_in"));
         assert!(is_denied("remote_start_pairing"));
         assert!(is_denied("tailnet_debug"));

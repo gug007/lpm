@@ -485,9 +485,15 @@ mod telegramlink;
 mod telegrampoll;
 mod telegramsync;
 mod templates;
+mod termclient;
 mod termgrid;
+mod termhost;
+mod termhosted;
+mod termhostterm;
 mod terminal_move;
+mod termkeep;
 mod termlook;
+mod termproto;
 mod termvt;
 mod textinput;
 mod tmuxmigrate;
@@ -758,6 +764,7 @@ use mail_accounts::*;
 use telegram::*;
 use templates::*;
 use terminal_move::*;
+use termkeep::{adopt_terminal, show_terminal, terminals_survive_quit, unclaimed_terminals};
 use termlook::list_terminal_looks;
 use todos::*;
 use transfer::*;
@@ -793,6 +800,15 @@ pub fn run_session_daemon() -> ! {
 /// (linkhelper.rs), which opens lpm for a paired phone while it's closed.
 pub use crate::linkhelper::HELPER_ARG as LINK_HELPER_ARG;
 
+/// The argument that turns this binary into the terminal host (termhost.rs),
+/// which keeps terminal tabs running while lpm quits, restarts or updates.
+pub use crate::termhost::HOST_ARG as TERMINAL_HOST_ARG;
+
+/// Become the terminal host and never return.
+pub fn run_terminal_host() -> ! {
+    termhost::run()
+}
+
 /// Become the login helper and never return.
 pub fn run_link_helper() -> ! {
     linkhelper::run()
@@ -802,9 +818,11 @@ pub fn run_link_helper() -> ! {
 /// which is the one moment lpm is supposed to end the work it started.
 pub const STOP_SESSIONS_ARG: &str = "--stop-sessions";
 
-/// Stop every service on this machine and exit. Prints nothing on success so it
-/// composes in a shell script; a real failure goes to stderr with status 1.
+/// Stop every service and every terminal lpm kept running on this machine, and
+/// exit. Prints nothing on success so it composes in a shell script; a real
+/// failure goes to stderr with status 1.
 pub fn stop_sessions_and_exit() -> ! {
+    stop_terminal_host();
     match sessions::shutdown_daemon() {
         Ok(()) => std::process::exit(0),
         Err(error) => {
@@ -840,9 +858,16 @@ pub const UNINSTALL_ARG: &str = "--uninstall";
 /// skills, and the CLI copy with its Path entry.
 #[cfg(windows)]
 pub fn uninstall_and_exit() -> ! {
+    stop_terminal_host();
     let stopped = sessions::shutdown_daemon();
     uninstall::remove_footprint();
     std::process::exit(i32::from(stopped.is_err()))
+}
+
+/// End the terminals the terminal host kept and let it exit. None running is
+/// nothing to stop.
+fn stop_terminal_host() {
+    let _ = termclient::query(&termproto::Request::StopAll);
 }
 
 // The attribute belongs to `run` — it is the app's entry point. Anything added
@@ -1043,6 +1068,9 @@ pub fn run() {
             let peer_hub = app.state::<peer::PeerHub>().inner().clone();
             *peer_hub.config_arc().lock().unwrap() = peer::load_config();
             peer::start(peer_hub, handle.clone());
+            // After the phone and peer servers, whose records of each terminal's
+            // output it starts with what the host kept.
+            termkeep::start(&handle);
             let peer_client_hub = app.state::<peerclient::PeerClientHub>().inner().clone();
             hostautoupdate::start(peer_client_hub.clone());
             peerclient::start(peer_client_hub.clone(), handle.clone());

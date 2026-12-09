@@ -62,6 +62,7 @@ class ProjectDetailActions(
     val continueIn: (TerminalInfo, HandoffAgent) -> Unit = { _, _ -> },
     val closeOthers: (TerminalInfo) -> Unit = {},
     val keepOpen: (TerminalInfo) -> Unit = {},
+    val showOnMac: (TerminalInfo) -> Unit = {},
     val undoClose: () -> Unit = {},
     val toggleService: (Service) -> Unit = {},
     val restartService: (Service) -> Unit = {},
@@ -326,8 +327,10 @@ private fun tabMenuExtras(
         } else {
             null
         }
+    val showOn = state.revealTabPlace?.let { place -> place to { actions.showOnMac(term) } }
     if (!state.canUseTabMenu) {
         return TabMenuExtras(
+            showOn = showOn,
             continueIn = continueIn,
             claudeAccount = claudeAccount,
             moveTo = moveTo,
@@ -336,6 +339,7 @@ private fun tabMenuExtras(
     }
     val others = tabs.any { it.terminal.id != term.id && !it.terminal.pinned }
     return TabMenuExtras(
+        showOn = showOn,
         useTitle = { actions.useTitle(term) }.takeIf { term.canTitle },
         fork = { actions.fork(term) }.takeIf { term.canFork },
         forkCopy = { actions.forkCopy(term) }.takeIf { term.canForkCopy },

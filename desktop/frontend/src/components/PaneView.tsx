@@ -30,6 +30,7 @@ import { TabClaudeAccountSubmenu } from "./terminal/TabClaudeAccountSubmenu";
 import { TabContinueOnSubmenu } from "./terminal/TabContinueOnSubmenu";
 import { TabContinueInSubmenu } from "./terminal/TabContinueInSubmenu";
 import { TabMoveToSubmenu } from "./terminal/TabMoveToSubmenu";
+import { TabOpenOnPhoneMenu } from "./terminal/TabOpenOnPhoneMenu";
 import { ClaudeSwitchOverlay } from "./terminal/ClaudeSwitchOverlay";
 import { TabViewSubmenu } from "./terminal/TabViewSubmenu";
 import { TabConversation } from "./conversation/TabConversation";
@@ -1287,6 +1288,15 @@ function PaneViewImpl(props: PaneViewProps) {
                 <TabContinueOnSubmenu
                   projectName={projectName}
                   onPick={(target) => onContinueSessionOn(tab.id, target)}
+                  onClose={() => setTabMenu(null)}
+                />
+              ) : undefined
+            }
+            phoneMenu={
+              isTerminalTab(tab) ? (
+                <TabOpenOnPhoneMenu
+                  projectName={projectName}
+                  terminalId={tab.id}
                   onClose={() => setTabMenu(null)}
                 />
               ) : undefined

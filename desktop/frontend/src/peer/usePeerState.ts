@@ -110,6 +110,8 @@ export interface PeerClient {
   // ...and runs this Mac's agents' commands (`lpm exec --on`), when it allows.
   supportsAgentExec?: boolean;
   agentRun?: boolean | null;
+  // Its terminals and agents keep running when lpm there restarts.
+  keepsTerminals?: boolean;
   pinned?: boolean;
   lastSyncAt?: number;
   lastError?: string;

@@ -38,6 +38,10 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
 
     // The page shows something live rather than a screen kept from before.
     private var drawn = false
+
+    // What was sent before it did: the page had no lpmSubmit yet, and the paste
+    // needs the program's bracketed-paste mode, which the seed turns on.
+    private val unsent = mutableListOf<String>()
     private var savedScreen: String? = null
     private var shownSaved: String? = null
 
@@ -141,7 +145,14 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
 
     /** Submit a composed message via the page's bracketed-paste-aware helper. */
     fun submit(text: String) {
-        surface?.evaluate(TerminalScripts.submit(text))
+        unsent += text
+        sendUnsent()
+    }
+
+    private fun sendUnsent() {
+        if (unsent.isEmpty() || !ready || !drawn) return
+        unsent.forEach { surface?.evaluate(TerminalScripts.submit(it)) }
+        unsent.clear()
     }
 
     /**
@@ -321,12 +332,14 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
         surface?.evaluate(TerminalScripts.feed(bytes))
         noteLive()
         announceContent()
+        sendUnsent()
     }
 
     private fun evalSeed(data: String, cols: Int) {
         surface?.evaluate(TerminalScripts.seed(data, cols))
         noteLive()
         announceContent()
+        sendUnsent()
     }
 
     private fun noteLive() {

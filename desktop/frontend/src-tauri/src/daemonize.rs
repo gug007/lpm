@@ -89,6 +89,71 @@ pub fn acquire(path: &std::path::Path) -> Option<Lock> {
     taken.then_some(Lock(file))
 }
 
+/// How long a starting daemon waits for a retiring one to let go of the lock.
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// The lock, once no other daemon holds it. Two clients that race to start a
+/// daemon each start one, and the one that loses waits out the other's life up
+/// to this limit before giving up — nothing it does before the lock is visible.
+fn take_lock(path: &std::path::Path) -> Option<Lock> {
+    let deadline = std::time::Instant::now() + LOCK_WAIT;
+    loop {
+        if let Some(lock) = acquire(path) {
+            return Some(lock);
+        }
+        if std::time::Instant::now() >= deadline {
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+}
+
+/// Bind `socket` for the rest of the daemon's life. Whoever holds `lock` owns
+/// the socket: two clients racing to start a daemon both get here, and the
+/// loser exits without unlinking a socket the winner has already bound. So does
+/// a daemon whose socket won't bind.
+pub fn listen(
+    socket: &std::path::Path,
+    lock: &std::path::Path,
+) -> (Lock, crate::ipc::UnixListener) {
+    if let Some(parent) = socket.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let Some(lock) = take_lock(lock) else {
+        std::process::exit(0);
+    };
+    let _ = std::fs::remove_file(socket); // a stale socket from an unclean exit
+    let Ok(listener) = crate::ipc::UnixListener::bind(socket) else {
+        std::process::exit(1);
+    };
+    let _ = crate::fsperm::set_mode(socket, 0o600);
+    (lock, listener)
+}
+
+/// Serve every connection on a thread of its own.
+pub fn accept(listener: crate::ipc::UnixListener, serve: fn(crate::ipc::UnixStream)) {
+    for stream in listener.incoming().flatten() {
+        std::thread::spawn(move || serve(stream));
+    }
+}
+
+/// Retire the daemon once `quiet` has held for a while: its socket goes first,
+/// so the next client starts a fresh one rather than reaching one on its way out.
+pub fn exit_when_idle(socket: std::path::PathBuf, quiet: fn() -> bool) {
+    const IDLE_TICKS: u32 = 5;
+    std::thread::spawn(move || {
+        let mut idle = 0;
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            idle = if quiet() { idle + 1 } else { 0 };
+            if idle >= IDLE_TICKS {
+                let _ = std::fs::remove_file(&socket);
+                std::process::exit(0);
+            }
+        }
+    });
+}
+
 /// Whether someone holds the lock. A lock file that was never created has no
 /// holder; probing one that is free takes it for an instant, which a daemon
 /// waiting on it simply retries past.

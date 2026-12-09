@@ -29,6 +29,7 @@ serde_norway = "0.9"
 dirs = "7"
 dunce = "1"
 portable-pty = "0.9"
+anyhow = "1"  # portable-pty's error type, for the hosted pty (termhosted.rs)
 hex = "0.4"
 uuid = { version = "1", features = ["v4"] }
 notify = "8"

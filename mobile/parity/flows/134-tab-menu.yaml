@@ -1,5 +1,6 @@
-# An agent tab offers the rest of the desktop's tab menu: its conversation title,
-# a fork here or into a copy of the project, and closing the other tabs.
+# An agent tab offers the rest of the desktop's tab menu: showing it on the Mac, its
+# conversation title, a fork here or into a copy of the project, and closing the
+# other tabs.
 appId: cx.lpm.mobile
 name: 134-tab-menu
 tags: [demo, projects, terminal]
@@ -12,6 +13,7 @@ tags: [demo, projects, terminal]
 - longPressOn: ".*Claude"
 - waitForAnimationToEnd:
     timeout: 3000
+- assertVisible: "Show on Demo Mac"
 - assertVisible: "Use Conversation Title"
 - assertVisible: "Fork Session"
 - assertVisible: "Fork into Copy"

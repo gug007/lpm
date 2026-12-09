@@ -41,13 +41,14 @@ KillMode=process
 ExecStopPost=-/opt/lpm/host-cleanup.sh
 
 # on-failure, NOT always — and this is a deliberate limit, not an oversight.
-# KillMode above saves the services and the jobs, but not the agent terminals:
-# those are PTYs owned by the app process itself, so every restart of this unit
-# still ends whatever agents are running. A Mac that reconnects resumes Claude
-# Code and Codex conversations, but the work in flight and the scrollback are gone. `always`
-# would turn an ordinary crash-and-recover into that, so restarts are for a
-# process that actually died, and a planned `systemctl restart lpm` is a
-# decision to interrupt the agents on this box.
+# KillMode above saves the services and the jobs, and the agent terminals too:
+# they run in lpm's terminal host, which forks away like the session daemon, and
+# the restarted app takes them back. Only with keepTerminalsRunning switched off
+# are they PTYs owned by the app process itself, which every restart of this
+# unit ends: a Mac that reconnects resumes Claude Code and Codex conversations,
+# but the work in flight and the scrollback are gone. `always` would turn an
+# ordinary crash-and-recover into that, so restarts are for a process that
+# actually died.
 Restart=on-failure
 RestartSec=5
 

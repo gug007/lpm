@@ -2925,6 +2925,7 @@ name = "lpm-desktop"
 version = "0.0.1"
 dependencies = [
  "aes-gcm 0.11.1",
+ "anyhow",
  "argon2",
  "base64 0.23.1",
  "block2",

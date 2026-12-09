@@ -9,12 +9,14 @@ const h = vi.hoisted(() => ({
   reify: vi.fn(),
   inject: vi.fn(),
   unsaved: vi.fn(async (_project: string, _session: string) => false),
+  unclaimed: vi.fn(async (_project: string): Promise<string[]> => []),
   saved: null as PersistedPaneNode | null,
 }));
 
 vi.mock("../../../bridge/commands", () => ({
   StopTerminal: h.stopTerminal,
   ClaudeConversationUnsaved: h.unsaved,
+  UnclaimedTerminals: h.unclaimed,
 }));
 vi.mock("../../mirror", () => ({
   IS_MIRROR_WINDOW: false,
@@ -91,6 +93,7 @@ beforeEach(() => {
   h.reify.mockReset();
   h.inject.mockClear();
   h.unsaved.mockClear();
+  h.unclaimed.mockReset().mockResolvedValue([]);
   h.saved = { kind: "leaf", activeTabIdx: 0, tabs: [{ label: "Terminal" }] };
 });
 
@@ -145,6 +148,61 @@ describe("useSessionRestore cleanup", () => {
     await act(async () => finish());
 
     expect(h.stopTerminal).toHaveBeenCalledWith("peer-a1b2c3d4-demo-4");
+  });
+});
+
+describe("useSessionRestore kept terminals", () => {
+  // Taken back from the terminal host rather than launched: stopped with the
+  // view like the rest, and never handed their launch command again.
+  it("stops the kept terminals it took back when the project unmounts, and types nothing into them", async () => {
+    h.reify.mockImplementation(
+      async (_n: unknown, _p: unknown, startedIds: string[], _d: unknown, _x: unknown, _r: unknown, keptIds: string[]) => {
+        startedIds.push("demo-2");
+        keptIds.push("demo-1");
+        return makePaneLeaf("pane-1", [
+          makeTerminal("demo-1", "Claude", { resumeCmd: "claude --resume a" }),
+          makeTerminal("demo-2", "Shell", { startCmd: "tail -f log" }),
+        ]);
+      },
+    );
+    await mountAndRestore("demo");
+    expect(h.inject.mock.calls).toEqual([["demo-2", "tail -f log"]]);
+
+    act(() => root.unmount());
+
+    expect(h.stopTerminal.mock.calls.map(([id]) => id).sort()).toEqual(["demo-1", "demo-2"]);
+  });
+
+  it("gives a tab to a kept terminal no saved tab came back for", async () => {
+    restoresAs([makeTerminal("demo-1", "Terminal")]);
+    h.unclaimed.mockResolvedValue(["demo-9"]);
+    await mountAndRestore("demo");
+
+    expect(h.unclaimed).toHaveBeenCalledWith("demo");
+    act(() => root.unmount());
+    expect(h.stopTerminal.mock.calls.map(([id]) => id).sort()).toEqual(["demo-1", "demo-9"]);
+  });
+
+  // A tab a peer opened here comes back by its own id: the host's copy of it is
+  // the same terminal, not one more to give a tab and stop with the view.
+  it("gives no second tab to a terminal a peer opened here, and leaves it running", async () => {
+    h.reify.mockImplementation(async () => makePaneLeaf("pane-1", [makeTerminal("demo-4", "Shell")]));
+    h.unclaimed.mockResolvedValue(["demo-4"]);
+    await mountAndRestore("demo");
+
+    act(() => root.unmount());
+    expect(h.stopTerminal).not.toHaveBeenCalled();
+  });
+
+  it("stops the kept terminals it gave tabs to when there was no saved tree", async () => {
+    h.saved = null;
+    h.unclaimed.mockResolvedValue(["demo-9"]);
+    await mountAndRestore("demo");
+    expect(h.reify).not.toHaveBeenCalled();
+
+    act(() => root.unmount());
+
+    expect(h.stopTerminal.mock.calls.map(([id]) => id)).toEqual(["demo-9"]);
   });
 });
 

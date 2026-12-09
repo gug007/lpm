@@ -5,8 +5,10 @@ import { isPeerMarked } from "../../peer/markers";
 // A reload of the main window (its web content crashed and was restarted)
 // forgets every tab's pty but not the ptys: the app keeps running them, and an
 // agent in one keeps reporting under an id no tab has any more. Restore starts
-// each tab afresh, so the old ones are stopped first. sessionStorage survives a
-// reload and nothing else, which is exactly when there is something to stop.
+// each tab afresh, so the old ones are stopped first — all but those a saved tab
+// takes back, which restore settles itself (persistedTree.ts). sessionStorage
+// survives a reload and nothing else, which is exactly when there is something
+// to stop.
 
 const key = (projectName: string) => `lpm.livePtys.${projectName}`;
 
@@ -25,8 +27,9 @@ export function rememberLivePtys(projectName: string, tree: PaneNode | null): vo
   }
 }
 
-/** Stop the ptys a reload left behind, before restore starts their tabs again. */
-export function stopLeftoverPtys(projectName: string): void {
+/** Stop the ptys a reload left behind, before restore starts their tabs again,
+ *  except the ones in `kept`, which their tabs take back. */
+export function stopLeftoverPtys(projectName: string, kept: ReadonlySet<string> = new Set()): void {
   let ids: unknown;
   try {
     ids = JSON.parse(sessionStorage.getItem(key(projectName)) ?? "[]");
@@ -36,6 +39,6 @@ export function stopLeftoverPtys(projectName: string): void {
   }
   if (!Array.isArray(ids)) return;
   for (const id of ids) {
-    if (typeof id === "string") StopTerminal(id).catch(() => {});
+    if (typeof id === "string" && !kept.has(id)) StopTerminal(id).catch(() => {});
   }
 }

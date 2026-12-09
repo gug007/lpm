@@ -295,6 +295,11 @@ enum Wire {
     static func pinTerminal(project: String, id: String) -> String {
         json(["t": "pinTerminal", "project": project, "id": id])
     }
+    /// Brings lpm forward on the Mac with the tab selected. Only for a Mac whose
+    /// `features` has "revealTab".
+    static func revealTerminal(project: String, id: String) -> String {
+        json(["t": "revealTerminal", "project": project, "id": id])
+    }
     /// Runs an ended terminal again in its tab. Only for a Mac whose `features`
     /// has "restartTerminal".
     static func restartTerminal(project: String, id: String) -> String {
@@ -497,6 +502,15 @@ enum Wire {
     static func actOnAgentDialog(_ read: AgentDialogRead, form: AgentDialogFormAction, reqId: String) -> String {
         json(["t": "answerAgent", "project": read.project, "terminalId": read.terminalId,
               "key": read.key, "ts": read.ts, "action": "form", "form": form.wire,
+              "dialog": read.dialog?.id ?? "", "reqId": reqId])
+    }
+
+    /// Fill in an MCP server's form the way its keys do, or send it, naming the
+    /// report and the form it was done on. Only for a Mac whose `features` has
+    /// "agentDialogMcpForm".
+    static func actOnMcpForm(_ read: AgentDialogRead, _ action: McpFormAction, reqId: String) -> String {
+        json(["t": "answerAgent", "project": read.project, "terminalId": read.terminalId,
+              "key": read.key, "ts": read.ts, "action": "mcpForm", "mcpForm": action.wire,
               "dialog": read.dialog?.id ?? "", "reqId": reqId])
     }
 
@@ -1022,6 +1036,10 @@ enum Wire {
         // A runAction/newTerminal request the Mac couldn't execute (e.g. the
         // app isn't open there). Success acks carry nothing and stay .unknown.
         case actionFailed(project: String, error: String)
+        // A Show on <computer> the Mac couldn't do; one it did carries nothing.
+        case revealTerminal(error: String?)
+        // The Mac's Open on <phone>: open this tab here.
+        case openTab(project: String, id: String)
         // The agents a new tab can start, past conversations to resume, one
         // project folder for Files, and where a path typed into Go to File leads.
         case agentOptions([AgentOption])
@@ -1473,6 +1491,13 @@ enum Wire {
                 if obj["ok"] as? Bool ?? true { return .unknown }
                 return .actionFailed(project: obj["project"] as? String ?? "",
                                      error: obj["error"] as? String ?? "Couldn't reach the lpm app on your Mac.")
+            case "revealTerminal":
+                if obj["ok"] as? Bool ?? true { return .unknown }
+                return .revealTerminal(error: obj["error"] as? String ?? "Couldn't reach the lpm app on your Mac.")
+            case "openTab":
+                guard let project = obj["project"] as? String, !project.isEmpty,
+                      let id = obj["id"] as? String, !id.isEmpty else { return .unknown }
+                return .openTab(project: project, id: id)
             case "agentOptions":
                 return .agentOptions((obj["agents"] as? [[String: Any]] ?? []).map(AgentOption.init))
             case "agentSessions": return .agentSessions(AgentSessionsPage(obj))

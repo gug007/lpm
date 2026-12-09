@@ -12,7 +12,7 @@
 // (sessions.rs). That keeps this process small enough to be obviously correct
 // and lets it keep running across an app upgrade that changed the rules.
 use crate::daemonize;
-use crate::ipc::{UnixListener, UnixStream};
+use crate::ipc::UnixStream;
 use crate::sessionpane::Pane;
 use crate::sessionproto::{read_text, write_line, PaneInfo, PaneSpec, Request, Response};
 use std::collections::HashMap;
@@ -437,25 +437,6 @@ fn retire() {
     }
 }
 
-/// How long a starting daemon waits for a retiring one to let go of the lock.
-const LOCK_WAIT: Duration = Duration::from_secs(10);
-
-/// The lock, once no other daemon holds it. Two clients that race to start a
-/// daemon each start one, and the one that loses waits out the other's life up
-/// to this limit before giving up — nothing it does before the lock is visible.
-fn take_lock() -> Option<daemonize::Lock> {
-    let deadline = Instant::now() + LOCK_WAIT;
-    loop {
-        if let Some(lock) = daemonize::acquire(&lock_path()) {
-            return Some(lock);
-        }
-        if Instant::now() >= deadline {
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(25));
-    }
-}
-
 fn serve(stream: UnixStream) {
     let Ok(write_half) = stream.try_clone() else {
         return;
@@ -485,23 +466,8 @@ fn serve(stream: UnixStream) {
 /// the work it carries; the grace period keeps a stop immediately followed by a
 /// start from having to pay for a fresh process.
 fn start_janitor() {
-    const IDLE_TICKS: u32 = 5;
-    std::thread::spawn(|| {
-        let mut idle = 0;
-        loop {
-            std::thread::sleep(Duration::from_secs(2));
-            let quiet = registry().lock().unwrap().sessions.is_empty()
-                && IN_FLIGHT.load(Ordering::SeqCst) == 0;
-            if quiet {
-                idle += 1;
-            } else {
-                idle = 0;
-            }
-            if idle >= IDLE_TICKS {
-                let _ = std::fs::remove_file(socket_path());
-                std::process::exit(0);
-            }
-        }
+    daemonize::exit_when_idle(socket_path(), || {
+        registry().lock().unwrap().sessions.is_empty() && IN_FLIGHT.load(Ordering::SeqCst) == 0
     });
 }
 
@@ -510,25 +476,9 @@ fn start_janitor() {
 pub fn run() -> ! {
     daemonize::detach();
     let _crash_reports = crate::crashreport::init("daemon");
-    let path = socket_path();
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    // Whoever holds the lock owns the socket. Two clients racing to start a
-    // daemon both get here; the loser never unlinks a socket the winner has
-    // already bound.
-    let Some(_lock) = take_lock() else {
-        std::process::exit(0);
-    };
-    let _ = std::fs::remove_file(&path); // a stale socket from an unclean exit
-    let Ok(listener) = UnixListener::bind(&path) else {
-        std::process::exit(1);
-    };
-    let _ = crate::fsperm::set_mode(&path, 0o600);
+    let (_lock, listener) = daemonize::listen(&socket_path(), &lock_path());
     start_janitor();
-    for stream in listener.incoming().flatten() {
-        std::thread::spawn(move || serve(stream));
-    }
+    daemonize::accept(listener, serve);
     std::process::exit(0);
 }
 
@@ -546,11 +496,7 @@ pub fn serve_in_process() {
             let _ = std::fs::create_dir_all(parent);
         }
         let _ = std::fs::remove_file(&path);
-        let listener = UnixListener::bind(&path).expect("bind test session socket");
-        std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                std::thread::spawn(move || serve(stream));
-            }
-        });
+        let listener = crate::ipc::UnixListener::bind(&path).expect("bind test session socket");
+        std::thread::spawn(move || daemonize::accept(listener, serve));
     });
 }

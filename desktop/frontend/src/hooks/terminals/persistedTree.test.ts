@@ -4,6 +4,7 @@ const h = vi.hoisted(() => ({
   startTerminal: vi.fn(),
   startForRestore: vi.fn(),
   terminalExists: vi.fn(),
+  adoptTerminal: vi.fn(),
   listProjectTerminals: vi.fn(),
 }));
 
@@ -19,6 +20,7 @@ vi.mock(
           if (prop === "StartTerminal") return h.startTerminal;
           if (prop === "StartTerminalForRestore") return h.startForRestore;
           if (prop === "TerminalExists") return h.terminalExists;
+          if (prop === "AdoptTerminal") return h.adoptTerminal;
           if (prop === "ListProjectTerminals") return h.listProjectTerminals;
           return vi.fn();
         },
@@ -52,8 +54,58 @@ describe("reifyTreeWithFreshPtys", () => {
     h.startForRestore.mockReset();
     h.terminalExists.mockReset();
     h.terminalExists.mockResolvedValue(false);
+    h.adoptTerminal.mockReset();
+    h.adoptTerminal.mockResolvedValue(false);
     h.listProjectTerminals.mockReset();
     h.listProjectTerminals.mockResolvedValue([]);
+  });
+
+  // The terminal host kept it running while lpm was closed: the tab takes it
+  // back, agent and all, and its pane replays what it missed.
+  it("takes back a terminal the host kept, instead of relaunching it", async () => {
+    h.adoptTerminal.mockResolvedValue(true);
+    const started: string[] = [];
+    const tab = { label: "Claude", keptId: "demo-41", resumeCmd: "claude --resume a" };
+
+    const pane = asLeaf(await reifyTreeWithFreshPtys(leaf([tab]), "demo", started));
+
+    expect(h.adoptTerminal).toHaveBeenCalledWith("demo-41");
+    expect(h.startTerminal).not.toHaveBeenCalled();
+    expect(started).toEqual([]);
+    expect(pane.tabs[0]).toMatchObject({ id: "demo-41", resumeCmd: "claude --resume a" });
+    expect(pane.tabs[0].peerAdopted).toBeFalsy();
+  });
+
+  it("reports the terminals it took back, apart from those it started", async () => {
+    h.adoptTerminal.mockImplementation(async (id: string) => id === "demo-41");
+    h.startTerminal.mockResolvedValue("demo-50");
+    const started: string[] = [];
+    const kept: string[] = [];
+
+    await reifyTreeWithFreshPtys(
+      leaf([{ label: "Claude", keptId: "demo-41" }, { label: "Shell", keptId: "demo-42" }]),
+      "demo",
+      started,
+      [],
+      [],
+      [],
+      kept,
+    );
+
+    expect(kept).toEqual(["demo-41"]);
+    expect(started).toEqual(["demo-50"]);
+  });
+
+  it("starts a tab afresh when the host no longer has its terminal", async () => {
+    h.startTerminal.mockResolvedValue("demo-50");
+    const started: string[] = [];
+
+    const pane = asLeaf(
+      await reifyTreeWithFreshPtys(leaf([{ label: "Shell", keptId: "demo-41" }]), "demo", started),
+    );
+
+    expect(pane.tabs[0].id).toBe("demo-50");
+    expect(started).toEqual(["demo-50"]);
   });
 
   // A peer pty lives on the other machine and outlives our restart. Relaunching
@@ -680,10 +732,10 @@ describe("reifyTreeWithFreshPtys", () => {
     expect(persisted.tabs?.[1].memory).toBeUndefined();
   });
 
-  // The id is the one thing that makes adoption possible, and it's only
-  // meaningful for a pty a peer owns — on the other machine, or spawned here on
-  // the peer's behalf. Our own pty dies with the app, so its id is noise.
-  it("keeps the id of a peer-owned terminal and drops a local one", () => {
+  // The id is the one thing that makes adoption possible. A pty a peer owns —
+  // on the other machine, or spawned here on the peer's behalf — keeps it as
+  // `id`; our own goes in `keptId`, for the terminal host that may keep it.
+  it("keeps the id of a peer-owned terminal, and a local one as kept", () => {
     const persisted = treeToPersisted({
       kind: "leaf",
       id: "pane",
@@ -697,6 +749,9 @@ describe("reifyTreeWithFreshPtys", () => {
     expect(persisted.tabs?.[0].id).toBe("peer-a1b2c3d4-project-7");
     expect(persisted.tabs?.[1].id).toBe("project-9");
     expect(persisted.tabs?.[2].id).toBeUndefined();
+    expect(persisted.tabs?.[2].keptId).toBe("project-7");
+    expect(persisted.tabs?.[0].keptId).toBeUndefined();
+    expect(persisted.tabs?.[1].keptId).toBeUndefined();
   });
 
   it("remembers which peer terminals the host opened", () => {

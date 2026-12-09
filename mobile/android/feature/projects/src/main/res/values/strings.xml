@@ -350,6 +350,8 @@
     <string name="tab_close_when_done">Close When Done</string>
     <string name="tab_closes_when_done">closes when done</string>
     <string name="tab_keep_open">Keep Open</string>
+    <!-- The tab menu's first item: lpm comes forward on the computer with this tab selected. -->
+    <string name="tab_show_on">Show on %1$s</string>
     <string name="tab_closed">%1$s closed</string>
     <string name="tab_undo">Undo</string>
 

@@ -18,6 +18,7 @@ const bridge = vi.hoisted(() => ({
 
 vi.mock("../../bridge/commands", () => ({
   QuitApp: bridge.quit,
+  TerminalsSurviveQuit: () => Promise.resolve(false),
   CheckForUpdate: bridge.check,
   GetVersion: () => Promise.resolve("1.2.3"),
 }));
@@ -158,9 +159,10 @@ describe("AppMenuButton", () => {
     expect(bridge.quit).toHaveBeenCalledTimes(1);
   });
 
-  it("lists agents mid-task instead of quitting, and a second Ctrl+Shift+Q quits anyway", () => {
+  it("lists agents mid-task instead of quitting, and a second Ctrl+Shift+Q quits anyway", async () => {
     bridge.projects = [working("api")];
     press("Q", { ctrl: true, shift: true });
+    await act(() => vi.waitFor(() => expect(useQuitGuard.getState().asking).not.toBeNull()));
     expect(useQuitGuard.getState().asking).toEqual([{ key: "api", name: "api", count: 1, asking: 0 }]);
     expect(document.body.textContent).not.toContain("Quit lpm?");
     expect(bridge.quit).not.toHaveBeenCalled();
@@ -168,11 +170,11 @@ describe("AppMenuButton", () => {
     expect(bridge.quit).toHaveBeenCalledTimes(1);
   });
 
-  it("asks from the menu entry when agents are mid-task", () => {
+  it("asks from the menu entry when agents are mid-task", async () => {
     bridge.projects = [working("api")];
     act(() => document.querySelector<HTMLButtonElement>("button[aria-label='lpm menu']")?.click());
     act(() => buttonByText("Quit lpm")!.click());
-    expect(useQuitGuard.getState().asking).not.toBeNull();
+    await act(() => vi.waitFor(() => expect(useQuitGuard.getState().asking).not.toBeNull()));
     expect(bridge.quit).not.toHaveBeenCalled();
   });
 

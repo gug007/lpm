@@ -16,6 +16,7 @@ import { applyRemoteDraft, noteUnsentElsewhere } from "../store/composerDrafts";
 import { closeTabAsked, type CloseTabRequest } from "../tabClose/request";
 import { answerWhenDone, type WhenDoneRequest } from "../sendLater/whenDoneRequest";
 import { onFocusMainTerminal } from "../windowFocus";
+import { revealTerminal } from "../revealTerminal";
 import { getSettings, useSettingsStore } from "../store/settings";
 import { applySettingsOutsideStore } from "../settingsEffects";
 import type { SpawnTask } from "../types";
@@ -230,6 +231,11 @@ export function useAppEvents(): void {
     // to give it back its conversation title; the project's ProjectDetail
     // resolves it against its live tab tree and runs it. reorder carries the
     // full new id `order`; the others address a single `id`.
+    // A phone's Show on <computer>: Rust brought the window forward; this puts
+    // the tab on screen.
+    const cancelReveal = EventsOn("remote-reveal-terminal", (payload: { project?: string; id?: string }) => {
+      if (payload?.project && payload?.id) void revealTerminal(payload.project, payload.id);
+    });
     const cancelRemoteTermOp = EventsOn(
       "remote-terminal-op",
       (payload: {
@@ -360,6 +366,7 @@ export function useAppEvents(): void {
       if (typeof cancelRemoteAction === "function") cancelRemoteAction();
       if (typeof cancelRemoteRunTask === "function") cancelRemoteRunTask();
       if (typeof cancelRemoteTermOp === "function") cancelRemoteTermOp();
+      if (typeof cancelReveal === "function") cancelReveal();
       if (typeof cancelCloseTab === "function") cancelCloseTab();
       if (typeof cancelWhenDone === "function") cancelWhenDone();
       if (typeof cancelUnsent === "function") cancelUnsent();

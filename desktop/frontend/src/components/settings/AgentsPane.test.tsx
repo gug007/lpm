@@ -74,7 +74,9 @@ afterEach(() => {
 describe("AgentsPane", () => {
   it("shows a machine nobody sits at its sidebar and agent CLI rows, and nothing of this one's", async () => {
     await render(STUDIO);
-    expect(sections()).toEqual(["AI writing", "In the sidebar", "Claude Code", "Codex"]);
+    expect(sections()).toEqual(["Starting agents", "AI writing", "In the sidebar", "Claude Code", "Codex"]);
+    expect(row("agents.keepRunning")).not.toBeNull();
+    expect(row("terminal.pickAgentOnNewTab")).toBeNull();
     expect(row("agents.quickActions")).toBeNull();
     expect(row("general.agentTools")).toBeNull();
   });

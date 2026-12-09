@@ -34,6 +34,9 @@ pub struct Parser {
     /// is how a default value is expressed).
     current: Option<u16>,
     private: Option<u8>,
+    /// An intermediate byte (0x20–0x2F) came before the final one, which makes
+    /// the sequence another command (DECRQM's `CSI ? 2026 $ p`).
+    intermediate: bool,
     /// Raw bytes: an OSC payload is UTF-8 (a title can carry any text), and
     /// pushing each byte as a char would decode it as Latin-1.
     osc: Vec<u8>,
@@ -59,6 +62,7 @@ impl Default for Parser {
             params: Vec::new(),
             current: None,
             private: None,
+            intermediate: false,
             osc: Vec::new(),
             utf8: Utf8::default(),
             prompts: Vec::new(),
@@ -137,6 +141,7 @@ impl Parser {
         self.params.clear();
         self.current = None;
         self.private = None;
+        self.intermediate = false;
     }
 
     // ---- ESC ------------------------------------------------------------------
@@ -149,6 +154,7 @@ impl Parser {
                 self.params.clear();
                 self.current = None;
                 self.private = None;
+                self.intermediate = false;
             }
             b']' => {
                 self.state = State::Osc;
@@ -185,7 +191,7 @@ impl Parser {
             // as separators so the final byte still dispatches correctly.
             b';' | b':' => self.push_param(),
             b'?' | b'>' | b'<' | b'=' | b'!' => self.private = Some(b),
-            0x20..=0x2F => {} // intermediates
+            0x20..=0x2F => self.intermediate = true,
             0x40..=0x7E => {
                 self.push_param();
                 self.dispatch(b, grid);
@@ -220,6 +226,18 @@ impl Parser {
     }
 
     fn dispatch(&mut self, final_byte: u8, grid: &mut Grid) {
+        // A marker or an intermediate makes another command of the same final
+        // byte: Claude Code's kitty keyboard query and push (`CSI ? u`,
+        // `CSI > 5 u`, `CSI < u`) and modifyOtherKeys (`CSI > 4 ; 2 m`). None of
+        // them draws; read as the plain one they restore the cursor or restyle
+        // the text, and every relative move after that lands on the wrong row.
+        if self.intermediate {
+            return;
+        }
+        match (self.private, final_byte) {
+            (None, _) | (Some(b'?'), b'h' | b'l' | b'J' | b'K') => {}
+            _ => return,
+        }
         let one = self.arg(0, 1) as usize;
         let raw = *self.params.first().unwrap_or(&0);
         match final_byte {
@@ -485,6 +503,20 @@ mod tests {
             b"real output\r\n\x1b[?1049h\x1b[2J\x1b[Hfull screen\r\nmore\r\nand more\r\n\x1b[?1049l",
         );
         assert_eq!(out, "real output");
+    }
+
+    #[test]
+    fn keyboard_protocol_sequences_leave_the_cursor_and_style_alone() {
+        let mut grid = Grid::new(20, 4);
+        grid.track_faint();
+        let mut parser = Parser::default();
+        parser.feed(b"one\x1b[s\r\ntwo\x1b[?u\x1b[>5u\x1b[<u\x1b[>4;2m\x1b[?2026$p three", &mut grid);
+        assert_eq!(grid.capture(10).trim(), "one\ntwo three");
+    }
+
+    #[test]
+    fn a_private_erase_still_erases() {
+        assert_eq!(render(20, 4, b"noise\r\n\x1b[?2J\x1b[Hclean"), "clean");
     }
 
     #[test]

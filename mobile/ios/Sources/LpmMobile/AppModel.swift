@@ -1067,6 +1067,7 @@ final class AppModel {
         wire(c)
         client = c
         c.connect()
+        Task { await WatchLink.shared.sync() }
     }
 
     /// Leave Demo Mode: tear down the fake client and clear the in-memory demo Mac,
@@ -1083,6 +1084,7 @@ final class AppModel {
         pruneWidgets()
         restoreSnapshot()
         if let cred = activeCredential() { connectBest(credential: cred) }
+        Task { await WatchLink.shared.sync() }
     }
 
     /// Dismiss the "Add a Mac" sheet: reconnect to the Mac that was active before,
@@ -2822,6 +2824,7 @@ final class AppModel {
         wireTodos(c)
         wireQueued(c)
         wireAbout(c)
+        wireRevealTab(c)
     }
 
     private func wireConnection(_ c: LpmClient) {
