@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { KeptFolds } from "./keptFolds";
 import { ConversationKeptContext, useKept } from "./useKept";
 
 function Fold({ id }: { id?: string }) {
@@ -27,7 +28,7 @@ beforeEach(() => {
 afterEach(() => act(() => root.unmount()));
 
 it("opens as the reader left it when its row is drawn again", () => {
-  const kept = new Map<string, boolean>();
+  const kept = new KeptFolds();
   const draw = (fold: boolean) =>
     act(() => root.render(<ConversationKeptContext.Provider value={kept}>{fold && <Fold id="work:p1" />}</ConversationKeptContext.Provider>));
   draw(true);
@@ -38,7 +39,7 @@ it("opens as the reader left it when its row is drawn again", () => {
 });
 
 it("starts shut until the reader picks, and keeps a new key apart", () => {
-  const kept = new Map<string, boolean>();
+  const kept = new KeptFolds();
   const draw = (id: string) =>
     act(() => root.render(<ConversationKeptContext.Provider value={kept}><Fold id={id} /></ConversationKeptContext.Provider>));
   draw("step:s1");
@@ -53,5 +54,27 @@ it("starts shut until the reader picks, and keeps a new key apart", () => {
 it("holds its own state outside a conversation", () => {
   act(() => root.render(<Fold />));
   toggle();
+  expect(shown()).toBe("open");
+});
+
+it("shuts the folds drawn all at once, but a prompt being edited", () => {
+  const kept = new KeptFolds();
+  const draw = () =>
+    act(() =>
+      root.render(
+        <ConversationKeptContext.Provider value={kept}>
+          <Fold id="step:s1" />
+          <Fold id="edit:p1" />
+        </ConversationKeptContext.Provider>,
+      ),
+    );
+  draw();
+  act(() => host.querySelectorAll("button").forEach((b) => b.click()));
+  expect([...host.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["open", "open"]);
+  expect(kept.anyOpen()).toBe(true);
+  act(() => kept.shut());
+  expect([...host.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["shut", "open"]);
+  expect(kept.anyOpen()).toBe(false);
+  act(() => host.querySelector("button")!.click());
   expect(shown()).toBe("open");
 });

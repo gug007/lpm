@@ -201,6 +201,7 @@ internal fun ConversationRoute(
                 ask?.let { viewModel.answerInComposer(it, option) } == true
             },
             onForm = { action -> ask?.let { viewModel.act(it, action) } },
+            onMcpForm = { action, first -> ask?.let { viewModel.act(it, action, first) } },
             onWrite = { option, text, approve ->
                 ask?.let { viewModel.write(it, option, text, approve) }
             },

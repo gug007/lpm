@@ -6,6 +6,7 @@ import { ContextMenuShell } from "../ui/ContextMenuShell";
 export interface ConversationMenuItem {
   label: string;
   onClick: () => void;
+  shortcut?: string;
   /** Starts a group of its own, under a line. */
   group?: boolean;
 }
@@ -35,6 +36,7 @@ export function ConversationMenu({
           {item.group && i > 0 && <ContextMenuSeparator />}
           <ContextMenuItem
             label={item.label}
+            shortcut={item.shortcut}
             onClick={() => {
               item.onClick();
               onClose();

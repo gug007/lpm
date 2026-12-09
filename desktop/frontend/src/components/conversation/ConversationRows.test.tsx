@@ -2,6 +2,7 @@
 import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { PIN_HEIGHT } from "../../conversation/pinnedPrompt";
 import type { ConversationRow } from "../../conversation/rows";
 import { useTTSStore } from "../../store/tts";
 import { fakeLayout } from "./fakeLayout";
@@ -31,11 +32,11 @@ let scroller: HTMLDivElement;
 let root: Root;
 const place = createRef<ConversationRowsPlace | null>() as { current: ConversationRowsPlace | null };
 
-function draw(props: { all?: boolean } = {}) {
+function draw(props: { all?: boolean; rows?: ConversationRow[] } = {}) {
   root.render(
     <ConversationRows
       scroller={{ current: scroller }}
-      rows={rows}
+      rows={props.rows ?? rows}
       zoom={1}
       all={props.all ?? false}
       header={null}
@@ -125,11 +126,21 @@ it("keeps what's selected drawn after it scrolls away, so it can still be copied
   expect(drawn()).not.toContain("a4");
 });
 
-it("brings a row it hasn't drawn to the top, with room above it", async () => {
+it("brings a row it hasn't drawn to the top, with room above it for the pinned prompt", async () => {
   expect(drawn()).not.toContain("a150");
   await moved(() => expect(place.current!.toRow("a150")).toBe(true));
-  expect(shownAt("a150") - scroller.scrollTop).toBe(12);
+  expect(shownAt("a150") - scroller.scrollTop).toBe(12 + PIN_HEIGHT);
   expect(place.current!.toRow("nope")).toBe(false);
+});
+
+it("pins a prompt once it's behind the bar, while the same rows stay drawn", async () => {
+  const prompt: ConversationRow = { kind: "item", id: "p0", item: { id: "p0", kind: "prompt", text: "Fix the build" } };
+  await act(async () => draw({ rows: [prompt, ...rows.slice(1)] }));
+  const pinned = () => scroller.querySelector('button[title="Back to this prompt"]');
+  await scrollTo(5);
+  expect(pinned()).toBeNull();
+  await scrollTo(ROW - PIN_HEIGHT + 1);
+  expect(pinned()?.textContent).toContain("Fix the build");
 });
 
 it("goes to the end through rows it hasn't drawn", async () => {

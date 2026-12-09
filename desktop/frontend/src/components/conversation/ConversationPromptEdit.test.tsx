@@ -13,6 +13,7 @@ import {
   type ConversationState,
   type PromptEdit,
 } from "./conversationScope";
+import { KeptFolds } from "./keptFolds";
 import { ConversationKeptContext } from "./useKept";
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -33,7 +34,7 @@ let container: HTMLDivElement;
 let root: Root;
 let opened: PromptEdit[];
 let scope: ConversationScope;
-let kept: Map<string, boolean>;
+let kept: KeptFolds;
 
 // Stands in for the tab's composer: a field holding what it was opened with.
 function composer(edit: PromptEdit) {
@@ -73,7 +74,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   opened = [];
-  kept = new Map();
+  kept = new KeptFolds();
   commands.AgentConversationImage.mockImplementation(async (_p: string, _a: string, _s: string, id: string, index: number) => ({
     mime: "image/png",
     data: `${id}-${index}`,

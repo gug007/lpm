@@ -16,6 +16,8 @@ struct ConversationPrompt: View {
     /// Asks to go back to before this prompt; nil where the agent can't.
     var onRewind: (() -> Void)?
     var onFork: (() -> Void)?
+    /// Shuts every fold opened in the conversation: the desktop's Collapse all.
+    var onCollapse: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
@@ -35,6 +37,12 @@ struct ConversationPrompt: View {
                         }
                         if let onFork {
                             Button(action: onFork) { Label("Fork Session", systemImage: "arrow.triangle.branch") }
+                        }
+                        if let onCollapse {
+                            Divider()
+                            Button(action: onCollapse) {
+                                Label("Collapse All", systemImage: "rectangle.compress.vertical")
+                            }
                         }
                     }
             }

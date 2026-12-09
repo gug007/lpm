@@ -308,9 +308,6 @@ struct TerminalComposer: View {
     }
     private var micBesideSend: Bool { !stripShown && !micInSendSeat && !disabled }
 
-    /// Room the field leaves for the last prompt, so a tap on the field never lands on it.
-    private var recallRoom: CGFloat { recallPrompt == nil ? 0 : ComposerRecallButton.maxWidth + 8 }
-
     /// The message starts with "!", which this tab's agent runs as a shell command.
     private var shellSign: Bool {
         terminalTools && !store.transforming && answerKind == nil && askTarget == nil
@@ -318,15 +315,6 @@ struct TerminalComposer: View {
     }
     /// Room the one-line field leaves for the shell sign beside its buttons.
     private var shellRoom: CGFloat { shellSign ? ComposerShellSign.width + 8 : 0 }
-
-    /// The prompt last sent in this tab, offered back while the field is empty:
-    /// one this phone sent, else the newest the Mac's history has for the tab.
-    private var recallPrompt: String? {
-        guard terminalTools, micInSendSeat, !stripShown, !isExpanded, store.attachments.isEmpty else { return nil }
-        let prompt = store.lastSent ?? model.history[project]?.first { $0.terminalLabel == label }?.text
-        guard let prompt, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return prompt
-    }
 
     private func startDictation() {
         let tabId = store.activeTab.id
@@ -582,7 +570,7 @@ struct TerminalComposer: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, isExpanded ? 6 : 44)
             .padding(.trailing, isExpanded ? 6 + fullToggleSpace
-                     : (micBesideSend ? 44 + micRoom : 44 + recallRoom) + shellRoom)
+                     : 44 + (micBesideSend ? micRoom : 0) + shellRoom)
             .padding(.top, isExpanded ? 4 : 0)
             .padding(.bottom, isExpanded ? 40 : 0)
             .overlay(alignment: .bottomLeading) {
@@ -597,15 +585,6 @@ struct TerminalComposer: View {
             }
             .overlay(alignment: .topTrailing) {
                 if showsFullToggle { fullToggle }
-            }
-            .overlay(alignment: .trailing) {
-                if let recallPrompt {
-                    ComposerRecallButton(prompt: recallPrompt,
-                                         onRecall: { store.text = recallPrompt; focused = true },
-                                         onHistory: { openHistory(.all) })
-                        .padding(.trailing, 6 + 36 + 8)
-                        .transition(.opacity)
-                }
             }
             .overlay(alignment: isExpanded ? .bottomTrailing : .trailing) {
                 if shellSign && !stripShown {

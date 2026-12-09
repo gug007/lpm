@@ -124,7 +124,8 @@ struct ConversationRowView: View, Equatable {
                                        else { actions.onCompose(text) }
                                    },
                                    onRewind: actions.onRewind.map { rewind in { rewind(item) } },
-                                   onFork: actions.onFork.map { fork in { fork(item.id) } })
+                                   onFork: actions.onFork.map { fork in { fork(item.id) } },
+                                   onCollapse: { actions.opened.wrappedValue.removeAll() })
             case .text(let text):
                 answer(text, at: item.id, reply: false, media: ConversationMedia.placed([item]))
             case .tool:

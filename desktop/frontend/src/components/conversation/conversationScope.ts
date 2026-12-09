@@ -157,3 +157,7 @@ export const FLOATING_PILL =
   "absolute left-1/2 flex -translate-x-1/2 items-center rounded-full border text-xs font-medium shadow-lg";
 export const FLOATING_SURFACE = "border-[var(--border)] bg-[var(--bg-secondary)]";
 export const LINK_BUTTON = "text-xs font-medium text-[var(--accent-blue)] hover:underline";
+/** A question the agent waits on: a plain surface, so the question and its
+ *  answers read; the amber is left to the ring, the header and the answer ↵ would pick. */
+export const ASK_CARD =
+  "bg-[color-mix(in_srgb,var(--text-primary)_4%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_32%,transparent),0_8px_24px_rgba(0,0,0,0.14)] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--accent-amber)_70%,transparent),0_8px_24px_rgba(0,0,0,0.14)]";

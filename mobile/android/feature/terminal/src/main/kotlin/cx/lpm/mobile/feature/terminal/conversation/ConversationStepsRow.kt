@@ -46,6 +46,7 @@ internal fun ConversationStepsRow(
     val folds = remember(row.over) { row.over && open.count == 0 }
     if (folds) {
         ConversationWorkRow(
+            id = row.id,
             work = remember(row.steps) { row.work },
             live = live,
             actions = actions,

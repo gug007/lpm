@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
+import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.detectHold
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -53,7 +54,8 @@ internal fun ConversationPrompt(
     failed: Boolean = false,
     onCompose: ((String) -> Unit)? = null,
     onRewind: (() -> Unit)? = null,
-    onFork: (() -> Unit)? = null
+    onFork: (() -> Unit)? = null,
+    onCollapse: (() -> Unit)? = null
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val copy = rememberCopy()
@@ -103,6 +105,14 @@ internal fun ConversationPrompt(
                         title = stringResource(R.string.conversation_fork),
                         onClick = onFork,
                         icon = painterResource(DesignR.drawable.ic_fork_right)
+                    )
+                }
+                if (onCollapse != null) {
+                    ContextMenuDivider()
+                    ContextMenuItem(
+                        title = stringResource(R.string.conversation_collapse_all),
+                        onClick = onCollapse,
+                        icon = painterResource(DesignR.drawable.ic_density_small)
                     )
                 }
             }

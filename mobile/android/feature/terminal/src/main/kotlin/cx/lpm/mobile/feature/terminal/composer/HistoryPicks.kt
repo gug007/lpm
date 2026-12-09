@@ -1,6 +1,5 @@
 package cx.lpm.mobile.feature.terminal.composer
 
-import cx.lpm.mobile.core.data.terminals.TerminalsState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,11 +31,3 @@ internal class HistoryPicks(private val field: CommandField) {
         mutable.value = null
     }
 }
-
-/**
- * The prompt last sent in a tab, offered back while its field is empty: one this phone
- * sent, else the newest the Mac's history has for the tab.
- */
-internal fun TerminalsState?.lastPrompt(project: String, label: String, lastSent: String?) =
-    (lastSent ?: this?.history?.get(project)?.firstOrNull { it.terminalLabel == label }?.text)
-        ?.takeIf { it.isNotBlank() }

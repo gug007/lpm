@@ -54,10 +54,6 @@ internal class ComposerCallbacks(
     val mentions: MentionActions,
     /** Opens the Commands screen from the `/` menu; null leaves the row out. */
     val onManageCommands: (() -> Unit)? = null,
-    /** The last prompt, tapped in the empty field. */
-    val onRecall: (String) -> Unit = {},
-    /** History, from the last prompt's long-press menu. */
-    val onRecallHistory: () -> Unit = {},
     /** Back to a text answer, from the picked answer's chip. */
     val onAnswerOff: () -> Unit = {},
     /** A prompt waiting for the Mac, back into the field. */
@@ -246,9 +242,7 @@ private fun KeysAndInput(
             dictationStrip = dictationStrip,
             modifier = slot,
             full = full,
-            onToggleFull = onToggleFull,
-            onRecall = callbacks.onRecall,
-            onRecallHistory = callbacks.onRecallHistory
+            onToggleFull = onToggleFull
         )
     }
     if (!state.terminalTools) {

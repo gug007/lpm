@@ -109,7 +109,9 @@ internal fun ConversationScreen(
                 ConversationPlaceholder(state, Modifier.align(Alignment.Center))
             }
         }
-        Rows(state, actions, meter, onReadUpTo, reading, readingRow, reveal)
+        ProvideOpenedRows(remember(state.items) { state.items.lastOrNull { it.isPrompt }?.id }) {
+            Rows(state, actions, meter, onReadUpTo, reading, readingRow, reveal)
+        }
     }
 }
 
@@ -128,8 +130,18 @@ private fun Rows(
     reveal: ConversationReveal?
 ) {
     val list = rememberLazyListState()
-    FollowReading(list, reading) { readingRow?.let { listIndexOf(state, it) } }
-    val follow = rememberConversationFollow(list, END_MARKER + ROW_GAP)
+    // A finished reply that ends on a question waits on the reader: a row when its
+    // words offer answers to tap.
+    val lastItem = state.items.lastOrNull()
+    val quiet = !state.live && !state.ahead && state.sending.isEmpty()
+    val asked = remember(lastItem, quiet) {
+        (lastItem?.kind as? ConversationItem.Kind.Text)?.takeIf {
+            quiet
+        }?.let { ClosingQuestion.of(it.text) }?.takeIf { it.options.isNotEmpty() }
+    }
+    val showsAsked = asked != null
+    FollowReading(list, reading) { readingRow?.let { listIndexOf(state, showsAsked, it) } }
+    val follow = rememberConversationFollow(list, END_MARKER + ROW_GAP, PinnedPrompt.room())
     val scope = rememberCoroutineScope()
     val entries by rememberUpdatedState(state.items)
     val sending by rememberUpdatedState(state.sending.any { !it.failed })
@@ -156,13 +168,13 @@ private fun Rows(
     val newRow = state.newRow
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(newRow) {
-        val at = newRow?.takeIf { it != opened }?.let { listIndexOf(state, it) }
+        val at = newRow?.takeIf { it != opened }?.let { listIndexOf(state, showsAsked, it) }
             ?: return@LaunchedEffect
         opened = newRow
         follow.open(at)
     }
     LaunchedEffect(reveal) {
-        reveal?.let { listIndexOf(state, it.id) }?.let { follow.open(it) }
+        reveal?.let { listIndexOf(state, showsAsked, it.id) }?.let { follow.open(it) }
     }
     // Room taken by the keyboard, or given back, keeps the end in view.
     LaunchedEffect(follow) {
@@ -238,15 +250,6 @@ private fun Rows(
     }
     val lift = readingLift(reading)
     val compact = compactChat()
-    // A finished reply that ends on a question waits on the reader: a row when its
-    // words offer answers to tap.
-    val lastItem = state.items.lastOrNull()
-    val quiet = !state.live && !state.ahead && state.sending.isEmpty()
-    val asked = remember(lastItem, quiet) {
-        (lastItem?.kind as? ConversationItem.Kind.Text)?.takeIf {
-            quiet
-        }?.let { ClosingQuestion.of(it.text) }?.takeIf { it.options.isNotEmpty() }
-    }
     val askedBy = actions.agent ?: stringResource(R.string.conversation_asked_agent)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -282,7 +285,8 @@ private fun Rows(
                             Modifier.readable(),
                             activity = remember(state.items) { WorkingActivity.of(state.items) },
                             tokens = remember(state.items) { WorkingActivity.tokens(state.items) },
-                            screen = state.screen
+                            screen = state.screen,
+                            question = waitingQuestion(state)
                         )
                     }
                 }
@@ -365,6 +369,10 @@ private fun Rows(
                 onClick = { scope.launch { follow.toEnd() } }
             )
         }
+        ConversationPinnedPromptOver(list, state.rows) { row ->
+            val at = listIndexOf(state, showsAsked, row)
+            if (at != null) scope.launch { follow.open(at) }
+        }
     }
 }
 
@@ -377,17 +385,17 @@ internal fun Modifier.readable(): Modifier =
     widthIn(max = MAX_WIDTH - SIDE_MARGIN * 2).fillMaxWidth()
 
 /**
- * The list index of the newest row: after the end, the status, the lines awaiting an
- * answer, what's sending and the plan pinned above it.
+ * The list index of the newest row: after the end, the question [asked] when it shows,
+ * the status, the lines awaiting an answer, what's sending and the plan pinned above it.
  */
-private fun firstRowIndex(state: ConversationUiState): Int =
-    1 + (if (state.agent != null) 1 else 0) + (if (state.awaiting) 1 else 0) +
-        state.sending.size + (if (state.plan != null) 1 else 0)
+private fun firstRowIndex(state: ConversationUiState, asked: Boolean): Int =
+    1 + (if (asked) 1 else 0) + (if (state.agent != null) 1 else 0) +
+        (if (state.awaiting) 1 else 0) + state.sending.size + (if (state.plan != null) 1 else 0)
 
 /** The list index of row [id], the list running newest first; null while it isn't loaded. */
-private fun listIndexOf(state: ConversationUiState, id: String): Int? =
+private fun listIndexOf(state: ConversationUiState, asked: Boolean, id: String): Int? =
     state.rows.indexOfFirst { it.id == id }.takeIf { it >= 0 }
-        ?.let { at -> firstRowIndex(state) + state.rows.lastIndex - at }
+        ?.let { at -> firstRowIndex(state, asked) + state.rows.lastIndex - at }
 
 /** How many entries came in since the reader left the end. */
 private fun unseen(items: List<ConversationItem>, leftAt: String?): Int {

@@ -52,6 +52,8 @@ import { useRewind } from "./useRewind";
 import { useAgentTray } from "./useAgentTray";
 import { useConversationScroll } from "./useConversationScroll";
 import { useEarlierNearTop } from "./useEarlierNearTop";
+import { KeptFolds } from "./keptFolds";
+import { useChatFolds } from "./useChatFolds";
 import { ConversationKeptContext } from "./useKept";
 import { usePromptQuotes } from "./usePromptQuotes";
 
@@ -140,7 +142,15 @@ export function ConversationView({
     () => (!feed.live && !ahead && pending.length === 0 && last?.kind === "text" ? closingQuestion(last.text) : null),
     [feed.live, ahead, pending.length, last],
   );
-  useEffect(() => setConversationAsked(seenKey, asked !== null), [seenKey, asked]);
+  const needsYou = status?.state === "needs-you" && !ahead;
+  // An agent waiting at its own input after a reply that ends on a question:
+  // the ask card puts the question, when there's no dialog on its screen.
+  const waitingOn = useMemo(
+    () => (needsYou && pending.length === 0 && last?.kind === "text" ? closingQuestion(last.text) : null),
+    [needsYou, pending.length, last],
+  );
+  const answers = asked !== null || waitingOn !== null;
+  useEffect(() => setConversationAsked(seenKey, answers), [seenKey, answers]);
   useEffect(() => () => setConversationAsked(seenKey, false), [seenKey]);
 
   const scroller = useRef<HTMLDivElement>(null);
@@ -154,7 +164,8 @@ export function ConversationView({
     [surfaceRef],
   );
   const rowsPlace = useRef<ConversationRowsPlace | null>(null);
-  const [kept] = useState(() => new Map<string, boolean>());
+  const [kept] = useState(() => new KeptFolds());
+  useChatFolds(kept, list.items, active && focused && !agentOpen);
   const [drafts] = useState(() => new Map<string, ComposerValue>());
   const shell = useRef<HTMLElement>(null);
   // The terminal underneath is hidden while this shows, so the focus it held
@@ -227,7 +238,6 @@ export function ConversationView({
     () => ({ live: feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed }),
     [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed],
   );
-  const needsYou = status?.state === "needs-you" && !ahead;
   const lateAsk = useLateAsk(needsYou, busy);
   const workingShown = busy && !lateAsk.asking;
   const tailShown =
@@ -271,6 +281,7 @@ export function ConversationView({
                 all={find.searching}
                 place={rowsPlace}
                 onResize={scroll.onRowsResize}
+                pin={!find.open}
                 header={<div className={`${COLUMN} ${find.open ? "pt-12" : "pt-4"}`} style={{ zoom: zoom.zoom }} />}
                 earlier={list.more && <ConversationEarlier loading={loadingEarlier} zoom={zoom.zoom} onLoad={loadEarlier} />}
                 footer={
@@ -298,6 +309,7 @@ export function ConversationView({
                         since={needsYou ? status.since : null}
                         steps={askedSteps(list.items)}
                         late={!needsYou}
+                        question={waitingOn}
                         onAsking={lateAsk.onAsking}
                         onShowTerminal={onShowTerminal}
                       />

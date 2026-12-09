@@ -238,7 +238,6 @@ class ComposerViewModel @AssistedInject constructor(
             terminalCli = cli,
             composerActions = actions,
             variantCounts = counts,
-            lastPrompt = terms.lastPrompt(target.project, target.label, composer.lastSent),
             videoSubjects = if (composer.sendState == SendState.Empty) {
                 videoSubjectsOf(
                     terms?.mentions?.get(target.project).orEmpty(),
@@ -583,13 +582,12 @@ class ComposerViewModel @AssistedInject constructor(
         conversations?.openAgent(target.termId, null)
     }
 
-    /** What a prompt that went out leaves behind: history, Most used, the prompt to recall. */
+    /** What a prompt that went out leaves behind: history and Most used. */
     private fun noteSent(body: String) {
         if (body.isNotBlank()) {
             terminals?.recordHistory(target.project, target.termId, target.label, body)
         }
         noteSentCommand(body)
-        store?.rememberSent(body)
     }
 
     fun editWaiting(id: String) = waiting.edit(id)
@@ -719,9 +717,6 @@ class ComposerViewModel @AssistedInject constructor(
         serviceLogs?.consume(pending.key)
         store?.appendText(contextBlock(pending.label, text), spaced = false)
     }
-
-    /** The last prompt, back in the empty field. */
-    fun recall(text: String) = replaceText(text)
 
     fun loadFromHistory(picked: String) {
         if (historyPicks.pick(picked, store?.current?.activeTab?.id)) warning.value = null

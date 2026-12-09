@@ -7,6 +7,7 @@ import type { ToolItem } from "../../conversation/types";
 import { useSettingsStore } from "../../store/settings";
 import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
 import { ConversationStepsRow } from "./ConversationStepsRow";
+import { KeptFolds } from "./keptFolds";
 import { ConversationKeptContext } from "./useKept";
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -27,7 +28,7 @@ const steps = [
 
 let host: HTMLDivElement;
 let root: Root;
-let kept: Map<string, boolean>;
+let kept: KeptFolds;
 const said = () => host.textContent;
 const fold = () => host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
 
@@ -36,7 +37,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
-  kept = new Map();
+  kept = new KeptFolds();
 });
 
 afterEach(() => {

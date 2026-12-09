@@ -10,6 +10,7 @@ import { ConversationPendingPrompt } from "./ConversationPendingPrompt";
 import { ConversationPrompt } from "./ConversationPrompt";
 import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
 import { ConversationStateProvider } from "./ConversationStateProvider";
+import { KeptFolds } from "./keptFolds";
 import { ConversationKeptContext } from "./useKept";
 import { usePromptQuotes } from "./usePromptQuotes";
 
@@ -39,7 +40,7 @@ function show(node: React.ReactNode, items: ConversationItem[] = []) {
       <Quotes items={items}>
         {(quotes) => (
           <ConversationScopeContext.Provider value={{ ...scope, ...quotes }}>
-            <ConversationKeptContext.Provider value={new Map()}>
+            <ConversationKeptContext.Provider value={new KeptFolds()}>
               <ConversationStateProvider value={state}>{node}</ConversationStateProvider>
             </ConversationKeptContext.Provider>
           </ConversationScopeContext.Provider>

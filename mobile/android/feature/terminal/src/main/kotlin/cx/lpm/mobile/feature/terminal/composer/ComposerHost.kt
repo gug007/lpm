@@ -242,14 +242,6 @@ internal fun ComposerHost(
                     pickServiceLog = viewModel::pickServiceLog
                 ),
                 onManageCommands = mode.onManageCommands,
-                onRecall = {
-                    viewModel.recall(it)
-                    focusField = true
-                },
-                onRecallHistory = {
-                    historyStart = HistoryFilter.All
-                    showHistory = true
-                },
                 onAnswerOff = viewModel::answerOff,
                 onEditWaiting = viewModel::editWaiting,
                 onRetryWaiting = viewModel::retryWaiting,
