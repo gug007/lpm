@@ -94,7 +94,9 @@ data class PushAlert(
     /** A question's choices and its text box, which its buttons answer. */
     val choices: PushChoices? = null,
     /** An automation's question, which its buttons answer (`answerJobQuestion`). */
-    val ask: PushAsk? = null
+    val ask: PushAsk? = null,
+    /** Who the alert is from: the agent's tab ("Claude") or the automation. */
+    val terminal: String = ""
 ) {
     /**
      * What the Mac needs to take an answer to this alert. A question's button
@@ -190,7 +192,8 @@ data class PushAlert(
                 changedFiles = o.obj("changes")?.int("files") ?: 0,
                 dialog = dialog,
                 choices = choices,
-                ask = ask
+                ask = ask,
+                terminal = terminal
             )
         }
 

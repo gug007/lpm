@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wear_app_name">lpm</string>
+    <string name="wear_needs_you">Needs you</string>
+    <string name="wear_checking">Checking…</string>
+    <string name="wear_nothing">Nothing needs you.</string>
+    <string name="wear_problem_updated">%1$s Updated %2$s.</string>
+    <string name="wear_kind_permission">Permission</string>
+    <string name="wear_kind_question">Question</string>
+    <string name="wear_kind_finished">Finished</string>
+    <string name="wear_sent">Sent</string>
+    <string name="wear_sent_to">Sent to %1$s</string>
+    <string name="wear_not_sent">Not sent</string>
+    <string name="wear_back_to_list">Back to list</string>
+    <string name="wear_answer">Answer…</string>
+    <string name="wear_recent">Recent</string>
+    <string name="wear_talk">Talk</string>
+    <string name="wear_talk_what">What should happen?</string>
+    <string name="wear_talk_planning">Planning…</string>
+    <string name="wear_talk_sending">Sending…</string>
+    <string name="wear_talk_run_plan">Run this plan? · %1$s</string>
+    <string name="wear_talk_finish_on_phone">Finish this plan on your phone.</string>
+    <string name="wear_talk_say_differently">Say it differently</string>
+    <string name="wear_talk_refused">The Mac couldn\'t do it.</string>
+    <string name="wear_phone_away">Your phone isn\'t nearby.</string>
+    <string name="wear_phone_slow">Your phone didn\'t answer in time.</string>
+    <string name="wear_phone_failed">Couldn\'t reach your phone.</string>
+    <string name="wear_install_phone">Install lpm Link on your phone.</string>
+    <string name="wear_update_phone">Update lpm Link on your phone.</string>
+    <string name="wear_no_phone">This watch can\'t reach a phone.</string>
+    <string name="wear_set_screen_lock">Set a screen lock on your watch to answer from it.</string>
+    <string name="wear_unlock_watch">Unlock your watch to answer from it.</string>
+    <string name="wear_lpm">lpm</string>
+    <string name="wear_lpm_nothing">lpm: nothing needs you</string>
+    <string name="wear_lpm_line">lpm: %1$s</string>
+    <string name="wear_lpm_heading">lpm · %1$s</string>
+    <string name="wear_nothing_short">Nothing needs you</string>
+    <string name="wear_needs_you_label">needs you</string>
+    <string name="wear_need_you_label">need you</string>
+    <plurals name="wear_need_you">
+        <item quantity="one">%d needs you</item>
+        <item quantity="other">%d need you</item>
+    </plurals>
+    <string name="wear_updated_at">Updated %1$s</string>
+    <string name="wear_open">Open</string>
+    <string name="wear_surface_description">The agents and automations waiting on your answer.</string>
+</resources>

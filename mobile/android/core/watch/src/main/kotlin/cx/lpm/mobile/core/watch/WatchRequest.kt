@@ -1,0 +1,50 @@
+package cx.lpm.mobile.core.watch
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * What lpm Link on the watch asks lpm Link on the phone over the Wearable Data Layer
+ * (iOS `WatchRequest`). The watch never reaches a Mac itself: the phone answers each
+ * from its notifications or carries it to the Mac the way a notification's button does.
+ */
+@Serializable
+sealed interface WatchRequest {
+    /** Who needs you: the phone's notifications that a button answers. */
+    @Serializable
+    @SerialName("list")
+    data object Items : WatchRequest
+
+    /** Press `action` on notification `item`, with the words a text button takes. */
+    @Serializable
+    @SerialName("answer")
+    data class Answer(val item: String, val action: String, val text: String? = null) :
+        WatchRequest
+
+    /** Talk: what the Mac would do for `text`. */
+    @Serializable
+    @SerialName("talkPlan")
+    data class TalkPlan(val text: String) : WatchRequest
+
+    /** Talk: run the plan the watch showed. */
+    @Serializable
+    @SerialName("talkRun")
+    data class TalkRun(val plan: String) : WatchRequest
+
+    /** Talk: fill what the plan lacks (its project, or its agent's tab) with `option`. */
+    @Serializable
+    @SerialName("talkPick")
+    data class TalkPick(val plan: String, val option: String) : WatchRequest
+}
+
+@Serializable
+data class WatchReply(
+    val items: List<WatchItem>? = null,
+    val plan: WatchPlan? = null,
+    /** What went wrong, in a sentence for the user; null when it went through. */
+    val error: String? = null
+) {
+    companion object {
+        fun failed(error: String) = WatchReply(error = error)
+    }
+}

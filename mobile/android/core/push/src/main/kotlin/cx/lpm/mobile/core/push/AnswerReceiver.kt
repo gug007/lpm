@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import cx.lpm.mobile.core.data.di.ApplicationScope
 import cx.lpm.mobile.core.data.push.AgentAnswers
+import cx.lpm.mobile.core.data.push.AnswerOutcome
 import cx.lpm.mobile.core.data.push.JobAnswers
+import cx.lpm.mobile.core.push.watch.WatchFeed
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,10 +25,16 @@ class AnswerReceiver : BroadcastReceiver() {
     @Inject
     lateinit var handler: AnswerHandler
 
+    @Inject
+    lateinit var watch: WatchFeed
+
     override fun onReceive(context: Context, intent: Intent) {
         val request = AnswerRequest.from(intent) ?: return
         val pending = goAsync()
-        handler.handle(request) { pending.finish() }
+        handler.handle(request) {
+            watch.sync()
+            pending.finish()
+        }
     }
 }
 
@@ -40,16 +48,28 @@ class AnswerHandler @Inject constructor(
     internal fun handle(request: AnswerRequest, finished: () -> Unit) {
         scope.launch {
             try {
-                val answer = request.answer
-                val jobAnswer = request.jobAnswer
-                when {
-                    answer != null -> notices.show(request, answers.send(answer))
-                    jobAnswer != null -> notices.show(request, jobAnswers.send(jobAnswer))
-                    else -> notices.restore(request)
-                }
+                send(request)
             } finally {
                 finished()
             }
         }
+    }
+
+    /**
+     * Sends what `request` answers and leaves its notification saying how it went; null
+     * for a press that answers nothing, which puts the notification back as it was. A
+     * demo alert on the watch has no notification ([notice] false).
+     */
+    internal suspend fun send(request: AnswerRequest, notice: Boolean = true): AnswerOutcome? {
+        val answer = request.answer
+        val jobAnswer = request.jobAnswer
+        val outcome = when {
+            answer != null -> answers.send(answer)
+            jobAnswer != null -> jobAnswers.send(jobAnswer)
+            else -> null
+        }
+        if (!notice) return outcome
+        if (outcome == null) notices.restore(request) else notices.show(request, outcome)
+        return outcome
     }
 }

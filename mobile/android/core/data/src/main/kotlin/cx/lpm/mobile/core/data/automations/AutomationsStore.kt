@@ -16,15 +16,18 @@ import cx.lpm.mobile.core.data.client.sendJobFollowup
 import cx.lpm.mobile.core.data.client.setJobEnabled
 import cx.lpm.mobile.core.data.client.stopJob
 import cx.lpm.mobile.core.data.client.takeOverJob
+import cx.lpm.mobile.core.data.push.AnswerOutcome
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.AutomationJob
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -38,6 +41,7 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
     val state: StateFlow<AutomationsState> = mutable.asStateFlow()
 
     private val timeout = GenerationTimeout<String>(session.scope)
+    private val answerWaiters = mutableMapOf<String, CompletableDeferred<String?>>()
     private val client: LpmClient? get() = session.client
 
     override fun wire(client: LpmClient) {
@@ -92,6 +96,7 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
                 val errors = error?.let { e -> it.askError + (key to e) } ?: (it.askError - key)
                 it.copy(pending = it.pending - key, askError = errors)
             }
+            answerWaiters.remove(key)?.complete(error)
         }
         c.onJobConfig = { _, _, job, error ->
             mutable.update {
@@ -203,6 +208,31 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
     fun answerQuestion(project: String, jobId: String, askId: String, answers: JsonObject) {
         beginAnswer(project, jobId)
         client?.answerJobQuestion(project, jobId, askId, answers)
+    }
+
+    /**
+     * [answerQuestion] for an answer from a notification or the watch (iOS
+     * `answerJobLive`), waiting up to [ms] for the Mac's word on it; null when none came.
+     */
+    suspend fun answerAwaiting(
+        project: String,
+        jobId: String,
+        askId: String,
+        answers: JsonObject,
+        ms: Long
+    ): AnswerOutcome? {
+        val key = automationKey(project, jobId)
+        val reply = CompletableDeferred<String?>()
+        answerWaiters.remove(key)?.cancel()
+        answerWaiters[key] = reply
+        answerQuestion(project, jobId, askId, answers)
+        return try {
+            withTimeoutOrNull(ms) {
+                reply.await()?.let(AnswerOutcome::Refused) ?: AnswerOutcome.Sent
+            }
+        } finally {
+            if (answerWaiters[key] === reply) answerWaiters.remove(key)
+        }
     }
 
     fun dismissQuestion(project: String, jobId: String, askId: String) {

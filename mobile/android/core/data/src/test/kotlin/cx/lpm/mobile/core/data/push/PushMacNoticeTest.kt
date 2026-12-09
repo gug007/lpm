@@ -102,4 +102,30 @@ class PushMacNoticeTest {
             NotificationOpenTarget.from(extras::get)
         )
     }
+
+    @Test
+    fun `a tab sent from the Mac opens that tab, and only with its project and tab`() {
+        val sent =
+            """{"serverId":"srv-1","target":"openTab","project":"lpm","terminalId":"lpm-3",""" +
+                """"title":"lpm","body":"Tap to open “Claude”, sent from Studio Mac.",""" +
+                """"key":"openTab:lpm-3"}"""
+        assertEquals(
+            PushMacNotice(
+                serverId = "srv-1",
+                target = PushMacNotice.OPEN_TAB,
+                title = "lpm",
+                body = "Tap to open “Claude”, sent from Studio Mac.",
+                key = "openTab:lpm-3",
+                project = "lpm",
+                terminalId = "lpm-3"
+            ),
+            PushMacNotice.parse(obj(sent))
+        )
+        assertNull(
+            PushMacNotice.parse(obj("""{"target":"openTab","title":"lpm","project":"lpm"}"""))
+        )
+        assertNull(
+            PushMacNotice.parse(obj("""{"target":"openTab","title":"lpm","terminalId":"t"}"""))
+        )
+    }
 }

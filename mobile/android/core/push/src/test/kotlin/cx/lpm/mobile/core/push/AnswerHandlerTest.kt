@@ -71,7 +71,7 @@ class AnswerHandlerTest {
         val answers =
             AgentAnswers(t.prefs, t.credentials, t.macStore, t.clients, t.prober, t.device)
         val jobAnswers =
-            JobAnswers(t.prefs, t.credentials, t.macStore, t.clients, t.prober, t.device)
+            JobAnswers(t.session, t.prefs, t.credentials, t.macStore, t.clients, t.prober, t.device)
         return Run(t, AnswerHandler(answers, jobAnswers, AnswerNotices(app), backgroundScope))
     }
 

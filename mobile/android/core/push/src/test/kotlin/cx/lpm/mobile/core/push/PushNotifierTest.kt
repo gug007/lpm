@@ -9,8 +9,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
+import cx.lpm.mobile.core.data.push.DemoAlerts
 import cx.lpm.mobile.core.data.widget.AgentWidgetStore
 import cx.lpm.mobile.core.model.Project
+import cx.lpm.mobile.core.push.watch.WatchFeed
 import cx.lpm.mobile.core.testing.TestSession
 import java.util.Base64
 import javax.crypto.Cipher
@@ -66,7 +68,8 @@ class PushNotifierTest {
             t.env.agentTabs.answers,
             LiveNotifier(app, t.prefs, t.macStore),
             t.prefs,
-            DefaultAgentReminders(app, t.session, t.prefs)
+            DefaultAgentReminders(app, t.session, t.prefs),
+            WatchFeed(app, backgroundScope, DemoAlerts(t.session))
         )
         notifier.createChannels()
         return notifier to t

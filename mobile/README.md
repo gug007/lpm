@@ -12,6 +12,7 @@ mobile/
 ├── shared/demo/    # Demo Mode sample files (images) both apps ship
 ├── ios/            # iOS app (SwiftUI) — the reference; see ios/README.md
 ├── android/        # Android app (Kotlin, Jetpack Compose) — see android/PORTING.md
+│                   # (android/wear: lpm Link on Wear OS, fed by the phone app)
 └── parity/         # side-by-side tests: one set of Maestro flows on both apps
 ```
 
@@ -19,6 +20,7 @@ mobile/
 |---|---|---|
 | iOS | `mobile/ios/open.sh` (opens Xcode, runs on your iPhone) | `mobile/ios/run.sh` (physical iPhone, no Xcode) |
 | Android | `cd mobile/android && ./gradlew assembleDebug` | `mobile/android/run.sh` (device or emulator) |
+| Wear OS | `cd mobile/android && ./gradlew :wear:assembleDebug` | `adb -s <watch> install wear/build/outputs/apk/debug/wear-debug.apk` on a watch paired with a phone running the Android app |
 | Both, compared | `node mobile/parity/parity.js all --open` | iPhone simulator + Android emulator, report with paired screenshots |
 
 `node mobile/parity/parity.js doctor` checks the whole toolchain.

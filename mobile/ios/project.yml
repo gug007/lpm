@@ -119,6 +119,9 @@ targets:
         # The live Mac's agents on the Lock Screen and in the Dynamic Island,
         # updated by the Mac through the push relay while the app is away.
         NSSupportsLiveActivities: true
+        # An open tab, for Handoff to another iPhone or iPad paired with the same computer.
+        NSUserActivityTypes:
+          - cx.lpm.mobile.tab
         # Export compliance: standard TLS (wss://) for transport, plus OS-provided
         # primitives (the Keychain and CryptoKit: SHA-256 cert pinning and AES-GCM
         # push-payload decryption). The built-in Tailscale node (liblpmtailnet.a)

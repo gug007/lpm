@@ -6,8 +6,10 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import cx.lpm.mobile.core.data.push.DemoAlerts
 import cx.lpm.mobile.core.data.push.NotificationOpenTarget
 import cx.lpm.mobile.core.data.widget.AgentWidgetStore
+import cx.lpm.mobile.core.push.watch.WatchFeed
 import cx.lpm.mobile.core.testing.TestSession
 import java.util.Base64
 import javax.crypto.Cipher
@@ -62,7 +64,8 @@ class RecapPushTest {
             t.env.agentTabs.answers,
             LiveNotifier(app, t.prefs, t.macStore),
             t.prefs,
-            DefaultAgentReminders(app, t.session, t.prefs)
+            DefaultAgentReminders(app, t.session, t.prefs),
+            WatchFeed(app, backgroundScope, DemoAlerts(t.session))
         )
         notifier.createChannels()
         return notifier to t.credentials.loadPushKey()!!

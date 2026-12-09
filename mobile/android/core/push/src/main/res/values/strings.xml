@@ -41,6 +41,21 @@
     <string name="answer_your_mac">your Mac</string>
     <string name="answer_unknown_mac">This Mac isn\'t on this phone any more.</string>
 
+    <!-- lpm Link on the watch, answered by the phone. -->
+    <string name="watch_update_phone">Update lpm Link on your phone.</string>
+    <string name="watch_answered_already">It was answered or cleared already.</string>
+    <string name="watch_button_gone">That button isn\'t on it any more.</string>
+    <string name="watch_write_first">Write an answer first.</string>
+    <string name="watch_unreachable">Couldn\'t reach %1$s.</string>
+    <string name="watch_talk_say_it">Say what should happen.</string>
+    <string name="watch_talk_no_mac">Open lpm Link on your phone and connect to a Mac.</string>
+    <string name="watch_talk_no_answer">The Mac didn\'t answer. Try again.</string>
+    <string name="watch_talk_update_mac">Update lpm on %1$s to use Talk.</string>
+    <string name="watch_talk_update_your_mac">Update lpm on your Mac to use Talk.</string>
+    <string name="watch_talk_gone">That plan is gone. Make it again.</string>
+    <string name="watch_talk_choice_gone">That choice isn\'t there any more.</string>
+    <string name="watch_talk_finish_on_phone">Finish this plan on your phone.</string>
+
     <!-- A finished turn's notification, pulled open: the files its list leaves out. -->
     <plurals name="alert_more_files">
         <item quantity="one">%d more file</item>

@@ -22,6 +22,7 @@ import cx.lpm.mobile.core.data.push.PushRecap
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.widget.AgentWidgetStore
 import cx.lpm.mobile.core.model.Project
+import cx.lpm.mobile.core.push.watch.WatchFeed
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalTime
 import javax.inject.Inject
@@ -45,7 +46,8 @@ class PushNotifier @Inject constructor(
     private val answers: LastAnswers,
     private val live: LiveNotifier,
     private val prefs: AppPreferences,
-    private val reminders: DefaultAgentReminders
+    private val reminders: DefaultAgentReminders,
+    private val watch: WatchFeed
 ) {
     private val manager = NotificationManagerCompat.from(context)
 
@@ -146,11 +148,15 @@ class PushNotifier @Inject constructor(
 
     /** Withdraw the active Mac's notifications whose news is over. */
     fun reconcile(projects: List<Project>, activeServerId: String?) {
-        DeliveredNotes.stale(delivered(), projects, activeServerId).forEach(::cancel)
+        val stale = DeliveredNotes.stale(delivered(), projects, activeServerId)
+        stale.forEach(::cancel)
+        if (stale.isNotEmpty()) watch.sync()
     }
 
     private fun withdraw(clear: PushClear) {
-        DeliveredNotes.cleared(delivered(), clear).forEach(::cancel)
+        val cleared = DeliveredNotes.cleared(delivered(), clear)
+        cleared.forEach(::cancel)
+        if (cleared.isNotEmpty()) watch.sync()
     }
 
     private fun post(alert: PushAlert, collapseId: String?) {
@@ -160,6 +166,7 @@ class PushNotifier @Inject constructor(
         context.notifyIfAllowed(tag, AlertExtras.NOTIFICATION_ID) {
             context.alertNotification(alert, tag, quiet = quiet).build()
         }
+        watch.sync()
     }
 
     private fun post(notice: PushMacNotice, collapseId: String?) {

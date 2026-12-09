@@ -23,6 +23,7 @@ import cx.lpm.mobile.core.data.push.PushDialog
 import cx.lpm.mobile.core.data.push.PushKind
 import cx.lpm.mobile.core.data.push.PushMacNotice
 import cx.lpm.mobile.core.data.push.PushRecap
+import cx.lpm.mobile.core.push.watch.watchExtender
 
 /** What an alert's notification carries to be opened, answered and withdrawn later. */
 internal object AlertExtras {
@@ -54,6 +55,7 @@ internal object AlertExtras {
     const val CHOICE_DESCRIPTIONS = "alert.choices.description"
     const val CHOICES_INPUT_KEY = "alert.choices.inputKey"
     const val CHOICES_INPUT = "alert.choices.input"
+    const val TERMINAL = "alert.terminal"
 
     /** Alerts share one id; the tag tells them apart. */
     const val NOTIFICATION_ID = 1
@@ -101,6 +103,7 @@ internal fun PushAlert.extras(): Bundle = Bundle().apply {
         putString(AlertExtras.CHOICES_INPUT, it.input)
     }
     ask?.let(::putAsk)
+    putString(AlertExtras.TERMINAL, terminal)
 }
 
 internal fun Bundle.toAlert(): PushAlert? = PushAlert(
@@ -122,7 +125,8 @@ internal fun Bundle.toAlert(): PushAlert? = PushAlert(
     changedFiles = getInt(AlertExtras.CHANGED_FILES),
     dialog = dialog(),
     choices = choices(),
-    ask = ask()
+    ask = ask(),
+    terminal = getString(AlertExtras.TERMINAL).orEmpty()
 )
 
 private fun Bundle.choices(): PushChoices? {
@@ -253,13 +257,15 @@ internal fun Context.alertNotification(
             }
         }
         actions.take(MAX_ACTIONS).forEach(builder::addAction)
+        watchExtender(alert, tag)?.let(builder::extend)
     }
     return builder
 }
 
 /**
- * A limit reminder, Keep awake about to let go or a CI result, as the Mac words it; a tap
- * opens that Mac's Usage screen, its connection page or the project.
+ * A limit reminder, Keep awake about to let go, a CI result or a tab sent from the Mac,
+ * as the Mac words it; a tap opens that Mac's Usage screen, its connection page, the
+ * project or the tab. A tab was asked for just now, so quiet hours don't hold it.
  */
 internal fun Context.macNoticeNotification(
     notice: PushMacNotice,
@@ -267,18 +273,19 @@ internal fun Context.macNoticeNotification(
     quiet: Boolean
 ): NotificationCompat.Builder = macNotification(
     notice.serverId,
-    notice.target,
+    if (notice.target == PushMacNotice.OPEN_TAB) "terminal" else notice.target,
     notice.title,
     notice.body,
     when (notice.target) {
         PushMacNotice.KEEP_AWAKE -> KEEP_AWAKE_CHANNEL
         PushMacNotice.CI -> CI_CHANNEL
-        PushMacNotice.GENERATE -> PushKind.Waiting.channelId
+        PushMacNotice.GENERATE, PushMacNotice.OPEN_TAB -> PushKind.Waiting.channelId
         else -> REMINDER_CHANNEL
     },
     tag,
-    quiet,
-    notice.project
+    quiet && notice.target != PushMacNotice.OPEN_TAB,
+    notice.project,
+    notice.terminalId
 )
 
 /** The weekly recap as the Mac words it; a tap opens that Mac's recap on last week. */
@@ -319,12 +326,14 @@ private fun Context.macNotification(
     channel: String,
     tag: String,
     quiet: Boolean,
-    project: String? = null
+    project: String? = null,
+    terminalId: String? = null
 ): NotificationCompat.Builder {
     val extras = Bundle().apply {
         putString(NotificationOpenTarget.SERVER_ID, serverId)
         putString(NotificationOpenTarget.TARGET, target)
         project?.let { putString(NotificationOpenTarget.PROJECT, it) }
+        terminalId?.let { putString(NotificationOpenTarget.TERMINAL_ID, it) }
     }
     return NotificationCompat.Builder(this, if (quiet) QUIET_CHANNEL else channel)
         .setSmallIcon(R.drawable.ic_stat_lpm)
