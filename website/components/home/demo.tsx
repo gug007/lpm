@@ -14,6 +14,7 @@ import { DemoLoadStatus } from "@/components/home/demo-load-status";
 import { DemoSkeleton } from "@/components/home/demo-skeleton";
 import { DemoAlertsToggle } from "@/components/home/demo-alerts-toggle";
 import { DemoSteps } from "@/components/home/demo-steps";
+import { NOT_LOADING } from "@/components/home/use-demo-frame";
 import { useDemoAlerts } from "@/components/home/use-demo-alerts";
 import { DesktopOnlyPrompt } from "@/components/home/desktop-only-prompt";
 import { WINDOW_FRAME } from "@/components/home/demo-window";
@@ -314,11 +315,12 @@ function DemoStage({
               tourRef={tourRef}
               onTour={setTour}
               onTurnEnd={alerts.onTurnEnd}
-              placeholder={(progress) => (
+              placeholder={(load) => (
                 <DemoSkeleton
+                  load={load}
                   status={
                     <DemoLoadStatus
-                      progress={progress}
+                      load={load}
                       lesson={lesson}
                       onWatch={() => {
                         setWatching(true);
@@ -345,7 +347,10 @@ function DemoStage({
               className={WINDOW_FRAME}
               style={{ height: DEMO_HEIGHT_DESKTOP }}
             >
-              <DemoSkeleton status={<DemoLoadStatus progress={0} />} />
+              <DemoSkeleton
+                load={NOT_LOADING}
+                status={<DemoLoadStatus load={NOT_LOADING} />}
+              />
             </div>
           )}
           {firstScreen && steps}

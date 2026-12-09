@@ -23,7 +23,7 @@ function bootScript(entry: string, code: string, bytes: number): string {
     const percent = Math.min(100, Math.floor((received / ${bytes}) * 100));
     if (percent === reported) return;
     reported = percent;
-    parent.postMessage({ source: ${JSON.stringify(SOURCE)}, type: "progress", fraction: percent / 100 }, location.origin);
+    parent.postMessage({ source: ${JSON.stringify(SOURCE)}, type: "progress", fraction: percent / 100, total: ${bytes} }, location.origin);
   };
   const boot = () => {
     const script = document.createElement("script");

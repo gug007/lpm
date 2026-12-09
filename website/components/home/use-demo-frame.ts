@@ -36,6 +36,17 @@ type Args = {
 
 export type TurnEnd = Extract<AppMessage, { type: "agent" }>;
 
+// How far the app in the frame has got before it can be shown: its code
+// arriving, `fraction` of `total` bytes (null until the first count), then
+// `starting` once all of it has arrived and the app is booting.
+export type DemoLoad = {
+  fraction: number;
+  total: number | null;
+  starting: boolean;
+};
+
+export const NOT_LOADING: DemoLoad = { fraction: 0, total: null, starting: false };
+
 function isAppMessage(data: unknown): data is AppMessage {
   return (
     typeof data === "object" &&
@@ -53,7 +64,7 @@ function toWire(step: TourStep): TourStepWire {
 
 // Hands the page's tour to the app in the frame, cues it once the visitor is
 // looking, and reports back how far it has got. Returns whether the app has
-// booted and can be shown, and how far along that is, from 0 to 1.
+// booted and can be shown, and how far along that is.
 export function useDemoFrame({
   iframeRef,
   tour,
@@ -65,7 +76,10 @@ export function useDemoFrame({
   onTurnEnd,
 }: Args) {
   const [ready, setReady] = useState(false);
-  const [downloaded, setDownloaded] = useState(0);
+  const [download, setDownload] = useState<Omit<DemoLoad, "starting">>({
+    fraction: 0,
+    total: null,
+  });
   const hooksRef = useRef({ onState, onInteract, onTurnEnd });
   // Read when the app asks for it rather than on every render: a page hands
   // the same tour in for the life of the frame.
@@ -97,7 +111,7 @@ export function useDemoFrame({
       if (!isAppMessage(event.data)) return;
       const message = event.data;
       if (message.type === "progress") {
-        setDownloaded(message.fraction);
+        setDownload({ fraction: message.fraction, total: message.total ?? null });
         return;
       }
       if (message.type === "agent") {
@@ -176,7 +190,10 @@ export function useDemoFrame({
 
   return {
     shown: ready,
-    // The download is most of the wait, but the app still has to boot after it.
-    progress: ready ? 0.95 : downloaded * 0.9,
+    load: {
+      fraction: download.fraction,
+      total: download.total,
+      starting: download.fraction >= 1,
+    },
   };
 }

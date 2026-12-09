@@ -4,7 +4,7 @@ import { useRef, type ReactNode, type Ref } from "react";
 import { DemoHintPill } from "./demo-hint-pill";
 import { WINDOW_FRAME } from "./demo-window";
 import type { Tour, TourHandle, TourState } from "./tour";
-import { useDemoFrame, type TurnEnd } from "./use-demo-frame";
+import { useDemoFrame, type DemoLoad, type TurnEnd } from "./use-demo-frame";
 import { useOnScreen } from "./use-on-screen";
 import { useScrolled } from "./use-scrolled";
 import { useHintExpiry, useTourHint } from "./use-tour-hint";
@@ -23,8 +23,8 @@ type Props = {
   tourRef?: Ref<TourHandle>;
   onTour?: (state: TourState) => void;
   // What covers the frame until the app inside it has booted, given how far
-  // along that is, from 0 to 1.
-  placeholder?: (progress: number) => ReactNode;
+  // along that is.
+  placeholder?: (load: DemoLoad) => ReactNode;
   // Takes over the window while the app carries on underneath.
   cover?: ReactNode;
   onTurnEnd?: (turn: TurnEnd) => void;
@@ -57,7 +57,7 @@ export function DemoFrame({
   const parked = onScreen.parked && !cover;
   const scrolled = useScrolled(SCROLL_CUE_PX);
   const pill = useTourHint(tour);
-  const { shown, progress } = useDemoFrame({
+  const { shown, load } = useDemoFrame({
     iframeRef,
     tour,
     // The visitor is looking: the window is in view and they have scrolled
@@ -89,7 +89,7 @@ export function DemoFrame({
       />
       {!shown && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#1a1a1a]">
-          {placeholder?.(progress) ?? (
+          {placeholder?.(load) ?? (
             <span aria-hidden="true" className="text-[13px] text-[#919191]">
               Loading demo…
             </span>
