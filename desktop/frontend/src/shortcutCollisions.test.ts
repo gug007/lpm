@@ -69,7 +69,7 @@ describe("built-in chords on macOS", () => {
       "cmd+b", "cmd+t", "cmd+y", "cmd+shift+y", "cmd+w", "cmd+d", "cmd+shift+d", "cmd+f", "cmd+i",
       "cmd+shift+r", "cmd+shift+m", "cmd+shift+k", "cmd+shift+e", "cmd+shift+j", "cmd+p",
       "cmd+=", "cmd++", "cmd+-", "cmd+0", "cmd+shift+v", "cmd+alt+r",
-      "cmd+alt+c", "cmd+alt+shift+c", "cmd+alt+arrowup", "cmd+alt+arrowdown",
+      "cmd+alt+c", "cmd+alt+shift+c", "cmd+alt+x", "cmd+alt+arrowup", "cmd+alt+arrowdown",
       "cmd+e", "cmd+shift+n", "cmd+s", "cmd+shift+l", "cmd+shift+s",
       "cmd+shift+p", "cmd+,", "cmd+/", "cmd+c", "cmd+v", "cmd+x", "cmd+a", "cmd+z",
       "cmd+shift+z", "cmd+q", "cmd+m", "cmd+h", "cmd+o",
