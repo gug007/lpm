@@ -1,0 +1,53 @@
+name: IndexNow
+
+# After each production deploy of lpm.cx, tells Bing and the other IndexNow
+# engines which pages changed (website/scripts/indexnow.mjs). The script diffs
+# the live sitemap against the copy it kept from the last run in the Actions
+# cache; with no copy it sends the pages modified in the last two days.
+
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "lpm.cx pages to submit, space-separated (empty: what changed since the last run)"
+        required: false
+        default: ""
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: website/scripts
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - uses: actions/cache/restore@v4
+        with:
+          path: .indexnow
+          key: indexnow-${{ github.run_id }}
+          restore-keys: indexnow-
+      - name: Submit changed pages
+        run: |
+          read -ra urls <<< "$URLS"
+          node website/scripts/indexnow.mjs --state .indexnow/sitemap.json "${urls[@]}"
+        env:
+          URLS: ${{ inputs.urls }}
+      - uses: actions/cache/save@v4
+        if: hashFiles('.indexnow/sitemap.json') != ''
+        with:
+          path: .indexnow
+          key: indexnow-${{ github.run_id }}
