@@ -1,7 +1,7 @@
 ---
 name: lpm-cli
 version: 1.22.0
-description: "Operate lpm-managed projects through the `lpm` CLI: start or stop projects and services, inspect logs and agent status, wait for readiness, run actions, manage scheduled automations and `/name` skills made in lpm, duplicate projects into standalone copies or create linked Git worktrees, make images (Nano Banana, GPT Image) or speech audio with the keys saved in lpm, and use websites through the project's agent browser (`LPM_BROWSER`), which keeps the user's sign-ins. Use when the user asks to operate or inspect lpm runtime state, manage lpm automations or lpm skills, make an image or audio file, or when a task needs a website, especially one that needs signing in: before asking the user to sign in to a site, with any browser tool (Claude in Chrome included), run `lpm signin`, which types the login they saved in lpm. `LPM_PROJECT_NAME` alone is not a trigger. For editing YAML configuration, use `lpm-config`."
+description: "Operate lpm projects with the `lpm` CLI: start or stop projects and services, check logs and agent status, run actions, manage automations and lpm `/name` skills, duplicate projects or create Git worktrees, make images or speech audio, and use websites in the project's agent browser (`LPM_BROWSER`), which keeps the user's sign-ins. Use for lpm runtime state, automations, skills, images, audio or websites. Before asking the user to sign in to a site, with any browser tool (Claude in Chrome included), run `lpm signin`. `LPM_PROJECT_NAME` alone is not a trigger. For YAML config, use `lpm-config`."
 ---
 
 `lpm` is a command-line companion to the lpm desktop app. Verify it is available with `lpm --version`; if it is missing, install it from the lpm app's Settings.
