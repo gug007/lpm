@@ -130,10 +130,21 @@ describe("an MCP server's form", () => {
     expect(mcpFormWrites(form(ON_DECLINE), { kind: "field", to: -1 })).toEqual([LEFT, UP, UP, UP, UP]);
   });
 
+  it("refuses a field past the one beyond either end", () => {
+    const shown = form(FRESH);
+    for (const to of [-2, shown.fields.length + 1, 1.5, Number.MAX_SAFE_INTEGER]) {
+      expect(mcpFormWrites(shown, { kind: "field", to })).toEqual([]);
+    }
+  });
+
   it("types over a text field's words", () => {
     expect(mcpFormWrites(form(FRESH), { kind: "text", text: "teal" })).toEqual(["teal"]);
     expect(mcpFormWrites(form(REQUIRED), { kind: "text", text: "teal" })).toEqual(["\x7f", "\x7f", "\x7f", "teal"]);
     expect(mcpFormWrites(form(TOGGLE), { kind: "text", text: "teal" })).toEqual([]);
+    // As the Mac takes it from a phone: one line, no control keys, and no space
+    // at either end, which the row hides from the next change's clearing.
+    expect(mcpFormWrites(form(FRESH), { kind: "text", text: "two\nlines\x1b[A" })).toEqual(["two lines[A"]);
+    expect(mcpFormWrites(form(FRESH), { kind: "text", text: " hello \n" })).toEqual(["hello"]);
   });
 
   it("opens a list, picks in it and closes it", () => {
@@ -160,5 +171,116 @@ describe("an MCP server's form", () => {
     expect(mcpFormWrites(form(MANY_OPEN), { kind: "accept" })).toEqual([LEFT, DOWN, DOWN, "\r"]);
     expect(mcpFormWrites(form(ON_DECLINE), { kind: "accept" })).toEqual([LEFT, "\r"]);
     expect(mcpFormWrites(form(ON_DECLINE), { kind: "decline" })).toEqual(["\r"]);
+  });
+});
+
+// Captured from Claude Code 2.1.340 in an 80-column pane (2026-12-09), where the
+// hint reads the other way round, a field's description sits faint under it, a
+// request may have no fields at all, and a server may ask to open a link.
+const HINT_340 = "  ↑/↓ to navigate · Backspace to unset · Esc to cancel";
+const ORDER_HEAD = [RULE, "  MCP server “asker” requests your input", "  Fill in your order details", ""];
+const ORDER = [
+  ...ORDER_HEAD,
+  "  ❯ Name*:      Type something…",
+  "                Who the order is for",
+  "                This field is required",
+  "    Size*:      not set",
+  "                This field is required",
+  "    Quantity:   not set",
+  "    Gift wrap:  not set",
+  "    Extras:     not set",
+  "",
+  "    Accept    Decline",
+  "",
+  HINT_340,
+];
+const EXTRAS_OPEN = [
+  ...ORDER_HEAD,
+  "    Name*:      Ada Lovelace",
+  "                Who the order is for",
+  "    Size*:      L",
+  "    Quantity:   2",
+  "    Gift wrap:  Yes",
+  "  ❯ Extras:     ▾",
+  "                  ☒ Card",
+  "                  ☐ Ribbon",
+  "                ❯ ☒ Bow",
+  "",
+  "    Accept    Decline",
+  "",
+  "  ↑/↓ to navigate · Backspace to unset · Space to toggle · Esc to cancel",
+];
+const CONFIRM = [
+  RULE,
+  "  MCP server “asker” requests your input",
+  "  Delete the staging database?",
+  "",
+  "    Accept  ❯ Decline",
+  "",
+  "  ↑/↓ to navigate · Esc to cancel",
+];
+const OPEN_URL = [
+  RULE,
+  "  MCP server “asker” wants to open a URL",
+  "",
+  "  Sign in to the shop admin to continue",
+  "",
+  "  https://example.com/login",
+  "",
+  "  ❯ Accept    Decline",
+  "",
+  "  ←/→ to switch · Esc to cancel",
+];
+const faint = (line: string) => line.trim() === "Who the order is for";
+
+describe("an MCP server's request in Claude Code 2.1.340", () => {
+  it("tells a field's faint description from what's wrong with it", () => {
+    const order = readMcpForm(ORDER, faint)!;
+    expect(order.message).toBe("Fill in your order details");
+    expect(order.fields[0]).toEqual({
+      label: "Name",
+      required: true,
+      value: "",
+      current: true,
+      kind: "text",
+      description: "Who the order is for",
+      error: "This field is required",
+    });
+    expect(order.fields[1]).toMatchObject({ label: "Size", error: "This field is required" });
+    expect(order.fields[1].description).toBeUndefined();
+    const extras = readMcpForm(EXTRAS_OPEN, faint)!.fields;
+    expect(extras[0]).toMatchObject({ value: "Ada Lovelace", description: "Who the order is for" });
+    expect(extras[0].error).toBeUndefined();
+    expect(extras[4]).toMatchObject({ kind: "list", many: true, value: "Card, Bow" });
+    expect(mcpFormWrites(readMcpForm(EXTRAS_OPEN, faint)!, { kind: "choose", to: 1 })).toEqual([UP, " "]);
+  });
+
+  it("stays the same dialog when the highlight leaves a described field", () => {
+    const fresh = ORDER.filter((line) => !line.includes("required"));
+    const onSize = fresh.map((line) =>
+      line.replace("  ❯ Name*:", "    Name*:").replace("    Size*:      not set", "  ❯ Size*:      ▸ not set"),
+    );
+    expect(sameDialog(parseAgentDialog(fresh, 80, faint), parseAgentDialog(onSize, 80, faint))).toBe(true);
+  });
+
+  it("asks a question with no fields, answered with Accept or Decline", () => {
+    const confirm = form(CONFIRM);
+    expect(confirm).toMatchObject({ message: "Delete the staging database?", fields: [], button: "decline" });
+    expect(parseAgentDialog(CONFIRM, 80)?.question).toBe("Delete the staging database?");
+    expect(mcpFormWrites(confirm, { kind: "accept" })).toEqual([LEFT, "\r"]);
+    expect(mcpFormWrites(confirm, { kind: "decline" })).toEqual(["\r"]);
+  });
+
+  it("asks to open a link, shown whole", () => {
+    const link = form(OPEN_URL);
+    expect(link).toMatchObject({
+      server: "asker",
+      message: "Sign in to the shop admin to continue",
+      url: ["https://example.com/login"],
+      fields: [],
+      button: "accept",
+    });
+    expect(mcpFormWrites(link, { kind: "accept" })).toEqual(["\r"]);
+    expect(mcpFormWrites(link, { kind: "decline" })).toEqual([RIGHT, "\r"]);
   });
 });

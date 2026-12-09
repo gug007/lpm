@@ -322,14 +322,14 @@ describe("answerKeys", () => {
     expect(answerKeys(moved, dialog.options[0])).toBe("\x1b[A\r");
   });
 
-  it("types the number, adds Enter beside a preview, and Tab for Submit", () => {
+  it("types the number, adds Enter beside a preview, and Tab and Enter for Submit", () => {
     const plain = parseAgentDialog(CLAUDE_ASK, COLS)!;
     expect(answerKeys(plain, plain.options[1])).toBe("2");
     const preview = parseAgentDialog(CLAUDE_ASK_PREVIEW, COLS)!;
     expect(answerKeys(preview, preview.options[1])).toBe("2\r");
     const many = parseAgentDialog(CLAUDE_ASK_MANY, COLS)!;
     expect(answerKeys(many, many.options[0])).toBe("1");
-    expect(answerKeys(many, many.submit!)).toBe("\t");
+    expect(answerKeys(many, many.submit!)).toBe("\t\r");
   });
 });
 

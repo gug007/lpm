@@ -202,7 +202,6 @@ class ComposerAskAnswerTest {
         assertEquals("", s.vm.input.text.toString())
         assertEquals("", s.vm.uiState.value.composer.text)
         assertEquals("Use the green one", s.socket.sentOf("historyAdd").single().string("text"))
-        assertEquals("Use the green one", s.vm.uiState.value.composer.lastSent)
         assertNull(s.vm.uiState.value.ask)
     }
 

@@ -55,6 +55,10 @@ pub struct AgentDialog {
     pub question: String,
     /// What the dialog is about — the command, the file, the reason — top first.
     pub details: Vec<String>,
+    /// The rest of what it is about, past `details`, for a reader with room for
+    /// it: an MCP tool's description under its name, say.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub more: Vec<String>,
     pub options: Vec<AgentDialogOption>,
     /// Claude Code draws a preview beside the options: a number only moves to
     /// its option, and Enter answers.
@@ -76,9 +80,13 @@ pub struct AgentDialog {
     /// The note a preview's question takes with its answer ("" for none yet).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// An MCP server's form, in place of options: `question` is its message.
+    #[serde(rename = "mcpForm", skip_serializing_if = "Option::is_none")]
+    pub mcp_form: Option<McpForm>,
 }
 
 pub use form::{form_writes, read_screen, AgentDialogTab, FormAction};
+pub use mcp::{writes as mcp_form_writes, McpForm, McpFormAction};
 pub use input::{input_writes, off_chat_row, off_own_answer};
 
 /// The key a pick-many question's `submit` types.
@@ -304,10 +312,14 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
         }
         (tabs, _) => tabs,
     };
-    let (question, details) = review.unwrap_or_else(|| split_body(&body, cols));
+    let (question, details, more) = match review {
+        Some((question, details)) => (question, details, Vec::new()),
+        None => split_body(&body, cols),
+    };
     Some(AgentDialog {
         question,
         details,
+        more,
         options,
         submit,
         tabs,
@@ -357,23 +369,40 @@ pub fn refuses(option: &AgentDialogOption) -> bool {
 /// What to type to pick `option` of `dialog`, as `dialog` shows on screen now:
 /// without numbers, the arrow keys from the highlighted option to it, and Enter
 /// — as also where a number can't pick, from a text box or to a row drawn
-/// without one (`input::arrow_answer`).
+/// without one (`input::arrow_answer`). On a question of its own Tab only moves
+/// the highlight to Submit, which Enter then presses; on a form of several it
+/// goes straight on to the next question, where Enter would answer that one.
 pub fn answer_keys(dialog: &AgentDialog, option: &AgentDialogOption) -> String {
     if dialog.unnumbered {
         unnumbered::answer_keys(dialog, option)
     } else if let Some(keys) = input::arrow_answer(dialog, option) {
         keys
-    } else if dialog.previews && !option.typed {
+    } else if (dialog.previews && !option.typed)
+        || (option.key == SUBMIT_KEY && !several_questions(dialog))
+    {
         format!("{}\r", option.key)
     } else {
         option.key.clone()
     }
 }
 
+/// A form's tabs are its questions, then Submit; a question of its own has
+/// none, or its one beside Submit.
+fn several_questions(dialog: &AgentDialog) -> bool {
+    dialog.tabs.as_ref().is_some_and(|tabs| tabs.len() > 2)
+}
+
 /// Names a dialog by its question and choices, as `sameDialog` compares them:
 /// the cursor moving between options leaves it unchanged, a box ticked doesn't.
 pub fn fingerprint(dialog: &AgentDialog) -> String {
     let mut text = format!("{}\0{}", dialog.question, dialog.details.join("\n"));
+    for line in &dialog.more {
+        text.push('\n');
+        text.push_str(line);
+    }
+    if let Some(form) = &dialog.mcp_form {
+        text.push_str(&mcp::fingerprint(form));
+    }
     for option in &dialog.options {
         text.push('\0');
         text.push_str(&option.key);
@@ -427,6 +456,9 @@ use body::{join_rows, read_body, split_body};
 #[path = "agent_dialog_form.rs"]
 mod form;
 
+#[path = "agent_dialog_mcp.rs"]
+mod mcp;
+
 #[cfg(test)]
 #[path = "agent_dialog_fixtures.rs"]
 mod fixtures;
@@ -454,3 +486,7 @@ mod input_tests;
 #[cfg(test)]
 #[path = "agent_dialog_titles_tests.rs"]
 mod titles_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_mcp_tests.rs"]
+mod mcp_tests;

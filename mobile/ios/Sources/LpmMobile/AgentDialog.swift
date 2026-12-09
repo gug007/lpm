@@ -68,6 +68,11 @@ struct AgentDialog: Equatable {
     let question: String
     let details: [String]
     let options: [AgentDialogOption]
+    /// The rest of what it is about, past `details`, for a card with room for it:
+    /// an MCP tool's description under its name.
+    var more: [String] = []
+    /// An MCP server's form, in place of options: `question` is its message.
+    var mcpForm: McpForm? = nil
     /// A pick-many question's way on: "Submit", or "Next" when another question follows.
     var submit: AgentDialogOption? = nil
     /// A form's questions, then Submit (PROTOCOL.md, A question form).
@@ -115,8 +120,11 @@ extension AgentDialog {
     init?(_ o: [String: Any]?) {
         guard let o, let id = o["id"] as? String, !id.isEmpty else { return nil }
         let options = (o["options"] as? [[String: Any]] ?? []).compactMap(AgentDialogOption.init)
-        guard options.count >= 2 else { return nil }
+        let mcpForm = McpForm(o["mcpForm"] as? [String: Any])
+        guard options.count >= 2 || mcpForm != nil else { return nil }
         self.id = id
+        self.mcpForm = mcpForm
+        more = o["more"] as? [String] ?? []
         question = o["question"] as? String ?? ""
         details = o["details"] as? [String] ?? []
         self.options = options

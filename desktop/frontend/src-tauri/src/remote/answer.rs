@@ -24,10 +24,14 @@ const PICK: &str = "pick";
 const FORM: &str = "form";
 /// An answer written in one of the dialog's text boxes.
 const INPUT: &str = "input";
+/// A field of an MCP server's form filled in, or the form sent (`McpFormAction`).
+const MCP_FORM: &str = "mcpForm";
 
 /// Between the writes of one form action or written answer, so the terminal
 /// reads each key apart.
 const FORM_WRITE_GAP: Duration = Duration::from_millis(60);
+/// An MCP form works out what a key does from what it drew for the key before.
+const MCP_FORM_WRITE_GAP: Duration = Duration::from_millis(200);
 
 /// Anything longer belongs in the app's composer.
 const MAX_REPLY_CHARS: usize = 4000;
@@ -50,6 +54,7 @@ struct Request {
     option: String,
     dialog: String,
     form: Option<crate::agent_dialog::FormAction>,
+    mcp_form: Option<crate::agent_dialog::McpFormAction>,
     /// For an input: send the text with a yes (a plan approved with feedback).
     approve: bool,
 }
@@ -134,6 +139,9 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
         form: v
             .get("form")
             .and_then(|f| serde_json::from_value(f.clone()).ok()),
+        mcp_form: v
+            .get("mcpForm")
+            .and_then(|f| serde_json::from_value(f.clone()).ok()),
         approve: v.get("approve").and_then(Value::as_bool).unwrap_or(false),
     };
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
@@ -176,7 +184,17 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             prompt_still_open(&entries, r)?;
             let action = r.form.as_ref().ok_or("This answer isn't one lpm knows.")?;
             let writes = super::dialog::form_still_shown(hub, app, &r.terminal, &r.dialog, action)?;
-            write_apart(app, &r.terminal, &writes)
+            write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP)
+        }
+        MCP_FORM => {
+            prompt_still_open(&entries, r)?;
+            let action = r
+                .mcp_form
+                .as_ref()
+                .ok_or("This answer isn't one lpm knows.")?;
+            let writes =
+                super::dialog::mcp_form_still_shown(hub, app, &r.terminal, &r.dialog, action)?;
+            write_apart(app, &r.terminal, &writes, MCP_FORM_WRITE_GAP)
         }
         INPUT => {
             prompt_still_open(&entries, r)?;
@@ -189,7 +207,7 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
                 &r.text,
                 r.approve,
             )?;
-            write_apart(app, &r.terminal, &writes)
+            write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP)
         }
         REPLY => {
             let text = reply_text(&r.text)?;
@@ -205,10 +223,15 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
     }
 }
 
-fn write_apart(app: &AppHandle, terminal: &str, writes: &[String]) -> Result<(), String> {
+fn write_apart(
+    app: &AppHandle,
+    terminal: &str,
+    writes: &[String],
+    gap: Duration,
+) -> Result<(), String> {
     for (i, keys) in writes.iter().enumerate() {
         if i > 0 {
-            std::thread::sleep(FORM_WRITE_GAP);
+            std::thread::sleep(gap);
         }
         crate::pty::remote_write(app, terminal, keys).map_err(|_| gone())?;
     }
@@ -237,7 +260,7 @@ fn prompt_still_open(entries: &[StatusEntry], r: &Request) -> Result<(), String>
 /// Answers checked against the dialog still on screen (`super::dialog`), so
 /// they suit any agent's dialog, a question form's included.
 fn answers_dialog(action: &str) -> bool {
-    matches!(action, PICK | FORM | INPUT)
+    matches!(action, PICK | FORM | INPUT | MCP_FORM)
 }
 
 fn reply_text(text: &str) -> Result<String, String> {

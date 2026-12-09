@@ -21,6 +21,7 @@ fn request(action: &str) -> Request {
         option: String::new(),
         dialog: String::new(),
         form: None,
+        mcp_form: None,
         approve: false,
     }
 }

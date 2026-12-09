@@ -3,6 +3,7 @@ import { actOnAgentDialog, actOnMcpForm, answerAgentDialog, useAgentDialog, writ
 import { refuses, sameDialog, type AgentDialog, type AgentDialogOption } from "../../agentDialog";
 import type { FormAction } from "../../agentDialogForm";
 import type { McpFormAction } from "../../agentDialogMcpForm";
+import type { ClosingQuestion } from "../../conversation/closingQuestion";
 import { amendBox } from "../../agentDialogInput";
 import { askKey } from "../../conversation/askKeys";
 import { sameQuestion, stepAsked } from "../../conversation/ask";
@@ -20,12 +21,9 @@ import { ConversationAskOption } from "./ConversationAskOption";
 import { ConversationAskPreview } from "./ConversationAskPreview";
 import { ConversationAskStep } from "./ConversationAskStep";
 import { ConversationAskTabs } from "./ConversationAskTabs";
+import { ConversationAskQuestion } from "./ConversationAskQuestion";
 import { ConversationScreenTail } from "./ConversationScreenTail";
-
-// A plain surface, so the question and its answers read; the amber is left to
-// the ring, the header and the answer ↵ would pick.
-const ASK_CARD =
-  "bg-[color-mix(in_srgb,var(--text-primary)_4%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_32%,transparent),0_8px_24px_rgba(0,0,0,0.14)] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--accent-amber)_70%,transparent),0_8px_24px_rgba(0,0,0,0.14)]";
+import { ASK_CARD } from "./conversationScope";
 
 const NO_STEPS: ToolItem[] = [];
 // After a form action's keys, before the next is worked out from the screen.
@@ -51,12 +49,14 @@ const ends = (dialog: AgentDialog, option: AgentDialogOption) =>
 // shown whole so approving it is approving what it does; saying no moves to the
 // message box, for what to do instead. `late`, once the agent's status moved on:
 // the question as long as it is still on screen, and nothing once it's gone.
+// With no dialog on screen, `question`, the one its reply ends on, is asked here.
 export function ConversationAsk({
   terminalId,
   agent,
   since,
   steps = NO_STEPS,
   late = false,
+  question = null,
   onAsking,
   onShowTerminal,
 }: {
@@ -66,6 +66,8 @@ export function ConversationAsk({
   since: number | null;
   steps?: ToolItem[];
   late?: boolean;
+  /** What the agent's last reply asks, when it waits at its own input. */
+  question?: ClosingQuestion | null;
   /** While `late`: whether there is a question shown. */
   onAsking?: (asking: boolean) => void;
   onShowTerminal: () => void;
@@ -115,6 +117,18 @@ export function ConversationAsk({
   const header = (
     <ConversationAskHeader agent={agent} asking={!!dialog} since={since} onShowTerminal={onShowTerminal} />
   );
+  if (!dialog && question) {
+    return (
+      <ConversationAskQuestion
+        key={question.question}
+        terminalId={terminalId}
+        agent={agent}
+        since={since}
+        question={question}
+        onShowTerminal={onShowTerminal}
+      />
+    );
+  }
   if (!dialog) {
     return (
       <div className="flex flex-col gap-2">

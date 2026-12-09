@@ -313,14 +313,15 @@ function readUnnumbered(lines: string[], cols: number): AgentDialog | null {
 }
 
 /** The dialog at the bottom of `lines` (the screen's rows, top first), or null
- *  when the screen ends in anything else. `cols` is the screen's width. */
-export function parseAgentDialog(lines: string[], cols: number): AgentDialog | null {
+ *  when the screen ends in anything else. `cols` is the screen's width; `faint`
+ *  says whether a row is drawn faint. */
+export function parseAgentDialog(lines: string[], cols: number, faint?: (line: string) => boolean): AgentDialog | null {
   const last = lines.findLastIndex((line) => !isBlank(line));
-  return parseRows(last >= 0 && NAMED_RULE.test(lines[last]) ? lines.slice(0, last) : lines, cols);
+  return parseRows(last >= 0 && NAMED_RULE.test(lines[last]) ? lines.slice(0, last) : lines, cols, faint);
 }
 
-function parseRows(lines: string[], cols: number): AgentDialog | null {
-  const mcpForm = readMcpForm(lines);
+function parseRows(lines: string[], cols: number, faint?: (line: string) => boolean): AgentDialog | null {
+  const mcpForm = readMcpForm(lines, faint);
   if (mcpForm) return { question: mcpForm.message, details: [], options: [], mcpForm };
   const chat = cutChatRow(lines);
   const ruled = chat && readNumbered(chat.rows, cols);
@@ -348,7 +349,9 @@ export function keyLabel(option: AgentDialogOption): string {
 /** What to type to pick `option` of `dialog`, as `dialog` shows on screen now:
  *  without numbers, the arrow keys from the highlighted option to it, and Enter
  *  — as also where a number can't pick, from a text box or to a row drawn
- *  without one (arrowAnswer). */
+ *  without one (arrowAnswer). On a question of its own Tab only moves the
+ *  highlight to Submit, which Enter then presses; on a form of several it goes
+ *  straight on to the next question, where Enter would answer that one. */
 export function answerKeys(dialog: AgentDialog, option: AgentDialogOption): string {
   if (dialog.unnumbered) {
     const at = dialog.options.findIndex((o) => o.selected);
@@ -357,8 +360,13 @@ export function answerKeys(dialog: AgentDialog, option: AgentDialogOption): stri
   }
   const arrows = arrowAnswer(dialog, option);
   if (arrows !== null) return arrows;
-  return dialog.previews && !option.typed ? `${option.key}\r` : option.key;
+  const enter = (dialog.previews && !option.typed) || (option.key === SUBMIT_KEY && !severalQuestions(dialog));
+  return enter ? `${option.key}\r` : option.key;
 }
+
+// A form's tabs are its questions, then Submit; a question of its own has none,
+// or its one beside Submit.
+const severalQuestions = (dialog: AgentDialog) => (dialog.tabs?.length ?? 0) > 2;
 
 const tabsText = (d: AgentDialog) => d.tabs?.map((t) => `${t.done ? "+" : "-"}${t.current ? "*" : ""}${t.label}`).join("\0");
 

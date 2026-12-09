@@ -325,6 +325,20 @@ pub fn read_screen(output: &str, cols: u16, rows: u16) -> Option<AgentDialog> {
     grid.track_highlight();
     Parser::default().feed(output.as_bytes(), &mut grid);
     let lines = grid.screen_rows();
+    let typed = std::cell::OnceCell::new();
+    let faint = |i: usize| {
+        let typed = typed.get_or_init(|| super::typed_screen_rows(output, cols, rows));
+        typed
+            .get(i)
+            .is_some_and(|row: &String| row.trim().is_empty())
+    };
+    if let Some(form) = super::mcp::read(&lines, &faint) {
+        return Some(AgentDialog {
+            question: form.message.clone(),
+            mcp_form: Some(form),
+            ..Default::default()
+        });
+    }
     let mut dialog = parse(&lines, cols.into())?;
     if let Some(tabs) = dialog
         .tabs

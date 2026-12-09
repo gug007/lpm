@@ -237,14 +237,14 @@ fn reads_a_pick_many_question_with_the_cursor_on_next() {
 }
 
 #[test]
-fn types_the_number_enter_beside_a_preview_and_tab_for_submit() {
+fn types_the_number_enter_beside_a_preview_and_tab_and_enter_for_submit() {
     let plain = parse(CLAUDE_ASK, COLS).unwrap();
     assert_eq!(answer_keys(&plain, &plain.options[1]), "2");
     let preview = parse(CLAUDE_ASK_PREVIEW, COLS).unwrap();
     assert_eq!(answer_keys(&preview, &preview.options[1]), "2\r");
     let many = parse(CLAUDE_ASK_MANY, COLS).unwrap();
     assert_eq!(answer_keys(&many, &many.options[0]), "1");
-    assert_eq!(answer_keys(&many, many.submit.as_ref().unwrap()), "\t");
+    assert_eq!(answer_keys(&many, many.submit.as_ref().unwrap()), "\t\r");
 }
 
 #[test]

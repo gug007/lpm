@@ -88,7 +88,7 @@ class AgentAnswers @Inject constructor(
         val s = session ?: return null
         val state = s.state.value
         val record = state.activeRecord ?: return null
-        if (!state.isReady || state.demoMode || record.via != null) return null
+        if (!state.isReady || record.via != null) return null
         if (serverId.isNullOrEmpty() || record.serverId != serverId) return null
         val client = s.client ?: return null
         if (LpmClient.ANSWER_AGENT_FEATURE !in client.hostFeatures) return null

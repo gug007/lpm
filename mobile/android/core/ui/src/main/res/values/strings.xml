@@ -57,6 +57,27 @@
     <string name="ui_agent_ask_own_choice">Your own choice</string>
     <string name="ui_agent_ask_add_own_choice">Add your own choice…</string>
     <string name="ui_agent_ask_tell_what_to_do_next">Tell %1$s what to do next…</string>
+    <string name="ui_mcp_form_from">From the %1$s MCP server</string>
+    <string name="ui_mcp_form_url_hint">Accept opens it in your Mac’s browser.</string>
+    <plurals name="ui_mcp_form_more_above">
+        <item quantity="one">%1$d more above</item>
+        <item quantity="other">%1$d more above</item>
+    </plurals>
+    <plurals name="ui_mcp_form_more_below">
+        <item quantity="one">%1$d more below</item>
+        <item quantity="other">%1$d more below</item>
+    </plurals>
+    <string name="ui_mcp_form_not_set">Not set</string>
+    <string name="ui_mcp_form_placeholder">Type something</string>
+    <string name="ui_mcp_form_set">Set</string>
+    <string name="ui_mcp_form_choose">Choose…</string>
+    <string name="ui_mcp_form_clear">Clear</string>
+    <string name="ui_mcp_form_done">Done</string>
+    <string name="ui_mcp_form_yes">Yes</string>
+    <string name="ui_mcp_form_no">No</string>
+    <string name="ui_mcp_form_accept">Accept</string>
+    <string name="ui_mcp_form_decline">Decline</string>
+    <string name="ui_mcp_form_fills">Fills in this field</string>
     <string name="ui_agent_ask_tell_what_to_do_instead">Tell %1$s what to do instead…</string>
     <string name="ui_agent_ask_hint_composer">Writes the answer in the message box</string>
     <string name="ui_agent_ask_hint_field">Opens a field to write an answer</string>

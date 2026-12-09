@@ -184,7 +184,10 @@ fun AgentAskCard(
         if (step != null) {
             step()
         } else {
-            dialog.details.forEachIndexed { index, detail ->
+            (if (clampDetails) dialog.details else dialog.details + dialog.more).forEachIndexed {
+                    index,
+                    detail
+                ->
                 Text(
                     text = detail,
                     modifier = Modifier.pointerInput(dialog.id, index) {
@@ -313,7 +316,7 @@ fun AgentAskCard(
 
 /** "Sent", or why the pick didn't land, under the options. */
 @Composable
-private fun StatusLine(text: String, @DrawableRes icon: Int, tint: Color) {
+internal fun StatusLine(text: String, @DrawableRes icon: Int, tint: Color) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
