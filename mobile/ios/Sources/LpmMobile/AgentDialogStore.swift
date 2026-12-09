@@ -27,6 +27,11 @@ final class AgentDialogStore {
     @ObservationIgnored private var answered: [String: String] = [:]
     /// An MCP form action waiting on the words written before it to show, by terminal id.
     @ObservationIgnored private var queued: [String: McpFormAction] = [:]
+    /// Terminals whose empty chat is on screen, read for what their agent asks
+    /// before it starts: their project, by terminal id.
+    @ObservationIgnored private var starting: [String: String] = [:]
+    /// Terminals that drew since their empty chat's question was last asked for.
+    @ObservationIgnored private var startDrawn: Set<String> = []
     @ObservationIgnored private let timers = GenerationTimeout<String>()
 
     /// How long a pick that reached the Mac may leave its dialog on screen before
@@ -37,6 +42,9 @@ final class AgentDialogStore {
     private static let redraw: TimeInterval = 0.3
     /// Read once more, should the screen have drawn late.
     private static let lateRedraw: TimeInterval = 1.2
+    /// After a terminal draws, before its empty chat's question is read again: a
+    /// dialog draws in a few writes.
+    private static let startRead: TimeInterval = 0.4
 
     private struct Sent {
         let terminal: String
@@ -70,6 +78,10 @@ final class AgentDialogStore {
 
     /// The Mac reads an MCP server's form and fills it in.
     var mcpFormAvailable: Bool { client?.hostFeatures.contains(LpmClient.agentDialogMcpFormFeature) == true }
+    /// The Mac reads the question an agent asks before it starts, and answers it.
+    var startAvailable: Bool {
+        available && client?.hostFeatures.contains(LpmClient.agentDialogStartFeature) == true
+    }
 
     /// The boxes Tab opens on `dialog`'s answers that amend, on a Mac that writes them.
     func amendBoxes(_ dialog: AgentDialog, agent: String) -> [AgentDialogOption] {
@@ -99,6 +111,33 @@ final class AgentDialogStore {
             try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
             if Task.isCancelled { return }
             if read(terminal: terminal, key: key) != nil { return }
+        }
+    }
+
+    /// What an agent asks before it starts, such as whether to trust the folder,
+    /// once the Mac has read it for the tab's empty chat.
+    func startRead(terminal: String) -> AgentDialogRead? {
+        read(terminal: terminal, key: "")
+    }
+
+    /// Asks for what the screen asks while the tab's empty chat is on screen, and
+    /// again a moment after each time the terminal draws: the agent asks it before
+    /// the hooks that would report it waiting (the desktop's ConversationStart).
+    func followStart(project: String, terminal: String) async {
+        guard startAvailable else { return }
+        starting[terminal] = project
+        client?.requestAgentDialog(project: project, terminalId: terminal, start: true)
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+        starting[terminal] = nil
+        startDrawn.remove(terminal)
+    }
+
+    /// `terminal` drew.
+    func output(_ terminal: String) {
+        guard let project = starting[terminal], startDrawn.insert(terminal).inserted else { return }
+        timers.arm("start/\(terminal)", seconds: Self.startRead) { [weak self] in
+            guard let self, self.startDrawn.remove(terminal) != nil else { return }
+            self.client?.requestAgentDialog(project: project, terminalId: terminal, start: true)
         }
     }
 
@@ -276,7 +315,7 @@ final class AgentDialogStore {
 
     private func refresh(_ terminal: String) {
         guard let read = reads[terminal] else { return }
-        client?.requestAgentDialog(project: read.project, terminalId: terminal)
+        client?.requestAgentDialog(project: read.project, terminalId: terminal, start: starting[terminal] != nil)
     }
 
     func handleConnectionReset() {
@@ -287,6 +326,7 @@ final class AgentDialogStore {
         redrawing = []
         answered = [:]
         queued = [:]
+        startDrawn = []
     }
 }
 

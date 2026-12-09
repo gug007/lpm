@@ -100,13 +100,16 @@ internal fun ConversationRoute(
     if (waiting != null) {
         LaunchedEffect(waiting.id, waiting.since) { viewModel.followDialog(waiting.id) }
     }
+    if (state.startsEmpty && state.connected) {
+        LaunchedEffect(viewModel) { viewModel.followStart() }
+    }
     // Read when a row asks, so a call's detail or an image arriving redraws the rows
     // that show it and not every row.
     val details by rememberUpdatedState(state.details)
     val held by rememberUpdatedState(state.held)
     val images by rememberUpdatedState(state.images)
     val pictures = viewModel.media.pictures.collectAsStateWithLifecycle()
-    val ask by rememberUpdatedState(state.ask)
+    val ask by rememberUpdatedState(state.ask ?: state.start)
     val (links, showsImages) = state.links to state.showsImages
     val rewind = rememberConversationRewind(viewModel, onCompose)
     val items by rememberUpdatedState(state.items)

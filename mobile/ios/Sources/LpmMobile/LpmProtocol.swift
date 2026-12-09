@@ -468,8 +468,13 @@ enum Wire {
 
     /// The dialog a waiting agent's terminal shows. Only for a Mac whose
     /// `features` has "agentDialog".
-    static func agentDialog(project: String, terminalId: String) -> String {
-        json(["t": "agentDialog", "project": project, "terminalId": terminalId])
+    /// With `start`, also what the screen asks while nothing waits there: the
+    /// question an agent asks before it starts. Only for a Mac whose `features` has
+    /// "agentDialogStart".
+    static func agentDialog(project: String, terminalId: String, start: Bool = false) -> String {
+        var o: [String: Any] = ["t": "agentDialog", "project": project, "terminalId": terminalId]
+        if start { o["start"] = true }
+        return json(o)
     }
 
     /// An action's popup page and data. `fresh` runs its commands again. Only for a
@@ -490,10 +495,17 @@ enum Wire {
 
     /// Pick one of a dialog's options, naming the report and the dialog it was
     /// picked from, so the Mac types it only while both still stand.
+    /// A read no report stands for is the question asked before the agent starts.
     static func pickAgentDialog(_ read: AgentDialogRead, option: String, reqId: String) -> String {
-        json(["t": "answerAgent", "project": read.project, "terminalId": read.terminalId,
-              "key": read.key, "ts": read.ts, "action": "pick", "option": option,
-              "dialog": read.dialog?.id ?? "", "reqId": reqId])
+        var o: [String: Any] = ["t": "answerAgent", "project": read.project, "terminalId": read.terminalId,
+                                "action": "pick", "option": option, "dialog": read.dialog?.id ?? "", "reqId": reqId]
+        if read.key.isEmpty {
+            o["start"] = true
+        } else {
+            o["key"] = read.key
+            o["ts"] = read.ts
+        }
+        return json(o)
     }
 
     /// Work a question form the way its keys do — a tab, the next question, the

@@ -199,12 +199,15 @@ sealed interface WireSession {
 
     /**
      * The dialog a waiting agent's terminal shows. Only for a Mac whose `features` has
-     * "agentDialog".
+     * "agentDialog"; with [start], also what it shows while nothing waits there, the
+     * question an agent asks before it starts ("agentDialogStart").
      */
-    fun agentDialog(project: String, terminalId: String): String = frame("agentDialog") {
-        put("project", project)
-        put("terminalId", terminalId)
-    }
+    fun agentDialog(project: String, terminalId: String, start: Boolean = false): String =
+        frame("agentDialog") {
+            put("project", project)
+            put("terminalId", terminalId)
+            if (start) put("start", true)
+        }
 
     /**
      * Have Claude Code go back to before [prompt] (the conversation's [item]), passing
@@ -240,8 +243,13 @@ sealed interface WireSession {
         frame("answerAgent") {
             put("project", read.project)
             put("terminalId", read.terminalId)
-            put("key", read.key)
-            put("ts", read.ts)
+            // A read no report stands for is the question asked before the agent starts.
+            if (read.key.isEmpty()) {
+                put("start", true)
+            } else {
+                put("key", read.key)
+                put("ts", read.ts)
+            }
             put("action", "pick")
             put("option", option)
             put("dialog", read.dialog?.id.orEmpty())

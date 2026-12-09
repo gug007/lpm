@@ -26,6 +26,10 @@ pub(super) const AMEND_FEATURE: &str = "agentDialogAmend";
 /// The dialog may be an MCP server's form (`mcpForm`), and `answerAgent` takes
 /// `action: "mcpForm"` to fill it in and send it.
 pub(super) const MCP_FORM_FEATURE: &str = "agentDialogMcpForm";
+/// `agentDialog` with `start` reads the question an agent asks before it starts
+/// (trusting the folder), which comes before the hooks that would report it
+/// waiting, and `answerAgent`'s `pick` with `start` answers it.
+pub(super) const START_FEATURE: &str = "agentDialogStart";
 
 /// The report waiting on `terminal`, if any.
 fn waiting(app: &AppHandle, project: &str, terminal: &str) -> Option<StatusEntry> {
@@ -62,7 +66,8 @@ fn dialog_json(dialog: &AgentDialog) -> Value {
 
 /// `agentDialog`: the report waiting on a terminal and the dialog it shows, or
 /// `dialog: null` when it waits on nothing the screen shows as a choice, with
-/// how the screen ends in `screen`.
+/// how the screen ends in `screen`. With `start` and nothing waiting, the
+/// dialog the screen shows all the same: what the agent asks before it starts.
 pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
     let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
     let (project, terminal) = (field("project"), field("terminalId"));
@@ -82,6 +87,10 @@ pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
             if !tail.is_empty() {
                 out["screen"] = json!(tail);
             }
+        }
+    } else if v.get("start").and_then(Value::as_bool) == Some(true) {
+        if let Some(dialog) = on_screen(hub, app, terminal).filter(|d| d.mcp_form.is_none()) {
+            out["dialog"] = dialog_json(&dialog);
         }
     }
     if let Some(req_id) = v.get("reqId") {

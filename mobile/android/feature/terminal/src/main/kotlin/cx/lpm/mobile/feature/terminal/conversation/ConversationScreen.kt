@@ -97,6 +97,10 @@ internal fun ConversationScreen(
             .background(conversationSurface(background))
             .pointerInput(Unit) { detectTapGestures {} }
     ) {
+        ProvideOpenedRows(remember(state.items) { state.items.lastOrNull { it.isPrompt }?.id }) {
+            Rows(state, actions, meter, onReadUpTo, reading, readingRow, reveal)
+        }
+        // Over the empty list, so what the agent asks before it starts takes taps.
         if (state.isEmpty) {
             if (state.error == null && !state.loaded && state.connected) {
                 ConversationLoading(
@@ -106,11 +110,8 @@ internal fun ConversationScreen(
                         .readable()
                 )
             } else {
-                ConversationPlaceholder(state, Modifier.align(Alignment.Center))
+                ConversationPlaceholder(state, actions, Modifier.align(Alignment.Center))
             }
-        }
-        ProvideOpenedRows(remember(state.items) { state.items.lastOrNull { it.isPrompt }?.id }) {
-            Rows(state, actions, meter, onReadUpTo, reading, readingRow, reveal)
         }
     }
 }

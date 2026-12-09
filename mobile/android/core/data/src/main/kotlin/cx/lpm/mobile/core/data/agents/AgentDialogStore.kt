@@ -86,6 +86,10 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     /** An MCP form action waiting on the words written before it to show, by terminal id. */
     private val queued = mutableMapOf<String, McpFormAction>()
 
+    private val start = AgentDialogStart(timers) { project, terminal ->
+        client?.requestAgentDialog(project, terminal, start = true)
+    }
+
     /**
      * A pick, written answer or form action: its terminal, the dialog it was made in, what
      * it leaves, whether it was written, and who waits on the Mac's word.
@@ -129,6 +133,11 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     val mcpFormAvailable: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_MCP_FORM_FEATURE) == true
 
+    /** The Mac reads the question an agent asks before it starts, and answers it. */
+    val startAvailable: Boolean
+        get() = available &&
+            client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_START_FEATURE) == true
+
     /** The Mac takes words with a permission prompt's yes and no, as Tab amends them. */
     val amendAvailable: Boolean
         get() = inputAvailable &&
@@ -137,6 +146,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     override fun wire(client: LpmClient) {
         client.onAgentDialog = ::apply
         client.onAgentDialogAnswer = ::applyAnswer
+        client.onDrew = start::drew
     }
 
     override fun reset() {
@@ -144,6 +154,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         sent.clear()
         redrawing.clear()
         queued.clear()
+        start.reset()
         mutable.value = AgentDialogState()
     }
 
@@ -159,6 +170,11 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
             delay(seconds * 1_000)
             if (state.value.read(terminal, key) != null) return
         }
+    }
+
+    /** Asks what the tab's empty chat should show while it's on screen ([AgentDialogStart]). */
+    suspend fun followStart(project: String, terminal: String) {
+        if (startAvailable) start.follow(project, terminal)
     }
 
     /** The agent was stopped: what it asked is gone. */
@@ -362,7 +378,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
 
     private fun refresh(terminal: String) {
         val read = state.value.reads[terminal] ?: return
-        client?.requestAgentDialog(read.project, terminal)
+        client?.requestAgentDialog(read.project, terminal, start = terminal in start)
     }
 
     private companion object {

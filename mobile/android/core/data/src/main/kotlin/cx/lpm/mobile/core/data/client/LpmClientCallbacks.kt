@@ -94,6 +94,9 @@ import kotlinx.serialization.json.JsonObject
 abstract class LpmClientCallbacks {
     var onState: ((LpmClient.State) -> Unit)? = null
     var onOutput: ((id: String, data: String) -> Unit)? = null
+
+    /** A terminal drew, after [onOutput]: for what reads its screen again. */
+    var onDrew: ((id: String) -> Unit)? = null
     var onSeed: ((id: String, cols: Int, rows: Int, data: String, reset: Boolean) -> Unit)? = null
     var onControl: ((id: String, owner: ControlOwner?) -> Unit)? = null
     var onExit: ((id: String, code: Int, gone: Boolean) -> Unit)? = null

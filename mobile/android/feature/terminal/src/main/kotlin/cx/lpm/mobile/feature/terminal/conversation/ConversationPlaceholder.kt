@@ -1,11 +1,13 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -13,11 +15,16 @@ import cx.lpm.mobile.feature.terminal.R
 
 /**
  * Where a conversation with no entries shows why: it couldn't be read, or there's
- * nothing in it yet.
+ * nothing in it yet — or what the agent asks before it starts.
  */
 @Composable
-internal fun ConversationPlaceholder(state: ConversationUiState, modifier: Modifier = Modifier) {
+internal fun ConversationPlaceholder(
+    state: ConversationUiState,
+    actions: ConversationActions,
+    modifier: Modifier = Modifier
+) {
     val error = state.error
+    val start = state.start
     when {
         error != null -> EmptyState(
             title = stringResource(R.string.conversation_error),
@@ -28,6 +35,12 @@ internal fun ConversationPlaceholder(state: ConversationUiState, modifier: Modif
 
         // An agent at work shows that instead, under where its answer will land.
         state.loaded && state.live -> Unit
+
+        state.loaded && start != null -> ConversationStartAsk(
+            start,
+            actions,
+            modifier.padding(horizontal = 16.dp).readable()
+        )
 
         state.loaded -> EmptyState(
             title = stringResource(R.string.conversation_empty),

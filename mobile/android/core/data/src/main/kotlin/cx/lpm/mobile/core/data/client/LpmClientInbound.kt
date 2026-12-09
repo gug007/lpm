@@ -129,6 +129,7 @@ internal fun LpmClient.dispatch(frame: Inbound) {
                 )
             ) {
                 onOutput?.invoke(frame.id, frame.data)
+                onDrew?.invoke(frame.id)
             }
         }
 

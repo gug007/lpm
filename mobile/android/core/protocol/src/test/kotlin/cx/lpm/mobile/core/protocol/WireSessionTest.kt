@@ -142,6 +142,29 @@ class WireSessionTest {
     }
 
     @Test
+    fun theQuestionBeforeAnAgentStartsIsReadAndPickedWithNoReport() {
+        assertFrame(
+            """{ "t": "agentDialog", "project": "api", "terminalId": "t-1", "start": true }""",
+            Wire.agentDialog("api", "t-1", start = true)
+        )
+        val dialog = AgentDialog(
+            id = "0123456789abcdef",
+            question = "Accessing workspace:",
+            details = listOf("/Users/dev/api"),
+            options = listOf(
+                AgentDialogOption("1", "No, exit", "", typed = false),
+                AgentDialogOption("2", "Yes, I trust this folder", "", typed = false)
+            )
+        )
+        val read = AgentDialogRead("api", "t-1", "", 0, dialog)
+        assertFrame(
+            """{ "t": "answerAgent", "project": "api", "terminalId": "t-1", "start": true,
+                 "action": "pick", "option": "2", "dialog": "0123456789abcdef", "reqId": "r-4" }""",
+            Wire.pickAgentDialog(read, "2", "r-4")
+        )
+    }
+
+    @Test
     fun agentStatus() {
         assertFrame(
             """{ "t": "agentStatus", "project": "api", "terminalId": "t-1", "reqId": "r-8" }""",

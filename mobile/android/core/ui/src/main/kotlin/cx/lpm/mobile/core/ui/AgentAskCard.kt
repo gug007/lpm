@@ -301,7 +301,10 @@ fun AgentAskCard(
             }
         }
         val error = ask.error
-        if (!ask.answered && error == null) AgentRemindLater(ask.read, title ?: dialog.question)
+        // A question asked before the agent starts has no wait to be reminded of.
+        if (!ask.answered && error == null && ask.read.key.isNotEmpty()) {
+            AgentRemindLater(ask.read, title ?: dialog.question)
+        }
         if (error != null) {
             StatusLine(error, DesignR.drawable.ic_error, colors.red)
         } else if (ask.answered) {

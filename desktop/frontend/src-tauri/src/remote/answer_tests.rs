@@ -23,6 +23,7 @@ fn request(action: &str) -> Request {
         form: None,
         mcp_form: None,
         approve: false,
+        start: false,
     }
 }
 
@@ -105,6 +106,15 @@ fn allow_needs_the_same_report_still_open() {
     assert!(prompt_still_open(&[], &request(DENY)).is_err());
     let open = [entry("claude_code_s1", STATUS_WAITING)];
     assert!(prompt_still_open(&open, &request(INPUT)).is_ok());
+}
+
+#[test]
+fn a_question_before_the_agent_starts_is_answered_while_nothing_waits_on_its_tab() {
+    assert!(nothing_waits(&[], "term-1").is_ok());
+    assert!(nothing_waits(&[entry("claude_code_s1", "Running")], "term-1").is_ok());
+    let waiting = [entry("claude_code_s1", STATUS_WAITING)];
+    assert!(nothing_waits(&waiting, "term-1").is_err());
+    assert!(nothing_waits(&waiting, "term-2").is_ok());
 }
 
 #[test]

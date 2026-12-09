@@ -57,6 +57,9 @@ struct Request {
     mcp_form: Option<crate::agent_dialog::McpFormAction>,
     /// For an input: send the text with a yes (a plan approved with feedback).
     approve: bool,
+    /// For a pick: the question the agent asks before it starts, which no report
+    /// stands for (`dialog::START_FEATURE`).
+    start: bool,
 }
 
 /// The answers a notification about `entry` may offer. Allow and Deny are Enter
@@ -143,6 +146,7 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
             .get("mcpForm")
             .and_then(|f| serde_json::from_value(f.clone()).ok()),
         approve: v.get("approve").and_then(Value::as_bool).unwrap_or(false),
+        start: v.get("start").and_then(Value::as_bool).unwrap_or(false),
     };
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let (hub, app, out) = (hub.clone(), app.clone(), out.clone());
@@ -176,7 +180,11 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             crate::pty::remote_write(app, &r.terminal, key).map_err(|_| gone())
         }
         PICK => {
-            prompt_still_open(&entries, r)?;
+            if r.start {
+                nothing_waits(&entries, &r.terminal)?;
+            } else {
+                prompt_still_open(&entries, r)?;
+            }
             let keys = super::dialog::still_shown(hub, app, &r.terminal, &r.dialog, &r.option)?;
             crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())
         }
@@ -255,6 +263,18 @@ fn prompt_still_open(entries: &[StatusEntry], r: &Request) -> Result<(), String>
     } else {
         Err("This prompt was already answered.".into())
     }
+}
+
+/// A question asked before the agent starts is answered only while no report
+/// waits on its terminal: one that does names what the screen asks now.
+fn nothing_waits(entries: &[StatusEntry], terminal: &str) -> Result<(), String> {
+    if entries
+        .iter()
+        .any(|e| e.pane_id == terminal && e.value == STATUS_WAITING)
+    {
+        return Err("The question changed. Check it again before answering.".into());
+    }
+    Ok(())
 }
 
 /// Answers checked against the dialog still on screen (`super::dialog`), so

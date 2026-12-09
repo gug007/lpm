@@ -133,7 +133,8 @@ struct AgentAskCard: View {
                 ConversationAskControls(dialog: dialog, onAct: act) { noting = true }
                     .disabled(busy || acting)
             }
-            if !answered, error == nil {
+            // A question asked before the agent starts has no wait to be reminded of.
+            if !answered, error == nil, !read.key.isEmpty {
                 AgentRemindLater(read: read, question: title ?? dialog.question)
             }
             if let error {

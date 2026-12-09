@@ -213,6 +213,9 @@ class ConversationViewModel @AssistedInject constructor(
             ?.let { dialogs.screen(target.terminal, it.id) }
             .orEmpty()
         val live = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou
+        // What the agent asks before it starts, in a chat with nothing in it yet.
+        val start = dialogs.ask(target.terminal, "")
+            ?.takeIf { list.loaded && list.items.isEmpty() && list.sending.isEmpty() && !live }
         pace.read(list.items, live, status.settled)
         val working = pace.working
         val rows = drawnRows.keep(shown.rows(working))
@@ -238,6 +241,7 @@ class ConversationViewModel @AssistedInject constructor(
             paced = pace.live,
             agent = agent,
             ask = ask,
+            start = start,
             screen = screen,
             ahead = promptAhead.read(list.items, list.loaded, agent),
             connected = !session.away
@@ -352,6 +356,11 @@ class ConversationViewModel @AssistedInject constructor(
     /** The agent's [status] once it's held a moment, or null as it changes. */
     fun settle(status: Boolean?) {
         settled.value = status
+    }
+
+    /** Ask what the agent asks before it starts while its empty chat is on screen. */
+    suspend fun followStart() {
+        dialogs?.followStart(target.project, target.terminal)
     }
 
     /** Ask for a waiting agent's question while the screen shows it waiting. */
