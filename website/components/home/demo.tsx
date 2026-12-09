@@ -211,6 +211,10 @@ const LESSON_CAPTION: Record<
     heading: "Ask Claude Code, and watch the answer in the chat",
     blurb: "A short video: turn on Video, ask in Chat view, follow Claude's steps, and play the answer by chapter.",
   },
+  "claude-code-cost-per-answer": {
+    heading: "See what each Claude Code answer cost",
+    blurb: "A short video: turn on Tokens and Cost under the replies in Chat view, hover for the full breakdown, and see the same under Codex answers.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

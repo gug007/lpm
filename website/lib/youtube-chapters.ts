@@ -470,4 +470,13 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [70, "Watch it"],
     ],
   },
+  "claude-code-cost-per-answer": {
+    seconds: 118,
+    chapters: [
+      [0, "Ask Claude"],
+      [27, "Turn on tokens and cost"],
+      [66, "See the full breakdown"],
+      [94, "Codex too"],
+    ],
+  },
 };

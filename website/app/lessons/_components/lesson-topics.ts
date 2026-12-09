@@ -117,6 +117,7 @@ const LESSONS: Record<YouTubeLessonId, { topic: TopicId; title: string }> = {
   "project-notifications": { topic: "agents", title: "Quiet a noisy project" },
   "claude-code-codex-apple-watch": { topic: "devices", title: "Answer agents from your Apple Watch" },
   "claude-code-video-answer-chat": { topic: "agents", title: "Get a video answer in chat" },
+  "claude-code-cost-per-answer": { topic: "agents", title: "See tokens and cost per answer" },
 };
 
 export type LessonCardData = { lesson: YouTubeLessonId; title: string };

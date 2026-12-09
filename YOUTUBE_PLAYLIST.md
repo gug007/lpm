@@ -59,3 +59,4 @@ Manual order. Each published lesson is appended here and to the playlist in the 
 - Quiet a Noisy Project in lpm: Per-Project Notifications, Timed Mutes and Custom Sounds — https://youtu.be/eJyedRCZsWs
 - Answer Claude Code or Codex from your Apple Watch — https://youtu.be/Pzxf6uRMTrc
 - Ask Claude in the lpm Terminal, Get a Video Back — https://youtu.be/THBbxadALVQ
+- See the Cost and Tokens of Every Claude Code and Codex Answer in lpm — https://youtu.be/kPiPnZyB7J0

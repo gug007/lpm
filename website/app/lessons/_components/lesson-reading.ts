@@ -57,6 +57,7 @@ const READING: Record<YouTubeLessonId, string[]> = {
   "auto-pull-complete-guide": [GIT_TERMINAL_MAC_PATH],
   "claude-code-codex-video-answers": [docsPath("agents"), AI_AGENTS_PATH],
   "claude-code-video-answer-chat": [docsPath("agents"), AI_AGENTS_PATH],
+  "claude-code-cost-per-answer": [TOKEN_USAGE_PATH, CHAT_VIEW_PATH, docsPath("accounts-and-usage")],
   "claude-code-codex-nano-banana-images": [docsPath("agents"), AI_AGENTS_PATH],
   "talk-start-agent": [docsPath("copies-and-worktrees"), docsPath("agents"), MOBILE_PATH],
   todos: [docsPath("agents"), docsPath("copies-and-worktrees"), PARALLEL_PATH],

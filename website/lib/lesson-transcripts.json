@@ -6862,5 +6862,139 @@
    95.9,
    "turn on Video before you send."
   ]
+ ],
+ "claude-code-cost-per-answer": [
+  [
+   0.5,
+   "In lpm, every Claude Code and Codex answer can show what it took:"
+  ],
+  [
+   6.1,
+   "how many tokens it used, and what it would cost."
+  ],
+  [
+   9.2,
+   "Open your project and click Claude at the top."
+  ],
+  [
+   12.4,
+   "Then click Chat, so the session reads like a conversation."
+  ],
+  [
+   16,
+   "Type what you want Claude to do,"
+  ],
+  [
+   18.8,
+   "like adding a free trial to new subscriptions, and send it."
+  ],
+  [
+   23,
+   "While it works, you can follow each step it takes."
+  ],
+  [
+   27.2,
+   "When it's done, a row sits under the reply:"
+  ],
+  [
+   30.6,
+   "the files it changed, the model,"
+  ],
+  [
+   32.9,
+   "the reasoning level, and the time."
+  ],
+  [
+   35.2,
+   "To add tokens and cost, click the three dots, then Customize footer."
+  ],
+  [
+   40.6,
+   "This panel picks what the row shows,"
+  ],
+  [
+   42.5,
+   "in every conversation."
+  ],
+  [
+   44.4,
+   "Each detail shows this reply's own value beside it."
+  ],
+  [
+   47.9,
+   "Turn on Tokens, and the row shows how many tokens Claude wrote for this answer."
+  ],
+  [
+   53.3,
+   "Turn on Cost, and it shows what this answer would cost at API prices."
+  ],
+  [
+   59,
+   "Under When to show, keep the row up always,"
+  ],
+  [
+   62.1,
+   "only on hover, or under the latest reply. Then click Done."
+  ],
+  [
+   66.7,
+   "Point at the row for the full breakdown:"
+  ],
+  [
+   69.4,
+   "the tokens written, read new, and read from cache, and the cost."
+  ],
+  [
+   73.7,
+   "If you're on a subscription,"
+  ],
+  [
+   75.5,
+   "that cost is what the same work would cost through the API, not what you're billed."
+  ],
+  [
+   80.6,
+   "Ask something else, like running the tests,"
+  ],
+  [
+   84.2,
+   "and the next answer gets its own tokens and cost."
+  ],
+  [
+   87.5,
+   "With Claude,"
+  ],
+  [
+   88.4,
+   "you can also point at the context meter to see what the whole session has cost so"
+  ],
+  [
+   92.7,
+   "far."
+  ],
+  [
+   94.1,
+   "It works the same for Codex."
+  ],
+  [
+   96.2,
+   "Open a Codex chat, and ask it something, like running the tests."
+  ],
+  [
+   100,
+   "Its answers show their tokens and cost too,"
+  ],
+  [
+   103.1,
+   "because the footer applies to every conversation."
+  ],
+  [
+   106.2,
+   "So you always know what each answer took,"
+  ],
+  [
+   108.7,
+   "in Claude Code or Codex, and which ones cost the most."
+  ]
  ]
 }

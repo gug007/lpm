@@ -8,6 +8,11 @@ export interface Lesson {
 // lists them. The lesson-publish skill prints the entry to add at the top.
 export const LESSONS: readonly Lesson[] = [
   {
+    id: "kPiPnZyB7J0",
+    title: "See the Cost and Tokens of Every Claude Code and Codex Answer in lpm",
+    published: "2026-12-09",
+  },
+  {
     id: "THBbxadALVQ",
     title: "Ask Claude in the lpm Terminal, Get a Video Back",
     published: "2026-12-09",
