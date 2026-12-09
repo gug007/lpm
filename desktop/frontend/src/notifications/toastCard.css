@@ -93,8 +93,9 @@
 
 .toast-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   min-width: 0;
 }
 
@@ -114,6 +115,10 @@
 }
 
 .toast-tag {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-secondary);
   background: var(--toast-hover);
 }
