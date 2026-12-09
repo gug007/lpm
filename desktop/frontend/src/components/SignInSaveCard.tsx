@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { KeyRound, TriangleAlert } from "lucide-react";
+import {
+  Folders,
+  KeyRound,
+  ShieldCheck,
+  Smartphone,
+  TriangleAlert,
+  UserRound,
+} from "lucide-react";
 import {
   THIS_COMPUTER,
   type SignInCode,
@@ -15,20 +22,24 @@ import {
   ruleChoices,
   SELF_CHOICE,
   shareChoices,
+  shareSummary,
+  type SignInChoice,
 } from "../signInChoices";
 import { BTN_PRIMARY, BTN_QUIET } from "./ui/buttons";
 import { FIELD_CLASS } from "./ui/fields";
 import { FLOATING_CARD, FLOATING_CARD_TILE } from "./ui/floatingCard";
-import { SignInChoiceList, type SignInChoice } from "./SignInChoiceList";
 import { SignInProjectPicker } from "./SignInProjectPicker";
+import { SignInSegmented } from "./SignInSegmented";
+import { SignInSettingRow } from "./SignInSettingRow";
 
-const ROW = "grid grid-cols-[72px_1fr] items-baseline gap-x-3 gap-y-0.5";
-const LABEL = "text-[11px] font-medium text-[var(--text-secondary)]";
+type Row = "share" | "rule" | "code" | "login";
+
+const AMBER = "text-[11.5px] text-[var(--accent-amber)]";
 
 // "Save this login for agents": after the person signed in themselves, what
-// they typed can be kept on this Mac for lpm to type in next time, with who
-// may use it and when lpm asks first. In a short window only the choices
-// scroll, so Save stays in sight.
+// they typed can be kept on this Mac for lpm to type in next time. Who may use
+// it, when lpm asks first and the code start on safe defaults, each summed up
+// in a row that opens its choice in place.
 export function SignInSaveCard({
   offer,
   onSave,
@@ -44,14 +55,16 @@ export function SignInSaveCard({
   const [code, setCode] = useState<SignInCode>(offer.code);
   const [key, setKey] = useState("");
   const [rule, setRule] = useState<SignInRule>(offer.rule);
+  const [open, setOpen] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
 
   const fills = rule !== "self";
+  const needsKey = fills && code === "key" && !offer.hasKey && !key.trim();
   const ready =
     !busy &&
     username.trim().length > 0 &&
     (share !== "pick" || picked.length > 0) &&
-    (!fills || code !== "key" || offer.hasKey || key.trim().length > 0);
+    !needsKey;
 
   const save = async () => {
     if (!ready) return;
@@ -65,9 +78,16 @@ export function SignInSaveCard({
 
   const shares = shareChoices(offer.project);
   const rules: SignInChoice<SignInRule>[] = [
-    ...ruleChoices(offer.touchId, offer.sensitive),
+    ...ruleChoices(offer.touchId),
     SELF_CHOICE,
   ];
+  const label = <T extends string>(choices: SignInChoice<T>[], value: T) =>
+    choices.find((c) => c.value === value)?.label ?? "";
+  const row = (name: Row) => ({
+    open: open === name,
+    onToggle: () => setOpen(open === name ? null : name),
+    disabled: busy,
+  });
 
   return (
     <section
@@ -80,7 +100,7 @@ export function SignInSaveCard({
         }
       }}
     >
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="flex shrink-0 items-start gap-2.5">
         <span className={FLOATING_CARD_TILE}>
           <KeyRound size={15} />
         </span>
@@ -96,109 +116,158 @@ export function SignInSaveCard({
           <p className="truncate text-[11px] text-[var(--text-muted)]">
             {`${offer.project} · you signed in to ${offer.site}`}
           </p>
+          <p className="mt-1 text-[12px] leading-snug text-[var(--text-secondary)]">
+            {offer.asked
+              ? `lpm fills it only on this exact address, and uses it when an agent asks for ${offer.asked}.`
+              : "lpm fills it only on this exact address."}
+          </p>
         </div>
       </div>
 
-      <div className="-mx-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-1 pb-1">
-        <div className="flex shrink-0 flex-col gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-2.5">
-          <div className={ROW}>
-            <span className={LABEL}>Website</span>
-            <span className="truncate text-[13px] text-[var(--text-primary)]">
-              {offer.site}
-            </span>
-            <span />
-            <span className="text-[11px] text-[var(--text-muted)]">
-              {offer.asked
-                ? `lpm fills it only on this exact address, and uses it when an agent asks for ${offer.asked}.`
-                : "lpm fills it only on this exact address."}
-            </span>
-          </div>
-          <label className={ROW}>
-            <span className={LABEL}>Username</span>
-            <input
-              value={username}
+      <div className="-mx-1 min-h-0 overflow-y-auto px-1">
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-primary)]">
+          <SignInSettingRow
+            icon={<Folders size={14} />}
+            label="Which projects"
+            value={
+              <>
+                {shareSummary(share, offer.project, picked)}
+                {share === "pick" && picked.length === 0 && (
+                  <span className={AMBER}>{" · pick at least one"}</span>
+                )}
+              </>
+            }
+            {...row("share")}
+          >
+            <SignInSegmented
+              hideLegend
+              legend="Which projects"
+              value={share}
+              choices={shares}
+              onChange={setShare}
               disabled={busy}
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(e) => setUsername(e.target.value)}
-              className={`${FIELD_CLASS} px-2 py-1`}
+              detail={
+                share === "pick" && (
+                  <SignInProjectPicker
+                    projects={offer.projects}
+                    picked={picked}
+                    onChange={setPicked}
+                    disabled={busy}
+                  />
+                )
+              }
             />
-          </label>
-          <div className={ROW}>
-            <span className={LABEL}>Password</span>
-            <span className="text-[13px] tracking-widest text-[var(--text-primary)]">
-              ••••••••
-            </span>
-            <span />
-            <span className="text-[11px] text-[var(--text-muted)]">
-              Taken from your sign-in just now
-            </span>
-          </div>
-        </div>
+          </SignInSettingRow>
 
-        <SignInChoiceList
-          name="share"
-          legend="Which projects"
-          value={share}
-          choices={shares}
-          onChange={setShare}
-          disabled={busy}
-          details={{
-            pick: (
-              <SignInProjectPicker
-                projects={offer.projects}
-                picked={picked}
-                onChange={setPicked}
+          <SignInSettingRow
+            icon={<ShieldCheck size={14} />}
+            label="When an agent needs it"
+            value={
+              <>
+                {label(rules, rule)}
+                {offer.sensitive && rule === "touchId" && (
+                  <span className={AMBER}>
+                    {" · suggested: it reaches email or money"}
+                  </span>
+                )}
+                {offer.sensitive && rule === "always" && (
+                  <span className={`mt-1 flex items-start gap-1.5 leading-snug ${AMBER}`}>
+                    <TriangleAlert size={12} className="mt-0.5 shrink-0" />
+                    This account can reach your email, money or other accounts.
+                    Agents could sign in to it with no one watching.
+                  </span>
+                )}
+              </>
+            }
+            {...row("rule")}
+          >
+            <SignInSegmented
+              hideLegend
+              legend="When an agent needs it"
+              value={rule}
+              choices={rules}
+              onChange={setRule}
+              disabled={busy}
+            />
+          </SignInSettingRow>
+
+          {fills && (
+            <SignInSettingRow
+              icon={<Smartphone size={14} />}
+              label="Two-factor code"
+              value={
+                <>
+                  {label(CODE_CHOICES, code)}
+                  {code === "key" && offer.hasKey && !key.trim() && (
+                    <span className="text-[11.5px] text-[var(--text-muted)]">
+                      {" · saved key kept"}
+                    </span>
+                  )}
+                  {needsKey && (
+                    <span className={AMBER}>{" · paste its setup key"}</span>
+                  )}
+                </>
+              }
+              {...row("code")}
+            >
+              <SignInSegmented
+                hideLegend
+                legend="Two-factor code"
+                value={code}
+                choices={CODE_CHOICES}
+                onChange={setCode}
                 disabled={busy}
+                detail={
+                  code === "key" && (
+                    <input
+                      aria-label="Authenticator setup key"
+                      value={key}
+                      spellCheck={false}
+                      autoComplete="off"
+                      onChange={(e) => setKey(e.target.value)}
+                      placeholder={
+                        offer.hasKey
+                          ? "Saved key kept · paste a new one to replace it"
+                          : "Setup key or otpauth:// link"
+                      }
+                      className={`${FIELD_CLASS} px-2 py-1 font-mono text-[12px]`}
+                    />
+                  )
+                }
               />
-            ),
-          }}
-        />
+            </SignInSettingRow>
+          )}
 
-        <SignInChoiceList
-          name="rule"
-          legend="When an agent needs it"
-          value={rule}
-          choices={rules}
-          onChange={setRule}
-          disabled={busy}
-        />
-        {rule === "always" && offer.sensitive && (
-          <p className="flex items-start gap-1.5 text-[11px] leading-snug text-[var(--accent-amber)]">
-            <TriangleAlert size={12} className="mt-px shrink-0" />
-            This account can reach your email, money or other accounts. Agents
-            could sign in to it with no one watching.
-          </p>
-        )}
-
-        {fills && (
-          <SignInChoiceList
-            name="code"
-            legend="Two-factor code"
-            value={code}
-            choices={CODE_CHOICES}
-            onChange={setCode}
-            disabled={busy}
-            details={{
-              key: (
-                <input
-                  aria-label="Authenticator setup key"
-                  value={key}
-                  disabled={busy}
-                  spellCheck={false}
-                  autoComplete="off"
-                  onChange={(e) => setKey(e.target.value)}
-                  placeholder={
-                    offer.hasKey
-                      ? "Saved key kept · paste a new one to replace it"
-                      : "Setup key or otpauth:// link"
-                  }
-                  className={`${FIELD_CLASS} px-2 py-1 font-mono text-[12px]`}
-                />
-              ),
-            }}
-          />
-        )}
+          <SignInSettingRow
+            icon={<UserRound size={14} />}
+            label="Username and password"
+            value={
+              <span className="flex min-w-0 items-baseline gap-1.5">
+                <span className="truncate">{username || "No username"}</span>
+                <span className="shrink-0 text-[var(--text-muted)]">·</span>
+                <span className="shrink-0 tracking-widest text-[var(--text-muted)]">
+                  ••••••
+                </span>
+              </span>
+            }
+            {...row("login")}
+          >
+            <div className="flex flex-col gap-1.5">
+              <input
+                aria-label="Username"
+                value={username}
+                disabled={busy}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(e) => setUsername(e.target.value)}
+                className={`${FIELD_CLASS} px-2 py-1`}
+              />
+              <p className="text-[11.5px] text-[var(--text-muted)]">
+                The password is the one you just signed in with.
+              </p>
+            </div>
+          </SignInSettingRow>
+        </div>
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2">

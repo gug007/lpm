@@ -259,18 +259,31 @@ describe("SitesPage", () => {
     await act(async () => button("Choose the file")?.click());
     expect(mocks.pickFile).toHaveBeenCalledWith("storefront");
     const text = document.body.textContent ?? "";
-    expect(text).toContain("3 website logins in “Chrome Passwords.csv”");
+    expect(text).toContain(
+      "3 website logins in “Chrome Passwords.csv”. lpm ticked the 2 that storefront keeps or its agents use.",
+    );
+    expect(text).toContain("Suggested · 2");
     expect(text).toContain("Agents here used it");
     expect(text).toContain("Saved · gets the new password");
+    const listed = () =>
+      [...document.querySelectorAll("label")].some((l) =>
+        l.textContent?.includes("mail.google.com"),
+      );
+    expect(listed()).toBe(false);
+    await act(async () => button("Untick all")?.click());
     const importButton = [...document.querySelectorAll("button")].find(
       (b) => b.textContent === "Import",
     );
     expect(importButton?.disabled).toBe(true);
+    await act(async () => button("Tick all")?.click());
+    expect(button("Import 2 logins")?.disabled).toBe(false);
+    await act(async () => button("1 more in the file · mail.google.com")?.click());
+    expect(listed()).toBe(true);
     const tick = (site: string) =>
       [...document.querySelectorAll("label")]
         .find((l) => l.textContent?.includes(site))!
         .querySelector("input")!;
-    await act(async () => tick("localhost:3000").click());
+    await act(async () => tick("console.acme.dev").click());
     await act(async () => tick("mail.google.com").click());
     expect(document.body.textContent).toContain(
       "Email, banking and accounts like them get “Ask with Touch ID”.",

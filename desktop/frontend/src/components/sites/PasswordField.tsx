@@ -21,7 +21,7 @@ export function PasswordField({
       <span className="relative block">
         <input
           type={shown ? "text" : "password"}
-          className={`${FIELD_CLASS} w-full py-1.5 pl-2.5 pr-8`}
+          className={`${FIELD_CLASS} py-1.5 pl-2.5 pr-8`}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}

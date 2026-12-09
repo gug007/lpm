@@ -56,6 +56,17 @@ struct SignInRequest: Identifiable, Equatable {
     var elsewhere: Bool { !machine.isEmpty }
     /// The Mac can type a saved login in when the person approves.
     var fillable: Bool { asking && (login?.canFill ?? false) && login?.rule != "self" }
+    /// The way from the agent's ask to signed in, as the Mac's card draws it (desktop
+    /// `signInSteps`): the Mac typing a saved login in, or the person signing in
+    /// themselves, with the code or approval the site asks for on the way. Nil when
+    /// nobody can sign the agent in from here.
+    var track: SignInTrack? {
+        let fills = stage == "filling" || needsThem || fillable
+        if asking && !fills && elsewhere && !signInThere { return nil }
+        let extra: String? = stage == "code" ? "Code" : approving ? "Approve" : fills && login?.code == "ask" ? "Code" : nil
+        let labels = ["Asked", fills ? "lpm types it in" : "You sign in"] + (extra.map { [$0] } ?? []) + ["Signed in"]
+        return SignInTrack(labels: labels, at: asking ? 0 : needsThem ? 2 : 1)
+    }
     var title: String {
         switch stage {
         case "signingIn": "Signing in to \(site)"
@@ -67,6 +78,12 @@ struct SignInRequest: Identifiable, Equatable {
     }
     /// Where the site opens on the Mac.
     var place: String { inMyChrome ? "your Chrome" : "the agent browser" }
+}
+
+/// The steps of a sign-in and the one it's on.
+struct SignInTrack: Equatable {
+    let labels: [String]
+    let at: Int
 }
 
 /// The saved login the Mac would sign the agent in with. Its password stays on

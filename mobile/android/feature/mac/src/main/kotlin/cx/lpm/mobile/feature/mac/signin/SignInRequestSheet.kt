@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.R as DesignR
@@ -149,6 +151,7 @@ internal fun SignInRequestSheet(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            request.track?.let { SignInStageTrack(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
                     Modifier
@@ -178,11 +181,15 @@ internal fun SignInRequestSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        stringResource(R.string.signin_says_why, request.who),
+                        stringResource(R.string.signin_reason_quote, request.reason),
+                        style = type.body,
+                        color = colors.label
+                    )
+                    Text(
+                        stringResource(R.string.signin_reason_by, request.who),
                         style = type.footnote,
                         color = colors.secondaryLabel
                     )
-                    Text(request.reason, style = type.body, color = colors.label)
                 }
             }
 
@@ -329,9 +336,19 @@ private fun LoginBox(
                 tint = colors.secondaryLabel,
                 modifier = Modifier.size(22.dp)
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(login.username, style = type.body, color = colors.label, maxLines = 1)
                 Text(login.source(macName), style = type.footnote, color = colors.secondaryLabel)
+            }
+            if (login.sensitive) {
+                Text(
+                    stringResource(R.string.signin_sensitive_chip),
+                    style = type.caption1.copy(fontWeight = FontWeight.Medium),
+                    color = colors.orange,
+                    modifier = Modifier
+                        .background(colors.orange.copy(alpha = 0.14f), CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                )
             }
         }
         if (!login.faceId) {

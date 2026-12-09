@@ -121,7 +121,16 @@
         <item quantity="one">%1$s · %2$d more waiting</item>
         <item quantity="other">%1$s · %2$d more waiting</item>
     </plurals>
-    <string name="signin_says_why">%1$s says why</string>
+    <string name="signin_reason_quote">“%1$s”</string>
+    <string name="signin_reason_by">— %1$s</string>
+    <string name="signin_sensitive_chip">Email or money</string>
+    <string name="signin_step_asked">Asked</string>
+    <string name="signin_step_lpm_types">lpm types it in</string>
+    <string name="signin_step_you_sign_in">You sign in</string>
+    <string name="signin_step_code">Code</string>
+    <string name="signin_step_approve">Approve</string>
+    <string name="signin_step_signed_in">Signed in</string>
+    <string name="signin_progress">Sign-in progress: step %1$d of %2$d, %3$s</string>
     <string name="signin_note_asking">The site opens in %1$s on %2$s, and you sign in there yourself. %3$s only hears whether you did.</string>
     <string name="signin_note_signing_in">Sign in to %1$s in %2$s on %3$s, then press Done. %4$s waits until then.</string>
     <string name="signin_sign_in_on">Sign in on %1$s</string>

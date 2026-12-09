@@ -7,6 +7,8 @@ import { BTN_PRIMARY, BTN_QUIET, BTN_SECONDARY } from "./ui/buttons";
 import { FLOATING_CARD, FLOATING_CARD_TILE } from "./ui/floatingCard";
 import { SignInCodeForm } from "./SignInCodeForm";
 import { SignInSavedLogin } from "./SignInSavedLogin";
+import { SignInStageTrack } from "./SignInStageTrack";
+import { signInSteps } from "../signInSteps";
 
 const PRIMARY_KEYS = isMac ? "⌘↩" : "Ctrl+Enter";
 
@@ -15,6 +17,7 @@ export type SignInAnswerOptions = { always?: boolean; code?: string };
 // One `lpm signin` request: which site, for which agent and why. With a saved
 // login, Allow has lpm type it in itself; otherwise the person signs in where
 // the project's agents browse and says Done. The agent only hears the outcome.
+// The card changes in place as it goes, and a track on top shows how far.
 export function SignInRequestCard({
   request,
   waiting,
@@ -40,6 +43,7 @@ export function SignInRequestCard({
   const remote = !!request.machine;
   const canSelf = !remote;
   const where = `${mine ? "your Chrome" : "the agent browser"}${remote ? ` on ${request.machine}` : ""}`;
+  const track = signInSteps(request);
 
   const send = async (
     decision: SignInDecision,
@@ -80,6 +84,8 @@ export function SignInRequestCard({
         }
       }}
     >
+      {track && <SignInStageTrack track={track} />}
+
       <div className="flex items-center gap-2.5">
         <span className={FLOATING_CARD_TILE}>
           <LogIn size={15} />
@@ -104,12 +110,14 @@ export function SignInRequestCard({
       </div>
 
       {stage === "asking" && request.reason && (
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-2">
-          <p className="text-[11px] text-[var(--text-muted)]">{`${who} says why`}</p>
-          <p className="max-h-28 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--text-primary)]">
-            {request.reason}
-          </p>
-        </div>
+        <figure className="rounded-lg bg-[var(--bg-primary)] px-3 py-2">
+          <blockquote className="max-h-28 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--text-primary)]">
+            {`“${request.reason}”`}
+          </blockquote>
+          <figcaption className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            {`— ${who}`}
+          </figcaption>
+        </figure>
       )}
 
       {stage === "asking" && request.note && (

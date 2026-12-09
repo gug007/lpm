@@ -41,16 +41,7 @@ export function SignInSegmented<T extends string>({
         fullWidth
         options={choices.map((c) => ({
           value: c.value,
-          label: c.badge ? (
-            <span className="inline-flex items-center gap-1">
-              {c.short}
-              <span className="rounded bg-[var(--accent-amber)]/15 px-1 text-[9.5px] leading-[14px] text-[var(--accent-amber)]">
-                {c.badge}
-              </span>
-            </span>
-          ) : (
-            c.short
-          ),
+          label: <span className="whitespace-nowrap">{c.short}</span>,
         }))}
       />
       {detail}

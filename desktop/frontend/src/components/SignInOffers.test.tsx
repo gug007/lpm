@@ -59,9 +59,19 @@ function button(label: string): HTMLButtonElement | undefined {
   return [...document.querySelectorAll("button")].find((b) => b.textContent?.trim().startsWith(label));
 }
 
-function choice(label: string): HTMLInputElement {
-  const row = [...document.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label));
-  return row!.querySelector("input")!;
+// A segment of the open row's choice, or a project to share with.
+function segment(label: string): HTMLButtonElement {
+  return [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].find((b) =>
+    b.textContent?.startsWith(label),
+  )!;
+}
+
+async function change(setting: string) {
+  await act(async () => document.querySelector<HTMLButtonElement>(`button[aria-label="Change ${setting}"]`)!.click());
+}
+
+async function click(el: HTMLElement | undefined) {
+  await act(async () => el?.click());
 }
 
 async function type(input: HTMLInputElement, value: string) {
@@ -85,9 +95,12 @@ describe("SignInOffers", () => {
     expect(text).toContain("Save this login for agents");
     expect(text).toContain("storefront · you signed in to auth.acme.dev");
     expect(text).toContain("lpm fills it only on this exact address, and uses it when an agent asks for console.acme.dev.");
-    expect(text).toContain("Taken from your sign-in just now");
-    expect(text).toContain("storefront and other projects I pick");
-    await act(async () => button("Save login")?.click());
+    expect(text).toContain("Which projectsOnly storefront");
+    expect(text).toContain("When an agent needs itAsk me each time");
+    expect(text).toContain("Two-factor codeNone");
+    await change("Username and password");
+    expect(document.body.textContent).toContain("The password is the one you just signed in with.");
+    await click(button("Save login"));
     expect(mocks.save).toHaveBeenCalledWith("o1", {
       username: "dev@acme.dev",
       share: "only",
@@ -100,14 +113,20 @@ describe("SignInOffers", () => {
 
   it("needs the projects picked and the authenticator key before saving", async () => {
     await show(offer());
-    await act(async () => choice("storefront and other projects I pick").click());
+    await change("Which projects");
+    await click(segment("storefront + picked"));
     expect(button("Save login")?.disabled).toBe(true);
-    await act(async () => button("api")?.click());
-    await act(async () => choice("Authenticator key").click());
+    expect(document.body.textContent).toContain("pick at least one");
+    await click(segment("api"));
+    expect(document.body.textContent).toContain("Which projectsstorefront, api");
+    await change("Two-factor code");
+    await click(segment("Authenticator key"));
     expect(button("Save login")?.disabled).toBe(true);
+    expect(document.body.textContent).toContain("Authenticator key · paste its setup key");
     await type(document.querySelector<HTMLInputElement>('input[aria-label="Authenticator setup key"]')!, " JBSWY3DPEHPK3PXP ");
-    await act(async () => choice("Always, without asking").click());
-    await act(async () => button("Save login")?.click());
+    await change("When an agent needs it");
+    await click(segment("Always"));
+    await click(button("Save login"));
     expect(mocks.save).toHaveBeenCalledWith("o1", {
       username: "dev@acme.dev",
       share: "pick",
@@ -120,20 +139,23 @@ describe("SignInOffers", () => {
 
   it("suggests Touch ID for an account that reaches email or money, and warns before Always", async () => {
     await show(offer({ sensitive: true, rule: "touchId", site: "mail.acme.dev", asked: "" }));
-    expect(document.body.textContent).toContain("Suggested");
-    expect(choice("Ask with Touch ID").checked).toBe(true);
+    expect(document.body.textContent).toContain("Ask with Touch ID · suggested: it reaches email or money");
+    await change("When an agent needs it");
+    expect(segment("Touch ID").getAttribute("aria-pressed")).toBe("true");
     expect(document.body.textContent).not.toContain("reach your email");
-    await act(async () => choice("Always, without asking").click());
+    await click(segment("Always"));
     expect(document.body.textContent).toContain("This account can reach your email, money or other accounts.");
   });
 
   it("keeps no two-factor choice when the person always signs in themselves, and has no Touch ID without it", async () => {
     await show(offer({ touchId: false }));
-    expect(document.body.textContent).not.toContain("Ask with Touch ID");
-    await act(async () => choice("Authenticator key").click());
-    await act(async () => choice("Don’t fill it").click());
+    await change("Two-factor code");
+    await click(segment("Authenticator key"));
+    await change("When an agent needs it");
+    expect(segment("Touch ID")).toBeUndefined();
+    await click(segment("I sign in"));
     expect(document.body.textContent).not.toContain("Two-factor code");
-    await act(async () => button("Save login")?.click());
+    await click(button("Save login"));
     expect(mocks.save).toHaveBeenCalledWith("o1", expect.objectContaining({ code: "none", key: "", rule: "self" }));
   });
 
@@ -141,12 +163,13 @@ describe("SignInOffers", () => {
     await show(
       offer({ update: true, rule: "always", share: "pick", sharedWith: ["api"], code: "key", hasKey: true }),
     );
-    expect(choice("storefront and other projects I pick").checked).toBe(true);
-    expect(choice("Authenticator key").checked).toBe(true);
+    expect(document.body.textContent).toContain("Which projectsstorefront, api");
+    expect(document.body.textContent).toContain("Authenticator key · saved key kept");
+    await change("Two-factor code");
     expect(document.querySelector<HTMLInputElement>('input[aria-label="Authenticator setup key"]')?.placeholder).toBe(
       "Saved key kept · paste a new one to replace it",
     );
-    await act(async () => button("Update login")?.click());
+    await click(button("Update login"));
     expect(mocks.save).toHaveBeenCalledWith("o1", {
       username: "dev@acme.dev",
       share: "pick",

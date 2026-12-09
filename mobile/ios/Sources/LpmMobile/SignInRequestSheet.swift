@@ -49,6 +49,7 @@ struct SignInRequestSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if let track = request.track { SignInStageTrack(track: track) }
                 header
                 if request.asking && !request.reason.isEmpty { reasonBox }
                 if request.asking && !request.note.isEmpty {
@@ -110,10 +111,10 @@ struct SignInRequestSheet: View {
 
     private var reasonBox: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(request.who) says why")
+            Text("“\(request.reason)”").frame(maxWidth: .infinity, alignment: .leading)
+            Text("— \(request.who)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Text(request.reason).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
@@ -126,6 +127,15 @@ struct SignInRequestSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(login.username).lineLimit(1)
                     Text(login.source(mac: macName)).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                if login.sensitive {
+                    Text("Email or money")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(Color.orange.opacity(0.14), in: Capsule())
                 }
             }
             if !login.faceID {

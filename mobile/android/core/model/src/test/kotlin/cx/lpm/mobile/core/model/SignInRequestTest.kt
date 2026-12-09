@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -88,5 +89,45 @@ class SignInRequestTest {
         assertTrue(r.elsewhere)
         assertTrue(r.signInThere)
         assertEquals("Saved login · Studio + authenticator code", r.login?.source("Laptop"))
+    }
+
+    @Test
+    fun `tracks the way to signed in`() {
+        val saved = """"login":{"username":"dev","rule":"ask","code":"ask","canFill":true}"""
+        val typed = listOf(SignInStep.Asked, SignInStep.LpmTypes, SignInStep.SignedIn)
+        val self = listOf(SignInStep.Asked, SignInStep.YouSignIn, SignInStep.SignedIn)
+        assertEquals(
+            SignInTrack(
+                listOf(SignInStep.Asked, SignInStep.LpmTypes, SignInStep.Code, SignInStep.SignedIn),
+                0
+            ),
+            request("""{"id":"t1","site":"a.dev","stage":"asking",$saved}""").track
+        )
+        assertEquals(
+            SignInTrack(
+                listOf(
+                    SignInStep.Asked,
+                    SignInStep.LpmTypes,
+                    SignInStep.Approve,
+                    SignInStep.SignedIn
+                ),
+                2
+            ),
+            request("""{"id":"t2","site":"a.dev","stage":"approving",$saved}""").track
+        )
+        assertEquals(
+            SignInTrack(typed, 1),
+            request("""{"id":"t3","site":"a.dev","stage":"filling"}""").track
+        )
+        assertEquals(
+            SignInTrack(self, 1),
+            request("""{"id":"t4","site":"a.dev","stage":"signingIn"}""").track
+        )
+        assertNull(request("""{"id":"t5","site":"a.dev","machine":"build-box"}""").track)
+        assertEquals(
+            self,
+            request("""{"id":"t6","site":"a.dev","machine":"Studio","signInThere":true}""")
+                .track?.steps
+        )
     }
 }

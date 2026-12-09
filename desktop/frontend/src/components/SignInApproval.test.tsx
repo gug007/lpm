@@ -67,6 +67,14 @@ afterEach(() => {
   container.remove();
 });
 
+// The track's steps, the one it's on in brackets.
+function track() {
+  return [...document.querySelectorAll('[aria-label="Sign-in progress"] li')].map((li) => {
+    const label = li.textContent?.replace(", done", "") ?? "";
+    return li.getAttribute("aria-current") === "step" ? `[${label}]` : label;
+  });
+}
+
 function button(label: string): HTMLButtonElement | undefined {
   return [...document.querySelectorAll("button")].find((b) =>
     b.textContent?.trim().startsWith(label),
@@ -86,7 +94,8 @@ describe("SignInApproval", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("Codex wants to sign in to console.acme.dev");
     expect(text).toContain("storefront · agent browser");
-    expect(text).toContain("Codex says why");
+    expect(text).toContain("“Publish the 2.4 release notes”— Codex");
+    expect(track()).toEqual(["[Asked]", "You sign in", "Signed in"]);
     expect(text).toContain("Publish the 2.4 release notes");
     expect(text).toContain("Codex only hears whether you did.");
     await act(async () => button("I’ll sign in myself")?.click());
@@ -97,7 +106,7 @@ describe("SignInApproval", () => {
     await show(request({ agent: "", reason: "" }));
     const text = document.body.textContent ?? "";
     expect(text).toContain("An agent wants to sign in to console.acme.dev");
-    expect(text).not.toContain("says why");
+    expect(text).not.toContain("— An agent");
     await act(async () => button("Deny")?.click());
     expect(answered()).toEqual(["s1", "deny"]);
   });
@@ -131,11 +140,11 @@ describe("SignInApproval", () => {
       "lpm types the password itself. Codex only hears “signed in” or “denied”.",
     );
     expect(button("I’ll sign in myself")).toBeDefined();
+    expect(track()).toEqual(["[Asked]", "lpm types it in", "Signed in"]);
     await act(async () => button("Allow")?.click());
     expect(answered()).toEqual(["s1", "allow", false]);
-    const always = document.querySelector<HTMLInputElement>(
-      'input[type="checkbox"]',
-    );
+    const always = document.querySelector<HTMLButtonElement>('[role="switch"]');
+    expect(always?.getAttribute("aria-checked")).toBe("false");
     await act(async () => always?.click());
     await act(async () => button("Allow")?.click());
     expect(answered()).toEqual(["s1", "allow", true]);
@@ -143,11 +152,10 @@ describe("SignInApproval", () => {
 
   it("warns before Always on an account that reaches email or money", async () => {
     await show(request({ login: login({ sensitive: true }) }));
+    expect(document.body.textContent).toContain("Email or money");
     expect(document.body.textContent).not.toContain("reach your email");
     await act(async () =>
-      document
-        .querySelector<HTMLInputElement>('input[type="checkbox"]')
-        ?.click(),
+      document.querySelector<HTMLButtonElement>('[role="switch"]')?.click(),
     );
     expect(document.body.textContent).toContain(
       "This account can reach your email, money or other accounts.",
@@ -159,7 +167,7 @@ describe("SignInApproval", () => {
     expect(document.body.textContent).toContain(
       `Shared login · ${THIS_COMPUTER}`,
     );
-    expect(document.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(document.querySelector('[role="switch"]')).toBeNull();
     await act(async () => button("Allow with Touch ID")?.click());
     expect(answered()).toEqual(["s1", "allow", false]);
   });
@@ -176,6 +184,7 @@ describe("SignInApproval", () => {
 
   it("shows lpm typing the login in, with nothing to press", async () => {
     await show(request({ stage: "filling", login: login() }));
+    expect(track()).toEqual(["Asked", "[lpm types it in]", "Signed in"]);
     expect(document.body.textContent).toContain(
       "Signing Codex in to console.acme.dev",
     );
@@ -187,6 +196,7 @@ describe("SignInApproval", () => {
 
   it("sends the code the site asks for", async () => {
     await show(request({ stage: "code", login: login({ code: "ask" }) }));
+    expect(track()).toEqual(["Asked", "lpm types it in", "[Code]", "Signed in"]);
     expect(document.body.textContent).toContain(
       "console.acme.dev asks for a sign-in code",
     );
@@ -219,6 +229,7 @@ describe("SignInApproval", () => {
 
   it("waits while the site waits for the person to approve the sign-in", async () => {
     await show(request({ stage: "approving", login: login() }));
+    expect(track()).toEqual(["Asked", "lpm types it in", "[Approve]", "Signed in"]);
     const text = document.body.textContent ?? "";
     expect(text).toContain("Approve the sign-in to console.acme.dev");
     expect(text).toContain(
@@ -261,6 +272,7 @@ describe("SignInApproval", () => {
     );
     expect(button("I’ll sign in myself")).toBeUndefined();
     expect(button("Allow")).toBeUndefined();
+    expect(track()).toEqual([]);
     await act(async () => button("Deny")?.click());
     expect(answered()).toEqual(["s1", "deny"]);
   });

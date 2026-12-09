@@ -47,6 +47,21 @@ final class SignInRequestTests: XCTestCase {
         XCTAssertEqual(request.login?.source(mac: "Studio"), "Saved login · Studio + authenticator code")
     }
 
+    func testTracksTheWayToSignedIn() {
+        let saved: [String: Any] = ["username": "dev", "rule": "ask", "code": "ask", "canFill": true]
+        let asking = SignInRequest(["id": "t1", "site": "a.dev", "stage": "asking", "login": saved])!
+        XCTAssertEqual(asking.track, SignInTrack(labels: ["Asked", "lpm types it in", "Code", "Signed in"], at: 0))
+        let approving = SignInRequest(["id": "t2", "site": "a.dev", "stage": "approving", "login": saved])!
+        XCTAssertEqual(approving.track, SignInTrack(labels: ["Asked", "lpm types it in", "Approve", "Signed in"], at: 2))
+        let filling = SignInRequest(["id": "t3", "site": "a.dev", "stage": "filling"])!
+        XCTAssertEqual(filling.track, SignInTrack(labels: ["Asked", "lpm types it in", "Signed in"], at: 1))
+        let signingIn = SignInRequest(["id": "t4", "site": "a.dev", "stage": "signingIn"])!
+        XCTAssertEqual(signingIn.track, SignInTrack(labels: ["Asked", "You sign in", "Signed in"], at: 1))
+        XCTAssertNil(SignInRequest(["id": "t5", "site": "a.dev", "machine": "build-box"])!.track)
+        let there = SignInRequest(["id": "t6", "site": "a.dev", "machine": "Studio", "signInThere": true])!
+        XCTAssertEqual(there.track?.labels, ["Asked", "You sign in", "Signed in"])
+    }
+
     func testCantApproveALoginTheMacCouldntType() {
         let failed = SignInRequest([
             "id": "s4", "site": "github.com", "stage": "asking",

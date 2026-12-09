@@ -11,7 +11,6 @@ export interface SignInChoice<T extends string> {
   /** Its segment's name. */
   short: string;
   hint?: ReactNode;
-  badge?: string;
 }
 
 export function shareChoices(project: string): SignInChoice<SignInShare>[] {
@@ -50,7 +49,6 @@ export const CODE_CHOICES: SignInChoice<SignInCode>[] = [
 /** When lpm may fill it, Touch ID only where this computer has it. */
 export function ruleChoices(
   touchId: boolean,
-  suggestTouchId = false,
 ): SignInChoice<Exclude<SignInRule, "self">>[] {
   return [
     {
@@ -66,7 +64,6 @@ export function ruleChoices(
             label: "Ask with Touch ID",
             short: "Touch ID",
             hint: "Touch ID or your Mac password here, Face ID on your phone.",
-            badge: suggestTouchId ? "Suggested" : undefined,
           },
         ]
       : []),

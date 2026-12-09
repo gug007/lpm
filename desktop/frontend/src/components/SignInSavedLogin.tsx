@@ -1,5 +1,7 @@
 import { KeyRound, TriangleAlert } from "lucide-react";
 import { THIS_COMPUTER, type SignInLogin } from "../signin";
+import { StatusChip } from "./ui/StatusChip";
+import { Switch } from "./ui/Switch";
 
 // The saved login lpm would type in for the agent, and the choice to let this
 // project's agents sign in to the site from now on without asking.
@@ -22,7 +24,7 @@ export function SignInSavedLogin({
     <div className="flex flex-col gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-2">
       <div className="flex items-center gap-2.5">
         <KeyRound size={14} className="shrink-0 text-[var(--text-muted)]" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] text-[var(--text-primary)]">
             {login.username}
           </p>
@@ -30,20 +32,24 @@ export function SignInSavedLogin({
             {login.code === "key" ? `${where} + authenticator code` : where}
           </p>
         </div>
+        {login.sensitive && (
+          <StatusChip tone="attention">Email or money</StatusChip>
+        )}
       </div>
       {login.rule !== "touchId" && (
-        <label className="flex w-fit cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]">
-          <input
-            type="checkbox"
-            checked={always}
-            disabled={disabled}
-            onChange={(e) => onAlways(e.target.checked)}
-            className="h-3 w-3 accent-[var(--accent-blue)]"
-          />
+        <button
+          type="button"
+          role="switch"
+          aria-checked={always}
+          disabled={disabled}
+          onClick={() => onAlways(!always)}
+          className="flex w-fit items-center gap-2 rounded-md text-left text-[12px] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50"
+        >
+          <Switch checked={always} />
           {login.via
             ? `Always let agents in ${project} sign in with this ${login.via} login, without asking`
             : `Always let agents in ${project} sign in to this site, without asking`}
-        </label>
+        </button>
       )}
       {always && login.sensitive && (
         <p className="flex items-start gap-1.5 text-[11px] leading-snug text-[var(--accent-amber)]">

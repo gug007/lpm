@@ -53,6 +53,40 @@ data class SignInRequest(
     val fillable: Boolean
         get() = asking && login?.canFill == true && login.rule != "self"
 
+    /**
+     * The way from the agent's ask to signed in, as the Mac's card draws it (desktop
+     * `signInSteps`): the Mac typing a saved login in, or the person signing in
+     * themselves, with the code or approval the site asks for on the way. Null when
+     * nobody can sign the agent in from here.
+     */
+    val track: SignInTrack?
+        get() {
+            val fills = stage == "filling" || needsThem || fillable
+            if (asking && !fills && elsewhere && !signInThere) return null
+            val extra = when {
+                stage == "code" -> SignInStep.Code
+                approving -> SignInStep.Approve
+                fills && login?.code == "ask" -> SignInStep.Code
+                else -> null
+            }
+            val steps = listOfNotNull(
+                SignInStep.Asked,
+                if (fills) SignInStep.LpmTypes else SignInStep.YouSignIn,
+                extra,
+                SignInStep.SignedIn
+            )
+            return SignInTrack(
+                steps,
+                if (asking) {
+                    0
+                } else if (needsThem) {
+                    2
+                } else {
+                    1
+                }
+            )
+        }
+
     val title: String
         get() = when (stage) {
             "signingIn" -> "Signing in to $site"

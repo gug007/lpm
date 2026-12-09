@@ -119,6 +119,10 @@ export type ImportRule = Exclude<SignInRule, "self">;
 export const importKey = (row: Pick<ChromeImportRow, "site" | "username">) =>
   `${row.site}\n${row.username}`;
 
+/** A login the project's agents likely need: one it keeps, or a site they've
+ * been to. Import from Chrome ticks these for the person. */
+export const suggestedImport = (row: ChromeImportRow) => row.saved || row.used;
+
 export const RULE_LABELS: Record<SignInRule, string> = {
   always: "Always · no prompts",
   ask: "Ask each time",

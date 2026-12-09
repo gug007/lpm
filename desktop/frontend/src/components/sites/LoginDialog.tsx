@@ -18,7 +18,7 @@ import { SignInProjectPicker } from "../SignInProjectPicker";
 import { PasswordField } from "./PasswordField";
 import { peerRawName } from "../../peer/markers";
 
-const FIELD = `${FIELD_CLASS} w-full px-2.5 py-1.5`;
+const FIELD = `${FIELD_CLASS} px-2.5 py-1.5`;
 const LABEL =
   "flex min-w-0 flex-col gap-1 text-[11px] font-medium text-[var(--text-secondary)]";
 

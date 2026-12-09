@@ -4,20 +4,26 @@ import {
   ChromeImportSave,
   ChromePasswordSettings,
 } from "../../../bridge/commands";
-import { importKey, type ChromeImportFile, type ImportRule } from "../../sites";
+import {
+  importKey,
+  suggestedImport,
+  type ChromeImportFile,
+  type ImportRule,
+} from "../../sites";
 import { toast } from "../../notifications/toast";
 import { trashName } from "../../platform";
 import { plural } from "../../projectArchive";
-import { ruleChoices } from "../../signInChoices";
+import { ruleChoices, type SignInChoice } from "../../signInChoices";
 import { BTN_PRIMARY, BTN_QUIET } from "../ui/buttons";
 import { Modal } from "../ui/Modal";
-import { SignInChoiceList, type SignInChoice } from "../SignInChoiceList";
+import { SignInSegmented } from "../SignInSegmented";
 import { ChromeImportPick } from "./ChromeImportPick";
 import { ChromeImportStart } from "./ChromeImportStart";
 import { peerRawName } from "../../peer/markers";
 
 // Import from Chrome: the file Chrome's Password Manager exports, the logins
-// the project needs ticked in it, then the file deleted. lpm never reads
+// the project needs ticked in it (the ones it likely needs already are), then
+// the file deleted. lpm never reads
 // Chrome's passwords on its own, and this page never sees one.
 export function ChromeImportDialog({
   project,
@@ -49,7 +55,9 @@ export function ChromeImportDialog({
       const read = await PickFile(project);
       if (read) {
         setFile(read);
-        setPicked(new Set());
+        setPicked(
+          new Set(read.rows.filter(suggestedImport).map((r) => importKey(r))),
+        );
       }
     } catch (err) {
       setError(String(err));
@@ -96,6 +104,7 @@ export function ChromeImportDialog({
   const tickedRows = file?.rows.filter((r) => picked.has(importKey(r))) ?? [];
   const sensitive = tickedRows.some((r) => r.sensitive);
   const updates = tickedRows.some((r) => r.saved);
+  const suggested = file?.rows.filter(suggestedImport).length ?? 0;
 
   return (
     <Modal
@@ -111,7 +120,11 @@ export function ChromeImportDialog({
         </h3>
         <p className="mt-1 text-[12px] leading-snug text-[var(--text-muted)]">
           {file
-            ? `${plural(file.rows.length, "website login")} in “${file.name}”. Agents never see them: lpm types them into the site.`
+            ? `${plural(file.rows.length, "website login")} in “${file.name}”. ${
+                suggested
+                  ? `lpm ticked the ${suggested === 1 ? "one" : suggested} that ${name} keeps or its agents use. `
+                  : ""
+              }Agents never see them: lpm types them into the site.`
             : "lpm never reads Chrome’s passwords on its own: only the file you export and choose here."}
         </p>
       </div>
@@ -124,27 +137,34 @@ export function ChromeImportDialog({
               onChange={setPicked}
               disabled={busy}
             />
-            <SignInChoiceList
-              name="import-rule"
+            <SignInSegmented
               legend="When an agent needs them"
               value={rule}
               choices={rules}
               onChange={setRule}
               disabled={busy}
+              detail={
+                (sensitive || updates) && (
+                  <p className="order-last text-[11.5px] leading-snug text-[var(--text-muted)]">
+                    {sensitive &&
+                      (touchId
+                        ? "Email, banking and accounts like them get “Ask with Touch ID”. "
+                        : rule === "always"
+                          ? "Email, banking and accounts like them still ask each time. "
+                          : "")}
+                    {updates &&
+                      `Logins ${name} already keeps get the new password and keep their rule and code.`}
+                  </p>
+                )
+              }
             />
-            {(sensitive || updates) && (
-              <p className="text-[11.5px] leading-snug text-[var(--text-muted)]">
-                {sensitive &&
-                  (touchId
-                    ? "Email, banking and accounts like them get “Ask with Touch ID”. "
-                    : rule === "always"
-                      ? "Email, banking and accounts like them still ask each time. "
-                      : "")}
-                {updates &&
-                  `Logins ${name} already keeps get the new password and keep their rule and code.`}
-              </p>
-            )}
-            <label className="flex cursor-pointer items-start gap-2.5 text-[12px] text-[var(--text-secondary)]">
+            <label
+              className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 text-[12px] text-[var(--text-secondary)] ${
+                deleteFile
+                  ? "border-[var(--border)]"
+                  : "border-[var(--accent-amber)]/35 bg-[var(--accent-amber)]/[0.06]"
+              }`}
+            >
               <input
                 type="checkbox"
                 className="mt-0.5 accent-[var(--accent-blue)]"
