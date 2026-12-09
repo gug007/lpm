@@ -55,7 +55,9 @@ export function SignInSaveCard({
   const [code, setCode] = useState<SignInCode>(offer.code);
   const [key, setKey] = useState("");
   const [rule, setRule] = useState<SignInRule>(offer.rule);
-  const [open, setOpen] = useState<Row | null>(null);
+  const [open, setOpen] = useState<Row | null>(
+    offer.username.trim() ? null : "login",
+  );
   const [busy, setBusy] = useState(false);
 
   const fills = rule !== "self";
@@ -243,7 +245,11 @@ export function SignInSaveCard({
             label="Username and password"
             value={
               <span className="flex min-w-0 items-baseline gap-1.5">
-                <span className="truncate">{username || "No username"}</span>
+                <span className="truncate">
+                  {username.trim() || (
+                    <span className={AMBER}>Type the username</span>
+                  )}
+                </span>
                 <span className="shrink-0 text-[var(--text-muted)]">·</span>
                 <span className="shrink-0 tracking-widest text-[var(--text-muted)]">
                   ••••••

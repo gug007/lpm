@@ -180,6 +180,15 @@ describe("SignInOffers", () => {
     });
   });
 
+  it("opens the username for a sign-in lpm saw no username in", async () => {
+    await show(offer({ username: "" }));
+    expect(button("Save login")?.disabled).toBe(true);
+    expect(document.body.textContent).toContain("Type the username");
+    await type(document.querySelector<HTMLInputElement>('input[aria-label="Username"]')!, "ops@acme.dev");
+    await click(button("Save login"));
+    expect(mocks.save).toHaveBeenCalledWith("o1", expect.objectContaining({ username: "ops@acme.dev" }));
+  });
+
   it("says not now", async () => {
     await show(offer({ update: true }));
     expect(document.body.textContent).toContain("Update the saved login for agents");

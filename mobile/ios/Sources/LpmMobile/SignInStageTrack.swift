@@ -13,10 +13,10 @@ struct SignInStageTrack: View {
                         .fill(dot(i))
                         .frame(width: 7, height: 7)
                     Text(label)
-                        .font(.caption.weight(i == track.at ? .semibold : .medium))
+                        .font(.caption2.weight(i == track.at ? .semibold : .medium))
                         .foregroundStyle(i == track.at ? .primary : .secondary)
                         .lineLimit(1)
-                        .fixedSize()
+                        .minimumScaleFactor(0.75)
                 }
                 if i < track.labels.count - 1 {
                     Rectangle()

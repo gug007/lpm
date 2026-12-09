@@ -67,12 +67,13 @@ internal fun SignInStageTrack(track: SignInTrack) {
                 )
                 Text(
                     label,
-                    style = type.caption1.copy(
+                    style = type.caption2.copy(
                         fontWeight = if (now) FontWeight.SemiBold else FontWeight.Medium
                     ),
                     color = if (now) colors.label else colors.secondaryLabel,
                     maxLines = 1,
-                    overflow = TextOverflow.Clip
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (i < labels.lastIndex) {
