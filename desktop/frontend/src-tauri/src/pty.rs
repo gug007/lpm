@@ -755,6 +755,10 @@ fn start_internal(
         if let Ok(dir) = crate::session_memory_scope::memory_dir(project_name) {
             builder.env("LPM_MEMORY_DIR", dir);
         }
+        // The project family's agent browser, on a loopback port of this machine.
+        if let Some(url) = crate::agentbrowser::endpoint(project_name) {
+            builder.env(crate::agentbrowser::ENV, url);
+        }
         // The narrator picked in the Video settings window, for an explaincast too
         // old to read it from its settings file. Videos record on a Mac only.
         #[cfg(target_os = "macos")]

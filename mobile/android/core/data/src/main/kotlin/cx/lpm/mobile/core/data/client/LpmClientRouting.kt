@@ -62,6 +62,12 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
 
         is Inbound.AnswerGenerate -> onAnswerGenerate?.invoke(frame.id, frame.error)
 
+        is Inbound.SignInRequests -> onSignInRequests?.invoke(frame.requests)
+
+        is Inbound.AnswerSignIn -> onAnswerSignIn?.invoke(frame.id, frame.error)
+
+        is Inbound.StopSignins -> onStopSignins?.invoke(frame.changed, frame.error)
+
         is Inbound.Wake -> onWake?.invoke(frame.ok)
 
         is Inbound.TtsSpeak -> onSpeech?.invoke(frame.reqId, frame.audio, frame.error)

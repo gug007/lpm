@@ -20,23 +20,43 @@ use crate::vaultkeychain as native;
 
 pub const KEY_LEN: usize = 32;
 
+/// One key lpm keeps in the OS keystore, or in a 0600 file under ~/.lpm.
+pub struct KeyItem {
+    /// The Keychain account, and the Credential Manager name after "lpm/".
+    pub account: &'static str,
+    pub label: &'static str,
+    pub file: &'static str,
+    /// Synced to the person's other Macs by iCloud Keychain when lpm may. The
+    /// other stores never sync.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub synced: bool,
+}
+
+/// The notes key, which backs every encrypted note.
+pub const NOTES: KeyItem = KeyItem {
+    account: "vault",
+    label: "lpm vault key",
+    file: "vault-key",
+    synced: true,
+};
+
 // Where the key lives: the OS keystore, except on Linux and for a copy of lpm on
 // a data directory of its own (a lesson, a test), which keep it in a 0600 file
 // there and so never touch — or ask the user about — the real app's key.
-fn fetch_stored_key() -> Result<[u8; KEY_LEN], VaultError> {
+fn fetch_stored_key(item: &KeyItem) -> Result<[u8; KEY_LEN], VaultError> {
     #[cfg(any(target_os = "macos", windows))]
     if !crate::config::own_data_dir() {
-        return native::fetch_key();
+        return native::fetch_key(item);
     }
-    crate::vaultkeyfile::fetch_key()
+    crate::vaultkeyfile::fetch_key(item)
 }
 
-fn store_key(key: &[u8]) -> Result<(), VaultError> {
+fn store_key(item: &KeyItem, key: &[u8]) -> Result<(), VaultError> {
     #[cfg(any(target_os = "macos", windows))]
     if !crate::config::own_data_dir() {
-        return native::write_key(key);
+        return native::write_key(item, key);
     }
-    crate::vaultkeyfile::write_key(key)
+    crate::vaultkeyfile::write_key(item, key)
 }
 
 // --- export wire format constants (must match vault/export.go byte-for-byte) --
@@ -116,18 +136,23 @@ impl From<VaultError> for String {
 
 /// The shared key, created on first use. Get-or-create, mirroring vault.Key().
 pub fn key() -> Result<[u8; KEY_LEN], VaultError> {
-    match fetch_stored_key() {
+    key_of(&NOTES)
+}
+
+/// `item`'s key, created on first use.
+pub fn key_of(item: &KeyItem) -> Result<[u8; KEY_LEN], VaultError> {
+    match fetch_stored_key(item) {
         Ok(k) => Ok(k),
-        Err(VaultError::NotFound) => create_key(),
+        Err(VaultError::NotFound) => create_key(item),
         Err(e) => Err(e),
     }
 }
 
-fn create_key() -> Result<[u8; KEY_LEN], VaultError> {
+fn create_key(item: &KeyItem) -> Result<[u8; KEY_LEN], VaultError> {
     let mut key = [0u8; KEY_LEN];
     getrandom::fill(&mut key)
         .map_err(|e| VaultError::Other(format!("vault: generate key: {e}")))?;
-    store_key(&key)?;
+    store_key(item, &key)?;
     Ok(key)
 }
 
@@ -314,10 +339,10 @@ pub fn import_key(passphrase: &str, data: &[u8]) -> Result<(), VaultError> {
         return Err(VaultError::EmptyPassphrase);
     }
     let key = unwrap_key(passphrase, data)?;
-    match fetch_stored_key() {
+    match fetch_stored_key(&NOTES) {
         Ok(existing) if existing == key => Ok(()),
         Ok(_) => Err(VaultError::KeyConflict),
-        Err(_) => store_key(&key),
+        Err(_) => store_key(&NOTES, &key),
     }
 }
 

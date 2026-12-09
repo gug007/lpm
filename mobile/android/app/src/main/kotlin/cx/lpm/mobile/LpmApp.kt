@@ -45,6 +45,7 @@ import cx.lpm.mobile.feature.git.gitEntries
 import cx.lpm.mobile.feature.mac.generate.GenerateSheetRoute
 import cx.lpm.mobile.feature.mac.keepawake.KeepAwakeCustomTimeRoute
 import cx.lpm.mobile.feature.mac.keepawake.KeepAwakeSectionRoute
+import cx.lpm.mobile.feature.mac.signin.SignInSheetRoute
 import cx.lpm.mobile.feature.mac.update.MacUpdateSectionRoute
 import cx.lpm.mobile.feature.memory.memoryEntries
 import cx.lpm.mobile.feature.notes.notesEntries
@@ -141,7 +142,10 @@ fun LpmApp(
         },
         keepAwakeCustomTime = { onDone -> KeepAwakeCustomTimeRoute(onDone = onDone) }
     )
-    if (state.macs.isNotEmpty()) GenerateSheetRoute()
+    if (state.macs.isNotEmpty()) {
+        GenerateSheetRoute()
+        SignInSheetRoute()
+    }
 }
 
 @Composable

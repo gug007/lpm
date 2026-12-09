@@ -74,7 +74,9 @@ pub fn agent_request(
     require_app(ctx)?;
     let env = |k: &str| std::env::var(k).unwrap_or_default();
     request["pane"] = env("LPM_PANE_ID").into();
-    request["project"] = env("LPM_PROJECT_NAME").into();
+    if request["project"].as_str().is_none_or(str::is_empty) {
+        request["project"] = env("LPM_PROJECT_NAME").into();
+    }
     let line = format!(
         "{verb} --request-hex={}",
         statussock::hex_encode(&request.to_string())

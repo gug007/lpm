@@ -1853,6 +1853,9 @@ fn run_env(
                 dir.to_string_lossy().into_owned(),
             ));
         }
+        if let Some(url) = crate::agentbrowser::endpoint(project) {
+            env.push((crate::agentbrowser::ENV.to_string(), url));
+        }
     }
     if let Some(v) = scheduled_for {
         env.push(("LPM_SCHEDULED_FOR".to_string(), v.to_string()));

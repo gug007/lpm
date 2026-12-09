@@ -6996,5 +6996,171 @@
    108.7,
    "in Claude Code or Codex, and which ones cost the most."
   ]
+ ],
+ "claude-code-website-login": [
+  [
+   0.5,
+   "Claude Code and Codex can log in to websites for you in lpm,"
+  ],
+  [
+   4.7,
+   "and they never see your password."
+  ],
+  [
+   7.5,
+   "Pasting a password into the chat leaves it in the session's"
+  ],
+  [
+   10.7,
+   "history. lpm keeps your logins instead, and types them in itself."
+  ],
+  [
+   15.1,
+   "Right-click your project,"
+  ],
+  [
+   17.5,
+   "point to More, and choose Browser and Sign-ins."
+  ],
+  [
+   20.7,
+   "Each project gets a browser for its agents:"
+  ],
+  [
+   23.7,
+   "Chrome with a profile of its own,"
+  ],
+  [
+   25.4,
+   "so your everyday Chrome stays private."
+  ],
+  [
+   27.8,
+   "Below are the sites its agents can sign in to,"
+  ],
+  [
+   30.8,
+   "and whether each one is signed in right now."
+  ],
+  [
+   34,
+   "Click Add login, then type the site,"
+  ],
+  [
+   36.8,
+   "your username, and your password."
+  ],
+  [
+   39.8,
+   "Then choose when an agent may use it:"
+  ],
+  [
+   43,
+   "Ask me, Touch ID, or Always. Keep Ask me."
+  ],
+  [
+   47.4,
+   "If the site asks for a two-factor code,"
+  ],
+  [
+   50.3,
+   "choose Authenticator key and paste the site's setup key. lpm makes the codes too."
+  ],
+  [
+   56.2,
+   "Click Save login."
+  ],
+  [
+   58.6,
+   "It's kept encrypted on this Mac,"
+  ],
+  [
+   60.9,
+   "and only this project's agents can use it."
+  ],
+  [
+   63.5,
+   "Start Claude or Codex from the top."
+  ],
+  [
+   67.1,
+   "Here, click Claude, then Chat."
+  ],
+  [
+   70.4,
+   "Ask it for something on that site,"
+  ],
+  [
+   72.4,
+   "like checking Sentry for the latest checkout crash."
+  ],
+  [
+   75.6,
+   "Claude opens Sentry in the project's"
+  ],
+  [
+   78.4,
+   "browser, finds it signed out, and runs lpm signin."
+  ],
+  [
+   82.4,
+   "A card pops up, here and on your phone:"
+  ],
+  [
+   85.2,
+   "which agent, which site, and why."
+  ],
+  [
+   87.6,
+   "Click Allow, and lpm types the password and the code into the site itself."
+  ],
+  [
+   94.1,
+   "Claude only hears that it's signed in."
+  ],
+  [
+   96.9,
+   "It reloads the page and gets to work."
+  ],
+  [
+   99.6,
+   "Open Browser and Sign-ins again,"
+  ],
+  [
+   102.6,
+   "and Sentry now reads Signed in."
+  ],
+  [
+   104.9,
+   "Activity lists who signed in,"
+  ],
+  [
+   107.3,
+   "Claude or Codex, and how."
+  ],
+  [
+   109.7,
+   "Passwords and codes are never written there."
+  ],
+  [
+   112,
+   "If anything looks wrong,"
+  ],
+  [
+   113.8,
+   "Stop and sign out everywhere closes"
+  ],
+  [
+   115.8,
+   "every agent browser and signs every project out."
+  ],
+  [
+   119.3,
+   "So Claude Code and Codex get into the sites they need,"
+  ],
+  [
+   123.5,
+   "and your password stays with you."
+  ]
  ]
 }

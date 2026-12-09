@@ -99,7 +99,9 @@ fun ProjectsRoute(
                 keepAwake = slots.keepAwakeMenu,
                 keepAwakeIndicator = slots.keepAwakeIndicator,
                 power = slots.powerMenu,
-                powerIndicator = slots.powerIndicator
+                powerIndicator = slots.powerIndicator,
+                signInStop = slots.signInStopMenu,
+                signInStopConfirm = slots.signInStopConfirm
             ),
             rowActions = ProjectRowActions(
                 open = { onNavigate(ProjectKey(it.name)) },

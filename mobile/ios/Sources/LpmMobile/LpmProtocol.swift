@@ -66,6 +66,19 @@ enum Wire {
         if let key, !key.isEmpty { o["key"] = key }
         return json(o)
     }
+    /// `lpm signin` requests waiting on the Mac, only for a Mac whose `features`
+    /// has "signinApproval".
+    static func signinRequests() -> String { json(["t": "signinRequests"]) }
+    /// "deny" or "self" while a request asks, "done" or "cancel" while signing in.
+    static func answerSignin(id: String, decision: String, always: Bool = false, code: String? = nil) -> String {
+        var frame: [String: Any] = ["t": "answerSignin", "id": id, "decision": decision]
+        if always { frame["always"] = true }
+        if let code { frame["code"] = code }
+        return json(frame)
+    }
+    /// Stop everything: every agent browser closed and signed out, every Always
+    /// login back on Ask. Only for a Mac whose `features` has "signinStop".
+    static func stopSignins() -> String { json(["t": "stopSignins"]) }
     static func setLimitReminder(limit: String, window: String, resetsAt: Int, name: String) -> String {
         json(["t": "setLimitReminder", "limit": limit, "window": window, "resetsAt": resetsAt, "name": name])
     }
@@ -458,9 +471,10 @@ enum Wire {
                                      "automationError": notifyAutomationError,
                                      "weeklyRecap": notifyWeeklyRecap,
                                      "ci": notifyCi,
-                                     // This app shows an `lpm generate` request; the
-                                     // Mac sends it only with `waiting` on.
-                                     "generate": true]
+                                     // This app shows `lpm generate` and `lpm signin`
+                                     // requests; the Mac sends them only with `waiting` on.
+                                     "generate": true,
+                                     "signin": true]
         // Only the projects heard less about; the rest hear everything.
         if !notifyProjects.isEmpty { notify["projects"] = notifyProjects }
         return json(["t": "apnsToken", "token": token, "env": env, "key": key, "notify": notify])
@@ -980,6 +994,12 @@ enum Wire {
         // change; and the answer to one of them.
         case generateRequests([GenerateRequest])
         case answerGenerate(id: String, error: String?)
+        // The `lpm signin` requests waiting on the person, as a reply or after any
+        // change; and the answer to one of them.
+        case signinRequests([SignInRequest])
+        case answerSignin(id: String, error: String?)
+        // Stop everything done: how many Always logins went back to Ask.
+        case stopSignins(changed: Int, error: String?)
         case wake(ok: Bool)
         case weeklyRecap(RecapPick, recap: WeeklyRecap?, error: String?)
         case limitsChanged(LimitsSnapshot)
@@ -1334,6 +1354,16 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .answerGenerate(id: obj["id"] as? String ?? "",
                                        error: ok ? nil : (obj["error"] as? String ?? "The Mac couldn't answer it."))
+            case "signinRequests":
+                return .signinRequests((obj["requests"] as? [[String: Any]] ?? []).compactMap(SignInRequest.init))
+            case "answerSignin":
+                let ok = obj["ok"] as? Bool ?? false
+                return .answerSignin(id: obj["id"] as? String ?? "",
+                                     error: ok ? nil : (obj["error"] as? String ?? "The Mac couldn't answer it."))
+            case "stopSignins":
+                let ok = obj["ok"] as? Bool ?? false
+                return .stopSignins(changed: obj["changed"] as? Int ?? 0,
+                                    error: ok ? nil : (obj["error"] as? String ?? "The Mac couldn't stop them."))
             case "wake":
                 return .wake(ok: obj["ok"] as? Bool ?? false)
             case "terminals":

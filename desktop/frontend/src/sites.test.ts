@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { activityLine, belongsLabel, lastUsed, siteStatus, type SiteActivity, type SiteRow } from "./sites";
+
+const act = (over: Partial<SiteActivity>): SiteActivity => ({
+  ts: 0,
+  project: "storefront",
+  site: "console.acme.dev",
+  agent: "Codex",
+  result: "signed_in",
+  how: "always",
+  login: "own",
+  ...over,
+});
+
+const row = (over: Partial<SiteRow>): SiteRow => ({
+  site: "github.com",
+  username: "acme-bot",
+  loginId: "l1",
+  belongs: "own",
+  owner: "storefront",
+  sharedWith: [],
+  mine: true,
+  rule: "ask",
+  code: "none",
+  url: "",
+  status: "",
+  checked: 0,
+  outSince: 0,
+  lastAgent: "",
+  lastUsed: 0,
+  ...over,
+});
+
+describe("activity lines", () => {
+  it("say who signed in where, with whose login and how it was allowed", () => {
+    expect(activityLine(act({}), "storefront")).toBe(
+      "Codex signed in to console.acme.dev with storefront's login · Always, no prompt",
+    );
+    expect(activityLine(act({ agent: "Claude", site: "github.com", how: "phone", login: "shared" }), "storefront")).toBe(
+      "Claude signed in to github.com with the shared login · you approved on your phone",
+    );
+    expect(activityLine(act({ agent: "", how: "self", login: "" }), "storefront")).toBe(
+      "An agent signed in to console.acme.dev · you signed in for it",
+    );
+    expect(activityLine(act({ agent: "", how: "you", login: "own" }), "storefront")).toBe(
+      "You signed in to console.acme.dev with storefront's login",
+    );
+  });
+
+  it("say what was denied, missed or signed out", () => {
+    expect(activityLine(act({ site: "stripe.com", result: "denied", how: "mac", login: "" }), "storefront")).toBe(
+      "Codex asked for stripe.com · you denied it on this Mac",
+    );
+    expect(activityLine(act({ result: "timeout", how: "", login: "" }), "storefront")).toBe(
+      "Codex asked for console.acme.dev · no one answered",
+    );
+    expect(activityLine(act({ agent: "", site: "linear.app", result: "signed_out", how: "check", login: "" }), "storefront")).toBe(
+      "lpm found linear.app signed out",
+    );
+  });
+});
+
+describe("site rows", () => {
+  it("name whose login it is", () => {
+    expect(belongsLabel(row({}), "storefront")).toBe("storefront");
+    expect(belongsLabel(row({ belongs: "shared", owner: "docs", sharedWith: ["*"] }), "storefront")).toBe("Shared · all projects");
+    expect(belongsLabel(row({ belongs: "shared", owner: "docs", sharedWith: ["storefront"] }), "storefront")).toBe("Shared by docs");
+    expect(belongsLabel(row({ belongs: "none", loginId: "" }), "storefront")).toBe("No login saved");
+  });
+
+  it("say whether agents are signed in and who used it last", () => {
+    const now = Math.floor(Date.now() / 1000);
+    expect(siteStatus(row({}))).toBe("Not checked yet");
+    expect(siteStatus(row({ status: "in" }))).toBe("Signed in");
+    expect(siteStatus(row({ status: "out", outSince: now - 2 * 3600 }))).toBe("Signed out 2h ago");
+    expect(lastUsed(row({}))).toBe("Not yet");
+    expect(lastUsed(row({ lastAgent: "Codex", lastUsed: now }))).toBe("Codex · just now");
+  });
+});

@@ -14,6 +14,7 @@ import cx.lpm.mobile.feature.connection.ConnectionSheets
 import cx.lpm.mobile.feature.mac.generate.GenerateSheetRoute
 import cx.lpm.mobile.feature.mac.keepawake.KeepAwakeCustomTimeRoute
 import cx.lpm.mobile.feature.mac.keepawake.KeepAwakeSectionRoute
+import cx.lpm.mobile.feature.mac.signin.SignInSheetRoute
 import cx.lpm.mobile.feature.mac.update.MacUpdateSectionRoute
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -35,6 +36,7 @@ internal fun VisitHost(session: MacSession, navigator: Navigator) {
             keepAwakeCustomTime = { onDone -> KeepAwakeCustomTimeRoute(key, onDone = onDone) }
         )
         GenerateSheetRoute(key)
+        SignInSheetRoute(key)
     }
     LaunchedEffect(session, navigator) {
         session.visitSession

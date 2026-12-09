@@ -98,8 +98,18 @@ final class AppLock {
     }
 
     private static func check(_ reason: String) async -> Bool {
+        await evaluate(reason, unavailable: true)
+    }
+
+    /// The owner confirms with Face ID or the passcode, whether or not the app's
+    /// own lock is on; a phone with neither can't.
+    static func ownerConfirms(_ reason: String) async -> Bool {
+        await evaluate(reason, unavailable: false)
+    }
+
+    private static func evaluate(_ reason: String, unavailable: Bool) async -> Bool {
         let context = LAContext()
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return true }
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return unavailable }
         return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
     }
 

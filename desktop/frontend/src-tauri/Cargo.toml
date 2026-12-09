@@ -49,7 +49,8 @@ toml_edit = "0.25"
 rusqlite = { version = "0.43", features = ["bundled-sqlcipher-vendored-openssl"] }
 aes-gcm = "0.11"        # AES-256-GCM blob + export AEAD (ct||tag, 12B nonce)
 argon2 = "0.6"          # Argon2id KEK for vault key export/import
-sha2 = "0.11"           # blob content addressing
+sha2 = "0.11"           # blob content addressing; TOTP (saved logins)
+sha1 = "0.11"           # TOTP codes for saved logins (RFC 6238)
 getrandom = "0.4"       # key / salt / nonce CSPRNG
 zeroize = "1"           # wipe key buffers
 tempfile = "3"          # atomic blob temp-then-rename

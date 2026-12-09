@@ -14,6 +14,7 @@ import { prefixName } from "./markers";
 import { beginPeerStart, claimPeerTerminal, endPeerStart } from "./hostTerminals";
 import {
   GLOBAL_PEER_EVENTS,
+  SERVER_LOGIN_COMMANDS,
   START_TERMINAL_CMDS,
   findAgreedSlug,
   isLocalOnlyCommand,
@@ -295,6 +296,11 @@ export function routedInvoke(cmd: string, args?: unknown): Promise<unknown> {
   return route(cmd, args).catch((err: unknown) => Promise.reject(liftAILimit(err)));
 }
 
+// Whether a paired computer is a server (a Linux host with no screen).
+function isServerPeer(slug: string): boolean {
+  return peers.some((p) => p.slug === slug && p.server);
+}
+
 function route(cmd: string, args?: unknown): Promise<unknown> {
   ensureRegistry();
   if (cmd === "list_projects") return routedListProjects();
@@ -307,7 +313,9 @@ function route(cmd: string, args?: unknown): Promise<unknown> {
   } catch (err) {
     return Promise.reject(err);
   }
-  if (!slug) return invoke(cmd, args as Record<string, unknown> | undefined);
+  if (!slug || (SERVER_LOGIN_COMMANDS.has(cmd) && isServerPeer(slug))) {
+    return invoke(cmd, args as Record<string, unknown> | undefined);
+  }
   return dispatchToPeer(cmd, slug, stripArgs(args), args);
 }
 

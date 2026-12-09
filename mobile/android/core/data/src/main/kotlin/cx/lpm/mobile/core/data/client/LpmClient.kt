@@ -431,6 +431,12 @@ class LpmClient internal constructor(
         // `generateRequests` and `answerGenerate`, and the `generateRequests` push.
         const val GENERATE_APPROVAL_FEATURE = "generateApproval"
 
+        // `signinRequests` and `answerSignin`, and the `signinRequests` push.
+        const val SIGNIN_APPROVAL_FEATURE = "signinApproval"
+
+        // `stopSignins`: every agent browser closed and signed out, Always logins back on Ask.
+        const val SIGNIN_STOP_FEATURE = "signinStop"
+
         // `wake`: waking another paired machine.
         const val WAKE_FEATURE = "wake"
 

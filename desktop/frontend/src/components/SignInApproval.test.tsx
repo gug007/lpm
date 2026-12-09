@@ -1,0 +1,329 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { THIS_COMPUTER, type SignInLogin, type SignInRequest } from "../signin";
+
+const mocks = vi.hoisted(() => ({
+  requests: [] as SignInRequest[],
+  answer: vi.fn((..._args: unknown[]) => Promise.resolve()),
+}));
+
+vi.mock("../../bridge/commands", () => ({
+  SignInRequests: vi.fn(() => Promise.resolve(mocks.requests)),
+  SignInAnswer: mocks.answer,
+}));
+vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
+
+import { SignInApproval } from "./SignInApproval";
+
+const request = (over: Partial<SignInRequest> = {}): SignInRequest => ({
+  id: "s1",
+  agent: "Codex",
+  project: "storefront",
+  site: "console.acme.dev",
+  url: "https://console.acme.dev",
+  reason: "Publish the 2.4 release notes",
+  browser: "lpm",
+  stage: "asking",
+  login: null,
+  note: "",
+  machine: "",
+  signInThere: false,
+  ...over,
+});
+
+const login = (over: Partial<SignInLogin> = {}): SignInLogin => ({
+  username: "dev@acme.dev",
+  rule: "ask",
+  code: "none",
+  shared: false,
+  canFill: true,
+  sensitive: false,
+  keptOn: "",
+  via: "",
+  ...over,
+});
+
+// The answer sent, without the options left out.
+function answered() {
+  const call = [...(mocks.answer.mock.calls.at(-1) ?? [])];
+  while (call.length > 2 && call.at(-1) === undefined) call.pop();
+  return call;
+}
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  mocks.answer.mockClear();
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+// The track's steps, the one it's on in brackets.
+function track() {
+  return [...document.querySelectorAll('[aria-label="Sign-in progress"] li')].map((li) => {
+    const label = li.textContent?.replace(", done", "") ?? "";
+    return li.getAttribute("aria-current") === "step" ? `[${label}]` : label;
+  });
+}
+
+function button(label: string): HTMLButtonElement | undefined {
+  return [...document.querySelectorAll("button")].find((b) =>
+    b.textContent?.trim().startsWith(label),
+  );
+}
+
+async function show(req: SignInRequest) {
+  mocks.requests = [req];
+  await act(async () => {
+    root.render(<SignInApproval />);
+  });
+}
+
+describe("SignInApproval", () => {
+  it("names the site, the agent and why, and opens the site for the person", async () => {
+    await show(request());
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Codex wants to sign in to console.acme.dev");
+    expect(text).toContain("storefront · agent browser");
+    expect(text).toContain("“Publish the 2.4 release notes”— Codex");
+    expect(track()).toEqual(["[Asked]", "You sign in", "Signed in"]);
+    expect(text).toContain("Publish the 2.4 release notes");
+    expect(text).toContain("Codex only hears whether you did.");
+    await act(async () => button("I’ll sign in myself")?.click());
+    expect(answered()).toEqual(["s1", "self"]);
+  });
+
+  it("denies", async () => {
+    await show(request({ agent: "", reason: "" }));
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("An agent wants to sign in to console.acme.dev");
+    expect(text).not.toContain("— An agent");
+    await act(async () => button("Deny")?.click());
+    expect(answered()).toEqual(["s1", "deny"]);
+  });
+
+  it("waits for Done while the person signs in, in their own Chrome", async () => {
+    await show(request({ stage: "signingIn", browser: "my-chrome" }));
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Signing in to console.acme.dev");
+    expect(text).toContain(
+      "Sign in to console.acme.dev in your Chrome, then press Done. Codex waits until then.",
+    );
+    expect(button("Deny")).toBeUndefined();
+    await act(async () => button("Done")?.click());
+    expect(answered()).toEqual(["s1", "done"]);
+  });
+
+  it("cancels signing in", async () => {
+    await show(request({ stage: "signingIn" }));
+    await act(async () => button("Cancel")?.click());
+    expect(answered()).toEqual(["s1", "cancel"]);
+  });
+
+  it("has lpm type a saved login in, and can make it Always", async () => {
+    await show(request({ login: login({ code: "key" }) }));
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("dev@acme.dev");
+    expect(text).toContain(
+      `Saved login · ${THIS_COMPUTER} + authenticator code`,
+    );
+    expect(text).toContain(
+      "lpm types the password itself. Codex only hears “signed in” or “denied”.",
+    );
+    expect(button("I’ll sign in myself")).toBeDefined();
+    expect(track()).toEqual(["[Asked]", "lpm types it in", "Signed in"]);
+    await act(async () => button("Allow")?.click());
+    expect(answered()).toEqual(["s1", "allow", false]);
+    const always = document.querySelector<HTMLButtonElement>('[role="switch"]');
+    expect(always?.getAttribute("aria-checked")).toBe("false");
+    await act(async () => always?.click());
+    await act(async () => button("Allow")?.click());
+    expect(answered()).toEqual(["s1", "allow", true]);
+  });
+
+  it("warns before Always on an account that reaches email or money", async () => {
+    await show(request({ login: login({ sensitive: true }) }));
+    expect(document.body.textContent).toContain("Email or money");
+    expect(document.body.textContent).not.toContain("reach your email");
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>('[role="switch"]')?.click(),
+    );
+    expect(document.body.textContent).toContain(
+      "This account can reach your email, money or other accounts.",
+    );
+  });
+
+  it("asks for Touch ID, and offers no Always, for a Touch ID login", async () => {
+    await show(request({ login: login({ rule: "touchId", shared: true }) }));
+    expect(document.body.textContent).toContain(
+      `Shared login · ${THIS_COMPUTER}`,
+    );
+    expect(document.querySelector('[role="switch"]')).toBeNull();
+    await act(async () => button("Allow with Touch ID")?.click());
+    expect(answered()).toEqual(["s1", "allow", false]);
+  });
+
+  it("says why lpm couldn't sign in, and leaves the person to do it", async () => {
+    const note =
+      "lpm couldn't sign in by itself: the site didn't take the password; it may have changed.";
+    await show(request({ login: login({ canFill: false }), note }));
+    expect(document.body.textContent).toContain(note);
+    expect(button("Allow")).toBeUndefined();
+    await act(async () => button("I’ll sign in myself")?.click());
+    expect(answered()).toEqual(["s1", "self"]);
+  });
+
+  it("shows lpm typing the login in, with nothing to press", async () => {
+    await show(request({ stage: "filling", login: login() }));
+    expect(track()).toEqual(["Asked", "[lpm types it in]", "Signed in"]);
+    expect(document.body.textContent).toContain(
+      "Signing Codex in to console.acme.dev",
+    );
+    expect(document.body.textContent).toContain(
+      "lpm is typing the saved login in.",
+    );
+    expect(document.querySelectorAll("button")).toHaveLength(0);
+  });
+
+  it("sends the code the site asks for", async () => {
+    await show(request({ stage: "code", login: login({ code: "ask" }) }));
+    expect(track()).toEqual(["Asked", "lpm types it in", "[Code]", "Signed in"]);
+    expect(document.body.textContent).toContain(
+      "console.acme.dev asks for a sign-in code",
+    );
+    expect(button("Continue")?.disabled).toBe(true);
+    const input = document.querySelector<HTMLInputElement>(
+      'input[autocomplete="one-time-code"]',
+    )!;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!;
+      set.call(input, " 482913 ");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => button("Continue")?.click());
+    expect(answered()).toEqual(["s1", "code", undefined, "482913"]);
+  });
+
+  it("names the provider a login signs in through", async () => {
+    await show(request({ login: login({ via: "accounts.google.com" }) }));
+    const text = document.body.textContent ?? "";
+    expect(text).toContain(
+      `Saved login · ${THIS_COMPUTER} · via accounts.google.com`,
+    );
+    expect(text).toContain(
+      "Always let agents in storefront sign in with this accounts.google.com login, without asking",
+    );
+  });
+
+  it("waits while the site waits for the person to approve the sign-in", async () => {
+    await show(request({ stage: "approving", login: login() }));
+    expect(track()).toEqual(["Asked", "lpm types it in", "[Approve]", "Signed in"]);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Approve the sign-in to console.acme.dev");
+    expect(text).toContain(
+      "console.acme.dev waits for you to approve the sign-in: the prompt it sent your phone, or your security key. Codex waits until then.",
+    );
+    expect(button("I’ll sign in myself")).toBeDefined();
+    await act(async () => button("Cancel")?.click());
+    expect(answered()).toEqual(["s1", "cancel"]);
+  });
+
+  it("offers a paired server's approval only Cancel", async () => {
+    await show(
+      request({ machine: "build-box", stage: "approving", login: login() }),
+    );
+    expect(button("I’ll sign in myself")).toBeUndefined();
+    expect(button("Cancel")).toBeDefined();
+  });
+
+  it("fills a paired server's agent with a login from here, never asking the person to sign in on it", async () => {
+    await show(request({ machine: "build-box", login: login() }));
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("storefront · build-box");
+    expect(text).toContain(
+      "lpm sends build-box the password to type in, and nothing else.",
+    );
+    expect(button("I’ll sign in myself")).toBeUndefined();
+    await act(async () => button("Allow")?.click());
+    expect(answered()).toEqual(["s1", "allow", false]);
+  });
+
+  it("offers only Deny for a paired server's site with no saved login", async () => {
+    await show(
+      request({
+        machine: "build-box",
+        note: "lpm keeps no login for console.acme.dev",
+      }),
+    );
+    expect(document.body.textContent).toContain(
+      "lpm keeps no login for console.acme.dev",
+    );
+    expect(button("I’ll sign in myself")).toBeUndefined();
+    expect(button("Allow")).toBeUndefined();
+    expect(track()).toEqual([]);
+    await act(async () => button("Deny")?.click());
+    expect(answered()).toEqual(["s1", "deny"]);
+  });
+
+  it("asks a paired server's code here, with no signing in on it", async () => {
+    await show(
+      request({
+        machine: "build-box",
+        stage: "code",
+        login: login({ code: "ask" }),
+      }),
+    );
+    expect(button("I’ll sign in myself")).toBeUndefined();
+    expect(button("Continue")).toBeDefined();
+  });
+
+  it("shows a paired Mac's request here, its login kept and typed there", async () => {
+    await show(
+      request({
+        machine: "Studio",
+        signInThere: true,
+        login: login({ keptOn: "Studio", rule: "touchId" }),
+      }),
+    );
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("storefront · Studio");
+    expect(text).toContain("Saved login · Studio");
+    expect(text).toContain("lpm on Studio types the password itself.");
+    expect(button("I’ll sign in myself")).toBeUndefined();
+    await act(async () => button("Allow with Touch ID")?.click());
+    expect(answered()).toEqual(["s1", "allow", false]);
+  });
+
+  it("points to the paired Mac for signing in yourself", async () => {
+    await show(request({ machine: "Studio", signInThere: true }));
+    expect(document.body.textContent).toContain(
+      "To sign in yourself, answer it on Studio.",
+    );
+    expect(button("I’ll sign in myself")).toBeUndefined();
+    await act(async () => button("Deny")?.click());
+    expect(answered()).toEqual(["s1", "deny"]);
+  });
+
+  it("waits for Done when someone signs in on the paired Mac", async () => {
+    await show(
+      request({ machine: "Studio", signInThere: true, stage: "signingIn" }),
+    );
+    expect(document.body.textContent).toContain(
+      "in the agent browser on Studio, then press Done.",
+    );
+    await act(async () => button("Done")?.click());
+    expect(answered()).toEqual(["s1", "done"]);
+  });
+});

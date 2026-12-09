@@ -38,6 +38,7 @@ const NULL: string[] = [
   "peer_host_start_pairing", "peer_invoke", "peer_joined_shares", "peer_pair_cancel",
   "peer_pair_request", "peer_reconnect", "peer_remote_pair", "peer_remove", "peer_set_alias",
   "peer_set_auto_sync", "peer_set_enabled", "peer_settings_get", "peer_settings_set",
+  "signin_answer", "signin_dismiss", "signin_save",
   "peer_share_ask_type", "peer_share_decline_ask", "peer_share_join", "peer_share_join_cancel",
   "peer_share_leave", "peer_share_qr", "peer_share_remove_guest", "peer_share_respond",
   "peer_share_set_can_type", "peer_share_set_guest_can_type", "peer_share_start",
@@ -83,7 +84,7 @@ const EMPTY_LIST: string[] = [
   "list_port_forwards", "list_templates", "message_history_folders",
   "message_history_query",
   "openai_voices", "peer_agent_requests", "read_clipboard_files", "recent_folders", "remote_take_restore_requests",
-  "remote_take_run_actions", "search_branches", "telegram_find_chats",
+  "remote_take_run_actions", "search_branches", "signin_offers", "signin_requests", "telegram_find_chats",
   "video_setup_check", "wsl_distros", "unclaimed_terminals",
 ];
 

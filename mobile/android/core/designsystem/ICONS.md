@@ -172,6 +172,11 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `photo` (generate request) | `image` | 22 dp | an agent asking for an image | |
 | `waveform` (generate request) | `graphic_eq` | 22 dp | an agent asking for audio | |
 | `key` (generate request) | `key` | 22 dp | a request waiting for a key | |
+| `person.badge.key` | `passkey` | 22 dp | an agent asking you to sign in to a site (`lpm signin`) | |
+| `key` (saved login) | `key` | 22 dp | the saved login a sign-in request would use | |
+| `checkmark` / `faceid` (sign-in) | `check` / `lock` | button icon | a sign-in request's "Approve" / "Approve with screen lock" | |
+| `exclamationmark.triangle` (sign-in, footnote) | `warning` | 15 dp | why the Mac couldn't sign in; the warning before Always | |
+| `hand.raised` | `back_hand` | 22 dp | the Mac menu's "Stop Agent Sign-ins…" | |
 | `doc.questionmark` | `unknown_document` | 56 dp | "Can't open this session" | |
 | `eye` (memory picker) | `visibility` | 17 dp | preview a saved session from the composer's memory picker | "Preview" |
 | `trash` (memory session bar) | `delete` | 24 dp | delete a session memory | "Delete session" |

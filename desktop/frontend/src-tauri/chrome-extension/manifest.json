@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "lpm",
+  "version": "1.0.0",
+  "description": "Lets the AI agents in your lpm projects work in this Chrome profile, in a window of their own, signed in as you.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmCn3nIEHFKQGoLe0LlZtUqaoJ55kbzR3z2H6xOHvIAbHlj3z3tqEi54LI0oS7KPvbZmVJlY1YP6YbfGaJutL8nkRadWYxlIrqj1Gcz8uxCBRWMFzWnQaldXOAXsn5jDrjYiSPjuRbaupvu6DD97yw035k1ZiYST4SWMbZfHCu+SOUq6IeoAqFX4FCxilmrFBBvf1mB1/LiE1VPeYL79ahPcwGg2IRyOOUFbZtOLOwK6zcXRHZUKfyhTRETHhGGPAvmrshkpfwgOjiBmGNMFPaaloWCwnHB9qCyAKtxDA0euorbnsJOLXssCBV9Ppxyag/cvb5Vo+F9nbOH8eeFxGswIDAQAB",
+  "minimum_chrome_version": "125",
+  "permissions": ["debugger", "tabGroups", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "lpm", "default_icon": "icon.png" },
+  "icons": { "128": "icon.png" }
+}

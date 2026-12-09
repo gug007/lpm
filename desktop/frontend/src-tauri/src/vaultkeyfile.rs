@@ -22,7 +22,7 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use zeroize::Zeroize;
 
-use crate::vault::{unwrap_key, wrap_key, VaultError, KEY_LEN};
+use crate::vault::{unwrap_key, wrap_key, KeyItem, VaultError, KEY_LEN};
 use crate::{config, fsatomic};
 
 /// Set to wrap the stored key under a passphrase instead of storing it bare.
@@ -41,8 +41,8 @@ struct LocalKey {
     key: String,
 }
 
-pub fn key_path() -> PathBuf {
-    config::lpm_dir().join("vault-key")
+pub fn key_path(item: &KeyItem) -> PathBuf {
+    config::lpm_dir().join(item.file)
 }
 
 fn passphrase() -> Option<String> {
@@ -111,8 +111,8 @@ fn decode_blob(bytes: &[u8], passphrase: Option<&str>) -> Result<[u8; KEY_LEN], 
 }
 
 /// Fetch the 32-byte key. Err(NotFound) when the file is absent.
-pub fn fetch_key() -> Result<[u8; KEY_LEN], VaultError> {
-    let bytes = match std::fs::read(key_path()) {
+pub fn fetch_key(item: &KeyItem) -> Result<[u8; KEY_LEN], VaultError> {
+    let bytes = match std::fs::read(key_path(item)) {
         Ok(b) => b,
         Err(e) if e.kind() == ErrorKind::NotFound => return Err(VaultError::NotFound),
         Err(e) if e.kind() == ErrorKind::PermissionDenied => return Err(VaultError::Denied),
@@ -123,8 +123,8 @@ pub fn fetch_key() -> Result<[u8; KEY_LEN], VaultError> {
 
 /// Write a fresh key. An existing file is never overwritten — that would orphan
 /// everything encrypted under the key already on disk.
-pub fn write_key(key: &[u8]) -> Result<(), VaultError> {
-    let path = key_path();
+pub fn write_key(item: &KeyItem, key: &[u8]) -> Result<(), VaultError> {
+    let path = key_path(item);
     if path.exists() {
         return Err(VaultError::Denied);
     }

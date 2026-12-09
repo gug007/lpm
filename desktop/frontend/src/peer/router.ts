@@ -127,6 +127,19 @@ export function isLocalOnlyCommand(cmd: string): boolean {
   );
 }
 
+// A paired server keeps no logins (it has no screen to approve a sign-in on):
+// the Mac keeps them under the project's name here and sends one over when its
+// agent asks (signin/relay.rs). So a server project's sign-in page and logins
+// are answered here. A paired Mac's projects keep theirs on that Mac.
+export const SERVER_LOGIN_COMMANDS = new Set<string>([
+  "sites_page",
+  "login_add",
+  "login_edit",
+  "login_remove",
+  "chrome_import_pick",
+  "chrome_import_save",
+]);
+
 // Commands whose result is a freshly created host terminal id that must be
 // prefixed and then subscribed to.
 export const START_TERMINAL_CMDS = new Set<string>([

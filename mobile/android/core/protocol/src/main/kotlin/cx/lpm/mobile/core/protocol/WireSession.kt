@@ -121,9 +121,10 @@ sealed interface WireSession {
         put("automationError", automationError)
         put("weeklyRecap", weeklyRecap)
         put("ci", ci)
-        // This app shows an `lpm generate` request; the Mac sends it only with
-        // `waiting` on.
+        // This app shows `lpm generate` and `lpm signin` requests; the Mac sends them
+        // only with `waiting` on.
         put("generate", true)
+        put("signin", true)
         putProjects(projects)
     }
 
@@ -398,6 +399,31 @@ sealed interface WireSession {
             prompt?.let { put("prompt", it) }
             putNonEmpty("key", key)
         }
+
+    /** `lpm signin` requests, only for a Mac whose `features` has "signinApproval". */
+    fun signinRequests(): String = frame("signinRequests")
+
+    /**
+     * "deny", "self" or "allow" while a request asks ([always] sets the login to Always),
+     * "code" with the [code] the site asks for, "done" or "cancel" while signing in.
+     */
+    fun answerSignin(
+        id: String,
+        decision: String,
+        always: Boolean = false,
+        code: String? = null
+    ): String = frame("answerSignin") {
+        put("id", id)
+        put("decision", decision)
+        if (always) put("always", true)
+        code?.let { put("code", it) }
+    }
+
+    /**
+     * Stop everything: every agent browser closed and signed out, every Always login back
+     * on Ask. Only for a Mac whose `features` has "signinStop".
+     */
+    fun stopSignins(): String = frame("stopSignins")
 
     /** Asks a machine to wake another one, only when its `features` has "wake". */
     fun wake(targets: List<WakeTarget>, port: Int): String = frame("wake") {

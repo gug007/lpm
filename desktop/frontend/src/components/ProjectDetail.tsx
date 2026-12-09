@@ -6,6 +6,7 @@ import { ActionDragOverlay } from "./ActionDragOverlay";
 import { ConfigEditor } from "./ConfigEditor";
 import { NotesView } from "./NotesView";
 import { ProjectAIInstructions } from "./ProjectAIInstructions";
+import { SitesPage } from "./sites/SitesPage";
 import { GalleryPage } from "./gallery/GalleryPage";
 import { ProjectGalleryChip } from "./project-detail/ProjectGalleryChip";
 import { type TerminalViewHandle } from "./TerminalView";
@@ -959,6 +960,11 @@ export function ProjectDetail({
           {detailView === "ai" && (
             <div className="mt-1.5 -mx-6 -mb-6 flex min-h-0 flex-1 flex-col overflow-hidden">
               <ProjectAIInstructions projectName={project.name} back={subpageBack} />
+            </div>
+          )}
+          {detailView === "sites" && (
+            <div className="mt-1.5 -mx-6 -mb-6 flex min-h-0 flex-1 flex-col overflow-hidden">
+              <SitesPage projectName={project.name} visible={visible} back={subpageBack} />
             </div>
           )}
           {detailView === "gallery" && (

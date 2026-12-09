@@ -164,6 +164,7 @@ class DemoServerTest {
         "weeklyRecap", "limitReminders", "setLimitReminder", "clearLimitReminder", "readUsage",
         "moveTerminal", "sidebarPin",
         "keepAwake", "keepAwakeSet", "power", "lockScreen", "sleepNow", "sleepWhenIdle",
+        "stopSignins",
         "gitHistory", "gitCommitFiles", "gitCommitPatch", "gitChecks", "gitChecksRerun",
         "gitMergePr", "gitCommitChecks", "ciFixLoop", "gitMergePrWhenReady", "gitMergePrCancel",
         "lpmCommands", "lpmCommandSave", "lpmCommandDelete", "lpmCommandFolder", "lpmCommandExpand",

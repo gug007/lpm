@@ -1,0 +1,204 @@
+// A project's Browser & sign-ins page: the sites its agents can sign in to,
+// what lpm last saw of each, and what happened lately.
+import { relativeAgo, shortStamp } from "./relativeTime";
+import { clockLabel } from "./sendLater/time";
+import type { SignInCode, SignInRule, SignInShare } from "./signin";
+
+export const SITES_EVENT = "sites-changed";
+
+export type SiteBelongs = "own" | "shared" | "none";
+
+export interface SiteRow {
+  site: string;
+  username: string;
+  /** Empty for a site signed in to with no login saved. */
+  loginId: string;
+  belongs: SiteBelongs;
+  /** The project that saved a shared login. */
+  owner: string;
+  sharedWith: string[];
+  /** This project saved it, so it can change it. */
+  mine: boolean;
+  rule: SignInRule | null;
+  code: SignInCode | null;
+  url: string;
+  /** "in", "out", or "" before lpm has looked. */
+  status: "in" | "out" | "";
+  checked: number;
+  outSince: number;
+  lastAgent: string;
+  lastUsed: number;
+}
+
+export interface SiteActivity {
+  ts: number;
+  project: string;
+  site: string;
+  agent: string;
+  result: string;
+  how: string;
+  login: string;
+}
+
+export type AgentBrowserMode = "lpm" | "my-chrome";
+
+export interface AgentBrowserInfo {
+  ok: boolean;
+  error?: string;
+  /** The project family whose browser it is. */
+  project?: string;
+  mode?: AgentBrowserMode;
+  running?: boolean;
+  keptOpen?: boolean;
+  noScreen?: boolean;
+  /** Agents connected right now. */
+  connected?: number;
+  /** The lpm extension, and the folder to load it from. */
+  myChrome?: { connected: boolean; browser: string | null; extension?: string };
+}
+
+export interface SitesPageData {
+  sites: SiteRow[];
+  activity: SiteActivity[];
+  browser: AgentBrowserInfo;
+  /** Its duplicates and worktrees, which share its browser and logins. */
+  family: string[];
+  /** The other projects a login can be shared with. */
+  projects: string[];
+  touchId: boolean;
+  /** The paired server whose project it is: it has no screen and keeps no
+   * logins, so this Mac keeps them and sends one over when an agent asks. */
+  machine: string;
+}
+
+/** A login typed in on the page. Password and key left empty keep an edited login's. */
+export interface LoginInput {
+  site: string;
+  username: string;
+  password: string;
+  share: SignInShare;
+  projects: string[];
+  code: SignInCode;
+  key: string;
+  rule: SignInRule;
+}
+
+export type AgentBrowserAction =
+  "open" | "stop" | "use" | "extension" | "clear";
+
+/**
+ * What "Sign in" on a row did: lpm signed in, a code or an approval is the
+ * person's to finish, or the site is open for them, with why when lpm tried
+ * and couldn't.
+ */
+export interface SiteSignIn {
+  how: "done" | "finish" | "opened";
+  note: string;
+}
+
+/** A login in the file Chrome exported, without its password. */
+export interface ChromeImportRow {
+  site: string;
+  username: string;
+  /** The project already keeps this login: an import only replaces its password. */
+  saved: boolean;
+  /** The project's agents have been to the site. */
+  used: boolean;
+  sensitive: boolean;
+}
+
+export interface ChromeImportFile {
+  /** Names the picked file to lpm, which reads and deletes no other. */
+  token: string;
+  name: string;
+  rows: ChromeImportRow[];
+}
+
+export type ImportRule = Exclude<SignInRule, "self">;
+
+export const importKey = (row: Pick<ChromeImportRow, "site" | "username">) =>
+  `${row.site}\n${row.username}`;
+
+/** A login the project's agents likely need: one it keeps, or a site they've
+ * been to. Import from Chrome ticks these for the person. */
+export const suggestedImport = (row: ChromeImportRow) => row.saved || row.used;
+
+export const RULE_LABELS: Record<SignInRule, string> = {
+  always: "Always · no prompts",
+  ask: "Ask each time",
+  touchId: "Ask with Touch ID",
+  self: "Only I sign in",
+};
+
+export function siteStatus(row: SiteRow): string {
+  if (row.status === "in") return "Signed in";
+  if (row.status === "out")
+    return row.outSince
+      ? `Signed out ${relativeAgo(row.outSince)}`
+      : "Signed out";
+  return "Not checked yet";
+}
+
+export function lastUsed(row: SiteRow): string {
+  if (!row.lastUsed) return "Not yet";
+  const when = relativeAgo(row.lastUsed);
+  return row.lastAgent ? `${row.lastAgent} · ${when}` : `You · ${when}`;
+}
+
+/** Who a row's login belongs to, as its column says it. */
+export function belongsLabel(row: SiteRow, project: string): string {
+  if (row.belongs === "none") return "No login saved";
+  if (row.belongs === "own") return project;
+  if (row.sharedWith.includes("*")) return `Shared · all projects`;
+  return row.owner === project
+    ? `Shared · ${row.sharedWith.length} more`
+    : `Shared by ${row.owner}`;
+}
+
+const HOW: Record<string, string> = {
+  always: "Always, no prompt",
+  mac: "you approved on this Mac",
+  touchId: "you approved with Touch ID",
+  phone: "you approved on your phone",
+  otherMac: "you approved on another Mac",
+  self: "you signed in for it",
+  you: "from the Sites list",
+};
+
+/** One activity line, with no password or code in it: there are none to show. */
+export function activityLine(act: SiteActivity, project: string): string {
+  const who = act.agent || "An agent";
+  if (act.result === "signed_out") {
+    return act.how === "check"
+      ? `lpm found ${act.site} signed out`
+      : `You signed ${project}'s agents out of ${act.site}`;
+  }
+  if (act.result === "denied") {
+    const where =
+      act.how === "phone"
+        ? " on your phone"
+        : act.how === "mac"
+          ? " on this Mac"
+          : "";
+    return `${who} asked for ${act.site} · you denied it${where}`;
+  }
+  if (act.result === "timeout")
+    return `${who} asked for ${act.site} · no one answered`;
+  if (act.result === "imported")
+    return `You imported the login for ${act.site} from Chrome`;
+  const subject = act.agent || (act.how === "you" ? "You" : who);
+  const login =
+    act.login === "own"
+      ? ` with ${project}'s login`
+      : act.login === "shared"
+        ? " with the shared login"
+        : "";
+  const how = subject === "You" ? "" : HOW[act.how];
+  return `${subject} signed in to ${act.site}${login}${how ? ` · ${how}` : ""}`;
+}
+
+export function activityTime(ts: number, now = Date.now()): string {
+  const at = ts * 1000;
+  const today = new Date(now).toDateString() === new Date(at).toDateString();
+  return today ? clockLabel(at) : shortStamp(at);
+}

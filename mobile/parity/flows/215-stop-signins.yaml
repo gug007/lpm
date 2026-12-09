@@ -1,0 +1,17 @@
+appId: cx.lpm.mobile
+name: 215-stop-signins
+tags: [demo, mac]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "Demo Mac.*"
+- tapOn: "Stop Agent Sign-ins…"
+- extendedWaitUntil:
+    visible: "Stop agent sign-ins on .*\\?"
+    timeout: 5000
+- takeScreenshot: 1-stop-confirm
+- tapOn: "Stop and Sign Out Everywhere"
+- extendedWaitUntil:
+    visible: "Every agent browser on .* is closed and signed out of every site.*"
+    timeout: 5000
+- takeScreenshot: 2-stopped
+- tapOn: "OK"

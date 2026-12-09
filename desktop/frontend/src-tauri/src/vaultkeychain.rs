@@ -23,11 +23,9 @@ use security_framework_sys::item::{
 };
 use security_framework_sys::keychain_item::{SecItemAdd, SecItemCopyMatching};
 
-use crate::vault::{VaultError, KEY_LEN};
+use crate::vault::{KeyItem, VaultError, KEY_LEN};
 
 const SERVICE: &str = "lpm";
-const ACCOUNT: &str = "vault";
-const LABEL: &str = "lpm vault key";
 
 // kSecAttrAccessible (the attribute KEY) isn't re-exported by
 // security-framework-sys; declare it directly. Security.framework is already
@@ -57,7 +55,7 @@ fn cf_const(s: CFStringRef) -> CFType {
 }
 
 /// Fetch the 32-byte key. Err(NotFound) when absent; Err(Other) carries OSStatus.
-pub fn fetch_key() -> Result<[u8; KEY_LEN], VaultError> {
+pub fn fetch_key(item: &KeyItem) -> Result<[u8; KEY_LEN], VaultError> {
     let pairs = [
         (
             cf_const(unsafe { kSecClass }),
@@ -69,7 +67,7 @@ pub fn fetch_key() -> Result<[u8; KEY_LEN], VaultError> {
         ),
         (
             cf_const(unsafe { kSecAttrAccount }),
-            CFString::new(ACCOUNT).as_CFType(),
+            CFString::new(item.account).as_CFType(),
         ),
         (
             cf_const(unsafe { kSecAttrSynchronizable }),
@@ -120,7 +118,7 @@ pub fn fetch_key() -> Result<[u8; KEY_LEN], VaultError> {
 }
 
 /// Add the key item. Returns the raw OSStatus so callers can branch on it.
-fn add_item(key: &[u8], accessible: CFStringRef, synchronizable: bool) -> OSStatus {
+fn add_item(item: &KeyItem, key: &[u8], accessible: CFStringRef, synchronizable: bool) -> OSStatus {
     let sync = if synchronizable {
         CFBoolean::true_value()
     } else {
@@ -137,11 +135,11 @@ fn add_item(key: &[u8], accessible: CFStringRef, synchronizable: bool) -> OSStat
         ),
         (
             cf_const(unsafe { kSecAttrAccount }),
-            CFString::new(ACCOUNT).as_CFType(),
+            CFString::new(item.account).as_CFType(),
         ),
         (
             cf_const(unsafe { kSecAttrLabel }),
-            CFString::new(LABEL).as_CFType(),
+            CFString::new(item.label).as_CFType(),
         ),
         (
             cf_const(unsafe { kSecValueData }),
@@ -166,16 +164,25 @@ fn add_item(key: &[u8], accessible: CFStringRef, synchronizable: bool) -> OSStat
 }
 
 /// Write a fresh key, mirroring writeKey: WhenUnlocked+Sync, falling back to
-/// ThisDeviceOnly+NoSync when the iCloud-sync entitlement is missing. A
-/// duplicate means an existing item we can't see — surface it, never overwrite.
-pub fn write_key(key: &[u8]) -> Result<(), VaultError> {
-    let mut status = add_item(key, unsafe { kSecAttrAccessibleWhenUnlocked }, true);
-    if status == ERR_MISSING_ENTITLEMENT {
-        status = add_item(
+/// ThisDeviceOnly+NoSync when the iCloud-sync entitlement is missing; an item
+/// that isn't synced is ThisDeviceOnly from the start. A duplicate means an
+/// existing item we can't see — surface it, never overwrite.
+pub fn write_key(item: &KeyItem, key: &[u8]) -> Result<(), VaultError> {
+    let this_device = || {
+        add_item(
+            item,
             key,
             unsafe { kSecAttrAccessibleWhenUnlockedThisDeviceOnly },
             false,
-        );
+        )
+    };
+    let mut status = if item.synced {
+        add_item(item, key, unsafe { kSecAttrAccessibleWhenUnlocked }, true)
+    } else {
+        this_device()
+    };
+    if status == ERR_MISSING_ENTITLEMENT && item.synced {
+        status = this_device();
     }
     match status {
         0 => Ok(()),

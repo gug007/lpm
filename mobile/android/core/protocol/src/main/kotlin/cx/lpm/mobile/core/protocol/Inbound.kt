@@ -58,6 +58,7 @@ import cx.lpm.mobile.core.model.ProjectDirContents
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.RemoteMachine
 import cx.lpm.mobile.core.model.ServiceInfo
+import cx.lpm.mobile.core.model.SignInRequest
 import cx.lpm.mobile.core.model.SlashCommand
 import cx.lpm.mobile.core.model.SshHostInfo
 import cx.lpm.mobile.core.model.StatusEntry
@@ -151,6 +152,14 @@ sealed interface Inbound {
     // and the answer to one of them.
     data class GenerateRequests(val requests: List<GenerateRequest>) : Inbound
     data class AnswerGenerate(val id: String, val error: String?) : Inbound
+
+    // The `lpm signin` requests waiting on the person, as a reply or after any change;
+    // and the answer to one of them.
+    data class SignInRequests(val requests: List<SignInRequest>) : Inbound
+    data class AnswerSignIn(val id: String, val error: String?) : Inbound
+
+    // Every agent sign-in stopped: [changed] is how many Always logins went back to Ask.
+    data class StopSignins(val changed: Int, val error: String?) : Inbound
     data class Wake(val ok: Boolean) : Inbound
     data class TtsSpeak(val reqId: String, val audio: String?, val error: String?) : Inbound
     data class Terminals(val project: String, val terminals: List<TerminalInfo>) : Inbound

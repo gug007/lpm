@@ -116,7 +116,7 @@ import { deferRefresh, holdRefresh, refreshHeld } from "./refreshHold";
 import { MACHINE } from "../machineWords";
 import { runsOnClick } from "../popup/appTab";
 
-export type ProjectDetailTarget = "config" | "notes" | "ai" | "gallery" | "memory" | "automations";
+export type ProjectDetailTarget = "config" | "notes" | "ai" | "gallery" | "sites" | "memory" | "automations";
 
 export type RemoteTerminalOp =
   | "close"

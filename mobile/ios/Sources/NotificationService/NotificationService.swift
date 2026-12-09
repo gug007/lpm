@@ -43,7 +43,7 @@ final class NotificationService: UNNotificationServiceExtension {
               let payload = PushPayload.open(blob: blob),
               let mutable = original.mutableCopy() as? UNMutableNotificationContent
         else { return nil }
-        if let target = payload["target"] as? String, ["recap", "usage", "keepAwake", "ci", "generate", "openTab"].contains(target) {
+        if let target = payload["target"] as? String, ["recap", "usage", "keepAwake", "ci", "generate", "signin", "openTab"].contains(target) {
             let notice = macNotice(payload, target: target, into: mutable)
             // A tab sent from the Mac was asked for just now: quiet hours don't hold it.
             return target == "openTab" ? notice : quieted(notice, status: "")

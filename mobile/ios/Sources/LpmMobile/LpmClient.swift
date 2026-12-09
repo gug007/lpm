@@ -49,6 +49,9 @@ final class LpmClient: NSObject {
     var onReadUsage: ((_ account: String, _ error: String?) -> Void)?
     var onGenerateRequests: ((_ requests: [GenerateRequest]) -> Void)?
     var onAnswerGenerate: ((_ id: String, _ error: String?) -> Void)?
+    var onSignInRequests: ((_ requests: [SignInRequest]) -> Void)?
+    var onAnswerSignIn: ((_ id: String, _ error: String?) -> Void)?
+    var onStopSignins: ((_ changed: Int, _ error: String?) -> Void)?
     var onWake: ((_ ok: Bool) -> Void)?
     var onSpeech: ((_ reqId: String, _ audio: String?, _ error: String?) -> Void)?
     var onTerminals: ((_ project: String, _ terminals: [TerminalInfo]) -> Void)?
@@ -351,6 +354,8 @@ final class LpmClient: NSObject {
     static let limitRemindersFeature = "limitReminders"
     static let readUsageFeature = "readUsage"
     static let generateApprovalFeature = "generateApproval"
+    static let signinApprovalFeature = "signinApproval"
+    static let signinStopFeature = "signinStop"
     static let wakeFeature = "wake"
     static let agentArchiveFeature = "agentArchive"
     static let finishPausedFeature = "finishPaused"
@@ -659,7 +664,7 @@ final class LpmClient: NSObject {
                              Self.tabAccountFeature,
                              Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature,
                              Self.limitRemindersFeature, Self.readUsageFeature, Self.projectPinsFeature, Self.gitHistoryFeature,
-                             Self.keepAwakeFeature, Self.powerFeature, Self.lpmCommandsFeature, Self.lpmOtherSkillsFeature, Self.lpmNestedFoldersFeature,
+                             Self.keepAwakeFeature, Self.powerFeature, Self.signinStopFeature, Self.lpmCommandsFeature, Self.lpmOtherSkillsFeature, Self.lpmNestedFoldersFeature,
                              Self.lpmSkillUpdatesFeature,
                              Self.gitChecksFeature, Self.gitCommitChecksFeature, Self.gitMergeFeature,
                              Self.gitMergeWhenReadyFeature,
@@ -1054,6 +1059,11 @@ final class LpmClient: NSObject {
     func answerGenerate(id: String, decision: String, prompt: String?, key: String?) {
         send(Wire.answerGenerate(id: id, decision: decision, prompt: prompt, key: key))
     }
+    func requestSignInRequests() { send(Wire.signinRequests()) }
+    func answerSignIn(id: String, decision: String, always: Bool = false, code: String? = nil) {
+        send(Wire.answerSignin(id: id, decision: decision, always: always, code: code))
+    }
+    func stopSignins() { send(Wire.stopSignins()) }
     func setLimitReminder(limit: String, window: String, resetsAt: Int, name: String) {
         send(Wire.setLimitReminder(limit: limit, window: window, resetsAt: resetsAt, name: name))
     }
@@ -1828,6 +1838,9 @@ final class LpmClient: NSObject {
             case .readUsage(let account, let error): self.onReadUsage?(account, error)
             case .generateRequests(let requests): self.onGenerateRequests?(requests)
             case .answerGenerate(let id, let error): self.onAnswerGenerate?(id, error)
+            case .signinRequests(let requests): self.onSignInRequests?(requests)
+            case .answerSignin(let id, let error): self.onAnswerSignIn?(id, error)
+            case .stopSignins(let changed, let error): self.onStopSignins?(changed, error)
             case .wake(let ok): self.onWake?(ok)
             case .ttsSpeak(let reqId, let audio, let error): self.onSpeech?(reqId, audio, error)
             case .terminals(let proj, let t): self.onTerminals?(proj, t)

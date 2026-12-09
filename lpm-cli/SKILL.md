@@ -1,7 +1,7 @@
 ---
 name: lpm-cli
-version: 1.21.0
-description: "Operate lpm-managed projects through the `lpm` CLI: start or stop projects and services, inspect logs and agent status, wait for readiness, run actions, manage scheduled automations and `/name` skills made in lpm, duplicate projects into standalone copies or create linked Git worktrees, and make images (Nano Banana, GPT Image) or speech audio with the keys saved in lpm. Use when the user asks to operate or inspect lpm runtime state, manage lpm automations or lpm skills, or make an image or audio file. `LPM_PROJECT_NAME` alone is not a trigger. For editing YAML configuration, use `lpm-config`."
+version: 1.22.0
+description: "Operate lpm projects with the `lpm` CLI: start or stop projects and services, check logs and agent status, run actions, manage automations and lpm `/name` skills, duplicate projects or create Git worktrees, make images or speech audio, and use websites in the project's agent browser (`LPM_BROWSER`), which keeps the user's sign-ins. Use for lpm runtime state, automations, skills, images, audio or websites. Before asking the user to sign in to a site, with any browser tool (Claude in Chrome included), run `lpm signin`. `LPM_PROJECT_NAME` alone is not a trigger. For YAML config, use `lpm-config`."
 ---
 
 `lpm` is a command-line companion to the lpm desktop app. Verify it is available with `lpm --version`; if it is missing, install it from the lpm app's Settings.
@@ -94,6 +94,28 @@ In an AI agent's run, `lpm ask` returns at once: end your turn right away, witho
 `--key KEY` files the question under a key instead — one open question per key (such as `tg:<chat id>`, one per person a run answers), so a run can wait on several at once. It never holds up the run, an agent or a command alike: it returns at once (`--json` prints `{id, key, replaced?}`), and you carry on. The automation's scheduled runs keep going. Asking again under a key replaces its open question, which must never be answered once it's out of date. The answer runs the automation's `onAnswer` command (`--on-answer` on `add`/`edit`; `lpm ask --key` fails without one) in the project, with `LPM_TRIGGER=answer`, `LPM_ASK_KEY`, `LPM_ASK_ID`, `LPM_ANSWER` (printed the way `lpm ask` prints it) and `LPM_ANSWERS` (JSON). Skipping the question runs nothing.
 
 An automation in `global.yml` that runs in several projects runs once per project, with its own runs, history, and paused state in each. `-p <project>` acts in one of them; `--global` acts in all of them, like the app's Automations page, so `run --global` starts a run in each. One with no project needs `--global` for every command. With `--global`, `--json` replies carry `global: true` and `projects` instead of `project`, each history entry and live output names its `project`, and `reply` continues the newest conversation across them (or the one holding `--at`).
+
+### Agent browser
+
+`LPM_BROWSER`, set in lpm terminals and automation runs, is the address of the project's agent browser: a Chrome on a profile of its own, shared by the project's duplicates and worktrees, that stays signed in to the sites the user signed in to there. For a website task, connect your browser tool to it instead of starting a browser of your own, which starts signed out, or using another browser tool such as Claude in Chrome, where `lpm signin` can't sign you in:
+
+- Playwright MCP: `npx @playwright/mcp@latest --cdp-endpoint "$LPM_BROWSER"`
+- Chrome DevTools MCP: `npx chrome-devtools-mcp@latest --browserUrl "$LPM_BROWSER"`
+- Playwright code: `chromium.connectOverCDP(process.env.LPM_BROWSER)`; other CDP clients read the WebSocket address from `$LPM_BROWSER/json/version`.
+
+The first connection starts it; one started for an agent closes after 10 idle minutes, and its sign-ins stay. The address stays the same across restarts, so an MCP config can keep it. Work in tabs you open and close them when done; leave the user's tabs alone. It isn't set in SSH projects, and on a computer without Chrome, Chromium, Edge or Brave the connection fails with a message saying so.
+
+- `lpm browser [status] [-p proj] [--json]` — its address, profile folder and whether it's running.
+- `lpm browser url [-p proj]` — only the address, for a terminal opened before `LPM_BROWSER` existed.
+- `lpm browser open [URL] [-p proj]` — open it for the user, at URL, and keep it open until they close it.
+- `lpm browser stop [-p proj]` — close it; its sign-ins stay.
+
+When a site you need is signed out, run `lpm signin URL --reason "why, in a few words"` before you ask the user to sign in, even when a note or memory says they sign in themselves: they may have saved a login since. The URL can be the page you need; lpm finds the site's sign-in form from there. When the user saved a login for the site, lpm types it in itself, with no prompt if they said always and otherwise once they allow it, going through the site's "Continue with Google" (or GitHub, Microsoft…) button when the login is that provider's; without one, they sign in themselves where the project's agents browse. Either way they see a card on this computer and their phone with the site and your reason, and can deny it. It exits 0 once the site is signed in: reload the page and carry on. It exits 1 if they deny it (don't ask again; tell them what you needed it for) or nobody answers. It can wait a long time, for an answer, a code the site texts them, a prompt the site sends their phone to approve and their own sign-in, so give it a timeout of 30 minutes. Never ask for a password or type one yourself. On a server driven from a Mac (no screen), the card shows on that Mac and phone instead, and only a login saved there can sign you in: if there's none, it exits 1, and the user has to add one first. It doesn't work in SSH projects.
+
+In My Chrome mode (`lpm browser` says "use your Chrome"), the same address reaches the user's own Chrome profile through the lpm extension instead, signed in as the user is there. Your tabs open in a window and tab group of the project's own, and you can't see or use the user's other tabs. `open` then opens the page in that window, and `stop` closes your tabs; the user's Chrome stays open. Each agent gets its own tabs: a tab another agent is using doesn't show up until that agent disconnects. If the extension isn't connected, the connection fails after about 25 seconds with a message saying so: tell the user to open Chrome in the profile that has the lpm extension.
+
+- `lpm browser use my-chrome|lpm [-p proj]` — switch the project to the user's Chrome or back to lpm's own browser. Only when the user asks for it.
+- `lpm browser extension [-p proj]` — show where the lpm extension is and how to add it to Chrome, or that it's connected.
 
 ### Token rules
 

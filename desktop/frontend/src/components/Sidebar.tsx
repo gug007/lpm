@@ -176,6 +176,7 @@ import {
 } from "./peerRowOrder";
 import { isPeerName, peerRawName, peerSlugOf, stripMarker } from "../peer/markers";
 import { peerAlias, usePeerState } from "../peer/usePeerState";
+import { isLinuxHost } from "../peer/platform";
 import { useMacUpdateWatch } from "../peer/useMacUpdateWatch";
 import { SidebarSendLaterMark } from "./SidebarSendLaterMark";
 import { SidebarPinned } from "./SidebarPinned";
@@ -209,7 +210,7 @@ interface SidebarProps {
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   onSelect: (name: string) => void;
-  onOpenProjectView: (name: string, view: "config" | "notes" | "ai" | "memory" | "gallery") => void;
+  onOpenProjectView: (name: string, view: "config" | "notes" | "ai" | "memory" | "gallery" | "sites") => void;
   onToggle: (name: string) => void;
   onTerminals: () => void;
   /** Opens one of the global Terminals' tabs. */
@@ -454,6 +455,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     : null;
   // A host's project files into that host's folders, when it shares them.
   const contextSlug = contextMenu && isPeerName(contextMenu.name) ? peerSlugOf(contextMenu.name) : null;
+  // A paired server keeps no logins: its projects' are kept here (SERVER_LOGIN_COMMANDS).
+  const contextOnServer = peerState.peers.some((p) => p.slug === contextSlug && isLinuxHost(p));
   const contextHostFolders = contextSlug ? hostFolders[contextSlug] : undefined;
   const selectionHostFolders = selectScope ? hostFolders[selectScope] : undefined;
   const sideBySideColumns = useSideBySideColumns(selected);
@@ -2002,6 +2005,11 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             onOpenNotes={() => onOpenProjectView(contextMenu.name, "notes")}
             onOpenAI={() => onOpenProjectView(contextMenu.name, "ai")}
             onOpenMemory={() => onOpenProjectView(contextMenu.name, "memory")}
+            onOpenSites={
+              contextProject?.isRemote || (isPeerName(contextMenu.name) && !contextOnServer)
+                ? undefined
+                : () => onOpenProjectView(contextMenu.name, "sites")
+            }
             onOpenGallery={() => onOpenProjectView(contextMenu.name, "gallery")}
             onBulkDuplicate={() => setBulkDuplicate({ name: contextMenu.name, mode: "copy" })}
             onWorktree={() => setBulkDuplicate({ name: contextMenu.name, mode: "worktree" })}

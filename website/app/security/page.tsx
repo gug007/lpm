@@ -96,8 +96,22 @@ export default function SecurityPage() {
       <p className={P}>
         lpm runs only the commands you configure, as your own user. It keeps
         its settings and project config in <code className={CODE}>~/.lpm</code>
-        , with project notes encrypted on disk. To show what each agent is
-        doing, it adds status hooks for {STATUS_AGENT_NAMES}. Installing Agent
+        , with project notes encrypted on disk. When an agent uses a
+        project&rsquo;s agent browser, lpm runs your installed Chrome on a
+        profile of its own in <code className={CODE}>~/.lpm/browser</code>,
+        which keeps the sites you sign in to there and listens for agents
+        only on this computer. If you switch a project to your own Chrome
+        instead, the lpm extension you add to it connects only to lpm on
+        this computer, and agents use only the tabs lpm opens for them. When
+        a site is signed out, an agent can ask lpm to sign it back in: with a
+        login you saved for the project, lpm types it in itself once you
+        allow it (or without asking, if you chose that), and otherwise you
+        sign in yourself. Either way the agent hears only whether it worked.
+        Saved logins are encrypted in{" "}
+        <code className={CODE}>~/.lpm/sites</code> under a key kept only on
+        this computer: never synced, and never sent to your phone. To
+        show what each agent is doing, it adds status hooks for{" "}
+        {STATUS_AGENT_NAMES}. Installing Agent
         tools adds the{" "}
         <code className={CODE}>lpm</code> command and the lpm skills for your
         agents.

@@ -69,6 +69,7 @@ class DemoServer(
         registerLimitsHandlers()
         registerKeepAwakeHandlers()
         registerPowerHandlers()
+        registerSignInStopHandlers()
         registerUploadHandlers()
     }
 

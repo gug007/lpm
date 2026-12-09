@@ -60,3 +60,4 @@ Manual order. Each published lesson is appended here and to the playlist in the 
 - Answer Claude Code or Codex from your Apple Watch — https://youtu.be/Pzxf6uRMTrc
 - Ask Claude in the lpm Terminal, Get a Video Back — https://youtu.be/THBbxadALVQ
 - See the Cost and Tokens of Every Claude Code and Codex Answer in lpm — https://youtu.be/kPiPnZyB7J0
+- Let Claude Code and Codex Log In to Websites Without Seeing Your Password — https://youtu.be/voJdyeR5G9k

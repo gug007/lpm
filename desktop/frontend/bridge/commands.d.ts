@@ -568,6 +568,24 @@ export function GenerateAnswer(
   prompt?: string | null,
   key?: string | null,
 ): Promise<void>;
+export function SignInRequests(): Promise<import("../src/signin").SignInRequest[]>;
+export function SignInAnswer(id: string, decision: import("../src/signin").SignInDecision, always?: boolean, code?: string): Promise<void>;
+export function SignInOffers(): Promise<import("../src/signin").SignInOffer[]>;
+export function SignInSave(id: string, save: import("../src/signin").SignInSave): Promise<void>;
+export function SignInDismiss(id: string): Promise<void>;
+export function SitesPage(project: string): Promise<import("../src/sites").SitesPageData>;
+export function SitesCheck(project: string): Promise<void>;
+export function SiteSignIn(project: string, site: string): Promise<import("../src/sites").SiteSignIn>;
+export function SiteSignedIn(project: string, site: string, done: boolean): Promise<void>;
+export function SiteSignOut(project: string, site: string): Promise<void>;
+export function LoginAdd(project: string, login: import("../src/sites").LoginInput): Promise<void>;
+export function LoginEdit(project: string, id: string, login: import("../src/sites").LoginInput): Promise<void>;
+export function LoginRemove(project: string, id: string): Promise<void>;
+export function AgentBrowserAct(project: string, action: import("../src/sites").AgentBrowserAction, mode?: import("../src/sites").AgentBrowserMode): Promise<import("../src/sites").AgentBrowserInfo>;
+export function SignInsStopEverything(): Promise<number>;
+export function ChromePasswordSettings(): Promise<void>;
+export function ChromeImportPick(project: string): Promise<import("../src/sites").ChromeImportFile | null>;
+export function ChromeImportSave(project: string, token: string, picks: { site: string; username: string }[], rule: import("../src/sites").ImportRule, deleteFile: boolean): Promise<number>;
 export function GenerateKeyStatus(): Promise<Partial<import("../src/generate").GenerateKeys>>;
 export function SetGenerateKey(provider: import("../src/generate").GenerateProvider, key: string): Promise<void>;
 export function ClearGenerateKey(provider: import("../src/generate").GenerateProvider): Promise<void>;

@@ -179,6 +179,9 @@ and the `todos` push (see [To-dos](#to-dos));
 `linkIcon`, a site's icon for the About links on project rows;
 `"generateApproval"` — `generateRequests` and `answerGenerate`, and the
 `generateRequests` push (see [Images and speech](#images-and-speech));
+`"signinApproval"` — `signinRequests` and `answerSignin`, and the `signinRequests`
+push (see [Signing in to websites](#signing-in-to-websites));
+`"signinStop"` — `stopSignins` (see [Signing in to websites](#signing-in-to-websites));
 `"listDir"` — browsing a project's folders (`listDir`); `"locatePath"` — where a path
 typed into Go to file leads (`locatePath`); the last five under
 [Agent tabs and files](#agent-tabs-and-files); `"tabMenu"` — `forkTerminal`,
@@ -1783,6 +1786,118 @@ project through at the waiting level:
 plane"): show `title` and `body` as given; a tap opens the app on that Mac, which
 shows the request if it still waits.
 
+### Signing in to websites
+
+An agent that finds a site signed out in its project's agent browser runs
+`lpm signin <url> --reason "…"`, and lpm signs it back in. The agent never sees a
+password: it hears only whether it's signed in. When the project has a saved login
+for the site (kept encrypted on the Mac, never on a phone), lpm types it in itself
+in a tab of its own: with no card at all when the login is set to Always, otherwise
+once the person allows it. Without one, or when they'd rather, the person signs in
+themselves on the Mac where the project's agents browse.
+
+A request moves through stages. While it asks (`stage: "asking"`) the person allows
+it (when there's a login lpm can type), signs in themselves, or denies it. Allowing
+moves it to `"filling"` while lpm types; when the site then asks for a code lpm
+can't make, it moves to `"code"` until someone sends one. When the site has nothing
+left to type but waits for the person to approve the sign-in (a prompt it sent their
+phone, a security key), it moves to `"approving"` until the site lets them in or
+someone cancels. Signing in themselves moves it to `"signingIn"` until they press
+Done or Cancel. When lpm couldn't sign in, the request goes back to asking with
+`note` saying why and `login.canFill` false. The agent waits up to 5 minutes for an
+answer, a code or an approval and 9 more for Done. Only when `features` has `"signinApproval"`.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "signinRequests" }` | `{ "t": "signinRequests", "requests": [SignInRequest…] }`, oldest first. Inline |
+| `{ "t": "answerSignin", "id": "<request id>", "decision": "deny"\|"self"\|"allow"\|"code"\|"done"\|"cancel", "always": bool, "code": "<code>" }` | `{ "t": "answerSignin", "id": "<as sent>", "ok": true }` / `{ …, "ok": false, "error": "…" }` — `deny`, `self` and `allow` answer a request that asks; `code` (with `code`), `self` and `cancel` one at `"code"`; `self` and `cancel` one at `"approving"`; `done` and `cancel` one being signed in. Any other value counts as `deny`. `always` (**optional**, with `allow`) sets the login to Always for the project. `allow` needs `login.canFill`; for a login whose `rule` is `"touchId"` the phone confirms with Face ID or the passcode (Android: a strong biometric or the screen lock) before it sends it. `error` is `"that request is gone"` once someone else ended it or the agent stopped waiting, and `"that answer doesn't fit the request any more"` when someone else moved it on. Runs off the read loop |
+
+**SignInRequest**: `{ "id": "<uuid>", "agent": "Codex"|"", "project": "<name>", "site": "console.acme.dev", "url": "https://console.acme.dev/login", "reason": "…"|"", "browser": "lpm"|"my-chrome", "stage": "asking"|"filling"|"code"|"approving"|"signingIn", "login": SignInLogin|null, "note": "…"|"", "machine": "build-box"|"", "signInThere": bool }`.
+`agent` is empty when lpm couldn't tell which agent asked, and `reason` when it gave
+none. `site` is the address's host, as the card names it. `browser` says where the
+site opens: `"lpm"` is the project's agent browser, `"my-chrome"` the person's own
+Chrome (the lpm extension). `login` is the saved login lpm would use, or null.
+`note` is why lpm couldn't sign in by itself, like "lpm couldn't sign in by itself:
+the site didn't take the password; it may have changed.", or empty.
+`machine` (**optional**, empty when absent) names the paired computer whose agent
+asks. A server has no screen and keeps no logins: the Mac keeps them and sends the
+server the one login to type in. Nobody can sign in on it themselves, so the phone
+offers no `self` for it, and with no saved login only `deny`. A paired Mac that this
+Mac drives lists its own agents' requests here too, with `signInThere` (**optional**,
+false when absent) true: that Mac keeps the logins and types them in itself, and
+answers sent here go on to it. The person can sign in themselves only on that Mac,
+so the phone offers no `self` for it either; `done` and `cancel` still end one
+being signed in there.
+
+**SignInLogin**: `{ "username": "dev@acme.dev", "rule": "ask"|"touchId"|"always"|"self", "code": "none"|"key"|"ask", "shared": bool, "canFill": bool, "sensitive": bool, "keptOn": "Studio"|"", "via": "accounts.google.com"|"" }`.
+`rule` is when lpm may use it: ask each time, ask with Touch ID (Face ID on a
+phone), always, or never (`"self"`: the person always signs in themselves). `code`
+is the second step: none, an authenticator key lpm keeps, or a code the person
+types each time. `shared` is a login another project shared with this one.
+`canFill` is false when lpm keeps no password for it or its try just failed.
+`sensitive` marks email, banking and accounts like it: the card warns before
+Always. `keptOn` (**optional**, empty when absent) names the paired Mac that keeps
+the login, when it isn't the Mac the phone talks to: the card's source line names it
+in place of the Mac. `via` (**optional**, empty when absent) is the site the login
+signs in through when it isn't the site asked for: a Google or GitHub login lpm uses
+by pressing the app's "Continue with Google". The source line adds "· via
+accounts.google.com" after the Mac. lpm links an app to such a login when the person
+signs in to it through that site themselves.
+
+The card, on the Mac and the phone, reads "Codex wants to sign in to
+console.acme.dev", then the project, the Mac and the browser, and "Codex says why"
+over the reason, then `note`. With a login lpm can type it shows the username,
+"Saved login · <Mac>" (or "Shared login"), "· via <site>" when `via` is set, and
+"+ authenticator code" when `code` is `"key"`, a switch "Always allow for <project>" (not for `"touchId"`, with a
+warning when `sensitive` and on) and "lpm types the password itself. Codex only
+hears “signed in” or “denied”." Its buttons are Approve (`allow`; "Approve with
+Face ID" for `"touchId"`, "Approve with screen lock" on Android), "Sign in on <Mac>" (`self`) and Deny; without one,
+"Sign in on <Mac>" and Deny. While filling it shows "lpm is typing the saved login
+in" with no buttons; at `"code"` it reads "Enter the sign-in code", with a code
+field, "Send to <Mac>" (`code`) and "Sign in on the Mac instead" (`self`); at
+`"approving"` it reads "Approve the sign-in" and "console.acme.dev waits for you to
+approve the sign-in: the prompt it sent your phone, or your security key. Codex
+waits until then.", with "Sign in on <Mac>" (`self`) and Cancel (`cancel`); while
+signing in, Done and Cancel. A request swiped away shows again when it moves to
+`"code"` or `"approving"`. A code goes to the Mac over the end-to-end connection
+and is kept nowhere.
+
+The Mac pushes `{ "t": "signinRequests", "requests": [SignInRequest…] }` to every
+connected phone whenever the list changes: a request arrives, moves on, is
+answered (here, on the Mac or on another phone) or times out. A phone that's
+away is pushed, when its registration says it can show one (`notify.signin: true`,
+which phones from before this never send), has `notify.waiting` on, and
+`notify.projects` lets the project through at the waiting level:
+`{ "serverId", "target": "signin", "project", "title", "body", "ts", "key": "signin:<id>" }`
+(`title` like "Sign-in needed · console.acme.dev", `body` like "Codex in storefront:
+“Publish the 2.4 release notes”"). When the site asks for a code the key is
+`"signin:<id>:code"`, `title` "Sign-in code needed · console.acme.dev" and `body`
+"Codex in storefront is signing in: type the code console.acme.dev asks for". When
+the site waits for the person to approve the sign-in the key is
+`"signin:<id>:approve"`, `title` "Approve the sign-in · console.acme.dev" and `body`
+"Codex in storefront is signing in: console.acme.dev waits for you to approve it". When
+lpm signs an agent in with an Always login it says so with key `"signin:<id>:done"`,
+`title` "Signed Codex in to console.acme.dev" and `body` "No prompt · storefront's
+login is set to Always". Show `title` and `body` as given; a tap opens the app on
+that Mac, which shows the request if it still waits.
+
+"Stop everything", for when something looks wrong: the Mac closes every agent
+browser, signs every project's agent browser out of every site, and puts every login
+set to Always back on "Ask me each time". The person's own Chrome keeps its
+sign-ins, and saved logins stay. Only when `features` has `"signinStop"`.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "stopSignins" }` | `{ "t": "stopSignins", "ok": true, "changed": <n> }` — `changed` is how many logins went from Always back to Ask. Runs off the read loop |
+
+The phone offers it as "Stop Agent Sign-ins…" in the Mac menu, under Lock or Sleep,
+and asks first: "Stop agent sign-ins on <Mac>?" with "Closes every agent browser,
+signs every project out of all sites and puts every “Always” login back on “Ask me
+each time”. Saved logins stay." and a destructive "Stop and Sign Out Everywhere".
+Once the Mac answers it says "Every agent browser on <Mac> is closed and signed out
+of every site.", adding "<n> “Always” login(s) went back to “Ask me each time”." when
+`changed` isn't 0.
+
 ### Waking a sleeping Mac
 
 When the active Mac stops answering (asleep, or not answering on the home network),
@@ -1840,7 +1955,7 @@ end-to-end encrypted, so the relay sees only opaque blobs and device tokens.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "apnsToken", "token": "<hex APNs device token>", "env": "production"\|"sandbox", "key": "<base64 32-byte push key>", "notify": { "waiting": bool, "done": bool, "error": bool, "automationStarted": bool, "automationDone": bool, "automationError": bool, "weeklyRecap": bool, "ci": bool, "generate": bool } }` | `{ "t": "apnsToken", "ok": true }` / `{ "t": "apnsToken", "ok": false, "error": "…" }` — registers (or refreshes) this device's push identity; sent after every successful `auth`, since the token can rotate, and re-sent immediately when the user changes notification preferences. A phone also sends `{ "t": "presence", "active": bool }` (no reply) when its app leaves or returns to the screen, and `active: false` right after `ready` if a connection comes up while it's away; every new connection starts out counted as on screen, and older phones that never send it keep today's behavior. `env` is the APNs environment the build's token belongs to (debug builds → `sandbox`, TestFlight/App Store → `production`). `key` is the phone-generated AES-256 push key; the phone keeps **one** push key (Keychain, shared with the notification extension) and registers the same key with every paired Mac, so the extension never has to guess which key decrypts. `notify` selects which agent and automation outcomes this device wants pushed; the desktop filters **before** sealing/sending, so a disabled kind never leaves the Mac. `notify.projects` (**optional**) is `{ "<project name>": "waiting"\|"off" }`: `"waiting"` lets only an agent waiting on the user (and an automation run asking a question) through for that project, `"off"` lets nothing through; a project it doesn't name gets everything the other fields allow, and a duplicate the map doesn't name follows the project it was made from. The phone sends one map to every Mac, so names another Mac doesn't have are ignored. Missing agent fields default to enabled for older phones; missing automation, `weeklyRecap`, `ci` and `generate` fields default to disabled. All-false keeps the device registered with notifications off. Everything persists on the device record in `remote.json`. `ok` is **false** for three reasons: the payload failed validation (`error` says which field), the Mac holds no device record for this `deviceId`, or — since every write became a read-modify-write, below — the device is paired but the registration **could not be saved**, e.g. `remote.json` is unreadable or another writer holds the lock too long. In that last case the device stays paired and the socket stays up; only push registration is missing, and the phone's next `auth` re-sends it |
+| `{ "t": "apnsToken", "token": "<hex APNs device token>", "env": "production"\|"sandbox", "key": "<base64 32-byte push key>", "notify": { "waiting": bool, "done": bool, "error": bool, "automationStarted": bool, "automationDone": bool, "automationError": bool, "weeklyRecap": bool, "ci": bool, "generate": bool, "signin": bool } }` | `{ "t": "apnsToken", "ok": true }` / `{ "t": "apnsToken", "ok": false, "error": "…" }` — registers (or refreshes) this device's push identity; sent after every successful `auth`, since the token can rotate, and re-sent immediately when the user changes notification preferences. A phone also sends `{ "t": "presence", "active": bool }` (no reply) when its app leaves or returns to the screen, and `active: false` right after `ready` if a connection comes up while it's away; every new connection starts out counted as on screen, and older phones that never send it keep today's behavior. `env` is the APNs environment the build's token belongs to (debug builds → `sandbox`, TestFlight/App Store → `production`). `key` is the phone-generated AES-256 push key; the phone keeps **one** push key (Keychain, shared with the notification extension) and registers the same key with every paired Mac, so the extension never has to guess which key decrypts. `notify` selects which agent and automation outcomes this device wants pushed; the desktop filters **before** sealing/sending, so a disabled kind never leaves the Mac. `notify.projects` (**optional**) is `{ "<project name>": "waiting"\|"off" }`: `"waiting"` lets only an agent waiting on the user (and an automation run asking a question) through for that project, `"off"` lets nothing through; a project it doesn't name gets everything the other fields allow, and a duplicate the map doesn't name follows the project it was made from. The phone sends one map to every Mac, so names another Mac doesn't have are ignored. Missing agent fields default to enabled for older phones; missing automation, `weeklyRecap`, `ci`, `generate` and `signin` fields default to disabled. All-false keeps the device registered with notifications off. Everything persists on the device record in `remote.json`. `ok` is **false** for three reasons: the payload failed validation (`error` says which field), the Mac holds no device record for this `deviceId`, or — since every write became a read-modify-write, below — the device is paired but the registration **could not be saved**, e.g. `remote.json` is unreadable or another writer holds the lock too long. In that last case the device stays paired and the socket stays up; only push registration is missing, and the phone's next `auth` re-sends it |
 | `{ "t": "pushToken", "platform": "fcm"\|"apns", "token": "<push token>", "env": "production"\|"sandbox", "key": "<base64 32-byte push key>", "notify": { …as apnsToken… } }` | `{ "t": "pushToken", "ok": true }` / `{ "t": "pushToken", "ok": false, "error": "…" }` — the same registration for any push platform, with the same timing, `key`, `notify` defaults, persistence and `ok` semantics as `apnsToken`. Android phones send it with `platform: "fcm"`, their FCM installation ID as `token`, and no `env` (FCM has none; one sent anyway is ignored). `platform: "apns"` takes an APNs token and `env` exactly as `apnsToken` does; iOS keeps sending `apnsToken`, which stays supported. Validation: an `fcm` token is 1–4096 characters of `A–Z a–z 0–9 _ : -`; an `apns` token is ≤200 hex characters with `env` `production` or `sandbox`; `key` must decode to 32 bytes; any other `platform` (or none) fails with `error: "invalid platform"`. A desktop that predates `pushToken` ignores it and never replies, so the phone treats a missing ack as not registered and sends it again on its next `auth` |
 
 **When the desktop pushes.** On an agent status transition to `Waiting`, `Done`,
@@ -2451,6 +2566,7 @@ retires the activity token (APNs) or the push token (FCM).
 | `{ "t": "lpmCommandsChanged", "project": "<name>"\|"" }` | An lpm command or folder changed: saved on the Mac, on another phone or a paired Mac. `""` is a change to the global list only. Re-request `lpmCommands` for the project you are showing. Only from a Mac whose `features` has `"lpmCommands"`. |
 | `{ "t": "limits-changed", "limits": AgentLimits, "claudeEnabled": bool, "now": unix MILLIS }` | A tool reported new plan usage. Carries the full snapshot — apply it directly, **do not re-request** `limits`. Sent only on a meaningful change (a re-report of identical numbers is suppressed on the Mac). `now` is the Mac's clock at send time, as on the `limits` reply: re-measure the offset from every push, since the phone may have been asleep — or the Mac's clock corrected — since the last one. |
 | `{ "t": "generateRequests", "requests": [GenerateRequest…] }` | The `lpm generate` requests waiting for a yes changed. Replace the list. Only from a Mac whose `features` has `"generateApproval"`. |
+| `{ "t": "signinRequests", "requests": [SignInRequest…] }` | The `lpm signin` requests waiting on the person changed, or one moved on to another stage. Replace the list. Only from a Mac whose `features` has `"signinApproval"`. |
 | `{ "t": "limitReminders", "reminders": [LimitReminder…] }` | A limit reminder was set, cleared or fired, from the desktop or any phone. Replace the list. Only from a Mac whose `features` has `"limitReminders"`. |
 | `{ "t": "composerDraft", "id": "<termId>", "text": "…", "rev": N, "origin": "mac"\|"<deviceId>" }` | The terminal composer's active-input text changed on another surface. Apply it to that terminal's composer input (see composer draft sync below). `origin` is `"mac"` for a desktop-typed draft, else the deviceId of the phone that sent it — drop the frame when `origin` is your own deviceId (your echo). `rev` is monotonic; drop a frame whose `rev` is ≤ the last one applied for this terminal. |
 | `{ "t": "updateProgress", "phase": "checking"\|"downloading"\|"installing"\|"idle", "progress": N }` | A step of an lpm install on the Mac, whoever started it. See [Updating lpm](#updating-lpm). |

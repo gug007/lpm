@@ -246,6 +246,17 @@ fun LpmClient.requestGenerateRequests() = send(Wire.generateRequests())
 fun LpmClient.answerGenerate(id: String, decision: String, prompt: String?, key: String?) =
     send(Wire.answerGenerate(id, decision, prompt, key))
 
+fun LpmClient.requestSignInRequests() = send(Wire.signinRequests())
+
+fun LpmClient.answerSignIn(
+    id: String,
+    decision: String,
+    always: Boolean = false,
+    code: String? = null
+) = send(Wire.answerSignin(id, decision, always, code))
+
+fun LpmClient.stopSignins() = send(Wire.stopSignins())
+
 fun LpmClient.setLimitReminder(limit: String, window: String, resetsAt: Long, name: String) =
     send(Wire.setLimitReminder(limit, window, resetsAt, name))
 

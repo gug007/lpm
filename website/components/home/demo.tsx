@@ -215,6 +215,10 @@ const LESSON_CAPTION: Record<
     heading: "See what each Claude Code answer cost",
     blurb: "A short video: turn on Tokens and Cost under the replies in Chat view, hover for the full breakdown, and see the same under Codex answers.",
   },
+  "claude-code-website-login": {
+    heading: "Let Claude Code and Codex sign in to websites",
+    blurb: "A short video: save a login for a project's agents, approve Claude's sign-in with one click, and see who signed in, all without the agent seeing the password.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

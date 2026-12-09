@@ -1,8 +1,11 @@
 //! The index for a commit made in lpm, which holds exactly the files the user
-//! picked. Plain `git add` gets two cases wrong. It refuses a tracked file inside
-//! an ignored folder. And clearing the stage first forgets a file taken out of the
+//! picked. Plain `git add` gets three cases wrong. It refuses a tracked file inside
+//! an ignored folder. Clearing the stage first forgets a file taken out of the
 //! index only (`git rm --cached`, which is how a skill is kept out of Git): the
 //! file is still on disk, so nothing in the working tree brings that removal back.
+//! And mid-merge, where the stage is kept, a file the merge deleted is in neither
+//! the index nor the working tree: its removal is already staged, and `git add`
+//! refuses the path.
 
 use crate::git::{git_command, git_out, path_args};
 use crate::gitconflict::nul_separated;
@@ -51,7 +54,10 @@ fn add(cwd: &str, files: &[&str]) -> Result<(), String> {
     let tracked: HashSet<String> = listed(cwd, &path_args(&["ls-files", "-z"], files))
         .into_iter()
         .collect();
-    let (known, new): (Vec<&str>, Vec<&str>) = files.iter().partition(|f| tracked.contains(**f));
+    let (known, new): (Vec<&str>, Vec<&str>) = files
+        .iter()
+        .filter(|f| tracked.contains(**f) || on_disk(cwd, f))
+        .partition(|f| tracked.contains(**f));
     // `-u` takes a tracked file whatever the ignore rules say of its folder.
     if !known.is_empty() {
         git_out(cwd, &path_args(&["add", "-u"], &known))?;

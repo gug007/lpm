@@ -138,3 +138,22 @@ fn an_amend_leaves_a_removal_staged_too() {
     assert_eq!(in_head(&root, "a.txt").as_deref(), Some("a\nb"));
     assert!(in_head(&root, SKILL).is_some());
 }
+
+#[test]
+fn a_merge_that_deletes_a_file_is_committed() {
+    let (_dir, root) = repo();
+    git_out(&root, &["checkout", "-q", "-b", "side"]).unwrap();
+    git_out(&root, &["rm", "-q", "a.txt"]).unwrap();
+    git_out(&root, &["commit", "-q", "-m", "drop a"]).unwrap();
+    git_out(&root, &["checkout", "-q", "main"]).unwrap();
+    write(&root, "b.txt", "b\n");
+    git_out(&root, &["add", "b.txt"]).unwrap();
+    git_out(&root, &["commit", "-q", "-m", "add b"]).unwrap();
+    git_out(&root, &["merge", "-q", "--no-commit", "--no-ff", "side"]).unwrap();
+
+    git_commit(root.clone(), "merge side".into(), files(&["a.txt"])).unwrap();
+
+    assert_eq!(in_head(&root, "a.txt"), None);
+    assert!(git_out(&root, &["rev-parse", "-q", "--verify", "HEAD^2"]).is_ok());
+    assert_eq!(status(&root), "");
+}

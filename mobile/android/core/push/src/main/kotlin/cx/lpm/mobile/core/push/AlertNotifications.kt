@@ -278,8 +278,12 @@ internal fun Context.macNoticeNotification(
     notice.body,
     when (notice.target) {
         PushMacNotice.KEEP_AWAKE -> KEEP_AWAKE_CHANNEL
+
         PushMacNotice.CI -> CI_CHANNEL
-        PushMacNotice.GENERATE, PushMacNotice.OPEN_TAB -> PushKind.Waiting.channelId
+
+        PushMacNotice.GENERATE, PushMacNotice.SIGNIN, PushMacNotice.OPEN_TAB ->
+            PushKind.Waiting.channelId
+
         else -> REMINDER_CHANNEL
     },
     tag,

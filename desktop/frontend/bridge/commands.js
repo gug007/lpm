@@ -1727,6 +1727,60 @@ export function GenerateRequests() {
 export function GenerateAnswer(id, decision, prompt, key) {
   return invoke("generate_answer", { id, decision, prompt: prompt ?? null, key: key ?? null });
 }
+export function SignInRequests() {
+  return invoke("signin_requests");
+}
+export function SignInAnswer(id, decision, always, code) {
+  return invoke("signin_answer", { id, decision, always: always ?? null, code: code ?? null });
+}
+export function SignInOffers() {
+  return invoke("signin_offers");
+}
+export function SignInSave(id, save) {
+  return invoke("signin_save", { id, ...save });
+}
+export function SignInDismiss(id) {
+  return invoke("signin_dismiss", { id });
+}
+export function SitesPage(project) {
+  return invoke("sites_page", { project });
+}
+export function SitesCheck(project) {
+  return invoke("sites_check", { project });
+}
+export function SiteSignIn(project, site) {
+  return invoke("site_sign_in", { project, site });
+}
+export function SiteSignedIn(project, site, done) {
+  return invoke("site_signed_in", { project, site, done });
+}
+export function SiteSignOut(project, site) {
+  return invoke("site_sign_out", { project, site });
+}
+export function LoginAdd(project, login) {
+  return invoke("login_add", { project, login });
+}
+export function LoginEdit(project, id, login) {
+  return invoke("login_edit", { project, id, login });
+}
+export function LoginRemove(project, id) {
+  return invoke("login_remove", { project, id });
+}
+export function AgentBrowserAct(project, action, mode) {
+  return invoke("agent_browser_act", { project, action, mode: mode ?? null });
+}
+export function SignInsStopEverything() {
+  return invoke("signins_stop_everything");
+}
+export function ChromePasswordSettings() {
+  return invoke("chrome_password_settings");
+}
+export function ChromeImportPick(project) {
+  return invoke("chrome_import_pick", { project });
+}
+export function ChromeImportSave(project, token, picks, rule, deleteFile) {
+  return invoke("chrome_import_save", { project, token, picks, rule, deleteFile });
+}
 export function GenerateKeyStatus() {
   return invoke("generate_key_status");
 }

@@ -303,6 +303,28 @@ class InboundSessionTest {
     }
 
     @Test
+    fun stopSigninsSaysHowManyLoginsWentBackToAsk() {
+        assertEquals(
+            Inbound.StopSignins(changed = 2, error = null),
+            decode<Inbound.StopSignins>("""{ "t": "stopSignins", "ok": true, "changed": 2 }""")
+        )
+        assertEquals(
+            Inbound.StopSignins(changed = 0, error = null),
+            decode<Inbound.StopSignins>("""{ "t": "stopSignins", "ok": true }""")
+        )
+        assertEquals(
+            Inbound.StopSignins(changed = 0, error = "The Mac couldn't stop them."),
+            decode<Inbound.StopSignins>("""{ "t": "stopSignins", "ok": false }""")
+        )
+        assertEquals(
+            Inbound.StopSignins(changed = 0, error = "the keychain is locked"),
+            decode<Inbound.StopSignins>(
+                """{ "t": "stopSignins", "ok": false, "error": "the keychain is locked" }"""
+            )
+        )
+    }
+
+    @Test
     fun machines() {
         val f = decode<Inbound.Machines>(
             """{ "t": "machines", "machines": [{ "slug": "box", "name": "Build Box", "platform": "linux",

@@ -479,4 +479,13 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [94, "Codex too"],
     ],
   },
+  "claude-code-website-login": {
+    seconds: 130,
+    chapters: [
+      [0, "Why lpm signs in for your agents"],
+      [15, "Save a login"],
+      [63, "Claude signs in"],
+      [99, "See and stop sign-ins"],
+    ],
+  },
 };

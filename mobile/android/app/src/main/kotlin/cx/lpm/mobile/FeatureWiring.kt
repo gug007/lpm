@@ -26,6 +26,8 @@ import cx.lpm.mobile.feature.mac.machines.PairDirectlyRoute
 import cx.lpm.mobile.feature.mac.machines.PendingMachinesRoute
 import cx.lpm.mobile.feature.mac.power.PowerIndicatorRoute
 import cx.lpm.mobile.feature.mac.power.PowerMenuRoute
+import cx.lpm.mobile.feature.mac.signin.SignInStopConfirmRoute
+import cx.lpm.mobile.feature.mac.signin.SignInStopMenuRoute
 import cx.lpm.mobile.feature.mac.update.MacUpdateBarRoute
 import cx.lpm.mobile.feature.mac.update.MacUpdateMenuItemRoute
 import cx.lpm.mobile.feature.mac.update.liveMacVersion
@@ -97,6 +99,8 @@ internal fun projectsSlots(navigator: Navigator) = ProjectsSlots(
     keepAwakeIndicator = { KeepAwakeIndicatorRoute() },
     powerMenu = { PowerMenuRoute() },
     powerIndicator = { PowerIndicatorRoute() },
+    signInStopMenu = { SignInStopMenuRoute() },
+    signInStopConfirm = { SignInStopConfirmRoute() },
     terminalSettingsSheet = { onDismiss -> TerminalSettingsSheet(onDismiss) },
     bottomBar = { MacUpdateBarRoute() }
 )

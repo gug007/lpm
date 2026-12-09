@@ -39,6 +39,27 @@ class WireSessionTest {
     }
 
     @Test
+    fun answerSigninSendsAlwaysAndTheCodeOnlyWhenGiven() {
+        assertFrame(
+            """{ "t": "answerSignin", "id": "s1", "decision": "self" }""",
+            Wire.answerSignin("s1", "self")
+        )
+        assertFrame(
+            """{ "t": "answerSignin", "id": "s1", "decision": "allow", "always": true }""",
+            Wire.answerSignin("s1", "allow", always = true)
+        )
+        assertFrame(
+            """{ "t": "answerSignin", "id": "s1", "decision": "code", "code": "482913" }""",
+            Wire.answerSignin("s1", "code", code = "482913")
+        )
+    }
+
+    @Test
+    fun stopSigninsIsABareFrame() {
+        assertFrame("""{ "t": "stopSignins" }""", Wire.stopSignins())
+    }
+
+    @Test
     fun signInCarriesThePhoneId() {
         assertFrame(
             """{ "t": "auth", "deviceId": "d-1", "token": "tok", "phoneId": "p-1" }""",
@@ -62,7 +83,7 @@ class WireSessionTest {
             """{ "t": "apnsToken", "token": "ab", "env": "production", "key": "a2V5",
                  "notify": { "waiting": true, "done": false, "error": true, "automationStarted": false,
                              "automationDone": true, "automationError": true, "weeklyRecap": false,
-                             "ci": true, "generate": true } }""",
+                             "ci": true, "generate": true, "signin": true } }""",
             Wire.apnsToken(
                 token = "ab",
                 env = "production",
@@ -85,7 +106,7 @@ class WireSessionTest {
             """{ "t": "pushToken", "platform": "fcm", "token": "f:A-b_1", "key": "a2V5",
                  "notify": { "waiting": true, "done": true, "error": false, "automationStarted": false,
                              "automationDone": true, "automationError": false, "weeklyRecap": true,
-                             "ci": false, "generate": true } }""",
+                             "ci": false, "generate": true, "signin": true } }""",
             Wire.pushToken(
                 platform = "fcm",
                 token = "f:A-b_1",

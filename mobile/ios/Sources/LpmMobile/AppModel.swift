@@ -416,6 +416,8 @@ final class AppModel {
     var power = PowerStore()
     // The `lpm generate` requests waiting on the live Mac (`model.generate`), same split.
     var generate = GenerateStore()
+    // The `lpm signin` requests waiting on the live Mac (`model.signin`), same split.
+    var signin = SignInStore()
     // The Talk button's request and its plan (`model.talk`), same split.
     var talk = TalkStore()
     // The weekly recap card (`model.weeklyRecap`), same split.
@@ -537,6 +539,7 @@ final class AppModel {
         keepAwake.model = self
         power.model = self
         generate.model = self
+        signin.model = self
         talk.model = self
         weeklyRecap.model = self
         agentLaunch.model = self
@@ -1509,6 +1512,8 @@ final class AppModel {
         power.model = self
         generate = GenerateStore()
         generate.model = self
+        signin = SignInStore()
+        signin.model = self
         talk.handleConnectionReset()
         talk = TalkStore()
         talk.model = self
@@ -2582,6 +2587,7 @@ final class AppModel {
         macUpdate.handleConnectionReset()
         keepAwake.handleConnectionReset()
         generate.handleConnectionReset()
+        signin.handleConnectionReset()
         talk.handleConnectionReset()
         agentLaunch.handleConnectionReset()
         projectFiles.handleConnectionReset()
@@ -2805,6 +2811,7 @@ final class AppModel {
         wireKeepAwake(c)
         wirePower(c)
         wireGenerate(c)
+        wireSignIn(c)
         wireTalk(c)
         wireAutoPull(c)
         wireAgentArchive(c)
@@ -2878,6 +2885,7 @@ final class AppModel {
                 self.keepAwake.noteReady(features: c.hostFeatures)
                 self.power.noteReady(features: c.hostFeatures)
                 self.generate.noteReady(features: c.hostFeatures)
+                self.signin.noteReady(features: c.hostFeatures)
                 self.talk.noteReady(features: c.hostFeatures)
                 self.runAfter.noteReady(features: c.hostFeatures)
                 self.todos.noteReady(features: c.hostFeatures)

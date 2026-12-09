@@ -9,6 +9,7 @@ mod about;
 mod ask;
 mod auto_pull;
 mod awake;
+mod browser;
 mod close;
 mod config;
 mod config_cmd;
@@ -47,6 +48,7 @@ mod service_cmd;
 mod pair;
 mod ports;
 mod setstatus;
+mod signin;
 mod start;
 mod status;
 mod statussock;
@@ -83,7 +85,7 @@ control projects — start, stop, restart services, set agent status — by aski
 app over that socket (so the app stays the single owner of run-state).\n\n\
 Inspection commands: `list`, `project`, `logs`, `status`, `config resolve`, `config validate`. \
 Config transactions (need the app running): `config get`, `config apply`. Control commands: \
-`start`, `stop`, `service`, `set-status`, `clear-status`, `rename`, `work-status`, `duplicate`, `worktree`, `remove`, `run`, `close`, `refresh-label`, `automations`, `skills`. \
+`start`, `stop`, `service`, `set-status`, `clear-status`, `rename`, `work-status`, `duplicate`, `worktree`, `remove`, `run`, `close`, `refresh-label`, `automations`, `skills`, `browser`, `signin`. \
 `auto-pull` shows whether the app pulls a project by itself; `auto-pull --set` changes it \
 through the running app. \
 Inside an automation run, `ask` puts a question to the user and waits for the answer. \
@@ -360,6 +362,40 @@ of the tab. Exits with the command's exit code; stopping lpm exec stops the comm
         /// The command to run there, after --.
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         command: Vec<String>,
+    },
+    /// The project's agent browser: a Chrome its agents drive through LPM_BROWSER.
+    Browser {
+        #[command(subcommand)]
+        command: Option<browser::Command>,
+        /// Project; omit to infer from the environment / cwd.
+        #[arg(long, short = 'p', global = true)]
+        project: Option<String>,
+        /// Emit machine-readable JSON.
+        #[arg(long, global = true)]
+        json: bool,
+    },
+    /// Get signed back in to a website the agent browser is signed out of, and
+    /// wait until it is (or the user says no). The agent never sees a password.
+    #[command(
+        long_about = "Get signed back in to a website the project's agent browser is signed out of, and wait. \
+When the user saved a login for the site, lpm types it in itself: with no prompt if they said always, \
+otherwise once they allow it on the card lpm shows on this computer and their phone, with the site and \
+your reason. Without one, they sign in themselves where the project's agents browse and press Done, \
+or deny it. Exits 0 once it's signed in, 1 if they deny it or nobody answers. Never ask for a password \
+or type one yourself."
+    )]
+    Signin {
+        /// The site, such as github.com or https://console.acme.dev/login.
+        url: String,
+        /// Why you need it, in a few words the user will see.
+        #[arg(long)]
+        reason: Option<String>,
+        /// Project; omit to infer from the environment.
+        #[arg(long, short = 'p')]
+        project: Option<String>,
+        /// Emit machine-readable JSON.
+        #[arg(long)]
+        json: bool,
     },
     /// Make an image or an audio file with the keys saved in lpm.
     Generate {
@@ -787,6 +823,17 @@ fn main() -> ExitCode {
             json,
         } => cp::run(&ctx, &src, &dst, force, json),
         Commands::Exec { on, json, command } => exec::run(&ctx, &on, &command, json),
+        Commands::Browser {
+            command,
+            project,
+            json,
+        } => browser::run(&ctx, command, project.as_deref(), json),
+        Commands::Signin {
+            url,
+            reason,
+            project,
+            json,
+        } => signin::run(&ctx, &url, reason.as_deref(), project.as_deref(), json),
         Commands::Generate { command } => generate::run(&ctx, command),
         Commands::Mobile { command } => mobile::run(&ctx, command),
         Commands::ClearStatus { key, project } => {

@@ -255,6 +255,7 @@
 {"at": 4300, "frame": {"t": "sleepWhenIdle"}}
 {"at": 4350, "frame": {"t": "sleepNow"}}
 {"at": 4400, "frame": {"t": "power"}}
+{"at": 4450, "frame": {"t": "stopSignins"}}
 {"at": 4500, "frame": {"t": "in", "id": "demo-storefront-claude", "d": "hi there\u007f\u007f\u007fe\r"}}
 {"at": 5000, "frame": {"t": "serviceLogsUnwatch", "project": "storefront", "paneIndex": 1}}
 {"at": 5000, "frame": {"t": "start", "name": "api-gateway", "profile": ""}}
