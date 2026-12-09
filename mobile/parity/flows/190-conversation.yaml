@@ -83,10 +83,6 @@ tags: [demo, terminal, conversation]
 - extendedWaitUntil:
     visible: "(.*, )?Ran npm test.*"
     timeout: 5000
-- swipe:
-    start: "50%, 55%"
-    end: "50%, 38%"
-    duration: 1200
 - tapOn: "(.*, )?Ran npm test.*"
 - extendedWaitUntil:
     visible: "[\\s\\S]*23 passed[\\s\\S]*"
