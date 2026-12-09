@@ -9,6 +9,7 @@ interface ProjectSubpageProps {
   title: ReactNode;
   icon?: LucideIcon;
   description?: ReactNode;
+  badge?: ReactNode;
   actions?: ReactNode;
   // Controls for the page's content, on a row of their own under the header.
   toolbar?: ReactNode;
@@ -25,6 +26,7 @@ export function ProjectSubpage({
   title,
   icon,
   description,
+  badge,
   actions,
   toolbar,
   scroll = true,
@@ -37,6 +39,7 @@ export function ProjectSubpage({
         title={title}
         icon={icon}
         description={description}
+        badge={badge}
         actions={actions}
         className="mb-5"
       />

@@ -11,6 +11,7 @@ import {
   SparkleIcon,
 } from "./icons";
 import { ClaudeAccountSubmenu, type ClaudeOwnChoice } from "./ClaudeAccountSubmenu";
+import { BetaBadge } from "./ui/BetaBadge";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 import { ContextMenuSubmenu } from "./ui/ContextMenuSubmenu";
@@ -114,7 +115,7 @@ export function ProjectMoreSubmenu({
         />
       )}
       {onOpenSites && (
-        <ContextMenuItem label="Browser & Sign-ins" icon={<Globe size={14} />} onClick={close(onOpenSites)} />
+        <ContextMenuItem label="Browser & Sign-ins" icon={<Globe size={14} />} trailing={<BetaBadge />} onClick={close(onOpenSites)} />
       )}
       <ContextMenuSubmenu label="Project files" icon={<FileIcon size={14} />}>
         <ContextMenuItem label="Edit Config" icon={<SettingsIcon />} shortcut={chordLabel({ key: "e", meta: true })} onClick={close(onEditConfig)} />

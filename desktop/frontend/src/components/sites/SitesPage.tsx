@@ -5,6 +5,7 @@ import { EventsOn } from "../../../bridge/runtime";
 import { SITES_EVENT } from "../../sites";
 import { useSitesPage } from "../../hooks/useSitesPage";
 import { ProjectSubpage } from "../project-detail/ProjectSubpage";
+import { BetaBadge } from "../ui/BetaBadge";
 import type { PageBack } from "../ui/PageHeader";
 import { BTN_SECONDARY_SM } from "../ui/buttons";
 import { AgentBrowserSection } from "./AgentBrowserSection";
@@ -45,6 +46,7 @@ export function SitesPage({
       back={back}
       title="Browser & sign-ins"
       icon={Globe}
+      badge={<BetaBadge />}
       description={
         machine
           ? `Agents on ${machine} sign in without ever seeing a password. ${machine} has no screen, so this Mac keeps its logins and sends one over when an agent needs it.`
