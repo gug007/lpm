@@ -91,3 +91,5 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Claude reads its answers out loud
 - Cloned a repo? Claude sets it up
 - Claude writes my commit messages now
+- Ask Claude in the lpm terminal, get a video back
+- What did Claude cost me this month?
