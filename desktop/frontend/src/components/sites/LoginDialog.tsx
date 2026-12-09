@@ -6,22 +6,25 @@ import {
   ruleChoices,
   SELF_CHOICE,
   shareChoices,
+  type SignInChoice,
 } from "../../signInChoices";
 import type { LoginInput, SiteRow } from "../../sites";
 import type { SignInCode, SignInRule, SignInShare } from "../../signin";
 import { BTN_PRIMARY, BTN_QUIET } from "../ui/buttons";
 import { FIELD_CLASS } from "../ui/fields";
 import { Modal } from "../ui/Modal";
-import { SignInChoiceList, type SignInChoice } from "../SignInChoiceList";
+import { SignInSegmented } from "../SignInSegmented";
 import { SignInProjectPicker } from "../SignInProjectPicker";
+import { PasswordField } from "./PasswordField";
 import { peerRawName } from "../../peer/markers";
 
-const FIELD = `${FIELD_CLASS} px-2.5 py-1.5`;
+const FIELD = `${FIELD_CLASS} w-full px-2.5 py-1.5`;
 const LABEL =
-  "flex flex-col gap-1 text-[11px] font-medium text-[var(--text-secondary)]";
+  "flex min-w-0 flex-col gap-1 text-[11px] font-medium text-[var(--text-secondary)]";
 
 // Adding a login by hand, or changing one this project saved. A password or
-// key left empty on a saved login stays as it was.
+// key left empty on a saved login stays as it was. Every choice is a row of
+// segments, so the whole dialog fits without scrolling.
 export function LoginDialog({
   project,
   editing,
@@ -60,11 +63,12 @@ export function LoginDialog({
 
   const fills = rule !== "self";
   const hadKey = editing?.code === "key";
+  const keepsPassword = !!editing && editing.rule !== "self";
   const ready =
     !busy &&
     site.trim().length > 0 &&
     username.trim().length > 0 &&
-    (!fills || password.length > 0 || (!!editing && editing.rule !== "self")) &&
+    (!fills || password.length > 0 || keepsPassword) &&
     (share !== "pick" || picked.length > 0) &&
     (!fills || code !== "key" || hadKey || key.trim().length > 0);
 
@@ -91,7 +95,7 @@ export function LoginDialog({
     <Modal
       open
       onClose={onClose}
-      contentClassName="flex max-h-[calc(100vh-6rem)] w-[440px] flex-col rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-xl"
+      contentClassName="flex max-h-[calc(100vh-6rem)] w-[480px] flex-col rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-xl"
     >
       <form
         className="flex min-h-0 flex-col"
@@ -116,7 +120,7 @@ export function LoginDialog({
             Agents never see it: lpm types it into the site for them.
           </p>
         </div>
-        <div className="flex min-h-0 flex-col gap-3.5 overflow-y-auto px-5 pb-4">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
           <label className={LABEL}>
             Site
             <input
@@ -130,58 +134,29 @@ export function LoginDialog({
               disabled={busy}
             />
           </label>
-          <label className={LABEL}>
-            Username or email
-            <input
-              className={FIELD}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              spellCheck={false}
-              autoCapitalize="off"
-              autoComplete="off"
-              disabled={busy}
-            />
-          </label>
-          {fills && (
-            <label className={LABEL}>
-              Password
+          <div className="grid grid-cols-2 gap-2.5">
+            <label className={`${LABEL} ${fills ? "" : "col-span-2"}`}>
+              Username or email
               <input
-                type="password"
                 className={FIELD}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={
-                  editing && editing.rule !== "self"
-                    ? "Saved password kept · type a new one to replace it"
-                    : ""
-                }
-                autoComplete="new-password"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoComplete="off"
                 disabled={busy}
               />
             </label>
-          )}
-          {shareable && (
-            <SignInChoiceList
-              name="login-share"
-              legend="Which projects"
-              value={share}
-              choices={shares}
-              onChange={setShare}
-              disabled={busy}
-              details={{
-                pick: (
-                  <SignInProjectPicker
-                    projects={projects}
-                    picked={picked}
-                    onChange={setPicked}
-                    disabled={busy}
-                  />
-                ),
-              }}
-            />
-          )}
-          <SignInChoiceList
-            name="login-rule"
+            {fills && (
+              <PasswordField
+                value={password}
+                onChange={setPassword}
+                placeholder={keepsPassword ? "Kept · type to replace" : ""}
+                disabled={busy}
+              />
+            )}
+          </div>
+          <SignInSegmented
             legend="When an agent needs it"
             value={rule}
             choices={rules}
@@ -189,18 +164,17 @@ export function LoginDialog({
             disabled={busy}
           />
           {fills && (
-            <SignInChoiceList
-              name="login-code"
+            <SignInSegmented
               legend="Two-factor code"
               value={code}
               choices={CODE_CHOICES}
               onChange={setCode}
               disabled={busy}
-              details={{
-                key: (
+              detail={
+                code === "key" && (
                   <input
                     aria-label="Authenticator setup key"
-                    className={`${FIELD_CLASS} px-2 py-1 font-mono text-[12px]`}
+                    className={`${FIELD_CLASS} px-2.5 py-1.5 font-mono text-[12px]`}
                     value={key}
                     onChange={(e) => setKey(e.target.value)}
                     placeholder={
@@ -210,10 +184,28 @@ export function LoginDialog({
                     }
                     spellCheck={false}
                     autoComplete="off"
+                  />
+                )
+              }
+            />
+          )}
+          {shareable && (
+            <SignInSegmented
+              legend="Projects that can use it"
+              value={share}
+              choices={shares}
+              onChange={setShare}
+              disabled={busy}
+              detail={
+                share === "pick" && (
+                  <SignInProjectPicker
+                    projects={projects}
+                    picked={picked}
+                    onChange={setPicked}
                     disabled={busy}
                   />
-                ),
-              }}
+                )
+              }
             />
           )}
         </div>
