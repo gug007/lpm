@@ -12,21 +12,47 @@ import { toast } from "../../notifications/toast";
 import { BTN_SECONDARY_SM } from "../ui/buttons";
 import { CARD_CLASS } from "../ui/fields";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
-import { StatusChip } from "../ui/StatusChip";
+import { StatusChip, type StatusTone } from "../ui/StatusChip";
 import { BrowserModeOption } from "./BrowserModeOption";
 import { SitesSectionTitle } from "./SitesSectionTitle";
 
-function runningLine(info: AgentBrowserInfo): string {
+// What the browser is doing, as a chip, and what that means beside it.
+function runningLine(info: AgentBrowserInfo): {
+  tone: StatusTone;
+  state: string;
+  detail: string;
+} {
   if (info.mode === "my-chrome") {
     if (!info.myChrome?.connected)
-      return "The lpm extension isn't connected to Chrome";
-    return `Connected to ${info.myChrome.browser || "Chrome"} · agents get their own window`;
+      return {
+        tone: "attention",
+        state: "Not connected",
+        detail: "The lpm extension isn't connected to Chrome",
+      };
+    return {
+      tone: "success",
+      state: "Connected",
+      detail: `${info.myChrome.browser || "Chrome"} · agents get their own window`,
+    };
   }
   if (!info.running)
-    return "Closed · opens when an agent needs it, signed in as before";
+    return {
+      tone: "neutral",
+      state: "Closed",
+      detail: "Opens when an agent needs it, signed in as before",
+    };
   const agents = `${plural(info.connected ?? 0, "agent")} connected`;
-  if (info.keptOpen) return `Open · ${agents} · stays until you close it`;
-  return `Running · ${agents} · closes after 10 idle minutes, sign-ins stay`;
+  if (info.keptOpen)
+    return {
+      tone: "success",
+      state: "Open",
+      detail: `${agents} · stays until you close it`,
+    };
+  return {
+    tone: "success",
+    state: "Running",
+    detail: `${agents} · closes after 10 idle minutes, sign-ins stay`,
+  };
 }
 
 // Which browser the project's agents use, and what it's doing now.
@@ -49,6 +75,7 @@ export function AgentBrowserSection({
   const [clearing, setClearing] = useState(false);
   const [extension, setExtension] = useState("");
   const mode = info.mode ?? "lpm";
+  const line = runningLine(info);
 
   const act = async (action: AgentBrowserAction, next?: AgentBrowserMode) => {
     setBusy(true);
@@ -109,19 +136,17 @@ export function AgentBrowserSection({
       <div
         className={`${CARD_CLASS} flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5`}
       >
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-0.5">
           <span className="text-[12px] text-[var(--text-secondary)]">
             {mode === "lpm"
               ? `Profile: ${name}${family.length ? ` · shared with ${copiesWord(family.length)}` : ""}`
               : "Your own Chrome profile"}
           </span>
-          <span className="flex items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
-            {info.running && (
-              <StatusChip tone="success" dot>
-                Live
-              </StatusChip>
-            )}
-            {runningLine(info)}
+          <span className="flex min-w-0 items-start gap-1.5 text-[12px] leading-[18px] text-[var(--text-muted)]">
+            <StatusChip tone={line.tone} dot>
+              {line.state}
+            </StatusChip>
+            <span className="min-w-0">{line.detail}</span>
           </span>
         </div>
         {mode === "lpm" ? (

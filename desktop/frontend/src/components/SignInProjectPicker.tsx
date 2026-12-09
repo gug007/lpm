@@ -11,12 +11,12 @@ export function SignInProjectPicker({
   disabled: boolean;
 }) {
   if (projects.length === 0) {
-    return <p className="pl-6 text-[11px] text-[var(--text-muted)]">You have no other projects yet.</p>;
+    return <p className="text-[11px] text-[var(--text-muted)]">You have no other projects yet.</p>;
   }
   const toggle = (project: string) =>
     onChange(picked.includes(project) ? picked.filter((p) => p !== project) : [...picked, project]);
   return (
-    <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto pl-6">
+    <div className="flex max-h-24 shrink-0 flex-wrap gap-1.5 overflow-y-auto">
       {projects.map((project) => {
         const on = picked.includes(project);
         return (

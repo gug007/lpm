@@ -188,7 +188,8 @@ describe("SitesPage", () => {
     expect(text).toContain(
       "Profile: storefront · shared with 1 duplicate or worktree",
     );
-    expect(text).toContain("Running · 2 agents connected");
+    expect(text).toContain("Running");
+    expect(text).toContain("2 agents connected · closes after 10 idle minutes");
     expect(rowOf("console.acme.dev").textContent).toContain(
       "Always · no prompts",
     );

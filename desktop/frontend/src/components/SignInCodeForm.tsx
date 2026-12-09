@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BTN_PRIMARY, BTN_QUIET } from "./ui/buttons";
+import { BTN_PRIMARY, BTN_QUIET, BTN_SECONDARY } from "./ui/buttons";
 import { FIELD_CLASS } from "./ui/fields";
 
 // The code a site asks for while lpm signs an agent in (a text message, an
@@ -38,7 +38,7 @@ export function SignInCodeForm({
         disabled={busy}
         onChange={(e) => setCode(e.target.value)}
         placeholder="Code"
-        className={`${FIELD_CLASS} px-3 py-2 font-mono tracking-[0.2em]`}
+        className={`${FIELD_CLASS} px-3 py-2 font-mono tracking-[0.2em] placeholder:font-sans placeholder:tracking-normal`}
       />
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 flex-[1_1_200px] text-[11px] text-[var(--text-muted)]">
@@ -57,7 +57,7 @@ export function SignInCodeForm({
             type="button"
             disabled={busy}
             onClick={onSelf}
-            className={BTN_QUIET}
+            className={BTN_SECONDARY}
           >
             I’ll sign in myself
           </button>

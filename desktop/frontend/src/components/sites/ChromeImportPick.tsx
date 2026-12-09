@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react";
 import { importKey, type ChromeImportRow } from "../../sites";
 import { FIELD_CLASS } from "../ui/fields";
-
-const CHIP =
-  "rounded-full border border-[var(--border)] px-1.5 py-px text-[10.5px] text-[var(--text-muted)]";
+import { StatusChip } from "../ui/StatusChip";
 
 // Import from Chrome, second step: the file's logins, to tick the ones the
 // project's agents need. Sites they've been to come first.
@@ -75,10 +73,12 @@ export function ChromeImportPick({
                   </span>
                 </span>
                 {row.saved && (
-                  <span className={CHIP}>Saved · gets the new password</span>
+                  <StatusChip tone="accent">
+                    Saved · gets the new password
+                  </StatusChip>
                 )}
                 {!row.saved && row.used && (
-                  <span className={CHIP}>Agents here used it</span>
+                  <StatusChip>Agents here used it</StatusChip>
                 )}
               </label>
             </li>

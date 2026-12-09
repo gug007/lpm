@@ -143,19 +143,21 @@ export function SignInSaveCard({
           choices={shares}
           onChange={setShare}
           disabled={busy}
+          details={{
+            pick: (
+              <SignInProjectPicker
+                projects={offer.projects}
+                picked={picked}
+                onChange={setPicked}
+                disabled={busy}
+              />
+            ),
+          }}
         />
-        {share === "pick" && (
-          <SignInProjectPicker
-            projects={offer.projects}
-            picked={picked}
-            onChange={setPicked}
-            disabled={busy}
-          />
-        )}
 
         <SignInChoiceList
           name="rule"
-          legend="When an agent asks"
+          legend="When an agent needs it"
           value={rule}
           choices={rules}
           onChange={setRule}
@@ -170,32 +172,32 @@ export function SignInSaveCard({
         )}
 
         {fills && (
-          <>
-            <SignInChoiceList
-              name="code"
-              legend="Two-factor code"
-              value={code}
-              choices={CODE_CHOICES}
-              onChange={setCode}
-              disabled={busy}
-            />
-            {code === "key" && (
-              <input
-                aria-label="Authenticator setup key"
-                value={key}
-                disabled={busy}
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(e) => setKey(e.target.value)}
-                placeholder={
-                  offer.hasKey
-                    ? "Saved key kept · paste a new one to replace it"
-                    : "Setup key or otpauth:// link"
-                }
-                className={`${FIELD_CLASS} ml-6 w-[calc(100%-1.5rem)] px-2 py-1 font-mono text-[12px]`}
-              />
-            )}
-          </>
+          <SignInChoiceList
+            name="code"
+            legend="Two-factor code"
+            value={code}
+            choices={CODE_CHOICES}
+            onChange={setCode}
+            disabled={busy}
+            details={{
+              key: (
+                <input
+                  aria-label="Authenticator setup key"
+                  value={key}
+                  disabled={busy}
+                  spellCheck={false}
+                  autoComplete="off"
+                  onChange={(e) => setKey(e.target.value)}
+                  placeholder={
+                    offer.hasKey
+                      ? "Saved key kept · paste a new one to replace it"
+                      : "Setup key or otpauth:// link"
+                  }
+                  className={`${FIELD_CLASS} px-2 py-1 font-mono text-[12px]`}
+                />
+              ),
+            }}
+          />
         )}
       </div>
 

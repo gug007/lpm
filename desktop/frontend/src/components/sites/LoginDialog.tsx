@@ -168,14 +168,16 @@ export function LoginDialog({
               choices={shares}
               onChange={setShare}
               disabled={busy}
-            />
-          )}
-          {share === "pick" && (
-            <SignInProjectPicker
-              projects={projects}
-              picked={picked}
-              onChange={setPicked}
-              disabled={busy}
+              details={{
+                pick: (
+                  <SignInProjectPicker
+                    projects={projects}
+                    picked={picked}
+                    onChange={setPicked}
+                    disabled={busy}
+                  />
+                ),
+              }}
             />
           )}
           <SignInChoiceList
@@ -189,26 +191,29 @@ export function LoginDialog({
           {fills && (
             <SignInChoiceList
               name="login-code"
-              legend="Second step"
+              legend="Two-factor code"
               value={code}
               choices={CODE_CHOICES}
               onChange={setCode}
               disabled={busy}
-            />
-          )}
-          {fills && code === "key" && (
-            <input
-              className={FIELD}
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              placeholder={
-                hadKey
-                  ? "Saved key kept · paste a new one to replace it"
-                  : "Setup key or otpauth:// link"
-              }
-              spellCheck={false}
-              autoComplete="off"
-              disabled={busy}
+              details={{
+                key: (
+                  <input
+                    aria-label="Authenticator setup key"
+                    className={`${FIELD_CLASS} px-2 py-1 font-mono text-[12px]`}
+                    value={key}
+                    onChange={(e) => setKey(e.target.value)}
+                    placeholder={
+                      hadKey
+                        ? "Saved key kept · paste a new one to replace it"
+                        : "Setup key or otpauth:// link"
+                    }
+                    spellCheck={false}
+                    autoComplete="off"
+                    disabled={busy}
+                  />
+                ),
+              }}
             />
           )}
         </div>

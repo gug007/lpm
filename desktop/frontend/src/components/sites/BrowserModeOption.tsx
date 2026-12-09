@@ -18,7 +18,7 @@ export function BrowserModeOption({
 }) {
   return (
     <label
-      className={`flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors ${
+      className={`flex min-w-0 flex-[1_1_15rem] cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors ${
         picked
           ? "border-[var(--accent-blue)] bg-[var(--accent-blue)]/8"
           : "border-[var(--border)] hover:bg-[var(--bg-hover)]"

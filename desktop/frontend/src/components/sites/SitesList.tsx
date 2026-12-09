@@ -18,7 +18,13 @@ import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { ChromeImportDialog } from "./ChromeImportDialog";
 import { LoginDialog } from "./LoginDialog";
-import { SiteRowView, SITES_GRID, type SiteRowState } from "./SiteRowView";
+import {
+  SiteRowView,
+  SITES_ROW,
+  SITES_TABLE,
+  SITES_WIDE_ONLY,
+  type SiteRowState,
+} from "./SiteRowView";
 import { SitesSectionTitle } from "./SitesSectionTitle";
 
 const HEAD = "text-[11px] font-medium text-[var(--text-muted)]";
@@ -150,47 +156,53 @@ export function SitesList({
           </>
         }
       />
-      <div role="table" className={`${CARD_CLASS} overflow-hidden`}>
-        <div role="row" className={`${SITES_GRID} px-3 py-2`}>
-          <span role="columnheader" className={HEAD}>
-            Site and account
-          </span>
-          <span role="columnheader" className={HEAD}>
-            Login belongs to
-          </span>
-          <span role="columnheader" className={HEAD}>
-            Status
-          </span>
-          <span role="columnheader" className={HEAD}>
-            When an agent needs it
-          </span>
-          <span role="columnheader" className={HEAD}>
-            Last used
-          </span>
-          <span role="columnheader" className="sr-only">
-            Actions
-          </span>
+      <div className="@container">
+        <div
+          role="table"
+          className={`${CARD_CLASS} ${SITES_TABLE} overflow-hidden`}
+        >
+          <div role="row" className={`${SITES_ROW} px-3 py-2`}>
+            <span role="columnheader" className={HEAD}>
+              Site and account
+            </span>
+            <span role="columnheader" className={HEAD}>
+              Login
+              <span className="hidden @min-[820px]:inline"> belongs to</span>
+            </span>
+            <span role="columnheader" className={HEAD}>
+              Status
+            </span>
+            <span role="columnheader" className={`${HEAD} ${SITES_WIDE_ONLY}`}>
+              When an agent needs it
+            </span>
+            <span role="columnheader" className={`${HEAD} ${SITES_WIDE_ONLY}`}>
+              Last used
+            </span>
+            <span role="columnheader" className="sr-only">
+              Actions
+            </span>
+          </div>
+          {rows.map((row) => (
+            <SiteRowView
+              key={`${row.loginId}:${row.site}`}
+              row={row}
+              project={project}
+              state={states[row.site] ?? "idle"}
+              myChrome={myChrome}
+              onServer={onServer}
+              onSignIn={() => void signIn(row)}
+              onSignOut={() => void signOut(row)}
+              onDone={(finished) => done(row, finished)}
+              onMenu={(anchor) => setMenu({ row, anchor })}
+            />
+          ))}
+          {rows.length === 0 && (
+            <p className="col-span-full border-t border-[var(--border)] px-3 py-6 text-center text-[12.5px] text-[var(--text-muted)]">
+              No sites yet. When an agent runs lpm signin, or you add a login,
+              the site shows up here.
+            </p>
+          )}
         </div>
-        {rows.map((row) => (
-          <SiteRowView
-            key={`${row.loginId}:${row.site}`}
-            row={row}
-            project={project}
-            state={states[row.site] ?? "idle"}
-            myChrome={myChrome}
-            onServer={onServer}
-            onSignIn={() => void signIn(row)}
-            onSignOut={() => void signOut(row)}
-            onDone={(finished) => done(row, finished)}
-            onMenu={(anchor) => setMenu({ row, anchor })}
-          />
-        ))}
-        {rows.length === 0 && (
-          <p className="border-t border-[var(--border)] px-3 py-6 text-center text-[12.5px] text-[var(--text-muted)]">
-            No sites yet. When an agent runs lpm signin, or you add a login, the
-            site shows up here.
-          </p>
-        )}
       </div>
       {menu && (
         <ContextMenuShell
