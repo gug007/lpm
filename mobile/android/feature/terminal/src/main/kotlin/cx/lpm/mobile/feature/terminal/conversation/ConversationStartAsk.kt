@@ -1,0 +1,39 @@
+package cx.lpm.mobile.feature.terminal.conversation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import cx.lpm.mobile.core.ui.AgentAsk
+import cx.lpm.mobile.core.ui.AgentAskCard
+import cx.lpm.mobile.core.ui.providerMeta
+
+/**
+ * What the agent asks before it starts, such as whether to trust the folder, in a chat
+ * with nothing in it yet: it comes before the hooks that would report the agent waiting
+ * (iOS `ConversationStartAsk`, the desktop's ConversationStart).
+ */
+@Composable
+internal fun ConversationStartAsk(
+    ask: AgentAsk,
+    actions: ConversationActions,
+    modifier: Modifier = Modifier
+) {
+    val name = providerMeta(actions.provider).short
+    AgentAskCard(
+        ask = ask,
+        onPick = actions.onPick,
+        onOpen = actions.onShowTerminal,
+        agent = name,
+        modifier = modifier,
+        onWrite = actions.onWrite,
+        onForm = if (ask.form) actions.onForm else null,
+        header = {
+            ConversationAskHeader(
+                agent = name,
+                asking = true,
+                since = null,
+                onShowTerminal = actions.onShowTerminal
+            )
+        },
+        clampDetails = false
+    )
+}

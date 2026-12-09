@@ -282,8 +282,8 @@ fun LpmClient.answerAgent(a: AgentAnswer, reqId: String) = sendLive(
     )
 )
 
-fun LpmClient.requestAgentDialog(project: String, terminalId: String) =
-    send(Wire.agentDialog(project, terminalId))
+fun LpmClient.requestAgentDialog(project: String, terminalId: String, start: Boolean = false) =
+    send(Wire.agentDialog(project, terminalId, start))
 
 fun LpmClient.pickAgentDialog(read: AgentDialogRead, option: String, reqId: String) =
     send(Wire.pickAgentDialog(read, option, reqId))

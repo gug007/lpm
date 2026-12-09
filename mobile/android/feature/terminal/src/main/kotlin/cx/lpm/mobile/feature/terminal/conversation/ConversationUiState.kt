@@ -55,6 +55,8 @@ data class ConversationUiState(
     val paced: Boolean = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou,
     /** The question a waiting agent asks, once the Mac has read one. */
     val ask: AgentAsk? = null,
+    /** What the agent asks before it starts, in a chat with nothing in it yet. */
+    val start: AgentAsk? = null,
     /** How the screen ends while the agent waits on something the Mac can't read as a choice. */
     val screen: List<String> = emptyList(),
     /** The newest entry is a prompt the agent's status hasn't caught up with ([ConversationPromptAhead]). */
@@ -84,4 +86,8 @@ data class ConversationUiState(
                 )
 
     val isEmpty: Boolean get() = rows.isEmpty() && sending.isEmpty()
+
+    /** Loaded with nothing in it, and the agent neither at work nor waiting. */
+    val startsEmpty: Boolean
+        get() = loaded && error == null && items.isEmpty() && sending.isEmpty() && !live
 }

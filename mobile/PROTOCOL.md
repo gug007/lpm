@@ -2262,7 +2262,7 @@ the question and its options under the agent's row and answer with one tap.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "reqId"?: <any> }` | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "key"?: "<status key>", "ts"?: N, "dialog": AgentDialog\|null, "screen"?: ["…"], "reqId"?: <any> }` — `key` and `ts` name the `Waiting` report on that terminal (absent when nothing waits there); `dialog` is what its screen shows, or null when it shows no choice (a plain prompt, or a dialog not drawn yet). With `dialog: null` while something waits, `screen` is how the screen ends: its last rows that hold words, at most 8, without the rules and box sides drawn around them and their shared indent (`agent_screen_tail.rs`, the desktop's `screenTail.ts`). The chat shows them under its "needs you" line, so a question the app can't read still says what it asks. Absent when the agent's own input box is at the bottom, and from an older Mac. Inline |
+| `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "start"?: true, "reqId"?: <any> }` | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "key"?: "<status key>", "ts"?: N, "dialog": AgentDialog\|null, "screen"?: ["…"], "reqId"?: <any> }` — `key` and `ts` name the `Waiting` report on that terminal (absent when nothing waits there); `dialog` is what its screen shows, or null when it shows no choice (a plain prompt, or a dialog not drawn yet). With `dialog: null` while something waits, `screen` is how the screen ends: its last rows that hold words, at most 8, without the rules and box sides drawn around them and their shared indent (`agent_screen_tail.rs`, the desktop's `screenTail.ts`). The chat shows them under its "needs you" line, so a question the app can't read still says what it asks. Absent when the agent's own input box is at the bottom, and from an older Mac. Inline |
 | `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "pick", "option": "<key>", "dialog": "<AgentDialog id>", "reqId"?: <any> }` | as `answerAgent` above — types the keys that pick `option` (an option's number, or `submit`'s key) into the terminal, only while the same `Waiting` report (`key`, `ts`) stands and the screen still shows the dialog the phone was shown (`dialog` is its `id`); otherwise `error` says why: "This prompt was already answered.", "The question changed. Check it again before answering.", or "The question isn't on the screen any more. Open the tab to answer it." |
 
 `AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true, "input"?: true, "text"?: "…", "approves"?: true, "chat"?: true, "amends"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…", "more"?: ["…"], "mcpForm"?: McpForm }` (`submit`, `tabs`, `preview` and `note`, from a Mac with `"agentDialogForm"`: see A question form; `input`, `text`, `approves` and `chat`, from a Mac with `"agentDialogInput"`: see Answering in words; `mcpForm`, from a Mac with `"agentDialogMcpForm"`: see An MCP server's form).
@@ -2286,6 +2286,27 @@ Enter.
 The phone asks for a terminal's dialog when its report turns `Waiting` (and
 again, a few times, while none is drawn yet), drops it when the report moves on,
 and asks again after a pick fails.
+
+##### Before the agent starts
+
+Only when `features` has `"agentDialogStart"`. An agent can ask something before
+it starts — Claude Code whether to trust the folder it opens in — and that comes
+before the hooks that would report it `Waiting`. With `"start": true`,
+`agentDialog` reads the screen even when nothing waits on the terminal: `key` and
+`ts` are then absent and `dialog` is what the screen shows (never an MCP form),
+or null. A `pick`, `input` or `form` answers it with `"start": true` in place of
+`key` and `ts`, only while no `Waiting` report stands on the terminal ("The
+question changed. Check it again before answering." otherwise) and the screen
+still shows the dialog the phone was shown, as any answer; `input` and `form`
+also need their own features.
+
+The phone asks with `start` while an agent tab's chat is loaded with nothing in
+it and the agent is neither at work nor waiting (the desktop's
+ConversationStart), once as the chat shows and again a moment after each time
+the terminal draws or comes back in a `seed`, and shows the question there in
+place of "No Conversation Yet". It stops when the last chat showing the tab
+leaves the screen or fills. A pick there stays sent until the dialog on screen
+changes or goes away: the read's missing `key` doesn't mean the agent moved on.
 
 ##### A question form
 

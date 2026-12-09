@@ -57,6 +57,9 @@ struct Request {
     mcp_form: Option<crate::agent_dialog::McpFormAction>,
     /// For an input: send the text with a yes (a plan approved with feedback).
     approve: bool,
+    /// For a pick: the question the agent asks before it starts, which no report
+    /// stands for (`dialog::START_FEATURE`).
+    start: bool,
 }
 
 /// The answers a notification about `entry` may offer. Allow and Deny are Enter
@@ -143,6 +146,7 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
             .get("mcpForm")
             .and_then(|f| serde_json::from_value(f.clone()).ok()),
         approve: v.get("approve").and_then(Value::as_bool).unwrap_or(false),
+        start: v.get("start").and_then(Value::as_bool).unwrap_or(false),
     };
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let (hub, app, out) = (hub.clone(), app.clone(), out.clone());
@@ -176,12 +180,12 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             crate::pty::remote_write(app, &r.terminal, key).map_err(|_| gone())
         }
         PICK => {
-            prompt_still_open(&entries, r)?;
+            still_asked(&entries, r)?;
             let keys = super::dialog::still_shown(hub, app, &r.terminal, &r.dialog, &r.option)?;
             crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())
         }
         FORM => {
-            prompt_still_open(&entries, r)?;
+            still_asked(&entries, r)?;
             let action = r.form.as_ref().ok_or("This answer isn't one lpm knows.")?;
             let writes = super::dialog::form_still_shown(hub, app, &r.terminal, &r.dialog, action)?;
             write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP)
@@ -197,7 +201,7 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             write_apart(app, &r.terminal, &writes, MCP_FORM_WRITE_GAP)
         }
         INPUT => {
-            prompt_still_open(&entries, r)?;
+            still_asked(&entries, r)?;
             let writes = super::dialog::input_still_shown(
                 hub,
                 app,
@@ -255,6 +259,27 @@ fn prompt_still_open(entries: &[StatusEntry], r: &Request) -> Result<(), String>
     } else {
         Err("This prompt was already answered.".into())
     }
+}
+
+/// A question asked before the agent starts (`start`) is answered only while no
+/// report waits on its terminal; any other only while its report still waits.
+fn still_asked(entries: &[StatusEntry], r: &Request) -> Result<(), String> {
+    if r.start {
+        nothing_waits(entries, &r.terminal)
+    } else {
+        prompt_still_open(entries, r)
+    }
+}
+
+/// A report that waits names what the screen asks now.
+fn nothing_waits(entries: &[StatusEntry], terminal: &str) -> Result<(), String> {
+    if entries
+        .iter()
+        .any(|e| e.pane_id == terminal && e.value == STATUS_WAITING)
+    {
+        return Err("The question changed. Check it again before answering.".into());
+    }
+    Ok(())
 }
 
 /// Answers checked against the dialog still on screen (`super::dialog`), so

@@ -513,6 +513,9 @@ class LpmClient internal constructor(
         // `answerAgent` with `action: "mcpForm"`, and an MCP server's form as `mcpForm`.
         const val AGENT_DIALOG_MCP_FORM_FEATURE = "agentDialogMcpForm"
 
+        // `agentDialog` and `answerAgent`'s pick with `start`: what an agent asks before it starts.
+        const val AGENT_DIALOG_START_FEATURE = "agentDialogStart"
+
         // `gitDiscardFiles`: Discard Changes… on one file of the review.
         const val GIT_DISCARD_FILES_FEATURE = "gitDiscardFiles"
 

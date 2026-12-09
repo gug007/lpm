@@ -236,8 +236,7 @@ struct AgentConversationView: View {
             } else if list.loaded {
                 // An agent at work shows that instead, under where its answer will land.
                 if !live {
-                    ContentUnavailableView("No Conversation Yet", systemImage: "text.bubble",
-                                           description: Text("What you ask and what the agent answers shows up here."))
+                    ConversationStartAsk(source: source, ready: ready, onShowTerminal: onShowTerminal)
                 }
             } else if ready {
                 ConversationLoading()

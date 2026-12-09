@@ -387,6 +387,8 @@ final class LpmClient: NSObject {
     static let agentDialogAmendFeature = "agentDialogAmend"
     /// The Mac reads an MCP server's form and fills it in.
     static let agentDialogMcpFormFeature = "agentDialogMcpForm"
+    /// The Mac reads the question an agent asks before it starts, and answers it.
+    static let agentDialogStartFeature = "agentDialogStart"
     static let gitDiscardFilesFeature = "gitDiscardFiles"
     /// The Mac lists a stopped merge's conflicts and works through them.
     static let gitConflictsFeature = "gitConflicts"
@@ -1509,8 +1511,8 @@ final class LpmClient: NSObject {
         case .markResolved(let path): sendLive(Wire.gitConflictResolved(project: project, path: path))
         }
     }
-    func requestAgentDialog(project: String, terminalId: String) {
-        send(Wire.agentDialog(project: project, terminalId: terminalId))
+    func requestAgentDialog(project: String, terminalId: String, start: Bool = false) {
+        send(Wire.agentDialog(project: project, terminalId: terminalId, start: start))
     }
     func pickAgentDialog(_ read: AgentDialogRead, option: String, reqId: String) {
         send(Wire.pickAgentDialog(read, option: option, reqId: reqId))

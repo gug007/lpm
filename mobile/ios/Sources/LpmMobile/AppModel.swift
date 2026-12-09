@@ -3258,8 +3258,12 @@ final class AppModel {
         c.onSeed = { [weak self] id, cols, rows, data, reset in
             self?.terminalScreens.current(id)?.seed(cols, rows, data, reset)
             self?.composerStores[id]?.screenCameBack()
+            self?.agentDialogs.output(id)
         }
-        c.onOutput = { [weak self] id, data in self?.terminalScreens.current(id)?.output(data) }
+        c.onOutput = { [weak self] id, data in
+            self?.terminalScreens.current(id)?.output(data)
+            self?.agentDialogs.output(id)
+        }
         c.onControl = { [weak self] id, owner in self?.setControlOwner(id, owner) }
         c.onExit = { [weak self] id, code, gone in
             self?.recordEnding(id, code: code, gone: gone)
