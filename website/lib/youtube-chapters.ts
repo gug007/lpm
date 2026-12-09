@@ -461,4 +461,13 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [80, "Watch face and setup"],
     ],
   },
+  "claude-code-video-answer-chat": {
+    seconds: 102,
+    chapters: [
+      [0, "Start Claude Code"],
+      [21, "Turn on Video and ask"],
+      [47, "Claude makes the video"],
+      [70, "Watch it"],
+    ],
+  },
 };

@@ -303,6 +303,13 @@ const LESSONS = {
       "Approve Claude Code's permission prompts, answer Codex's questions and reply to finished agents from your Apple Watch, with lpm and lpm Link.",
     uploadDate: "2026-12-08T09:00:00+00:00",
   },
+  "claude-code-video-answer-chat": {
+    id: "THBbxadALVQ",
+    name: "Ask Claude in the lpm Terminal, Get a Video Back",
+    description:
+      "Ask Claude Code a question in lpm's terminal and get the answer back as a short narrated video, playing right in the chat.",
+    uploadDate: "2026-12-09T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

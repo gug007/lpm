@@ -206,6 +206,10 @@ const LESSON_CAPTION: Record<
     heading: "Answer Claude Code or Codex from your Apple Watch",
     blurb: "A short video: allow a permission, pick an answer to a question, reply to a finished agent, and start new work with Talk, all from the Watch.",
   },
+  "claude-code-video-answer-chat": {
+    heading: "Ask Claude Code, and watch the answer in the chat",
+    blurb: "A short video: turn on Video, ask in Chat view, follow Claude's steps, and play the answer by chapter.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting
