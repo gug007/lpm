@@ -71,17 +71,14 @@ tags: [demo, terminal, conversation]
 - assertNotVisible: "Yes"
 - takeScreenshot: 2-conversation
 # The agent wrote past its steps in the turn it's on: they're behind one line, which
-# opens to them. Off the end, the jump pill floats over the bottom of the list: the line
-# is lifted clear of it from the top, before the tap.
+# opens to them. It's scrolled to the middle, clear of the pinned prompt over the top
+# (which reads as the prompt itself) and the jump pill over the bottom.
 - assertNotVisible: "(.*, )?Edited README.md.*"
 - scrollUntilVisible:
-    element: "Implement the checkout redesign.*"
+    element: "edited 4, .*ran 1"
     direction: UP
+    centerElement: true
     timeout: 60000
-- swipe:
-    start: "50%, 55%"
-    end: "50%, 38%"
-    duration: 1200
 - tapOn: "edited 4, .*ran 1"
 - extendedWaitUntil:
     visible: "(.*, )?Ran npm test.*"

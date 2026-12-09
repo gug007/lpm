@@ -5,11 +5,14 @@ import type { DeliveryTarget } from "./deliverInput";
 const writes: string[] = [];
 let receiver: DeliveryTarget | null = null;
 
-// Every write draws on the receiver, the way a live program answers its input.
+// Every write draws on the receiver once the write has returned, the way a live
+// program's output arrives after its input. Stamping it during the write races
+// the CR check on a slow machine and reads as a swallowed Enter.
 vi.mock("../../terminal-io", () => ({
   sendTerminalInput: vi.fn(async (_id: string, data: string) => {
     writes.push(data);
-    if (receiver) receiver.lastOutputAt = performance.now() + 1;
+    const r = receiver;
+    if (r) setTimeout(() => { r.lastOutputAt = performance.now(); }, 0);
   }),
 }));
 
