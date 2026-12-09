@@ -317,6 +317,13 @@ const LESSONS = {
       "See how many tokens each Claude Code or Codex answer used and what it would cost, right under the reply in lpm's chat.",
     uploadDate: "2026-12-09T09:00:00+00:00",
   },
+  "claude-code-website-login": {
+    id: "voJdyeR5G9k",
+    name: "Let Claude Code and Codex Log In to Websites Without Seeing Your Password",
+    description:
+      "Let Claude Code and Codex sign in to websites like Sentry, Linear or GitHub when a session expires, without ever pasting your password into the chat.",
+    uploadDate: "2026-12-09T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;
