@@ -115,6 +115,20 @@ fn a_question_before_the_agent_starts_is_answered_while_nothing_waits_on_its_tab
     let waiting = [entry("claude_code_s1", STATUS_WAITING)];
     assert!(nothing_waits(&waiting, "term-1").is_err());
     assert!(nothing_waits(&waiting, "term-2").is_ok());
+    for action in [PICK, FORM, INPUT] {
+        let mut start = request(action);
+        (start.key, start.ts, start.start) = (String::new(), 0, true);
+        assert!(
+            still_asked(&[], &start).is_ok(),
+            "{action} before the agent starts"
+        );
+        assert!(
+            still_asked(&waiting, &start).is_err(),
+            "{action} once a report waits"
+        );
+        start.start = false;
+        assert!(still_asked(&[], &start).is_err(), "{action} with no report");
+    }
 }
 
 #[test]

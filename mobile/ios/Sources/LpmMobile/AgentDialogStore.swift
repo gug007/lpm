@@ -30,6 +30,8 @@ final class AgentDialogStore {
     /// Terminals whose empty chat is on screen, read for what their agent asks
     /// before it starts: their project, by terminal id.
     @ObservationIgnored private var starting: [String: String] = [:]
+    /// How many empty chats of each of those terminals are on screen.
+    @ObservationIgnored private var startViews: [String: Int] = [:]
     /// Terminals that drew since their empty chat's question was last asked for.
     @ObservationIgnored private var startDrawn: Set<String> = []
     @ObservationIgnored private let timers = GenerationTimeout<String>()
@@ -126,13 +128,17 @@ final class AgentDialogStore {
     func followStart(project: String, terminal: String) async {
         guard startAvailable else { return }
         starting[terminal] = project
+        startViews[terminal, default: 0] += 1
         client?.requestAgentDialog(project: project, terminalId: terminal, start: true)
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+        startViews[terminal, default: 1] -= 1
+        guard startViews[terminal] == 0 else { return }
+        startViews[terminal] = nil
         starting[terminal] = nil
         startDrawn.remove(terminal)
     }
 
-    /// `terminal` drew.
+    /// `terminal` drew, or came back in a seed.
     func output(_ terminal: String) {
         guard let project = starting[terminal], startDrawn.insert(terminal).inserted else { return }
         timers.arm("start/\(terminal)", seconds: Self.startRead) { [weak self] in
@@ -151,7 +157,9 @@ final class AgentDialogStore {
         defer {
             if let next, read.dialog?.mcpForm != nil { send(next, on: read) }
         }
-        if let shown = answered[read.terminalId], read.key.isEmpty || read.dialog?.id != shown {
+        // No report stands for the question an empty chat shows, so only its going says the agent moved on.
+        let reportEnded = read.key.isEmpty && starting[read.terminalId] == nil
+        if let shown = answered[read.terminalId], reportEnded || read.dialog?.id != shown {
             answered[read.terminalId] = nil
         }
         answers.apply(read)

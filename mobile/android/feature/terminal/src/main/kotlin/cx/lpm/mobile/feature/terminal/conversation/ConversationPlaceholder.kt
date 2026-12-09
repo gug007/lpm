@@ -1,6 +1,8 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -39,7 +41,7 @@ internal fun ConversationPlaceholder(
         state.loaded && start != null -> ConversationStartAsk(
             start,
             actions,
-            modifier.padding(horizontal = 16.dp).readable()
+            modifier.verticalScroll(rememberScrollState()).padding(16.dp).readable()
         )
 
         state.loaded -> EmptyState(

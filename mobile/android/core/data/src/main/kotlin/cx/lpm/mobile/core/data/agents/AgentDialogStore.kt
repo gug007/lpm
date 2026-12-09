@@ -189,9 +189,12 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         if (terminal.isEmpty()) return
         val redrawn = redrawing.remove(terminal)
         val next = if (redrawn) queued.remove(terminal) else null
+        // No report stands for the question an empty chat shows, so only its going says
+        // the agent moved on.
+        val reportEnded = read.key.isEmpty() && terminal !in start
         mutable.update { s ->
             val shown = s.answered[terminal]
-            val movedOn = shown != null && (read.key.isEmpty() || read.dialog?.id != shown)
+            val movedOn = shown != null && (reportEnded || read.dialog?.id != shown)
             val changed = s.reads[terminal]?.dialog?.id != read.dialog?.id
             s.copy(
                 reads = s.reads + (terminal to read),

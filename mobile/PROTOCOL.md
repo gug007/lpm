@@ -2179,16 +2179,19 @@ it starts — Claude Code whether to trust the folder it opens in — and that c
 before the hooks that would report it `Waiting`. With `"start": true`,
 `agentDialog` reads the screen even when nothing waits on the terminal: `key` and
 `ts` are then absent and `dialog` is what the screen shows (never an MCP form),
-or null. A `pick` answers it with `"start": true` in place of `key` and `ts`,
-only while no `Waiting` report stands on the terminal ("The question changed.
-Check it again before answering." otherwise) and the screen still shows the
-dialog the phone was shown, as any pick.
+or null. A `pick`, `input` or `form` answers it with `"start": true` in place of
+`key` and `ts`, only while no `Waiting` report stands on the terminal ("The
+question changed. Check it again before answering." otherwise) and the screen
+still shows the dialog the phone was shown, as any answer; `input` and `form`
+also need their own features.
 
 The phone asks with `start` while an agent tab's chat is loaded with nothing in
 it and the agent is neither at work nor waiting (the desktop's
 ConversationStart), once as the chat shows and again a moment after each time
-the terminal draws, and shows the question there in place of "No Conversation
-Yet". It stops when the chat leaves the screen or fills.
+the terminal draws or comes back in a `seed`, and shows the question there in
+place of "No Conversation Yet". It stops when the last chat showing the tab
+leaves the screen or fills. A pick there stays sent until the dialog on screen
+changes or goes away: the read's missing `key` doesn't mean the agent moved on.
 
 ##### A question form
 

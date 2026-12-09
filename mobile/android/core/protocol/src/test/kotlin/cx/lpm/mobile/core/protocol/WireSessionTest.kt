@@ -162,6 +162,18 @@ class WireSessionTest {
                  "action": "pick", "option": "2", "dialog": "0123456789abcdef", "reqId": "r-4" }""",
             Wire.pickAgentDialog(read, "2", "r-4")
         )
+        assertFrame(
+            """{ "t": "answerAgent", "project": "api", "terminalId": "t-1", "start": true,
+                 "action": "input", "option": "2", "dialog": "0123456789abcdef", "text": "x",
+                 "reqId": "r-5" }""",
+            Wire.writeAgentDialog(read, "2", "x", false, "r-5")
+        )
+        assertFrame(
+            """{ "t": "answerAgent", "project": "api", "terminalId": "t-1", "start": true,
+                 "action": "form", "dialog": "0123456789abcdef", "form": { "kind": "cancel" },
+                 "reqId": "r-6" }""",
+            Wire.actOnAgentDialog(read, AgentFormAction.Cancel, "r-6")
+        )
     }
 
     @Test

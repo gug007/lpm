@@ -14,12 +14,18 @@ struct ConversationStartAsk: View {
         Group {
             if let read = model.agentDialogs.startRead(terminal: source.terminal), let dialog = read.dialog {
                 let name = providerMeta(model.conversationProvider(source)).short
-                AgentAskCard(read: read, dialog: dialog, agent: name, open: onShowTerminal,
-                             header: AnyView(ConversationAskHeader(agent: name, asking: true, since: nil,
-                                                                   open: onShowTerminal)),
-                             clampDetails: false)
-                    .padding(16)
-                    .frame(maxWidth: 680)
+                GeometryReader { space in
+                    ScrollView {
+                        AgentAskCard(read: read, dialog: dialog, agent: name, open: onShowTerminal,
+                                     header: AnyView(ConversationAskHeader(agent: name, asking: true, since: nil,
+                                                                           open: onShowTerminal)),
+                                     clampDetails: false)
+                            .padding(16)
+                            .frame(maxWidth: 680)
+                            .frame(maxWidth: .infinity, minHeight: space.size.height)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
             } else {
                 ContentUnavailableView("No Conversation Yet", systemImage: "text.bubble",
                                        description: Text("What you ask and what the agent answers shows up here."))

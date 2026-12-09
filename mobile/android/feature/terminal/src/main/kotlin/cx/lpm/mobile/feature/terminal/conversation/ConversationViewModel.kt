@@ -216,6 +216,11 @@ class ConversationViewModel @AssistedInject constructor(
         // What the agent asks before it starts, in a chat with nothing in it yet.
         val start = dialogs.ask(target.terminal, "")
             ?.takeIf { list.loaded && list.items.isEmpty() && list.sending.isEmpty() && !live }
+            ?.copy(
+                form = this.dialogs?.formAvailable == true,
+                input = this.dialogs?.inputAvailable == true,
+                amend = this.dialogs?.amendAvailable == true
+            )
         pace.read(list.items, live, status.settled)
         val working = pace.working
         val rows = drawnRows.keep(shown.rows(working))

@@ -16,6 +16,9 @@ internal class AgentDialogStart(
     /** Their project, by terminal id. */
     private val starting = mutableMapOf<String, String>()
 
+    /** How many empty chats of each of them are on screen. */
+    private val views = mutableMapOf<String, Int>()
+
     /** Terminals that drew since their question was last asked for. */
     private val drawn = mutableSetOf<String>()
 
@@ -24,12 +27,19 @@ internal class AgentDialogStart(
     /** Reads [terminal]'s screen until the chat leaves the screen. */
     suspend fun follow(project: String, terminal: String) {
         starting[terminal] = project
+        views[terminal] = (views[terminal] ?: 0) + 1
         read(project, terminal)
         try {
             awaitCancellation()
         } finally {
-            starting -= terminal
-            drawn -= terminal
+            val left = (views[terminal] ?: 1) - 1
+            if (left > 0) {
+                views[terminal] = left
+            } else {
+                views -= terminal
+                starting -= terminal
+                drawn -= terminal
+            }
         }
     }
 
