@@ -16,7 +16,8 @@ export function SignInSavedLogin({
   onAlways: (always: boolean) => void;
   disabled: boolean;
 }) {
-  const where = `${login.shared ? "Shared" : "Saved"} login · ${login.keptOn || THIS_COMPUTER}`;
+  const kept = `${login.shared ? "Shared" : "Saved"} login · ${login.keptOn || THIS_COMPUTER}`;
+  const where = login.via ? `${kept} · via ${login.via}` : kept;
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-2">
       <div className="flex items-center gap-2.5">
@@ -39,7 +40,9 @@ export function SignInSavedLogin({
             onChange={(e) => onAlways(e.target.checked)}
             className="h-3 w-3 accent-[var(--accent-blue)]"
           />
-          {`Always let agents in ${project} sign in to this site, without asking`}
+          {login.via
+            ? `Always let agents in ${project} sign in with this ${login.via} login, without asking`
+            : `Always let agents in ${project} sign in to this site, without asking`}
         </label>
       )}
       {always && login.sensitive && (

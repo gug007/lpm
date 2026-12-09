@@ -216,6 +216,8 @@ struct WireLogin {
     sensitive: bool,
     #[serde(default)]
     kept_on: String,
+    #[serde(default)]
+    via: String,
 }
 
 impl Wire {
@@ -249,6 +251,7 @@ impl Wire {
                 } else {
                     l.kept_on
                 },
+                via: l.via,
             }),
             note: self.note,
             machine: if own { there.to_string() } else { self.machine },

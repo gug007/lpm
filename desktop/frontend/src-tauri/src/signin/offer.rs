@@ -60,13 +60,21 @@ fn offers() -> std::sync::MutexGuard<'static, Vec<Held>> {
 }
 
 /// Offer to save what the person signed in with, unless lpm already keeps
-/// exactly that.
+/// exactly that. A sign-in through Google and the like, with a login lpm
+/// keeps for it, links the site to that login instead.
 pub(crate) fn make(app: &AppHandle, req: &Request, seen: Seen) {
+    if seen.password.is_empty() || seen.host.is_empty() {
+        logins::linked::round_trip(&req.project, &req.site, &seen.went);
+        return;
+    }
     let owner = crate::session_memory_scope::memory_owner(&req.project);
     let existing = logins::find(&req.project, &seen.host)
         .filter(|f| f.login.username == seen.username && (!f.shared || f.login.owner == owner));
     let kept = existing.as_ref().and_then(|f| logins::secret(f).ok());
     if kept.as_ref().is_some_and(|s| s.password == *seen.password) {
+        if let Some(existing) = &existing {
+            logins::linked::link(&req.project, &req.site, existing);
+        }
         return;
     }
     let (_, projects) = logins::relatives(&owner);

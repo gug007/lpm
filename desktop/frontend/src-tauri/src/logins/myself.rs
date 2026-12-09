@@ -29,7 +29,7 @@ pub fn start(project: &str, site: &str, url: &str) -> Result<(), String> {
         watch: tab.map(capture::watch),
     };
     if let Some(earlier) = open().insert((owner, site.to_string()), started) {
-        drop(earlier.watch.and_then(Watch::finish));
+        drop(earlier.watch.map(Watch::finish));
     }
     Ok(())
 }
@@ -40,7 +40,7 @@ pub fn finish(app: &AppHandle, project: &str, site: &str, done: bool) {
     let owner = crate::session_memory_scope::memory_owner(project);
     let started = open().remove(&(owner.clone(), site.to_string()));
     let (url, watch) = started.map_or((String::new(), None), |s| (s.url, s.watch));
-    let seen = watch.and_then(Watch::finish);
+    let seen = watch.map(Watch::finish);
     if !done {
         return;
     }

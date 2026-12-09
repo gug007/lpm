@@ -309,7 +309,7 @@ impl<'a, W: Write> Flow<'a, W> {
         };
         self.progress("signing_in");
         let answer = self.wait(SIGN_IN_WAIT).map(|a| a.decision);
-        let seen = watch.and_then(capture::Watch::finish);
+        let seen = watch.map(capture::Watch::finish);
         match answer {
             Some(Decision::Done) => {
                 if let Some(seen) = seen {

@@ -47,6 +47,7 @@ fn with_login(id: &str, can_fill: bool) -> Request {
         can_fill,
         sensitive: false,
         kept_on: String::new(),
+        via: String::new(),
     });
     req
 }

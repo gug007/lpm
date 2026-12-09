@@ -11,6 +11,7 @@ pub(crate) mod chrome_import;
 pub(crate) mod commands;
 pub(crate) mod fill;
 pub(crate) mod health;
+pub(crate) mod linked;
 mod manage;
 mod myself;
 pub(crate) mod sites;
@@ -203,29 +204,34 @@ fn shared() -> Place {
 }
 
 /// The login a project's agents may use for `host`: the project family's own,
-/// else one shared with it.
+/// else one shared with it, the host's own login before one it's linked to.
 pub fn find(project: &str, host: &str) -> Option<Found> {
     let owner = crate::session_memory_scope::memory_owner(project);
     if !crate::session_memory_scope::is_valid_project(&owner) {
         return None;
     }
     let _held = lock();
-    if let Some(login) = own(&owner).logins().into_iter().find(|l| l.serves(host)) {
+    if let Some(login) = best(own(&owner).logins(), host, |_| true) {
         return Some(Found {
             login,
             shared: false,
             owner,
         });
     }
-    shared()
-        .logins()
-        .into_iter()
-        .find(|l| l.serves(host) && shares_with(l, &owner))
+    best(shared().logins(), host, |l| shares_with(l, &owner))
         .map(|login| Found {
             login,
             shared: true,
             owner,
         })
+}
+
+fn best(logins: Vec<Login>, host: &str, ok: impl Fn(&Login) -> bool) -> Option<Login> {
+    let (own, linked): (Vec<Login>, Vec<Login>) = logins
+        .into_iter()
+        .filter(|l| l.serves(host) && ok(l))
+        .partition(|l| l.site == host);
+    own.into_iter().chain(linked).next()
 }
 
 fn shares_with(login: &Login, owner: &str) -> bool {

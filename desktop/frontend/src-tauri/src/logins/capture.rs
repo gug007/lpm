@@ -1,6 +1,7 @@
 // While the person signs in themselves in the agent browser, lpm notes the
 // username and password they send, so it can offer to save them for agents
-// afterwards. Nothing is kept unless they choose to save it.
+// afterwards, and the sites the tab goes through, to see a sign-in through
+// Google and the like. Nothing is kept unless they choose to save it.
 use crate::agentbrowser::Tab;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,6 +12,7 @@ use zeroize::Zeroizing;
 
 const BINDING: &str = "__lpmSaw";
 const LISTEN: Duration = Duration::from_millis(400);
+const MOST_SITES: usize = 64;
 
 const WATCH: &str = r#"(() => {
   if (window.__lpmWatching) return;
@@ -45,6 +47,8 @@ pub struct Seen {
     pub host: String,
     pub username: String,
     pub password: Zeroizing<String>,
+    /// The sites the tab went through, in order.
+    pub went: Vec<String>,
 }
 
 pub struct Watch {
@@ -83,6 +87,10 @@ pub fn watch(mut tab: Box<dyn Tab>) -> Watch {
 }
 
 fn note(seen: &Mutex<Seen>, event: &Value) {
+    if event["method"] == "Page.frameNavigated" {
+        went_to(seen, &event["params"]["frame"]);
+        return;
+    }
     if event["method"] != "Runtime.bindingCalled" || event["params"]["name"] != BINDING {
         return;
     }
@@ -115,15 +123,27 @@ fn note(seen: &Mutex<Seen>, event: &Value) {
     }
 }
 
+fn went_to(seen: &Mutex<Seen>, frame: &Value) {
+    let url = frame["url"].as_str().unwrap_or_default();
+    let web = url.starts_with("https://") || url.starts_with("http://");
+    if frame.get("parentId").is_some() || !web {
+        return;
+    }
+    let host = crate::signin::site_of(url);
+    let mut seen = seen.lock().unwrap_or_else(|e| e.into_inner());
+    if seen.went.last() != Some(&host) && seen.went.len() < MOST_SITES {
+        seen.went.push(host);
+    }
+}
+
 impl Watch {
     /// Stop watching, leaving the tab open, and hand over what was seen.
-    pub fn finish(mut self) -> Option<Seen> {
+    pub fn finish(mut self) -> Seen {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
-        let seen = std::mem::take(&mut *self.seen.lock().unwrap_or_else(|e| e.into_inner()));
-        (!seen.password.is_empty() && !seen.host.is_empty()).then_some(seen)
+        std::mem::take(&mut *self.seen.lock().unwrap_or_else(|e| e.into_inner()))
     }
 }
 
@@ -164,5 +184,31 @@ mod tests {
         assert_eq!(seen.username, "dev@acme.dev");
         assert_eq!(seen.password.as_str(), "right-one");
         assert_eq!(seen.host, "auth.acme.dev");
+    }
+
+    #[test]
+    fn notes_the_sites_the_tab_went_through() {
+        let seen = Mutex::new(Seen::default());
+        let went = |url: &str, parent: Option<&str>| {
+            let mut frame = json!({ "url": url });
+            if let Some(parent) = parent {
+                frame["parentId"] = parent.into();
+            }
+            json!({ "method": "Page.frameNavigated", "params": { "frame": frame } })
+        };
+        for event in [
+            went("https://app.acme.dev/login", None),
+            went("https://accounts.google.com/o/oauth2/v2/auth?x=1", None),
+            went("https://accounts.google.com/signin/v2", None),
+            went("https://ads.example/frame", Some("main")),
+            went("about:blank", None),
+            went("https://app.acme.dev/home", None),
+        ] {
+            note(&seen, &event);
+        }
+        assert_eq!(
+            seen.into_inner().unwrap().went,
+            ["app.acme.dev", "accounts.google.com", "app.acme.dev"]
+        );
     }
 }

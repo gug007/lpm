@@ -41,6 +41,7 @@ const login = (over: Partial<SignInLogin> = {}): SignInLogin => ({
   canFill: true,
   sensitive: false,
   keptOn: "",
+  via: "",
   ...over,
 });
 
@@ -203,6 +204,17 @@ describe("SignInApproval", () => {
     });
     await act(async () => button("Continue")?.click());
     expect(answered()).toEqual(["s1", "code", undefined, "482913"]);
+  });
+
+  it("names the provider a login signs in through", async () => {
+    await show(request({ login: login({ via: "accounts.google.com" }) }));
+    const text = document.body.textContent ?? "";
+    expect(text).toContain(
+      `Saved login · ${THIS_COMPUTER} · via accounts.google.com`,
+    );
+    expect(text).toContain(
+      "Always let agents in storefront sign in with this accounts.google.com login, without asking",
+    );
   });
 
   it("waits while the site waits for the person to approve the sign-in", async () => {

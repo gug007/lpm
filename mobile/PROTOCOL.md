@@ -1829,7 +1829,7 @@ answers sent here go on to it. The person can sign in themselves only on that Ma
 so the phone offers no `self` for it either; `done` and `cancel` still end one
 being signed in there.
 
-**SignInLogin**: `{ "username": "dev@acme.dev", "rule": "ask"|"touchId"|"always"|"self", "code": "none"|"key"|"ask", "shared": bool, "canFill": bool, "sensitive": bool, "keptOn": "Studio"|"" }`.
+**SignInLogin**: `{ "username": "dev@acme.dev", "rule": "ask"|"touchId"|"always"|"self", "code": "none"|"key"|"ask", "shared": bool, "canFill": bool, "sensitive": bool, "keptOn": "Studio"|"", "via": "accounts.google.com"|"" }`.
 `rule` is when lpm may use it: ask each time, ask with Touch ID (Face ID on a
 phone), always, or never (`"self"`: the person always signs in themselves). `code`
 is the second step: none, an authenticator key lpm keeps, or a code the person
@@ -1838,13 +1838,17 @@ types each time. `shared` is a login another project shared with this one.
 `sensitive` marks email, banking and accounts like it: the card warns before
 Always. `keptOn` (**optional**, empty when absent) names the paired Mac that keeps
 the login, when it isn't the Mac the phone talks to: the card's source line names it
-in place of the Mac.
+in place of the Mac. `via` (**optional**, empty when absent) is the site the login
+signs in through when it isn't the site asked for: a Google or GitHub login lpm uses
+by pressing the app's "Continue with Google". The source line adds "· via
+accounts.google.com" after the Mac. lpm links an app to such a login when the person
+signs in to it through that site themselves.
 
 The card, on the Mac and the phone, reads "Codex wants to sign in to
 console.acme.dev", then the project, the Mac and the browser, and "Codex says why"
 over the reason, then `note`. With a login lpm can type it shows the username,
-"Saved login · <Mac>" (or "Shared login") with "+ authenticator code" when `code`
-is `"key"`, a switch "Always allow for <project>" (not for `"touchId"`, with a
+"Saved login · <Mac>" (or "Shared login"), "· via <site>" when `via` is set, and
+"+ authenticator code" when `code` is `"key"`, a switch "Always allow for <project>" (not for `"touchId"`, with a
 warning when `sensitive` and on) and "lpm types the password itself. Codex only
 hears “signed in” or “denied”." Its buttons are Approve (`allow`; "Approve with
 Face ID" for `"touchId"`, "Approve with screen lock" on Android), "Sign in on <Mac>" (`self`) and Deny; without one,

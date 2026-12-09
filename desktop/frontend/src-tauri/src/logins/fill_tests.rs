@@ -18,14 +18,24 @@ fn totp() -> Totp {
 }
 
 fn page(body: &str) -> String {
-    format!("<!doctype html><html><body>{body}</body></html>")
+    format!("<!doctype html><html><head><meta charset=\"utf-8\"></head><body>{body}</body></html>")
 }
 
 /// The push sign-in's wait page asks the site every moment whether the person
 /// approved it, as Google's and GitHub's do.
 const PUSH_WAIT: &str = r#"<h1>Check your phone</h1><p>We sent a notification to your phone. Tap Yes to sign in.</p><script>setInterval(async () => { if ((await (await fetch("/push/state")).text()) === "yes") location = "/home"; }, 300);</script>"#;
 
-fn route(method: &str, path: &str, form: &str, approved: &AtomicBool) -> (u16, String, String) {
+/// The test site: an app on 127.0.0.1 and, on localhost, the "Acme" provider
+/// it signs in through.
+#[derive(Default)]
+struct Site {
+    port: u16,
+    /// The person approved the push sign-in.
+    approved: AtomicBool,
+}
+
+fn route(method: &str, path: &str, form: &str, site: &Site) -> (u16, String, String) {
+    let (approved, port) = (&site.approved, site.port);
     let field = |name: &str| {
         form.split('&')
             .find_map(|pair| pair.strip_prefix(&format!("{name}=")))
@@ -74,29 +84,70 @@ fn route(method: &str, path: &str, form: &str, approved: &AtomicBool) -> (u16, S
             }
             .into(),
         ),
-        ("GET", "/home") => show("<h1>Welcome back</h1>"),
+        ("GET", "/app") => show(&format!(
+            r#"<h1>Notes</h1><a href="http://localhost:{port}/other">Continue with GitHub</a><a href="http://localhost:{port}/acme/login">Continue with Acme</a>"#
+        )),
+        ("GET", "/app/chooser") => show(&format!(
+            r#"<button onclick="location = 'http://localhost:{port}/acme/choose'">Sign in with Acme</button>"#
+        )),
+        ("GET", "/app/popup") => show(&format!(
+            r#"<button onclick="window.open('http://localhost:{port}/acme/login', 'acme', 'width=500,height=600')">Continue with Acme</button>"#
+        )),
+        ("GET", "/app/blocked") => show(&format!(
+            r#"<a href="http://localhost:{port}/acme/blocked">Continue with Acme</a>"#
+        )),
+        ("GET", "/acme/login") => show(
+            r#"<form method="post" action="/acme/session"><input name="email" type="email"><input name="password" type="password"><button>Sign in</button></form>"#,
+        ),
+        ("POST", "/acme/session") if right() => see(&format!("http://127.0.0.1:{port}/app/home")),
+        ("GET", "/acme/choose") => show(
+            r#"<h1>Choose an account</h1><div role="link" onclick="location = '/acme/pick?u=other'">other@acme.dev</div><div role="link" data-identifier="dev@acme.dev" onclick="location = '/acme/pick?u=dev'"><span>Dev</span> <span>dev@acme.dev</span></div><div role="button" onclick="location = '/acme/login'">Use another account</div>"#,
+        ),
+        ("GET", "/acme/pick?u=dev") => see(&format!("http://127.0.0.1:{port}/app/home")),
+        ("GET", "/acme/pick?u=other") => see(&format!("http://127.0.0.1:{port}/app/wrong")),
+        ("GET", "/acme/blocked") => {
+            show("<h1>Couldn’t sign you in</h1><p>This browser or app may not be secure.</p>")
+        }
+        ("GET", "/") => show(
+            r#"<nav><a href="/about">About</a><a href="/login">Login</a><a href="/join">Join</a></nav><h1>Acme</h1>"#,
+        ),
+        ("GET", "/news") => show(
+            r#"<nav><a href="/login">Log in</a></nav><form method="post" action="/subscribe"><input name="email" type="email" placeholder="Email"><button>Subscribe</button></form>"#,
+        ),
+        ("GET", "/hy") => show(r#"<nav><a href="/enter">Մուտք</a></nav><h1>Acme</h1>"#),
+        ("GET", "/enter") => route(method, "/login", form, site),
+        ("GET", "/modal") => show(
+            r#"<button onclick="document.getElementById('f').style.display = 'block'">Sign in</button><form id="f" style="display: none" method="post" action="/session"><input name="email" type="email"><input name="password" type="password"><button type="submit">Continue</button></form>"#,
+        ),
+        ("GET", "/join") => show(
+            r#"<h1>Join Acme</h1><a href="/register">Sign up</a><a href="/login/forgot">Forgot password?</a>"#,
+        ),
+        ("GET", "/home" | "/app/home") => show("<h1>Welcome back</h1>"),
         _ => show("<p>No such page</p>"),
     }
 }
 
 fn serve() -> u16 {
-    serve_approving(Arc::default())
+    serve_site().port
 }
 
-/// A site whose push sign-in goes through once `approved` is set.
-fn serve_approving(approved: Arc<AtomicBool>) -> u16 {
+fn serve_site() -> Arc<Site> {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
+    let site = Arc::new(Site {
+        port: listener.local_addr().unwrap().port(),
+        ..Site::default()
+    });
+    let serving = site.clone();
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            let approved = approved.clone();
-            std::thread::spawn(move || answer(stream, &approved));
+            let site = serving.clone();
+            std::thread::spawn(move || answer(stream, &site));
         }
     });
-    port
+    site
 }
 
-fn answer(stream: TcpStream, approved: &AtomicBool) {
+fn answer(stream: TcpStream, site: &Site) {
     let mut reader = BufReader::new(stream.try_clone().unwrap());
     let mut line = String::new();
     if reader.read_line(&mut line).is_err() {
@@ -119,7 +170,7 @@ fn answer(stream: TcpStream, approved: &AtomicBool) {
     }
     let mut body = vec![0; length];
     let _ = reader.read_exact(&mut body);
-    let (status, location, html) = route(&method, &path, &String::from_utf8_lossy(&body), approved);
+    let (status, location, html) = route(&method, &path, &String::from_utf8_lossy(&body), site);
     let mut stream = stream;
     let head = if status == 302 {
         format!("HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
@@ -318,6 +369,34 @@ fn signs_in_on_one_page() {
     );
 }
 
+/// From a page with no form that leads to one, in `path`.
+fn signs_in_from(path: &str) {
+    let (site, chrome) = (format!("127.0.0.1:{}", serve()), chrome());
+    let mut tab = tab(&chrome, &format!("http://{site}{path}"));
+    let result = run(
+        tab.as_mut(),
+        &login(&site, Code::None),
+        &secret("s3cret!", false),
+        &mut tester(),
+    );
+    assert_eq!(why(result), "signed in", "from {path}");
+    assert_eq!(href(tab.as_mut()), "/home", "from {path}");
+}
+
+#[test]
+#[ignore = "drives a real Chrome"]
+fn follows_the_sites_log_in_link_to_its_form() {
+    signs_in_from("/");
+    signs_in_from("/hy");
+    signs_in_from("/news");
+}
+
+#[test]
+#[ignore = "drives a real Chrome"]
+fn presses_a_sign_in_button_that_shows_the_form() {
+    signs_in_from("/modal");
+}
+
 #[test]
 #[ignore = "drives a real Chrome"]
 fn follows_two_pages_and_types_the_authenticator_code() {
@@ -355,12 +434,12 @@ fn asks_the_person_for_a_code_it_cant_make() {
 #[test]
 #[ignore = "drives a real Chrome"]
 fn waits_for_the_person_to_approve_the_sign_in() {
-    let approved = Arc::new(AtomicBool::new(false));
-    let site = format!("127.0.0.1:{}", serve_approving(approved.clone()));
+    let served = serve_site();
+    let site = format!("127.0.0.1:{}", served.port);
     let chrome = chrome();
     let mut tab = tab(&chrome, &format!("http://{site}/push"));
     let mut person = Tester {
-        approve: Box::new(move || approved.store(true, Ordering::SeqCst)),
+        approve: Box::new(move || served.approved.store(true, Ordering::SeqCst)),
         ..tester()
     };
     let result = run(
@@ -443,7 +522,7 @@ fn notes_what_the_person_signs_in_with() {
         &mut tester(),
     );
     assert_eq!(why(result), "signed in");
-    let seen = watch.finish().expect("saw the sign-in");
+    let seen = watch.finish();
     assert_eq!(
         (
             seen.host.as_str(),
@@ -464,6 +543,14 @@ fn tells_a_sign_in_page_from_a_signed_in_one() {
     assert_eq!(asks_to_sign_in(form.as_mut(), &site), Some(true));
     let mut code = tab(&chrome, &format!("http://{site}/two/code"));
     assert_eq!(asks_to_sign_in(code.as_mut(), &site), Some(true));
+    let mut door = tab(&chrome, &format!("http://{site}/"));
+    assert_eq!(
+        asks_to_sign_in(door.as_mut(), &site),
+        Some(true),
+        "a page with a Log in link is signed out"
+    );
+    let mut join = tab(&chrome, &format!("http://{site}/join"));
+    assert_eq!(asks_to_sign_in(join.as_mut(), &site), Some(false));
     let mut home = tab(&chrome, &format!("http://{site}/home"));
     assert_eq!(asks_to_sign_in(home.as_mut(), &site), Some(false));
     assert_eq!(
@@ -471,4 +558,68 @@ fn tells_a_sign_in_page_from_a_signed_in_one() {
         Some(false),
         "a page with no form on another host isn't a sign-in"
     );
+}
+
+/// The app on 127.0.0.1 with a login saved for its provider, Acme, on localhost.
+fn through_acme(path: &str) -> (Chrome, Box<dyn Tab>, Login) {
+    let port = serve();
+    let chrome = chrome();
+    let tab = tab(&chrome, &format!("http://127.0.0.1:{port}{path}"));
+    (chrome, tab, login(&format!("localhost:{port}"), Code::None))
+}
+
+#[test]
+#[ignore = "drives a real Chrome"]
+fn signs_in_to_an_app_through_its_providers_button() {
+    let (_chrome, mut tab, login) = through_acme("/app");
+    let result = run(
+        tab.as_mut(),
+        &login,
+        &secret("s3cret!", false),
+        &mut tester(),
+    );
+    assert_eq!(why(result), "signed in");
+    assert_eq!(href(tab.as_mut()), "/app/home");
+}
+
+#[test]
+#[ignore = "drives a real Chrome"]
+fn picks_the_saved_account_where_the_provider_lists_them() {
+    let (_chrome, mut tab, login) = through_acme("/app/chooser");
+    let result = run(
+        tab.as_mut(),
+        &login,
+        &secret("s3cret!", false),
+        &mut tester(),
+    );
+    assert_eq!(why(result), "signed in");
+    assert_eq!(href(tab.as_mut()), "/app/home");
+}
+
+#[test]
+#[ignore = "drives a real Chrome"]
+fn says_when_the_providers_button_opens_a_window() {
+    let (_chrome, mut tab, login) = through_acme("/app/popup");
+    let result = run(
+        tab.as_mut(),
+        &login,
+        &secret("s3cret!", false),
+        &mut tester(),
+    );
+    let why = why(result);
+    assert!(why.contains("If it opens a separate window"), "{why}");
+}
+
+#[test]
+#[ignore = "drives a real Chrome"]
+fn stops_where_the_provider_turns_automated_browsers_away() {
+    let (_chrome, mut tab, login) = through_acme("/app/blocked");
+    let result = run(
+        tab.as_mut(),
+        &login,
+        &secret("s3cret!", false),
+        &mut tester(),
+    );
+    let why = why(result);
+    assert!(why.contains("turns away automated browsers"), "{why}");
 }

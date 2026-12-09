@@ -17,14 +17,20 @@ data class SignInLogin(
     /** Email, banking and the like: Always warns first. */
     val sensitive: Boolean,
     /** The paired Mac that keeps it, when not the Mac this phone talks to. */
-    val keptOn: String = ""
+    val keptOn: String = "",
+    /**
+     * The site it signs in through when that isn't the one asked for: the Google or
+     * GitHub sign-in behind an app's "Continue with …".
+     */
+    val via: String = ""
 ) {
     /** Approving it asks for the phone's screen lock first (Face ID on iOS). */
     val faceId: Boolean get() = rule == "touchId"
 
-    /** "Saved login · Studio Mac + authenticator code". */
+    /** "Saved login · Studio Mac · via accounts.google.com + authenticator code". */
     fun source(mac: String): String {
-        val line = "${if (shared) "Shared" else "Saved"} login · ${keptOn.ifEmpty { mac }}"
+        val kept = "${if (shared) "Shared" else "Saved"} login · ${keptOn.ifEmpty { mac }}"
+        val line = if (via.isEmpty()) kept else "$kept · via $via"
         return if (code == "key") "$line + authenticator code" else line
     }
 
@@ -38,7 +44,8 @@ data class SignInLogin(
                 shared = o.bool("shared") ?: false,
                 canFill = o.bool("canFill") ?: false,
                 sensitive = o.bool("sensitive") ?: false,
-                keptOn = o.string("keptOn").orEmpty()
+                keptOn = o.string("keptOn").orEmpty(),
+                via = o.string("via").orEmpty()
             )
         }
     }

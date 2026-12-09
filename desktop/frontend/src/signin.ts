@@ -28,6 +28,9 @@ export interface SignInLogin {
   sensitive: boolean;
   /** The paired Mac that keeps it, when not this computer. */
   keptOn: string;
+  /** The site it signs in through when that isn't the one asked for: the
+   * Google or GitHub sign-in behind an app's "Continue with …". */
+  via: string;
 }
 
 export interface SignInRequest {

@@ -33,6 +33,14 @@ class SignInRequestTest {
         )
         assertFalse(failed.fillable)
         assertEquals("Shared login · Studio", failed.login?.source("Studio"))
+        val through = request(
+            """{"id":"s4","site":"notes.acme.dev","login":{"username":"dev@gmail.com",
+                "rule":"ask","code":"key","canFill":true,"via":"accounts.google.com"}}"""
+        )
+        assertEquals(
+            "Saved login · Studio · via accounts.google.com + authenticator code",
+            through.login?.source("Studio")
+        )
         assertEquals(
             "lpm couldn't sign in by itself: the site didn't take the password; it may have changed.",
             failed.note

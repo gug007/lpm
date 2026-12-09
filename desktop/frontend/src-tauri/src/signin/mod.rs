@@ -86,7 +86,7 @@ fn run(
         reason: ask.reason.trim().chars().take(REASON_LIMIT).collect(),
         browser: crate::agentbrowser::kind(&project),
         stage: ASKING,
-        login: found.as_ref().map(LoginCard::of),
+        login: found.as_ref().map(|f| LoginCard::of(f, &site)),
         note: String::new(),
         machine: String::new(),
         sign_in_there: false,

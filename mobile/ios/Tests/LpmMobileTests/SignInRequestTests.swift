@@ -55,6 +55,11 @@ final class SignInRequestTests: XCTestCase {
         ])!
         XCTAssertFalse(failed.fillable)
         XCTAssertEqual(failed.login?.source(mac: "Studio"), "Shared login · Studio")
+        let through = SignInRequest([
+            "id": "s4", "site": "notes.acme.dev",
+            "login": ["username": "dev@gmail.com", "rule": "ask", "code": "key", "canFill": true, "via": "accounts.google.com"],
+        ])!
+        XCTAssertEqual(through.login?.source(mac: "Studio"), "Saved login · Studio · via accounts.google.com + authenticator code")
         let never = SignInRequest(["id": "s5", "site": "github.com", "login": ["username": "dev", "rule": "self", "canFill": true]])!
         XCTAssertFalse(never.fillable)
         XCTAssertFalse(SignInRequest(["id": "s6", "site": "github.com"])!.fillable)

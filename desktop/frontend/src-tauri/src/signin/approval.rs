@@ -63,11 +63,14 @@ pub(crate) struct LoginCard {
     pub sensitive: bool,
     /// The paired Mac that keeps it, when not this computer.
     pub kept_on: String,
+    /// The site it signs in through when that isn't the one asked for: the
+    /// Google or GitHub sign-in behind an app's "Continue with …".
+    pub via: String,
 }
 
 impl LoginCard {
-    /// The saved login lpm found, as the card shows it.
-    pub fn of(f: &crate::logins::Found) -> LoginCard {
+    /// The saved login lpm found for `site`, as the card shows it.
+    pub fn of(f: &crate::logins::Found, site: &str) -> LoginCard {
         LoginCard {
             username: f.login.username.clone(),
             rule: f.login.rule,
@@ -76,6 +79,11 @@ impl LoginCard {
             can_fill: f.login.rule != Rule::Myself,
             sensitive: crate::logins::sensitive(&f.login.site),
             kept_on: String::new(),
+            via: if f.login.site == site {
+                String::new()
+            } else {
+                f.login.site.clone()
+            },
         }
     }
 }

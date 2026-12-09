@@ -83,6 +83,9 @@ struct SignInLogin: Equatable {
     let sensitive: Bool
     /// The paired Mac that keeps it, when not the Mac this phone talks to.
     let keptOn: String
+    /// The site it signs in through when that isn't the one asked for: the
+    /// Google or GitHub sign-in behind an app's "Continue with …".
+    let via: String
 
     init?(_ o: [String: Any]) {
         guard let username = o["username"] as? String else { return nil }
@@ -93,12 +96,14 @@ struct SignInLogin: Equatable {
         canFill = o["canFill"] as? Bool ?? false
         sensitive = o["sensitive"] as? Bool ?? false
         keptOn = o["keptOn"] as? String ?? ""
+        via = o["via"] as? String ?? ""
     }
 
     var faceID: Bool { rule == "touchId" }
-    /// "Saved login · Studio Mac + authenticator code".
+    /// "Saved login · Studio Mac · via accounts.google.com + authenticator code".
     func source(mac: String) -> String {
-        let line = "\(shared ? "Shared" : "Saved") login · \(keptOn.isEmpty ? mac : keptOn)"
+        let kept = "\(shared ? "Shared" : "Saved") login · \(keptOn.isEmpty ? mac : keptOn)"
+        let line = via.isEmpty ? kept : "\(kept) · via \(via)"
         return code == "key" ? "\(line) + authenticator code" : line
     }
 }

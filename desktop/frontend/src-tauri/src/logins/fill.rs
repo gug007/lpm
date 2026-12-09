@@ -1,8 +1,9 @@
 // Typing a saved login into a site's sign-in form, in a tab of lpm's own in the
-// project's browser. lpm types only on the login's own host, follows a form
-// split over two pages and a code asked for after the password, waits while the
-// site waits for the person to approve the sign-in, and closes the tab when
-// it's done: the agent's tabs share the sign-in once they reload.
+// project's browser. lpm types only on the login's own host, goes there through
+// an app's "Continue with Google" when the login is a provider's, follows a
+// form split over two pages and a code asked for after the password, waits
+// while the site waits for the person to approve the sign-in, and closes the
+// tab when it's done: the agent's tabs share the sign-in once they reload.
 use super::{Code, Login, Secret};
 use crate::agentbrowser::Tab;
 use serde::Deserialize;
@@ -18,7 +19,7 @@ const POLL: Duration = Duration::from_millis(300);
 /// For a page that draws its sign-in form after it loads.
 const SETTLE: Duration = Duration::from_secs(2);
 const RETYPE_WAIT: Duration = Duration::from_millis(300);
-const STEPS: usize = 6;
+const STEPS: usize = 8;
 /// A page that's still mid sign-in for this long, past settling, waits on the
 /// person rather than on a slow redirect.
 const QUIET_WAIT: Duration = Duration::from_secs(3);
@@ -75,6 +76,9 @@ struct Page {
     /// Words asking the person to approve the sign-in somewhere else.
     #[serde(default)]
     waits: bool,
+    /// Google's "This browser or app may not be secure".
+    #[serde(default)]
+    blocked: bool,
 }
 
 impl Page {
@@ -171,10 +175,17 @@ pub fn sign_in_or_show(
 }
 
 /// Whether the page in `tab` asks to sign in to `site` once it has settled: a
-/// password or code field, a sign-in address, or a username field elsewhere.
+/// password or code field, a sign-in address, a username field elsewhere, or
+/// a "Log in" link or button.
 pub fn asks_to_sign_in(tab: &mut dyn Tab, site: &str) -> Option<bool> {
     let page = settled(tab, FORM_WAIT)?;
-    Some(page.pass || page.code || page.sign_in_path() || (page.user && page.host != site))
+    Some(
+        page.pass
+            || page.code
+            || page.sign_in_path()
+            || (page.user && page.host != site)
+            || door::offered(tab),
+    )
 }
 
 /// The page once it has loaded and drawn what it draws after.
@@ -190,20 +201,49 @@ pub(super) fn run(
     secret: &Secret,
     person: &mut dyn Person,
 ) -> Result<(), Failure> {
-    let mut page = wait_for(tab, FORM_WAIT, Page::any_field)
-        .ok_or_else(|| reason("lpm found no sign-in form on the page"))?;
+    let provider = provider::of(&login.site);
+    let mut page = first_page(tab, provider, &login.site).ok_or_else(|| {
+        reason(match provider {
+            Some(p) => format!(
+                "lpm found no sign-in form or {} button on the page",
+                p.button_name()
+            ),
+            None => "lpm found no sign-in form on the page".into(),
+        })
+    })?;
     let (mut typed_user, mut typed_pass, mut typed_code) = (false, false, false);
-    let mut approved = false;
+    let (mut approved, mut through, mut picked) = (false, false, false);
     for _ in 0..STEPS {
-        if !page.any_field() && (typed_user || typed_pass || typed_code) {
+        refused(&page)?;
+        if let Some(p) = provider.filter(|_| !through && page.host != login.site) {
+            if let Some(next) = p.go_through(tab, &page, &login.site)? {
+                (page, through) = (next, true);
+                continue;
+            }
+        }
+        let typed = typed_user || typed_pass || typed_code;
+        if !page.any_field() && (typed || through) {
             page = settled(tab, STEP_WAIT).unwrap_or(page);
+            refused(&page)?;
+            if !page.any_field() && through && !typed && !picked && page.host == login.site {
+                if let Some(next) = provider::pick_account(tab, &login.username, &page) {
+                    (page, picked) = (next, true);
+                    continue;
+                }
+            }
             if !page.any_field() && page.mid_sign_in() {
                 page = await_person(tab, person, page)?;
                 approved = true;
             }
         }
         if !page.any_field() {
-            return if typed_pass || typed_code || approved {
+            if let Some(p) = provider.filter(|_| through && !(typed_pass || typed_code || approved))
+            {
+                if page.host != login.site && p.offered(tab) {
+                    return Err(p.stayed(&page.host));
+                }
+            }
+            return if typed_pass || typed_code || approved || through {
                 Ok(())
             } else {
                 Err(reason(
@@ -261,6 +301,7 @@ fn await_person(
     let start = Instant::now();
     let mut told = false;
     while !page.any_field() && page.mid_sign_in() {
+        refused(&page)?;
         if told {
             person.still_waiting()?;
         } else if start.elapsed() >= QUIET_WAIT {
@@ -279,6 +320,53 @@ fn await_person(
         }
     }
     Ok(page)
+}
+
+/// The first page lpm can act on: a sign-in form, or for a provider's login an
+/// app's page with its button. A page with neither that has settled, such as a
+/// site's home page or one it shows signed-out visitors, gets its "Log in"
+/// followed once.
+fn first_page(tab: &mut dyn Tab, provider: Option<&Provider>, site: &str) -> Option<Page> {
+    let mut deadline = Instant::now() + FORM_WAIT;
+    let (mut ready_at, mut knocked) = (None::<Instant>, false);
+    loop {
+        if let Some(page) = probe(tab) {
+            if page.any_field() || page.blocked {
+                return Some(page);
+            }
+            let elsewhere = !page.host.is_empty() && page.host != site;
+            if elsewhere && provider.is_some_and(|p| p.offered(tab)) {
+                if let Some(now) = probe(tab).filter(|now| now.href == page.href) {
+                    return Some(now);
+                }
+            }
+            if page.ready != "complete" {
+                ready_at = None;
+            } else if !knocked && ready_at.get_or_insert_with(Instant::now).elapsed() >= SETTLE {
+                knocked = true;
+                if door::follow(tab, &page) {
+                    ready_at = None;
+                    deadline = Instant::now() + FORM_WAIT;
+                }
+            }
+        }
+        if Instant::now() >= deadline {
+            return None;
+        }
+        std::thread::sleep(POLL);
+    }
+}
+
+/// Google turns automated browsers away: no use going on.
+fn refused(page: &Page) -> Result<(), Failure> {
+    if page.blocked {
+        return Err(reason(format!(
+            "{} turns away automated browsers like the agent browser. Switch the project to My \
+             Chrome to sign in with your own Chrome",
+            page.host
+        )));
+    }
+    Ok(())
 }
 
 fn stuck(page: &Page, typed_code: bool) -> String {
@@ -374,6 +462,12 @@ fn submit(tab: &mut dyn Tab, kind: &str, before: &Page) {
         let _ = script(tab, "click", kind);
     }
 }
+
+#[path = "fill_door.rs"]
+mod door;
+#[path = "fill_provider.rs"]
+mod provider;
+use provider::Provider;
 
 #[cfg(test)]
 #[path = "fill_tests.rs"]

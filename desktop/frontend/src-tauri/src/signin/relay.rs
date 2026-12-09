@@ -77,6 +77,7 @@ fn answer(app: &AppHandle, slug: &str, ask: &Value) {
     let key = crate::projectnotify::peer_name(slug, &owner);
     let site = text("site");
     let found = logins::find(&key, &site);
+    let card = found.as_ref().map(|f| LoginCard::of(f, &site));
     let note = if found.is_none() {
         format!(
             "lpm keeps no login for {site} for {project} on {machine}. Add one under the project's \
@@ -94,7 +95,7 @@ fn answer(app: &AppHandle, slug: &str, ask: &Value) {
         reason: text("reason"),
         browser: crate::agentbrowser::mode_name(ask["browser"] == "my-chrome"),
         stage: ASKING,
-        login: found.as_ref().map(LoginCard::of),
+        login: card,
         note,
         machine,
         sign_in_there: false,
