@@ -462,6 +462,12 @@ impl PeerClientHub {
         self.inner.app.lock().unwrap().clone()
     }
 
+    /// Reached only over TLS: an unpinned peer may still be on the old
+    /// plaintext link, which a password or code never goes over.
+    pub(crate) fn is_pinned(&self, slug: &str) -> bool {
+        self.peer_entry(slug).is_some_and(|p| p.tls_fp.is_some())
+    }
+
     pub(crate) fn peer_entry(&self, slug: &str) -> Option<PeerEntry> {
         self.inner
             .config
@@ -1859,6 +1865,9 @@ fn run_conn(hub: PeerClientHub, conn: Arc<PeerConn>, generation: u64) {
         conn.supports_sync.store(false, Ordering::Relaxed);
         conn.supports_sync2.store(false, Ordering::Relaxed);
         *conn.out.lock().unwrap() = None;
+        if let Some(app) = hub.app() {
+            crate::signin::peers::gone(&app, &conn.slug);
+        }
         conn.phones.lock().unwrap().clear();
         crate::porttunnel::drop_client_conn(&conn.slug);
         conn.fail_pending(PEER_DISCONNECTED);
@@ -2510,6 +2519,10 @@ fn connect_session(
         let _ = ws.write(Message::text(conn.sub_frame(id)));
     }
     let app = hub.app();
+    // Sign-in requests already waiting there, which no event will announce.
+    if let Some(app) = app.as_ref().filter(|_| !guest) {
+        crate::signin::peers::refresh(app, &conn.slug);
+    }
     // This Mac's usage limits, which the host answers with its own.
     if let Some(app) = app
         .as_ref()
@@ -2831,6 +2844,12 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
                 }
                 if name == crate::ci_watch::RESULT_EVENT {
                     crate::ci_watch::from_peer(app, slug, &payload);
+                }
+                if name == crate::signin::relay_host::RELAY_EVENT {
+                    crate::signin::relay::from_host(app, slug, &payload);
+                }
+                if name == crate::signin::approval::REQUEST_EVENT {
+                    crate::signin::peers::refresh(app, slug);
                 }
                 // Someone asks to join a tab a paired Mac shared on the host, which
                 // brings this window up as asking would on a machine of its own.

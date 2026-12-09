@@ -81,6 +81,7 @@ fun MacTitle(
             )
             actions.keepAwakeIndicator()
             actions.powerIndicator()
+            actions.signInStopConfirm()
             SymbolGlyph(
                 painter = painterResource(R.drawable.ic_keyboard_arrow_down),
                 size = 22.dp,

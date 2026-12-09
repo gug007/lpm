@@ -5,6 +5,7 @@ import cx.lpm.mobile.feature.mac.data.GenerateStore
 import cx.lpm.mobile.feature.mac.data.KeepAwakeStore
 import cx.lpm.mobile.feature.mac.data.MacUpdateStore
 import cx.lpm.mobile.feature.mac.data.PowerStore
+import cx.lpm.mobile.feature.mac.data.SignInStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -31,4 +32,8 @@ object MacModule {
     @Provides
     @IntoSet
     fun generateStoreFactory(): SessionStore.Factory = SessionStore.Factory(::GenerateStore)
+
+    @Provides
+    @IntoSet
+    fun signInStoreFactory(): SessionStore.Factory = SessionStore.Factory(::SignInStore)
 }

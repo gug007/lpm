@@ -224,7 +224,7 @@ function build(which) {
     const ios = path.join(MOBILE, "ios");
     buildStep("ios", "xcodegen", ["generate", "--quiet"], ios);
     buildStep("ios", "xcodebuild", ["-project", "LpmMobile.xcodeproj", "-scheme", "LpmMobile", "-configuration", "Debug",
-      "-sdk", "iphonesimulator", "-destination", "generic/platform=iOS Simulator",
+      "-destination", "generic/platform=iOS Simulator",
       "-derivedDataPath", path.join(CACHE, "ios-dd"), ...IOS_SIGNING, "build"], ios);
   }
   if (which !== "ios") {

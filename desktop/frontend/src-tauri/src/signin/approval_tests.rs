@@ -1,0 +1,191 @@
+use super::*;
+
+pub(crate) fn request(id: &str) -> Request {
+    Request {
+        id: id.into(),
+        agent: "Codex".into(),
+        project: "storefront".into(),
+        site: "console.acme.dev".into(),
+        url: "https://console.acme.dev".into(),
+        reason: "Publish the 2.4 release notes".into(),
+        browser: "lpm",
+        stage: ASKING,
+        login: None,
+        note: String::new(),
+        machine: String::new(),
+        sign_in_there: false,
+    }
+}
+
+fn listed(req: Request) -> Receiver<Answer> {
+    let (tx, rx) = sync_channel(4);
+    list().push(Pending { req, answer: tx });
+    rx
+}
+
+fn mac(decision: Decision) -> Answer {
+    Answer {
+        decision,
+        from: From::Mac,
+    }
+}
+
+fn stage_of(id: &str) -> Option<&'static str> {
+    signin_requests()
+        .into_iter()
+        .find(|r| r.id == id)
+        .map(|r| r.stage)
+}
+
+fn with_login(id: &str, can_fill: bool) -> Request {
+    let mut req = request(id);
+    req.login = Some(LoginCard {
+        username: "dev@acme.dev".into(),
+        rule: Rule::Ask,
+        code: Code::Ask,
+        shared: false,
+        can_fill,
+        sensitive: false,
+        kept_on: String::new(),
+    });
+    req
+}
+
+#[test]
+fn signing_in_keeps_the_request_until_done() {
+    let rx = listed(request("t-done"));
+    take_answer("t-done", mac(Decision::SignInMyself)).unwrap();
+    assert!(matches!(
+        rx.try_recv().unwrap().decision,
+        Decision::SignInMyself
+    ));
+    assert_eq!(stage_of("t-done"), Some(SIGNING_IN));
+    assert!(
+        take_answer("t-done", mac(Decision::Deny)).is_err(),
+        "too late to deny"
+    );
+    take_answer("t-done", mac(Decision::Done)).unwrap();
+    assert!(matches!(rx.try_recv().unwrap().decision, Decision::Done));
+    assert_eq!(stage_of("t-done"), None);
+}
+
+#[test]
+fn deny_takes_it_off_the_list_and_done_needs_signing_in_first() {
+    let rx = listed(request("t-deny"));
+    assert!(take_answer("t-deny", mac(Decision::Done)).is_err());
+    take_answer("t-deny", mac(Decision::Deny)).unwrap();
+    assert!(matches!(rx.try_recv().unwrap().decision, Decision::Deny));
+    assert_eq!(stage_of("t-deny"), None);
+    assert!(take_answer("t-deny", mac(Decision::Deny)).is_err(), "gone");
+}
+
+#[test]
+fn allow_needs_a_login_lpm_can_type_and_moves_on_to_filling() {
+    let allow = |always| mac(Decision::Allow { always });
+    let _none = listed(request("t-none"));
+    assert!(take_answer("t-none", allow(false)).is_err(), "no login");
+    let _failed = listed(with_login("t-failed", false));
+    assert!(take_answer("t-failed", allow(false)).is_err(), "it failed");
+    let rx = listed(with_login("t-allow", true));
+    take_answer("t-allow", allow(true)).unwrap();
+    assert!(matches!(
+        rx.try_recv().unwrap().decision,
+        Decision::Allow { always: true }
+    ));
+    assert_eq!(stage_of("t-allow"), Some(FILLING));
+    assert!(take_answer("t-allow", allow(false)).is_err(), "once");
+}
+
+#[test]
+fn a_code_is_taken_only_while_the_site_asks_for_one() {
+    let mut req = with_login("t-code", true);
+    req.stage = CODE;
+    let rx = listed(req);
+    let code = |c: &str| mac(Decision::Code(Zeroizing::new(c.into())));
+    assert!(take_answer("t-code", code("")).is_err(), "empty");
+    take_answer("t-code", code("482913")).unwrap();
+    assert!(matches!(rx.try_recv().unwrap().decision, Decision::Code(c) if c.as_str() == "482913"));
+    assert_eq!(stage_of("t-code"), Some(FILLING));
+    assert!(
+        take_answer("t-code", code("482913")).is_err(),
+        "filling now"
+    );
+}
+
+#[test]
+fn a_sign_in_to_approve_can_be_cancelled_or_taken_over_but_not_answered_with_a_code() {
+    let mut req = with_login("t-approve", true);
+    req.stage = APPROVING;
+    let rx = listed(req.clone());
+    let code = mac(Decision::Code(Zeroizing::new("482913".into())));
+    assert!(take_answer("t-approve", code).is_err(), "no code to type");
+    assert!(
+        take_answer("t-approve", mac(Decision::Done)).is_err(),
+        "not theirs yet"
+    );
+    take_answer("t-approve", mac(Decision::SignInMyself)).unwrap();
+    assert!(matches!(
+        rx.try_recv().unwrap().decision,
+        Decision::SignInMyself
+    ));
+    assert_eq!(stage_of("t-approve"), Some(SIGNING_IN));
+
+    req.id = "t-approve-cancel".into();
+    let rx = listed(req);
+    take_answer("t-approve-cancel", mac(Decision::Cancel)).unwrap();
+    assert!(matches!(rx.try_recv().unwrap().decision, Decision::Cancel));
+    assert_eq!(stage_of("t-approve-cancel"), None);
+}
+
+#[test]
+fn the_notice_names_the_site_the_agent_and_why() {
+    let (title, line) = notice_words(&request("t-words"));
+    assert_eq!(title, "Sign-in needed · console.acme.dev");
+    assert_eq!(line, "Codex in storefront: “Publish the 2.4 release notes”");
+    let mut quiet = request("t-words");
+    quiet.agent.clear();
+    quiet.reason.clear();
+    assert_eq!(
+        notice_words(&quiet).1,
+        "An agent in storefront needs you to sign in"
+    );
+    quiet.stage = CODE;
+    assert_eq!(
+        notice_words(&quiet),
+        (
+            "Sign-in code needed · console.acme.dev".into(),
+            "An agent in storefront is signing in: type the code console.acme.dev asks for".into()
+        )
+    );
+    quiet.stage = APPROVING;
+    assert_eq!(
+        notice_words(&quiet),
+        (
+            "Approve the sign-in · console.acme.dev".into(),
+            "An agent in storefront is signing in: console.acme.dev waits for you to approve it"
+                .into()
+        )
+    );
+}
+
+#[test]
+fn a_request_ended_where_it_was_asked_leaves_the_list_as_cancelled_there() {
+    let rx = listed(request("t-ended"));
+    assert!(ended("t-ended"));
+    let answer = rx.try_recv().unwrap();
+    assert!(matches!(answer.decision, Decision::Cancel));
+    assert_eq!(answer.from, From::Asker);
+    assert_eq!(stage_of("t-ended"), None);
+    assert!(!ended("t-ended"), "already gone");
+}
+
+#[test]
+fn a_paired_servers_notice_names_the_server() {
+    let mut req = request("t-server");
+    req.machine = "build-box".into();
+    let (_, line) = notice_words(&req);
+    assert!(
+        line.starts_with("Codex in storefront on build-box"),
+        "{line}"
+    );
+}

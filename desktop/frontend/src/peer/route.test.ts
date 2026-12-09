@@ -110,3 +110,37 @@ describe("a computer that stops answering", () => {
     vi.useRealTimers();
   });
 });
+
+// A paired server keeps no logins: this Mac keeps its projects' and answers
+// their sign-in page itself. A paired Mac's stay on that Mac.
+describe("a server project's logins", () => {
+  it("are answered here for a server and on the host for a Mac", async () => {
+    invokeMock.mockImplementation(async (cmd: string) => (cmd === "peer_state" ? h.state.current : null));
+    h.state.current = {
+      peers: [
+        { slug: "aaaaaaaa", connected: true, platform: "linux", headless: true },
+        { slug: "bbbbbbbb", connected: true, platform: "macos" },
+      ],
+    };
+    emit("peer-state-changed", null);
+    await flush();
+    invokeMock.mockClear();
+
+    await routedInvoke("sites_page", { project: prefixName("aaaaaaaa", "api") });
+    expect(invokeMock).toHaveBeenLastCalledWith("sites_page", { project: prefixName("aaaaaaaa", "api") });
+
+    await routedInvoke("agent_browser_act", { project: prefixName("aaaaaaaa", "api"), action: "stop" });
+    expect(invokeMock).toHaveBeenLastCalledWith("peer_invoke", {
+      slug: "aaaaaaaa",
+      cmd: "agent_browser_act",
+      args: { project: "api", action: "stop" },
+    });
+
+    await routedInvoke("sites_page", { project: prefixName("bbbbbbbb", "web") });
+    expect(invokeMock).toHaveBeenLastCalledWith("peer_invoke", {
+      slug: "bbbbbbbb",
+      cmd: "sites_page",
+      args: { project: "web" },
+    });
+  });
+});

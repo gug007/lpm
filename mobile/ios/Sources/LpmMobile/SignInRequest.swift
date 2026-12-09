@@ -1,0 +1,104 @@
+import Foundation
+
+/// An agent's `lpm signin` waiting on the person (signin/approval.rs): a site the
+/// project's agent browser is signed out of, the agent's reason, and the saved
+/// login the Mac would type in. Only from a Mac whose `features` has
+/// "signinApproval".
+struct SignInRequest: Identifiable, Equatable {
+    let id: String
+    let agent: String
+    let project: String
+    let site: String
+    let url: String
+    let reason: String
+    /// "lpm" for the agent browser, "my-chrome" for the person's own Chrome.
+    let browser: String
+    /// "asking"; "filling" while the Mac types the login in, "code" while the
+    /// site asks for a code, "approving" while it waits for the person to
+    /// approve the sign-in; "signingIn" once the person signs in themselves.
+    let stage: String
+    let login: SignInLogin?
+    /// Why the Mac couldn't sign in by itself, when it tried.
+    let note: String
+    /// The paired computer whose agent asks: a server the Mac signs in from afar
+    /// with a login it keeps, or another Mac it drives. Empty for the Mac's own
+    /// agents.
+    let machine: String
+    /// The person can sign in themselves on `machine` (a Mac), though not from
+    /// here. Never on a server, which has no screen.
+    let signInThere: Bool
+
+    init?(_ o: [String: Any]) {
+        guard let id = o["id"] as? String, !id.isEmpty else { return nil }
+        self.id = id
+        agent = o["agent"] as? String ?? ""
+        project = o["project"] as? String ?? ""
+        site = o["site"] as? String ?? ""
+        url = o["url"] as? String ?? ""
+        reason = o["reason"] as? String ?? ""
+        browser = o["browser"] as? String ?? "lpm"
+        stage = o["stage"] as? String ?? "asking"
+        login = (o["login"] as? [String: Any]).flatMap(SignInLogin.init)
+        note = o["note"] as? String ?? ""
+        machine = o["machine"] as? String ?? ""
+        signInThere = o["signInThere"] as? Bool ?? false
+    }
+
+    var who: String { agent.isEmpty ? "An agent" : agent }
+    var waiter: String { agent.isEmpty ? "The agent" : agent }
+    var asking: Bool { stage == "asking" }
+    var signingIn: Bool { stage == "signingIn" }
+    var approving: Bool { stage == "approving" }
+    /// The site asks the person for something only they can give.
+    var needsThem: Bool { stage == "code" || approving }
+    var inMyChrome: Bool { browser == "my-chrome" }
+    /// Another computer's agent: the site opens there, not on this Mac.
+    var elsewhere: Bool { !machine.isEmpty }
+    /// The Mac can type a saved login in when the person approves.
+    var fillable: Bool { asking && (login?.canFill ?? false) && login?.rule != "self" }
+    var title: String {
+        switch stage {
+        case "signingIn": "Signing in to \(site)"
+        case "filling": "Signing \(agent.isEmpty ? "the agent" : agent) in to \(site)"
+        case "code": "Enter the sign-in code"
+        case "approving": "Approve the sign-in"
+        default: "\(who) wants to sign in to \(site)"
+        }
+    }
+    /// Where the site opens on the Mac.
+    var place: String { inMyChrome ? "your Chrome" : "the agent browser" }
+}
+
+/// The saved login the Mac would sign the agent in with. Its password stays on
+/// the Mac.
+struct SignInLogin: Equatable {
+    let username: String
+    /// "ask", "touchId" (Face ID here), "always" or "self".
+    let rule: String
+    /// "none", "key" (an authenticator key the Mac keeps) or "ask".
+    let code: String
+    let shared: Bool
+    let canFill: Bool
+    /// Email, banking and the like: Always warns first.
+    let sensitive: Bool
+    /// The paired Mac that keeps it, when not the Mac this phone talks to.
+    let keptOn: String
+
+    init?(_ o: [String: Any]) {
+        guard let username = o["username"] as? String else { return nil }
+        self.username = username
+        rule = o["rule"] as? String ?? "ask"
+        code = o["code"] as? String ?? "none"
+        shared = o["shared"] as? Bool ?? false
+        canFill = o["canFill"] as? Bool ?? false
+        sensitive = o["sensitive"] as? Bool ?? false
+        keptOn = o["keptOn"] as? String ?? ""
+    }
+
+    var faceID: Bool { rule == "touchId" }
+    /// "Saved login · Studio Mac + authenticator code".
+    func source(mac: String) -> String {
+        let line = "\(shared ? "Shared" : "Saved") login · \(keptOn.isEmpty ? mac : keptOn)"
+        return code == "key" ? "\(line) + authenticator code" : line
+    }
+}

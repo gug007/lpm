@@ -58,6 +58,7 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.GIT_HISTORY_FEATURE)
                 add(LpmClient.KEEP_AWAKE_FEATURE)
                 add(LpmClient.POWER_FEATURE)
+                add(LpmClient.SIGNIN_STOP_FEATURE)
                 add(LpmClient.LPM_COMMANDS_FEATURE)
                 add(LpmClient.LPM_OTHER_SKILLS_FEATURE)
                 add(LpmClient.LPM_NESTED_FOLDERS_FEATURE)

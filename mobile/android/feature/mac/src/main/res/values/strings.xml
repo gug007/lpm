@@ -111,4 +111,41 @@
     </plurals>
     <string name="generate_key_waiting">%1$s is waiting. The key stays on %2$s, and %3$s only gets the file back.</string>
     <string name="generate_the_agent">the agent</string>
+    <!-- lpm signin: an agent asking the person to sign in to a site -->
+    <string name="signin_place">%1$s on %2$s</string>
+    <string name="signin_agent_browser">agent browser</string>
+    <string name="signin_your_chrome">your Chrome</string>
+    <string name="signin_line">%1$s · %2$s</string>
+    <plurals name="signin_more_waiting">
+        <item quantity="one">%1$s · %2$d more waiting</item>
+        <item quantity="other">%1$s · %2$d more waiting</item>
+    </plurals>
+    <string name="signin_says_why">%1$s says why</string>
+    <string name="signin_note_asking">The site opens in %1$s on %2$s, and you sign in there yourself. %3$s only hears whether you did.</string>
+    <string name="signin_note_signing_in">Sign in to %1$s in %2$s on %3$s, then press Done. %4$s waits until then.</string>
+    <string name="signin_sign_in_on">Sign in on %1$s</string>
+    <string name="signin_done">Done</string>
+    <string name="signin_cancel">Cancel</string>
+    <string name="signin_deny">Deny</string>
+    <string name="signin_note_fillable">lpm types the password itself. %1$s only hears “signed in” or “denied”.</string>
+    <string name="signin_note_fillable_server">lpm sends %1$s the password to type in, and nothing else. %2$s only hears “signed in” or “denied”.</string>
+    <string name="signin_note_fillable_there">lpm on %1$s types the password itself. %2$s only hears “signed in” or “denied”.</string>
+    <string name="signin_note_self_there">To sign in yourself, answer it on %1$s. %2$s only hears the outcome.</string>
+    <string name="signin_note_server_no_login">%1$s hears “denied” until there’s a login to fill.</string>
+    <string name="signin_filling">lpm is typing the saved login in. %1$s only hears whether it worked.</string>
+    <string name="signin_approving">%1$s waits for you to approve the sign-in: the prompt it sent your phone, or your security key. %2$s waits until then.</string>
+    <string name="signin_always_allow">Always allow for %1$s</string>
+    <string name="signin_always_sensitive">This account can reach your email, money or other accounts. Any agent in %1$s could then sign in to it with no one watching.</string>
+    <string name="signin_approve">Approve</string>
+    <string name="signin_approve_screen_lock">Approve with screen lock</string>
+    <string name="signin_code_note">%1$s asks for the code it sent you, so %2$s can sign in. It goes to %3$s, and nothing keeps it.</string>
+    <string name="signin_code">Code</string>
+    <string name="signin_send_to">Send to %1$s</string>
+    <string name="signin_on_the_mac_instead">Sign in on the Mac instead</string>
+    <!-- Stop Agent Sign-ins, in the Mac menu -->
+    <string name="signin_stop_menu">Stop Agent Sign-ins…</string>
+    <string name="signin_stop_confirm_title">Stop agent sign-ins on %1$s?</string>
+    <string name="signin_stop_confirm_message">Closes every agent browser, signs every project out of all sites and puts every “Always” login back on “Ask me each time”. Saved logins stay.</string>
+    <string name="signin_stop_confirm">Stop and Sign Out Everywhere</string>
+    <string name="signin_stop_cancel">Cancel</string>
 </resources>

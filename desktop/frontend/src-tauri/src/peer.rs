@@ -160,6 +160,11 @@ const FORWARDED_EVENTS: &[&str] = &[
     "job-seen",
     // A headless host emits this instead of chiming to an empty room.
     crate::sound::STATUS_SOUND_EVENT,
+    // An agent here asks to be signed in, and a Mac answers it with its login.
+    crate::signin::relay_host::RELAY_EVENT,
+    // The sign-in requests waiting here changed, so a Mac driving this one
+    // lists them again and shows them on its card and phone.
+    crate::signin::approval::REQUEST_EVENT,
     // The session an agent in a terminal reports, which is what lets a Mac's tab
     // resume that conversation after the host restarts and the terminal is gone.
     "agent-session",
@@ -2336,6 +2341,9 @@ fn fast_path(
         }
         cmd if cmd.starts_with("peer_share") => crate::tabshare::answer_machine(app, cmd, args),
         cmd if cmd.starts_with("keep_awake_") => crate::keepawake_cmds::answer_peer(cmd, args),
+        // A Mac answering a sign-in this machine's agent asked for, so a server
+        // with no window to dispatch to answers it too.
+        cmd if cmd.starts_with("signin_") => crate::signin::serve_peer(app, device_id, cmd, args),
         // This machine's message history, which a headless host keeps too.
         cmd if cmd.starts_with("message_history_") => {
             crate::message_history_machines::serve_peer(app, cmd, args)

@@ -1,0 +1,194 @@
+import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
+import { AgentBrowserAct } from "../../../bridge/commands";
+import { peerRawName } from "../../peer/markers";
+import { copiesWord, plural } from "../../projectArchive";
+import type {
+  AgentBrowserAction,
+  AgentBrowserInfo,
+  AgentBrowserMode,
+} from "../../sites";
+import { toast } from "../../notifications/toast";
+import { BTN_SECONDARY_SM } from "../ui/buttons";
+import { CARD_CLASS } from "../ui/fields";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { StatusChip } from "../ui/StatusChip";
+import { BrowserModeOption } from "./BrowserModeOption";
+import { SitesSectionTitle } from "./SitesSectionTitle";
+
+function runningLine(info: AgentBrowserInfo): string {
+  if (info.mode === "my-chrome") {
+    if (!info.myChrome?.connected)
+      return "The lpm extension isn't connected to Chrome";
+    return `Connected to ${info.myChrome.browser || "Chrome"} · agents get their own window`;
+  }
+  if (!info.running)
+    return "Closed · opens when an agent needs it, signed in as before";
+  const agents = `${plural(info.connected ?? 0, "agent")} connected`;
+  if (info.keptOpen) return `Open · ${agents} · stays until you close it`;
+  return `Running · ${agents} · closes after 10 idle minutes, sign-ins stay`;
+}
+
+// Which browser the project's agents use, and what it's doing now.
+export function AgentBrowserSection({
+  project,
+  family,
+  info,
+  onServer = false,
+  onChanged,
+}: {
+  project: string;
+  family: string[];
+  info: AgentBrowserInfo;
+  /** A paired server's project, whose browser can't be the person's own Chrome. */
+  onServer?: boolean;
+  onChanged: () => void;
+}) {
+  const name = peerRawName(project);
+  const [busy, setBusy] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [extension, setExtension] = useState("");
+  const mode = info.mode ?? "lpm";
+
+  const act = async (action: AgentBrowserAction, next?: AgentBrowserMode) => {
+    setBusy(true);
+    try {
+      const reply = await AgentBrowserAct(project, action, next);
+      if (action === "extension") setExtension(reply.myChrome?.extension ?? "");
+      if (action === "clear") toast.success(`Cleared ${name}'s agent browser`);
+    } catch (err) {
+      toast.error("The agent browser didn't do that", {
+        description: String(err),
+      });
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
+
+  return (
+    <section className="flex flex-col gap-3">
+      <SitesSectionTitle title="Which browser agents use" />
+      {!info.ok && (
+        <p className="text-[12px] text-[var(--accent-red)]">{info.error}</p>
+      )}
+      <div className="flex flex-wrap gap-2.5">
+        <BrowserModeOption
+          title="lpm agent browser"
+          badge="Recommended"
+          picked={mode === "lpm"}
+          disabled={busy}
+          onPick={() => void act("use", "lpm")}
+        >
+          <span className="text-[12px] leading-snug text-[var(--text-muted)]">
+            Chrome with its own profile, just for {name}'s agents. Your everyday
+            Chrome stays private.
+          </span>
+        </BrowserModeOption>
+        {!onServer && (
+          <BrowserModeOption
+            title="My Chrome"
+            picked={mode === "my-chrome"}
+            disabled={busy}
+            onPick={() => void act("use", "my-chrome")}
+          >
+            <span className="text-[12px] leading-snug text-[var(--text-muted)]">
+              Agents use your real Chrome, signed in as you, in a window of
+              their own, through the lpm extension.
+            </span>
+            {mode === "my-chrome" && (
+              <span className="mt-1 flex gap-1.5 text-[11.5px] leading-snug text-[var(--accent-amber)]">
+                <TriangleAlert size={13} className="mt-px shrink-0" />
+                Agents can act on every account in that profile and read any
+                password Chrome fills in. Pick a profile just for work.
+              </span>
+            )}
+          </BrowserModeOption>
+        )}
+      </div>
+      <div
+        className={`${CARD_CLASS} flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5`}
+      >
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-[12px] text-[var(--text-secondary)]">
+            {mode === "lpm"
+              ? `Profile: ${name}${family.length ? ` · shared with ${copiesWord(family.length)}` : ""}`
+              : "Your own Chrome profile"}
+          </span>
+          <span className="flex items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
+            {info.running && (
+              <StatusChip tone="success" dot>
+                Live
+              </StatusChip>
+            )}
+            {runningLine(info)}
+          </span>
+        </div>
+        {mode === "lpm" ? (
+          <>
+            {!info.noScreen && (
+              <button
+                type="button"
+                className={BTN_SECONDARY_SM}
+                disabled={busy}
+                onClick={() => void act("open")}
+              >
+                Open browser
+              </button>
+            )}
+            {info.running && (
+              <button
+                type="button"
+                className={BTN_SECONDARY_SM}
+                disabled={busy}
+                onClick={() => void act("stop")}
+              >
+                Close
+              </button>
+            )}
+            <button
+              type="button"
+              className={BTN_SECONDARY_SM}
+              disabled={busy}
+              onClick={() => setClearing(true)}
+            >
+              Clear browser data
+            </button>
+          </>
+        ) : (
+          !info.myChrome?.connected && (
+            <button
+              type="button"
+              className={BTN_SECONDARY_SM}
+              disabled={busy}
+              onClick={() => void act("extension")}
+            >
+              Set up the extension
+            </button>
+          )
+        )}
+      </div>
+      {extension && mode === "my-chrome" && (
+        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
+          In Chrome, open chrome://extensions, turn on Developer mode, choose
+          Load unpacked and pick{" "}
+          <span className="select-text break-all font-mono text-[11.5px] text-[var(--text-secondary)]">
+            {extension}
+          </span>
+        </p>
+      )}
+      <ConfirmDialog
+        open={clearing}
+        title={`Clear ${name}'s agent browser?`}
+        body={`lpm closes it and deletes its profile, so ${name}'s agents are signed out of every site and start fresh. Saved logins stay.`}
+        confirmLabel="Clear browser data"
+        variant="destructive"
+        onCancel={() => setClearing(false)}
+        onConfirm={() => {
+          setClearing(false);
+          void act("clear");
+        }}
+      />
+    </section>
+  );
+}

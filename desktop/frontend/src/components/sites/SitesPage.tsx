@@ -1,0 +1,95 @@
+import { useEffect, useState } from "react";
+import { Globe } from "lucide-react";
+import { SitesCheck } from "../../../bridge/commands";
+import { EventsOn } from "../../../bridge/runtime";
+import { SITES_EVENT } from "../../sites";
+import { useSitesPage } from "../../hooks/useSitesPage";
+import { ProjectSubpage } from "../project-detail/ProjectSubpage";
+import type { PageBack } from "../ui/PageHeader";
+import { BTN_SECONDARY_SM } from "../ui/buttons";
+import { AgentBrowserSection } from "./AgentBrowserSection";
+import { SitesActivity } from "./SitesActivity";
+import { SitesList } from "./SitesList";
+import { StopEverythingBox } from "./StopEverythingBox";
+
+// A project's Browser & sign-ins: the browser its agents use, the sites they
+// can sign in to, what happened lately, and a way to stop it all.
+export function SitesPage({
+  projectName,
+  visible = true,
+  back,
+}: {
+  projectName: string;
+  /** False while its project is kept open behind another. */
+  visible?: boolean;
+  back: PageBack;
+}) {
+  const { data, error, refresh } = useSitesPage(projectName, visible);
+  const owner = data?.browser.project ?? projectName;
+  const machine = data?.machine ?? "";
+  const canCheck =
+    !machine &&
+    data?.browser.mode === "lpm" &&
+    !!data.browser.running &&
+    data.sites.some((s) => s.url);
+  const [checking, setChecking] = useState(false);
+
+  useEffect(
+    () =>
+      checking ? EventsOn(SITES_EVENT, () => setChecking(false)) : undefined,
+    [checking],
+  );
+
+  return (
+    <ProjectSubpage
+      back={back}
+      title="Browser & sign-ins"
+      icon={Globe}
+      description={
+        machine
+          ? `Agents on ${machine} sign in without ever seeing a password. ${machine} has no screen, so this Mac keeps its logins and sends one over when an agent needs it.`
+          : "Agents sign in to websites without ever seeing a password: lpm types it for them."
+      }
+      actions={
+        canCheck ? (
+          <button
+            type="button"
+            className={BTN_SECONDARY_SM}
+            disabled={checking}
+            onClick={() => {
+              setChecking(true);
+              void SitesCheck(projectName);
+            }}
+          >
+            {checking ? "Checking…" : "Check sites now"}
+          </button>
+        ) : undefined
+      }
+    >
+      {error && (
+        <p className="mb-4 text-[12px] text-[var(--accent-red)]">{error}</p>
+      )}
+      {data && (
+        <div className="flex flex-col gap-8">
+          <AgentBrowserSection
+            project={owner}
+            family={data.family}
+            info={data.browser}
+            onServer={!!machine}
+            onChanged={() => void refresh()}
+          />
+          <SitesList
+            project={owner}
+            rows={data.sites}
+            projects={data.projects}
+            touchId={data.touchId}
+            myChrome={data.browser.mode === "my-chrome"}
+            onServer={!!machine}
+          />
+          <SitesActivity project={owner} activity={data.activity} />
+          <StopEverythingBox />
+        </div>
+      )}
+    </ProjectSubpage>
+  );
+}

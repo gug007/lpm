@@ -77,6 +77,13 @@ class ProjectsSlots(
      * the question Sleep Now asks first (`:feature:mac`).
      */
     val powerIndicator: @Composable () -> Unit = {},
+    /** "Stop Agent Sign-ins…" in the Mac switcher (`:feature:mac`). */
+    val signInStopMenu: @Composable ColumnScope.() -> Unit = {},
+    /**
+     * The question Stop Agent Sign-ins asks first, beside the live Mac's name
+     * (`:feature:mac`).
+     */
+    val signInStopConfirm: @Composable () -> Unit = {},
     /** "Terminal Settings": the phone's terminal font and theme (`:feature:terminal`). */
     val terminalSettingsSheet: @Composable (onDismiss: () -> Unit) -> Unit = {},
     /** The bar along the bottom of the projects list (the lpm update bar, `:feature:mac`). */

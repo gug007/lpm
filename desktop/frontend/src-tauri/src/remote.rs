@@ -83,6 +83,7 @@ mod review;
 mod agent_screen;
 mod agent_status;
 mod rewind;
+mod signin;
 mod tab_account;
 mod tab_menu;
 pub(crate) mod tabs;
@@ -95,6 +96,7 @@ pub(crate) use mac_alert::send_all as send_mac_alert;
 pub(crate) use paused::push_pause_notice;
 pub(crate) use recap_push::send_weekly_recap;
 pub(crate) use reminders::push_limit_reminder;
+pub(crate) use signin::{push_signin_done, push_signin_request};
 
 // One phone connection's transport. The acceptor handles both this build's
 // TLS-wrapped clients (remotetls.rs) and, transitionally, the plaintext clients
@@ -217,6 +219,8 @@ const PHONE_FEATURES: &[&str] = &[
     reminders::FEATURE,
     crate::remote_claude::READ_USAGE_FEATURE,
     generate::FEATURE,
+    signin::FEATURE,
+    signin::STOP_FEATURE,
     crate::wakeonlan::FEATURE,
     crate::keepawake_cmds::PHONE_FEATURE,
     power::FEATURE,
@@ -290,6 +294,7 @@ struct PushPreferences {
     weekly_recap: bool,
     ci: bool,
     generate: bool,
+    signin: bool,
 }
 
 impl PushPreferences {
@@ -312,6 +317,7 @@ impl PushPreferences {
             weekly_recap: pref("weeklyRecap", false),
             ci: pref("ci", false),
             generate: pref("generate", false),
+            signin: pref("signin", false),
         }
     }
 }
@@ -5042,6 +5048,9 @@ fn handle_msg(
         }
         "generateRequests" => send(ws, generate::frame())?,
         "answerGenerate" => generate::answer(app, out, &v),
+        "signinRequests" => send(ws, signin::frame())?,
+        "answerSignin" => signin::answer(app, out, &v),
+        "stopSignins" => signin::stop(app, out),
         "wake" => send(ws, crate::wakeonlan::handle(&v))?,
         "liveActivity" => {
             let ok = live::register(hub, app, device_id, &v);
@@ -5627,6 +5636,7 @@ fn apply_push_token(devices: &mut [Device], device_id: &str, reg: &PushRegistrat
             d.push_weekly_recap = reg.prefs.weekly_recap;
             d.push_ci = reg.prefs.ci;
             d.push_generate = reg.prefs.generate;
+            d.push_signin = reg.prefs.signin;
             d.push_projects = reg.projects.clone();
         } else if d.apns_token == reg.token && d.push_platform == reg.platform {
             d.apns_token.clear();
@@ -5730,6 +5740,7 @@ struct PushDevice {
     push_weekly_recap: bool,
     push_ci: bool,
     push_generate: bool,
+    push_signin: bool,
     projects: notify_levels::ProjectLevels,
 }
 
@@ -5745,6 +5756,14 @@ impl PushDevice {
     fn wants_generate_in(&self, project: &str) -> bool {
         self.push_waiting
             && self.push_generate
+            && notify_levels::allows(&self.projects, project, true)
+    }
+
+    /// An `lpm signin` request waits on the user as a waiting agent does; only a
+    /// phone that can show one is told.
+    fn wants_signin_in(&self, project: &str) -> bool {
+        self.push_waiting
+            && self.push_signin
             && notify_levels::allows(&self.projects, project, true)
     }
 
@@ -5900,6 +5919,7 @@ fn make_push_device(d: &Device) -> Option<PushDevice> {
         push_weekly_recap: d.push_weekly_recap,
         push_ci: d.push_ci,
         push_generate: d.push_generate,
+        push_signin: d.push_signin,
         projects: d.push_projects.clone(),
     })
 }
@@ -6514,6 +6534,7 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
     todos::install(hub, app);
     queued::install(hub, app);
     generate::install(hub, app);
+    signin::install(hub, app);
     conflicts::install(hub, app);
     let h = hub.clone();
     app.listen("projects-changed", move |_| {
@@ -8391,6 +8412,7 @@ mod tests {
             weekly_recap: true,
             ci: true,
             generate: true,
+            signin: true,
         };
         let reg = |token: &str| PushRegistration {
             platform: "",
@@ -8538,6 +8560,7 @@ mod tests {
                 push_weekly_recap: true,
                 push_ci: true,
                 push_generate: true,
+                push_signin: true,
                 push_projects: [("blog".to_string(), "off".to_string())].into(),
                 live_updates: true,
                 live_token: String::new(),
@@ -8586,6 +8609,7 @@ mod tests {
         assert!(back.devices[0].push_weekly_recap);
         assert!(back.devices[0].push_ci);
         assert!(back.devices[0].push_generate);
+        assert!(back.devices[0].push_signin);
         assert!(!back.devices[0].push_automation_error);
     }
 
@@ -9108,12 +9132,39 @@ mod tests {
             push_weekly_recap: false,
             push_ci: false,
             push_generate: generate,
+            push_signin: false,
             projects: [("blog".to_string(), "off".to_string())].into(),
         };
         assert!(dev(true, true).wants_generate_in("web"));
         assert!(!dev(true, true).wants_generate_in("blog"), "project off");
         assert!(!dev(true, false).wants_generate_in("web"), "older phone");
         assert!(!dev(false, true).wants_generate_in("web"), "waiting off");
+    }
+
+    #[test]
+    fn a_signin_request_reaches_a_phone_that_can_show_it_and_wants_waiting() {
+        let dev = |waiting: bool, signin: bool| PushDevice {
+            id: "d".into(),
+            token: "t".into(),
+            env: "sandbox".into(),
+            platform: String::new(),
+            key: [0u8; 32],
+            push_waiting: waiting,
+            push_done: true,
+            push_error: true,
+            push_automation_started: false,
+            push_automation_done: false,
+            push_automation_error: false,
+            push_weekly_recap: false,
+            push_ci: false,
+            push_generate: false,
+            push_signin: signin,
+            projects: [("blog".to_string(), "off".to_string())].into(),
+        };
+        assert!(dev(true, true).wants_signin_in("web"));
+        assert!(!dev(true, true).wants_signin_in("blog"), "project off");
+        assert!(!dev(true, false).wants_signin_in("web"), "older phone");
+        assert!(!dev(false, true).wants_signin_in("web"), "waiting off");
     }
 
     #[test]
@@ -9133,6 +9184,7 @@ mod tests {
             push_weekly_recap: false,
             push_ci: false,
             push_generate: false,
+            push_signin: false,
             projects: Default::default(),
         };
         let jobs = [STATUS_WAITING, STATUS_DONE, STATUS_ERROR];
@@ -9169,6 +9221,7 @@ mod tests {
             push_weekly_recap: false,
             push_ci: false,
             push_generate: false,
+            push_signin: false,
             projects: Default::default(),
         };
 

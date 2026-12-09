@@ -52,6 +52,7 @@ class InboundCoverageTest {
         "gitScanSecrets", "gitBranchFiles", "gitBranchDiffs", "gitPrDiscussion", "gitCheckLog",
         "gitReviewThreads", "gitReviewReply", "gitReviewResolve",
         "gitIssues", "gitIssue", "writeFile", "generateRequests", "answerGenerate",
+        "signinRequests", "answerSignin", "stopSignins",
         "conversation", "conversationPage", "conversationDetail", "conversationImage",
         "gitMergeResolve", "gitMergeStop",
         "gitMergeAbort",
@@ -65,7 +66,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(217, iosTypes.size)
+        assertEquals(220, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

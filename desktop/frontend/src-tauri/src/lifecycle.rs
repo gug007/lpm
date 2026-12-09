@@ -47,6 +47,7 @@ pub fn teardown(app: &AppHandle, farewell: bool) {
     tailnet::stop(); // take the built-in Tailscale node offline
     keepawake::release(); // let this machine sleep again
     telegrampoll::stop(); // stop reading Telegram for answers
+    crate::agentbrowser::stop_all(); // close agent browsers; sign-ins stay in their profiles
     socketsrv::release();
 }
 

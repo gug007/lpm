@@ -14,10 +14,13 @@ import kotlinx.coroutines.launch
 
 /** What checks the phone's owner: the activity's biometric prompt, with the screen lock as fallback. */
 interface OwnerCheck {
-    /** False when the phone has no screen lock at all, so there's nothing to check against. */
-    fun available(): Boolean
+    /**
+     * False when the phone has no screen lock at all, so there's nothing to check against.
+     * [strong] asks for a strong biometric or the screen lock itself.
+     */
+    fun available(strong: Boolean = false): Boolean
 
-    suspend fun check(reason: String): Boolean
+    suspend fun check(reason: String, strong: Boolean = false): Boolean
 }
 
 /**
@@ -109,6 +112,16 @@ class AppLock @Inject constructor(private val prefs: AppPreferences, private val
     fun confirm(scope: CoroutineScope, reason: String, action: () -> Unit) {
         if (!state.value.confirmRisky) return action()
         scope.launch { if (passes(reason)) action() }
+    }
+
+    /**
+     * The owner confirms with a strong biometric or the screen lock, whether or not the
+     * app's own lock is on; a phone with neither can't (iOS `AppLock.ownerConfirms`).
+     */
+    suspend fun ownerConfirms(reason: String): Boolean {
+        val check = check ?: return false
+        if (!check.available(strong = true)) return false
+        return check.check(reason, strong = true)
     }
 
     private suspend fun passes(reason: String): Boolean {

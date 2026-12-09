@@ -239,6 +239,8 @@ fn handle_client(stream: UnixStream, store: &StatusStore, app: &AppHandle, restr
             crate::agentexec::cmd_agent_exec(args, app, peer, &mut writer)
         } else if first == "agent_generate" {
             crate::generate::cmd_agent_generate(args, app, peer, &mut writer)
+        } else if first == "agent_signin" {
+            crate::signin::cmd_agent_signin(args, app, peer, &mut writer)
         } else {
             let starting = crate::runguard_starts::before(&first, args, peer);
             let reply = process_command(&line, store, app);
@@ -319,6 +321,7 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
         "peer_state" => cmd_peer_state(app),
         "list_ports" => crate::portsall::cmd_list_ports(args, app),
         "agent_files_log" => crate::agentcp::cmd_agent_files_log(args),
+        "agent_browser" => crate::agentbrowser::cmd_agent_browser(args),
         "generate_models" => crate::generate::cmd_generate_models(),
         "keep_awake" => crate::keepawake_cmds::cmd_keep_awake(args),
         "remote_pair" => cmd_remote_pair(args, app),

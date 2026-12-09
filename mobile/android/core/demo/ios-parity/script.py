@@ -577,6 +577,8 @@ at(4250, 'sleepWhenIdle', on=False)
 at(4300, 'sleepWhenIdle')
 at(4350, 'sleepNow')
 at(4400, 'power')
+# stop agent sign-ins
+at(4450, 'stopSignins')
 # seen and archived agents
 at(74000, 'status', project='mobile-app'); at(74000, 'status', project='design-system')
 at(74000, 'terminals', project='mobile-app'); at(74000, 'terminals', project='design-system')

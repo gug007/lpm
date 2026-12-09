@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,8 +30,11 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -43,8 +47,9 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 /**
  * SwiftUI's `.confirmationDialog` as iOS 26 shows it on an iPhone screen or sheet: a
  * 240 dp popover under the status bar, its arrow pointing down, with the title and
- * [message] over capsule buttons. The screen isn't dimmed and there is no Cancel
- * button — a tap outside or system back cancels.
+ * [message] over capsule buttons. A button whose label doesn't fit on one line there
+ * widens it to the screen's width, as iOS does. The screen isn't dimmed and there is
+ * no Cancel button — a tap outside or system back cancels.
  */
 @Composable
 fun LpmConfirmationDialog(
@@ -67,20 +72,27 @@ fun LpmConfirmationDialog(
         )
     ) {
         (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
-        Box(
+        BoxWithConstraints(
             modifier
                 .fillMaxSize()
                 .clickable(remember { MutableInteractionSource() }, null, onClick = dismiss)
                 .windowInsetsPadding(WindowInsets.statusBars),
             contentAlignment = Alignment.TopCenter
         ) {
+            val shown = buttons.filter { it.role != AlertRole.Cancel }
+            val measurer = rememberTextMeasurer()
+            val style = LpmTheme.typography.body
+            val widest = shown.maxOfOrNull {
+                measurer.measure(it.label, style, maxLines = 1).size.width
+            } ?: 0
+            val roomy = maxWidth - ScreenMargin * 2
+            val fits = with(LocalDensity.current) { widest.toDp() } <= CompactLabelRoom
             Popover(
                 title,
                 message,
-                buttons.filter {
-                    it.role != AlertRole.Cancel
-                },
-                onDismissRequest
+                shown,
+                onDismissRequest,
+                width = if (fits || roomy < CompactWidth) CompactWidth else roomy
             )
         }
     }
@@ -91,13 +103,14 @@ private fun Popover(
     title: String,
     message: String?,
     buttons: List<AlertButton>,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    width: Dp
 ) {
     val colors = LpmTheme.colors
     val shape = remember { PopoverShape(34.dp, ArrowWidth, ArrowHeight) }
     Column(
         modifier = Modifier
-            .width(240.dp)
+            .width(width)
             .shadow(28.dp, shape, ambientColor = colors.scrim, spotColor = colors.scrim)
             .background(colors.menuBackground, shape)
             .clickable(remember { MutableInteractionSource() }, null) {}
@@ -141,7 +154,9 @@ private fun PopoverButton(button: AlertButton, onDismissRequest: () -> Unit) {
         Text(
             text = button.label,
             style = LpmTheme.typography.body,
-            color = if (button.role == AlertRole.Destructive) colors.red else colors.tint
+            color = if (button.role == AlertRole.Destructive) colors.red else colors.tint,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = ButtonLabelInset)
         )
     }
 }
@@ -178,3 +193,9 @@ private class PopoverShape(
 
 private val ArrowWidth = 30.dp
 private val ArrowHeight = 11.dp
+private val CompactWidth = 240.dp
+private val ScreenMargin = 17.dp
+private val ButtonLabelInset = 16.dp
+
+/** A label this wide still fits on one line in a [CompactWidth] popover's capsule. */
+private val CompactLabelRoom = CompactWidth - 16.dp * 2 - ButtonLabelInset * 2

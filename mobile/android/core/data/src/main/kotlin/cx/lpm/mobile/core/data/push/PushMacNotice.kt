@@ -7,7 +7,8 @@ import kotlinx.serialization.json.JsonObject
  * A notification in the Mac's own words: a limit reminder that fired, which opens that
  * Mac's Usage screen, Keep awake about to let go, which opens that Mac's connection page,
  * CI on a commit pushed from it, which opens [project], or an agent's `lpm generate`
- * waiting for a yes, which opens the app on that Mac, where the request shows itself.
+ * waiting for a yes or `lpm signin` waiting on the person, which opens the app on that
+ * Mac, where the request shows itself.
  */
 data class PushMacNotice(
     val serverId: String?,
@@ -22,8 +23,9 @@ data class PushMacNotice(
         const val KEEP_AWAKE = "keepAwake"
         const val CI = "ci"
         const val GENERATE = "generate"
+        const val SIGNIN = "signin"
 
-        private val TARGETS = setOf(USAGE, KEEP_AWAKE, CI, GENERATE)
+        private val TARGETS = setOf(USAGE, KEEP_AWAKE, CI, GENERATE, SIGNIN)
 
         fun parse(o: JsonObject): PushMacNotice? {
             val target = o.string("target")?.takeIf { it in TARGETS }

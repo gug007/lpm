@@ -59,6 +59,7 @@ mod agent_usage_detail;
 mod agent_usage_machines;
 mod agent_usage_merge;
 mod agentapprove;
+mod agentbrowser;
 mod agentchildren;
 mod agentcp;
 mod agentdirs;
@@ -264,6 +265,7 @@ mod linkhelper;
 mod linkhelper_agent;
 mod log_streaming;
 mod loginitem;
+mod logins;
 mod lpm_commands;
 mod lpm_commands_cmds;
 mod lpm_commands_doc;
@@ -437,6 +439,7 @@ mod shellpath;
 mod shellprompt;
 mod shells;
 mod shellwrap;
+mod signin;
 mod skill_install;
 mod skill_install_remote;
 mod skillsync;
@@ -737,6 +740,13 @@ use session_memory_files::{
 };
 use sharelink::take_share_join_link;
 use shells::list_shells;
+use signin::approval::{signin_answer, signin_requests};
+use signin::offer::{signin_dismiss, signin_offers, signin_save};
+use logins::commands::{
+    agent_browser_act, login_add, login_edit, login_remove, signins_stop_everything, site_sign_in,
+    site_sign_out, site_signed_in, sites_check, sites_page,
+};
+use logins::chrome_import::{chrome_import_pick, chrome_import_save, chrome_password_settings};
 use skill_install::*;
 use sound::*;
 use sshconfig::*;
@@ -849,11 +859,12 @@ pub fn uninstall_and_exit() -> ! {
 // above must stay above this line.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// The variables a terminal tab exports to say which tab it is (pty.rs).
-const TAB_IDENTITY_VARS: [&str; 4] = [
+const TAB_IDENTITY_VARS: [&str; 5] = [
     "LPM_PANE_ID",
     "LPM_PROJECT_NAME",
     "LPM_SOCKET_PATH",
     "LPM_MEMORY_DIR",
+    "LPM_BROWSER",
 ];
 
 /// This process is no terminal tab, but it can be started from one — a dev
@@ -1129,6 +1140,8 @@ pub fn run() {
                 clipboard::reap_stale_clipboard_images();
                 sshsync::prune_orphan_sync_dirs(&config::project_names().into_iter().collect());
                 portforward::resume_port_pollers(&h2);
+                agentbrowser::resume(); // be there for the lpm extension in My Chrome mode
+                logins::health::start(&h2);
             });
             Ok(())
         })

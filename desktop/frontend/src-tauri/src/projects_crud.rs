@@ -1461,6 +1461,9 @@ fn remove_one(app: &AppHandle, name: &str) -> Result<(), String> {
         crate::session_memory_files::purge_project(name);
         clean_terminals_entry(name);
     }
+    // Sign-ins never carry over to a later project under the same name.
+    crate::agentbrowser::forget(name);
+    crate::logins::forget(name);
     std::fs::remove_file(config::project_path(name)).map_err(|e| e.to_string())?;
     clean_settings_references(name);
     clean_group_references(name);

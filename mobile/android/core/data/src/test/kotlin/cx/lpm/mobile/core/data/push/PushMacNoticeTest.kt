@@ -54,6 +54,36 @@ class PushMacNoticeTest {
     }
 
     @Test
+    fun `an agent's sign-in request opens the app on its Mac, with no project`() {
+        val signin =
+            """{"serverId":"srv-1","target":"signin","project":"storefront",""" +
+                """"title":"Sign-in needed · console.acme.dev",""" +
+                """"body":"Codex in storefront: “Publish the 2.4 release notes”",""" +
+                """"ts":5,"key":"signin:s1"}"""
+        assertEquals(
+            PushMacNotice(
+                serverId = "srv-1",
+                target = PushMacNotice.SIGNIN,
+                title = "Sign-in needed · console.acme.dev",
+                body = "Codex in storefront: “Publish the 2.4 release notes”",
+                key = "signin:s1",
+                project = "storefront"
+            ),
+            PushMacNotice.parse(obj(signin))
+        )
+        val extras = mapOf("serverId" to "srv-1", "target" to "signin", "project" to "storefront")
+        assertEquals(
+            NotificationOpenTarget(
+                serverId = "srv-1",
+                project = "",
+                kind = NotificationOpenTarget.Kind.SignIn,
+                itemId = null
+            ),
+            NotificationOpenTarget.from(extras::get)
+        )
+    }
+
+    @Test
     fun `the Talk tile opens Talk on the Mac open now, with no project`() {
         val extras = mapOf("target" to "talk")
         assertEquals(

@@ -1,0 +1,254 @@
+import type { CommandMap } from "../backend";
+import { emitEvent } from "../ipc";
+import { wait } from "../wait";
+import { projects } from "./state";
+import {
+  SITES_EVENT,
+  importKey,
+  type AgentBrowserInfo,
+  type ChromeImportFile,
+  type LoginInput,
+  type SiteActivity,
+  type SiteRow,
+  type SitesPageData,
+} from "../../sites";
+
+// A sample project's Browser & sign-ins page: two logins of its own, one shared
+// by every project, a site signed out an hour ago, and what agents did today.
+interface Family {
+  sites: SiteRow[];
+  activity: SiteActivity[];
+  browser: AgentBrowserInfo;
+}
+
+const families = new Map<string, Family>();
+
+const CHROME_EXPORT: [string, string][] = [
+  ["app.netlify.com", "dev@acme.dev"],
+  ["console.acme.dev", "dev@acme.dev"],
+  ["dashboard.stripe.com", "billing@acme.dev"],
+  ["figma.com", "dev@acme.dev"],
+  ["linear.app", "dev@acme.dev"],
+  ["localhost:3000", "admin"],
+  ["mail.google.com", "dev@acme.dev"],
+  ["news.ycombinator.com", "acmedev"],
+  ["vercel.com", "dev@acme.dev"],
+];
+let nextId = 1;
+
+const now = () => Math.floor(Date.now() / 1000);
+
+function row(project: string, site: string, more: Partial<SiteRow>): SiteRow {
+  return {
+    site,
+    username: "",
+    loginId: "",
+    belongs: "own",
+    owner: project,
+    sharedWith: [],
+    mine: true,
+    rule: "ask",
+    code: "none",
+    url: `https://${site}/`,
+    status: "in",
+    checked: now() - 600,
+    outSince: 0,
+    lastAgent: "",
+    lastUsed: 0,
+    ...more,
+  };
+}
+
+function owner(project: string): string {
+  return projects.get(project)?.parentName ?? project;
+}
+
+function family(project: string): Family {
+  const name = owner(project);
+  let found = families.get(name);
+  if (found) return found;
+  const t = now();
+  found = {
+    sites: [
+      row(name, "console.acme.dev", { username: "dev@acme.dev", loginId: "l1", rule: "always", code: "key", lastAgent: "Codex", lastUsed: t - 40 }),
+      row(name, "github.com", {
+        username: "acme-bot",
+        loginId: "l2",
+        belongs: "shared",
+        owner: "design-system",
+        sharedWith: ["*"],
+        mine: false,
+        rule: "touchId",
+        lastAgent: "Claude",
+        lastUsed: t - 3 * 3600,
+      }),
+      row(name, "linear.app", { username: "dev@acme.dev", loginId: "l3", status: "out", outSince: t - 2 * 3600, lastAgent: "Claude", lastUsed: t - 26 * 3600 }),
+      row(name, "localhost:3000", { loginId: "", belongs: "none", owner: "", rule: null, code: null, url: "http://localhost:3000/admin", lastAgent: "Codex", lastUsed: t - 5 * 3600 }),
+    ],
+    activity: [
+      { ts: t - 40, project: name, site: "console.acme.dev", agent: "Codex", result: "signed_in", how: "always", login: "own" },
+      { ts: t - 2 * 3600, project: name, site: "linear.app", agent: "", result: "signed_out", how: "check", login: "" },
+      { ts: t - 3 * 3600, project: name, site: "github.com", agent: "Claude", result: "signed_in", how: "phone", login: "shared" },
+      { ts: t - 4 * 3600, project: name, site: "billing.stripe.com", agent: "Codex", result: "denied", how: "mac", login: "" },
+    ],
+    browser: { ok: true, mode: "lpm", running: true, keptOpen: false, noScreen: false, connected: 2, myChrome: { connected: false, browser: null } },
+  };
+  families.set(name, found);
+  return found;
+}
+
+function changed(project: string) {
+  emitEvent(SITES_EVENT, { project: owner(project) });
+}
+
+function input(args: Record<string, unknown>): LoginInput {
+  return args.login as LoginInput;
+}
+
+function host(site: string): string {
+  return site.trim().replace(/^https?:\/\//, "").split("/")[0].toLowerCase();
+}
+
+export const sitesCommands: CommandMap = {
+  sites_page: ({ project }): SitesPageData => {
+    const name = String(project);
+    const f = family(name);
+    const all = [...projects.values()];
+    return {
+      sites: structuredClone(f.sites),
+      activity: structuredClone(f.activity),
+      browser: structuredClone(f.browser),
+      family: all.filter((p) => p.parentName === owner(name)).map((p) => p.name),
+      projects: all.filter((p) => !p.parentName && p.name !== owner(name)).map((p) => p.name),
+      touchId: true,
+      machine: "",
+    };
+  },
+  sites_check: async ({ project }) => {
+    await wait(900);
+    for (const site of family(String(project)).sites) site.checked = now();
+    changed(String(project));
+  },
+  site_sign_in: async ({ project, site }) => {
+    const f = family(String(project));
+    const found = f.sites.find((s) => s.site === site);
+    if (!found || !found.loginId || found.rule === "self") return { how: "opened", note: "" };
+    await wait(1200);
+    Object.assign(found, { status: "in", outSince: 0, checked: now(), lastAgent: "", lastUsed: now() });
+    f.activity.unshift({ ts: now(), project: owner(String(project)), site: found.site, agent: "", result: "signed_in", how: "you", login: found.belongs });
+    changed(String(project));
+    return { how: "done", note: "" };
+  },
+  site_signed_in: ({ project, site, done }) => {
+    const found = family(String(project)).sites.find((s) => s.site === site);
+    if (found && done) Object.assign(found, { status: "in", outSince: 0, checked: now() });
+    changed(String(project));
+  },
+  site_sign_out: ({ project, site }) => {
+    const f = family(String(project));
+    const found = f.sites.find((s) => s.site === site);
+    if (found) Object.assign(found, { status: "out", outSince: now(), checked: now() });
+    f.activity.unshift({ ts: now(), project: owner(String(project)), site: String(site), agent: "", result: "signed_out", how: "you", login: "" });
+    changed(String(project));
+  },
+  login_add: (args) => {
+    const name = owner(String(args.project));
+    const login = input(args);
+    family(name).sites.unshift(
+      row(name, host(login.site), {
+        username: login.username,
+        loginId: `demo-${nextId++}`,
+        belongs: login.share === "only" ? "own" : "shared",
+        sharedWith: login.share === "all" ? ["*"] : login.projects,
+        rule: login.rule,
+        code: login.code,
+        status: "",
+        checked: 0,
+      }),
+    );
+    changed(name);
+  },
+  login_edit: (args) => {
+    const found = family(String(args.project)).sites.find((s) => s.loginId === args.id);
+    const login = input(args);
+    if (found) {
+      Object.assign(found, {
+        site: host(login.site),
+        username: login.username,
+        rule: login.rule,
+        code: login.code,
+        belongs: login.share === "only" ? "own" : "shared",
+        sharedWith: login.share === "all" ? ["*"] : login.projects,
+      });
+    }
+    changed(String(args.project));
+  },
+  login_remove: ({ project, id }) => {
+    const f = family(String(project));
+    f.sites = f.sites.filter((s) => s.loginId !== id);
+    changed(String(project));
+  },
+  agent_browser_act: ({ project, action, mode }) => {
+    const b = family(String(project)).browser;
+    if (action === "open") Object.assign(b, { running: true, keptOpen: true });
+    if (action === "stop" || action === "clear") Object.assign(b, { running: false, keptOpen: false, connected: 0 });
+    if (action === "use") Object.assign(b, { mode, running: mode === "lpm" ? b.running : false });
+    changed(String(project));
+    return structuredClone(b);
+  },
+  chrome_password_settings: () => undefined,
+  chrome_import_pick: async ({ project }): Promise<ChromeImportFile> => {
+    await wait(500);
+    const f = family(String(project));
+    const rows = CHROME_EXPORT.map(([site, username]) => ({
+      site,
+      username,
+      saved: f.sites.some((s) => s.site === site && s.username === username && s.mine),
+      used: f.sites.some((s) => s.site === site && s.belongs === "none"),
+      sensitive: /google|stripe|mail|bank/.test(site),
+    }));
+    rows.sort((a, b) => Number(b.used) - Number(a.used) || a.site.localeCompare(b.site));
+    return { token: "demo", name: "Chrome Passwords.csv", rows };
+  },
+  chrome_import_save: async ({ project, picks, rule }) => {
+    await wait(600);
+    const name = owner(String(project));
+    const f = family(name);
+    const chosen = picks as { site: string; username: string }[];
+    for (const pick of chosen) {
+      const found = f.sites.find((s) => importKey(s) === importKey(pick) && s.mine);
+      if (found) continue;
+      const visited = f.sites.find((s) => s.site === pick.site && s.belongs === "none");
+      f.sites = f.sites.filter((s) => s !== visited);
+      const sensitive = /google|stripe|mail|bank/.test(pick.site);
+      f.sites.push(
+        row(name, pick.site, {
+          status: "",
+          checked: 0,
+          ...(visited && { status: visited.status, checked: visited.checked, url: visited.url, lastAgent: visited.lastAgent, lastUsed: visited.lastUsed }),
+          username: pick.username,
+          loginId: `demo-${nextId++}`,
+          rule: sensitive ? "touchId" : (rule as SiteRow["rule"]),
+        }),
+      );
+      f.activity.unshift({ ts: now(), project: name, site: pick.site, agent: "", result: "imported", how: "chrome", login: "own" });
+    }
+    changed(name);
+    return chosen.length;
+  },
+  signins_stop_everything: () => {
+    let count = 0;
+    for (const [name, f] of families) {
+      Object.assign(f.browser, { running: false, keptOpen: false, connected: 0 });
+      for (const site of f.sites) {
+        if (site.rule === "always" && site.mine) {
+          site.rule = "ask";
+          count += 1;
+        }
+        if (site.status === "in") Object.assign(site, { status: "out", outSince: now() });
+      }
+      changed(name);
+    }
+    return count;
+  },
+};

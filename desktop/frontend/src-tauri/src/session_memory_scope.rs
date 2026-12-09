@@ -40,7 +40,7 @@ pub fn own_memory_dir(project: &str) -> Result<PathBuf, String> {
 /// Defense in depth: project names come from the config directory, but the name
 /// becomes a path segment here, so anything that could climb out of
 /// ~/.lpm/memory is refused rather than trusted.
-fn is_valid_project(project: &str) -> bool {
+pub(crate) fn is_valid_project(project: &str) -> bool {
     !project.is_empty()
         && !project.starts_with('.')
         && !project.contains('/')

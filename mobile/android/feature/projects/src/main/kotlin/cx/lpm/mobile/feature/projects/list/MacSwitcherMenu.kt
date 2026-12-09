@@ -27,15 +27,17 @@ class MacSwitcherActions(
     val keepAwake: @Composable ColumnScope.() -> Unit = {},
     val keepAwakeIndicator: @Composable () -> Unit = {},
     val power: @Composable ColumnScope.() -> Unit = {},
-    val powerIndicator: @Composable () -> Unit = {}
+    val powerIndicator: @Composable () -> Unit = {},
+    val signInStop: @Composable ColumnScope.() -> Unit = {},
+    val signInStopConfirm: @Composable () -> Unit = {}
 )
 
 /**
  * The title's menu for choosing which saved machines the projects list shows: every
  * saved machine with whether it answers right now and a check on the ones shown.
  * Tapping one ticks or clears it and the menu stays open. Then Keep Awake, Lock or
- * Sleep, "Add a machine…" and "Manage machines…". In Demo Mode it only offers Keep
- * Awake, Lock or Sleep and the way out.
+ * Sleep, Stop Agent Sign-ins, "Add a machine…" and "Manage machines…". In Demo Mode it
+ * only offers Keep Awake, Lock or Sleep, Stop Agent Sign-ins and the way out.
  */
 @Composable
 fun MacSwitcherMenu(
@@ -50,6 +52,7 @@ fun MacSwitcherMenu(
         if (demoMode) {
             actions.keepAwake(this)
             actions.power(this)
+            actions.signInStop(this)
             ContextMenuItem(
                 title = stringResource(ProjectsR.string.mac_exit_demo),
                 onClick = actions.exitDemo,
@@ -79,6 +82,7 @@ fun MacSwitcherMenu(
             actions.pendingMachines(this)
             actions.keepAwake(this)
             actions.power(this)
+            actions.signInStop(this)
             ContextMenuDivider()
             ContextMenuItem(
                 title = stringResource(ProjectsR.string.mac_add),

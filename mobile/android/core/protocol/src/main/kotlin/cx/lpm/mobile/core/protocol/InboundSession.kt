@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.model.MacUpdateCheck
 import cx.lpm.mobile.core.model.MacUpdateStep
 import cx.lpm.mobile.core.model.MachinePairOffer
 import cx.lpm.mobile.core.model.RemoteMachine
+import cx.lpm.mobile.core.model.SignInRequest
 import cx.lpm.mobile.core.model.USAGE_GENERIC_ERROR
 import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.WeeklyRecap
@@ -125,6 +126,18 @@ internal val sessionParsers = parsers {
     }
     put("answerGenerate") { o ->
         Inbound.AnswerGenerate(id = o.str("id"), error = o.failure("The Mac couldn't answer it."))
+    }
+    put("signinRequests") { o ->
+        Inbound.SignInRequests(o.objects("requests").orEmpty().mapNotNull(SignInRequest::parse))
+    }
+    put("answerSignin") { o ->
+        Inbound.AnswerSignIn(id = o.str("id"), error = o.failure("The Mac couldn't answer it."))
+    }
+    put("stopSignins") { o ->
+        Inbound.StopSignins(
+            changed = o.int("changed") ?: 0,
+            error = o.failure("The Mac couldn't stop them.")
+        )
     }
     put("wake") { o -> Inbound.Wake(ok = o.ok) }
     put("ttsSpeak") { o ->

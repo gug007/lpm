@@ -60,7 +60,12 @@ side by side (see `mobile/parity/README.md`).
   notifications go to a "Quiet hours" channel without sound or heads-up where iOS delivers
   them passively; the app lock checks with the phone's screen lock (fingerprint, face or
   PIN), so Settings › Security reads "Require screen lock" and the cover's button
-  "Unlock" where iOS names Face ID, and the lock also blanks the recent-apps preview;
+  "Unlock" where iOS names Face ID, and the lock also blanks the recent-apps preview; a
+  sign-in request's saved login that asks for Face ID on iOS asks for a strong biometric
+  or the screen lock (any biometric on Android 9 and 10, which can't pair a strong one
+  with the screen lock), so its button reads "Approve with screen lock" and a refusal
+  "The screen lock didn't confirm it." where iOS says "Approve with Face ID" and "Face ID
+  didn't confirm it.";
 a commit's line under its subject (hash ·
   author · date · Merge) is one text that shrinks before it cuts off, the date the
   platform's medium date and short time joined by "at", and Copy Hash confirms with

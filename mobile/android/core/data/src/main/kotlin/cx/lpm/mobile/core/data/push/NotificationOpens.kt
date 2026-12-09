@@ -23,6 +23,7 @@ data class NotificationOpenTarget(
         KeepAwake,
         NewTab,
         Generate,
+        SignIn,
 
         /** Siri's or a Quick Settings tile's Talk: its sheet, on the projects list. */
         Talk
@@ -56,6 +57,7 @@ data class NotificationOpenTarget(
                 PushMacNotice.USAGE -> Kind.Usage
                 PushMacNotice.KEEP_AWAKE -> Kind.KeepAwake
                 PushMacNotice.GENERATE -> Kind.Generate
+                PushMacNotice.SIGNIN -> Kind.SignIn
                 TALK -> Kind.Talk
                 else -> null
             }

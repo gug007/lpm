@@ -11,6 +11,7 @@ enum NotificationTargetKind: String {
     case keepAwake
     case newTab
     case generate
+    case signin
     case talk
 }
 
@@ -23,9 +24,9 @@ struct NotificationOpenTarget: Equatable {
     init?(userInfo: [AnyHashable: Any]) {
         let serverId = (userInfo["serverId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let target = NotificationTargetKind(rawValue: userInfo["target"] as? String ?? "") ?? .project
-        // The weekly recap, Usage, Keep awake, Talk and an `lpm generate` request
-        // belong to the Mac, not to one of its projects.
-        if [.recap, .usage, .keepAwake, .generate, .talk].contains(target) {
+        // The weekly recap, Usage, Keep awake, Talk and an `lpm generate` or
+        // `lpm signin` request belong to the Mac, not to one of its projects.
+        if [.recap, .usage, .keepAwake, .generate, .signin, .talk].contains(target) {
             self.serverId = serverId
             self.project = ""
             self.kind = target
@@ -39,7 +40,7 @@ struct NotificationOpenTarget: Equatable {
             itemId = (userInfo["terminalId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         case .automation:
             itemId = (userInfo["automationId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        case .project, .recap, .changes, .usage, .keepAwake, .newTab, .generate, .talk:
+        case .project, .recap, .changes, .usage, .keepAwake, .newTab, .generate, .signin, .talk:
             itemId = nil
         }
         self.serverId = serverId

@@ -1,0 +1,84 @@
+package cx.lpm.mobile.core.model
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SignInRequestTest {
+    private fun request(json: String): SignInRequest =
+        SignInRequest.parse(Json.parseToJsonElement(json).jsonObject)!!
+
+    @Test
+    fun `reads the saved login the Mac would type in`() {
+        val request = request(
+            """{"id":"s3","agent":"Codex","project":"storefront","site":"console.acme.dev",
+                "stage":"asking","login":{"username":"dev@acme.dev","rule":"touchId","code":"key",
+                "shared":false,"canFill":true,"sensitive":false},"note":""}"""
+        )
+        assertTrue(request.fillable)
+        assertEquals("dev@acme.dev", request.login?.username)
+        assertTrue(request.login?.faceId == true)
+        assertEquals("Saved login · Studio + authenticator code", request.login?.source("Studio"))
+    }
+
+    @Test
+    fun `can't approve a login the Mac couldn't type`() {
+        val failed = request(
+            """{"id":"s4","site":"github.com","stage":"asking","login":{"username":"dev",
+                "rule":"ask","code":"none","shared":true,"canFill":false},
+                "note":"lpm couldn't sign in by itself: the site didn't take the password; it may have changed."}"""
+        )
+        assertFalse(failed.fillable)
+        assertEquals("Shared login · Studio", failed.login?.source("Studio"))
+        assertEquals(
+            "lpm couldn't sign in by itself: the site didn't take the password; it may have changed.",
+            failed.note
+        )
+        val never = request(
+            """{"id":"s5","site":"github.com","login":{"username":"dev","rule":"self","canFill":true}}"""
+        )
+        assertFalse(never.fillable)
+        assertFalse(request("""{"id":"s6","site":"github.com"}""").fillable)
+    }
+
+    @Test
+    fun `names filling and the code step`() {
+        assertEquals(
+            "Signing Codex in to github.com",
+            request("""{"id":"s7","agent":"Codex","site":"github.com","stage":"filling"}""").title
+        )
+        assertEquals(
+            "Enter the sign-in code",
+            request("""{"id":"s8","site":"github.com","stage":"code"}""").title
+        )
+        assertEquals(
+            "Approve the sign-in",
+            request("""{"id":"s8","site":"github.com","stage":"approving"}""").title
+        )
+    }
+
+    @Test
+    fun `a server's request names the server`() {
+        val server =
+            request("""{"id":"s9","project":"api","site":"github.com","machine":"build-box"}""")
+        assertTrue(server.elsewhere)
+        assertFalse(server.signInThere)
+        assertEquals("build-box", server.machine)
+        assertFalse(request("""{"id":"s10","site":"github.com"}""").elsewhere)
+    }
+
+    @Test
+    fun aPairedMacsRequestKeepsItsLoginThere() {
+        val r = request(
+            """{"id":"s11","project":"web","site":"github.com","machine":"Studio",""" +
+                """"signInThere":true,"login":{"username":"dev","rule":"ask","code":"key",""" +
+                """"canFill":true,"keptOn":"Studio"}}"""
+        )
+        assertTrue(r.elsewhere)
+        assertTrue(r.signInThere)
+        assertEquals("Saved login · Studio + authenticator code", r.login?.source("Laptop"))
+    }
+}

@@ -62,6 +62,7 @@ import cx.lpm.mobile.core.model.ProjectDirContents
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.RemoteMachine
 import cx.lpm.mobile.core.model.ServiceInfo
+import cx.lpm.mobile.core.model.SignInRequest
 import cx.lpm.mobile.core.model.SlashCommand
 import cx.lpm.mobile.core.model.SshHostInfo
 import cx.lpm.mobile.core.model.StatusEntry
@@ -131,6 +132,9 @@ abstract class LpmClientCallbacks {
     var onReadUsage: ((account: String, error: String?) -> Unit)? = null
     var onGenerateRequests: ((requests: List<GenerateRequest>) -> Unit)? = null
     var onAnswerGenerate: ((id: String, error: String?) -> Unit)? = null
+    var onSignInRequests: ((requests: List<SignInRequest>) -> Unit)? = null
+    var onAnswerSignIn: ((id: String, error: String?) -> Unit)? = null
+    var onStopSignins: ((changed: Int, error: String?) -> Unit)? = null
     var onWake: ((ok: Boolean) -> Unit)? = null
     var onSpeech: ((reqId: String, audio: String?, error: String?) -> Unit)? = null
     var onTerminals: ((project: String, terminals: List<TerminalInfo>) -> Unit)? = null

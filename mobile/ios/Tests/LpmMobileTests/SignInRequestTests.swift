@@ -1,0 +1,120 @@
+import XCTest
+@testable import LpmMobile
+
+final class SignInRequestTests: XCTestCase {
+    private let frame = """
+    {"t":"signinRequests","requests":[{"id":"s1","agent":"Codex","project":"storefront","site":"console.acme.dev",\
+    "url":"https://console.acme.dev","reason":"Publish the 2.4 release notes","browser":"lpm","stage":"asking"},\
+    {"id":"","site":"dropped.dev"}]}
+    """
+
+    func testReadsTheMacsListAndDropsOneWithoutAnId() {
+        guard case .signinRequests(let list) = Wire.Inbound.parse(frame) else { return XCTFail("not a sign-in list") }
+        XCTAssertEqual(list.map(\.id), ["s1"])
+        XCTAssertEqual(list[0].title, "Codex wants to sign in to console.acme.dev")
+        XCTAssertEqual(list[0].place, "the agent browser")
+        XCTAssertFalse(list[0].signingIn)
+    }
+
+    func testNamesSigningInAndTheUsersOwnChrome() {
+        let request = SignInRequest(["id": "s2", "site": "github.com", "browser": "my-chrome", "stage": "signingIn"])!
+        XCTAssertEqual(request.title, "Signing in to github.com")
+        XCTAssertEqual(request.place, "your Chrome")
+        XCTAssertEqual(request.waiter, "The agent")
+    }
+
+    func testAnAnswerTheMacRefusedSaysWhy() {
+        let refused = #"{"t":"answerSignin","id":"s1","ok":false,"error":"that request is gone"}"#
+        guard case .answerSignin(let id, let error) = Wire.Inbound.parse(refused) else { return XCTFail("not an answer") }
+        XCTAssertEqual(id, "s1")
+        XCTAssertEqual(error, "that request is gone")
+    }
+
+    func testSendsTheDecision() throws {
+        let sent = try JSONSerialization.jsonObject(with: Data(Wire.answerSignin(id: "s1", decision: "self").utf8)) as? [String: String]
+        XCTAssertEqual(sent, ["t": "answerSignin", "id": "s1", "decision": "self"])
+    }
+
+    func testReadsTheSavedLoginTheMacWouldTypeIn() {
+        let request = SignInRequest([
+            "id": "s3", "agent": "Codex", "project": "storefront", "site": "console.acme.dev", "stage": "asking",
+            "login": ["username": "dev@acme.dev", "rule": "touchId", "code": "key", "shared": false, "canFill": true, "sensitive": false],
+            "note": "",
+        ])!
+        XCTAssertTrue(request.fillable)
+        XCTAssertEqual(request.login?.username, "dev@acme.dev")
+        XCTAssertTrue(request.login?.faceID ?? false)
+        XCTAssertEqual(request.login?.source(mac: "Studio"), "Saved login · Studio + authenticator code")
+    }
+
+    func testCantApproveALoginTheMacCouldntType() {
+        let failed = SignInRequest([
+            "id": "s4", "site": "github.com", "stage": "asking",
+            "login": ["username": "dev", "rule": "ask", "code": "none", "shared": true, "canFill": false],
+            "note": "lpm couldn't sign in by itself: the site didn't take the password; it may have changed.",
+        ])!
+        XCTAssertFalse(failed.fillable)
+        XCTAssertEqual(failed.login?.source(mac: "Studio"), "Shared login · Studio")
+        let never = SignInRequest(["id": "s5", "site": "github.com", "login": ["username": "dev", "rule": "self", "canFill": true]])!
+        XCTAssertFalse(never.fillable)
+        XCTAssertFalse(SignInRequest(["id": "s6", "site": "github.com"])!.fillable)
+    }
+
+    func testAServersRequestNamesTheServer() {
+        let request = SignInRequest(["id": "s9", "project": "api", "site": "github.com", "machine": "build-box"])!
+        XCTAssertTrue(request.elsewhere)
+        XCTAssertFalse(request.signInThere)
+        XCTAssertEqual(request.machine, "build-box")
+        XCTAssertFalse(SignInRequest(["id": "s10", "site": "github.com"])!.elsewhere)
+    }
+
+    func testAPairedMacsRequestKeepsItsLoginThere() {
+        let request = SignInRequest([
+            "id": "s11", "project": "web", "site": "github.com", "machine": "Studio", "signInThere": true,
+            "login": ["username": "dev", "rule": "ask", "code": "key", "canFill": true, "keptOn": "Studio"],
+        ])!
+        XCTAssertTrue(request.elsewhere)
+        XCTAssertTrue(request.signInThere)
+        XCTAssertEqual(request.login?.source(mac: "Laptop"), "Saved login · Studio + authenticator code")
+    }
+
+    func testNamesFillingAndTheCodeStep() {
+        XCTAssertEqual(SignInRequest(["id": "s7", "agent": "Codex", "site": "github.com", "stage": "filling"])!.title, "Signing Codex in to github.com")
+        XCTAssertEqual(SignInRequest(["id": "s8", "site": "github.com", "stage": "code"])!.title, "Enter the sign-in code")
+        XCTAssertEqual(SignInRequest(["id": "s8", "site": "github.com", "stage": "approving"])!.title, "Approve the sign-in")
+    }
+
+    func testSendsAlwaysAndTheCodeOnlyWhenGiven() throws {
+        func sent(_ frame: String) throws -> NSDictionary? {
+            try JSONSerialization.jsonObject(with: Data(frame.utf8)) as? NSDictionary
+        }
+        XCTAssertEqual(try sent(Wire.answerSignin(id: "s1", decision: "allow", always: true)),
+                       ["t": "answerSignin", "id": "s1", "decision": "allow", "always": true])
+        XCTAssertEqual(try sent(Wire.answerSignin(id: "s1", decision: "code", code: "482913")),
+                       ["t": "answerSignin", "id": "s1", "decision": "code", "code": "482913"])
+    }
+
+    @MainActor
+    func testShowsASetAsideRequestAgainWhenTheSiteAsksForACode() {
+        let store = SignInStore()
+        let asking = SignInRequest(["id": "s9", "site": "github.com", "stage": "asking"])!
+        store.apply([asking])
+        store.setAside(asking)
+        XCTAssertNil(store.shown)
+        store.apply([SignInRequest(["id": "s9", "site": "github.com", "stage": "filling"])!])
+        XCTAssertNil(store.shown)
+        store.apply([SignInRequest(["id": "s9", "site": "github.com", "stage": "code"])!])
+        XCTAssertEqual(store.shown?.id, "s9")
+    }
+
+    @MainActor
+    func testShowsASetAsideRequestAgainWhenTheSiteWaitsForApproval() {
+        let store = SignInStore()
+        let code = SignInRequest(["id": "s10", "site": "github.com", "stage": "code"])!
+        store.apply([code])
+        store.setAside(code)
+        XCTAssertNil(store.shown)
+        store.apply([SignInRequest(["id": "s10", "site": "github.com", "stage": "approving"])!])
+        XCTAssertEqual(store.shown?.id, "s10")
+    }
+}

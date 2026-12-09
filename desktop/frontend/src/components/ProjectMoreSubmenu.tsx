@@ -1,4 +1,4 @@
-import { Columns2, FolderSync, SlidersHorizontal } from "lucide-react";
+import { Columns2, FolderSync, Globe, SlidersHorizontal } from "lucide-react";
 import {
   BrainIcon,
   CheckSquareIcon,
@@ -39,6 +39,8 @@ export interface ProjectMoreSubmenuProps {
   onOpenNotes: () => void;
   onOpenAI: () => void;
   onOpenMemory: () => void;
+  // Omitted for a project whose agents browse on another computer.
+  onOpenSites?: () => void;
   // Omitted unless another connected computer holds the same project.
   onSyncIgnored?: () => void;
   onDetach: () => void;
@@ -65,6 +67,7 @@ export function ProjectMoreSubmenu({
   onOpenNotes,
   onOpenAI,
   onOpenMemory,
+  onOpenSites,
   onSyncIgnored,
   onDetach,
   onAttach,
@@ -109,6 +112,9 @@ export function ProjectMoreSubmenu({
           onManage={onManageClaudeAccounts}
           onClose={onClose}
         />
+      )}
+      {onOpenSites && (
+        <ContextMenuItem label="Browser & Sign-ins" icon={<Globe size={14} />} onClick={close(onOpenSites)} />
       )}
       <ContextMenuSubmenu label="Project files" icon={<FileIcon size={14} />}>
         <ContextMenuItem label="Edit Config" icon={<SettingsIcon />} shortcut={chordLabel({ key: "e", meta: true })} onClick={close(onEditConfig)} />
