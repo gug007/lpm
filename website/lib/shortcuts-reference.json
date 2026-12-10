@@ -26,6 +26,27 @@
           }
         },
         {
+          "id": "palette",
+          "macos": {
+            "id": "palette",
+            "label": "Find anything",
+            "description": "Projects, tabs, services, actions, skills, to-dos, settings and chats",
+            "keys": "⌘K"
+          },
+          "windows": {
+            "id": "palette",
+            "label": "Find anything",
+            "description": "Projects, tabs, services, actions, skills, to-dos, settings and chats",
+            "keys": "Ctrl+Shift+K"
+          },
+          "linux": {
+            "id": "palette",
+            "label": "Find anything",
+            "description": "Projects, tabs, services, actions, skills, to-dos, settings and chats",
+            "keys": "Ctrl+Shift+K"
+          }
+        },
+        {
           "id": "jump-project",
           "macos": {
             "id": "jump-project",
@@ -65,6 +86,27 @@
             "label": "Show or hide the sidebar",
             "description": "Gives the terminals the whole window",
             "keys": "Ctrl+Shift+B"
+          }
+        },
+        {
+          "id": "board",
+          "macos": {
+            "id": "board",
+            "label": "Show or hide the board",
+            "description": "Every agent at work as a card. Esc goes back too",
+            "keys": "⌘⇧B"
+          },
+          "windows": {
+            "id": "board",
+            "label": "Show or hide the board",
+            "description": "Every agent at work as a card. Esc goes back too",
+            "keys": "Ctrl+Alt+Shift+B"
+          },
+          "linux": {
+            "id": "board",
+            "label": "Show or hide the board",
+            "description": "Every agent at work as a card. Esc goes back too",
+            "keys": "Ctrl+Alt+Shift+B"
           }
         },
         {
@@ -218,6 +260,27 @@
             "label": "Terminal or chat",
             "description": "Shows a Claude Code or Codex tab as a chat, or back as its terminal",
             "keys": "Ctrl+Alt+Shift+Y"
+          }
+        },
+        {
+          "id": "collapse-chat",
+          "macos": {
+            "id": "collapse-chat",
+            "label": "Collapse the chat",
+            "description": "Shuts every step, agent and file you opened in the chat",
+            "keys": "⌘⌥X"
+          },
+          "windows": {
+            "id": "collapse-chat",
+            "label": "Collapse the chat",
+            "description": "Shuts every step, agent and file you opened in the chat",
+            "keys": "Ctrl+Alt+X"
+          },
+          "linux": {
+            "id": "collapse-chat",
+            "label": "Collapse the chat",
+            "description": "Shuts every step, agent and file you opened in the chat",
+            "keys": "Ctrl+Alt+X"
           }
         },
         {

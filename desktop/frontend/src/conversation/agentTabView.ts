@@ -1,5 +1,6 @@
 import type { AgentSessionRef } from "../agentSession";
 import { agentSessionOf } from "../agentSession";
+import { forkedFromOf } from "../forkSession";
 import type { KeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { chordLabel } from "../keys";
 import { isTerminalTab, type TerminalInstance } from "../paneTree";
@@ -40,4 +41,18 @@ export function conversationSessionOf(
   if (!tab || !readable || !isTerminalTab(tab)) return null;
   if (peerSlugOf(tab.id) !== peerSlugOf(projectName)) return null;
   return agentSessionOf(tab);
+}
+
+// The conversation the tab's Chat view reads, fork included, for a view of it
+// away from the tab.
+export function tabChatOf(
+  tab: TerminalInstance | null | undefined,
+  projectName: string,
+  readable: boolean,
+): AgentSessionRef | null {
+  const session = conversationSessionOf(tab, projectName, readable);
+  if (!session) return null;
+  const { provider, sessionId } = session;
+  const forkedFrom = forkedFromOf(tab?.startCmd, sessionId);
+  return forkedFrom ? { provider, sessionId, forkedFrom } : { provider, sessionId };
 }

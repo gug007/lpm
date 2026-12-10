@@ -67,7 +67,7 @@ describe("isReservedShortcut", () => {
   });
 
   it("allows free combos", () => {
-    expect(isReservedShortcut(parseShortcut("cmd+shift+b")!)).toBe(false);
+    expect(isReservedShortcut(parseShortcut("cmd+shift+g")!)).toBe(false);
     expect(isReservedShortcut(parseShortcut("alt+r")!)).toBe(false);
   });
 
@@ -104,7 +104,7 @@ describe("reserved shortcuts off macOS", () => {
     expect(reservedShortcutMessage(parseShortcut("cmd+alt+arrowdown")!, undefined, true)).toBe(
       "⌘⌥↓ is reserved by lpm",
     );
-    expect(reservedShortcutMessage(parseShortcut("cmd+shift+b")!, undefined, false)).toBeNull();
+    expect(reservedShortcutMessage(parseShortcut("cmd+shift+g")!, undefined, false)).toBeNull();
   });
 
   it("compare physical chords, where ⌘⇧X and ⌘⌥⇧X are the same keys", () => {

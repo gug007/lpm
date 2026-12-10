@@ -16,6 +16,7 @@ use crate::lpm_commands::{
     CommandFs, LocalFs, LpmCommands, ProjectPlace, Snapshot, Stores,
 };
 use crate::lpm_commands_git::{self as git, CLAUDE_ROOT, SHARED_ROOT};
+use crate::lpm_commands_leftovers as leftovers;
 use crate::lpm_commands_local::missing_is_fine;
 use crate::session_memory_scope::memory_owner;
 use std::collections::{BTreeSet, HashSet};
@@ -288,8 +289,11 @@ fn sync_checkout(original: &Path, root: &Path) -> Result<(), String> {
     let mut shared = BTreeSet::new();
     for name in files.into_iter().map(|f| f.name) {
         let target = PathBuf::from(from.location(&name));
-        let free = !held.contains(&name) && !others.contains(&name);
-        if free && can_share(&own, original, &target, &name, was_shared.contains(&name)) {
+        if held.contains(&name) || others.contains(&name) {
+            continue;
+        }
+        leftovers::clear(root, &target, &name, &crate::trash::move_to_trash);
+        if can_share(&own, original, &target, &name, was_shared.contains(&name)) {
             shared.insert(name);
         }
     }

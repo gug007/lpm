@@ -17,6 +17,7 @@ import { useCloseLeftArchived } from "./hooks/useCloseLeftArchived";
 import { useProjectArchiveSync } from "./hooks/useProjectArchiveSync";
 import { useGallerySync } from "./hooks/useGallerySync";
 import { listedProjects } from "./store/openedArchive";
+import { useBoardKeys } from "./components/board/useBoardKeys";
 import { usePortsWiring } from "./components/ports/usePortsWiring";
 import { UsageModal } from "./components/UsageModal";
 import { ScheduledView } from "./components/ScheduledView";
@@ -261,10 +262,11 @@ export default function App() {
     [],
   );
 
-  useKeyboardShortcut({ key: "b", meta: true }, () => {
+  useKeyboardShortcut({ key: "b", meta: true, shift: false }, () => {
     setSidebarCollapsed((v) => !v);
   }, !settingsShown);
   usePortsWiring();
+  useBoardKeys();
   useShortcutsPageKey();
 
   const projectNames = useMemo(() => listed.map((p) => p.name), [listed]);

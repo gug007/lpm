@@ -101,7 +101,7 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
     if (project) document.title = projectDisplayName(project, parentProject);
   }, [project, parentProject]);
 
-  useKeyboardShortcut({ key: "b", meta: true }, () =>
+  useKeyboardShortcut({ key: "b", meta: true, shift: false }, () =>
     setSidebarCollapsed((v) => !v),
   );
   const isFullscreen = useIsFullscreen();

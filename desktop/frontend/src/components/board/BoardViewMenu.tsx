@@ -1,7 +1,13 @@
 import { useRef, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../../agentStatus";
-import { BOARD_GROUPS, PREVIEW_SIZES, type BoardGroup, type BoardPreviewSize } from "../../boardModel";
+import {
+  BOARD_GROUPS,
+  PREVIEW_SIZES,
+  type BoardGroup,
+  type BoardPreviewKind,
+  type BoardPreviewSize,
+} from "../../boardModel";
 import { useBoard } from "../../store/board";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { MenuCheck } from "../ui/MenuCheck";
@@ -11,6 +17,11 @@ const SIZE_OPTIONS = (Object.keys(PREVIEW_SIZES) as BoardPreviewSize[]).map((val
   value,
   label: PREVIEW_SIZES[value].label,
 }));
+
+const KIND_OPTIONS: { value: BoardPreviewKind; label: string }[] = [
+  { value: "chat", label: "Chat" },
+  { value: "terminal", label: "Terminal" },
+];
 
 // Each group in the words and colours the sidebar gives its state.
 const groupLook = (group: BoardGroup) =>
@@ -22,8 +33,8 @@ const SECTION = "px-3 pb-1 pt-2 text-[10.5px] font-medium uppercase tracking-wid
 const LINK =
   "rounded px-1 text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
 
-/** How the board draws its cards: which states show their chat preview, and
- *  how tall a preview stands. */
+/** How the board draws its cards: which states show a preview, whether it shows
+ *  the chat or the terminal, and how tall it stands. */
 export function BoardViewMenu({ counts }: { counts: Partial<Record<BoardGroup, number>> }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -33,6 +44,8 @@ export function BoardViewMenu({ counts }: { counts: Partial<Record<BoardGroup, n
   const toggle = (group: BoardGroup) =>
     setHidden(hidden.includes(group) ? hidden.filter((g) => g !== group) : [...hidden, group]);
   const setSize = useBoard((s) => s.setSize);
+  const kind = useBoard((s) => s.kind);
+  const setKind = useBoard((s) => s.setKind);
   return (
     <>
       <button
@@ -57,7 +70,7 @@ export function BoardViewMenu({ counts }: { counts: Partial<Record<BoardGroup, n
           onClose={() => setOpen(false)}
         >
           <div className="flex items-center justify-between pr-2">
-            <div className={SECTION}>Chat previews</div>
+            <div className={SECTION}>Previews</div>
             <div className="flex items-center gap-0.5 pt-1">
               <button type="button" data-menu-aux="" className={LINK} onClick={() => setHidden([])}>
                 Show all
@@ -85,6 +98,10 @@ export function BoardViewMenu({ counts }: { counts: Partial<Record<BoardGroup, n
             );
           })}
           <div className="my-1 border-t border-[var(--border)]" />
+          <div className={SECTION}>Preview</div>
+          <div className="px-3 pb-2 pt-1">
+            <SegmentedControl value={kind} options={KIND_OPTIONS} onChange={setKind} fullWidth ariaLabel="Preview" />
+          </div>
           <div className={SECTION}>Preview size</div>
           <div className="px-3 pb-2 pt-1">
             <SegmentedControl
@@ -95,8 +112,9 @@ export function BoardViewMenu({ counts }: { counts: Partial<Record<BoardGroup, n
               ariaLabel="Preview size"
             />
           </div>
-          <div className="border-t border-[var(--border)] px-3 pb-1.5 pt-2 text-[11px] leading-snug text-[var(--text-muted)]">
-            The eye button on a card shows or hides just that card's preview.
+          <div className="max-w-[340px] border-t border-[var(--border)] px-3 pb-1.5 pt-2 text-[11px] leading-snug text-[var(--text-muted)]">
+            The eye button on a card shows or hides just that card's preview. Chat works for Claude Code and
+            Codex; other agents show their terminal.
           </div>
         </ContextMenuShell>
       )}

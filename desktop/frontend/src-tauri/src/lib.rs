@@ -282,6 +282,7 @@ mod lpm_commands_folds;
 mod lpm_commands_git;
 mod lpm_commands_import;
 mod lpm_commands_layout;
+mod lpm_commands_leftovers;
 mod lpm_commands_local;
 mod lpm_commands_mark;
 mod lpm_commands_migrate;

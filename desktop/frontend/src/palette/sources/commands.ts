@@ -12,6 +12,7 @@ export interface CommandActs {
   connectPhone: () => void;
   feedback: () => void;
   toggleSidebar: () => void;
+  board: () => void;
   projectView: (project: string, target: ProjectDetailTarget) => void;
   skillsTab: (project: string, view: SkillsTabView) => void;
 }
@@ -34,6 +35,13 @@ const APP_COMMANDS: CommandDef[] = [
   { id: "terminals", title: "Terminals", keywords: "shell global", run: (a) => a.view("terminals") },
   { id: "automations", title: "Automations", keywords: "jobs schedule cron triggers", run: (a) => a.view("scheduled") },
   { id: "ports", title: "Ports", keywords: "listening localhost", shortcut: cmd("y"), run: (a) => a.view("ports") },
+  {
+    id: "board",
+    title: "Board",
+    keywords: "agents cards overview grid all projects",
+    shortcut: cmd("b", { shift: true }),
+    run: (a) => a.board(),
+  },
   { id: "archive", title: "Archive", keywords: "archived projects", run: (a) => a.view("archive") },
   { id: "gallery", title: "Gallery", keywords: "images video", run: (a) => a.view("gallery") },
   { id: "usage", title: "Usage", keywords: "limits tokens cost", run: (a) => a.usage() },

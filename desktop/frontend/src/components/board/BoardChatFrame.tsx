@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, SquareArrowOutUpRight, X } from "lucide-react";
 import { useEventListener } from "../../hooks/useEventListener";
+import { keysBelongElsewhere } from "./boardKeys";
 
 // Where the chat's project view stands over the board: ProjectColumns moves its
 // wrapper here, so the project's live terminals never remount.
@@ -8,16 +9,6 @@ export const BOARD_CHAT_PANEL =
 
 const ROUND =
   "pointer-events-auto flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] shadow-lg transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
-
-// Keys meant for what has focus: the terminal takes Esc and arrows as its own,
-// and so do fields, menus and dialogs.
-function keysBelongElsewhere(e: KeyboardEvent): boolean {
-  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return true;
-  const target = e.target instanceof Element ? e.target : null;
-  if (target?.closest("input, textarea, select, [contenteditable], .xterm, .monaco-editor, [data-text-scope]"))
-    return true;
-  return document.querySelector("[data-context-menu], [data-modal-overlay]") !== null;
-}
 
 interface BoardChatFrameProps {
   /** The card's place on the board, -1 once it has left it. */

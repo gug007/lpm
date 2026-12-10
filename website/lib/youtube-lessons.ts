@@ -324,6 +324,13 @@ const LESSONS = {
       "Let Claude Code and Codex sign in to websites like Sentry, Linear or GitHub when a session expires, without ever pasting your password into the chat.",
     uploadDate: "2026-12-09T09:00:00+00:00",
   },
+  "lpm-board-every-agent": {
+    id: "eSthfTnolZg",
+    name: "See All Your AI Coding Agents at Once (Claude Code, Codex & More)",
+    description:
+      "Run Claude Code, Codex, Gemini, OpenCode and other AI coding agents in parallel, and see all of them on a single board: who needs you, who's working, who's done. Here, sixteen at once.",
+    uploadDate: "2026-12-10T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

@@ -3,13 +3,15 @@ import { Eye, EyeOff, Maximize2 } from "lucide-react";
 import { PAUSED_TONE } from "../../agentPause";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../../agentStatus";
 import { openBoardChat } from "../../boardChat";
-import { previewShown, type BoardCard as Card } from "../../boardModel";
+import { PREVIEW_SIZES, previewShown, type BoardCard as Card } from "../../boardModel";
 import { useBoard } from "../../store/board";
+import { useTerminalTargets } from "../../store/terminalTargets";
 import { AgentShellChip } from "../AgentShellChip";
 import { AgentStateIcon } from "../AgentStateIcon";
 import { SidebarAgentElapsed } from "../SidebarAgentElapsed";
+import { BoardCardChat } from "./BoardCardChat";
 import { BoardCardMeta } from "./BoardCardMeta";
-import { BoardCardPreview, PREVIEW_NOTE } from "./BoardCardPreview";
+import { BoardCardPreview, PREVIEW_NOTE, previewHeight } from "./BoardCardPreview";
 import { BoardCardReply } from "./BoardCardReply";
 
 const BORDER: Partial<Record<Card["group"], string>> = {
@@ -21,12 +23,19 @@ const ICON_BUTTON =
   "flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
 
 /** One agent on the board: its task named in the colour of its state, as the
- *  sidebar names it, where it runs, its last output and a way to answer it. A
- *  click opens its chat over the board. */
+ *  sidebar names it, where it runs, its chat or its terminal's last lines and a
+ *  way to answer it. A click opens its chat over the board. */
 export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card: Card; projectLabel: string }) {
   const { agent, group } = card;
   const shown = useBoard((s) => previewShown(card, s.hidden, s.overrides));
   const setPreview = useBoard((s) => s.setPreview);
+  // An agent whose chat can't be read from here (one that isn't Claude Code or
+  // Codex, or a tab this window never opened) shows its terminal.
+  const chat = useTerminalTargets((s) =>
+    s.byProject[card.project.name]?.find((t) => t.id === agent.terminalId)?.chat ?? null,
+  );
+  const asChat = useBoard((s) => s.kind === "chat");
+  const rows = useBoard((s) => PREVIEW_SIZES[s.size].rows);
   const seen = group === "seen";
   const tone = seen ? "text-[var(--text-primary)]" : agent.pause ? PAUSED_TONE : AGENT_STATE_TONE[agent.state];
   const state = `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
@@ -82,10 +91,18 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card:
       </div>
       <BoardCardMeta project={card.project} projectLabel={projectLabel} />
       {shown &&
-        (agent.terminalId ? (
+        (asChat && chat ? (
+          <BoardCardChat
+            project={card.project.name}
+            session={chat}
+            live={agent.state === "working" || agent.state === "needs-you"}
+          />
+        ) : agent.terminalId ? (
           <BoardCardPreview terminalId={agent.terminalId} />
         ) : (
-          <div className={`${PREVIEW_NOTE} h-10`}>Its tab is closed</div>
+          <div style={{ height: previewHeight(rows) }} className={PREVIEW_NOTE}>
+            Its tab is closed
+          </div>
         ))}
       {agent.state === "needs-you" && agent.terminalId && (
         <BoardCardReply terminalId={agent.terminalId} agentName={agent.provider} />

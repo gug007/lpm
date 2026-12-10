@@ -31,6 +31,11 @@ export async function openBoardCardFull(card: BoardCard): Promise<void> {
   await reveal(card.project.name, card.agent.terminalId);
 }
 
+export function showBoard(): void {
+  useBoard.getState().closeChat();
+  useAppStore.getState().setView("board");
+}
+
 export function toggleBoard(): void {
   const app = useAppStore.getState();
   useBoard.getState().closeChat();

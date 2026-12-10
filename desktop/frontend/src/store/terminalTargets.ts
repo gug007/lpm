@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { AgentSessionRef } from "../agentSession";
 
 // Every terminal tab this window has mounted, and how to put a prompt into one.
 //
@@ -25,6 +26,8 @@ export interface TerminalTargetInfo {
   pinned?: boolean;
   // Its agent was quit and the tab is a plain shell now.
   ended?: boolean;
+  // The conversation its Chat view reads, where that's readable from here.
+  chat?: AgentSessionRef | null;
 }
 
 interface TerminalTargetsState {
@@ -62,9 +65,14 @@ function sameTargets(a: TerminalTargetInfo[], b: TerminalTargetInfo[]): boolean 
         t.historyKey === b[i].historyKey &&
         t.agent === b[i].agent &&
         t.pinned === b[i].pinned &&
-        t.ended === b[i].ended,
+        t.ended === b[i].ended &&
+        sameChat(t.chat, b[i].chat),
     )
   );
+}
+
+function sameChat(a: AgentSessionRef | null | undefined, b: AgentSessionRef | null | undefined): boolean {
+  return a?.provider === b?.provider && a?.sessionId === b?.sessionId && a?.forkedFrom === b?.forkedFrom;
 }
 
 // Kept out of the store: a submit isn't render state, and it must stay reachable

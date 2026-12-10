@@ -9,6 +9,8 @@ export type BoardGroup = "needs-you" | "error" | "done" | "working" | "seen";
 export type BoardScope = "project" | "all";
 export type BoardSort = "status" | "manual";
 export type BoardPreviewSize = "small" | "medium" | "large";
+/** What a card's preview shows: its agent's chat, or the last lines of its terminal. */
+export type BoardPreviewKind = "chat" | "terminal";
 
 /** The groups in the order a board sorted by status shows them: what waits on
  *  the user first, then what went wrong, then what just landed. */

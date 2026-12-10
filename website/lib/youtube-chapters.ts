@@ -488,4 +488,15 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [99, "See and stop sign-ins"],
     ],
   },
+  "lpm-board-every-agent": {
+    seconds: 94,
+    chapters: [
+      [0, "Intro"],
+      [17, "The board"],
+      [28, "Status"],
+      [41, "Find and answer"],
+      [54, "All projects and chat"],
+      [73, "View"],
+    ],
+  },
 };

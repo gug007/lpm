@@ -3,10 +3,11 @@ import { useMiniViewScreen } from "../../hooks/useMiniViewScreen";
 import { useBoard } from "../../store/board";
 
 // The mini view's own type: 15px lines, 6px above and below.
-const BOX =
-  "overflow-hidden border-t border-[var(--border)] bg-[var(--terminal-bg)] px-3 py-1.5 text-[10.5px] leading-[15px]";
-const LINE_HEIGHT = 15;
-const PADDING = 12;
+export const PREVIEW_FRAME = "overflow-hidden border-t border-[var(--border)] px-3 py-1.5 leading-[15px]";
+export const previewHeight = (rows: number) => rows * 15 + 12;
+/** What scrolled up fades out under the card's head. */
+export const PREVIEW_FADE = "[mask-image:linear-gradient(to_bottom,transparent,black_18px)]";
+const BOX = `${PREVIEW_FRAME} bg-[var(--terminal-bg)] text-[10.5px]`;
 
 /** In place of a preview there's no screen for. */
 export const PREVIEW_NOTE = `${BOX} flex items-center justify-center text-[var(--text-muted)]`;
@@ -16,7 +17,7 @@ export const PREVIEW_NOTE = `${BOX} flex items-center justify-center text-[var(-
 export function BoardCardPreview({ terminalId }: { terminalId: string }) {
   const { rows } = PREVIEW_SIZES[useBoard((s) => s.size)];
   const { lines, alive } = useMiniViewScreen(terminalId, rows);
-  const height = rows * LINE_HEIGHT + PADDING;
+  const height = previewHeight(rows);
   if (!alive) {
     return (
       <div style={{ height }} className={PREVIEW_NOTE}>
@@ -27,7 +28,7 @@ export function BoardCardPreview({ terminalId }: { terminalId: string }) {
   return (
     <div
       style={{ height }}
-      className={`${BOX} flex flex-col justify-end font-mono text-[var(--text-secondary)] [mask-image:linear-gradient(to_bottom,transparent,black_18px)]`}
+      className={`${BOX} flex flex-col justify-end font-mono text-[var(--text-secondary)] ${PREVIEW_FADE}`}
     >
       {lines.map((line, i) => (
         <div key={i} className="shrink-0 truncate whitespace-pre">

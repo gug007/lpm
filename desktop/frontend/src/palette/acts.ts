@@ -1,4 +1,5 @@
 import type { AgentSessionSummary } from "../agentSessions";
+import { showBoard } from "../boardChat";
 import { revealSettingsRow } from "../components/settings/revealSettingsRow";
 import { revealTerminal } from "../revealTerminal";
 import { useAppStore, type ProjectDetailTarget, type SettingsTab, type View } from "../store/app";
@@ -91,6 +92,7 @@ export const commandActs: CommandActs = {
   connectPhone: () => app().connectPhone(),
   feedback: () => app().setFeedbackOpen(true),
   toggleSidebar: () => app().setSidebarCollapsed((v) => !v),
+  board: () => showBoard(),
   projectView: (project: string, target: ProjectDetailTarget) => app().openProjectDetailView(project, target),
   skillsTab: (project, view) => {
     app().selectProject(project);

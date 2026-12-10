@@ -315,6 +315,35 @@ fn a_commit_reaching_a_checkout_replaces_the_link_with_gits_copy() {
 }
 
 #[test]
+fn what_git_leaves_of_a_skill_it_stops_holding_makes_way_for_the_link() {
+    let family = Family::new();
+    family.save(&family.original, "publish", "Publish it.\n", None);
+    std::fs::write(family.original.join(".gitignore"), "*.log\n").unwrap();
+    let log = Path::new(".agents/skills/publish/pass.log");
+    std::fs::write(family.original.join(log), "stats\n").unwrap();
+    run_git(&family.original, &["add", "-A"]);
+    run_git(&family.original, &["commit", "-qm", "skill"]);
+    run_git(&family.copy, &["pull", "-q", "origin", "main"]);
+    std::fs::write(family.copy.join(log), "stats\n").unwrap();
+
+    ops::save(
+        &stores_of(&family.home(), &family.original),
+        input("publish", "Publish it.\n", Some(true)),
+        Some(reference("publish")),
+    )
+    .unwrap();
+    run_git(&family.original, &["commit", "-qm", "keep out"]);
+    run_git(&family.copy, &["pull", "-q", "origin", "main"]);
+    assert!(!family.copy.join(".agents/skills/publish/SKILL.md").exists());
+    family.sync();
+
+    assert_eq!(family.names(&family.copy), ["publish"]);
+    assert!(read(family.copy.join(".claude/skills/publish/SKILL.md")).contains("Publish it."));
+    assert_eq!(read(family.copy.join(log)), "stats\n");
+    family.assert_clean(&family.copy);
+}
+
+#[test]
 fn a_skill_git_holds_on_the_checkouts_branch_stays_that_branchs() {
     let family = Family::new();
     family.save(&family.worktree, "branch", "Mine.\n", None);

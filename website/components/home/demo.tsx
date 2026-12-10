@@ -219,6 +219,10 @@ const LESSON_CAPTION: Record<
     heading: "Let Claude Code and Codex sign in to websites",
     blurb: "A short video: save a login for a project's agents, approve Claude's sign-in with one click, and see who signed in, all without the agent seeing the password.",
   },
+  "lpm-board-every-agent": {
+    heading: "See every agent on one board",
+    blurb: "A short video: sixteen agents across projects and copies as cards, the ones that need you first, answered right on the board.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

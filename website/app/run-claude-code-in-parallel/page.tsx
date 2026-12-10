@@ -17,6 +17,7 @@ import {
   youtubeLessonJsonLd,
 } from "@/lib/structured-data";
 import Cli from "./_components/cli";
+import BoardLesson from "./_components/board-lesson";
 import Cta from "./_components/cta";
 import FanOut from "./_components/fan-out";
 import Faq from "./_components/faq";
@@ -87,6 +88,7 @@ const structuredData = [
   ]),
   faqJsonLd(FAQ_ITEMS),
   youtubeLessonJsonLd("parallel-agents"),
+  youtubeLessonJsonLd("lpm-board-every-agent"),
 ];
 
 export default function RunClaudeCodeInParallelPage() {
@@ -102,6 +104,7 @@ export default function RunClaudeCodeInParallelPage() {
       <Lesson />
       <FanOut />
       <KeepTrack />
+      <BoardLesson />
       <ReviewShip />
       <Cli />
       <Limits />

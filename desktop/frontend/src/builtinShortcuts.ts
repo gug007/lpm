@@ -34,6 +34,7 @@ export const BUILTIN_SHORTCUT_GROUPS: BuiltinShortcutGroup[] = [
       { id: "palette", label: "Find anything", description: "Projects, tabs, services, actions, skills, to-dos, settings and chats", keys: cmd("k") },
       { id: "jump-project", label: "Jump to a project", description: "The first nine in the sidebar, in order", keys: `${cmd("1")} – ${cmd("9")}` },
       { id: "sidebar", label: "Show or hide the sidebar", description: "Gives the terminals the whole window", keys: cmd("b") },
+      { id: "board", label: "Show or hide the board", description: "Every agent at work as a card. Esc goes back too", keys: cmd("b", { shift: true }) },
       { id: "config", label: "Edit the project's config", description: "Press again to go back to its terminals", keys: cmd("e") },
       { id: "notes", label: "Project notes", description: "Press again to go back to its terminals", keys: cmd("n", { shift: true }) },
       { id: "ports", label: "Every listening port", description: "Press again to go back to your projects", keys: cmd("y") },

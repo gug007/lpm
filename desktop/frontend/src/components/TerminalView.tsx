@@ -50,7 +50,7 @@ import {
   type UtilityTabKind,
 } from "./terminal/utilityTabToggle";
 import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
-import { AGENT_TAB_VIEW_CHORD, conversationSessionOf, toggleAgentTabView } from "../conversation/agentTabView";
+import { AGENT_TAB_VIEW_CHORD, conversationSessionOf, tabChatOf, toggleAgentTabView } from "../conversation/agentTabView";
 import { usePaneNavKeys } from "../hooks/usePaneNavKeys";
 import { useServicePorts } from "../hooks/useServicePorts";
 import { linkedPorts, movedFromPort } from "../servicePorts";
@@ -581,9 +581,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         agent: t.cli,
         pinned: t.pinned,
         ended: terminalTabs[i]?.agentEnded === true,
+        chat: tabChatOf(terminalTabs[i], projectName, sessionsReachable),
       })),
     );
-  }, [projectName, allTerminals, terminalTabs]);
+  }, [projectName, allTerminals, terminalTabs, sessionsReachable]);
 
   // Withdrawing the list is its own effect, so a change to what the submit below
   // closes over can never take the project out of every picker as a side effect.

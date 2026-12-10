@@ -10,6 +10,7 @@ const acts = (): CommandActs => ({
   connectPhone: vi.fn(),
   feedback: vi.fn(),
   toggleSidebar: vi.fn(),
+  board: vi.fn(),
   projectView: vi.fn(),
   skillsTab: vi.fn(),
 });

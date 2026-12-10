@@ -60,6 +60,7 @@ const READING: Record<YouTubeLessonId, string[]> = {
   "claude-code-video-answer-chat": [docsPath("agents"), AI_AGENTS_PATH],
   "claude-code-cost-per-answer": [TOKEN_USAGE_PATH, CHAT_VIEW_PATH, docsPath("accounts-and-usage")],
   "claude-code-website-login": [WEBSITE_LOGIN_PATH, docsPath("agents"), AI_AGENTS_PATH],
+  "lpm-board-every-agent": [PARALLEL_PATH, docsPath("agents"), docsPath("copies-and-worktrees")],
   "claude-code-codex-nano-banana-images": [docsPath("agents"), AI_AGENTS_PATH],
   "talk-start-agent": [docsPath("copies-and-worktrees"), docsPath("agents"), MOBILE_PATH],
   todos: [docsPath("agents"), docsPath("copies-and-worktrees"), PARALLEL_PATH],

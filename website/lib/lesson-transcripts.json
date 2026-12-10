@@ -7162,5 +7162,119 @@
    123.5,
    "and your password stays with you."
   ]
+ ],
+ "lpm-board-every-agent": [
+  [
+   0.5,
+   "Running Claude Code, Codex and Gemini side by side is fast,"
+  ],
+  [
+   5.2,
+   "until you lose track of which one needs you."
+  ],
+  [
+   8.1,
+   "Here, sixteen agents work across saas-app,"
+  ],
+  [
+   11.4,
+   "four copies of it, and four other projects."
+  ],
+  [
+   14.4,
+   "In the sidebar, that's a long list."
+  ],
+  [
+   17.1,
+   "To see them all at once,"
+  ],
+  [
+   18.6,
+   "click the board button, next to the sidebar toggle."
+  ],
+  [
+   21.5,
+   "Every agent in this project and its copies is now a card,"
+  ],
+  [
+   25.2,
+   "with a live preview of its terminal."
+  ],
+  [
+   28.3,
+   "The title's color is its state,"
+  ],
+  [
+   30.3,
+   "just like in the sidebar."
+  ],
+  [
+   32.3,
+   "Amber needs you, blue is done,"
+  ],
+  [
+   34.6,
+   "and a shimmer means it's still working."
+  ],
+  [
+   37.2,
+   "Sorted by status, the ones that need you come first."
+  ],
+  [
+   41.4,
+   "Point at a card, and its row lights up in the sidebar."
+  ],
+  [
+   45.2,
+   "Point at a row, and its card lights up."
+  ],
+  [
+   47.9,
+   "This agent asks how to handle three TODOs. Pick an answer right on the card,"
+  ],
+  [
+   52.5,
+   "and it gets back to work."
+  ],
+  [
+   54.6,
+   "Switch to All projects, and all sixteen agents show up, from every project."
+  ],
+  [
+   61.1,
+   "Click a card to open its chat right over the board."
+  ],
+  [
+   64.6,
+   "It's the full project view,"
+  ],
+  [
+   66.3,
+   "so you can read everything and reply."
+  ],
+  [
+   68.6,
+   "The arrows step to the next agent. Close it, and you're back on the board."
+  ],
+  [
+   73.1,
+   "Under View, hide the previews of agents that are done,"
+  ],
+  [
+   76.7,
+   "or hide them all, and all sixteen fit on one screen."
+  ],
+  [
+   80.7,
+   "Whether you run Claude Code, Codex,"
+  ],
+  [
+   83.6,
+   "Gemini or OpenCode, every agent sits on one board,"
+  ],
+  [
+   87.1,
+   "and one look tells you which one needs you next."
+  ]
  ]
 }
