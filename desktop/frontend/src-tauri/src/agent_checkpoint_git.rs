@@ -199,8 +199,8 @@ pub(crate) fn uncovered(cwd: &str, repo: &Repo, paths: &[String]) -> bool {
 fn real_path(path: &str) -> String {
     let path = Path::new(path);
     let resolved = match (path.parent(), path.file_name()) {
-        (Some(parent), Some(name)) => std::fs::canonicalize(parent).map(|p| p.join(name)),
-        _ => std::fs::canonicalize(path),
+        (Some(parent), Some(name)) => dunce::canonicalize(parent).map(|p| p.join(name)),
+        _ => dunce::canonicalize(path),
     };
     resolved
         .map(|p| p.to_string_lossy().replace('\\', "/"))

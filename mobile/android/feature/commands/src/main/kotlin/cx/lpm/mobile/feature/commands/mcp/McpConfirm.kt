@@ -23,9 +23,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.commands.McpToast
 import cx.lpm.mobile.core.designsystem.R as DesignR
@@ -108,10 +110,8 @@ internal fun McpToastHost(
     content: @Composable BoxScope.() -> Unit
 ) {
     val dismiss by rememberUpdatedState(onDismiss)
-    val view = LocalView.current
     LaunchedEffect(toast?.id) {
         val shown = toast ?: return@LaunchedEffect
-        view.announceForAccessibility(shown.text)
         delay(VISIBLE_MS)
         dismiss(shown.id)
     }
@@ -138,6 +138,7 @@ private fun ToastCapsule(toast: McpToast) {
         modifier = Modifier
             .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
             .background(Color.Black.copy(alpha = 0.8f), RoundedCornerShape(50))
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 14.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically

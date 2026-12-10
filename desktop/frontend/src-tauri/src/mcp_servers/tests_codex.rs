@@ -121,7 +121,7 @@ fn an_invalid_toml_file_is_named_without_quoting_it() {
 #[test]
 fn a_projects_own_setting_switches_a_global_server_there() {
     let sb = Sandbox::new("codex-override");
-    let trusted = format!("{CONFIG}\n[projects.\"{}\"]\ntrust_level = \"trusted\"\n", sb.key());
+    let trusted = format!("{CONFIG}\n[projects.'{}']\ntrust_level = \"trusted\"\n", sb.key());
     sb.write(&sb.codex(), &trusted);
     sb.write(
         &sb.root().join(".codex").join("config.toml"),
