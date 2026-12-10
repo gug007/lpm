@@ -57,7 +57,7 @@ export function SidebarOriginMark({ root }: { root: string }) {
   if (!entry) return null;
   if (entry.running) {
     return (
-      <span className={`ml-auto flex shrink-0 items-center ${QUIET}`} title="Catching up with origin…">
+      <span className={`ml-auto inline-flex shrink-0 items-center ${QUIET}`} title="Catching up with origin…">
         <SpinnerIcon />
       </span>
     );
@@ -78,7 +78,7 @@ export function SidebarOriginMark({ root }: { root: string }) {
         <span
           ref={heldRef}
           {...(card ? popup.trigger : {})}
-          className="ml-auto flex shrink-0 items-center text-[11px] font-medium tabular-nums opacity-60"
+          className="ml-auto inline-flex shrink-0 items-center text-[11px] font-medium tabular-nums opacity-60"
           title={card ? undefined : originHeldTitle(mark, entry.status)}
         >
           {markText(mark, QUIET)}
@@ -98,10 +98,10 @@ export function SidebarOriginMark({ root }: { root: string }) {
   }
   return (
     <span
-      className="ml-auto flex shrink-0 items-center text-[11px] font-medium tabular-nums"
+      className="ml-auto inline-flex shrink-0 items-center text-[11px] font-medium tabular-nums"
       title={originMarkTitle(mark, entry.status.branch)}
     >
-      <span className="flex items-center group-hover:hidden">
+      <span className="inline-flex items-center group-hover:hidden">
         {markText(mark)}
       </span>
       <span aria-hidden="true" className="invisible hidden px-2 group-hover:inline">

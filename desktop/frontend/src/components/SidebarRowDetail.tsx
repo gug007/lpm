@@ -137,7 +137,7 @@ export function SidebarRowDetail({ detail, data, layout, builtIns, chip }: Sideb
       if (!summary) return null;
       const { Icon, color } = VERDICT_ICON[summary.verdict];
       return (
-        <span className="flex shrink-0 items-center" title={checksLabel(summary)}>
+        <span className="inline-flex shrink-0 items-center" title={checksLabel(summary)}>
           <Icon size={11} style={{ color }} aria-label={checksLabel(summary)} />
         </span>
       );
@@ -147,7 +147,7 @@ export function SidebarRowDetail({ detail, data, layout, builtIns, chip }: Sideb
       if (!review) return null;
       const { Icon, color } = REVIEW_ICON[review.state];
       return (
-        <span className="flex shrink-0 items-center" title={reviewHover(review)}>
+        <span className="inline-flex shrink-0 items-center" title={reviewHover(review)}>
           <Icon size={11} style={{ color }} aria-label={reviewLabel(review)} />
         </span>
       );
