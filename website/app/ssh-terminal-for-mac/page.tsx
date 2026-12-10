@@ -15,20 +15,25 @@ import Cta from "./_components/cta";
 import Faq from "./_components/faq";
 import Features from "./_components/features";
 import Hero from "./_components/hero";
+import HowToSsh from "./_components/how-to-ssh";
 import Problem from "./_components/problem";
 import Workflows from "./_components/workflows";
 import { SSH_DEMO } from "./_components/demo-tour";
 
-const TITLE = "SSH Terminal for Mac with Built-In Port Forwarding";
+const TITLE = "SSH Terminal for Mac: Connect, Ports, Port Forwarding";
 const DESCRIPTION =
-  "Reads your ~/.ssh/config hosts, forwards remote ports to localhost on its own, and streams remote dev-box services into panes. No hand-typed ssh -L.";
+  "How to SSH from the Mac terminal: ssh user@host, ssh -p for another port, ~/.ssh/config hosts, Remote Login. lpm then forwards remote ports for you.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   keywords: [
-    "mac ssh client",
     "ssh terminal for mac",
+    "ssh mac terminal",
+    "ssh in mac terminal",
+    "mac ssh port",
+    "macos ssh",
+    "mac ssh client",
     "ssh client for mac",
     "ssh app for mac",
     "macos ssh terminal",
@@ -60,6 +65,8 @@ const structuredData = [
     path: SSH_TERMINAL_MAC_PATH,
     about: [
       "SSH terminal for Mac",
+      "how to SSH from the Mac terminal",
+      "SSH port on macOS",
       "macOS SSH client",
       "remote port forwarding",
       "~/.ssh/config host picker",
@@ -80,6 +87,7 @@ export default function SshTerminalForMacPage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
+      <HowToSsh />
       <DemoSection {...SSH_DEMO} />
       <Problem />
       <Features />

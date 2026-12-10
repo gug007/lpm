@@ -1,8 +1,13 @@
 export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
-    question: "How do I check my Claude Code usage?",
+    question: "How do I check how much Claude Code usage I have left?",
     answer:
-      "Run /usage in Claude Code. On a Pro, Max, Team or Enterprise plan it shows your plan usage bars with reset times and a breakdown of what used your limits; with an API key it shows the session's tokens and cost. You can also open claude.ai Settings > Usage, or, on Pro and Max, put the 5-hour and weekly percentages in your statusline. On Pro and Max, lpm shows the same two windows as live meters with a pace verdict, next to your token totals by project.",
+      "Run /usage in Claude Code. On a Claude plan it shows how much of your 5-hour and weekly limits you've used, with reset times and a breakdown of what used them; with an API key it shows the session's tokens and cost instead. claude.ai shows the same bars under Settings > Usage. /status shows your version, model and account, not usage. On Pro, Max and Ultra you can also put the percentages in your statusline, and lpm shows them as live meters with a pace verdict, next to your token totals by project.",
+  },
+  {
+    question: "Can I check my Claude usage on the free plan?",
+    answer:
+      "Yes, on claude.ai under Settings > Usage. The free plan has a session limit that resets every five hours, and that page shows it as a bar with the time left, not as tokens. The free plan doesn't include Claude Code, so there's no /usage: Claude Code needs a Pro, Max, Ultra, Team, Enterprise or Console account. Once you use it, /usage shows your plan bars and lpm's Stats view counts the tokens each session used.",
   },
   {
     question:
@@ -18,17 +23,37 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "How does the Claude Code 5-hour limit work?",
     answer:
-      "On a Claude subscription, usage counts against a session window that resets every five hours and a weekly limit across all models. Both are shared with claude.ai, Claude Desktop and the IDE extensions, and Anthropic doesn't publish a token number for either. Max 5x and Max 20x give five and 20 times Pro's per-session allowance. An API-key login has no plan windows: you pay per token, and lpm's Claude card says there are no limits to show.",
+      "On a Claude plan, usage counts against a session window that starts with your first message and resets in full five hours later, plus a weekly limit across all models. Verified Ultra accounts have only the weekly limit. Both are shared with claude.ai, Claude Desktop and the IDE extensions, and Anthropic doesn't publish a token number for either. An API-key login has no plan windows: you pay per token, and lpm's Claude card says there are no limits to show.",
   },
   {
-    question: "How many tokens do you get on Claude Max or Pro?",
+    question: "How many tokens do you get on Claude Pro, Max or Ultra?",
     answer:
-      "Anthropic doesn't publish a token number for any plan. Usage counts against a 5-hour session window and a weekly limit, and Max 5x and Max 20x give five and 20 times Pro's per-session allowance. How far that goes depends on the model and on how much of each request is read from cache. To see what you actually used, run /usage in Claude Code for the percentages, or open lpm's Stats view for token totals by project and session.",
+      "Anthropic doesn't publish a token number for any plan. It describes them as multiples of Pro: Max gives five times Pro's usage every five hours and every week, and Ultra, formerly Max 20x, gives ten times Pro's weekly usage. How far that goes depends on the model, the effort level and how much of each request is read from cache. To see what you actually used, run /usage in Claude Code for the percentages, or open lpm's Stats view for token totals by project and session.",
+  },
+  {
+    question: "What is the token limit in Claude and Claude Code?",
+    answer:
+      "There are two. The context window is how much one conversation can hold: Claude Code's current models run with a 1 million token window by default, and /context shows how full it is. The usage limits are how much you can use over time, set as a 5-hour session and a weekly allowance rather than a token number; /usage shows them as percentages. For a running count, Claude Code shows the current turn's output tokens beside the spinner, and lpm can show the tokens and cost under every Claude Code and Codex answer.",
   },
   {
     question: "How do I get a Claude Code token usage report?",
     answer:
       "Run /stats in Claude Code: it opens the Stats tab of /usage, where r switches between Last 7 days, Last 30 days and All time. For a report split by project, lpm's Stats view totals the input, cached, output and reasoning tokens of every Claude Code and Codex session on this computer, with an estimated cost. If you need JSON to script against, ccusage exports it from the same session files.",
+  },
+  {
+    question: "How many tokens does Claude Code use per day?",
+    answer:
+      "It depends on how you work, and Anthropic sets no daily limit: plans have 5-hour and weekly limits instead. To see your own number, lpm's Stats chart shows Claude Code and Codex tokens per day with a dashed line at your average, and hovering a day shows its estimated cost. ccusage daily prints daily totals in the terminal. Most of a big total is usually cache reads, which count as input but cost far less than new input.",
+  },
+  {
+    question: "How do I track token spend per task across Claude Code and Codex?",
+    answer:
+      "Per answer, in lpm: switch a Claude Code or Codex tab to Chat, click the three dots under a reply, choose Customize footer and turn on Tokens and Cost. Every answer then shows its tokens and estimated cost, and hovering splits them into tokens written, read new and read from cache. Per session and per project, lpm's Stats view adds up both tools. Inside Claude Code, /usage shows the current session's tokens and cost by model, and /clear starts that count over for the next task.",
+  },
+  {
+    question: "How do I see Codex token usage by model?",
+    answer:
+      "Codex's /status shows the session's model and token usage, and /usage shows your account's daily, weekly or cumulative token activity. For totals split by model, ccusage's Codex reports, such as ccusage codex daily, break each day down by model from the session files on your computer; its Codex support is still in beta. In lpm's Stats view, each recent Claude Code and Codex session shows its model, and opening it shows its input, cached, output and reasoning tokens; the cost estimate is priced per model.",
   },
   {
     question: "Can I see token usage in the Claude desktop app?",
@@ -46,14 +71,19 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
       "Yes. Claude Code, claude.ai, Claude Desktop and the IDE extensions draw on one plan allowance. lpm's 5-hour and weekly meters include your claude.ai use too, because the percentages come from Claude Code itself. A separate Fable weekly limit, if your plan has one, shows in /usage and claude.ai Settings > Usage, not in lpm. Its Stats view counts only the Claude Code and Codex sessions on this computer, so claude.ai chats use up your limit without appearing in Stats.",
   },
   {
+    question: "How do I get more Claude usage after hitting the limit?",
+    answer:
+      "On Pro, Max and Ultra, turn on usage credits under Settings > Usage on claude.ai, or run /usage-credits in Claude Code to open that page. Your work then continues at standard API rates, up to any monthly spend limit you set. You can also upgrade, and the new plan's limits apply right away, use a limit reset if you have one, or sign in with a Console account and pay per token. Team and Enterprise members without billing access can send their admin a request with /usage-credits.",
+  },
+  {
     question: "What can I do when I hit my Claude Code or Codex usage limit?",
     answer:
-      "Wait for the reset, use a free reset if you have one, or pay to keep going. Claude Code 2.1.234 and later can wait in the open session and continue the interrupted task after the reset. Anthropic occasionally gives eligible plans a free limit reset, used from Settings > Usage on claude.ai or in Claude Desktop, and Pro and Max can turn on usage credits or upgrade. When Codex hits a limit, the current turn finishes; you can redeem an earned reset from /usage if you have one, Plus and Pro can buy credits, or you can switch to an API key. In lpm, press ⌥↵ (Alt+Enter on Windows and Linux) and choose Limit resets: your next prompt goes out 30 seconds after the window resets, once the agent is idle, in a local Claude Code or Codex terminal.",
+      "Wait for the reset, use a free reset if you have one, or pay to keep going. Claude Code 2.1.234 and later can wait in the open session and continue the interrupted task after the reset, and /rate-limit-options lists the other choices. Anthropic occasionally gives eligible plans a free limit reset, used from Settings > Usage on claude.ai or in Claude Desktop, and paid plans can turn on usage credits or upgrade. When Codex hits a limit, the current turn finishes; you can redeem an earned reset from /usage if you have one, Plus and Pro can buy credits, or you can switch to an API key. In lpm, press ⌥↵ (Alt+Enter on Windows and Linux) and choose Limit resets: your next prompt goes out 30 seconds after the window resets, once the agent is idle, in a local Claude Code or Codex terminal.",
   },
   {
     question: "How much does Claude Code cost, and is lpm's estimate my bill?",
     answer:
-      "Claude Code comes with Claude's Pro and Max plans, which cost $20, $100 or $200 a month in the US as of September 2026; with an API key you pay per token instead. lpm's figure is not a bill. It's what your tokens would cost at the API list prices built into lpm for each model, with cache reads and writes priced separately, so it can lag behind price changes, and Codex prices are approximate. On a subscription, treat it as a yardstick for how heavy your usage is.",
+      "Claude Code comes with Claude's Pro, Max and Ultra plans, which cost $20, $100 and $200 a month in the US as of December 2026, and with Team and Enterprise plans; with an API key you pay per token instead. lpm's figure is not a bill. It's what your tokens would cost at the API list prices built into lpm for each model, with cache reads and writes priced separately, so it can lag behind price changes, and Codex prices are approximate. On a subscription, treat it as a yardstick for how heavy your usage is.",
   },
   {
     question: "Can I see Claude Code token usage by project?",
@@ -73,7 +103,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "Why don't I see my Claude limits in lpm?",
     answer:
-      "Open Usage and press Enable on the Claude card. lpm then wraps the statusline in ~/.claude/settings.json and keeps your existing one running inside it. Limits arrive once a Claude Code session in an lpm terminal gets a reply, and only for Pro and Max logins: Claude Code leaves plan windows out of the statusline data for API-key logins and Team or Enterprise seats, though Stats still counts their tokens. Turning it off restores your previous statusline exactly.",
+      "Open Usage and press Enable on the Claude card. lpm then wraps the statusline in ~/.claude/settings.json and keeps your existing one running inside it. Limits arrive once a Claude Code session in an lpm terminal gets a reply, and only for Pro, Max and Ultra logins: Claude Code leaves plan windows out of the statusline data for API-key logins and Team or Enterprise seats, though Stats still counts their tokens. Turning it off restores your previous statusline exactly.",
   },
   {
     question: "Is lpm an alternative to ccusage or CodexBar?",

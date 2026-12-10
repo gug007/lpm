@@ -10,6 +10,10 @@ const SOURCES = [
     label: "git-clone docs",
   },
   {
+    href: "https://git-scm.com/docs/gitrepository-layout",
+    label: "gitrepository-layout docs",
+  },
+  {
     href: "https://www.gnu.org/software/coreutils/manual/html_node/cp-invocation.html",
     label: "GNU cp --reflink",
   },
@@ -26,8 +30,8 @@ const SOURCES = [
 export default function FactsChecked() {
   return (
     <ComparisonBasis
-      reviewed="September 24, 2026"
-      reviewedIso="2026-09-24"
+      reviewed="December 10, 2026"
+      reviewedIso="2026-12-10"
       sources={SOURCES}
       lpmNote="Git output comes from Git 2.50; every lpm card and row was read from the app's source code."
     />

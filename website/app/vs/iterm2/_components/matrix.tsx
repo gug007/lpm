@@ -16,8 +16,9 @@ const ROWS: MatrixRow[] = [
   },
   {
     label: "Dev servers keep running once the window is gone",
-    lpm: "its own session layer — tmux is neither used nor needed",
-    competitor: "only if you started them under tmux",
+    lpm: "by default, with nothing to turn on — and no tmux",
+    competitor:
+      "after a quit, with session restoration and one advanced setting on — or under tmux",
   },
   {
     label: "Bring up the frontend only, and leave the rest down",
@@ -38,7 +39,7 @@ const ROWS: MatrixRow[] = [
     label: "Seeing what an agent is doing without switching to it",
     lpm: `working, needs you, done or error on the terminal tab — ${STATUS_AGENT_NAMES}`,
     competitor:
-      "working, waiting or idle in the Session Status panel — Claude Code only, since 3.7",
+      "working, waiting, done or error on the tab — Claude Code built in, Codex CLI through hooks you add, any program that reports its own status",
   },
   {
     label: "Project control from any shell or agent",

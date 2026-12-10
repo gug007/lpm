@@ -14,6 +14,45 @@ type QA = {
 
 const FAQS: QA[] = [
   {
+    question: "How do I SSH from the Mac terminal?",
+    answer: (
+      <>
+        Open Terminal and run{" "}
+        <code className="text-xs">ssh user@host</code> with your user name and
+        the server&apos;s name or IP address. macOS includes the OpenSSH
+        client, so there is nothing to install. Confirm the server&apos;s key
+        the first time, then log in with your password or key. To skip the
+        typing next time, add a <code className="text-xs">Host</code> entry to{" "}
+        <code className="text-xs">~/.ssh/config</code> and run{" "}
+        <code className="text-xs">ssh</code> with its name.
+      </>
+    ),
+    answerText:
+      "Open Terminal and run ssh user@host with your user name and the server's name or IP address. macOS includes the OpenSSH client, so there is nothing to install. Confirm the server's key the first time, then log in with your password or key. To skip the typing next time, add a Host entry to ~/.ssh/config and run ssh with its name.",
+  },
+  {
+    question: "How do I SSH to a different port on a Mac?",
+    answer: (
+      <>
+        Add <code className="text-xs">-p</code>:{" "}
+        <code className="text-xs">ssh -p 2222 user@host</code>. To make it
+        stick, put <code className="text-xs">Port 2222</code> under the
+        host&apos;s entry in <code className="text-xs">~/.ssh/config</code>.{" "}
+        <code className="text-xs">scp</code> takes the port as a capital{" "}
+        <code className="text-xs">-P</code>. In lpm, type it in the SSH
+        project&apos;s Port field, or pick the host from your config and lpm
+        fills it in.
+      </>
+    ),
+    answerText:
+      "Add -p: ssh -p 2222 user@host. To make it stick, put Port 2222 under the host's entry in ~/.ssh/config. scp takes the port as a capital -P. In lpm, type it in the SSH project's Port field, or pick the host from your config and lpm fills it in.",
+  },
+  {
+    question: "How do I turn on SSH on my Mac?",
+    answer:
+      "Open System Settings → General → Sharing and turn on Remote Login. The info button beside it shows the ssh command other computers use to reach this Mac, and lets you limit access to chosen users. You only need this to let others in: SSH from your Mac to a server works without it.",
+  },
+  {
     question: "Does lpm replace Termius as my SSH client on Mac?",
     answer: (
       <>

@@ -8,7 +8,10 @@ const CHECKS: { label: string; tmux: boolean }[] = [
   { label: "Starts the project’s services and shows their ports", tmux: false },
   { label: "Shows the diff the agent just wrote", tmux: false },
   { label: "A badge on your Mac when it needs an answer", tmux: false },
+  { label: "Reconnects and reattaches on its own", tmux: false },
 ];
+
+const CODE = "font-mono text-[0.9em]";
 
 const LINK =
   "font-medium text-gray-900 underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:text-gray-100 dark:decoration-gray-700 dark:hover:decoration-gray-100";
@@ -34,17 +37,42 @@ export default function QuickAnswer() {
             The short answer
           </p>
           <h2 className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-            How do you keep Claude Code running after you close your laptop?
+            How do you keep Claude Code running in a persistent session on a
+            remote server?
           </h2>
           <p className="mt-4 text-sm sm:text-base leading-relaxed text-gray-600 dark:text-gray-400">
-            Move the run off the laptop. Put Claude Code or Codex on a Linux
-            server and drive it from your Mac: in lpm, click{" "}
+            Start it inside something that doesn&rsquo;t end with your SSH
+            connection. The classic tool is tmux: on the server, run{" "}
+            <code className={CODE}>tmux new -s agent</code>, start{" "}
+            <code className={CODE}>claude</code> or{" "}
+            <code className={CODE}>codex</code> inside it, detach with Ctrl+B
+            then D, and come back later with{" "}
+            <code className={CODE}>tmux attach -t agent</code>.{" "}
+            <a
+              href="https://code.claude.com/docs/en/remote-control#limitations"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={LINK}
+            >
+              Anthropic&rsquo;s own docs
+            </a>{" "}
+            say the same for a Claude Code session on a remote machine. If the
+            agent stopped anyway,{" "}
+            <code className={CODE}>claude --continue</code> reopens the last
+            conversation in that folder, and{" "}
+            <code className={CODE}>codex resume --last</code> does the same for
+            Codex.
+          </p>
+          <p className="mt-4 text-sm sm:text-base leading-relaxed text-gray-600 dark:text-gray-400">
+            lpm does it without a multiplexer. Click{" "}
             <strong className="font-medium text-gray-900 dark:text-gray-100">
               + → Server → Install lpm there
             </strong>
-            , type <code className="font-mono text-[0.9em]">user@host</code>,
-            and the server&rsquo;s projects join your sidebar while the work
-            stays on the server, lid open or not.
+            , type <code className={CODE}>user@host</code>, and the
+            server&rsquo;s projects join your Mac sidebar. A terminal you open
+            there belongs to the server, not to your connection, so the agent
+            keeps running with your lid closed, and lpm reattaches to it when
+            you come back.
           </p>
 
           <table className="mt-6 w-full overflow-hidden rounded-xl bg-white text-sm ring-1 ring-gray-200 dark:bg-transparent dark:ring-gray-800">
@@ -78,7 +106,7 @@ export default function QuickAnswer() {
 
           <details className="group mt-5">
             <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-gray-900 dark:text-gray-100 [&::-webkit-details-marker]:hidden">
-              The long answer, with the tmux commands
+              The long answer, with the commands
               <ChevronDown
                 className="h-4 w-4 transition-transform group-open:rotate-180"
                 aria-hidden="true"
@@ -91,31 +119,52 @@ export default function QuickAnswer() {
                 has never been starting them there, it&rsquo;s everything
                 around it.
               </p>
-              <CodeBlock filename="The way most people do it">
+              <CodeBlock filename="The classic way">
                 ssh user@build-server{"\n"}
                 tmux new -s agent{"\n"}
-                claude{"\n"}
-                {"# detach, reconnect tomorrow, hope it's all still there"}
+                cd ~/my-project && claude{"\n"}
+                {"# Ctrl+B then D to detach; tmux attach -t agent to come back"}
+              </CodeBlock>
+              <CodeBlock filename="If the agent stopped anyway">
+                {"claude --continue    # the last conversation in this folder"}
+                {"\n"}
+                {"claude --resume      # pick one, or pass its ID or name"}
+                {"\n"}
+                {"codex resume --last  # Codex's last chat in this folder"}
               </CodeBlock>
               <p>
-                That keeps the process alive and gives you back a shell. It
-                doesn&rsquo;t give you the project&rsquo;s services, the ports
-                they came up on, the diff the agent just wrote, or a badge on
-                your Mac the moment it needs an answer.
+                Claude Code also has background sessions of its own:{" "}
+                <code className={CODE}>claude --bg &quot;your task&quot;</code>{" "}
+                starts one that keeps working with no terminal attached, and{" "}
+                <code className={CODE}>claude agents</code> or{" "}
+                <code className={CODE}>claude attach</code> brings it back.
+              </p>
+              <p>
+                One catch for tmux on a systemd server: if logind is set to{" "}
+                <code className={CODE}>KillUserProcesses=yes</code>, logging
+                out ends tmux too, unless your user is listed under{" "}
+                <code className={CODE}>KillExcludeUsers</code>.
+              </p>
+              <p>
+                All of that keeps the process alive and gives you back a shell.
+                It doesn&rsquo;t give you the project&rsquo;s services, the
+                ports they came up on, the diff the agent just wrote, or a badge
+                on your Mac the moment it needs an answer.
               </p>
               <p>
                 lpm takes the same idea and manages the plumbing. Click{" "}
                 <strong className="font-medium text-gray-900 dark:text-gray-100">
                   + → Server → Install lpm there
                 </strong>{" "}
-                and type{" "}
-                <code className="font-mono text-[0.9em]">user@host</code>
+                and type <code className={CODE}>user@host</code>
                 {" — "}lpm installs itself on that server over SSH, pairs the
                 two machines without you copying a secret anywhere, and
-                forwards the connection so nothing new is exposed. From then on
-                the server&rsquo;s projects sit in your Mac sidebar and open in
-                the same window as the local ones — while the work itself stays
-                on the server, lid open or not.
+                forwards the connection so nothing new is exposed. On a systemd
+                server it runs as a service rather than inside your login, so
+                logging out ends nothing. From then on the server&rsquo;s
+                projects sit in your Mac sidebar and open in the same window as
+                the local ones, while the work itself stays on the server, lid
+                open or not.
               </p>
               <p>
                 This is a different thing from{" "}

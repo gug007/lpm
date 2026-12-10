@@ -20,14 +20,14 @@ const ROWS: Row[] = [
   {
     label: "Accounts run at the same time",
     lpm: true,
-    switchers: false,
+    switchers: true,
     manual: true,
     users: false,
   },
   {
     label: "Pinned per project, not per machine",
     lpm: true,
-    switchers: false,
+    switchers: true,
     manual: false,
     users: false,
   },
@@ -67,9 +67,9 @@ const ROWS: Row[] = [
     users: false,
   },
   {
-    label: "No per-terminal exports or scripts to remember",
+    label: "Plain claude in any terminal of a project, no launch command or alias",
     lpm: true,
-    switchers: true,
+    switchers: false,
     manual: false,
     users: true,
   },
@@ -102,7 +102,7 @@ export default function Comparison() {
         <SectionHeader
           eyebrow="How it compares"
           title="Pinning vs. switching"
-          description="Other setups can hold more than one Claude account — but each asks you to swap credentials, remember an env var, or leave the window. lpm points each project at its own account, switches only new sessions on its own, and moves a running conversation when you ask."
+          description="Other setups can hold more than one Claude account — but each asks you to swap stored logins, start Claude through a command or alias, or leave the window. lpm points each project at its own account, switches only new sessions on its own, and moves a running conversation when you ask."
         />
 
         <div className="hidden sm:block rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden">

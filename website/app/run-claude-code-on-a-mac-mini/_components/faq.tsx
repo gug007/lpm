@@ -16,6 +16,11 @@ export const FAQ_ITEMS: FaqItem[] = [
       "Yes. Closing your laptop, letting it sleep or quitting lpm on it only ends the connection: Claude Code and Codex carry on on the Mac mini, which keeps their recent output. When your laptop reconnects, the sidebar marks each finished session done, with how long it worked. If the laptop slept or lost the connection, each terminal carries on from where you left it; after quitting lpm on it, a tab reopens with its recent output on a fresh screen. A session started on the laptop itself still pauses while the laptop is asleep.",
   },
   {
+    question: "Can I run Codex on a Mac mini?",
+    answer:
+      "Yes. On the Mac mini, install it with OpenAI's installer, curl -fsSL https://chatgpt.com/codex/install.sh | sh, or with npm install -g @openai/codex or brew install --cask codex. Then run codex in a project folder and choose Sign in with ChatGPT, or use an API key. Codex needs macOS 12 or newer. In lpm, a Codex tab in a Mac mini project works like a Claude Code one: it runs on the Mac mini, keeps going with your laptop shut, and shows Done when it finishes.",
+  },
+  {
     question: "Whose Claude Code and Codex account, and usage limits, does it use?",
     answer:
       "The Mac mini's. Sessions run with the Claude Code and Codex installed and signed in on the Mac mini, so those accounts do the work and their usage limits are the ones spent. From your laptop, right-click the Mac mini in the sidebar and choose Settings on Mac mini… to add its Claude accounts or sign one in; the sign-in runs in a terminal on the Mac mini. When the same Claude account is signed in on both Macs, lpm passes its usage-limit readings between them, so each shows the latest.",
@@ -29,7 +34,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "What happens to a Codex session if the Mac mini sleeps or restarts?",
     answer:
-      "If the Mac mini sleeps, Codex pauses with everything else on it until it wakes, and your laptop shows the Mac mini as not responding. If it restarts, or lpm quits or updates there, Codex stops mid-task; when you open the project again, its tab resumes the conversation, so you can ask it to carry on. Keep the Mac mini plugged in with Keep this Mac awake on, leave Open at login on in lpm's settings, and turn on Start up automatically after a power failure.",
+      "If the Mac mini sleeps, Codex pauses with everything else on it until it wakes, and your laptop shows the Mac mini as not responding. If it restarts, or lpm quits or updates there, Codex stops mid-task; when you open the project again, its tab resumes the conversation, so you can ask it to carry on. Keep the Mac mini plugged in, turn on Prevent automatic sleeping when the display is off in System Settings → Energy or lpm's Keep awake, leave Open at login on in lpm's settings, and turn on Start up automatically after a power failure.",
+  },
+  {
+    question: "Can a headless Mac mini run Claude Code, with no display attached?",
+    answer:
+      "Yes. Claude Code and Codex need a terminal, not a screen. Sign each in once, at the Mac mini or from afar: codex login --device-auth signs Codex in with a one-time code once device code login is on in your ChatGPT security settings, and lpm on your laptop can run the Claude sign-in in a terminal on the Mac mini (right-click it in your sidebar, then Settings on Mac mini…). Turn on Prevent automatic sleeping when the display is off in System Settings → Energy, then reach it over ssh with Remote Login on, or from lpm on your laptop. After a restart, lpm opens once someone logs in, or on its own with automatic login on.",
   },
   {
     question: "Can I run several Claude Code sessions on the Mac mini?",
@@ -50,6 +60,11 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: "Is the connection between my laptop and the Mac mini encrypted?",
     answer:
       "Yes, when both run a current lpm. The link is TLS, pinned to the Mac mini's own certificate: an invite carries its fingerprint, so it is checked from the first connection, and a different machine at the same address is refused. The two talk directly rather than through a relay of ours, the Mac mini keeps only a hash of each device's token, and you can remove any device's access under + above your projects → Another computer.",
+  },
+  {
+    question: "Which Mac mini do I need for Claude Code?",
+    answer:
+      "Claude Code needs macOS 13 or newer and 4 GB of memory, on Apple silicon or Intel; Codex asks for macOS 12 and recommends 8 GB. The models run on Anthropic's and OpenAI's servers, so the AI doesn't need the Mac mini's memory or GPU. What does use its CPU and memory is your project: the builds, tests and dev servers the agents start, more of them with each session you run at once. Size it for those, as you would a dev machine.",
   },
   {
     question: "Mac mini or a Linux VPS for Claude Code?",

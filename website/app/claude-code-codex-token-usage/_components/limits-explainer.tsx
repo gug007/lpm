@@ -1,4 +1,4 @@
-import { CHECKED, EXPLAINERS } from "./limits-data";
+import { EXPLAINERS, LIMITS_CHECKED } from "./limits-data";
 import { TEXT_LINK } from "./page-styles";
 
 export default function LimitsExplainer() {
@@ -39,7 +39,7 @@ export default function LimitsExplainer() {
         ))}
       </div>
       <p className="mt-4 text-center text-xs text-gray-500 dark:text-gray-400">
-        Checked <time dateTime={CHECKED.iso}>{CHECKED.label}</time>. Allowances
+        Checked <time dateTime={LIMITS_CHECKED.iso}>{LIMITS_CHECKED.label}</time>. Allowances
         change; the linked pages have the current rules.
       </p>
     </div>

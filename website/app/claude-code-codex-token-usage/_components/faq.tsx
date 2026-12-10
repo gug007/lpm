@@ -8,11 +8,16 @@ const CODE_TERMS = [
   "~/.codex/sessions",
   "cleanupPeriodDays",
   "CODEX_HOME",
+  "ccusage codex daily",
+  "ccusage daily",
+  "/rate-limit-options",
+  "/usage-credits",
   "/statusline",
   "/status",
   "/usage",
   "/cost",
   "/stats",
+  "/context",
   "/clear",
 ];
 

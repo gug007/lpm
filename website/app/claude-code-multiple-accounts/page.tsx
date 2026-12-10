@@ -23,13 +23,14 @@ import Features from "./_components/features";
 import Hero from "./_components/hero";
 import Lesson from "./_components/lesson";
 import Problem from "./_components/problem";
+import QuickAnswer from "./_components/quick-answer";
 import Setup from "./_components/setup";
 import SwitchTabLesson from "./_components/switch-tab-lesson";
 import Workflows from "./_components/workflows";
 
-const TITLE = "Use Multiple Claude Code Accounts at Once, No Logout";
+const TITLE = "Run Multiple Claude Code Accounts at the Same Time";
 const DESCRIPTION =
-  "Run several Claude Code accounts on one computer at once: one per project, move a running chat to another account, or let new sessions switch when one runs low.";
+  "Yes, two Claude Code accounts can run at once, one config folder each. lpm pins an account per project, no logout, and switches accounts mid-session.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -41,6 +42,9 @@ export const metadata: Metadata = {
     "claude code second account",
     "switch claude code accounts",
     "claude code account per project",
+    "claude code different account per project",
+    "can i use two claude accounts at the same time",
+    "claude code multiple accounts windows",
     "run two claude code accounts",
     "claude code work and personal account",
     "claude code account switcher alternative",
@@ -53,6 +57,8 @@ export const metadata: Metadata = {
     "log into two claude accounts at the same time",
     "run multiple claude accounts without logging out",
     "claude desktop multiple accounts",
+    "add account to claude desktop",
+    "t3 code multiple claude accounts",
     "multiple claude accounts terms",
   ],
   alternates: {
@@ -106,6 +112,7 @@ export default function ClaudeCodeMultipleAccountsPage() {
       />
       <Hero />
       <AccountsVisual />
+      <QuickAnswer />
       <Problem />
       <Lesson />
       <SwitchTabLesson />

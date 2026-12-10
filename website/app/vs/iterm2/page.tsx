@@ -6,9 +6,8 @@ import { RelatedPages } from "@/components/related-pages";
 import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { ComparisonHero } from "@/components/vs/comparison-hero";
 import { Cta } from "@/components/vs/cta";
-import { Faq, type FaqItem } from "@/components/vs/faq";
+import { Faq } from "@/components/vs/faq";
 import { QuickAnswer } from "@/components/vs/quick-answer";
-import { VS_REVIEWED, VS_REVIEWED_ISO } from "@/components/vs/reviewed";
 import { SectionVideo } from "@/components/vs/section-video";
 import type { VerdictCard } from "@/components/vs/verdict-cards";
 import { WhenToPick } from "@/components/vs/when-to-pick";
@@ -21,24 +20,27 @@ import {
   WORKTREE_AGENTS_PATH,
   vsPath,
 } from "@/lib/links";
+import { checkedLabel } from "@/lib/rival-facts";
 import {
   breadcrumbJsonLd,
   jsonLdString,
   screenRecordingJsonLd,
   webPageJsonLd,
 } from "@/lib/structured-data";
+import { ITERM2_CHECKED } from "./_components/checked";
 import { EmulatorShelf } from "./_components/emulator-shelf";
+import { FAQ_ITEMS } from "./_components/faq-items";
 import { KeepGiveUp } from "./_components/keep-give-up";
 import { Matrix } from "./_components/matrix";
 import { ITERM2_DEMO } from "./_components/demo-tour";
 
 const PATH = vsPath("iterm2");
 
-const TITLE = "iTerm2 Alternative for Mac: Projects, Not Just Panes";
+const TITLE = "iTerm2 Alternatives for Mac: Ghostty, Warp, WezTerm & lpm";
 const DESCRIPTION =
-  "iTerm2 is the better emulator. lpm runs the project instead: one click brings up every service, with Claude Code and Codex in the next tab. Keep both.";
+  "Ghostty, Warp, WezTerm, Kitty and Terminal.app, one honest line each — plus lpm, which runs your projects and coding agents beside whichever you pick.";
 
-const QUESTION = "Is there a real iTerm2 alternative?";
+const QUESTION = "Which iTerm2 alternatives are worth trying on a Mac?";
 
 const PROJECT_FILE = `services:
   storefront: npm run dev
@@ -48,12 +50,17 @@ profiles:
   frontend: [storefront]`;
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: { absolute: TITLE },
   description: DESCRIPTION,
   keywords: [
     "iterm2 alternative",
     "iterm alternative",
     "iterm2 alternative mac",
+    "iterm2 alternatives mac",
+    "iterm2 replacement",
+    "is iterm2 open source",
+    "iterm2 for windows",
+    "iterm2 linux alternative",
     "iterm2 vs lpm",
     "free iterm2 alternative",
     "iterm2 alternative for claude code",
@@ -97,80 +104,6 @@ const VERDICT_CARDS: [VerdictCard, VerdictCard, VerdictCard] = [
   },
 ];
 
-const FAQ_ITEMS: FaqItem[] = [
-  {
-    question: "Is lpm a replacement for iTerm2?",
-    answer:
-      "For most people, no — and it doesn't need to be. iTerm2 is a terminal emulator; lpm is a project manager that happens to have a terminal inside it. If what you want is a better emulator — triggers, smart selection, tmux control mode, the Python API — iTerm2 is the more capable tool and lpm will not match it. If what you want is to stop hand-starting six services every morning, that is the gap lpm fills.",
-  },
-  {
-    question: "Can I keep using iTerm2 alongside lpm?",
-    answer:
-      "Yes, and plenty of people do. Let lpm own the project layer — which project is active, what services are running, duplicating a checkout for a second agent — and keep iTerm2 as the terminal you reach for when you want a scratch shell. They don't conflict: lpm starts and stops ordinary native processes, exactly as you would by hand. lpm has an Open in iTerm action, so the project directory is one click from your own shell.",
-  },
-  {
-    question: "What does lpm do that iTerm2 cannot?",
-    answer: (
-      <>
-        Three things, and not one of them is about the emulator. It writes the
-        service list for you: add the folder and lpm reads package.json, a
-        Procfile, a Gemfile, a compose file and the rest, then lists the
-        services, with a port wherever the framework or the command names one —
-        and Generate with AI hands a redraft to Claude Code, Codex, Gemini CLI or
-        OpenCode. It starts every service at once and puts the
-        port that service is listening on onto that service&apos;s tab. And it
-        copies the project so a second agent works in a checkout of its own
-        instead of overwriting the first one&apos;s files — a standalone copy
-        brings your ignored files and installed packages along, while{" "}
-        <Link
-          href={WORKTREE_AGENTS_PATH}
-          className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white"
-        >
-          a linked worktree starts from the commit, so your .env and node_modules
-          do not come with it
-        </Link>
-        — and either way both copies talk to the same database, and answer on
-        the same ports unless you give each copy its own.
-      </>
-    ),
-    answerText:
-      "Three things, and not one of them is about the emulator. It writes the service list for you: add the folder and lpm reads package.json, a Procfile, a Gemfile, a compose file and the rest, then lists the services, with a port wherever the framework or the command names one — and Generate with AI hands a redraft to Claude Code, Codex, Gemini CLI or OpenCode. It starts every service at once and puts the port that service is listening on onto that service's tab. And it copies the project so a second agent works in a checkout of its own instead of overwriting the first one's files — a standalone copy brings your ignored files and installed packages along, while a linked worktree starts from the commit, so your .env and node_modules do not come with it — and either way both copies talk to the same database, and answer on the same ports unless you give each copy its own.",
-  },
-  {
-    question: "How does lpm compare to Warp, Ghostty, or Kitty?",
-    answer:
-      "Same answer as iTerm2: those are emulators, and lpm is not one. Pick whichever emulator suits you for your own shells — lpm holds the projects and the services either way.",
-  },
-  {
-    question: "Can I run lpm from the iTerm2 command line?",
-    answer: (
-      <>
-        Yes, from an iTerm2 tab like any other shell — but the verbs split in
-        two.{" "}
-        <code className="font-mono text-[0.9em]">lpm start</code>,{" "}
-        <code className="font-mono text-[0.9em]">lpm stop</code>,{" "}
-        <code className="font-mono text-[0.9em]">lpm service web restart</code>,{" "}
-        <code className="font-mono text-[0.9em]">lpm run</code> and{" "}
-        <code className="font-mono text-[0.9em]">lpm duplicate</code> hand the
-        work to the app, so lpm has to be open; with it closed they stop and say
-        so. <code className="font-mono text-[0.9em]">lpm list</code> and{" "}
-        <code className="font-mono text-[0.9em]">lpm logs</code> read your
-        running services themselves, so those two answer from a cold shell.{" "}
-        <code className="font-mono text-[0.9em]">lpm status</code> reports what
-        your agents are doing, which only the app knows, so it needs lpm open
-        too.
-      </>
-    ),
-    answerText:
-      "Yes, from an iTerm2 tab like any other shell — but the verbs split in two. lpm start, lpm stop, lpm service web restart, lpm run and lpm duplicate hand the work to the app, so lpm has to be open; with it closed they stop and say so. lpm list and lpm logs read your running services themselves, so those two answer from a cold shell. lpm status reports what your agents are doing, which only the app knows, so it needs lpm open too.",
-  },
-  {
-    question: "Do I lose my iTerm2 profiles and keybindings?",
-    answer:
-      "The look comes with you; the rest does not. Settings → Terminal reads your default iTerm2 profile and, in one click, gives lpm's terminals its font, size and colors, without changing anything in iTerm2. Your keybindings, your other profiles and every other profile setting do not transfer, and that is a real cost. It is also why the recommendation here is to run both rather than switch.",
-  },
-];
-
 const structuredData = [
   webPageJsonLd({
     title: TITLE,
@@ -178,11 +111,12 @@ const structuredData = [
     path: PATH,
     about: [
       "iTerm2 alternatives for macOS",
+      "Ghostty, Warp, WezTerm, Kitty, Alacritty and Terminal.app",
       "terminal emulator versus project manager",
       "running multiple dev services on a Mac",
       "Claude Code and Codex in a terminal",
     ],
-    dateModified: VS_REVIEWED_ISO,
+    dateModified: ITERM2_CHECKED,
   }),
   breadcrumbJsonLd([
     { name: "Home", path: "/" },
@@ -212,8 +146,8 @@ export default function LpmVsIterm2Page() {
       />
 
       <ComparisonBasis
-        reviewed={VS_REVIEWED}
-        reviewedIso={VS_REVIEWED_ISO}
+        reviewed={checkedLabel(ITERM2_CHECKED)}
+        reviewedIso={ITERM2_CHECKED}
         sources={[
           {
             href: "https://iterm2.com/documentation.html",
@@ -236,6 +170,14 @@ export default function LpmVsIterm2Page() {
             label: "its Claude Code integration docs",
           },
           {
+            href: "https://iterm2.com/documentation-session-status.html",
+            label: "its Session Status docs",
+          },
+          {
+            href: "https://iterm2.com/documentation-restoration.html",
+            label: "its session restoration docs",
+          },
+          {
             href: "https://iterm2.com/documentation-preferences-profiles-terminal.html",
             label: "its scrollback setting",
           },
@@ -248,25 +190,32 @@ export default function LpmVsIterm2Page() {
             label: "Warp's repository",
           },
         ]}
-        lpmNote="iTerm2 3.7 shipped on 8 September 2026; the agent-integration row reflects that release."
+        lpmNote="iTerm2 3.7 shipped on 8 September 2026; the agent row follows its Session Status docs, which now cover Codex CLI as well as Claude Code."
       />
 
       <QuickAnswer question={QUESTION}>
         <p>
-          If what you want is a better terminal emulator, the honest answers are
-          Ghostty, Kitty, WezTerm, Alacritty, Warp — or iTerm2 itself, which
-          shipped a major release in September 2026 and is not standing still.
-          lpm is not on that shelf.
+          If you want a different emulator, the realistic picks are Ghostty,
+          Warp, WezTerm, Kitty and Alacritty — or Terminal.app, which already
+          ships with macOS.{" "}
+          <a
+            href="#alternatives"
+            className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white"
+          >
+            Each gets one line below
+          </a>
+          , taken from its own project&apos;s pages. iTerm2 itself is not
+          standing still either: 3.7 shipped in September 2026.
         </p>
         <p>
-          lpm is a free desktop app for macOS, Windows and Linux that manages the
-          projects you run inside a terminal. One click starts and stops every
-          service in a project, each service tab is labelled with the port that
-          service&apos;s process tree
-          is listening on, those services stay up after you quit the app, and a
-          second agent can be handed its own checkout — a linked worktree that
-          shares the repository, or a standalone copy that carries its own
-          history.
+          lpm is the other kind of alternative, and not an emulator. It is a
+          free desktop app for macOS, with Windows and Linux in beta, that
+          manages the projects you run inside a terminal. One click starts and
+          stops every service in a project, each service tab is labelled with
+          the port that service&apos;s process tree is listening on, those
+          services stay up after you quit the app, and a second agent can be
+          handed its own checkout — a linked worktree that shares the
+          repository, or a standalone copy that carries its own history.
         </p>
         <CodeBlock filename="~/Projects/shop/.lpm.yml">{PROJECT_FILE}</CodeBlock>
         <p>
@@ -286,11 +235,11 @@ export default function LpmVsIterm2Page() {
         </p>
       </QuickAnswer>
 
+      <EmulatorShelf />
+
       <KeepGiveUp />
 
       <Matrix />
-
-      <EmulatorShelf />
 
       <SectionVideo
         eyebrow="See it"
@@ -312,7 +261,7 @@ export default function LpmVsIterm2Page() {
             "You want the service list drafted from your repo the moment you add it, instead of typed out by hand.",
             "You run Claude Code or Codex and want each agent in its own checkout, created as a worktree or a standalone copy.",
             "You want one view of everything running across every project, with the ports each service holds.",
-            "You want your dev servers to survive quitting the app — without running tmux to get it.",
+            "You want your dev servers to survive quitting the app by default, with no setting to change and no tmux to run.",
           ],
         }}
         competitor={{
@@ -377,7 +326,8 @@ export default function LpmVsIterm2Page() {
         title="Keep iTerm2. Add the project layer."
         description={
           <>
-            lpm is free, native on macOS, Windows and Linux, MIT-licensed, and starts your services as
+            lpm is free, native on macOS with Windows and Linux in beta,
+            MIT-licensed, and starts your services as
             ordinary processes — the same commands you would type by hand.
             Install it beside iTerm2 and see whether the project layer earns its
             place. Read it first on{" "}

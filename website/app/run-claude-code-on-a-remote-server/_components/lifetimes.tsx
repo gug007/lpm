@@ -15,8 +15,8 @@ const SURVIVES = [
     body: "Moving around your own sidebar never stops a terminal on the server. You leave, it keeps working.",
   },
   {
-    title: "Rebooting the server",
-    body: "On a systemd server lpm runs as a service, so it comes back with the machine. Your projects are there; the agents that were running stop, and their Claude Code and Codex tabs resume the conversations when you reopen the project. In a container, start it again with lpm-host start.",
+    title: "Updating lpm on the server",
+    body: "Update and Reinstall restart lpm there, and its terminals, agents and services keep running through the restart. A server still on an older lpm closes its terminals that one time, and the confirmation says so before it does.",
   },
   {
     title: "Your Mac being off, for your phone",
@@ -26,8 +26,8 @@ const SURVIVES = [
 
 const DOES_NOT = [
   {
-    title: "Updating lpm on the server",
-    body: "Update and Reinstall restart lpm there, and that ends every agent running on it. lpm says so in the confirmation before it does it. The project's services are not tied to lpm and keep running, and Claude Code and Codex tabs resume their conversations when you reopen the project.",
+    title: "Rebooting the server",
+    body: "The agents that were running stop with the machine. On a systemd server lpm runs as a service, so it comes back on its own with your projects, and their Claude Code and Codex tabs resume the conversations when you reopen the project. In a container, start it again with lpm-host start.",
   },
   {
     title: "Older scrollback",

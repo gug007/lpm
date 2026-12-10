@@ -53,6 +53,16 @@ export default function Hero() {
             Compare the alternatives
             <ArrowDown className="h-3.5 w-3.5" aria-hidden />
           </a>
+          <span
+            aria-hidden
+            className="hidden text-gray-300 sm:inline dark:text-gray-700"
+          >
+            ·
+          </span>
+          <a href="#worktree-vs-clone" className={JUMP_LINK}>
+            Git worktree vs clone
+            <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+          </a>
         </nav>
       </div>
     </section>

@@ -16,7 +16,6 @@ import {
   webPageJsonLd,
   youtubeLessonJsonLd,
 } from "@/lib/structured-data";
-import CheckUsage from "./_components/check-usage";
 import Comparison from "./_components/comparison";
 import Cta from "./_components/cta";
 import FactsChecked from "./_components/facts-checked";
@@ -29,42 +28,46 @@ import MidCta from "./_components/mid-cta";
 import NumbersFlow from "./_components/numbers-flow";
 import ResetSection from "./_components/reset-section";
 import StatsSection from "./_components/stats-section";
+import UsageLeft from "./_components/usage-left";
 
-const TITLE = "Free Claude Code & Codex Usage Tracker: Tokens & Limits";
+const TITLE = "Claude Code & Codex Usage Monitor: Tokens & Limits Left";
 const DESCRIPTION =
-  "Track Claude Code and Codex usage in a free desktop app: tokens by project, estimated cost, 5-hour and weekly limits with pace, and a prompt sent at reset.";
-const SHARE_TITLE = "Where did your Claude Code and Codex tokens go?";
+  "How much Claude Code or Codex usage is left? Run /usage or /status, or watch it live in a free app: 5-hour and weekly limits with pace, tokens by project.";
+const SHARE_TITLE = "How much Claude Code and Codex usage do you have left?";
+const SHARE_DESCRIPTION =
+  "Live 5-hour and weekly meters with a pace verdict, tokens by project and session, and a reminder or prompt when your limit resets. Free and open source.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   keywords: [
+    "Claude Code usage monitor",
+    "Claude Code token usage monitor",
     "Claude Code usage tracker",
     "Codex usage tracker",
     "Claude and Codex usage tracker",
-    "Claude Code Codex usage monitor",
+    "check Claude Code usage left",
+    "Claude Code usage limit",
+    "Claude token limit",
     "Claude Code token usage",
+    "Claude Code token usage report",
     "Codex token usage",
-    "check Claude Code usage",
+    "Codex token usage by model",
     "Claude Code /usage",
     "Codex /status",
     "Claude Code 5-hour limit",
     "Claude Code weekly limit",
     "Codex usage limit",
-    "Codex rate limit",
-    "Claude Code usage limit reached",
     "Claude Code token usage by project",
     "Claude Code cost tracker",
     "ccusage alternative",
-    "Claude Max usage tracker",
   ],
   alternates: {
     canonical: TOKEN_USAGE_PATH,
   },
   openGraph: {
     title: SHARE_TITLE,
-    description:
-      "Tokens by project and session, live 5-hour and weekly limits with a pace verdict, and a prompt that waits for the reset. Free and open source.",
+    description: SHARE_DESCRIPTION,
     type: "website",
     url: TOKEN_USAGE_PATH,
     siteName: "lpm",
@@ -72,8 +75,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: SHARE_TITLE,
-    description:
-      "See Claude Code and Codex tokens by project and your 5-hour and weekly limits with pace. Queue the next prompt for the reset. Free desktop app.",
+    description: SHARE_DESCRIPTION,
   },
 };
 
@@ -83,6 +85,8 @@ const structuredData = [
     description: DESCRIPTION,
     path: TOKEN_USAGE_PATH,
     about: [
+      "Claude Code usage monitor",
+      "how much Claude Code usage is left",
       "Claude Code usage tracker",
       "Codex usage tracker",
       "Claude Code token usage",
@@ -95,7 +99,7 @@ const structuredData = [
   }),
   breadcrumbJsonLd([
     { name: "Home", path: "/" },
-    { name: "Claude Code & Codex Usage Tracker", path: TOKEN_USAGE_PATH },
+    { name: "Claude Code & Codex Usage Monitor", path: TOKEN_USAGE_PATH },
   ]),
   faqJsonLd(FAQ_ITEMS),
   youtubeLessonJsonLd("claude-code-cost-per-answer"),
@@ -109,7 +113,7 @@ export default function ClaudeCodeCodexTokenUsagePage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
-      <CheckUsage />
+      <UsageLeft />
       <LimitsSection />
       <ResetSection />
       <MidCta />

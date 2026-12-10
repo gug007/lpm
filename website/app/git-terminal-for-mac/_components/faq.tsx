@@ -11,6 +11,56 @@ type QA = {
 
 const FAQS: QA[] = [
   {
+    question: "How do I use GitHub from the Mac terminal?",
+    answer: (
+      <>
+        Install the GitHub CLI with{" "}
+        <code className="text-xs">brew install gh</code> and run{" "}
+        <code className="text-xs">gh auth login</code>. It signs you in through
+        the browser; choose HTTPS and let it authenticate Git, and{" "}
+        <code className="text-xs">git push</code> and{" "}
+        <code className="text-xs">git pull</code> stop asking for a password.
+        From then on <code className="text-xs">gh repo clone</code>,{" "}
+        <code className="text-xs">gh pr create</code>, and{" "}
+        <code className="text-xs">gh pr checkout</code> work in Terminal or in
+        any lpm shell pane, and lpm&apos;s Create PR uses the same sign-in.
+      </>
+    ),
+    answerText:
+      "Install the GitHub CLI with brew install gh and run gh auth login. It signs you in through the browser; choose HTTPS and let it authenticate Git, and git push and git pull stop asking for a password. From then on gh repo clone, gh pr create, and gh pr checkout work in Terminal or in any lpm shell pane, and lpm's Create PR uses the same sign-in.",
+  },
+  {
+    question: "Is Git already installed on a Mac?",
+    answer: (
+      <>
+        Not until Apple&apos;s Command Line Tools are, and they also come with
+        Xcode. Run <code className="text-xs">xcode-select --install</code>, or
+        type <code className="text-xs">git --version</code> and macOS offers to
+        install them. Apple&apos;s Git can trail the latest release;{" "}
+        <code className="text-xs">brew install git</code> gets the current
+        one.
+      </>
+    ),
+    answerText:
+      "Not until Apple's Command Line Tools are, and they also come with Xcode. Run xcode-select --install, or type git --version and macOS offers to install them. Apple's Git can trail the latest release; brew install git gets the current one.",
+  },
+  {
+    question: "What is the best Git command line client for Mac?",
+    answer: (
+      <>
+        Git&apos;s own command line is the client: the{" "}
+        <code className="text-xs">git</code> from Apple&apos;s Command Line
+        Tools or Homebrew, plus <code className="text-xs">gh</code> for
+        GitHub. Text interfaces such as tig or lazygit sit on top of it in any
+        terminal. lpm is the terminal around all of them: they run unchanged in
+        its panes, next to your dev servers, with diff review, commits, and PRs
+        a click away.
+      </>
+    ),
+    answerText:
+      "Git's own command line is the client: the git from Apple's Command Line Tools or Homebrew, plus gh for GitHub. Text interfaces such as tig or lazygit sit on top of it in any terminal. lpm is the terminal around all of them: they run unchanged in its panes, next to your dev servers, with diff review, commits, and PRs a click away.",
+  },
+  {
     question: "Can I use lpm as my primary git terminal on Mac?",
     answer: (
       <>
@@ -127,7 +177,7 @@ export default function Faq() {
       <div className="max-w-3xl mx-auto px-6">
         <SectionHeader
           eyebrow="FAQ"
-          title="What Mac developers ask about terminal git workflows"
+          title="What Mac developers ask about Git and GitHub in the terminal"
         />
         <ul className="space-y-3">
           {FAQS.map(({ question, answer }) => (

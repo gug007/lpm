@@ -11,12 +11,12 @@ const FAQS: QA[] = [
   {
     question: "Can I log into two Claude accounts at the same time?",
     answer:
-      "Yes, in Claude Code. Claude Code keeps one login per configuration folder, so two accounts can be signed in at once as long as each has its own folder. lpm sets that up for you: add each account once in Settings, pin one to each project, and both stay signed in and can run side by side. Nothing is logged out when you move between projects.",
+      "Yes, in Claude Code. Claude Code keeps one login per configuration folder, so two accounts can be signed in at once as long as each has its own folder; Anthropic's docs do it by starting claude with CLAUDE_CONFIG_DIR set to a second folder. lpm sets that up for you: add each account once in Settings, pin one to each project, and both stay signed in and can run side by side. Nothing is logged out when you move between projects.",
   },
   {
-    question: "Does this work with the Claude desktop app or claude.ai?",
+    question: "Can I add a second account to the Claude desktop app or claude.ai?",
     answer:
-      "No. lpm's accounts apply to Claude Code, the command-line agent, in lpm's terminals. The Claude desktop app and claude.ai keep their own sign-in, which lpm doesn't touch. For two claude.ai logins open at once, the usual route is a separate browser profile for each.",
+      "Claude's help center describes switching, not adding: if your personal account and a Team or Enterprise account share an email address, you switch between them from the menu under your initials or name, bottom left, where a check mark shows the active one. Accounts on different email addresses mean logging out, then logging in with the other address. For two claude.ai logins open at once, the usual route is a separate browser profile for each. lpm's accounts are for Claude Code, the command-line agent, in lpm's terminals, and lpm doesn't touch the desktop app's or claude.ai's sign-in.",
   },
   {
     question: "Is it against Anthropic's terms to have multiple Claude accounts?",
@@ -26,7 +26,7 @@ const FAQS: QA[] = [
   {
     question: "How is this different from claude-swap and other account switchers?",
     answer:
-      "Switchers change the globally active account: back up the current credentials, restore another set, restart your sessions — and every project on the machine flips together. lpm never swaps a login. Each project points at its own account, all accounts stay signed in side by side, and two projects can run two different accounts at the same moment. Automatic switching only decides which account the next new session starts on, and a running conversation moves only when you move it. There's also no credential handling: switchers copy token files or Keychain entries around; lpm just points each project at its own Claude Code home and lets Claude manage its own login there.",
+      "claude-swap keeps a backup of each account's login and swaps the one Claude Code uses, so every session on your main login changes account together. To run two accounts side by side you start each terminal with its cswap run command, which can also pick an account by folder. lpm never copies or swaps a login: it points each project at its own Claude Code home and lets Claude keep the login there, so plain claude in any of the project's terminals is already on the right account. A running conversation moves only when you move it, from its tab, and automatic switching only decides which account the next new session starts on.",
   },
   {
     question:
@@ -40,9 +40,14 @@ const FAQS: QA[] = [
       "Three ways. To keep going in the conversation you're in, right-click its Claude tab and pick another account under Claude account: the conversation moves there and carries on, even mid-turn. Turn on Switch accounts automatically in Settings, and new Claude sessions move to the next account in your list once one is close to its 5-hour or weekly limit: lpm either asks in the sidebar first or moves them on its own and tells you. Or open the project's menu in the sidebar, then More, and pick another account under Claude account, which shows each account's usage and when it resets; if Claude tabs are open in the project, lpm lists them, the selected one ticked, and moves the ones you tick, or none if the account is only for new sessions. Automatic switching leaves sessions that are already open on the account they started with.",
   },
   {
-    question: "Can I switch accounts in the middle of a Claude Code session?",
+    question: "Can I switch Claude Code accounts mid-session without losing the conversation?",
     answer:
-      "Yes. Right-click the Claude tab and open Claude account, where each account shows its 5-hour and weekly usage. Pick one, and the same conversation continues on it, in the same tab, with everything said so far. If Claude is in the middle of a turn, lpm interrupts it and Claude picks up where it stopped on the new account. Hover the tab to see which account it's on. Only Claude Code tabs can move, and only to accounts you've added to lpm.",
+      "Yes, in lpm. Right-click the Claude tab and open Claude account, where each account shows its 5-hour and weekly usage. Pick one, and the same conversation continues on it, in the same tab, with everything said so far. If Claude is in the middle of a turn, lpm interrupts it and Claude picks up where it stopped on the new account. Hover the tab to see which account it's on. Only Claude Code tabs can move, and only to accounts you've added to lpm. In Claude Code alone, switching means /logout and /login, which changes the login every session in that config folder shares, and a conversation started in one folder isn't in another folder's history.",
+  },
+  {
+    question: "Can Claude Code use a different account for each project?",
+    answer:
+      "Not on its own: Claude Code ignores CLAUDE_CONFIG_DIR in a project's .claude/settings.json, so the account follows the terminal you start it in, not the project. In lpm you pick the account once per project, from the project's menu under More, then Claude account. Every terminal you open in that project starts Claude on it, and so do lpm's commit message, PR and branch-name helpers. Copies and worktrees of the project keep the same account.",
   },
   {
     question: "How does automatic switching pick an account?",
@@ -62,7 +67,7 @@ const FAQS: QA[] = [
   {
     question: "Where are my credentials stored? Does lpm see my tokens?",
     answer:
-      "Claude Code itself stores them, one login per account, wherever it normally keeps a login on your system (the Keychain on macOS) — the same mechanism as a single-account setup. lpm never reads, copies, or exports tokens. Removing an account from lpm deletes its sign-in, and projects pinned to it fall back to your main Claude login.",
+      "Claude Code itself stores them, one login per account, the way it always keeps a login: in the Keychain on macOS, and in a credentials file inside that account's own folder on Windows and Linux. It's the same mechanism as a single-account setup. lpm never reads, copies, or exports tokens. Removing an account from lpm deletes its sign-in, and projects pinned to it fall back to your main Claude login.",
   },
   {
     question: "Do my settings, memory, and skills work on every account?",
@@ -83,6 +88,16 @@ const FAQS: QA[] = [
     question: "I use an API key in some projects — does pinning interfere?",
     answer:
       "No; the pin decides which stored subscription login Claude Code uses, and a project that exports ANTHROPIC_API_KEY keeps billing to that key exactly as before.",
+  },
+  {
+    question: "Does this work on Windows?",
+    answer:
+      "Yes. lpm runs on Windows 11 (x64) as well as macOS and Linux, with the Windows and Linux builds in beta, and Claude accounts work the same on each: add them in Settings, pin one per project, and move a tab between them. By hand in PowerShell, set $env:CLAUDE_CONFIG_DIR to a separate folder before you run claude, and that window uses the account signed in there.",
+  },
+  {
+    question: "How does this compare with T3 Code's multiple Claude accounts?",
+    answer:
+      "T3 Code, an open-source app for coding agents, takes a second Claude account as a second Claude instance in its settings, pointed at its own CLAUDE_CONFIG_DIR folder. Its docs note that an existing thread can only switch between instances that share a config folder. In lpm you add and sign in to accounts from Settings, give each project its own, and can move a running conversation to another of your accounts from its tab.",
   },
   {
     question: "Does this work for Codex or other coding agents?",

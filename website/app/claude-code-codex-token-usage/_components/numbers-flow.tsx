@@ -21,7 +21,7 @@ const SETUP_CARDS: { dot: string; title: string; body: ReactNode }[] = [
         <code className={INLINE_CODE}>~/.claude/settings.json</code> so it
         forwards the 5-hour and weekly readings from Claude Code sessions in
         lpm terminals, and your own statusline keeps running inside it. Only
-        Pro and Max logins report these windows. Turning it off restores your
+        Pro, Max and Ultra logins report these windows. Turning it off restores your
         previous statusline exactly.
       </>
     ),

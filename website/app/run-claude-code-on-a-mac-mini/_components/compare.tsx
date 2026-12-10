@@ -10,7 +10,7 @@ const OPTIONS = [
       ["Setup", "Install the lpm app on it, then pair from + → Another computer."],
       ["Connection", "Direct, on port 8766, over your network or Tailscale."],
       ["After a restart", "lpm opens again from Login Items once the Mac is logged in."],
-      ["Sleep", "Keep it plugged in, with Keep this Mac awake on."],
+      ["Sleep", "Keep it plugged in, with lpm's Keep awake or macOS's Prevent automatic sleeping on."],
       ["Hardware", "The Mac you already have, Apple silicon included."],
       ["Its screen", "A desktop you can sit at: the Claude Code and Codex tabs you start from your laptop show there too."],
     ],

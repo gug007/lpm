@@ -4,6 +4,26 @@ import { faqJsonLd, jsonLdString } from "@/lib/structured-data";
 
 const FAQS = [
   {
+    question: "What does /statusline do in Codex?",
+    answer:
+      "It opens a picker for the status line under the Codex prompt. Turn items on or off, reorder them and confirm: the line changes at once and is saved to tui.status_line in ~/.codex/config.toml. To change it for the current session only, list the items after the command, as in /statusline model git-branch, or hide them with /statusline --clear.",
+  },
+  {
+    question: "How do I customize the Codex status bar?",
+    answer:
+      "Codex calls it the status line. Run /statusline, or set tui.status_line in ~/.codex/config.toml to an ordered list of built-in items, such as model-with-reasoning, current-dir, git-branch, context-remaining, five-hour-limit and weekly-limit. Others show the pull request, branch changes, tokens, permissions, approval mode, thread name and Codex version. An empty list hides the line, and status_line_use_colors = false drops the theme colors.",
+  },
+  {
+    question: "Does ccstatusline work with Codex?",
+    answer:
+      "No. ccstatusline is a status line for the Claude Code CLI: it installs itself as the statusLine command in Claude Code's settings, and Codex has no setting that runs a command that way. In Codex, pick from its built-in items with /statusline, in config.toml or in lpm. Recent Codex releases also have an experimental Custom status line drawn by an MCP server, such as the one ccusage ships for Codex (model, session cost and today's cost): turn it on in /experimental, restart Codex, then open /statusline and pick the provider under Choose a status line provider.",
+  },
+  {
+    question: "Does the Claude desktop app have a statusline?",
+    answer:
+      "Anthropic documents the status line for Claude Code in a terminal, set with /statusline or statusLine in ~/.claude/settings.json, and its guide to the Claude Code desktop app doesn't mention one. lpm is a desktop app with a real terminal: Claude Code and Codex run in it with their statuslines under the prompt, and Settings → Agents edits both.",
+  },
+  {
     question: "How do I customize a Claude Code statusline in lpm?",
     answer:
       "Open Settings (⌘, on macOS, Ctrl+, on Windows and Linux, or the More menu at the bottom of the lpm sidebar), choose Agents, and click Customize beside Claude Code status line. Start with Clean, Minimalistic, Modern, or Custom, then arrange items and tune their appearance. lpm applies valid changes while you work, and the preview updates alongside.",
@@ -16,7 +36,7 @@ const FAQS = [
   {
     question: "How does Codex statusline customization work in lpm?",
     answer:
-      "lpm lists Codex's 26 built-in statusline fields, grouped as model and activity, project, context and limits, and session and access. Pick a preset, add or remove fields, reorder them, and choose whether Codex uses its theme colors. A field lpm doesn't recognize in your config is kept, so a setting from a newer Codex is never lost. Custom text and separators are Claude Code only.",
+      "Open Settings, choose Agents, and click Customize beside Codex status line. lpm lists 30 of Codex's built-in statusline fields, grouped as model and activity, project, context and limits, and session and access. Pick a preset, add or remove fields, reorder them, and choose whether Codex uses its theme colors. A field lpm doesn't recognize in your config is kept, so a setting from a newer Codex is never lost. Custom text and separators are Claude Code only.",
   },
   {
     question: "Do I need to edit settings.json or config.toml?",

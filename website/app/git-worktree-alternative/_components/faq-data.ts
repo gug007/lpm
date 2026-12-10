@@ -5,6 +5,16 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
       "A worktree is another working directory attached to the same repository. It shares the object store, branches, stash, config and hooks, and by default Git won't check out one branch in two worktrees. A clone is a separate repository with its own refs and config, so it can sit on any branch. Cloning from a local path hardlinks the object files when it can, so the history takes little extra disk. Neither brings ignored files such as .env or node_modules.",
   },
   {
+    question: "What is the difference between a git worktree and a branch?",
+    answer:
+      "A branch is a name that points at a commit and moves forward as you commit; a worktree is a folder where a branch, or any commit, is checked out. A repository starts with one working folder, so you switch branches in place. Each git worktree add gives you another folder, usually on its own branch, so two branches can be open side by side. Every worktree sees the same branches, and by default Git checks out each branch in only one worktree at a time.",
+  },
+  {
+    question: "Should I use git worktrees or separate clones?",
+    answer:
+      "Use worktrees when you want one shared history and little extra disk: a commit or fetch in one is visible in all of them, and git worktree remove cleans one up. Use separate clones when you need the same branch twice, fully separate config and hooks, or a repository that keeps working if the original folder moves or goes away. Neither brings .env files, node_modules or uncommitted edits; a copy of the whole project folder does.",
+  },
+  {
     question: "What are the limitations of git worktree?",
     answer:
       "A new worktree checks out tracked files from a commit, so .env files, node_modules and uncommitted edits stay behind. By default Git refuses a branch that another worktree already has checked out. All worktrees share one repository's config, hooks and stash, and by default they link to it by absolute path, so moving the main folder breaks them until you run git worktree repair. Ports and local database servers stay shared, as they do with clones and copies.",
@@ -33,7 +43,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "How much disk space does a project copy use?",
     answer:
-      "On APFS (macOS), lpm makes a copy-on-write clone, so the copy shares its unchanged file blocks with the original instead of storing them twice. Space grows as files in the copy change, as builds write new caches, and when Reinstall dependencies writes a fresh node_modules. Build caches such as .next are skipped rather than cloned. On Linux, btrfs and XFS can share blocks the same way. Everywhere else, including ext4 and Windows, the copy is a full copy.",
+      "On APFS (macOS), lpm makes a copy-on-write clone, so the copy shares its unchanged file blocks with the original instead of storing them twice. Space grows as files in the copy change, as builds write new caches, and when Reinstall dependencies writes a fresh node_modules. Build caches such as .next are skipped rather than cloned. On Linux, btrfs and XFS can share blocks the same way. Everywhere else, including ext4 and NTFS, the copy is a full copy.",
   },
   {
     question: "How do I get changes from a copy back into my main project?",

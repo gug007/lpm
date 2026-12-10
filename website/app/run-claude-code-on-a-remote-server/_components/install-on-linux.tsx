@@ -2,9 +2,14 @@ import type { ReactNode } from "react";
 import { CodeBlock } from "@/components/config/code-block";
 import { SectionHeader } from "@/components/section-header";
 
+const LINK =
+  "font-medium text-gray-900 underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:text-gray-100 dark:decoration-gray-700 dark:hover:decoration-gray-100";
+
+const CODE = "font-mono text-[0.9em]";
+
 type Step = {
   title: string;
-  body: string;
+  body: ReactNode;
   filename: string;
   code: ReactNode;
 };
@@ -18,7 +23,27 @@ const STEPS: Step[] = [
   },
   {
     title: "Install Claude Code, Codex, or both",
-    body: "Anthropic's installer needs no Node.js. Claude Code supports Ubuntu 20.04 or newer, Debian 10 or newer and Alpine 3.19 or newer, on x64 or ARM64, with at least 4 GB of memory.",
+    body: (
+      <>
+        Anthropic&rsquo;s installer needs no Node.js. Claude Code supports
+        Ubuntu 20.04 or newer, Debian 10 or newer and Alpine 3.19 or newer, on
+        x64 or ARM64, with at least 4 GB of memory. Open a new shell afterwards:{" "}
+        <code className={CODE}>claude --version</code> should print a version
+        number. Rather use a package manager? Anthropic also publishes a
+        signed apt repository with a{" "}
+        <code className={CODE}>claude-code</code> package, set up in{" "}
+        <a
+          href="https://code.claude.com/docs/en/setup"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={LINK}
+        >
+          its setup guide
+        </a>
+        , and Codex installs with{" "}
+        <code className={CODE}>npm install -g @openai/codex</code> too.
+      </>
+    ),
     filename: "On the server",
     code: (
       <>
@@ -29,12 +54,25 @@ const STEPS: Step[] = [
   },
   {
     title: "Sign in",
-    body: "Start the agent in your project folder and follow its sign-in prompts. With ANTHROPIC_API_KEY set in the server's environment, Claude Code offers to use that key instead.",
+    body: (
+      <>
+        Start the agent in your project folder and follow its sign-in prompts.
+        A server has no browser, so open Claude Code&rsquo;s sign-in link on
+        your own computer, and if the page shows a code, paste it back into
+        the terminal. For Codex,{" "}
+        <code className={CODE}>codex login --device-auth</code> gives you a
+        link and a one-time code instead, once device code login is turned on
+        in your ChatGPT security settings. With{" "}
+        <code className={CODE}>ANTHROPIC_API_KEY</code> set in the
+        server&rsquo;s environment, Claude Code offers to use that key.
+      </>
+    ),
     filename: "On the server",
     code: (
       <>
         cd ~/my-project{"\n"}
-        claude
+        claude{"\n"}
+        {"codex login --device-auth   # Codex, on a machine with no browser"}
       </>
     ),
   },
@@ -58,8 +96,8 @@ export default function InstallOnLinux() {
       <div className="max-w-3xl mx-auto px-6">
         <SectionHeader
           eyebrow="Install"
-          title="How to install Claude Code on a Linux server"
-          description="Claude Code and Codex both run on Linux. On a fresh Ubuntu or Debian server it takes four steps."
+          title="How to install Claude Code and Codex on a Linux server"
+          description="Both are command-line tools, so a server with no screen is enough. On a fresh Ubuntu or Debian server it takes four steps."
         />
         <ol className="space-y-8">
           {STEPS.map(({ title, body, filename, code }, i) => (

@@ -31,9 +31,9 @@ import QuickAnswer from "./_components/quick-answer";
 import Requirements from "./_components/requirements";
 import Security from "./_components/security";
 
-const TITLE = "Claude Code & Codex on a Linux Server That Keeps Running";
+const TITLE = "Keep Claude Code & Codex Running on a Linux Server";
 const DESCRIPTION =
-  "Run Claude Code and Codex on a Linux box you own: add it by typing user@host, lpm pairs itself over SSH, and the server keeps working with your lid closed.";
+  "Keep Claude Code and Codex running on a remote Linux server after SSH drops: install on Ubuntu or Debian, then tmux and --resume, or lpm from your Mac.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -59,6 +59,14 @@ export const metadata: Metadata = {
     "claude code linux",
     "claude codex linux",
     "install claude code on remote server",
+    "keep claude code running on a remote server",
+    "claude code persistent session remote server",
+    "claude code tmux ssh",
+    "claude code server",
+    "claude code self hosted",
+    "claude code remote control linux",
+    "install claude code on debian",
+    "codex cli remote server",
   ],
   alternates: {
     canonical: LINUX_HOST_PATH,
@@ -66,7 +74,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: TITLE,
     description:
-      "One field — user@host — and lpm installs itself on your Linux server over SSH. Its projects, terminals, services and AI agents appear in your sidebar and keep running when you close the lid.",
+      "How to keep Claude Code and Codex running on a server after you disconnect: the tmux way, and the lpm way, where you type user@host and the agents keep working with your lid closed.",
     type: "website",
     url: LINUX_HOST_PATH,
     siteName: "lpm",
@@ -75,7 +83,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: TITLE,
     description:
-      "Move long Claude Code and Codex runs onto a Linux box you own, and drive it from the desktop app you already use.",
+      "Install Claude Code and Codex on a Linux server and keep them running after SSH drops, with tmux or with lpm driving the server from your Mac.",
   },
 };
 
@@ -87,6 +95,8 @@ const structuredData = [
     about: [
       "running Claude Code on a remote Linux server",
       "running Codex on a remote server",
+      "keeping a Claude Code session running after SSH disconnects",
+      "installing Claude Code and Codex on Ubuntu and Debian",
       "keeping AI coding agents running when a laptop sleeps",
       "remote development environments for AI agents",
       "SSH-connected Linux hosts",
@@ -108,8 +118,8 @@ export default function RunOnRemoteServerPage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
-      <AddHostDemo />
       <QuickAnswer />
+      <AddHostDemo />
       <InstallOnLinux />
       <Problem />
       <HowItWorks />

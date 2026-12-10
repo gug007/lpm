@@ -28,7 +28,7 @@ const SOURCES = [
   },
   {
     href: "https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan",
-    label: "Claude Code with Pro or Max",
+    label: "Claude Code with Pro, Max or Ultra",
   },
   {
     href: "https://support.claude.com/en/articles/11049741-what-is-the-max-plan",

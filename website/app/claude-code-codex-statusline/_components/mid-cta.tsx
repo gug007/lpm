@@ -11,8 +11,9 @@ export default function MidCta() {
             </h2>
             <p className="mt-2 text-balance text-sm leading-relaxed text-gray-500 sm:text-base dark:text-gray-400">
               Download lpm, open Settings, choose Agents and click Customize
-              beside Claude Code status line. Pick a preset and it is under
-              your next prompt. Free, open source, no account.
+              beside Codex status line or Claude Code status line. Pick a
+              preset and it is under your next prompt. Free, open source, no
+              account.
             </p>
           </div>
           <div className="shrink-0 lg:[&>div]:min-h-0">

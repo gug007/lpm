@@ -4,6 +4,8 @@ import type { YouTubeLessonId } from "@/lib/youtube-lessons";
 export const CLAUDE_STATUSLINE_DOCS = "https://code.claude.com/docs/en/statusline";
 export const CODEX_STATUSLINE_DOCS =
   "https://learn.chatgpt.com/docs/config-file/config-reference";
+export const CODEX_SLASH_STATUSLINE_DOCS =
+  "https://learn.chatgpt.com/docs/developer-commands?surface=cli#configure-footer-items-with-statusline";
 
 export const CLAUDE_ITEMS = [
   "Keep your own statusline, or switch to Clean, Minimalistic, Modern, or Custom and back",
@@ -13,8 +15,8 @@ export const CLAUDE_ITEMS = [
 ];
 
 export const CODEX_ITEMS = [
-  "Essential, Project, Usage, Detailed, and Off layouts",
-  "26 fields in four groups: model, project and Git, context and limits, session",
+  "Codex default, Project, Usage, Detailed, and Off layouts",
+  "30 fields in four groups: model, project and Git, context and limits, session",
   "Task progress, permissions, approval mode, thread, and version details",
   "Codex's theme colors on or off, and fields Codex can't fill are left out",
 ];

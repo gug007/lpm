@@ -6,7 +6,6 @@ import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { ComparisonHero } from "@/components/vs/comparison-hero";
 import { Cta } from "@/components/vs/cta";
 import { Faq, type FaqItem } from "@/components/vs/faq";
-import { VS_REVIEWED, VS_REVIEWED_ISO } from "@/components/vs/reviewed";
 import { SectionVideo } from "@/components/vs/section-video";
 import type { VerdictCard } from "@/components/vs/verdict-cards";
 import { WhenToPick } from "@/components/vs/when-to-pick";
@@ -18,12 +17,15 @@ import {
   VS_BASE_PATH,
   vsPath,
 } from "@/lib/links";
+import { checkedLabel } from "@/lib/rival-facts";
 import {
   breadcrumbJsonLd,
   jsonLdString,
   screenRecordingJsonLd,
   webPageJsonLd,
 } from "@/lib/structured-data";
+import Alternatives from "./_components/alternatives";
+import { TMUX_CHECKED } from "./_components/checked";
 import Commands from "./_components/commands";
 import Jobs from "./_components/jobs";
 import Matrix from "./_components/matrix";
@@ -33,16 +35,22 @@ import { TMUX_DEMO } from "./_components/demo-tour";
 
 const PATH = vsPath("tmux");
 
-const TITLE = "tmux & tmuxinator Alternative for Mac Dev Stacks";
+const TITLE = "tmux Alternatives for Mac: Zellij, WezTerm & lpm";
 const DESCRIPTION =
-  "Run your dev stack one pane per service, with no .tmux.conf and no tmuxinator YAML. lpm needs no tmux installed — and here is where tmux still wins.";
+  "Zellij, WezTerm, terminal splits, tmuxinator or lpm: which tmux job each one replaces on a Mac, and where tmux still wins. lpm needs no tmux installed.";
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: { absolute: TITLE },
   description: DESCRIPTION,
   keywords: [
     "tmux alternative dev",
     "tmux alternative mac",
+    "tmux alternatives mac",
+    "tmux alternative",
+    "tmux replacement",
+    "zellij vs tmux",
+    "wezterm vs tmux",
+    "tmuxinator vs tmuxp",
     "tmuxinator alternative",
     "tmuxinator vs lpm",
     "tmux without config",
@@ -142,9 +150,19 @@ const FAQ_ITEMS: FaqItem[] = [
       "lpm can attach a remote dev box as an SSH project: its services run in panes beside your local ones, and each port a service declares is forwarded to localhost once it starts listening. The box needs SSH and bash — no tmux server to install there either. lpm does not detect an SSH project's services, so you list them yourself. If your whole session lives inside SSH and you reach it from arbitrary machines, tmux on that box is still the right tool.",
   },
   {
-    question: "What about zellij?",
+    question: "tmuxinator or tmuxp — and do I still need either?",
     answer:
-      "Same answer as tmux: lpm does not use zellij either, and does not need it installed. If zellij is where you live, keep it — lpm's job is bringing a project's services up in its own panes, and it has no opinion on what you attach to for everything else.",
+      "Both script tmux rather than replace it: you describe a session's windows, panes and commands in a YAML file, and one command builds it. tmuxinator is a Ruby gem; tmuxp is Python, and can also freeze a running session back into a file. Both need tmux installed. lpm's project file lists services instead of windows, needs no tmux, and is drafted from the repo when you add the folder. Keep either one for sessions that are really about layouts.",
+  },
+  {
+    question: "What about Zellij?",
+    answer:
+      "Zellij is a multiplexer in its own right — panes, tabs, floating panes, KDL layouts, and sessions that come back after a quit or a crash — and it runs on macOS, Linux and Windows. lpm does not use Zellij and does not need it installed. If Zellij is where you live, keep it: lpm's job is bringing a project's services up in its own panes, and it has no opinion on what you attach to for everything else.",
+  },
+  {
+    question: "Can WezTerm or iTerm2 replace tmux?",
+    answer:
+      "For panes, yes; for sessions that outlive the window, partly. WezTerm keeps its tabs and windows until you close them, and a few lines of Lua turn on a multiplexer much like tmux's. iTerm2 splits panes too, and keeps jobs running across a quit once session restoration and one advanced setting are on — or it draws tmux's own sessions as native tabs, in which case tmux is still doing the work underneath.",
   },
 ];
 
@@ -156,11 +174,12 @@ const structuredData = [
     about: [
       "tmux alternatives",
       "tmuxinator alternatives",
+      "Zellij, WezTerm, tmuxinator and tmuxp",
       "terminal multiplexers",
       "local development on macOS",
       "running dev servers in panes",
     ],
-    dateModified: VS_REVIEWED_ISO,
+    dateModified: TMUX_CHECKED,
   }),
   breadcrumbJsonLd([
     { name: "Home", path: "/" },
@@ -189,22 +208,72 @@ export default function VsTmuxPage() {
       />
 
       <ComparisonBasis
-        reviewed={VS_REVIEWED}
-        reviewedIso={VS_REVIEWED_ISO}
+        reviewed={checkedLabel(TMUX_CHECKED)}
+        reviewedIso={TMUX_CHECKED}
         sources={[
           {
             href: "https://man7.org/linux/man-pages/man1/tmux.1.html",
             label: "the tmux manual",
           },
           {
+            href: "https://github.com/tmux/tmux/blob/master/options-table.c",
+            label: "tmux's option defaults",
+          },
+          {
             href: "https://github.com/tmuxinator/tmuxinator",
             label: "the tmuxinator README",
+          },
+          {
+            href: "https://github.com/tmux-python/tmuxp",
+            label: "the tmuxp README",
+          },
+          {
+            href: "https://github.com/zellij-org/zellij",
+            label: "the Zellij README",
+          },
+          {
+            href: "https://zellij.dev/documentation/installation.html",
+            label: "Zellij's install guide",
+          },
+          {
+            href: "https://zellij.dev/documentation/layouts.html",
+            label: "its layouts docs",
+          },
+          {
+            href: "https://zellij.dev/documentation/session-resurrection.html",
+            label: "its session resurrection docs",
+          },
+          {
+            href: "https://wezterm.org/multiplexing.html",
+            label: "WezTerm's multiplexing docs",
+          },
+          {
+            href: "https://iterm2.com/documentation-restoration.html",
+            label: "iTerm2's session restoration docs",
+          },
+          {
+            href: "https://iterm2.com/documentation-tmux-integration.html",
+            label: "its tmux integration docs",
+          },
+          {
+            href: "https://github.com/ghostty-org/ghostty",
+            label: "the Ghostty README",
+          },
+          {
+            href: "https://sw.kovidgoyal.net/kitty/",
+            label: "kitty's overview",
+          },
+          {
+            href: "https://github.com/manaflow-ai/cmux",
+            label: "the cmux README",
           },
         ]}
         lpmNote="Where tmux is the better tool the comparison below says so, in three of its fifteen rows; every lpm cell was read off the app's own source."
       />
 
       <ShortAnswer />
+
+      <Alternatives />
 
       <Jobs />
 
@@ -298,7 +367,7 @@ export default function VsTmuxPage() {
 
       <Cta
         title="Keep tmux. Let lpm bring the stack up."
-        description="lpm is free, MIT-licensed, and runs as a native app on macOS, Windows and Linux. Add the folder, check the services it lists, press Start, and every service comes up in its own pane — with no tmux installed."
+        description="lpm is free, MIT-licensed, and runs as a native app on macOS, with Windows and Linux in beta. Add the folder, check the services it lists, press Start, and every service comes up in its own pane — with no tmux installed."
         downloadSource="vs-tmux-cta"
       />
     </>

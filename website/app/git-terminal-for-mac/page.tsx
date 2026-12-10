@@ -21,6 +21,7 @@ import Comparison from "./_components/comparison";
 import Cta from "./_components/cta";
 import Faq from "./_components/faq";
 import Features from "./_components/features";
+import GithubSetup from "./_components/github-setup";
 import Hero from "./_components/hero";
 import Lesson from "./_components/lesson";
 import Problem from "./_components/problem";
@@ -28,19 +29,22 @@ import ReviewCommit from "./_components/review-commit";
 import Workflows from "./_components/workflows";
 import { GIT_DEMO } from "./_components/demo-tour";
 
-const TITLE = "Git Terminal for Mac with Built-In Diff Review";
+const TITLE = "Git Terminal for Mac: Git and GitHub CLI in One Window";
 const DESCRIPTION =
-  "Branch, rebase, and push in a shell pane next to live service logs, then review every change as a diff and commit with an AI-drafted message. Free Mac app.";
+  "Use Git and GitHub from the Mac terminal: xcode-select --install, then gh auth login. lpm adds diff review, AI commits and PRs beside your dev servers.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   keywords: [
     "git terminal for mac",
+    "terminal mac github",
+    "mac terminal git",
+    "git command line client for mac",
+    "git cli mac",
+    "github cli mac",
     "best git terminal for mac",
-    "mac terminal for git",
     "git terminal macos",
-    "terminal git workflow mac",
     "git diff viewer mac",
   ],
   alternates: {
@@ -67,6 +71,7 @@ const structuredData = [
     path: GIT_TERMINAL_MAC_PATH,
     about: [
       "git terminal for Mac",
+      "Git and GitHub CLI in the Mac terminal",
       "git diff review on Mac",
       "AI commit messages",
       "git with dev servers in one window",
@@ -87,6 +92,7 @@ export default function GitTerminalForMacPage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
+      <GithubSetup />
       <DemoSection {...GIT_DEMO} />
       <Problem />
       <Features />

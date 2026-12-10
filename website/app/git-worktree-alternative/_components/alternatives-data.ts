@@ -142,7 +142,7 @@ export const ALTERNATIVE_GROUPS: AlternativeGroup[] = [
         icon: Layers,
         tone: "gray",
         mechanisms: [{ kind: "command", text: "jj workspace add ../shop-2" }],
-        gets: "A second working copy of the same repository, started from your current change's parent.",
+        gets: "A second working copy of the same repository, started on the closest immutable ancestor of your current change.",
         chips: {
           repository: { verdict: "no" },
           branch: { verdict: "yes" },

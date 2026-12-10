@@ -1,15 +1,15 @@
 import { OG_CONTENT_TYPE, OG_SIZE, ogImage } from "@/lib/og-template";
 
 export const alt =
-  "lpm: Claude Code and Codex tokens by project, estimated cost, and live 5-hour and weekly limits with pace.";
+  "lpm, a Claude Code and Codex usage monitor: live 5-hour and weekly limits with pace, and tokens and estimated cost by project.";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
 export default function Image() {
   return ogImage({
-    headline: ["Claude Code & Codex", "tokens, cost & limits."],
+    headline: ["Claude Code & Codex", "usage monitor."],
     subline:
-      "Tokens by project and session, live 5-hour and weekly meters with pace, and a prompt sent when your limit resets. Free and open source.",
+      "How much of your 5-hour and weekly limits is left, with pace, plus tokens by project and session, and a prompt sent at reset. Free and open source.",
     eyebrow: "Free, open-source desktop app",
   });
 }

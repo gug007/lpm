@@ -25,11 +25,13 @@ import Hero from "./_components/hero";
 import HowItWorks from "./_components/how-it-works";
 import MidCta from "./_components/mid-cta";
 import WhatComesAlong from "./_components/what-comes-along";
+import WhatIsAWorktree from "./_components/what-is-a-worktree";
 import WhenToUse from "./_components/when-to-use";
+import WorktreeVsClone from "./_components/worktree-vs-clone";
 
-const TITLE = "Git Worktree Alternatives: Clone, Copy or Duplicate";
+const TITLE = "Git Worktree Alternative: Copy the Whole Project";
 const DESCRIPTION =
-  "Git worktree alternatives compared: git clone, copy-on-write copies, containers and lpm Duplicate, which brings .env, node_modules and uncommitted work.";
+  "What a Git worktree is, worktree vs clone, and a free alternative that copies your whole project, with .env, node_modules and uncommitted edits.";
 const SHARE_TITLE = "More than a Git worktree: copy the whole project";
 
 export const metadata: Metadata = {
@@ -38,9 +40,14 @@ export const metadata: Metadata = {
   keywords: [
     "git worktree alternative",
     "git worktree alternatives",
+    "worktree alternative",
     "alternative to git worktree",
+    "what is a git worktree",
     "git worktree vs clone",
     "git worktree vs git clone",
+    "worktree vs clone",
+    "git worktree vs separate clones",
+    "git worktree vs branch",
     "git worktree vs copy",
     "git worktree limitations",
     "git worktree disadvantages",
@@ -77,6 +84,8 @@ const structuredData = [
     path: WORKTREE_ALTERNATIVE_PATH,
     about: [
       "Git worktree alternatives",
+      "What is a Git worktree",
+      "Git worktree vs git clone",
       "Git worktree limitations",
       "git clone",
       "APFS copy-on-write clones",
@@ -102,8 +111,10 @@ export default function GitWorktreeAlternativePage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
+      <WhatIsAWorktree />
       <WhatComesAlong />
       <DemoSection {...WORKTREE_ALT_DEMO} />
+      <WorktreeVsClone />
       <Alternatives />
       <Comparison />
       <FactsChecked />

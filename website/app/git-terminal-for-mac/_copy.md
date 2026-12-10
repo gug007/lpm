@@ -10,55 +10,48 @@ Intent: git-workflow-first — Mac developers who live in git all day (branching
 
 ## 1. Metadata
 
-```ts
-title: "Git Terminal for Mac with Dev Servers in One Window"
-// 51 chars
+Synced with `page.tsx` on 2026-12-10, aimed at the Search Console queries
+"terminal mac github", "git command line client for mac", "terminal mac git",
+"mac terminal github" and "git cli client for mac". ("terminal-mac github" is
+someone else's repo of that name: not chased.)
 
-description: "lpm is the git terminal for Mac developers — run git workflows alongside your dev servers in one native window, watch CI logs, and never lose branch context again."
-// 163 chars
+```ts
+title: "Git Terminal for Mac: Git and GitHub CLI in One Window"
+// 54 chars, 60 rendered with " — lpm"
+
+description: "Use Git and GitHub from the Mac terminal: xcode-select --install, then gh auth login. lpm adds diff review, AI commits and PRs beside your dev servers."
+// 151 chars
 
 keywords: [
   "git terminal for mac",
-  "git terminal mac",
+  "terminal mac github",
+  "mac terminal git",
+  "git command line client for mac",
+  "git cli mac",
+  "github cli mac",
   "best git terminal for mac",
-  "mac terminal for git",
   "git terminal macos",
-  "terminal git workflow mac",
-  "mac git client terminal",
-  "git rebase terminal mac",
-  "git branching terminal mac",
-  "git terminal vs gui mac",
-  "gitkraken alternative mac",
-  "sourcetree alternative mac",
-  "tower git alternative mac",
-  "iterm2 git workflow",
-  "mac terminal for github",
-  "terminal git and dev server mac",
-  "git pr workflow terminal mac",
-  "mac terminal branch switching",
-  "lpm",
-  "local project manager"
+  "git diff viewer mac",
 ]
 
 alternates.canonical: "/git-terminal-for-mac"
 
-openGraph.title: "Git Terminal for Mac with Dev Servers in One Window"
-openGraph.description: "Run every git workflow alongside your dev servers in one native Mac window. No context switching between a GUI git client and a separate terminal."
+openGraph.title / twitter.title: same as title
+openGraph.description / twitter.description: same as description
 openGraph.type: "website"
 openGraph.url: "/git-terminal-for-mac"
 openGraph.siteName: "lpm"
-
 twitter.card: "summary_large_image"
-twitter.title: "Git Terminal for Mac with Dev Servers in One Window"
-twitter.description: "The Mac terminal that keeps your git workflow and your dev servers in the same window. Branch, rebase, watch CI — without ever leaving lpm."
 ```
 
 ---
 
 ## 2. Section outlines
 
-Eight sections, rendered in this order:
-`Hero → Problem → Features → Benefits → Workflows → Comparison → Faq → Cta`
+Sections, rendered in this order:
+`Hero → GithubSetup → Demo → Problem → Features → Lesson → ReviewCommit → Benefits → Workflows → Comparison → Faq → RelatedPages → Cta`
+
+`GithubSetup` (`_components/github-setup.tsx`) is the answer-first how-to: install Git (`xcode-select --install`), `git config` name and email, `brew install gh`, `gh auth login`, then clone/branch/commit/push/`gh pr create`, followed by where lpm comes in. The FAQ leads with "How do I use GitHub from the Mac terminal?", "Is Git already installed on a Mac?" and "What is the best Git command line client for Mac?".
 
 **Note for infra-engineer:** The second section is named `Problem` (same as mac-terminal-for-developers). Component file should be `_components/problem.tsx` and the import name `Problem`. All other section names match the sibling pages.
 

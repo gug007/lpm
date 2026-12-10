@@ -25,7 +25,7 @@ export default function Hero() {
           Free, open-source desktop app
         </p>
         <h1 className="text-[2.25rem] sm:text-5xl md:text-[clamp(2.75rem,6.2vh,3.75rem)] font-extrabold tracking-tight leading-[1.06] bg-gradient-to-br from-gray-900 via-gray-800 to-gray-600 dark:from-white dark:via-gray-100 dark:to-gray-400 bg-clip-text text-transparent">
-          Track Claude Code and Codex usage: tokens, cost, and plan limits.
+          Monitor Claude Code and Codex usage: tokens, cost, and limits left.
         </h1>
         <p className="mt-5 text-pretty text-base sm:text-[17px] text-gray-600 dark:text-gray-400 max-w-2xl mx-auto leading-relaxed">
           See where your tokens went, by project and session, and how much of

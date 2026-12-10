@@ -1,18 +1,8 @@
+import { CodeBlock } from "@/components/config/code-block";
 import { SectionHeader } from "@/components/section-header";
+import { SETUP_STEPS } from "./setup-steps";
 
-const ROWS = [
-  {
-    label: "Plugged in and awake",
-    body: "In lpm, click + above your projects and choose Another computer. With Allow control on, open Port 8766 · keep awake and turn on Keep this Mac awake: lpm then keeps the Mac mini from sleeping while it's plugged in and Allow control stays on. Or stop it sleeping in macOS: in System Settings → Energy, turn on Prevent your Mac from automatically sleeping when the display is off.",
-  },
-  {
-    label: "Open lpm at login",
-    body: "lpm opens at login, so it's back after a restart. If it doesn't, turn on Open at login in lpm's Settings → General. Login items open once someone logs in, so a Mac mini that restarted waits at the login window until you sign in, unless automatic login is on (automatic login needs FileVault off).",
-  },
-  {
-    label: "Back after a power cut",
-    body: "In System Settings → Energy, turn on Start up automatically after a power failure. With lpm in Login Items, the Mac mini comes back and opens lpm once you log in, or on its own if automatic login is on, which needs FileVault off. Claude Code and Codex sessions that were running stopped mid-task; their tabs resume the conversations when you open the project again.",
-  },
+const NOTES = [
   {
     label: "Close the window, don't quit",
     body: "Closing lpm's window on the Mac mini only hides it, and Claude Code and Codex keep working. Quitting lpm there ends their tabs mid-task. The project's services keep running either way.",
@@ -22,8 +12,8 @@ const ROWS = [
     body: "Updating lpm on the Mac mini, from its own Update button or from your laptop, restarts lpm there, and that stops its Claude Code and Codex tabs the same way a quit does.",
   },
   {
-    label: "Its own tools",
-    body: "Install Claude Code, Codex and your toolchain on the Mac mini and sign in there once. lpm sets itself up, not your stack.",
+    label: "If it sleeps anyway",
+    body: "Claude Code and Codex pause with everything else on the Mac mini until it wakes, and your laptop shows the Mac mini as Not responding.",
   },
 ];
 
@@ -35,12 +25,31 @@ export default function Setup() {
     >
       <div className="max-w-3xl mx-auto px-6">
         <SectionHeader
-          eyebrow="The honest version"
-          title="Set up the Mac mini once"
-          description="Claude Code and Codex keep working on the Mac mini only while it is awake and lpm is open there. A few settings make that the normal state."
+          eyebrow="Step by step"
+          title="How to set up a Mac mini for Claude Code and Codex"
+          description="Five steps, each done once. The first four are the agents' own installers and plain macOS settings; lpm comes in when you want to reach the Mac mini from your laptop or phone."
         />
-        <dl className="divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white dark:divide-gray-800 dark:border-gray-800 dark:bg-transparent">
-          {ROWS.map(({ label, body }) => (
+        <ol className="space-y-10">
+          {SETUP_STEPS.map(({ title, body, filename, code }, i) => (
+            <li key={title}>
+              <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                <span className="mr-2 tabular-nums text-gray-400 dark:text-gray-500">
+                  {i + 1}.
+                </span>
+                {title}
+              </h3>
+              <p className="mt-2 mb-3 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+                {body}
+              </p>
+              {code && <CodeBlock filename={filename}>{code}</CodeBlock>}
+            </li>
+          ))}
+        </ol>
+        <h3 className="mt-14 text-sm font-semibold text-gray-900 dark:text-gray-100">
+          With lpm on the Mac mini
+        </h3>
+        <dl className="mt-4 divide-y divide-gray-100 rounded-2xl border border-gray-200 bg-white dark:divide-gray-800 dark:border-gray-800 dark:bg-transparent">
+          {NOTES.map(({ label, body }) => (
             <div key={label} className="p-5 sm:flex sm:gap-6 sm:p-6">
               <dt className="text-sm font-semibold text-gray-900 sm:w-44 sm:flex-shrink-0 dark:text-gray-100">
                 {label}
@@ -51,11 +60,6 @@ export default function Setup() {
             </div>
           ))}
         </dl>
-        <p className="mt-6 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-          If the Mac mini does fall asleep, Claude Code and Codex pause with
-          everything else on it until it wakes, and your laptop shows the Mac
-          mini as Not responding.
-        </p>
       </div>
     </section>
   );

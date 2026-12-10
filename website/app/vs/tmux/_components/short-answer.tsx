@@ -11,14 +11,28 @@ services:
 
 export default function ShortAnswer() {
   return (
-    <QuickAnswer question="Is there a tmux alternative for running a local dev stack on a Mac?">
+    <QuickAnswer question="What can replace tmux on a Mac?">
       <p>
-        Yes, if what you want from tmux is one pane per service. lpm is a desktop
-        app for macOS, Windows and Linux that starts every service in a project
-        at once, each in its own live pane, from a short service list instead of a{" "}
-        <code>.tmux.conf</code>. It does not use tmux and does not need it
-        installed — quit lpm and your dev servers keep running; reopen it and
-        it finds them again.
+        It depends which of tmux&apos;s jobs you want gone. For another
+        multiplexer, Zellij. For a terminal with one built in, WezTerm. For
+        panes alone, the splits iTerm2, Ghostty and Kitty already have.
+        tmuxinator and tmuxp do not replace tmux — they script it. And if what
+        you use tmux for is getting a dev stack up, that one job is what lpm
+        takes.{" "}
+        <a
+          href="#alternatives"
+          className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white"
+        >
+          Each gets a line below
+        </a>
+        .
+      </p>
+      <p>
+        lpm is a Mac desktop app — its Windows and Linux builds are in beta —
+        that starts every service in a project at once, each in its own live pane,
+        from a short service list instead of a <code>.tmux.conf</code>. It does
+        not use tmux and does not need it installed — quit lpm and your dev
+        servers keep running; reopen it and it finds them again.
       </p>
       <p>
         Each pane keeps 10,000 lines of scrollback, and you restart one service

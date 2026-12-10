@@ -156,6 +156,12 @@ export const codexItems: StatuslineItem[] = [
     preview: "lpm",
   },
   {
+    id: "hostname",
+    label: "Hostname",
+    description: "This computer's name",
+    preview: "my-mac",
+  },
+  {
     id: "git-branch",
     label: "Git branch",
     description: "Current branch when available",
@@ -222,6 +228,18 @@ export const codexItems: StatuslineItem[] = [
     preview: "Out 1.6K",
   },
   {
+    id: "thread-credits",
+    label: "Thread credits",
+    description: "Estimated credits (company workspaces)",
+    preview: "5.2 credits",
+  },
+  {
+    id: "estimated-thread-cost",
+    label: "Thread cost",
+    description: "Estimated cost (company workspaces)",
+    preview: "~$0.21",
+  },
+  {
     id: "permissions",
     label: "Permissions",
     description: "Permission profile or sandbox",
@@ -232,6 +250,12 @@ export const codexItems: StatuslineItem[] = [
     label: "Approval mode",
     description: "Active command approval mode",
     preview: "On request",
+  },
+  {
+    id: "thread-name",
+    label: "Thread name",
+    description: "The conversation's name, once it has one",
+    preview: "Statusline launch",
   },
   {
     id: "thread-title",
@@ -294,10 +318,10 @@ export const claudePresets: StatuslinePreset[] = [
 
 export const codexPresets: StatuslinePreset[] = [
   {
-    id: "essential",
-    label: "Essential",
-    description: "Model and working directory",
-    items: ["model-with-reasoning", "current-dir"],
+    id: "default",
+    label: "Codex default",
+    description: "Model, folder and thread name",
+    items: ["model-with-reasoning", "current-dir", "thread-name"],
   },
   {
     id: "project",

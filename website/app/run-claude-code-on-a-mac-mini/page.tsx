@@ -30,9 +30,9 @@ import Sessions from "./_components/sessions";
 import Setup from "./_components/setup";
 import SyncLesson from "./_components/sync-lesson";
 
-const TITLE = "Run Claude Code & Codex on a Mac mini";
+const TITLE = "Claude Code & Codex on a Mac mini: 24/7 Setup Guide";
 const DESCRIPTION =
-  "Start Claude Code and Codex on a Mac mini from your laptop. They keep working when you close the lid, and lpm shows each one Done when you're back.";
+  "How to run Claude Code and Codex on a Mac mini 24/7: install, sign in, stop it sleeping, then start and answer sessions from your laptop or phone.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -49,6 +49,11 @@ export const metadata: Metadata = {
     "answer claude code from iphone",
     "mac mini vs vps for claude code",
     "claude code mac mini tailscale",
+    "mac mini claude code setup",
+    "claude code mac mini 24/7",
+    "keep mac mini awake for claude code",
+    "claude code headless mac mini",
+    "codex cli mac mini",
   ],
   alternates: {
     canonical: MAC_MINI_PATH,
@@ -56,7 +61,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: TITLE,
     description:
-      "Start Claude Code and Codex in a Mac mini project from your laptop. They run with the Mac mini's sign-ins, keep working with your laptop shut, and wait for you marked Done.",
+      "Set up a Mac mini for Claude Code and Codex: install, sign in, stop it sleeping, then start sessions from your laptop that keep going with its lid shut.",
     type: "website",
     url: MAC_MINI_PATH,
     siteName: "lpm",
@@ -65,7 +70,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: TITLE,
     description:
-      "Long Claude Code and Codex runs belong on the Mac that stays home. Start them from your laptop, close the lid, come back to Done.",
+      "Install Claude Code and Codex on a Mac mini, keep it awake, and start them from your laptop. Close the lid and come back to Done.",
   },
 };
 
@@ -79,6 +84,8 @@ const structuredData = [
       "running Codex on a Mac mini",
       "starting Claude Code and Codex on another Mac from a laptop",
       "long Claude Code and Codex sessions on an always-on Mac",
+      "setting up a Mac mini for Claude Code and Codex",
+      "keeping a Mac mini awake for coding agents",
     ],
   }),
   breadcrumbJsonLd([
@@ -100,12 +107,12 @@ export default function RunOnMacMiniPage() {
       <Hero />
       <PairDemo />
       <QuickAnswer />
+      <Setup />
       <Lesson />
       <Sessions />
       <ComeBack />
       <Phone />
       <PairWays />
-      <Setup />
       <SyncLesson />
       <Compare />
       <Faq />

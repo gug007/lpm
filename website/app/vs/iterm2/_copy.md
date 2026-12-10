@@ -1,8 +1,8 @@
 # /vs/iterm2 — Content & Copy Plan
 
 Page route: `/vs/iterm2`
-Target primary keyword: **iterm2 alternative**
-Intent: a Mac developer who searched for an iTerm2 alternative, expects an emulator, and needs to be told in the first paragraph that lpm is not one — then shown the thing it does instead.
+Target primary keyword: **iterm2 alternative(s) mac** (plus the small intents: is iTerm2 open source, iTerm2 on Windows / Linux)
+Intent: a Mac developer who searched for an iTerm2 alternative, expects a list of emulators, gets that list in the first screen — one honest line each — and is told in the same breath that lpm is not one of them, then shown the thing it does instead.
 
 **Angle:** the page concedes the emulator category outright (Ghostty, Kitty, WezTerm, Alacritty, Warp, and iTerm2 3.7 itself), then argues one narrow claim: the project — services, ports on the service tabs, a checkout per agent — is a thing no emulator owns. Every other /vs page argues against a tool that already starts processes; this one argues against a tool that never tried to.
 
@@ -13,25 +13,34 @@ Source of truth: **the app source and the fact-check ledger first, spec part 4.3
 ## 1. Metadata
 
 ```ts
-title: "iTerm2 Alternative for Mac: Projects, Not Just Panes"
-// 52 chars; renders 58 with the layout's " — lpm". Restored 2026-11-19: under the 2026-11-03 title ("iTerm2 Alternative on Mac (2026): Claude Code & Codex") Search Console clicks went from 8 to 2 over 28 days at about the same position.
-description: "iTerm2 is the better emulator. lpm runs the project instead: one click brings up every service, with Claude Code and Codex in the next tab. Keep both."
-// 150 chars. Rewritten: part 4.3's "lpm is the project layer above it" is banned by ledger §5.3 row 1.
+title: { absolute: "iTerm2 Alternatives for Mac: Ghostty, Warp, WezTerm & lpm" }
+// 57 chars, rendered as is: `absolute` skips the layout's " — lpm", which would have
+// ended the title "& lpm — lpm" (same rule as lessons/[slug]). 2026-12-10: was
+// "iTerm2 Alternative for Mac: Projects, Not Just Panes" (58 rendered). Search Console,
+// 28 days to ~Dec 8: 6 clicks / 486 impressions / pos 15.2, and "iterm2 alternative mac"
+// sat at pos 6.1 with 0 clicks from 50 impressions. The SERP is lists of emulators
+// (AlternativeTo, Toolradar, MakeTechEasier), so the title now names the list. History:
+// 2026-11-03 "iTerm2 Alternative on Mac (2026): Claude Code & Codex" cost clicks (8 → 2)
+// and was reverted 2026-11-19 — the year stamp and the agent names are not tried again.
+description: "Ghostty, Warp, WezTerm, Kitty and Terminal.app, one honest line each — plus lpm, which runs your projects and coding agents beside whichever you pick."
+// 150 chars. Was "iTerm2 is the better emulator. lpm runs the project instead: …" (150).
 keywords: [
   "iterm2 alternative", "iterm alternative", "iterm2 alternative mac",
+  "iterm2 alternatives mac", "iterm2 replacement", "is iterm2 open source",
+  "iterm2 for windows", "iterm2 linux alternative",
   "iterm2 vs lpm", "free iterm2 alternative", "iterm2 alternative for claude code",
   "iterm2 claude code integration",
   "iterm2 vs warp", "iterm2 project management", "run multiple services in iterm2",
   "mac terminal for multiple projects", "iterm2 vs ghostty",
 ]
-// 12 entries. `best terminal for mac` and `mac terminal alternative` are removed
+// 17 entries. `best terminal for mac` and `mac terminal alternative` are removed
 // per spec §6.4 — /best-terminal-for-mac owns them.
 alternates.canonical: "/vs/iterm2"
 openGraph: { title: TITLE, description: DESCRIPTION, type: "website", url: PATH, siteName: "lpm" }
 twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION }
 ```
 
-`TITLE` and `DESCRIPTION` are declared once and used in `metadata.title`, `openGraph`, `twitter` and `webPageJsonLd({ title, description })`.
+`TITLE` and `DESCRIPTION` are declared once and used in `metadata.title` (as `absolute`), `openGraph`, `twitter` and `webPageJsonLd({ title, description })`. `webPageJsonLd`'s `dateModified` and the `ComparisonBasis` date are `ITERM2_CHECKED` (`_components/checked.ts`, 2026-12-10), not the cluster's `VS_REVIEWED`: every competitor fact on the page was re-read that day.
 
 **OG image** (`opengraph-image.tsx`):
 - `headline: ["An iTerm2 alternative that runs", "whole projects, not just panes."]` — the two lines joined are the H1 verbatim.
@@ -44,9 +53,9 @@ twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION }
 
 Rendered order — the canonical /vs child order from spec part 2, no deviations:
 
-`ComparisonHero → ComparisonBasis → QuickAnswer → VerdictCards → KeepGiveUp → Matrix → EmulatorShelf → SectionVideo → WhenToPick → DemoSection → Faq → RelatedPages → Cta`
+`ComparisonHero → ComparisonBasis → QuickAnswer → VerdictCards → EmulatorShelf (#alternatives) → KeepGiveUp → Matrix → SectionVideo → WhenToPick → DemoSection → Faq → RelatedPages → Cta`
 
-Slot 5 (page-unique A) is `_components/keep-give-up.tsx`. Slot 6 is the shared `FeatureMatrix`, wrapped in `_components/matrix.tsx` so its rows and footnote live in the page's own directory. Slot 7 (page-unique B) is `_components/emulator-shelf.tsx`, closed by the shared `SectionVideo`.
+2026-12-10: the shelf moved up from after the matrix to straight after the quick answer, so the list a searcher came for is on the first screen after the answer that names it. `_components/emulator-shelf.tsx` (page-unique), `_components/keep-give-up.tsx` (page-unique), the shared `FeatureMatrix` wrapped in `_components/matrix.tsx`, and the FAQ items in `_components/faq-items.tsx` (moved out of `page.tsx` to keep it under 400 lines).
 
 ### Hero
 - eyebrow `lpm vs iTerm2`
@@ -56,10 +65,10 @@ Slot 5 (page-unique A) is `_components/keep-give-up.tsx`. Slot 6 is the shared `
 - `jumpHref="#matrix"` (lands on `FeatureMatrix id="matrix"`), `jumpLabel="Jump to the iTerm2 rows"`, `downloadSource="vs-iterm2-hero"`
 
 ### Comparison basis
-`reviewed={VS_REVIEWED}` `reviewedIso={VS_REVIEWED_ISO}`, eight sources (§6), `lpmNote` "iTerm2 3.7 shipped on 8 September 2026; the agent-integration row reflects that release."
+`reviewed={checkedLabel(ITERM2_CHECKED)}` `reviewedIso={ITERM2_CHECKED}`, ten sources (§6), `lpmNote` "iTerm2 3.7 shipped on 8 September 2026; the agent row follows its Session Status docs, which now cover Codex CLI as well as Claude Code."
 
 ### Quick answer
-H2 `Is there a real iTerm2 alternative?`. Paragraph 1 names the emulator shelf before it names lpm. Paragraph 2 is the what-lpm-is paragraph. Then the `~/Projects/shop/.lpm.yml` `CodeBlock`, then the closing paragraph — which now names **both** config files (§5.5) and keeps `/config` linked on `Every field`, never on the word "commit" (part 7 blocker still open).
+H2 `Which iTerm2 alternatives are worth trying on a Mac?` (2026-12-10; was "Is there a real iTerm2 alternative?"). Paragraph 1 names the six emulators — Ghostty, Warp, WezTerm, Kitty, Alacritty, Terminal.app — links "Each gets one line below" to `#alternatives`, and keeps the iTerm2 3.7 line. Paragraph 2 opens "lpm is the other kind of alternative, and not an emulator" and says macOS, with Windows and Linux in beta. Then the `~/Projects/shop/.lpm.yml` `CodeBlock`, then the closing paragraph — which now names **both** config files (§5.5) and keeps `/config` linked on `Every field`, never on the word "commit" (part 7 blocker still open).
 
 ### Verdict cards
 `Keep iTerm2 for` · `Add lpm for` · `Run both`. `label` = entity, `title` = heading, `body` = the sentence — the pattern all eight pages now use.
@@ -70,8 +79,20 @@ Eyebrow `The real question`, title `What you keep, and what you give up`. Left c
 ### Feature matrix
 `id="matrix"`, **12 rows** (§4), title `iTerm2 and lpm, feature by feature`, description "Twelve rows. Three of them go to iTerm2 — scrollback, emulator scripting, control mode — and one of those three is the reason to keep it." Footnote carries the in-body `/vs/tmux` link off the control-mode row.
 
-### EmulatorShelf (page-unique B)
-Eyebrow `Be honest`, three cards (iTerm2 · Warp · the four remaining names, full width), a closing paragraph, and the demoted in-body `/best-terminal-for-mac` mention (spec §6.1). The Ghostty/Kitty and WezTerm/Alacritty *characterisations* were cut rather than sourced — see §8 item 4.
+### EmulatorShelf (page-unique, `#alternatives`)
+Rewritten 2026-12-10. Eyebrow `The alternatives`, H2 `iTerm2 alternatives for Mac, one line each`, description "Six emulators you can switch to, in no particular order, each described from its own project's pages. Then lpm, which is not an emulator and runs beside whichever one you keep." Six cards, each an `<h3>` linked to the project's own page, a "runs on · licence" line and one sentence taken from that page; then a full-width lpm card; then "Checked December 10, 2026 against each project's own site or README"; then the closing box and the demoted `/best-terminal-for-mac` mention (spec §6.1). No card ranks or grades — the old rule (§8 item 4) still holds: every sentence is the project's own description, not ours.
+
+| Card | Runs on · licence | Line | Source |
+|---|---|---|---|
+| Ghostty | macOS, Linux · MIT | Fast, feature-rich and native, in its own words: a Swift and AppKit app on the Mac, a GTK app on Linux, with tabs and splits on both. | ghostty.org/docs/about ("fast, feature-rich, and native"; "On macOS, the GUI is written in Swift and uses AppKit and SwiftUI"); GitHub README ("The Mac and Linux (build with GTK) apps support multi-window, tabbing, and splits"); LICENSE (MIT) |
+| Warp | macOS, Windows, Linux · AGPL v3, UI crates MIT | An agentic development environment born out of the terminal: use its own coding agent, or bring Claude Code, Codex or Gemini CLI. | github.com/warpdotdev/Warp README (About + Licensing); warp.dev/download ("Available for macOS, Windows, and Linux") |
+| WezTerm | macOS, Windows, Linux, FreeBSD, NetBSD · MIT | A GPU-accelerated emulator and multiplexer in one, configured in Lua; a little more configuration turns on multiplexing much like tmux's. | GitHub README ("A GPU-accelerated cross-platform terminal emulator and multiplexer"); wezterm.org/multiplexing.html ("With a little extra configuration you can enable local terminal multiplexing with features similar to those in tmux or screen", `.wezterm.lua`; download menu lists the five OSes); LICENSE.md (MIT) |
+| Kitty | macOS, Linux, the BSDs · GPL v3 | Fast, feature-rich and GPU based, with tabs, splits and layouts, startup sessions that set up your working environment, and kittens you write in Python. | sw.kovidgoyal.net/kitty ("The fast, feature-rich, GPU based terminal emulator"; "Programmable tabs, splits and multiple layouts"; "Use startup sessions to specify working environments"; "Extend with kittens using the Python language"; "Cross-platform: Linux, macOS, Various BSDs"); LICENSE (GPL v3) |
+| Alacritty | macOS, Linux, BSD, Windows · Apache 2.0 | A fast OpenGL emulator with sensible defaults that leaves out tabs and splits on purpose — those it leaves to a window manager or a multiplexer such as tmux. | GitHub README ("A fast, cross-platform, OpenGL terminal emulator"; "sensible defaults"; "BSD, Linux, macOS and Windows"; "you won't find things like tabs or splits (which are best left to a window manager or terminal multiplexer)"; Apache 2.0) |
+| Terminal.app | macOS · comes with macOS | Already on your Mac: windows, tabs, profiles and window groups, with nothing to install. iTerm2 describes itself as its replacement. | support.apple.com/guide/terminal (TOC: "Open new Terminal windows and tabs", "Use profiles…", "Use window groups"); iterm2.com ("iTerm2 is a replacement for Terminal") |
+| lpm | macOS, with Windows and Linux in beta · MIT | Not an emulator… one click starts every service, each service tab shows the port it listens on, Claude Code and Codex get tabs beside them; Open in hands the folder to Terminal.app, iTerm2, Ghostty or Warp, and Settings → Terminal can borrow the font and colors you set in iTerm2, Ghostty, Kitty or Alacritty. | §7 rows, plus `openin.rs:112`, `:120-121`, `:125` (Terminal, iTerm, Ghostty, Warp carry the `MAC` flag) and `termlook/mod.rs:86-89` (Ghostty, kitty, Alacritty looks on every OS, iTerm2's on macOS; shipped v0.7.63) |
+
+The closing box no longer says "none of them keep your dev servers up after you quit": iTerm2's session restoration and WezTerm's configured multiplexer both can, so it now names only what none of them does — read the repo, list its services, put each one's port on its tab.
 
 ### SectionVideo
 `clip="duplicate-project"`, eyebrow `See it`, title `The thing a terminal window cannot do`.
@@ -81,7 +102,7 @@ Title "When to keep iTerm2 alone, and when to add lpm" (2026-09-23: "When each o
 Five lpm bullets, iTerm2's four kept verbatim. The config bullet now reads "You want the service list drafted from your repo the moment you add it, instead of typed out by hand." (2026-09-23 — drafting is built in since commit `835443cb`; it used to name the agent CLI.)
 
 ### FAQ
-Six items (§5). Items 3 and 5 are JSX and carry `answerText`.
+Eight items (§5), in `_components/faq-items.tsx`. Items 3 and 7 are JSX and carry `answerText`.
 
 ### Related pages
 Six: `/terminal-with-project-sidebar`, `/vs/tmux`, `/vs/cmux`, `/git-worktree-for-ai-agents`, `/config`, and (2026-09-23) `/mobile` — "The lpm Link app mirrors a tab running on the Mac, takes typing, and pings you when Claude Code, Codex or Gemini CLI needs an answer." — because the emulator shelf cites iTerm2 3.7's companion iOS app and the page never said lpm has one. `/best-terminal-for-mac` stays demoted to the in-body mention.
@@ -101,17 +122,17 @@ Six: `/terminal-with-project-sidebar`, `/vs/tmux`, `/vs/cmux`, `/git-worktree-fo
 
 ## 4. Comparison matrix
 
-Columns: lpm (highlighted) then iTerm2. **Twelve rows.**
+Columns: lpm (highlighted) then iTerm2. **Twelve rows.** Rows 3 and 7 re-checked 2026-12-10 against iTerm2's current docs (see "Search pass" below).
 
 | Label | lpm | iTerm2 |
 |---|---|---|
 | Start every service in a project with one command | one click, or lpm start from any shell with the app open | you run each command yourself |
 | Listening ports on each service tab | the ports that service's process tree owns | ✗ |
-| Dev servers keep running once the window is gone | its own session layer — tmux is neither used nor needed | only if you started them under tmux |
+| Dev servers keep running once the window is gone | by default, with nothing to turn on — and no tmux | after a quit, with session restoration and one advanced setting on — or under tmux |
 | Bring up the frontend only, and leave the rest down | a named profile in the project file | its profiles set the shell and the appearance, not a set of services |
 | Lint, migrate or seed without retyping the command | action buttons in the project, or lpm run | shell history and aliases |
 | Copy a repo for a parallel agent | up to 50 linked worktrees or standalone copies | ✗ |
-| Seeing what an agent is doing without switching to it | working, needs you, done or error on the terminal tab — Claude Code and Codex | working, waiting or idle in the Session Status panel — Claude Code only, since 3.7 |
+| Seeing what an agent is doing without switching to it | working, needs you, done or error on the terminal tab — `STATUS_AGENT_NAMES` | working, waiting, done or error on the tab — Claude Code built in, Codex CLI through hooks you add, any program that reports its own status |
 | Project control from any shell or agent | the lpm command, with --json for whatever reads it | Python API |
 | Emulator scripting: triggers, smart selection, output hooks | ✗ | ✓ |
 | tmux control mode rendered as native tabs | ✗ | ✓ |
@@ -132,7 +153,14 @@ Columns: lpm (highlighted) then iTerm2. **Twelve rows.**
 
 ---
 
-## 5. FAQ (6 Q&A, plain text for JSON-LD)
+## 5. FAQ (8 Q&A, plain text for JSON-LD) — `_components/faq-items.tsx`
+
+Items 5 and 6 were added 2026-12-10 for the small intents in Search Console ("is iterm open source", "iterm2 open source", "iterm2 windows equivalent", "iterm2 linux"); the rest keep their order.
+
+- **Is iTerm2 open source?** — "Yes. iTerm2 is free, licensed under GPL v2, and its source code is on GitHub. Most of the alternatives above are open source as well: Ghostty and WezTerm under MIT, Kitty under GPL v3, Alacritty under Apache 2.0, and Warp's client under AGPL v3 with its UI crates under MIT. lpm is MIT-licensed." Sources: iterm2.com ("free software… source code on GitHub… licensed under GPL v2"), the LICENSE files above. Terminal.app is left out on purpose — Apple's guide says nothing about its licence.
+- **Is there an iTerm2 for Windows or Linux?** — "No. iTerm2 is a Mac app — its current release, 3.7.9, needs macOS 13 or later. Terminals that do run elsewhere: on Windows, Microsoft's Windows Terminal, WezTerm, Warp or Alacritty; on Linux, Ghostty, Kitty, WezTerm, Warp or Alacritty. lpm also runs on Windows 11 and x86-64 Linux, in beta, so the projects come with you even when the emulator changes." Sources: iterm2.com/downloads.html ("iTerm2 3.7.9 (macOS 13+)", built November 20, 2026 — the homepage still says 10.14, so the downloads page wins); github.com/microsoft/terminal README (Windows 10 2004 or later); the platform cells above; lpm: `lib/app-facts.ts` `OPERATING_SYSTEMS`, `lib/downloads.ts` (beta installers).
+
+The six existing items:
 
 1. **Is lpm a replacement for iTerm2?** — kept verbatim; it opens with the verdict.
 2. **Can I keep using iTerm2 alongside lpm?** — kept, including "lpm has an Open in iTerm action, so the project directory is one click from your own shell."
@@ -145,14 +173,20 @@ Columns: lpm (highlighted) then iTerm2. **Twelve rows.**
 
 ## 6. Sources on the page (`ComparisonBasis`)
 
+Re-read 2026-12-10, in rendered order; 6 and 7 were added that day.
+
 1. iTerm2 documentation — https://iterm2.com/documentation.html
 2. the iTerm2 scripting API docs — https://iterm2.com/python-api/
 3. the iTerm2 tmux integration docs — https://iterm2.com/documentation-tmux-integration.html
 4. the iTerm2 release notes — https://iterm2.com/news.html
 5. its Claude Code integration docs — https://iterm2.com/claude-code-integration.html
-6. its scrollback setting — https://iterm2.com/documentation-preferences-profiles-terminal.html
-7. iTerm2's licence — https://github.com/gnachman/iTerm2/blob/master/LICENSE
-8. Warp's repository — https://github.com/warpdotdev/Warp
+6. its Session Status docs — https://iterm2.com/documentation-session-status.html
+7. its session restoration docs — https://iterm2.com/documentation-restoration.html
+8. its scrollback setting — https://iterm2.com/documentation-preferences-profiles-terminal.html
+9. iTerm2's licence — https://github.com/gnachman/iTerm2/blob/master/LICENSE
+10. Warp's repository — https://github.com/warpdotdev/Warp
+
+The shelf's own cards link Ghostty, WezTerm, Kitty, Alacritty and Terminal.app to their sources, and the shelf carries its own "Checked" line. 2026-12-10: 5 and 6 now carry the agent row (status on the tab; Codex CLI through hooks; any program through the Program Status Protocol), 7 carries the iTerm2 cell of the persistence row. The notes below are from the 2026-09-23 pass and use that pass's numbering (its 6–8 are today's 8–10); the "Claude Code only" reading of 5 no longer holds.
 
 Sources 5 and 6 were added this pass and both were fetched and read on the review date:
 
@@ -173,7 +207,7 @@ Paths are relative to the repository root; every line was re-checked against the
 | One click starts and stops every service in a project | hero, QuickAnswer, matrix row 1, WhenToPick | `desktop/frontend/src-tauri/src/services.rs:270` (`start_project`), `:322` (`stop_project`), `:492`/`:531` (`start_service` / `stop_service`); `desktop/frontend/src-tauri/src/socketsrv.rs:10-14` |
 | `lpm start` works from any shell **with the app open** *(ledger hedge §5.5)* | matrix row 1, FAQ 5 | `cli/src/start.rs:16` (`control::require_app`); `cli/src/control.rs:12-19` ("lpm app is not running — start it to control projects", exit 2) |
 | Each service tab carries the ports that service's process tree is listening on *(ledger)* | hero, QuickAnswer, FAQ 3, matrix row 2 | `desktop/frontend/src/components/PaneView.tsx:382-407` (service tab renders name + a `:port` list, nothing else); `desktop/frontend/src-tauri/src/ports.rs:36-42` ("Ports a running service's process tree is currently listening on") |
-| Dev servers keep running once the window is gone; lpm has its own session layer and neither uses nor needs tmux *(ledger ruling 1)* | QuickAnswer, matrix row 3, EmulatorShelf, WhenToPick | `desktop/frontend/src-tauri/src/sessiond.rs:1-13`; `desktop/frontend/src-tauri/src/tmuxmigrate.rs:12` ("this is lpm's last tmux call, not a dependency") |
+| Dev servers keep running once the window is gone — by default, with nothing to turn on, and no tmux *(ledger ruling 1)* | QuickAnswer, matrix row 3, WhenToPick | `desktop/frontend/src-tauri/src/sessiond.rs:1-13` ("Quitting lpm has always left your dev servers up"); services are never stopped by the quit path (`lifecycle.rs` teardown: "services stay up"); `tmuxmigrate.rs:12` ("this is lpm's last tmux call, not a dependency") |
 | A named profile brings up a subset of services *(ledger)* | matrix row 4, QuickAnswer code sample | `desktop/frontend/src-tauri/src/config.rs:809` (`profiles: BTreeMap<String, Vec<String>>`); `cli/src/main.rs:135-137` (`lpm start --profile`) |
 | A `.lpm.yml` in the repo travels with the branch and gives a teammate the same services, "alongside whatever lpm detected when they added it"; the same lines can live in your own project file instead *(ledger §5.5)* | QuickAnswer closing paragraph | `desktop/frontend/src-tauri/src/config.rs:1847-1856` (parses `<root>/.lpm.yml`), `:1861-1883` (merges its services + profiles **under** the personal project file); `projects_crud.rs:93` (adding the folder runs detection into that personal file with no `.lpm.yml` check) |
 | One-shot commands are action buttons in the project, or `lpm run` | matrix row 5 | `desktop/frontend/src/components/ActionButton.tsx:15-30`; `cli/src/main.rs:321-336` (`Run { action, command, prompt }`), `cli/src/run.rs:140` (`require_app`) |
@@ -199,7 +233,7 @@ Paths are relative to the repository root; every line was re-checked against the
 | Copy that works from a remote shell | KeepGiveUp | `desktop/frontend/src/components/InteractivePane.tsx:766` (OSC 52 handler, write-only) |
 | lpm ships a terminal of its own | EmulatorShelf | `desktop/frontend/src/components/Pane.tsx:1-12` (`@xterm/xterm`) |
 | MIT, free | matrix row 12, CTA | `LICENSE:1` |
-| Free macOS app; macOS only | QuickAnswer, WhenToPick | `desktop/frontend/src-tauri/tauri.conf.json:31-42` (`app` + `dmg` targets, `macOS` block only) |
+| Free; macOS, with Windows and Linux in beta (2026-12-10; was "macOS only") | QuickAnswer, shelf lpm card, FAQ 6, CTA | `lib/app-facts.ts` `OPERATING_SYSTEMS` (macOS 12+, Windows 11 x64, x86-64 Linux); `lib/downloads.ts` (the Windows and Linux installers are labelled beta) |
 
 ---
 
@@ -242,3 +276,17 @@ Also settled this pass:
 - QuickAnswer `CodeBlock` (`~/Projects/shop/.lpm.yml`) no longer carries `name:` / `root:` lines. A committed `.lpm.yml` contributes only `services` and `profiles` (`config.rs:1844-1856` `load_repo_yaml`, `:1861-1883` merge), and a machine-specific `root: ~/Projects/shop` in a file every teammate clones was misleading.
 - EmulatorShelf iTerm2 card: "the deepest configuration surface on the shelf" was an unsourceable superlative (flagged by the previous pass). Now "free under GPLv2, scriptable from Python, and still moving: …" — GPLv2 is source 7, the Python API source 2, the 3.7 facts source 4.
 - Verdict "Run both": "Nothing is captured, nothing is wrapped" → "— no container, no wrapper —". lpm does capture each service's output into a pane (`Pane.tsx:61`, `scrollback: 10000`), so "nothing is captured" was false as written; services start as a line typed into a login shell (`sessionpane.rs:58-61`, `sessions.rs:170-190`).
+
+## Search pass — 2026-12-10
+
+Goal: clicks on "iterm2 alternative(s) mac" (pos 6–8, 0 clicks from ~65 impressions) and the small intents, without moving the page off its stance (keep iTerm2; lpm is not an emulator).
+
+- **Title / description** — see §1. List-shaped, because the SERP is lists; `absolute` because the brand is already in the title.
+- **Quick answer** names the six emulators first and lpm second, and links to the shelf.
+- **Shelf** moved up and rewritten as the list (see §2), every line from the project's own pages, read on 2026-12-10.
+- **FAQ** +2 (open source; Windows/Linux), see §5.
+- **Matrix row 3** (iTerm2 cell): "only if you started them under tmux" was wrong. iTerm2's session restoration doc: jobs run "within long-lived servers"; "Quitting iTerm2 with Cmd-Q will terminate your jobs"; "If you prefer for sessions not to be terminated when you quit iTerm2, turn off Settings > Advanced > User-initiated Quit (⌘Q) of iTerm2 will kill all running jobs." The lpm cell dropped "its own session layer" (an implementation noun) for what the reader gets: "by default, with nothing to turn on — and no tmux".
+- **Matrix row 7** (iTerm2 cell): "Session Status panel — Claude Code only, since 3.7" was out of date. iTerm2's Session Status doc now says status shows "on the session's tab", the vocabulary is waiting / done / error / working / background / idle, "the same mechanism can follow Codex CLI", and "Any program can report its own status with the Program Status Protocol"; the Claude Code page says "each Claude session's state (such as working, waiting, or done) on its tab". The row still lands with lpm (status hooks for six agent CLIs installed for you), so the concession count stays three.
+- **WhenToPick** bullet 5 now says "by default, with no setting to change and no tmux to run", since iTerm2 can keep jobs across a quit too.
+- **"macOS, Windows and Linux"** in the quick answer and the CTA now says Windows and Linux are in beta.
+- **Not done, needs shared files:** the hub (`app/vs/page.tsx`, `app/vs/_components/*`) still says iTerm2 keeps services across a quit "only via tmux" and shows agent status for "Claude Code, since 3.7"; both are now wrong for the same reasons. `lib/sitemap-dates.json` should move `/vs/iterm2` to 2026-12-10.

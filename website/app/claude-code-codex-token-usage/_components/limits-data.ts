@@ -29,9 +29,9 @@ export const EXPLAINERS: Explainer[] = [
     dot: CLAUDE_DOT,
     title: "How Claude Code limits work",
     items: [
-      "A session limit resets every five hours, and a weekly limit across all models resets at a fixed time assigned to your account, not a week after you start.",
+      "A session limit resets five hours after your first message, and a weekly limit across all models resets at a fixed time assigned to your account, not a week after you start. Verified Ultra accounts have only the weekly limit.",
       "claude.ai, Claude Code, Claude Desktop and the IDE extensions draw on one allowance.",
-      "Anthropic doesn't publish a token number. Max 5x and Max 20x give five and 20 times Pro's per-session usage.",
+      "Anthropic doesn't publish a token number. Max gives five times Pro's usage every five hours and every week, and Ultra, formerly Max 20x, ten times Pro's weekly usage.",
     ],
     source: {
       label: "Anthropic: Max plan usage limits",
@@ -54,3 +54,5 @@ export const EXPLAINERS: Explainer[] = [
 ];
 
 export const CHECKED = { label: "September 24, 2026", iso: "2026-09-24" };
+
+export const LIMITS_CHECKED = { label: "December 10, 2026", iso: "2026-12-10" };

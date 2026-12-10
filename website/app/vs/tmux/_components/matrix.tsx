@@ -41,7 +41,7 @@ const ROWS: MatrixRow[] = [
   },
   {
     label: "Your own shells survive a restart too",
-    lpm: "tabs come back; Claude Code and Codex resume their conversation, shells start fresh",
+    lpm: "an update's restart keeps every tab running; on a quit, agents mid-task keep going if you say so, and other shells start fresh",
     competitor: true,
   },
   {

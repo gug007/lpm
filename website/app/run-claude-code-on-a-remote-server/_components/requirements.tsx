@@ -28,7 +28,7 @@ const ROWS = [
   },
   {
     label: "Signing in there",
-    body: "Open a terminal on the server from lpm and run Claude Code's or Codex's own sign-in there. If a login flow wants a browser on the machine itself, an API key in the server's environment is the simpler route — often the better one for a machine you share.",
+    body: "Open a terminal on the server from lpm and run Claude Code's or Codex's own sign-in there: Claude Code gives you a link to open on your own computer, and codex login --device-auth a link and a one-time code. An API key works too, often the better route for a machine you share: ANTHROPIC_API_KEY in the server's environment for Claude Code, or codex login --with-api-key for Codex.",
   },
 ];
 

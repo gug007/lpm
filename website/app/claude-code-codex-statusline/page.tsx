@@ -33,6 +33,7 @@ import Faq from "./_components/faq";
 import Lessons from "./_components/lessons";
 import LpmStatuslineDemo from "./_components/lpm-statusline-demo";
 import MidCta from "./_components/mid-cta";
+import QuickAnswer from "./_components/quick-answer";
 import {
   BENEFITS,
   CLAUDE_ITEMS,
@@ -43,23 +44,26 @@ import {
 
 // Every query this page ranks for on page one leads with "codex", so the title
 // does too.
-const TITLE = "Codex & Claude Code Statusline Editor";
+const TITLE = "Codex Statusline: Set Up & Customize (+ Claude Code)";
 const DESCRIPTION =
-  "Build a custom Codex or Claude Code statusline in a visual editor: pick a preset, reorder fields, tune colors and meters, preview live. Free desktop app.";
+  "Set up the Codex statusline: run /statusline or set tui.status_line in ~/.codex/config.toml. Claude Code's too, or edit both in lpm's free visual editor.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   keywords: [
-    "Claude Code statusline",
-    "Claude Code status line",
     "Codex statusline",
     "Codex status line",
-    "Claude Code statusline GUI",
-    "Codex statusline GUI",
-    "customize Claude Code statusline",
+    "Codex /statusline",
+    "Codex custom statusline",
+    "Codex status bar",
     "Codex CLI status line",
-    "macOS developer tools",
+    "ccstatusline Codex",
+    "Claude Code statusline",
+    "Claude Code status line",
+    "Claude desktop statusline",
+    "Codex statusline GUI",
+    "Claude Code statusline GUI",
   ],
   alternates: {
     canonical: STATUSLINE_PATH,
@@ -67,7 +71,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: TITLE,
     description:
-      "Build a Codex or Claude Code statusline in a visual editor — presets, live preview, fields, colors, and usage meters. No config files.",
+      "Turn on and customize the Codex statusline with /statusline or tui.status_line in config.toml, plus Claude Code's statusLine, or build both in lpm's visual editor with presets and a live preview.",
     type: "website",
     url: STATUSLINE_PATH,
     siteName: "lpm",
@@ -76,7 +80,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: TITLE,
     description:
-      "Visual statusline editor for Codex and Claude Code, built into the lpm desktop app.",
+      "The Codex /statusline command, its config.toml keys and Claude Code's equivalent, or both in lpm's visual statusline editor.",
   },
 };
 
@@ -86,16 +90,16 @@ const structuredData = [
     description: DESCRIPTION,
     path: STATUSLINE_PATH,
     about: [
+      "Codex statusline",
+      "Codex /statusline command",
       "Claude Code statusline",
-      "Codex status line",
       "visual statusline editor",
-      "desktop developer tools",
     ],
   }),
   breadcrumbJsonLd([
     { name: "Home", path: "/" },
     {
-      name: "Claude Code & Codex Statusline",
+      name: "Codex & Claude Code Statusline",
       path: STATUSLINE_PATH,
     },
   ]),
@@ -121,12 +125,12 @@ export default function ClaudeCodeCodexStatuslinePage() {
             Built into the lpm desktop app
           </p>
           <h1 className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-600 bg-clip-text text-[2.25rem] font-extrabold leading-[1.06] tracking-[-0.04em] text-transparent dark:from-white dark:via-gray-100 dark:to-gray-400 sm:text-5xl md:text-[clamp(2.75rem,6.2vh,3.75rem)]">
-            Customize Claude Code & Codex statuslines without editing config
-            files.
+            Customize your Codex & Claude Code statusline without editing
+            config files.
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-gray-600 dark:text-gray-400 sm:text-[17px]">
             See your 5-hour and weekly limits and the context left right under
-            the Claude Code or Codex prompt. Pick a layout in lpm’s visual
+            the Codex or Claude Code prompt. Pick a layout in lpm’s visual
             editor, arrange and restyle each item, and every change saves as you
             go.
           </p>
@@ -159,6 +163,8 @@ export default function ClaudeCodeCodexStatuslinePage() {
           </div>
         </div>
       </section>
+
+      <QuickAnswer />
 
       <LpmStatuslineDemo />
 

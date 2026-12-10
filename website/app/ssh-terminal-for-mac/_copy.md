@@ -10,57 +10,50 @@ Intent: hybrid local + remote — Mac developers whose daily work crosses an SSH
 
 ## 1. Metadata
 
-```ts
-title: "Mac SSH Client & Terminal — Port Forwarding & Remote Dev"
-// 56 chars
+Synced with `page.tsx` on 2026-12-10, aimed at the Search Console queries
+"ssh terminal mac", "macos ssh terminal", "ssh in mac terminal", "mac ssh port",
+"terminal ssh port", "ssh macos" and "macos ssh client".
 
-description: "Pick any host from ~/.ssh/config, forward remote ports to localhost, and run remote services side by side with local ones in one native Mac terminal window."
-// 156 chars
+```ts
+title: "SSH Terminal for Mac: Connect, Ports, Port Forwarding"
+// 53 chars, 59 rendered with " — lpm"
+
+description: "How to SSH from the Mac terminal: ssh user@host, ssh -p for another port, ~/.ssh/config hosts, Remote Login. lpm then forwards remote ports for you."
+// 148 chars
 
 keywords: [
-  "mac ssh client",
   "ssh terminal for mac",
+  "ssh mac terminal",
+  "ssh in mac terminal",
+  "mac ssh port",
+  "macos ssh",
+  "mac ssh client",
   "ssh client for mac",
   "ssh app for mac",
-  "mac terminal ssh",
   "macos ssh terminal",
-  "ssh terminal mac developers",
-  "mac terminal with ssh config",
-  "ssh config host picker mac",
   "ssh port forwarding mac terminal",
-  "remote port forwarding mac",
-  "mac terminal for remote dev box",
-  "ssh and dev server mac terminal",
-  "jump host terminal mac",
-  "bastion host terminal mac",
-  "ec2 ssh terminal mac",
   "mac terminal for remote development",
-  "termius alternative mac",
-  "iterm2 ssh workflow",
-  "warp terminal ssh alternative",
-  "lpm",
-  "local project manager",
+  "ssh terminal mac developers",
 ]
 
 alternates.canonical: "/ssh-terminal-for-mac"
 
-openGraph.title: "Mac SSH Client & Terminal — Port Forwarding & Remote Dev"
-openGraph.description: "Pick any ~/.ssh/config host, forward remote ports to localhost, and run remote services side by side with local ones in a native Mac terminal."
+openGraph.title / twitter.title: same as title
+openGraph.description / twitter.description: same as description
 openGraph.type: "website"
 openGraph.url: "/ssh-terminal-for-mac"
 openGraph.siteName: "lpm"
-
 twitter.card: "summary_large_image"
-twitter.title: "Mac SSH Client & Terminal — Port Forwarding & Remote Dev"
-twitter.description: "An SSH terminal that imports your ~/.ssh/config, forwards remote ports to localhost, and runs remote services in panes alongside your local stack."
 ```
 
 ---
 
 ## 2. Section outlines
 
-Eight sections, rendered in this order:
-`Hero → Problem → Features → Benefits → Workflows → Comparison → Faq → Cta`
+Sections, rendered in this order:
+`Hero → HowToSsh → Demo → Problem → Features → Benefits → Workflows → Comparison → Faq → RelatedPages → Cta`
+
+`HowToSsh` (`_components/how-to-ssh.tsx`) is the answer-first how-to: `ssh user@host`, `ssh -p 2222` (and scp's `-P`), a `~/.ssh/config` Host entry, `ssh-keygen -t ed25519`, `ssh -L`, and Remote Login for incoming SSH, followed by where lpm comes in. The FAQ leads with "How do I SSH from the Mac terminal?", "How do I SSH to a different port on a Mac?" and "How do I turn on SSH on my Mac?".
 
 **Note for infra-engineer:** The second section is named `Problem` (matching mac-terminal-for-developers and git-terminal-for-mac). Component file should be `_components/problem.tsx` and the import name `Problem`. All other section names match the sibling pages.
 

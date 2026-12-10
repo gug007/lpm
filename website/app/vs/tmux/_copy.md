@@ -1,26 +1,38 @@
 # /vs/tmux — Content & Copy Plan
 
 Page route: `/vs/tmux`
-Target primary keyword: **tmux alternative dev / tmuxinator alternative**
+Target primary keyword: **tmux alternative(s) mac** (2026-12-10; was "tmux alternative dev / tmuxinator alternative", which stay as secondary terms)
 Intent: a developer who uses tmux (or tmuxinator) mainly to bring a multi-service dev stack up on a Mac, and wants to know whether something else does that part better.
 
 **Angle:** tmux does three jobs — get the stack up, keep sessions alive on a box, and script windows/splits/keys. lpm takes the first and concedes the other two out loud. Every sentence is written in tmux's own vocabulary (`.tmux.conf`, `history-limit`, `respawn-pane`, `tmux ls`, tmuxinator `windows:`), which is also what keeps the page from reading like its siblings.
 
-Reviewed: `VS_REVIEWED` / `VS_REVIEWED_ISO` from `components/vs/reviewed.ts` (September 23, 2026 / 2026-09-23). No date is typed in this page.
+Reviewed: `TMUX_CHECKED` in `_components/checked.ts` (2026-12-10), shown through `checkedLabel` from `lib/rival-facts.ts`, for `ComparisonBasis`, the alternatives list and `webPageJsonLd`'s `dateModified`. Until 2026-12-10 the page used the cluster's `VS_REVIEWED` (2026-09-23); it moved because every competitor fact on the page was re-read that day.
 
 ---
 
 ## 1. Metadata
 
 ```ts
-title: "tmux & tmuxinator Alternative for Mac Dev Stacks"
-// 48 chars (renders as 54 with the layout's " — lpm" suffix)
+title: { absolute: "tmux Alternatives for Mac: Zellij, WezTerm & lpm" }
+// 48 chars, rendered as is: `absolute` skips the layout's " — lpm", which would have
+// ended the title "& lpm — lpm". 2026-12-10: was "tmux & tmuxinator Alternative for
+// Mac Dev Stacks" (54 rendered). Search Console, 28 days to ~Dec 8: 1 click / 342
+// impressions / pos 20.9; "tmux alternative mac" at pos 7.0 with 0 clicks from 20, and
+// "tmux alternatives mac" at pos 5.0. The SERP is lists (AlternativeTo, a herdr/cmux
+// round-up), so the title names the list. "tmuxinator" (8 impressions, pos 18, mostly
+// people looking for tmuxinator itself) moved to the description and the FAQ.
 description:
-  "Run your dev stack one pane per service, with no .tmux.conf and no tmuxinator YAML. lpm needs no tmux installed — and here is where tmux still wins."
-// 148 chars
+  "Zellij, WezTerm, terminal splits, tmuxinator or lpm: which tmux job each one replaces on a Mac, and where tmux still wins. lpm needs no tmux installed."
+// 151 chars. Was "Run your dev stack one pane per service, with no .tmux.conf and no tmuxinator YAML. …" (148).
 keywords: [
   "tmux alternative dev",
   "tmux alternative mac",
+  "tmux alternatives mac",
+  "tmux alternative",
+  "tmux replacement",
+  "zellij vs tmux",
+  "wezterm vs tmux",
+  "tmuxinator vs tmuxp",
   "tmuxinator alternative",
   "tmuxinator vs lpm",
   "tmux without config",
@@ -31,7 +43,7 @@ keywords: [
   "tmux vs lpm",
   "tmux alternative for claude code",
   "do i need tmux",
-] // 12
+] // 18
 alternates.canonical: "/vs/tmux"
 openGraph.title: TITLE          // same const
 openGraph.description: DESCRIPTION
@@ -43,7 +55,7 @@ twitter.title: TITLE
 twitter.description: DESCRIPTION
 ```
 
-`TITLE` and `DESCRIPTION` are declared once and used in `metadata`, `openGraph`, `twitter` and `webPageJsonLd`. `title: { absolute: … }` is gone, so the layout appends ` — lpm` once. The old title's "No Config" string is gone from all five surfaces (title, H1, OG title, Twitter title, WebPage JSON-LD) — ledger §5.3.
+`TITLE` and `DESCRIPTION` are declared once and used in `metadata`, `openGraph`, `twitter` and `webPageJsonLd`. `title: { absolute: … }` is back (2026-12-10) because the title now ends in "lpm" itself. The old title's "No Config" string is gone from all five surfaces (title, H1, OG title, Twitter title, WebPage JSON-LD) — ledger §5.3.
 
 OG image (`opengraph-image.tsx`): `headline: ["A tmux alternative for Mac", "dev stacks — no .tmux.conf."]`, `alt` is the H1 verbatim, subline "One live pane per service, no tmux installed, and an honest list of what tmux still does better."
 
@@ -53,13 +65,14 @@ OG image (`opengraph-image.tsx`): `headline: ["A tmux alternative for Mac", "dev
 
 Canonical /vs child order, no deviations:
 
-`ComparisonHero → ComparisonBasis → QuickAnswer → VerdictCards → Jobs (unique A) → FeatureMatrix (#matrix) → Migrate (#migrate, unique B) → CommandMap → SectionVideo → WhenToPick → DemoSection → Faq → RelatedPages → Cta`
+`ComparisonHero → ComparisonBasis → QuickAnswer → VerdictCards → Alternatives (#alternatives, 2026-12-10) → Jobs (unique A) → FeatureMatrix (#matrix) → Migrate (#migrate, unique B) → CommandMap → SectionVideo → WhenToPick → DemoSection → Faq → RelatedPages → Cta`
 
 Three sections are wrapped in local files so `page.tsx` stays under 400 lines. The wrapper renders the shared component and owns only this page's data:
 
 | File | Renders |
 |---|---|
-| `_components/short-answer.tsx` | `QuickAnswer` + the three paragraphs + the config sample |
+| `_components/short-answer.tsx` | `QuickAnswer` + the four paragraphs + the config sample |
+| `_components/alternatives.tsx` | the alternatives list — five cards and lpm, each with the tmux job it takes |
 | `_components/matrix.tsx` | `FeatureMatrix id="matrix"` + the 16 rows + the sidebar footnote |
 | `_components/jobs.tsx` | unique section A — the three jobs, each with a verdict chip |
 | `_components/migrate.tsx` | unique section B — `id="migrate"`, the two YAML files side by side |
@@ -69,10 +82,22 @@ Three sections are wrapped in local files so `page.tsx` stays under 400 lines. T
 Eyebrow `lpm vs tmux`. H1 `A tmux alternative for Mac dev stacks — panes without .tmux.conf.` Description: "tmux is a fine multiplexer and this page does not pretend otherwise. What it does not know is what a project is: which commands belong together, which order they start in, and which repo they came out of." (The earlier draft said "which four commands"; the page renders three-service YAML twice, so the count came out rather than the samples changing.) Verdict line: "Most people asking for a tmux alternative want one of tmux's three jobs. lpm takes that one." Jump link `Coming from tmuxinator` → `#migrate`. `downloadSource="vs-tmux-hero"`.
 
 ### Comparison basis
-Sources: the tmux manual (`man7.org/linux/man-pages/man1/tmux.1.html`) and the tmuxinator README (`github.com/tmuxinator/tmuxinator`). Two sources, and every competitor claim on the page traces to one of them — which is why no card, FAQ or row asserts a mechanism belonging to Overmind, PM2 or zellij. `lpmNote`: "Where tmux is the better tool the comparison below says so, in three of its sixteen rows; every lpm cell was read off the app's own source." The count agrees with the matrix `description` (see §7 deviation 2).
+Fourteen sources since 2026-12-10, all read that day: the tmux manual, tmux's option defaults (`options-table.c`, where `history-limit`'s `.default_num = 2000` lives — the manual names the option but not the number), the tmuxinator and tmuxp READMEs, the Zellij README and its install, layouts and session resurrection docs, WezTerm's multiplexing docs, iTerm2's session restoration and tmux integration docs, the Ghostty README, kitty's overview and the cmux README. Every competitor claim on the page traces to one of them. `lpmNote`: "Where tmux is the better tool the comparison below says so, in three of its sixteen rows; every lpm cell was read off the app's own source." The count agrees with the matrix `description` (see §7 deviation 2).
 
 ### Quick answer
-H2 is the query: `Is there a tmux alternative for running a local dev stack on a Mac?` First paragraph answers it in 55 words without opening on the brand. Then the scrollback/restart paragraph, the `~/.lpm/projects/myapp.yml` sample, and the "press Start" paragraph that concedes remote sessions, vim splits and keybindings.
+H2 is the query: `What can replace tmux on a Mac?` (2026-12-10; was "Is there a tmux alternative for running a local dev stack on a Mac?"). The first paragraph answers by job — Zellij for another multiplexer, WezTerm for a terminal with one built in, iTerm2/Ghostty/Kitty splits for panes alone, tmuxinator and tmuxp script tmux rather than replace it, lpm for the dev stack — and links "Each gets a line below" to `#alternatives`. The second is the old first paragraph (what lpm is, now "a Mac desktop app — its Windows and Linux builds are in beta"). Then the scrollback/restart paragraph, the `~/.lpm/projects/myapp.yml` sample, and the "press Start" paragraph that concedes remote sessions, vim splits and keybindings.
+
+### Alternatives (2026-12-10)
+`id="alternatives"`, eyebrow `The alternatives`, H2 `tmux alternatives on a Mac, and the job each one takes`, description "Five options and lpm, unranked, each summed up from its own docs — with the part of tmux it actually replaces." Each card: a chip naming the job it takes, an `<h3>` linked to its source (or, for the splits and cmux cards, to `/vs/iterm2` and `/vs/cmux`), "runs on · licence", one sentence. Then a "Checked December 10, 2026" line.
+
+| Card (chip) | Runs on · licence | Source for the sentence |
+|---|---|---|
+| Zellij (Another multiplexer) | macOS, Linux, Windows · MIT | README ("taking pride in its great experience out of the box"; "floating and stacked panes"; MIT); layouts doc (KDL; `pane command="htop"`); session resurrection doc ("recreated after an intentional quit or an unintentional crash"; commands wait behind "Press ENTER to run…"); install guide ("Pre-built binaries are available each release for Linux, macOS, and Windows") |
+| WezTerm (Terminal and multiplexer) | macOS, Windows, Linux, FreeBSD, NetBSD · MIT | multiplexing doc ("local tabs and windows which will persist until they are closed. With a little extra configuration you can enable local terminal multiplexing with features similar to those in tmux or screen"; SSH domains need "a compatible version of wezterm" on the remote); README ("GPU-accelerated cross-platform terminal emulator and multiplexer") |
+| Splits in iTerm2, Ghostty or Kitty (Panes only) | macOS; Ghostty and Kitty on Linux too · all three open source | Ghostty README ("multi-window, tabbing, and splits"); kitty overview ("Programmable tabs, splits and multiple layouts", "startup sessions"); iTerm2 tmux integration doc ("a native user interface with all the benefits of tmux's persistence"); licences GPL v2 / MIT / GPL v3 |
+| tmuxinator or tmuxp (Keeps tmux) | needs tmux installed · MIT | tmuxinator README ("Create and manage tmux sessions easily", `gem install tmuxinator`, YAML `windows:`); tmuxp README ("Session manager for tmux", YAML/JSON, `tmuxp freeze`, MIT); tmuxinator LICENSE (MIT text) |
+| cmux (Panes for agents) | macOS · `CMUX_FACTS.license` | cmux README ("A Ghostty-based macOS terminal with vertical tabs and notifications for AI coding agents"; "Split horizontally and vertically") |
+| lpm (The dev stack) | macOS · Windows and Linux in beta · MIT | §6 rows: one live pane per service, Start, services survive a quit, runs with no tmux installed |
 
 ### Verdict cards
 Headings `Keep tmux for` / `Swap in lpm for` / `Run both`, over the labels `tmux` / `lpm` / `Both`. Equal weight, no highlight, no emerald.
@@ -96,7 +121,7 @@ Eyebrow `Be specific about what you use it for`, title `tmux does three jobs. lp
 lpm headline: "You mostly use tmux to get your dev stack running." tmux column keeps all six bullets, including the macOS-only concession.
 
 ### FAQ
-6 items (§5). Two carry JSX answers and both supply `answerText`.
+8 items (§5). Two carry JSX answers and both supply `answerText`.
 
 ### Related pages
 `/vs/iterm2`, `/vs/cmux`, `/ssh-terminal-for-mac`, `/terminal-with-project-sidebar`, `/config`, plus the agent guide. The first two replaced `/vs/overmind` and `/vs/pm2` on 2026-11-19, when those pages were removed (their URLs now land on the hub's cards).
@@ -129,7 +154,7 @@ lpm column first — fifteen rows since 2026-09-23, when the two overlapping rep
 | Scrollback kept per service pane | 10,000 lines, and no setting to change it | 2,000 by default, raise it with `history-limit` |
 | Restart one service without touching the others | `lpm service web restart` | `respawn-pane` by hand |
 | Services keep running after you quit the app | ✓ | ✓ |
-| Your own shells survive a restart too | tabs come back; Claude Code and Codex resume their conversation, shells start fresh | ✓ |
+| Your own shells survive a restart too | an update's restart keeps every tab running; on a quit, agents mid-task keep going if you say so, and other shells start fresh | ✓ |
 | Restarts a crashed service automatically | ✗ | ✗ |
 | Which agent needs you, shown on its own tab | working, needs you, done or error, from Claude Code and Codex | ✗ |
 | Runs with no tmux installed | ✓ | ✗ |
@@ -155,14 +180,18 @@ Deleted from the old page: `Zero config to run a detected stack` (false — a pr
 
 ---
 
-## 5. FAQ (6 Q&A, plain text for JSON-LD)
+## 5. FAQ (8 Q&A, plain text for JSON-LD)
+
+2026-12-10: item 6 is new, item 7 replaced "What about zellij?" (same intent, now with Zellij's own facts), item 8 is new.
 
 1. **Do I need tmux installed to use lpm?** — No — tmux is not a dependency. lpm runs each service in a pane it owns, and it never installs tmux for you. If tmux is already on your machine, keep it: your .tmux.conf and your existing sessions are untouched.
 2. **Does lpm use tmux under the hood?** — No. Quit lpm and your dev servers keep running; reopen it and it finds them again. Each service keeps 10,000 lines of scrollback — tmux ships with 2,000 until you raise history-limit — and there is no .tmux.conf to maintain, no prefix key to learn, and no session name to attach to. You do write a config for lpm — the services map above — but it is names and commands, not keybindings.
 3. **Can I keep using tmux alongside lpm?** — Absolutely. lpm manages your project's services — it has no opinion on your editor, shell, or terminal setup. Keep tmux for SSH, long-lived sessions, vim splits, and anything else you already use it for. Let lpm handle the boring part: starting the dev stack when you open a project.
 4. **Is this basically tmuxinator with a GUI?** — Overlapping goals, different shape. tmuxinator gives you named, YAML-defined tmux layouts per project. lpm gives you managed projects with live pane output, a visual switcher, and first-class start / stop / duplicate. If your tmuxinator file is mostly rails s, npm dev, redis, and sidekiq, lpm will feel like a shortcut. If you lean on custom layouts, splits, and keybindings, tmuxinator will still suit you better.
 5. **What about my remote or SSH workflow?** — lpm can attach a remote dev box as an SSH project: its services run in panes beside your local ones, and each port a service declares is forwarded to localhost once it starts listening. The box needs SSH and bash — no tmux server to install there either. lpm does not detect an SSH project's services, so you list them yourself. If your whole session lives inside SSH and you reach it from arbitrary machines, tmux on that box is still the right tool.
-6. **What about zellij?** — Same answer as tmux: lpm does not use zellij either, and does not need it installed. If zellij is where you live, keep it — lpm's job is bringing a project's services up in its own panes, and it has no opinion on what you attach to for everything else.
+6. **tmuxinator or tmuxp — and do I still need either?** — Both script tmux rather than replace it: you describe a session's windows, panes and commands in a YAML file, and one command builds it. tmuxinator is a Ruby gem; tmuxp is Python, and can also freeze a running session back into a file. Both need tmux installed. lpm's project file lists services instead of windows, needs no tmux, and is drafted from the repo when you add the folder. Keep either one for sessions that are really about layouts.
+7. **What about Zellij?** — Zellij is a multiplexer in its own right — panes, tabs, floating panes, KDL layouts, and sessions that come back after a quit or a crash — and it runs on macOS, Linux and Windows. lpm does not use Zellij and does not need it installed. If Zellij is where you live, keep it: lpm's job is bringing a project's services up in its own panes, and it has no opinion on what you attach to for everything else.
+8. **Can WezTerm or iTerm2 replace tmux?** — For panes, yes; for sessions that outlive the window, partly. WezTerm keeps its tabs and windows until you close them, and a few lines of Lua turn on a multiplexer much like tmux's. iTerm2 splits panes too, and keeps jobs running across a quit once session restoration and one advanced setting are on — or it draws tmux's own sessions as native tabs, in which case tmux is still doing the work underneath.
 
 ---
 
@@ -184,7 +213,7 @@ Every lpm cell and every lpm sentence on the page, with the source that makes it
 | "10,000 lines, and no setting to change it" (matrix row 6) | `Pane.tsx:58` is a literal; `grep -rn scrollback desktop/frontend/src/settings-registry.ts desktop/frontend/src/types.ts desktop/frontend/src-tauri/src/config.rs` returns nothing, so no user-facing knob exists. This is the honest half of the hedge: only tmux's number is adjustable |
 | Restart one service without touching the others, `lpm service web restart` (matrix row 7, quick answer, command map) | `cli/src/main.rs:150-162` (`Service { service, op }`, "Start, stop, or restart one service via the running app"); `desktop/frontend/src-tauri/src/services.rs:466` `restart_service_at` |
 | Services keep running after you quit the app; reopen and it finds them again (matrix row 8, quick answer, FAQ 2) | `desktop/frontend/src-tauri/src/sessiond.rs:1-13` ("One process, outside the app's process group, holding every project's service panes … Quitting lpm has always left your dev servers up, and relaunching it has always found them again") |
-| Your own shells: "tabs come back; Claude Code and Codex resume their conversation, shells start fresh" (matrix row 8) | `desktop/frontend/src/hooks/terminals/useSessionRestore.ts:48-52` (restore re-launches each saved tab), `:162` (`t.resumeCmd ?? t.startCmd` — a saved resume command wins); `resumeCmd` is recorded by the `SessionStart` hooks lpm installs for Claude Code and Codex only (`desktop/frontend/src-tauri/src/hooks/claude.rs:342` `claude_resume_cmd`, `hooks/codex.rs:311` `codex_resume_cmd`, both → `set_resume`, which accepts only those two providers, `socketsrv.rs:635`); `persistedTree.ts:231-284` (label/startCmd/resumeCmd persisted, PTY ids are not). A plain shell has no resume command, so it starts fresh. |
+| Your own shells: "an update's restart keeps every tab running; on a quit, agents mid-task keep going if you say so, and other shells start fresh" (matrix row 8; 2026-12-10, since v0.7.82) | `desktop/frontend/src-tauri/src/lifecycle.rs` teardown ("An update always keeps the host's terminals; a quit unless told to stop"); `termkeep.rs:175-186` (`keep_on_quit`: kept only when someone chose to, or an agent is at work and the setting is on), `:25-33` (`hosting()` on unless set false); `src/quitGuard.ts:40-56` (Quit asks while agents are mid-task); `src/components/settings/AgentsPane.tsx:44-49` ("Keep agents running when lpm quits", default on). Tabs that did end still come back and Claude Code and Codex resume (`useSessionRestore.ts:162`). The row still goes to tmux: a plain shell does not survive a normal quit. |
 | lpm does not restart a crashed service (matrix row 10) | No restart-on-exit path exists: `grep -rn "auto_restart\|autoRestart\|respawn" desktop/frontend/src-tauri/src cli/src` returns nothing service-related; a dead pane just prints `desktop/frontend/src/components/InteractivePane.tsx:1005-1010` `[Process exited with code N]` |
 | Which agent needs you, shown on its own tab — working, needs you, done or error, from Claude Code, Codex, Gemini CLI and Cursor CLI (matrix row 11; When to pick and verdict card 2 name Claude Code and Codex, still true) | `desktop/frontend/src-tauri/src/hooks/mod.rs:40` (installs hooks for those four; Cursor CLI never reports needs you, `hooks/cursor.rs:1-10`); `desktop/frontend/src/agentStatus.ts:12-21` (`AgentState` = needs-you / error / working / done / idle, with those labels) |
 | Runs with no tmux installed; lpm does not use tmux; tmux is not a dependency and lpm never installs it (matrix row 12, H1, description, quick answer, FAQ 1, FAQ 2, CTA) | `desktop/frontend/src-tauri/src/sessiond.rs:1-13` (lpm holds the panes itself); `desktop/frontend/src-tauri/src/tmuxmigrate.rs:12` ("this is lpm's last tmux call, not a dependency"), `:18` skips the path entirely when `!which("tmux")`; no install path exists anywhere — that one `which` is the only tmux call in the tree. Stated as a dependency-and-install claim, never as "nothing checks for tmux", which `:18` would make untrue |
@@ -203,7 +232,7 @@ Every lpm cell and every lpm sentence on the page, with the source that makes it
 | A `.lpm.yml` in the repo gives the team the same services (Migrate note, When to pick) | `desktop/frontend/src-tauri/src/config.rs:1508-1520` (parses `<root>/.lpm.yml` for `services`/`profiles`), `:1522-1546` (merged under the personal project file) |
 | A service is a name and a command; `cmd`, `cwd` are per-service fields (quick answer, Migrate) | `desktop/frontend/src-tauri/src/config.rs:569-582` (`ServiceFull`: `cmd`, `cwd`, `port`, `dependsOn`) |
 | `lpm logs web -n 200` prints a service pane's recent output (command map) | `cli/src/main.rs:106-121` (default `-n 200`, capped at 10,000) |
-| Free, MIT-licensed, native macOS app (CTA) | `LICENSE:1` (MIT License); `desktop/frontend/src-tauri/tauri.conf.json:31-38` |
+| Free, MIT-licensed, native app on macOS, with Windows and Linux in beta (CTA, quick answer, alternatives card; "in beta" added 2026-12-10) | `LICENSE:1` (MIT License); `lib/app-facts.ts` `OPERATING_SYSTEMS`; `lib/downloads.ts` (Windows and Linux installers labelled beta) |
 
 ### Competitor claims
 
@@ -270,3 +299,15 @@ RelatedPages went from five to six (`/best-terminal-for-claude-code-and-codex`).
 
 - Quick answer: "For most repos lpm writes that list itself…" made an unmeasured claim about "most repos" and implied any Gemfile or package.json is enough. Now: "When the repo has a package.json dev script, a Procfile, a Rails Gemfile or a go.mod, lpm writes that list itself as you add the folder". Source: `detect/node.rs:9`, `:177-193` (needs a `dev`/`start`/`serve` script); `detect/stacks.rs:41-52` (Rails needs `gem 'rails'` **and** `bin/rails`); `:104-124` (go.mod); `:21-39` (Procfile).
 - Migrate: "Put the same file at `.lpm.yml`" → "Put the same services in a `.lpm.yml` at the repo root". The example beside it carries `name:`/`root:`, which a repo file does not use (`config.rs:1844-1883` reads only `services` and `profiles` from it).
+
+## Search pass — 2026-12-10
+
+Goal: clicks on "tmux alternative(s) mac" (pos 5–7, 0 clicks from 24 impressions) and the small intents (tmuxinator, zellij), keeping the page's stance — lpm takes one of tmux's three jobs and says where tmux still wins — and never saying or implying that lpm runs tmux.
+
+- **Title / description** — see §1.
+- **Quick answer** opens with the alternatives by job, then lpm.
+- **Alternatives list** — new section, see §2.
+- **FAQ** — tmuxinator vs tmuxp (new), Zellij (rewritten from its own docs), WezTerm/iTerm2 (new). See §5.
+- **Matrix row 8**'s lpm cell caught up with v0.7.82 (terminals can outlive a quit). The row still goes to tmux, so the "three of fifteen" count in the matrix description and `lpmNote` is unchanged.
+- **Sources** went from two to fourteen, all read 2026-12-10; the default `history-limit` of 2,000 is now sourced to `options-table.c`, since the manual does not state it.
+- **Not done, needs shared files:** `lib/sitemap-dates.json` should move `/vs/tmux` to 2026-12-10.

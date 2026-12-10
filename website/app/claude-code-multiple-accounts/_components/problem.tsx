@@ -2,12 +2,12 @@ import { SectionHeader } from "@/components/section-header";
 
 const PAINS: { title: string; body: string }[] = [
   {
-    title: "Claude Code signs into one account at a time",
-    body: "The CLI has no built-in profiles. Moving between a company seat and a personal subscription means /logout, a browser OAuth round-trip, and losing whatever the previous account had in flight. Do that four times a day and it stops being a login and starts being a tax.",
+    title: "Claude Code keeps one login per config folder",
+    body: "Out of the box that folder is ~/.claude, with one account in it. Moving between a company seat and a personal subscription means /logout and a browser sign-in, or a second folder behind CLAUDE_CONFIG_DIR, started through its own alias in every terminal that should use it, with its own settings, skills and history to keep in step. Do that four times a day and it stops being a login and starts being a tax.",
   },
   {
-    title: "Account switchers flip your whole machine",
-    body: "Tools like claude-swap swap the active credentials globally: every project changes account at once, and already-running sessions silently keep the old identity until you restart them. A switch made for one repo quietly re-routes every other repo too.",
+    title: "Account switchers swap one login for another",
+    body: "Tools like claude-swap keep a copy of each login and swap the one Claude Code uses, so every session on your main login changes account at once. Running two accounts side by side means starting each terminal through the tool's own launch command.",
   },
   {
     title: "Work and personal usage blur together",

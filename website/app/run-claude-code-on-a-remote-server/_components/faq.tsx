@@ -11,6 +11,12 @@ type FaqItem = {
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
+    question:
+      "How do I keep Claude Code running in a persistent session on a remote server?",
+    answer:
+      "Run it inside something that outlives your SSH connection. The classic way is tmux: run tmux new -s agent on the server, start claude inside it, detach with Ctrl+B then D, and run tmux attach -t agent to come back. Anthropic's docs give the same advice for a Claude Code session on a remote machine. If the process stopped anyway, claude --continue reopens the last conversation in that folder, and claude --resume picks one by ID or name. Claude Code's background sessions, started with claude --bg, also keep working with no terminal attached. With the server added to lpm, a terminal you open there belongs to the server rather than to your connection, so the agent keeps running without a multiplexer and lpm reattaches to it when you reconnect.",
+  },
+  {
     question: "Can Claude Code run on a remote server?",
     answer:
       "Yes. Claude Code is a command-line tool, so it runs on any Linux box you can get a shell on — you sign in on that machine and start it in a terminal there. What a plain SSH session does not give you is the rest of the environment: the project's services, the ports they came up on, the diff of what changed, or any signal on your laptop that the agent is waiting for you. Adding the server to lpm as a Linux host gives you the agent and that context in one window on your Mac.",
@@ -18,12 +24,27 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Is there Claude Code for Linux?",
     answer:
-      "Yes. Claude Code runs on Ubuntu 20.04 or newer, Debian 10 or newer and Alpine 3.19 or newer, on x64 or ARM64, with at least 4 GB of memory. It is a command-line tool, so a server with no screen is enough. Codex runs on Linux as well.",
+      "Yes. Claude Code runs on Ubuntu 20.04 or newer, Debian 10 or newer and Alpine 3.19 or newer, on x64 or ARM64, with at least 4 GB of memory. Install it with curl -fsSL https://claude.ai/install.sh | bash, or from Anthropic's signed apt repository on Debian and Ubuntu. Codex runs on Linux as well and installs with curl -fsSL https://chatgpt.com/codex/install.sh | sh. Both are command-line tools, so a server with no screen is enough.",
+  },
+  {
+    question: "How do I run Codex CLI on a remote server?",
+    answer:
+      "The same way as Claude Code. On the server, install it with curl -fsSL https://chatgpt.com/codex/install.sh | sh or npm install -g @openai/codex, sign in with codex login --device-auth, which gives you a link and a one-time code to finish in a browser on any device, and run codex in your project folder. Start it inside tmux so it survives your SSH connection; if it stopped anyway, codex resume --last reopens the last chat in that folder. With the server added to lpm, Codex runs in a terminal that belongs to the server, and its tab resumes the conversation when you reopen the project after a reboot.",
   },
   {
     question: "How do I install Claude Code on a remote server?",
     answer:
-      "SSH into the server and run Anthropic's installer: curl -fsSL https://claude.ai/install.sh | bash. Then change into your project folder, run claude, and follow the sign-in prompts. To keep it running after you disconnect, start it inside tmux, or add the server to lpm so its terminals outlive your connection.",
+      "SSH into the server and run Anthropic's installer: curl -fsSL https://claude.ai/install.sh | bash. Then change into your project folder, run claude, and follow the sign-in prompts, opening the sign-in link on your own computer since the server has no browser. To keep it running after you disconnect, start it inside tmux, or add the server to lpm so its terminals outlive your connection.",
+  },
+  {
+    question: "Can I self-host Claude Code?",
+    answer:
+      "Claude Code itself already runs on your own machine. It is a command-line tool, so installing it on a server you own is the usual way to self-host it, while the model is reached over the network through your Claude plan or an API key. Anthropic also offers self-hosted environments, in public beta on Team and Enterprise plans, which run Claude Code's cloud sessions on your organization's own infrastructure. lpm is for the first case: a Linux server you own, added from your Mac, with its projects, services and agents in your sidebar.",
+  },
+  {
+    question: "Does Claude Code Remote Control work on a Linux server?",
+    answer:
+      "Yes, as long as the claude process keeps running there. Remote Control, started with claude remote-control or /remote-control inside a session, lets you steer a session from claude.ai/code or the Claude app, but the session itself stays on the machine that started it. On a remote machine, Anthropic's docs say to start it inside tmux or screen so it survives your SSH connection, and started in an lpm terminal on a server it keeps running without one. It needs a Pro, Max, Ultra, Team or Enterprise plan rather than an API key. If it keeps disconnecting: in server mode, Claude Code gives up after roughly 10 minutes without a network and the process exits, while an interactive session keeps retrying and reconnects when the network returns.",
   },
   {
     question: "How do I keep Claude Code running when I close my MacBook?",
@@ -56,7 +77,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     question:
       "How do I sign into Claude Code or Codex on a server with no browser?",
     answer:
-      "Open a terminal on the server from lpm and run the CLI's own sign-in there, the same way you would on any new machine. If a login flow wants a browser callback on the machine itself, put an API key in the server's environment instead — often the better choice for a box you share, and the one that survives the machine being rebuilt.",
+      "Open a terminal on the server from lpm and run the CLI's own sign-in there. Claude Code gives you a sign-in link to open in a browser on any computer, and if that page shows a code, you paste it back into the terminal. For Codex, codex login --device-auth gives you a link and a one-time code, once device code login is turned on in your ChatGPT security settings. An API key works too, and is often the better choice for a box you share, since it survives the machine being rebuilt: set ANTHROPIC_API_KEY in the server's environment for Claude Code, or pipe one into codex login --with-api-key for Codex.",
   },
   {
     question: "Does my Mac have to stay online for the server to keep working?",

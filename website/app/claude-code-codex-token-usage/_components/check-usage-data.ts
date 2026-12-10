@@ -23,7 +23,7 @@ export const CHECK_ROWS: CheckRow[] = [
   },
   {
     label: "Always on screen",
-    claude: { code: "rate_limits", text: "In your statusline, on Pro and Max" },
+    claude: { code: "rate_limits", text: "In your statusline, on Pro, Max and Ultra" },
     codex: { code: "/statusline", text: "Pin the rate-limit items to the footer" },
   },
   {

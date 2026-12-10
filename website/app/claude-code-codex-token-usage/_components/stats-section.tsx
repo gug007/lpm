@@ -8,7 +8,7 @@ const EXPLAINERS = [
   },
   {
     title: "Is the cost estimate my bill?",
-    body: "No. It's what the tokens would cost at API list prices built into lpm, per model, with cache reads and writes priced separately, and Codex prices are approximate. On Pro, Max or a ChatGPT plan you pay the subscription, not per token. Use it to compare projects and days, not as an invoice.",
+    body: "No. It's what the tokens would cost at API list prices built into lpm, per model, with cache reads and writes priced separately, and Codex prices are approximate. On a Claude or ChatGPT plan you pay the subscription, not per token. Use it to compare projects and days, not as an invoice.",
   },
 ];
 
