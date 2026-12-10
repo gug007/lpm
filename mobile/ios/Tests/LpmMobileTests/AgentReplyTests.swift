@@ -34,12 +34,13 @@ final class AgentReplyTests: XCTestCase {
                        .reply(project: "web", terminal: "t1"))
     }
 
-    func testAgeReadsInTheLargestUnit() {
-        XCTAssertEqual(AgentReply.age(20_000), "now")
-        XCTAssertEqual(AgentReply.age(6 * 60_000), "6m")
-        XCTAssertEqual(AgentReply.age(3 * 3_600_000 + 60_000), "3h")
-        XCTAssertEqual(AgentReply.age(50 * 3_600_000), "2d")
-        XCTAssertEqual(AgentReply.ago(20_000), "just now")
-        XCTAssertEqual(AgentReply.ago(6 * 60_000), "6m ago")
+    func testAgeIsSinceItFinished() {
+        let reply = AgentReply(project: "web", row: row(.done), text: nil)
+        let finished = Date(timeIntervalSince1970: 5)
+        XCTAssertEqual(reply.age(now: finished.addingTimeInterval(20)), "now")
+        XCTAssertEqual(reply.age(now: finished.addingTimeInterval(6 * 60)), "6m")
+        XCTAssertEqual(reply.age(now: finished.addingTimeInterval(50 * 3600)), "2d")
+        XCTAssertEqual(reply.ago(now: finished.addingTimeInterval(20)), "just now")
+        XCTAssertEqual(reply.ago(now: finished.addingTimeInterval(6 * 60)), "6m ago")
     }
 }

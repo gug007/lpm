@@ -15,7 +15,7 @@ data class AgentReply(
      * One line of it for the strip and the list: its closing paragraph, which most
      * often is what the agent asks next, as the Mac's notification says it.
      */
-    val preview: String = text?.let(::closingParagraph) ?: fallback(row.state)
+    val preview: String by lazy { text?.let(::closingParagraph) ?: fallback(row.state) }
 
     val id: String get() = project + "\u0000" + terminal
     val terminal: String get() = row.terminalId ?: row.id
@@ -24,38 +24,7 @@ data class AgentReply(
     /** Millis: when it finished. */
     val at: Long get() = row.until ?: row.since ?: 0
 
-    /**
-     * Marking read is the agent's seen state, which only a Mac that keeps finished
-     * agents listed holds ([keepsFinished]); another would archive it.
-     */
-    fun canMarkRead(archives: Boolean, keepsFinished: Boolean): Boolean =
-        archives && keepsFinished && unread && row.state.isFinished
-
-    fun canMarkUnread(archives: Boolean): Boolean = archives && !unread && row.state.isFinished
-
     companion object {
-        /** "now", "6m", "3h", "2d": how long ago, for a row with little room. */
-        fun age(millis: Long): String {
-            val minutes = maxOf(0, millis) / 60_000
-            return when {
-                minutes < 1 -> "now"
-                minutes < 60 -> "${minutes}m"
-                minutes < 24 * 60 -> "${minutes / 60}h"
-                else -> "${minutes / (24 * 60)}d"
-            }
-        }
-
-        /** "6m ago", or "just now". */
-        fun ago(millis: Long): String = age(millis).let {
-            if (it ==
-                "now"
-            ) {
-                "just now"
-            } else {
-                "$it ago"
-            }
-        }
-
         /**
          * The last paragraph of prose as one line, its Markdown emphasis dropped: what
          * the desktop's push_detail.rs sends as a finish's summary.

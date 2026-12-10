@@ -33,7 +33,6 @@ import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.core.navigation.MessagesKey
-import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.projects.R
 
 /** What Messages does: back, open a reply, and mark one or all read. */
@@ -41,8 +40,7 @@ import cx.lpm.mobile.feature.projects.R
 class MessagesActions(
     val back: () -> Unit = {},
     val open: (AgentReply) -> Unit = {},
-    val markRead: (AgentReply) -> Unit = {},
-    val markUnread: (AgentReply) -> Unit = {},
+    val toggleRead: (AgentReply) -> Unit = {},
     val markAllRead: () -> Unit = {}
 )
 
@@ -65,15 +63,14 @@ fun MessagesRoute(
         actions = MessagesActions(
             back = onBack,
             open = onOpen,
-            markRead = {
+            toggleRead = {
                 tap()
-                viewModel.markRead(it)
+                if (it.unread) viewModel.markRead(it) else viewModel.markUnread(it)
             },
-            markUnread = {
+            markAllRead = {
                 tap()
-                viewModel.markUnread(it)
-            },
-            markAllRead = { if (viewModel.markAllRead()) tap() }
+                viewModel.markAllRead()
+            }
         )
     )
 }
@@ -88,7 +85,6 @@ fun MessagesScreen(
     modifier: Modifier = Modifier,
     actions: MessagesActions = MessagesActions()
 ) {
-    val now = tickingNow()
     Column(
         modifier
             .fillMaxSize()
@@ -99,16 +95,16 @@ fun MessagesScreen(
             leading = {
                 GlassIconButton(
                     icon = painterResource(DesignR.drawable.ic_arrow_back_ios_new),
-                    contentDescription = stringResource(R.string.messages_back),
+                    contentDescription = stringResource(R.string.back),
                     onClick = actions.back
                 )
             },
-            trailing = if (state.marks) {
+            trailing = if (state.marksSeen) {
                 {
                     GlassCapsuleButton(
                         text = stringResource(R.string.messages_mark_all_read),
                         onClick = actions.markAllRead,
-                        enabled = state.unread.any(state::canMarkRead),
+                        enabled = state.unread.isNotEmpty(),
                         textStyle = LpmTheme.typography.subheadline
                     )
                 }
@@ -125,15 +121,20 @@ fun MessagesScreen(
                     modifier = Modifier.align(Alignment.Center)
                 )
             } else {
-                MessagesList(state, now, actions)
+                MessagesList(state, actions)
             }
         }
     }
 }
 
 @Composable
-private fun MessagesList(state: MessagesUiState, now: Long, actions: MessagesActions) {
-    val footer = stringResource(R.string.messages_footer, state.macNoun).takeIf { state.marks }
+private fun MessagesList(state: MessagesUiState, actions: MessagesActions) {
+    val footer = stringResource(R.string.messages_footer, state.macNoun).takeIf { state.marksSeen }
+    val sections = listOfNotNull(
+        state.unread.takeIf { it.isNotEmpty() }
+            ?.let { stringResource(R.string.messages_unread, it.size) to it },
+        state.read.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.messages_read) to it }
+    )
     Column(
         Modifier
             .fillMaxSize()
@@ -141,39 +142,23 @@ private fun MessagesList(state: MessagesUiState, now: Long, actions: MessagesAct
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(top = 8.dp)
     ) {
-        if (state.unread.isNotEmpty()) {
+        sections.forEachIndexed { i, (header, replies) ->
             ListSection(
-                header = stringResource(R.string.messages_unread, state.unread.size),
+                header = header,
                 headerStyle = ListHeaderStyle.Title,
-                footer = footer.takeIf { state.read.isEmpty() }
+                footer = footer.takeIf { i == sections.lastIndex }
             ) {
-                state.unread.forEach { key(it.id) { ReplyRow(it, state, now, actions) } }
-            }
-        }
-        if (state.read.isNotEmpty()) {
-            ListSection(
-                header = stringResource(R.string.messages_read),
-                headerStyle = ListHeaderStyle.Title,
-                footer = footer
-            ) {
-                state.read.forEach { key(it.id) { ReplyRow(it, state, now, actions) } }
+                replies.forEach { reply ->
+                    key(reply.id) {
+                        MessageRow(
+                            reply = reply,
+                            onOpen = { actions.open(reply) },
+                            onToggleRead = { actions.toggleRead(reply) }
+                                .takeIf { state.canToggleRead(reply) }
+                        )
+                    }
+                }
             }
         }
     }
-}
-
-@Composable
-private fun ReplyRow(
-    reply: AgentReply,
-    state: MessagesUiState,
-    now: Long,
-    actions: MessagesActions
-) {
-    MessageRow(
-        reply = reply,
-        now = now,
-        onOpen = { actions.open(reply) },
-        onMarkRead = if (state.canMarkRead(reply)) ({ actions.markRead(reply) }) else null,
-        onMarkUnread = if (state.canMarkUnread(reply)) ({ actions.markUnread(reply) }) else null
-    )
 }

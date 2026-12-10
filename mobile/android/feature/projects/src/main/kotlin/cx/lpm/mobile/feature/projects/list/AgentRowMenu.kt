@@ -5,6 +5,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import cx.lpm.mobile.core.data.projects.canMarkAgentSeen
+import cx.lpm.mobile.core.data.projects.canMarkAgentUnread
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
@@ -27,6 +29,10 @@ class AgentRowActions(
     fun hasMenu(row: ProjectAgentRow): Boolean = archive != null || finishes(row)
 
     fun finishes(row: ProjectAgentRow): Boolean = finishPaused != null && row.pause != null
+
+    fun marksSeen(row: ProjectAgentRow): Boolean = canMarkAgentSeen(row, markSeen != null)
+
+    fun marksUnread(row: ProjectAgentRow): Boolean = canMarkAgentUnread(row, archive != null)
 }
 
 /**
@@ -61,17 +67,17 @@ fun AgentRowMenu(
         }
         val archive = actions.archive
         if (archive != null && row.state.isFinished) {
-            if (row.seen) {
+            if (actions.marksUnread(row)) {
                 ContextMenuItem(
                     title = stringResource(ProjectsR.string.agent_mark_unread),
                     icon = painterResource(R.drawable.ic_mark_email_unread),
                     onClick = { actions.markUnread(row) }
                 )
-            } else if (actions.markSeen != null) {
+            } else if (actions.marksSeen(row)) {
                 ContextMenuItem(
                     title = stringResource(ProjectsR.string.agent_mark_seen),
                     icon = painterResource(R.drawable.ic_drafts),
-                    onClick = { actions.markSeen(row) }
+                    onClick = { actions.markSeen?.invoke(row) }
                 )
             }
             ContextMenuItem(

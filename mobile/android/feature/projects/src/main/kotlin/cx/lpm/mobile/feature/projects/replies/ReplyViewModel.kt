@@ -3,11 +3,14 @@ package cx.lpm.mobile.feature.projects.replies
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.mac.ThisDevice
+import cx.lpm.mobile.core.data.projects.AgentRepliesStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
-import cx.lpm.mobile.core.data.projects.agentReplies
 import cx.lpm.mobile.core.data.projects.canArchiveAgents
-import cx.lpm.mobile.core.data.projects.markReplyRead
-import cx.lpm.mobile.core.data.projects.markReplyUnread
+import cx.lpm.mobile.core.data.projects.canMarkAgentSeen
+import cx.lpm.mobile.core.data.projects.canMarkAgentUnread
+import cx.lpm.mobile.core.data.projects.markAgentSeen
+import cx.lpm.mobile.core.data.projects.markAgentUnread
+import cx.lpm.mobile.core.data.projects.marksAgentsSeen
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.AgentReply
@@ -16,27 +19,34 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 data class ReplyUiState(
     /** Null once its agent was archived or its tab closed, or before the Mac is known. */
     val reply: AgentReply? = null,
     val loaded: Boolean = false,
-    val canMarkRead: Boolean = false,
-    val canMarkUnread: Boolean = false,
+    /** The Mac lists seen agents, so a read reply can go back to unread. */
+    val archives: Boolean = false,
+    /** It keeps them listed once seen, so a reply can be marked read. */
+    val marksSeen: Boolean = false,
     /** What the Mac is, bare ("Mac", "PC"). */
     val macNoun: String = "Mac",
     /** What this device is ("phone", "tablet"). */
     val deviceNoun: String = "phone"
-)
+) {
+    val canMarkRead: Boolean get() = reply != null && canMarkAgentSeen(reply.row, marksSeen)
+
+    val canMarkUnread: Boolean get() = reply != null && canMarkAgentUnread(reply.row, archives)
+}
 
 /**
  * One reply to read, or listen to, without opening its tab (iOS `ReplyScreen`). Reading
@@ -47,7 +57,6 @@ data class ReplyUiState(
 class ReplyViewModel @AssistedInject constructor(
     @Assisted val key: ReplyKey,
     private val sessions: MacSessions,
-    private val clock: Clock,
     private val device: ThisDevice
 ) : ViewModel() {
     private val projects: ProjectsStore? get() = sessions[key.session]?.store()
@@ -60,29 +69,28 @@ class ReplyViewModel @AssistedInject constructor(
 
     private fun screenState(s: MacSession): Flow<ReplyUiState> {
         val store: ProjectsStore = s.store()
-        return combine(s.agentReplies(clock), store.state, s.link.views) { replies, p, view ->
-            val reply = replies.firstOrNull {
-                it.project == key.project &&
-                    it.terminal == key.terminal
-            }
-            val archives = store.canArchiveAgents
+        return combine(
+            s.store<AgentRepliesStore>().reply(key.project, key.terminal),
+            store.state.map { it.keepFinishedAgents }.distinctUntilChanged(),
+            s.link.views.map { it.noun }.distinctUntilChanged()
+        ) { reply, _, noun ->
             ReplyUiState(
                 reply = reply,
                 loaded = true,
-                canMarkRead = reply?.canMarkRead(archives, p.keepFinishedAgents) == true,
-                canMarkUnread = reply?.canMarkUnread(archives) == true,
-                macNoun = view.noun,
+                archives = store.canArchiveAgents,
+                marksSeen = store.marksAgentsSeen,
+                macNoun = noun,
                 deviceNoun = device.noun
             )
         }
     }
 
     fun markRead() {
-        uiState.value.reply?.let { projects?.markReplyRead(it) }
+        uiState.value.reply?.let { projects?.markAgentSeen(it.row, it.project) }
     }
 
     fun markUnread() {
-        uiState.value.reply?.let { projects?.markReplyUnread(it) }
+        uiState.value.reply?.let { projects?.markAgentUnread(it.row, it.project) }
     }
 
     @AssistedFactory

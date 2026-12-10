@@ -32,6 +32,7 @@ import cx.lpm.mobile.core.data.mac.ProjectSnapshots
 import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.machines.MachineImporter
 import cx.lpm.mobile.core.data.prefs.AppPreferences
+import cx.lpm.mobile.core.data.projects.AgentRepliesStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.push.AgentAnswers
 import cx.lpm.mobile.core.data.push.NotificationOpens
@@ -118,6 +119,7 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::ProjectsStore),
             SessionStore.Factory(::TerminalsStore),
             SessionStore.Factory(::AgentTabsStore),
+            SessionStore.Factory(::AgentRepliesStore),
             SessionStore.Factory(::AutomationsStore),
             SessionStore.Factory(::GitStore),
             SessionStore.Factory(::GitChecksStore),

@@ -326,6 +326,7 @@ class MacSession internal constructor(
         // the active Mac, and only `demoMode` keeps the demo Mac off disk.
         resetSessionState()
         val records = env.macStore.loadRecords()
+        env.agentTabs.keepAnswers(records.map { it.widgetId }.toSet())
         mutableState.update {
             it.copy(
                 demoMode = false,

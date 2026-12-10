@@ -26,22 +26,21 @@ struct ReplyScreen: View {
     }
 
     private func content(_ reply: AgentReply) -> some View {
-        let now = Int(Date().timeIntervalSince1970 * 1000)
-        return ScrollView {
+        ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                stateChip(reply, now: now)
+                stateChip(reply)
                 Text(reply.row.title)
                     .font(.title2.bold())
                     .padding(.top, 10)
-                Text("\(reply.project) · \(reply.row.provider) · \(AgentReply.ago(now - reply.at))")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 4)
+                TimelineView(.everyMinute) { context in
+                    Text("\(reply.project) · \(reply.row.provider) · \(reply.ago(now: context.date))")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.top, 4)
                 if let text = reply.text {
-                    listen(reply, text: text)
+                    ReplyAnswer(id: "reply:" + reply.id, title: reply.row.title, subtitle: reply.project, text: text)
                         .padding(.top, 14)
-                    MarkdownText(text, labels: true)
-                        .padding(.top, 16)
                 } else {
                     Text("This reply isn't on your \(ThisDevice.noun) yet. Open the tab to read it.")
                         .foregroundStyle(.secondary)
@@ -58,9 +57,9 @@ struct ReplyScreen: View {
         }
     }
 
-    private func stateChip(_ reply: AgentReply, now: Int) -> some View {
+    private func stateChip(_ reply: AgentReply) -> some View {
         let tint = reply.unread ? reply.row.state.tint : Color.secondary
-        let took = reply.row.state == .done ? reply.row.elapsed(now: now) : nil
+        let took = reply.row.state == .done ? reply.row.elapsed(now: Int(Date().timeIntervalSince1970 * 1000)) : nil
         return Label(took.map { "Done in \($0)" } ?? reply.row.state.label,
                      systemImage: reply.row.state == .error ? "exclamationmark.triangle.fill" : "checkmark")
             .font(.footnote.weight(.semibold))
@@ -68,19 +67,6 @@ struct ReplyScreen: View {
             .padding(.horizontal, 10)
             .frame(height: 26)
             .background(tint.opacity(0.18), in: Capsule())
-    }
-
-    private func listen(_ reply: AgentReply, text: String) -> some View {
-        let id = "reply:" + reply.id
-        let reading = model.speech.isReading(id)
-        return Button {
-            model.speech.toggle(id: id, title: reply.row.title, subtitle: reply.project, markdown: text)
-        } label: {
-            Label(reading ? "Stop" : "Listen", systemImage: reading ? "stop.fill" : "speaker.wave.2.fill")
-                .font(.subheadline.weight(.semibold))
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
     }
 
     private func openTab(_ reply: AgentReply) -> some View {
@@ -107,5 +93,40 @@ struct ReplyScreen: View {
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The answer, with Listen above it and the part being read marked as it's read.
+/// Its own view so the Markdown is parsed again only when the text or the reading
+/// changes.
+private struct ReplyAnswer: View {
+    @Environment(AppModel.self) private var model
+    let id: String
+    let title: String
+    let subtitle: String
+    let text: String
+
+    private func read() {
+        model.speech.toggle(id: id, title: title, subtitle: subtitle, markdown: text)
+    }
+
+    var body: some View {
+        let reading = model.speech.isReading(id)
+        VStack(alignment: .leading, spacing: 16) {
+            if reading {
+                SpeechReadingPill(action: read)
+            } else {
+                Button(action: read) {
+                    Label("Listen", systemImage: "speaker.wave.2.fill")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+            }
+            MarkdownText(text, speakingBlock: reading ? model.speech.speakingBlock : nil,
+                         follow: reading ? model.speech.follow.token : nil,
+                         onTapRead: reading ? { model.speech.jump(block: $0, offset: 0) } : nil,
+                         labels: true)
+        }
     }
 }

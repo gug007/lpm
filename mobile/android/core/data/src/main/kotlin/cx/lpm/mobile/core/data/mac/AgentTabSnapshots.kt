@@ -13,6 +13,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -104,6 +108,13 @@ class AgentTabSnapshots(
 
     suspend fun recordAnswers(widgetId: String, recorded: Map<String, LastAnswer>) =
         withContext(io) { answers.record(widgetId, recorded) }
+
+    /** Each Mac's kept answers by terminal id as they change, the file read off the main thread. */
+    val answersByMac: Flow<Map<String, Map<String, LastAnswer>>>
+        get() = flow { emitAll(answers.macs) }.flowOn(io)
+
+    /** Forget the answers of Macs the phone no longer has, such as the demo's on leaving it. */
+    fun keepAnswers(macs: Set<String>) = onDisk { answers.keep(macs) }
 
     /** Drop the tabs kept of a Mac; [answers] go with the list of Macs (`keep`). */
     fun remove(mac: String) {

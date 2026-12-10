@@ -2,8 +2,8 @@ package cx.lpm.mobile.core.designsystem.component
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -23,8 +23,9 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 
 /**
  * A borderless text button in the tint color ("Details", "Stop all", "I use the
- * Tailscale app"), optionally led by an [icon]. It dims while pressed, and its touch
- * area reaches 48 dp without moving anything around it.
+ * Tailscale app"), optionally led by an [icon] or followed by a [trailingIcon] ("See
+ * All ›"). It dims while pressed, and its touch area reaches 48 dp without moving
+ * anything around it.
  */
 @Composable
 fun LinkButton(
@@ -35,7 +36,8 @@ fun LinkButton(
     iconSize: Dp = 20.dp,
     enabled: Boolean = true,
     color: Color = LpmTheme.colors.tint,
-    textStyle: TextStyle = LpmTheme.typography.subheadline
+    textStyle: TextStyle = LpmTheme.typography.subheadline,
+    trailingIcon: Painter? = null
 ) {
     val target = remember { TouchTarget() }
     val interaction = remember { MutableInteractionSource() }
@@ -45,7 +47,6 @@ fun LinkButton(
         modifier = modifier
             .clickableTarget(target, interaction, enabled, Role.Button, onClick)
             .alpha(if (pressed) 0.3f else 1f),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
@@ -53,9 +54,21 @@ fun LinkButton(
                 painter = icon,
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(iconSize)
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .size(iconSize)
             )
         }
         Text(text = text, style = textStyle, color = tint)
+        if (trailingIcon != null) {
+            Icon(
+                painter = trailingIcon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier
+                    .padding(start = 3.dp)
+                    .size(iconSize)
+            )
+        }
     }
 }

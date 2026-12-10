@@ -17,9 +17,9 @@ import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.machines.MachineImporter
 import cx.lpm.mobile.core.data.machines.MachineSection
 import cx.lpm.mobile.core.data.machines.PairedMachineFeeds
+import cx.lpm.mobile.core.data.projects.AgentRepliesStore
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
-import cx.lpm.mobile.core.data.projects.agentReplies
 import cx.lpm.mobile.core.data.projects.archiveAgent
 import cx.lpm.mobile.core.data.projects.canArchiveAgents
 import cx.lpm.mobile.core.data.projects.canEditAbout
@@ -91,7 +91,7 @@ class ProjectsViewModel @Inject constructor(
     val linkIcons: StateFlow<Map<String, SiteIcon>> = icons.icons
 
     /** The replies not read yet, for the strip over the list and the More menu's count. */
-    val unreadReplies: StateFlow<List<AgentReply>> = session.agentReplies(clock)
+    val unreadReplies: StateFlow<List<AgentReply>> = session.store<AgentRepliesStore>().replies
         .map { replies -> replies.filter { it.unread } }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

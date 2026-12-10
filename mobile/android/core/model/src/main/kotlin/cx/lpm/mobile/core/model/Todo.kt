@@ -123,15 +123,17 @@ object TodoListing {
         return known + (named - known.toSet()).sorted()
     }
 
-    /** "now", "5m", "3h", "2d", "1w", as the desktop's list says it (iOS `todoAge`). */
-    fun age(millis: Long, nowMs: Long): String {
-        val secs = maxOf(0L, (nowMs - millis) / 1000)
-        return when {
-            secs < 60 -> "now"
-            secs < 3_600 -> "${secs / 60}m"
-            secs < 86_400 -> "${secs / 3_600}h"
-            secs < 7 * 86_400 -> "${secs / 86_400}d"
-            else -> "${secs / (7 * 86_400)}w"
-        }
+    fun age(millis: Long, nowMs: Long): String = todoAge(millis, nowMs)
+}
+
+/** "now", "5m", "3h", "2d", "1w", as the desktop's to-do list says it (iOS `todoAge`). */
+fun todoAge(millis: Long, nowMs: Long): String {
+    val secs = maxOf(0L, (nowMs - millis) / 1000)
+    return when {
+        secs < 60 -> "now"
+        secs < 3_600 -> "${secs / 60}m"
+        secs < 86_400 -> "${secs / 3_600}h"
+        secs < 7 * 86_400 -> "${secs / 86_400}d"
+        else -> "${secs / (7 * 86_400)}w"
     }
 }

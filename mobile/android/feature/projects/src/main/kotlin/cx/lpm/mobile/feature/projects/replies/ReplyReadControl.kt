@@ -30,8 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.TouchTarget
-import cx.lpm.mobile.core.designsystem.component.clickableTarget
+import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.projects.R
 
@@ -42,12 +41,12 @@ import cx.lpm.mobile.feature.projects.R
  */
 @Composable
 internal fun ReplyReadControl(
+    project: String,
     state: ReplyUiState,
     onMarkRead: () -> Unit,
     onMarkUnread: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val project = state.reply?.project ?: return
     when {
         state.canMarkRead -> MarkReadButton(project, state.macNoun, onMarkRead, modifier)
         state.canMarkUnread -> ReadCard(project, state.macNoun, onMarkUnread, modifier)
@@ -136,31 +135,15 @@ private fun ReadCard(
             )
         }
         Spacer(Modifier.width(4.dp))
-        MarkUnreadButton(onMarkUnread)
+        LinkButton(
+            text = stringResource(R.string.agent_mark_unread),
+            onClick = onMarkUnread,
+            textStyle = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 6.dp)
+        )
     }
-}
-
-@Composable
-private fun MarkUnreadButton(onClick: () -> Unit) {
-    val target = remember { TouchTarget() }
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Text(
-        text = stringResource(R.string.reply_mark_unread),
-        style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-        color = LpmTheme.colors.tint,
-        modifier = Modifier
-            .clickableTarget(
-                target,
-                interaction,
-                enabled = true,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .alpha(if (pressed) 0.3f else 1f)
-            .heightIn(min = 44.dp)
-            .padding(horizontal = 6.dp, vertical = 12.dp)
-    )
 }
 
 private val Shape = RoundedCornerShape(14.dp)

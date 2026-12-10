@@ -308,7 +308,7 @@ symbol comes from the phone by its SF Symbol name and `stepIcon` maps it.
 | `clock` / `plus.square.on.square` / `sparkle` / `terminal` / `paperplane` / `play` / `stop` / `arrow.clockwise` / `bolt` (watch plan steps) | `schedule` / `library_add` / `auto_awesome` (fill) / `terminal` / `send` / `play_arrow` (fill) / `stop` (fill) / `refresh` / `bolt` | 16 dp in a plan, 18 dp in Recent | a Talk plan's rows and recent sentences | |
 | `bubble.left.and.text.bubble.right` (replies) | `forum` | 22 dp, 48 dp | the projects "…" menu's Messages, and Messages with no replies | |
 | `envelope.open` / `envelope.badge` (replies) | `drafts` / `mark_email_unread` | 22 dp | a reply's swipe and long-press Mark as Read / Mark as Unread | |
-| `speaker.wave.2.fill` / `stop.fill` (reply) | `volume_up` (fill) / `stop` (fill) | 18 dp | a reply's Listen / Stop | |
+| `speaker.wave.2.fill` (reply) | `volume_up` (fill) | 18 dp | a reply's Listen (a reply being read shows the "Reading" pill) | |
 | `checkmark` / `exclamationmark.triangle.fill` (reply state) | `check` / `warning` (fill) | 14 dp | a reply's "Done in 12m" or "Problem" chip | |
 | `checkmark.circle` (reply) | `check_circle` | 26 dp, 22 dp | a reply's Mark as Read, and "Read" once it is | |
 | `tray` (reply) | `inbox` | 48 dp | "Reply Gone" | |

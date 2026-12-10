@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.data.mac.AgentTabSnapshots
 import cx.lpm.mobile.core.data.mac.LastAnswers
+import cx.lpm.mobile.core.data.projects.AgentRepliesStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import dagger.Module
@@ -40,6 +41,10 @@ object AgentTabsModule {
     @Provides
     @IntoSet
     fun agentTabsStoreFactory(): SessionStore.Factory = SessionStore.Factory(::AgentTabsStore)
+
+    @Provides
+    @IntoSet
+    fun agentRepliesStoreFactory(): SessionStore.Factory = SessionStore.Factory(::AgentRepliesStore)
 
     @Provides
     @IntoSet

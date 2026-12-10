@@ -105,11 +105,11 @@ struct ProjectTerminalDeck: View {
             }
         }
         if archivable && row.state.isFinished {
-            if row.seen {
+            if model.canMarkAgentUnread(row) {
                 Button { model.markAgentUnread(row, project: project) } label: {
                     Label("Mark as Unread", systemImage: "envelope.badge")
                 }
-            } else if model.keepFinishedAgents {
+            } else if model.canMarkAgentSeen(row) {
                 Button { model.markAgentSeen(row, project: project) } label: {
                     Label("Mark as Seen", systemImage: "envelope.open")
                 }

@@ -3,7 +3,6 @@ package cx.lpm.mobile.core.model
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentReplyTest {
@@ -34,24 +33,9 @@ class AgentReplyTest {
     }
 
     @Test
-    fun saysHowLongAgo() {
-        assertEquals("now", AgentReply.age(59_000))
-        assertEquals("6m", AgentReply.age(6 * 60_000L))
-        assertEquals("3h", AgentReply.age(3 * 3_600_000L))
-        assertEquals("2d", AgentReply.age(2 * 86_400_000L))
-        assertEquals("just now", AgentReply.ago(-5))
-        assertEquals("9m ago", AgentReply.ago(9 * 60_000L))
-    }
-
-    @Test
-    fun marksReadOnlyWhereTheMacKeepsWhatIsSeen() {
-        val unread = AgentReply("p", row(AgentState.Done), "Done.")
-        assertTrue(unread.canMarkRead(archives = true, keepsFinished = true))
-        assertFalse(unread.canMarkRead(archives = true, keepsFinished = false))
-        assertFalse(unread.canMarkUnread(archives = true))
+    fun isKnownByItsTabAndWhenItFinished() {
         val read = AgentReply("p", row(AgentState.Done, seenAt = 6_000), "Done.")
-        assertTrue(read.canMarkUnread(archives = true))
-        assertFalse(read.canMarkUnread(archives = false))
+        assertFalse(read.unread)
         assertEquals(5_000, read.at)
         assertEquals("t1", read.terminal)
     }

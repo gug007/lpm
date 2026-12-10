@@ -8,8 +8,8 @@ struct ReplyReadControl: View {
     let reply: AgentReply
 
     var body: some View {
-        if model.canMarkRead(reply) {
-            Button { model.markReplyRead(reply) } label: {
+        if model.canMarkAgentSeen(reply.row) {
+            Button { model.markAgentSeen(reply.row, project: reply.project) } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "checkmark.circle")
                         .font(.title2)
@@ -27,7 +27,7 @@ struct ReplyReadControl: View {
             }
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.roundedRectangle(radius: 14))
-        } else if model.canMarkUnread(reply) {
+        } else if model.canMarkAgentUnread(reply.row) {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark.circle")
                     .font(.title3)
@@ -39,7 +39,7 @@ struct ReplyReadControl: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
-                Button("Mark as Unread") { model.markReplyUnread(reply) }
+                Button("Mark as Unread") { model.markAgentUnread(reply.row, project: reply.project) }
                     .font(.subheadline.weight(.semibold))
                     .buttonStyle(.borderless)
                     .frame(minHeight: 44)

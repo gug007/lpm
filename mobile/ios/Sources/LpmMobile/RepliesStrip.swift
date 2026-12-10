@@ -5,7 +5,6 @@ import SwiftUI
 /// them all.
 struct RepliesStrip: View {
     let replies: [AgentReply]
-    let now: Int
 
     var body: some View {
         Section {
@@ -13,7 +12,7 @@ struct RepliesStrip: View {
                 LazyHStack(spacing: 10) {
                     ForEach(replies) { reply in
                         RouteLink(reply.route) {
-                            ReplyCard(reply: reply, now: now)
+                            ReplyCard(reply: reply)
                         }
                         .buttonStyle(.plain)
                     }

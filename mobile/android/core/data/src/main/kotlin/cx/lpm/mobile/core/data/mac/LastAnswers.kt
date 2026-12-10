@@ -7,6 +7,8 @@ import cx.lpm.mobile.core.model.long
 import cx.lpm.mobile.core.model.string
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -27,11 +29,13 @@ data class LastAnswer(val text: String, val at: Long, val partial: Boolean = fal
  * while a Mac is live and by a finish's push.
  */
 class LastAnswers(private val file: File) {
-    @Volatile
-    private var all: Map<String, Map<String, LastAnswer>>? = null
+    private val entries by lazy { MutableStateFlow(read()) }
+
+    /** Each Mac's answers by terminal id, as they're kept. The first read reads the file. */
+    val macs: StateFlow<Map<String, Map<String, LastAnswer>>> get() = entries
 
     /** One Mac's answers by terminal id. The first call reads the file. */
-    fun load(mac: String): Map<String, LastAnswer> = entries()[mac].orEmpty()
+    fun load(mac: String): Map<String, LastAnswer> = entries.value[mac].orEmpty()
 
     /** Keeps the answers, by terminal id, newer than what's known. */
     @Synchronized
@@ -45,7 +49,7 @@ class LastAnswers(private val file: File) {
         if (mac.isEmpty() || news.isEmpty()) return
         val tabs = (known + news).entries.sortedByDescending { it.value.at }.take(MAX_TABS)
             .associate { it.key to it.value }
-        write(entries() + (mac to tabs))
+        write(entries.value + (mac to tabs))
     }
 
     /** A finish's push: the answer it ended on. */
@@ -60,8 +64,8 @@ class LastAnswers(private val file: File) {
     /** Forget the Macs the phone no longer has. */
     @Synchronized
     fun keep(macs: Set<String>) {
-        val gone = entries().keys - macs
-        if (gone.isNotEmpty()) write(entries() - gone)
+        val gone = entries.value.keys - macs
+        if (gone.isNotEmpty()) write(entries.value - gone)
     }
 
     private fun LastAnswer.replaces(known: LastAnswer?): Boolean = when {
@@ -69,9 +73,6 @@ class LastAnswers(private val file: File) {
         partial -> at > known.at
         else -> known.lacks(at)
     }
-
-    private fun entries(): Map<String, Map<String, LastAnswer>> =
-        all ?: synchronized(this) { all ?: read().also { all = it } }
 
     private fun read(): Map<String, Map<String, LastAnswer>> =
         file.readJson(JsonObject.serializer()).orEmpty().mapValues { (_, tabs) ->
@@ -100,7 +101,7 @@ class LastAnswers(private val file: File) {
     }
 
     private fun write(next: Map<String, Map<String, LastAnswer>>) {
-        all = next
+        entries.value = next
         try {
             file.parentFile?.mkdirs()
             file.writeAtomically(encode(next).toString().toByteArray())

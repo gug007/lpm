@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.terminals.UNDO_CLOSE_MS
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.projectAgentList
 import cx.lpm.mobile.core.model.string
@@ -180,6 +181,35 @@ class AgentArchiveTest {
         assertEquals(listOf("omp_t3"), socket.sentOf("markStatusUnread").single().strings("keys"))
         assertEquals(listOf("claude_code_t2", "omp_t3"), h.keys())
         assertEquals(0L, h.projects.state.value.project("storefront")!!.statusEntries.last().seenAt)
+    }
+
+    @Test
+    fun `marking seen waits on a Mac that keeps finished agents, and a running one never`() =
+        runTest {
+            val h = SessionHarness(this)
+            val socket = h.connectArchiving(keep = false)
+            settle()
+            assertFalse(h.projects.canMarkAgentSeen(h.row("codex_t1")))
+            assertTrue(h.projects.canMarkAgentUnread(h.row("omp_t3")))
+            h.projects.markAgentSeen(h.row("codex_t1"), "storefront")
+            assertTrue(socket.sentOf("markStatusSeen").isEmpty())
+
+            socket.projects(status = listOf(entry("claude_code_t2", "Running", "t2")))
+            settle()
+            assertFalse(h.projects.canMarkAgentSeen(h.row("claude_code_t2")))
+            assertFalse(h.projects.canMarkAgentUnread(h.row("claude_code_t2")))
+        }
+
+    @Test
+    fun `mark all read sends one request a project for the replies it can mark`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectArchiving()
+        settle()
+        val replies = listOf("codex_t1", "claude_code_t2", "omp_t3")
+            .map { AgentReply("storefront", h.row(it), null) }
+        h.projects.markRepliesRead(replies)
+        assertEquals(listOf("codex_t1"), socket.sentOf("markStatusSeen").single().strings("keys"))
+        assertEquals(listOf("claude_code_t2"), h.keys())
     }
 
     @Test

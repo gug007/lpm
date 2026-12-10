@@ -7,15 +7,14 @@ struct MessagesScreen: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let now = Int(Date().timeIntervalSince1970 * 1000)
-        let replies = model.agentReplies(now: now)
+        let replies = model.agentReplies()
         let unread = replies.filter(\.unread)
         let read = replies.filter { !$0.unread }
         let marks = model.canArchiveAgents && model.keepFinishedAgents
         List {
             if !unread.isEmpty {
                 Section {
-                    ForEach(unread) { row($0, now: now) }
+                    ForEach(unread, content: row)
                 } header: {
                     Text("Unread · \(unread.count)")
                 } footer: {
@@ -24,7 +23,7 @@ struct MessagesScreen: View {
             }
             if !read.isEmpty {
                 Section {
-                    ForEach(read) { row($0, now: now) }
+                    ForEach(read, content: row)
                 } header: {
                     Text("Read")
                 } footer: {
@@ -47,7 +46,7 @@ struct MessagesScreen: View {
             if marks {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Mark All Read") { model.markRepliesRead(unread) }
-                        .disabled(!unread.contains(where: model.canMarkRead))
+                        .disabled(unread.isEmpty)
                 }
             }
         }
@@ -57,32 +56,25 @@ struct MessagesScreen: View {
         Text("Mark as Read clears it here, in the project and on your \(model.link.noun).")
     }
 
-    private func row(_ reply: AgentReply, now: Int) -> some View {
+    private func row(_ reply: AgentReply) -> some View {
         NavigationLink(value: reply.route) {
-            MessageRow(reply: reply, now: now)
+            MessageRow(reply: reply)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if model.canMarkRead(reply) {
-                Button { model.markReplyRead(reply) } label: {
-                    Label("Mark as Read", systemImage: "envelope.open")
-                }
-                .tint(.blue)
-            } else if model.canMarkUnread(reply) {
-                Button { model.markReplyUnread(reply) } label: {
-                    Label("Mark as Unread", systemImage: "envelope.badge")
-                }
-                .tint(.blue)
-            }
+            markButton(reply).tint(.blue)
         }
-        .contextMenu {
-            if model.canMarkRead(reply) {
-                Button { model.markReplyRead(reply) } label: {
-                    Label("Mark as Read", systemImage: "envelope.open")
-                }
-            } else if model.canMarkUnread(reply) {
-                Button { model.markReplyUnread(reply) } label: {
-                    Label("Mark as Unread", systemImage: "envelope.badge")
-                }
+        .contextMenu { markButton(reply) }
+    }
+
+    @ViewBuilder
+    private func markButton(_ reply: AgentReply) -> some View {
+        if model.canMarkAgentSeen(reply.row) {
+            Button { model.markAgentSeen(reply.row, project: reply.project) } label: {
+                Label("Mark as Read", systemImage: "envelope.open")
+            }
+        } else if model.canMarkAgentUnread(reply.row) {
+            Button { model.markAgentUnread(reply.row, project: reply.project) } label: {
+                Label("Mark as Unread", systemImage: "envelope.badge")
             }
         }
     }

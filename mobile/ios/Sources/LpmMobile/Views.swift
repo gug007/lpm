@@ -389,13 +389,8 @@ struct ProjectsView: View {
     }
 
     /// A screen from the toolbar's menu: pushed here, or beside the list.
-    @ViewBuilder
     private func menuLink(_ title: String, systemImage: String, _ route: NotificationRoute) -> some View {
-        if let opener {
-            Button { opener.route(route) } label: { Label(title, systemImage: systemImage) }
-        } else {
-            NavigationLink(value: route) { Label(title, systemImage: systemImage) }
-        }
+        RouteLink(route) { Label(title, systemImage: systemImage) }
     }
 
     /// Every row under Projects, top to bottom, the way the list draws them. A
@@ -455,12 +450,11 @@ struct ProjectsView: View {
 
     var body: some View {
         let pinned = model.pinnedProjects
-        let now = Int(Date().timeIntervalSince1970 * 1000)
-        let unreadReplies = model.agentReplies(now: now).filter(\.unread)
+        let unreadReplies = model.agentReplies().filter(\.unread)
         projectList {
             TipSection(tip: model.projects.isEmpty ? nil : TipsStore.shared.first([.projectMenu]))
             if !unreadReplies.isEmpty {
-                RepliesStrip(replies: unreadReplies, now: now)
+                RepliesStrip(replies: unreadReplies)
             }
             if !pinned.isEmpty {
                 Section("Pinned") {

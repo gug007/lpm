@@ -4,7 +4,6 @@ import SwiftUI
 /// closing line.
 struct MessageRow: View {
     let reply: AgentReply
-    let now: Int
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -18,9 +17,11 @@ struct MessageRow: View {
                         .font(.body.weight(reply.unread ? .semibold : .regular))
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(AgentReply.age(now - reply.at))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    TimelineView(.everyMinute) { context in
+                        Text(reply.age(now: context.date))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Text("\(reply.project) · \(reply.row.provider)")
                     .font(.footnote)

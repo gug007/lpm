@@ -1,78 +1,81 @@
 package cx.lpm.mobile.core.data.projects
 
-import cx.lpm.mobile.core.data.client.markStatusSeen
+import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.mac.LastAnswer
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AgentReply
-import cx.lpm.mobile.core.model.AgentState
-import cx.lpm.mobile.core.model.ProjectAgentRow
-import java.time.Clock
+import cx.lpm.mobile.core.model.Project
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
-
-/*
- * Replies (iOS `AgentReply.swift`): what each agent tab finished on, read or not,
- * built from the listed agents and the answers the phone kept.
- */
+import kotlinx.coroutines.flow.stateIn
 
 /**
- * This Mac's replies, newest first: one per agent tab whose turn finished, read or
- * not. A question waiting on you shows under its project instead. [titles] is each project's terminal id → its tab's name, [archives]
- * whether the Mac keeps seen agents, and [answers] the kept answers by terminal id.
+ * Replies (iOS `AgentReply.swift`): what each agent tab's finished turn ended on, read
+ * or not, from the listed agents and the answers the phone kept. Built once a session
+ * for the strip over the projects and Messages, while something reads them.
  */
-fun ProjectsState.agentReplies(
-    now: Long,
-    titles: Map<String, Map<String, String>>,
-    archives: Boolean,
-    answers: Map<String, LastAnswer>
-): List<AgentReply> = projects.flatMap { project ->
-    listedAgentRows(project, now, titles[project.name].orEmpty(), archives)
-        .filter { it.terminalId != null && it.state.isFinished }
-        .map { AgentReply(project.name, it, replyText(it, answers)) }
-}.sortedWith(compareByDescending<AgentReply> { it.at }.thenBy { it.id })
+class AgentRepliesStore(private val session: MacSession) : SessionStore {
+    private val store: ProjectsStore get() = session.store()
 
-/** [agentReplies] for this session's Mac, as its agents, tab names and kept answers change. */
-fun MacSession.agentReplies(clock: Clock): Flow<List<AgentReply>> {
-    val projects: ProjectsStore = store()
-    val titles = store<TerminalsStore>().state.map { it.terminalTitles }.distinctUntilChanged()
-    return combine(projects.state, titles, store<AgentTabsStore>().replyAnswers) { p, t, answers ->
-        p.agentReplies(clock.millis(), t, projects.canArchiveAgents, answers)
-    }.distinctUntilChanged()
-}
-
-/**
- * The kept answer a row's turn ended on: one from before the turn began is an older
- * turn's.
- */
-private fun replyText(row: ProjectAgentRow, answers: Map<String, LastAnswer>): String? {
-    val answer = answers[row.terminalId ?: return null] ?: return null
-    return answer.text.takeIf { answer.at >= (row.since ?: 0) }
-}
-
-fun ProjectsStore.canMarkRead(reply: AgentReply): Boolean =
-    reply.canMarkRead(canArchiveAgents, state.value.keepFinishedAgents)
-
-fun ProjectsStore.canMarkUnread(reply: AgentReply): Boolean = reply.canMarkUnread(canArchiveAgents)
-
-fun ProjectsStore.markReplyRead(reply: AgentReply) {
-    if (canMarkRead(reply)) markAgentSeen(reply.row, reply.project)
-}
-
-fun ProjectsStore.markReplyUnread(reply: AgentReply) {
-    if (canMarkUnread(reply)) markAgentUnread(reply.row, reply.project)
-}
-
-/** Mark every finished reply read at once, one request a project; false when none was. */
-fun ProjectsStore.markRepliesRead(replies: List<AgentReply>): Boolean {
-    val due = replies.filter(::canMarkRead)
-    for ((project, group) in due.groupBy { it.project }) {
-        val keys = group.flatMap { it.row.keys }
-        settleAgentStatus(project) { it.key in keys && AgentState.of(it.value).isFinished }
-        client?.markStatusSeen(project, keys)
+    private val titles: Flow<Map<String, Map<String, String>>> by lazy {
+        session.store<TerminalsStore>().state.map { it.terminalTitles }.distinctUntilChanged()
     }
-    return due.isNotEmpty()
+
+    private val answers: Flow<Map<String, LastAnswer>>
+        get() = session.store<AgentTabsStore>().replyAnswers
+
+    /** This Mac's replies, newest first. */
+    val replies: StateFlow<List<AgentReply>> by lazy {
+        val listed = store.state.distinctUntilChangedBy { it.projects to it.pendingAgentArchive }
+        combine(listed, titles, answers) { state, titles, answers ->
+            state.projects.flatMap { state.repliesOf(it, titles[it.name].orEmpty(), answers) }
+                .sortedWith(compareByDescending<AgentReply> { it.at }.thenBy { it.id })
+        }.stateIn(session.scope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }
+
+    /** The reply of [project]'s [terminal] tab, from that project's agents alone. */
+    fun reply(project: String, terminal: String): Flow<AgentReply?> = combine(
+        store.state.distinctUntilChangedBy {
+            it.project(project) to it.archivingAgentKeys(project)
+        },
+        titles.map { it[project].orEmpty() }.distinctUntilChanged(),
+        answers.map { it[terminal] }.distinctUntilChanged()
+    ) { state, titles, answer ->
+        state.project(project)
+            ?.let { state.repliesOf(it, titles, answer?.let { mapOf(terminal to it) }.orEmpty()) }
+            ?.firstOrNull { it.terminal == terminal }
+    }.distinctUntilChanged()
+
+    override fun wire(client: LpmClient) = Unit
+
+    override fun reset() = Unit
+
+    /** One per agent tab of [project] whose turn finished; a question waits under it instead. */
+    private fun ProjectsState.repliesOf(
+        project: Project,
+        titles: Map<String, String>,
+        answers: Map<String, LastAnswer>
+    ): List<AgentReply> =
+        listedAgentRows(project, session.env.clock.millis(), titles, store.canArchiveAgents)
+            .filter { it.terminalId != null && it.state.isFinished }
+            .map { row ->
+                // An answer from before the turn began is an older turn's.
+                val answer = answers[row.terminalId]?.takeIf { it.at >= (row.since ?: 0) }
+                AgentReply(project.name, row, answer?.text)
+            }
+}
+
+/** Mark every reply that can be read at once, one request a project. */
+fun ProjectsStore.markRepliesRead(replies: List<AgentReply>) {
+    for ((project, group) in replies.filter { canMarkAgentSeen(it.row) }.groupBy { it.project }) {
+        markAgentsSeen(group.flatMap { it.row.keys }, project)
+    }
 }

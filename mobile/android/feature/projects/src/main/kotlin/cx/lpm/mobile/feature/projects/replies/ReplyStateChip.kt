@@ -25,10 +25,10 @@ import cx.lpm.mobile.feature.projects.R
 
 /** "Done in 12m", or the state's label, in its color until read and gray after. */
 @Composable
-internal fun ReplyStateChip(reply: AgentReply, now: Long, modifier: Modifier = Modifier) {
+internal fun ReplyStateChip(reply: AgentReply, modifier: Modifier = Modifier) {
     val state = reply.row.state
     val tint = if (reply.unread) state.tint else LpmTheme.colors.secondaryLabel
-    val took = if (state == AgentState.Done) reply.row.elapsed(now) else null
+    val took = if (state == AgentState.Done) reply.row.elapsed(System.currentTimeMillis()) else null
     Row(
         modifier
             .height(26.dp)
@@ -37,16 +37,15 @@ internal fun ReplyStateChip(reply: AgentReply, now: Long, modifier: Modifier = M
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val icon = if (state ==
+            AgentState.Error
+        ) {
+            DesignR.drawable.ic_warning_fill
+        } else {
+            DesignR.drawable.ic_check
+        }
         Icon(
-            painter = painterResource(
-                if (state ==
-                    AgentState.Error
-                ) {
-                    DesignR.drawable.ic_warning_fill
-                } else {
-                    DesignR.drawable.ic_check
-                }
-            ),
+            painter = painterResource(icon),
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(14.dp)

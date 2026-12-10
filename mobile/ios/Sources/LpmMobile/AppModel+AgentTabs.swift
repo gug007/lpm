@@ -17,6 +17,9 @@ extension AppModel {
 
     private var keepsAgentTabs: Bool { !demoMode && !isVisit && !link.pairing }
 
+    /// Answers are kept for the demo too, under its own Mac, which leaving it drops.
+    private var keepsAnswers: Bool { !isVisit && !link.pairing }
+
     /// The agent tabs of a project this phone has something to show of.
     func savedAgentTabs(_ project: String) async -> [TerminalInfo] {
         guard keepsAgentTabs, let record = activeRecord else { return [] }
@@ -56,24 +59,18 @@ extension AppModel {
     /// The Mac's live list: what's kept of projects it no longer has goes, and the
     /// answers of turns that finished meanwhile are asked for.
     func keepAgentTabs(of list: [Project]) {
-        if demoMode {
-            keepFinishedAnswers(list)
-            return
-        }
-        guard keepsAgentTabs, let id = activeMacId else { return }
-        link.agentTabs.keep(Set(list.map(\.name)), for: id)
-        if replyAnswersMac != answersMac { loadReplyAnswers() }
+        if keepsAgentTabs, let id = activeMacId { link.agentTabs.keep(Set(list.map(\.name)), for: id) }
+        if !replyAnswersLoaded { loadReplyAnswers() }
         keepFinishedAnswers(list)
     }
 
-    /// Whose answers `replyAnswers` holds: the Mac's, or the demo's, which stay in memory.
-    private var answersMac: String? { demoMode ? "demo" : activeRecord.map(agentWidgetId) }
+    private var answersMac: String? { activeRecord.map(agentWidgetId) }
 
     /// Read the answers kept for this Mac, which the notification extension adds to
     /// while the app is away, into `replyAnswers`.
     func loadReplyAnswers() {
-        guard keepsAgentTabs, let mac = answersMac else { return }
-        replyAnswersMac = mac
+        guard keepsAnswers, let mac = answersMac else { return }
+        replyAnswersLoaded = true
         Task { @MainActor in
             let answers = await keptAnswers(mac)
             guard mac == answersMac, replyAnswers != answers else { return }
@@ -84,7 +81,7 @@ extension AppModel {
     /// Ask for the answer of each turn that finished since the phone last had one, a
     /// few at a time: the newest are the ones worth reading later.
     func keepFinishedAnswers(_ list: [Project]) {
-        guard keepsAgentTabs || demoMode, let mac = answersMac,
+        guard keepsAnswers, let mac = answersMac,
               client?.hostFeatures.contains(LpmClient.agentAnswersFeature) == true else { return }
         let finished = list.filter { !$0.isRemote }.flatMap { project in
             (project.statusEntries + project.seenEntries)
@@ -96,7 +93,7 @@ extension AppModel {
         guard !newest.isEmpty else { return }
         for item in newest { keepingAnswers[item.source.terminal] = item.at }
         Task { @MainActor in
-            let known = demoMode ? replyAnswers : await keptAnswers(mac)
+            let known = await keptAnswers(mac)
             let due = newest.filter { known[$0.source.terminal]?.lacks($0.at) ?? true }
             guard !due.isEmpty else { return }
             // The transcript settles a moment after the finish is reported.
@@ -108,12 +105,9 @@ extension AppModel {
                 answers[item.source.terminal] = AgentAnswerStore.Answer(text: answer.text, at: item.at)
             }
             guard mac == answersMac, !answers.isEmpty else { return }
-            if demoMode {
-                replyAnswers.merge(answers) { $1 }
-                return
-            }
-            await Task.detached { [answers] in AgentAnswerStore.record(mac: mac, answers) }.value
-            loadReplyAnswers()
+            let kept = await Task.detached { [answers] in AgentAnswerStore.record(mac: mac, answers) }.value
+            guard mac == answersMac, replyAnswers != kept else { return }
+            replyAnswers = kept
         }
     }
 }

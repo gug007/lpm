@@ -16,6 +16,7 @@ import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.machines.MachineImporter
 import cx.lpm.mobile.core.data.machines.PairedMachineFeeds
 import cx.lpm.mobile.core.data.prefs.AppPreferences
+import cx.lpm.mobile.core.data.projects.AgentRepliesStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
@@ -80,6 +81,7 @@ class TestSession(test: TestScope, stores: Set<SessionStore.Factory> = emptySet(
             SessionStore.Factory(::ProjectsStore),
             SessionStore.Factory(::TerminalsStore),
             SessionStore.Factory(::AgentTabsStore),
+            SessionStore.Factory(::AgentRepliesStore),
             SessionStore.Factory(::ConversationStore)
         ) + stores
     )

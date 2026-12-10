@@ -1,15 +1,12 @@
 package cx.lpm.mobile.feature.projects.replies
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +28,7 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.component.ListRow
+import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.component.SwipeAction
 import cx.lpm.mobile.core.designsystem.component.SwipeActionsBox
 import cx.lpm.mobile.core.designsystem.component.listSeparator
@@ -41,35 +39,26 @@ import cx.lpm.mobile.feature.projects.R
 /**
  * A reply in Messages (iOS `MessageRow`): a dot and heavier title while unread, whose
  * it is, and its closing line. Swiping from the leading edge, or a long press, offers
- * Mark as Read or Mark as Unread where the Mac can mark it.
+ * Mark as Read or Mark as Unread ([onToggleRead]) where the Mac can mark it.
  */
 @Composable
 internal fun MessageRow(
     reply: AgentReply,
-    now: Long,
     onOpen: () -> Unit,
-    onMarkRead: (() -> Unit)?,
-    onMarkUnread: (() -> Unit)?,
+    onToggleRead: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val colors = LpmTheme.colors
     val type = LpmTheme.typography
-    val mark = when {
-        onMarkRead != null -> SwipeAction(
-            stringResource(R.string.reply_mark_read),
-            DesignR.drawable.ic_drafts,
+    val mark = onToggleRead?.let {
+        SwipeAction(
+            stringResource(
+                if (reply.unread) R.string.reply_mark_read else R.string.agent_mark_unread
+            ),
+            if (reply.unread) DesignR.drawable.ic_drafts else DesignR.drawable.ic_mark_email_unread,
             colors.blue,
-            onMarkRead
+            it
         )
-
-        onMarkUnread != null -> SwipeAction(
-            stringResource(R.string.reply_mark_unread),
-            DesignR.drawable.ic_mark_email_unread,
-            colors.blue,
-            onMarkUnread
-        )
-
-        else -> null
     }
     var menuOpen by remember { mutableStateOf(false) }
     val weight = if (reply.unread) FontWeight.SemiBold else FontWeight.Normal
@@ -90,14 +79,10 @@ internal fun MessageRow(
                     .padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    Modifier
-                        .padding(top = 6.dp)
-                        .size(9.dp)
-                        .background(
-                            if (reply.unread) colors.tint else Color.Transparent,
-                            CircleShape
-                        )
+                StatusDot(
+                    color = if (reply.unread) colors.tint else Color.Transparent,
+                    size = 9.dp,
+                    modifier = Modifier.padding(top = 6.dp)
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row {
@@ -112,12 +97,7 @@ internal fun MessageRow(
                                 .alignByBaseline()
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = AgentReply.age(now - reply.at),
-                            style = type.footnote,
-                            color = colors.secondaryLabel,
-                            modifier = Modifier.alignByBaseline()
-                        )
+                        ReplyAge(reply.at, type.footnote, Modifier.alignByBaseline())
                     }
                     Text(
                         text = stringResource(

@@ -75,18 +75,31 @@ extension AppModel {
         }
     }
 
-    /// Mark a finished row seen without opening it. Only offered while the Mac
-    /// keeps finished agents; otherwise the Mac archives it.
+    /// Marking seen without opening is offered only while the Mac keeps finished
+    /// agents; otherwise the Mac archives them.
+    func canMarkAgentSeen(_ row: ProjectAgentRow) -> Bool {
+        canArchiveAgents && keepFinishedAgents && row.state.isFinished && !row.seen
+    }
+
+    func canMarkAgentUnread(_ row: ProjectAgentRow) -> Bool {
+        canArchiveAgents && row.state.isFinished && row.seen
+    }
+
+    /// Mark a finished row seen without opening it.
     func markAgentSeen(_ row: ProjectAgentRow, project: String) {
-        guard canArchiveAgents else { return }
+        guard canMarkAgentSeen(row) else { return }
         Haptics.tap()
-        settleAgentStatus(project) { row.keys.contains($0.key) && AgentState.of($0.value).isFinished }
-        client?.markStatusSeen(project: project, keys: row.keys)
+        markAgentsSeen(row.keys, project: project)
+    }
+
+    func markAgentsSeen(_ keys: [String], project: String) {
+        settleAgentStatus(project) { keys.contains($0.key) && AgentState.of($0.value).isFinished }
+        client?.markStatusSeen(project: project, keys: keys)
     }
 
     /// Take a seen row back to new. No notification comes for it again.
     func markAgentUnread(_ row: ProjectAgentRow, project: String) {
-        guard canArchiveAgents else { return }
+        guard canMarkAgentUnread(row) else { return }
         Haptics.tap()
         updateAgentEntries(project) { live, seen in
             let unread = seen.filter { row.keys.contains($0.key) }

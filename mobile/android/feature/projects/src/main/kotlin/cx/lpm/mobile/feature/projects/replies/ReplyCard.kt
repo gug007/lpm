@@ -5,14 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +25,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.feature.projects.R
@@ -37,12 +35,7 @@ import cx.lpm.mobile.feature.projects.R
  * long ago, and its closing line.
  */
 @Composable
-internal fun ReplyCard(
-    reply: AgentReply,
-    now: Long,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+internal fun ReplyCard(reply: AgentReply, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LpmTheme.colors
     val type = LpmTheme.typography
     val interaction = remember { MutableInteractionSource() }
@@ -64,11 +57,7 @@ internal fun ReplyCard(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(9.dp)
-                    .background(colors.tint, CircleShape)
-            )
+            StatusDot(colors.tint, size = 9.dp)
             Text(
                 text = reply.row.title,
                 style = type.subheadline.copy(fontWeight = FontWeight.SemiBold),
@@ -80,11 +69,7 @@ internal fun ReplyCard(
                     .weight(1f)
             )
             Spacer(Modifier.width(4.dp))
-            Text(
-                text = AgentReply.age(now - reply.at),
-                style = type.caption1,
-                color = colors.secondaryLabel
-            )
+            ReplyAge(reply.at, type.caption1)
         }
         Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(

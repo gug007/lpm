@@ -387,7 +387,7 @@ final class AppModel {
     @ObservationIgnored var keepingAnswers: [String: Int] = [:]
     // This Mac's kept answers by terminal id, for Replies and Messages.
     var replyAnswers: [String: AgentAnswerStore.Answer] = [:]
-    @ObservationIgnored var replyAnswersMac: String?
+    @ObservationIgnored var replyAnswersLoaded = false
 
     // MARK: git review state
 
@@ -962,13 +962,14 @@ final class AppModel {
             finishPendingTabClose()
             finishPendingAgentArchive()
         }
+        let returning = active && !inForeground
         inForeground = active
         client?.inForeground = active
         visitSession?.setInForeground(active)
         syncMachineFeeds()
         if active {
             machineFeeds.retryNow()
-            loadReplyAnswers()
+            if returning { loadReplyAnswers() }
         }
     }
 
@@ -1566,7 +1567,7 @@ final class AppModel {
         pendingAgentPrompt = [:]
         keepingAnswers = [:]
         replyAnswers = [:]
-        replyAnswersMac = nil
+        replyAnswersLoaded = false
     }
 
     // MARK: push notifications

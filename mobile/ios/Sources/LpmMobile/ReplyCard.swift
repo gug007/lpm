@@ -4,7 +4,6 @@ import SwiftUI
 /// and its closing line.
 struct ReplyCard: View {
     let reply: AgentReply
-    let now: Int
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -17,9 +16,11 @@ struct ReplyCard: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Text(AgentReply.age(now - reply.at))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                TimelineView(.everyMinute) { context in
+                    Text(reply.age(now: context.date))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             Group {
                 Text("\(reply.project) · \(reply.row.provider)")

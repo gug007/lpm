@@ -29,10 +29,10 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
-import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentReply
+import cx.lpm.mobile.core.model.relativeAgo
 import cx.lpm.mobile.core.navigation.ReplyKey
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.projects.ProjectsSlots
@@ -61,22 +61,14 @@ fun ReplyRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     fun tap() = haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-    val reply = state.reply
-    val text = reply?.text
-    val reading = if (reply != null && text != null) {
-        slots.messageReading?.invoke(
-            "reply:" + reply.id,
-            reply.row.title,
-            reply.project,
-            text,
-            key.session
-        )
-    } else {
-        null
-    }
+    val messageReading = slots.messageReading
     ReplyScreen(
         state = state,
-        reading = reading,
+        reading = messageReading?.let { read ->
+            { reply, text ->
+                read("reply:" + reply.id, reply.row.title, reply.project, text, key.session)
+            }
+        },
         modifier = modifier,
         actions = ReplyActions(
             back = onBack,
@@ -97,11 +89,12 @@ fun ReplyRoute(
 /**
  * A reply (iOS `ReplyScreen`): its state, title and whose it is, Listen, the answer as
  * Markdown, Mark as Read or Unread, and its tab to open; "Reply Gone" once its agent is.
+ * [reading] reads the answer aloud, called only where the answer shows.
  */
 @Composable
 fun ReplyScreen(
     state: ReplyUiState,
-    reading: MessageReading?,
+    reading: (@Composable (AgentReply, String) -> MessageReading)?,
     modifier: Modifier = Modifier,
     actions: ReplyActions = ReplyActions(),
     speechBar: @Composable () -> Unit = {}
@@ -116,7 +109,7 @@ fun ReplyScreen(
             leading = {
                 GlassIconButton(
                     icon = painterResource(DesignR.drawable.ic_arrow_back_ios_new),
-                    contentDescription = stringResource(R.string.messages_back),
+                    contentDescription = stringResource(R.string.back),
                     onClick = actions.back
                 )
             }
@@ -146,10 +139,9 @@ fun ReplyScreen(
 private fun ReplyContent(
     reply: AgentReply,
     state: ReplyUiState,
-    reading: MessageReading?,
+    reading: (@Composable (AgentReply, String) -> MessageReading)?,
     actions: ReplyActions
 ) {
-    val now = tickingNow()
     val colors = LpmTheme.colors
     Column(
         Modifier
@@ -157,28 +149,17 @@ private fun ReplyContent(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
-        ReplyStateChip(reply, now)
+        ReplyStateChip(reply)
         Text(
             text = reply.row.title,
             style = LpmTheme.typography.title2.copy(fontWeight = FontWeight.Bold),
             color = colors.label,
             modifier = Modifier.padding(top = 10.dp)
         )
-        Text(
-            text = stringResource(
-                R.string.reply_meta,
-                reply.project,
-                reply.row.provider,
-                AgentReply.ago(now - reply.at)
-            ),
-            style = LpmTheme.typography.subheadline,
-            color = colors.secondaryLabel,
-            modifier = Modifier.padding(top = 4.dp)
-        )
+        ReplyMeta(reply, Modifier.padding(top = 4.dp))
         val text = reply.text
         if (text != null) {
-            reading?.let { ReplyListenButton(it, Modifier.padding(top = 14.dp)) }
-            MarkdownText(text = text, labels = true, modifier = Modifier.padding(top = 16.dp))
+            ReplyAnswer(reply, text, reading)
         } else {
             Text(
                 text = stringResource(R.string.reply_not_here, state.deviceNoun),
@@ -188,6 +169,7 @@ private fun ReplyContent(
             )
         }
         ReplyReadControl(
+            project = reply.project,
             state = state,
             onMarkRead = actions.markRead,
             onMarkUnread = actions.markUnread,
@@ -199,4 +181,21 @@ private fun ReplyContent(
             modifier = Modifier.padding(top = 10.dp)
         )
     }
+}
+
+/** "<project> · <agent> · 9m ago", ticking each minute on its own. */
+@Composable
+private fun ReplyMeta(reply: AgentReply, modifier: Modifier = Modifier) {
+    val now = tickingNow(periodMs = 60_000)
+    Text(
+        text = stringResource(
+            R.string.reply_meta,
+            reply.project,
+            reply.row.provider,
+            relativeAgo(reply.at / 1000, now / 1000)
+        ),
+        style = LpmTheme.typography.subheadline,
+        color = LpmTheme.colors.secondaryLabel,
+        modifier = modifier
+    )
 }

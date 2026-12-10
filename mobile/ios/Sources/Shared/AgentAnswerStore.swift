@@ -30,24 +30,28 @@ enum AgentAnswerStore {
         return (try? JSONDecoder().decode([String: [String: Answer]].self, from: data))?[mac] ?? [:]
     }
 
-    /// Keeps the answers, by terminal id, newer than what's known.
-    static func record(mac: String, _ answers: [String: Answer]) {
+    /// Keeps the answers, by terminal id, newer than what's known, and returns all the Mac's.
+    @discardableResult
+    static func record(mac: String, _ answers: [String: Answer]) -> [String: Answer] {
         let answers = answers.mapValues { answer in
             Answer(text: String(answer.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxChars)),
                    at: answer.at, partial: answer.partial)
         }.filter { !$0.key.isEmpty && !$0.value.text.isEmpty }
-        guard !mac.isEmpty, !answers.isEmpty else { return }
+        guard !mac.isEmpty else { return [:] }
+        var kept: [String: Answer] = [:]
         update { macs in
-            let known = macs[mac] ?? [:]
+            kept = macs[mac] ?? [:]
             let news = answers.filter { id, answer in
-                guard let old = known[id] else { return true }
+                guard let old = kept[id] else { return true }
                 return answer.partial == true ? answer.at > old.at : old.lacks(answer.at)
             }
             guard !news.isEmpty else { return false }
-            let newest = known.merging(news) { $1 }.sorted { $0.value.at > $1.value.at }.prefix(maxTabs)
-            macs[mac] = Dictionary(uniqueKeysWithValues: newest.map { ($0.key, $0.value) })
+            let newest = kept.merging(news) { $1 }.sorted { $0.value.at > $1.value.at }.prefix(maxTabs)
+            kept = Dictionary(uniqueKeysWithValues: newest.map { ($0.key, $0.value) })
+            macs[mac] = kept
             return true
         }
+        return kept
     }
 
     /// A finish's push: the answer it ended on.

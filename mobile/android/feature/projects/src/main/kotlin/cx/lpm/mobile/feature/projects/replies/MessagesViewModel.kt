@@ -2,12 +2,15 @@ package cx.lpm.mobile.feature.projects.replies
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.projects.AgentRepliesStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
-import cx.lpm.mobile.core.data.projects.agentReplies
 import cx.lpm.mobile.core.data.projects.canArchiveAgents
+import cx.lpm.mobile.core.data.projects.canMarkAgentSeen
+import cx.lpm.mobile.core.data.projects.canMarkAgentUnread
+import cx.lpm.mobile.core.data.projects.markAgentSeen
+import cx.lpm.mobile.core.data.projects.markAgentUnread
 import cx.lpm.mobile.core.data.projects.markRepliesRead
-import cx.lpm.mobile.core.data.projects.markReplyRead
-import cx.lpm.mobile.core.data.projects.markReplyUnread
+import cx.lpm.mobile.core.data.projects.marksAgentsSeen
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.AgentReply
@@ -16,34 +19,36 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 data class MessagesUiState(
     val unread: List<AgentReply> = emptyList(),
     val read: List<AgentReply> = emptyList(),
-    /** The Mac lists seen agents, so replies can be marked read or unread. */
+    /** The Mac lists seen agents, so a read reply can go back to unread. */
     val archives: Boolean = false,
-    /** It keeps finished agents listed once seen, so marking one read keeps it here. */
-    val keepsFinished: Boolean = false,
+    /** It keeps them listed once seen: Mark as Read, its footer and Mark All Read show. */
+    val marksSeen: Boolean = false,
     /** What the Mac is, bare ("Mac", "PC"). */
     val macNoun: String = "Mac"
 ) {
     val empty: Boolean get() = unread.isEmpty() && read.isEmpty()
 
-    /** Mark as Read, its footer and Mark All Read show. */
-    val marks: Boolean get() = archives && keepsFinished
+    fun canMarkRead(reply: AgentReply): Boolean = canMarkAgentSeen(reply.row, marksSeen)
 
-    fun canMarkRead(reply: AgentReply): Boolean = reply.canMarkRead(archives, keepsFinished)
+    fun canMarkUnread(reply: AgentReply): Boolean = canMarkAgentUnread(reply.row, archives)
 
-    fun canMarkUnread(reply: AgentReply): Boolean = reply.canMarkUnread(archives)
+    /** Whether its swipe and long press offer Mark as Read, or Mark as Unread once read. */
+    fun canToggleRead(reply: AgentReply): Boolean =
+        if (reply.unread) canMarkRead(reply) else canMarkUnread(reply)
 }
 
 /**
@@ -55,8 +60,7 @@ data class MessagesUiState(
 @HiltViewModel(assistedFactory = MessagesViewModel.Factory::class)
 class MessagesViewModel @AssistedInject constructor(
     @Assisted val key: MessagesKey,
-    private val sessions: MacSessions,
-    private val clock: Clock
+    private val sessions: MacSessions
 ) : ViewModel() {
     private val projects: ProjectsStore? get() = sessions[key.session]?.store()
 
@@ -66,27 +70,32 @@ class MessagesViewModel @AssistedInject constructor(
 
     private fun screenState(s: MacSession): Flow<MessagesUiState> {
         val store: ProjectsStore = s.store()
-        return combine(s.agentReplies(clock), store.state, s.link.views) { replies, p, view ->
+        return combine(
+            s.store<AgentRepliesStore>().replies,
+            store.state.map { it.keepFinishedAgents }.distinctUntilChanged(),
+            s.link.views.map { it.noun }.distinctUntilChanged()
+        ) { replies, _, noun ->
             MessagesUiState(
                 unread = replies.filter { it.unread },
                 read = replies.filterNot { it.unread },
                 archives = store.canArchiveAgents,
-                keepsFinished = p.keepFinishedAgents,
-                macNoun = view.noun
+                marksSeen = store.marksAgentsSeen,
+                macNoun = noun
             )
         }
     }
 
     fun markRead(reply: AgentReply) {
-        projects?.markReplyRead(reply)
+        projects?.markAgentSeen(reply.row, reply.project)
     }
 
     fun markUnread(reply: AgentReply) {
-        projects?.markReplyUnread(reply)
+        projects?.markAgentUnread(reply.row, reply.project)
     }
 
-    /** Mark every unread reply read; false when there was none to mark. */
-    fun markAllRead(): Boolean = projects?.markRepliesRead(uiState.value.unread) == true
+    fun markAllRead() {
+        projects?.markRepliesRead(uiState.value.unread)
+    }
 
     @AssistedFactory
     interface Factory {
