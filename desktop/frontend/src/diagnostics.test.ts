@@ -192,6 +192,23 @@ describe("uncaught errors", () => {
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
+  it("reports errors, except the TypeScript worker running out of stack", () => {
+    const rethrown = (message: string) =>
+      window.dispatchEvent(Object.assign(new Event("error"), { error: new Error(message), message }));
+
+    rethrown(
+      "Maximum call stack size exceeded.\n\nEg@tauri://localhost/assets/ts.worker-CpVDZSME.js:62:26146\nu0@tauri://localhost/assets/ts.worker-CpVDZSME.js:425:6282",
+    );
+    rethrown(
+      "Maximum call stack size exceeded\n\nRangeError: Maximum call stack size exceeded\n    at Eg (http://tauri.localhost/assets/ts.worker-CpVDZSME.js:62:26146)",
+    );
+    expect(heard).not.toHaveBeenCalled();
+
+    rethrown("Maximum call stack size exceeded.\n\nrender@tauri://localhost/assets/app-BFt5xK1x.js:2:49830");
+    rethrown("Maximum call stack size exceeded.");
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
   it("reports errors, except the webview deferring resize notifications", () => {
     const dispatch = (error: Error | null, message: string) =>
       window.dispatchEvent(Object.assign(new Event("error"), { error, message }));

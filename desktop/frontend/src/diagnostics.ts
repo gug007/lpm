@@ -275,6 +275,15 @@ function isEditorLeakWarning(error: unknown): boolean {
   return error instanceof Error && EDITOR_LEAK_WARNING.test(error.message);
 }
 
+// Monaco rethrows, from a timer, the TypeScript worker running out of stack on a
+// long `a + b + …` chain (generated or minified code) while it outlines a diff
+// to name its folded regions. That file's folds go unnamed; the editor carries on.
+const EDITOR_WORKER_STACK_OVERFLOW = /^Maximum call stack size exceeded\.?\n\n.*\/ts\.worker\b/s;
+
+function isEditorWorkerStackOverflow(error: unknown): boolean {
+  return error instanceof Error && EDITOR_WORKER_STACK_OVERFLOW.test(error.message);
+}
+
 // When a resize observer's callback resizes something it watches, the webview
 // holds the rest of that frame's notifications for the next one and says so with
 // an error event that carries no Error. Nothing threw and nothing is lost.
@@ -294,6 +303,7 @@ export function initializeDiagnostics(surface: string): void {
     if (
       isTerminalRendererGpuLoss(event.error) ||
       isEditorLeakWarning(event.error) ||
+      isEditorWorkerStackOverflow(event.error) ||
       isResizeObserverLoop(event)
     ) {
       return;

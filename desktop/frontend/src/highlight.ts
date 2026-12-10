@@ -1,9 +1,11 @@
+import "./webkitPolyfills";
 import {
   createHighlighter,
   type Highlighter,
   type BundledLanguage,
 } from "shiki";
 import type { CSSProperties } from "react";
+import { reportError } from "./diagnostics";
 import { basename } from "./path";
 
 export interface Token {
@@ -75,13 +77,16 @@ export function getLang(path: string): string {
   return EXT_LANG[ext] ?? "";
 }
 
-let hlPromise: Promise<Highlighter> | null = null;
+let hlPromise: Promise<Highlighter | null> | null = null;
 
-function getHL(): Promise<Highlighter> {
+function getHL(): Promise<Highlighter | null> {
   if (!hlPromise) {
     hlPromise = createHighlighter({
       themes: ["light-plus", "dark-plus"],
       langs: [],
+    }).catch((error) => {
+      reportError("highlight.load_failed", error);
+      return null;
     });
   }
   return hlPromise;
@@ -95,6 +100,7 @@ const langLoads: Map<string, Promise<boolean>> = new Map();
 
 export async function ensureLang(lang: string): Promise<boolean> {
   const hl = await getHL();
+  if (!hl) return false;
   if (hl.getLoadedLanguages().includes(lang)) return true;
   const inflight = langLoads.get(lang);
   if (inflight) return inflight;
@@ -118,6 +124,7 @@ export async function tokenizeLines(
   lang: string,
 ): Promise<Token[][]> {
   const hl = await getHL();
+  if (!hl) return [];
   return hl
     .codeToTokensWithThemes(code, {
       lang: lang as BundledLanguage,
