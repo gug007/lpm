@@ -116,6 +116,7 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
   return (
     <div
       ref={listRef}
+      data-agent-rows={projectName}
       className="relative mb-0.5 flex flex-col"
       onPointerDownCapture={drag.onPointerDownCapture}
       onClickCapture={drag.onClickCapture}

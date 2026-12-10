@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDashed, CircleX, GitBranch, ListChecks, UserRound, UserRoundCheck, UserRoundX } from "lucide-react";
+import { CircleCheck, CircleDashed, CircleX, ListChecks, UserRound, UserRoundCheck, UserRoundX } from "lucide-react";
 import type { ReactNode } from "react";
 import { checksLabel, type ChecksVerdict } from "../prChecks";
 import { reviewHover, reviewLabel } from "../prReview";
@@ -16,6 +16,7 @@ import {
 } from "../sidebarRowDetails";
 import type { RowDetail, SidebarRowLayout } from "../sidebarRowLayout";
 import type { PrReview } from "../types";
+import { RowBranch } from "./RowBranch";
 import { RowLinkIcons } from "./RowLinkIcons";
 import { SidebarRowPr } from "./SidebarRowPr";
 
@@ -61,15 +62,8 @@ export function SidebarRowDetail({ detail, data, layout, builtIns, chip }: Sideb
     case "status":
     case "origin":
       return <>{builtIns[detail] ?? null}</>;
-    case "branch": {
-      const branch = rowBranch(data);
-      return (
-        <span className="inline-flex min-w-0 items-center gap-1" title={`On ${branch}`}>
-          <GitBranch size={10} className="shrink-0" aria-hidden="true" />
-          <span className="truncate">{branch}</span>
-        </span>
-      );
-    }
+    case "branch":
+      return <RowBranch branch={rowBranch(data)} />;
     case "changes": {
       const stats = data.stats;
       if (!stats) return null;

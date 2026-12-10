@@ -110,11 +110,14 @@ export function unpushed(entry: OriginEntry | undefined): number {
   return Math.max(0, s.ahead);
 }
 
-function showsBranch(data: RowData, layout: SidebarRowLayout): boolean {
-  const branch = rowBranch(data);
-  if (!branch) return false;
+export function onDefaultBranch(data: RowData): boolean {
   const base = data.stats?.defaultBranch || data.origin?.status.base || "";
-  return !(layout.hideDefaultBranch && branch === base);
+  return rowBranch(data) === base;
+}
+
+function showsBranch(data: RowData, layout: SidebarRowLayout): boolean {
+  if (!rowBranch(data)) return false;
+  return !(layout.hideDefaultBranch && onDefaultBranch(data));
 }
 
 export function detailShows(

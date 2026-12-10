@@ -20,9 +20,9 @@ import type { EdgeAgents } from "../sidebarAgentEdges";
 // selected project row above it wears, since the two rows touch: at that value
 // the pair would read as one block instead of a project and a task inside it.
 const ACTIVE_CLASS =
-  "bg-[var(--text-primary)]/8 text-[var(--text-primary)] hover:bg-[var(--text-primary)]/14";
+  "bg-[var(--text-primary)]/8 text-[var(--text-primary)] hover:bg-[var(--text-primary)]/14 data-[linked]:bg-[var(--text-primary)]/14";
 const RESTING_CLASS =
-  "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
+  "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] data-[linked]:bg-[var(--bg-hover)] data-[linked]:text-[var(--text-primary)]";
 
 // While its settings are open, the row stays as it looks under the pointer.
 const OPEN_CLASS = "bg-[var(--bg-hover)] text-[var(--text-primary)]";

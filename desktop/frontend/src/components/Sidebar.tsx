@@ -88,7 +88,7 @@ import {
 import { SidebarGroupRow } from "./SidebarGroupRow";
 import { HEADER_PLATE_CLASS } from "./SidebarHeaderShell";
 import { rollupSegments, type RollupSegment } from "./sidebarRollup";
-import { edgeAgentsOf } from "../sidebarAgentEdges";
+import { edgeAgentsOf, foldsOf } from "../sidebarAgentEdges";
 import { peerPlateClass } from "./peerPlate";
 import { LaptopIcon } from "./connections/LaptopIcon";
 import { GroupContextMenu } from "./GroupContextMenu";
@@ -1156,10 +1156,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       deckCollapsed && selected !== null && deckChildren.some((c) => c.name === selected);
     const agentHoldsSelected = isSelected && agentOnScreen(listedAgents, focusedTerminals[project.name]);
     const controlTop = twoLine ? "top-[14px]" : "top-1/2";
-    const edgeAgents = unpinnedEdgeAgents([
-      ...(isExpanded ? [] : [project]),
-      ...(deckCollapsed ? deckChildren : []),
-    ]);
+    const foldedAway = [...(isExpanded ? [] : [project]), ...(deckCollapsed ? deckChildren : [])];
+    const edgeAgents = unpinnedEdgeAgents(foldedAway);
 
     const rowShape = twoLine ? ROW_TWO_LINE_CLASS : ROW_BASE_CLASS;
 
@@ -1241,8 +1239,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           (isSelected && !agentHoldsSelected) || deckHoldsSelected
             ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
             : sideBySideColumns.includes(project.name)
-              ? "bg-[var(--bg-active)]/50 text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-              : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              ? "bg-[var(--bg-active)]/50 text-[var(--text-primary)] hover:bg-[var(--bg-hover)] data-[linked]:bg-[var(--bg-hover)]"
+              : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] data-[linked]:bg-[var(--bg-hover)] data-[linked]:text-[var(--text-primary)]"
         }`;
 
     return (
@@ -1252,6 +1250,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             id={projectRowDomId(project.name)}
             data-project-row={project.name}
             data-edge-agent={edgeAgents}
+            data-folds={foldsOf(foldedAway)}
             onClick={(e) =>
               (selectMode ? selecting : inOwnList(project.name, Boolean(peerRow)))
                 ? handleRowClick(project.name, e)
@@ -1486,6 +1485,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           count={item.count}
           segments={item.segments}
           edgeAgents={unpinnedEdgeAgents(item.folded)}
+          folds={foldsOf(item.folded)}
           containsSelected={containsSelected}
           selectMode={selectMode}
           isContextTarget={groupMenu?.id === item.group.id}
@@ -1730,6 +1730,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             count={folder.count}
             segments={folder.segments}
             edgeAgents={unpinnedEdgeAgents(folder.folded)}
+            folds={foldsOf(folder.folded)}
             containsSelected={containsSelected}
             selectMode={selectMode}
             isContextTarget={hostFolderMenu?.slug === slug && hostFolderMenu.id === group.id}

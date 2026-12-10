@@ -44,6 +44,18 @@ export function edgeAgentsOf(projects: Pick<ProjectInfo, "statusEntries">[]): Ed
   return edgeAgentAttr(states);
 }
 
+/** Names the projects a row folds away, so something elsewhere can find the row
+ *  that stands in for a project with no row of its own on screen. */
+export const FOLDS_ATTR = "data-folds";
+
+export function foldsOf(projects: Pick<ProjectInfo, "name">[]): string | undefined {
+  return projects.map((p) => p.name).join("\n") || undefined;
+}
+
+export function foldedNames(row: Element): string[] {
+  return row.getAttribute(FOLDS_ATTR)?.split("\n") ?? [];
+}
+
 /** Reads the rows marked with `EDGE_AGENT_ATTR` against the list's own box. A
  *  row counts as gone once less than half of it shows. */
 export function agentsOutOfView(list: HTMLElement): AgentsOutOfView {

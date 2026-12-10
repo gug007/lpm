@@ -12,6 +12,7 @@ interface SidebarGroupRowProps {
   /** What the fold is hiding, already rolled up by the sidebar. */
   segments: RollupSegment[];
   edgeAgents?: EdgeAgents;
+  folds?: string;
   containsSelected: boolean;
   selectMode: boolean;
   isContextTarget: boolean;
@@ -25,6 +26,7 @@ export function SidebarGroupRow({
   count,
   segments,
   edgeAgents,
+  folds,
   containsSelected,
   selectMode,
   isContextTarget,
@@ -44,7 +46,7 @@ export function SidebarGroupRow({
           // Rests at the sidebar's shared tone whether folded or not, and
           // brightens the way a row would: under the cursor, or while the fold
           // is the selection's only trace.
-          className={`min-w-0 truncate text-[13px] font-medium leading-5 group-hover/hdr:text-[var(--text-primary)] ${
+          className={`min-w-0 truncate text-[13px] font-medium leading-5 group-hover/hdr:text-[var(--text-primary)] group-data-[linked]/hdr:text-[var(--text-primary)] ${
             containsSelected ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
           }`}
           title={group.name}
@@ -67,6 +69,7 @@ export function SidebarGroupRow({
       moreLabel={`Options for folder ${group.name}`}
       onToggle={onToggle}
       onMore={onMore}
+      folds={folds}
     />
   );
 }

@@ -50,6 +50,8 @@ interface SidebarHeaderShellProps {
   moreLabel: string;
   onToggle: () => void;
   onMore: (x: number, y: number) => void;
+  /** `FOLDS_ATTR`'s value: the projects the header folds away. */
+  folds?: string;
 }
 
 export function SidebarHeaderShell({
@@ -68,6 +70,7 @@ export function SidebarHeaderShell({
   moreLabel,
   onToggle,
   onMore,
+  folds,
 }: SidebarHeaderShellProps) {
   const twoLine = Boolean(line2);
   return (
@@ -76,6 +79,7 @@ export function SidebarHeaderShell({
     <div className="group/hdr relative" data-edge-agent={edgeAgents}>
       <button
         type="button"
+        data-folds={folds}
         onClick={onToggle}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -89,7 +93,7 @@ export function SidebarHeaderShell({
           // One line stands 36px, the height `py-2` gives a project row, so a
           // header keeps the same rhythm as the rows around and under it.
           twoLine ? "items-start py-1" : "h-9 items-center"
-        } ${active ? "bg-[var(--bg-active)]" : "hover:bg-[var(--bg-hover)]"} ${
+        } ${active ? "bg-[var(--bg-active)]" : "hover:bg-[var(--bg-hover)] data-[linked]:bg-[var(--bg-hover)]"} ${
           isContextTarget ? "ring-1 ring-inset ring-[var(--accent-cyan)]/60" : ""
         }`}
       >

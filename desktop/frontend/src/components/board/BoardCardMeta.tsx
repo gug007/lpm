@@ -1,13 +1,11 @@
-import { statusProvider } from "../../agentStatus";
 import { checksLabel, type ChecksVerdict } from "../../prChecks";
-import { rowChecks, rowPr } from "../../sidebarRowDetails";
+import { onDefaultBranch, rowBranch, rowChecks, rowPr } from "../../sidebarRowDetails";
 import { useBranchPr } from "../../store/branchPr";
 import { useOriginStatus } from "../../store/originStatus";
 import { useRowStats } from "../../store/rowStats";
-import type { SidebarAgentRow } from "../../sidebarAgents";
-import type { AICLI, ProjectInfo } from "../../types";
+import type { ProjectInfo } from "../../types";
+import { RowBranch } from "../RowBranch";
 import { SidebarRowPr } from "../SidebarRowPr";
-import { AgentGlyph } from "../terminal/AgentGlyph";
 
 const CHECKS_COLOR: Record<ChecksVerdict, string> = {
   fail: "var(--accent-red-text)",
@@ -15,27 +13,25 @@ const CHECKS_COLOR: Record<ChecksVerdict, string> = {
   pass: "var(--accent-green-text)",
 };
 
-/** Under a card's title: the copy it runs in, its pull request in the colour of
- *  its checks, and which agent it is. */
-export function BoardCardMeta({
-  project,
-  projectLabel,
-  agent,
-}: {
-  project: ProjectInfo;
-  projectLabel: string;
-  agent: SidebarAgentRow;
-}) {
+/** Under a card's title: the copy it runs in, the branch it works on unless
+ *  that's the default one, and its pull request in the colour of its checks. */
+export function BoardCardMeta({ project, projectLabel }: { project: ProjectInfo; projectLabel: string }) {
   const ci = useBranchPr((s) => s.entries[project.root]);
   const stats = useRowStats((s) => s.entries[project.root]);
   const origin = useOriginStatus((s) => s.entries[project.root]);
   const data = { ci, stats, origin };
   const pr = rowPr(data);
   const checks = rowChecks(data);
-  const provider = statusProvider(agent.key);
+  const branch = onDefaultBranch(data) ? "" : rowBranch(data);
   return (
     <div className="flex min-w-0 items-center gap-1.5 px-3 pb-2 text-[11px] text-[var(--text-muted)]">
       <span className="min-w-0 truncate">{projectLabel}</span>
+      {branch && (
+        <>
+          <span aria-hidden="true">·</span>
+          <RowBranch branch={branch} />
+        </>
+      )}
       {pr && (
         <>
           <span aria-hidden="true">·</span>
@@ -49,11 +45,6 @@ export function BoardCardMeta({
           />
         </>
       )}
-      <span aria-hidden="true">·</span>
-      <span className="flex shrink-0 items-center gap-1">
-        {provider !== "unknown" && <AgentGlyph agent={provider as AICLI} size={11} />}
-        {agent.title !== agent.provider && agent.provider}
-      </span>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { linksIn } from "./aboutLinks";
 import type { OriginStatus } from "./originStatus";
-import { detailShows, detailText, type RowData, type RowStats } from "./sidebarRowDetails";
+import { detailShows, detailText, onDefaultBranch, type RowData, type RowStats } from "./sidebarRowDetails";
 import { DEFAULT_ROW_LAYOUT } from "./sidebarRowLayout";
 import type { PrCheck, PrReview, PullRequestInfo } from "./types";
 
@@ -94,6 +94,15 @@ describe("detailShows", () => {
   it("leaves the row's own details to the row", () => {
     expect(detailShows("alert", {}, { ...none, alert: true }, layout)).toBe(true);
     expect(detailShows("status", {}, none, layout)).toBe(false);
+  });
+});
+
+describe("onDefaultBranch", () => {
+  it("knows the default branch from the stats, or else from origin", () => {
+    expect(onDefaultBranch({ stats: stats({ branch: "main" }) })).toBe(true);
+    expect(onDefaultBranch({ stats: stats() })).toBe(false);
+    expect(onDefaultBranch({ origin: origin({ branch: "main", base: "main" }) })).toBe(true);
+    expect(onDefaultBranch({ origin: origin({ branch: "main" }) })).toBe(false);
   });
 });
 

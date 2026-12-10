@@ -32,9 +32,10 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card:
   const state = `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
   return (
     <div
-      data-board-card={card.key}
+      data-board-project={card.project.name}
+      data-board-agent={agent.key}
       onClick={() => void openBoardChat(card)}
-      className={`group/card flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--bg-secondary)] transition-colors hover:border-[var(--text-muted)] ${
+      className={`group/card flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--bg-secondary)] transition-colors hover:border-[var(--text-muted)] data-[linked]:border-[var(--text-muted)] ${
         BORDER[group] ?? "border-[var(--border)]"
       }`}
     >
@@ -79,7 +80,7 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card:
           <Maximize2 size={12} />
         </button>
       </div>
-      <BoardCardMeta project={card.project} projectLabel={projectLabel} agent={agent} />
+      <BoardCardMeta project={card.project} projectLabel={projectLabel} />
       {shown &&
         (agent.terminalId ? (
           <BoardCardPreview terminalId={agent.terminalId} />

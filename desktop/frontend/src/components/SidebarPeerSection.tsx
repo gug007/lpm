@@ -28,7 +28,7 @@ import type { UpdateChannel } from "../store/settings";
 import type { ProjectInfo } from "../types";
 import { useMacUpdateLine } from "../peer/useMacUpdateLine";
 import { MACHINE } from "../machineWords";
-import type { EdgeAgents } from "../sidebarAgentEdges";
+import { foldsOf, type EdgeAgents } from "../sidebarAgentEdges";
 
 // A machine's name is the one thing the header has to get across, and the width
 // it has is never generous. Both shapes a name comes in have a part that can go:
@@ -188,7 +188,7 @@ export function SidebarPeerSection({
     // rather than pushing it out from under the reserve the ⋮ sits in.
     <span className="flex min-w-0 flex-1 items-baseline">
       <span
-        className={`${nameMetrics} ${headTone} group-hover/hdr:text-[var(--text-primary)] ${
+        className={`${nameMetrics} ${headTone} group-hover/hdr:text-[var(--text-primary)] group-data-[linked]/hdr:text-[var(--text-primary)] ${
           // Only the half that can be spared is elastic. An address gives up its
           // prefix to keep the octet that differs; a hostname holds its first
           // word and spends the suffix. With nothing to spare it truncates
@@ -263,6 +263,7 @@ export function SidebarPeerSection({
         ) : undefined
       }
       edgeAgents={collapsed ? edgeAgents : undefined}
+      folds={collapsed ? foldsOf([...projects, ...strays.map((stray) => stray.project)]) : undefined}
       active={holdsSelection}
       isContextTarget={menu !== null}
       showMore

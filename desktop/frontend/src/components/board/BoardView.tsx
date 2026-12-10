@@ -2,6 +2,7 @@ import { useMemo, type CSSProperties } from "react";
 import { openBoardCardFull, openBoardChat } from "../../boardChat";
 import { stepCard, type BoardGroup, type BoardScope } from "../../boardModel";
 import { useBoardCards } from "../../hooks/useBoardCards";
+import { useBoardHoverLink } from "../../hooks/useBoardHoverLink";
 import { useAppStore } from "../../store/app";
 import { useBoard } from "../../store/board";
 import type { ProjectInfo } from "../../types";
@@ -36,6 +37,7 @@ export function BoardView() {
   const setScope = useBoard((s) => s.setScope);
   const setSort = useBoard((s) => s.setSort);
   const closeChat = useBoard((s) => s.closeChat);
+  useBoardHoverLink(chat === null);
 
   const labelOf = (p: ProjectInfo) => displayNameForProjectName(p.name, projects);
   const counts = useMemo(() => {
