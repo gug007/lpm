@@ -40,6 +40,7 @@ import cx.lpm.mobile.core.model.livePlan
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.ask
+import cx.lpm.mobile.core.ui.media.ConversationMediaPictures
 import cx.lpm.mobile.feature.terminal.composer.AskAnswerStore
 import cx.lpm.mobile.feature.terminal.composer.AskAnswerTarget
 import dagger.assisted.Assisted

@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.terminal.conversation
+package cx.lpm.mobile.core.ui.media
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -21,9 +21,9 @@ private const val HEIGHT = 160f
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ConversationMediaShots(
+fun ConversationMediaShots(
     media: List<ConversationMedia>,
-    actions: ConversationActions,
+    actions: ConversationMediaActions,
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(10.dp)

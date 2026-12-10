@@ -4,9 +4,11 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.data.testing.settleAlive
+import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.string
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -98,6 +100,35 @@ class AgentTabsStoreTest {
         val old = ready(features = emptyList())
         old.projects(done("t1", 5))
         settleAlive(old.socket, 3_000)
+        assertEquals(0, old.socket.sentOf("answers").size)
+    }
+
+    @Test
+    fun `a reply's newest answer, with what it names, is asked of a Mac that reads it`() = runTest {
+        val f = ready()
+        f.projects()
+        val newest = async { f.store.newestAnswer("t1", "api") }
+        f.h.scheduler.runCurrent()
+        val asked = f.socket.sentOf("answers").single()
+        assertEquals("t1", asked.string("id"))
+        assertEquals("api", asked.string("project"))
+        assertEquals(1, asked.int("limit"))
+        f.receive(
+            """{"t":"answers","id":"t1","ok":true,"reqId":"${asked.string("reqId")}",""" +
+                """"answers":[{"text":"See it.","media":[{"path":"/p/a.png","kind":"image"}]},""" +
+                """{"text":"Old."}]}"""
+        )
+        assertEquals("See it.", newest.await()?.text)
+        assertEquals(listOf("/p/a.png"), newest.await()?.media?.map { it.path })
+
+        assertNull("a project the Mac doesn't list", f.store.newestAnswer("t1", "web"))
+        f.projects(remote = true)
+        assertNull("an SSH project's is on its server", f.store.newestAnswer("t1", "api"))
+        assertEquals(1, f.socket.sentOf("answers").size)
+
+        val old = ready(features = emptyList())
+        old.projects()
+        assertNull(old.store.newestAnswer("t1", "api"))
         assertEquals(0, old.socket.sentOf("answers").size)
     }
 

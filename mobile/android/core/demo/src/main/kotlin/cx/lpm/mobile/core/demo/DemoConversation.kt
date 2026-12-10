@@ -198,7 +198,7 @@ private fun said(text: String): Dict = mapOf("kind" to "text", "text" to text)
  */
 internal const val SUMMARY_CARD_PATH = "/Users/demo/dev/storefront/screenshots/summary-card.png"
 
-private val SUMMARY_CARD_SHOT: Dict =
+internal val SUMMARY_CARD_SHOT: Dict =
     mapOf("path" to SUMMARY_CARD_PATH, "kind" to "image", "width" to 1260, "height" to 900)
 
 private const val PAGE = "app/checkout/page.tsx"

@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.terminal.conversation
+package cx.lpm.mobile.core.ui.media
 
 import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.ui.DecodedImage
@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** A picture an answer names, as the phone has it. */
-internal sealed interface ConversationMediaPicture {
+sealed interface ConversationMediaPicture {
     /** What it holds decoded. */
     val bytes: Int get() = 0
 
@@ -32,7 +32,7 @@ internal sealed interface ConversationMediaPicture {
  * off the Mac a range at a time as their rows show and scaled to what a row needs, by
  * path. A few screens' worth are kept.
  */
-internal class ConversationMediaPictures(
+class ConversationMediaPictures(
     private val files: MacFileBytes?,
     private val scope: CoroutineScope,
     private val project: String

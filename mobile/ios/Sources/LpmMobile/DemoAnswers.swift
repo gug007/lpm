@@ -11,7 +11,11 @@ extension DemoServer {
             let answers: [[String: Any]] = (self.world.agentAnswers[id] ?? [])
                 .suffix(limit)
                 .reversed()
-                .map { ["text": $0.text, "at": $0.at] }
+                .map { answer -> [String: Any] in
+                    var o: [String: Any] = ["text": answer.text, "at": answer.at]
+                    if !answer.media.isEmpty { o["media"] = answer.media }
+                    return o
+                }
             let reqId = o["reqId"] ?? ""
             self.pushAfter(0.25) {
                 ["t": "answers", "id": id, "reqId": reqId, "ok": true, "answers": answers]
@@ -22,8 +26,9 @@ extension DemoServer {
     /// Keep an answer the demo agent just printed, its terminal styling turned
     /// back into the markdown a real transcript holds.
     func demoRecordAnswer(_ id: String, ansi: String) {
-        let answer = DemoWorld.AgentAnswer(text: Self.markdown(fromANSI: ansi),
-                                           at: Int(Date().timeIntervalSince1970 * 1000))
+        let text = Self.markdown(fromANSI: ansi)
+        let answer = DemoWorld.AgentAnswer(text: text, at: Int(Date().timeIntervalSince1970 * 1000),
+                                           media: text.contains("screenshots/summary-card.png") ? [Self.summaryCardShot] : [])
         world.agentAnswers[id, default: []].append(answer)
     }
 

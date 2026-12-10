@@ -11,7 +11,11 @@ internal fun DemoServer.registerAnswersHandlers() {
         val answers = world.agentAnswers[id].orEmpty()
             .takeLast(limit)
             .reversed()
-            .map { mapOf("text" to it.text, "at" to it.at) }
+            .map { answer ->
+                val o = mutableMapOf<String, Any?>("text" to answer.text, "at" to answer.at)
+                if (answer.media.isNotEmpty()) o["media"] = answer.media
+                o
+            }
         pushAfter(
             0.25,
             mapOf(
@@ -30,8 +34,14 @@ internal fun DemoServer.registerAnswersHandlers() {
  * markdown a real transcript holds.
  */
 internal fun DemoServer.demoRecordAnswer(id: String, ansi: String) {
+    val text = markdown(ansi)
+    val media = if ("screenshots/summary-card.png" in text) {
+        listOf(SUMMARY_CARD_SHOT)
+    } else {
+        emptyList()
+    }
     world.agentAnswers.getOrPut(id) { mutableListOf() } +=
-        DemoWorld.AgentAnswer(markdown(ansi), nowMillis())
+        DemoWorld.AgentAnswer(text, nowMillis(), media)
 }
 
 private fun markdown(ansi: String): String = ansi.substringAfter("⏺")

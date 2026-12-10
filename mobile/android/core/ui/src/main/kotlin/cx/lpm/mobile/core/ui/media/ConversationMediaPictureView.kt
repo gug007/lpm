@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.terminal.conversation
+package cx.lpm.mobile.core.ui.media
 
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -30,7 +30,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationMedia
-import cx.lpm.mobile.feature.terminal.R
+import cx.lpm.mobile.core.ui.R
 
 /**
  * A picture an answer names, filling the box it's given: a soft pulse while it comes
@@ -38,9 +38,9 @@ import cx.lpm.mobile.feature.terminal.R
  * that file.
  */
 @Composable
-internal fun ConversationMediaPictureView(
+fun ConversationMediaPictureView(
     path: String,
-    actions: ConversationActions,
+    actions: ConversationMediaActions,
     modifier: Modifier = Modifier,
     small: Boolean = false,
     opens: ConversationMedia? = null
@@ -49,7 +49,7 @@ internal fun ConversationMediaPictureView(
     val state = actions.picture(path)
     val colors = LpmTheme.colors
     val opening = opens?.let { media ->
-        val label = stringResource(R.string.conversation_media_full_screen, media.name)
+        val label = stringResource(R.string.ui_media_full_screen, media.name)
         Modifier
             .clickableNoIndication({ actions.onOpenPath(media.path) })
             .clearAndSetSemantics { contentDescription = label }
@@ -81,7 +81,7 @@ internal fun ConversationMediaPictureView(
                 )
                 if (!small) {
                     Text(
-                        text = stringResource(R.string.conversation_media_gone),
+                        text = stringResource(R.string.ui_media_gone),
                         style = LpmTheme.typography.caption1,
                         color = colors.secondaryLabel
                     )

@@ -123,8 +123,12 @@ struct ConversationMedia: Equatable, Identifiable {
     /// What an answer in pieces shows: lpm's work large under the words, the rest
     /// small, each file once.
     static func placed(_ items: [ConversationItem]) -> (made: [ConversationMedia], named: [ConversationMedia]) {
+        placed(items.flatMap(\.media))
+    }
+
+    static func placed(_ media: [ConversationMedia]) -> (made: [ConversationMedia], named: [ConversationMedia]) {
         var seen = Set<String>()
-        let all = items.flatMap(\.media).filter { seen.insert($0.path).inserted }
+        let all = media.filter { seen.insert($0.path).inserted }
         return (all.filter(\.made), all.filter { !$0.made })
     }
 }

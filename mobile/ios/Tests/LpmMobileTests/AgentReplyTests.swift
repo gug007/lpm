@@ -43,4 +43,28 @@ final class AgentReplyTests: XCTestCase {
         XCTAssertEqual(reply.ago(now: finished.addingTimeInterval(20)), "just now")
         XCTAssertEqual(reply.ago(now: finished.addingTimeInterval(6 * 60)), "6m ago")
     }
+
+    func testAnAnswerBringsTheMediaItNames() {
+        let answer = RecentAnswer([
+            "text": "Here it is:\n/Users/me/Movies/demo/demo.mp4", "at": 5_000,
+            "media": [["path": "/Users/me/Movies/demo/demo.mp4", "kind": "video", "made": true,
+                       "duration": 42.5, "poster": "/Users/me/Movies/demo/thumbnail.jpg"],
+                      ["path": "/Users/me/shot.png", "kind": "image", "width": 800, "height": 600],
+                      ["path": "/Users/me/notes.txt", "kind": "text"]],
+        ])
+        XCTAssertEqual(answer.media.map(\.path), ["/Users/me/Movies/demo/demo.mp4", "/Users/me/shot.png"])
+        let placed = ConversationMedia.placed(answer.media)
+        XCTAssertEqual(placed.made.map(\.kind), [.video])
+        XCTAssertEqual(placed.made.first?.poster, "/Users/me/Movies/demo/thumbnail.jpg")
+        XCTAssertEqual(placed.named.map(\.path), ["/Users/me/shot.png"])
+        XCTAssertTrue(RecentAnswer(["text": "Done."]).media.isEmpty)
+    }
+
+    func testAnAnswerMatchesTheReplyKeptFromIt() {
+        let text = "\n  Done.\n\n/Users/me/demo.mp4\n"
+        let kept = AgentAnswerStore.kept(text)
+        XCTAssertEqual(kept, "Done.\n\n/Users/me/demo.mp4")
+        XCTAssertEqual(AgentAnswerStore.kept(kept), kept)
+        XCTAssertEqual(AgentAnswerStore.kept(String(repeating: "x", count: 40_000)).count, 32_000)
+    }
 }

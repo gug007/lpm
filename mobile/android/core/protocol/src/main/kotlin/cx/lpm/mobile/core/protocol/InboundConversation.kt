@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.protocol
 import cx.lpm.mobile.core.model.ConversationPage
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationUpdate
+import cx.lpm.mobile.core.model.RecentAnswer
 import cx.lpm.mobile.core.model.TurnCheckpoint
 import cx.lpm.mobile.core.model.UndoPlan
 import cx.lpm.mobile.core.model.obj
@@ -26,8 +27,11 @@ data class ConversationDetailReply(
 /** An image attached to a prompt; [data] null when the Mac refused or sent none. */
 class ConversationImageReply(val reqId: String, val data: ByteArray?, val error: String?) : Inbound
 
-/** An agent tab's newest answer; null when the Mac refused or it has none. */
-data class AnswersReply(val reqId: String, val newest: String?) : Inbound
+/** An agent tab's latest answers, newest first; null when the Mac refused. */
+data class AnswersReply(val reqId: String, val answers: List<RecentAnswer>?) : Inbound {
+    /** The newest answer's words; null when the Mac refused or it has none. */
+    val newest: String? get() = answers?.firstOrNull()?.text
+}
 
 /** The turns a tab can undo, newest first; [turns] null when the Mac refused. */
 data class UndoTurnsReply(val reqId: String, val turns: List<TurnCheckpoint>?, val error: String?) :
@@ -46,7 +50,7 @@ internal val conversationParsers = parsers {
     put("answers") { o ->
         AnswersReply(
             reqId = Wire.reqIdString(o["reqId"]),
-            newest = o.objects("answers")?.firstOrNull()?.string("text")?.takeIf { o.ok }
+            answers = o.objects("answers").orEmpty().map(RecentAnswer::parse).takeIf { o.ok }
         )
     }
     put("conversation") { o -> ConversationPush(ConversationUpdate.parse(o)) }

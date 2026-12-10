@@ -16,6 +16,8 @@ import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.ReplyFooter
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TurnUndo
+import cx.lpm.mobile.core.ui.media.ConversationMediaActions
+import cx.lpm.mobile.core.ui.media.ConversationMediaPicture
 
 /** What a conversation's rows do beyond showing themselves. */
 @Stable
@@ -117,6 +119,9 @@ internal class ConversationActions(
      */
     val onOpenAgent: ((String) -> Unit)? = null
 ) {
+    /** What the pictures and videos answers name do. */
+    val media = ConversationMediaActions(picture, onLoadPicture, onOpenPath)
+
     /** What a prompt's body does with what it names; [prompt] is its entry. */
     fun promptLinks(prompt: String?): ConversationPromptLinks = ConversationPromptLinks(
         files = links,

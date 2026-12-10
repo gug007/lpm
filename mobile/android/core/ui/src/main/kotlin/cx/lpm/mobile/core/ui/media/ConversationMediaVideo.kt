@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.terminal.conversation
+package cx.lpm.mobile.core.ui.media
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -32,19 +32,19 @@ import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.MacKeepAwake
-import cx.lpm.mobile.feature.terminal.R
+import cx.lpm.mobile.core.ui.R
 
 /**
  * A video an answer made: the still explaincast kept, a Play button and its length.
  * A tap plays it full screen.
  */
 @Composable
-internal fun ConversationMediaVideo(
+fun ConversationMediaVideo(
     media: ConversationMedia,
-    actions: ConversationActions,
+    actions: ConversationMediaActions,
     modifier: Modifier = Modifier
 ) {
-    val label = stringResource(R.string.conversation_media_play, media.name)
+    val label = stringResource(R.string.ui_media_play, media.name)
     val length = media.duration
         ?.takeIf { it.isFinite() && it > 0 }
         ?.let { MacKeepAwake.clock(it) { s -> Math.round(s).toDouble() } }

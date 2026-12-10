@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.projects.replies
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.mac.LastAnswers
 import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.projects.AgentRepliesStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -11,16 +12,22 @@ import cx.lpm.mobile.core.data.projects.canMarkAgentUnread
 import cx.lpm.mobile.core.data.projects.markAgentSeen
 import cx.lpm.mobile.core.data.projects.markAgentUnread
 import cx.lpm.mobile.core.data.projects.marksAgentsSeen
+import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.model.AgentReply
+import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.navigation.ReplyKey
+import cx.lpm.mobile.core.ui.media.ConversationMediaPictures
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -29,6 +36,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+private val NO_MEDIA = ConversationMedia.Placed(emptyList(), emptyList())
 
 data class ReplyUiState(
     /** Null once its agent was archived or its tab closed, or before the Mac is known. */
@@ -41,7 +51,11 @@ data class ReplyUiState(
     /** What the Mac is, bare ("Mac", "PC"). */
     val macNoun: String = "Mac",
     /** What this device is ("phone", "tablet"). */
-    val deviceNoun: String = "phone"
+    val deviceNoun: String = "phone",
+    /** The Mac is connected, so what the answer names can be asked for. */
+    val ready: Boolean = false,
+    /** The pictures and videos the answer names, once the Mac has said, as the chat places them. */
+    val media: ConversationMedia.Placed = NO_MEDIA
 ) {
     val canMarkRead: Boolean get() = reply != null && canMarkAgentSeen(reply.row, marksSeen)
 
@@ -61,6 +75,16 @@ class ReplyViewModel @AssistedInject constructor(
 ) : ViewModel() {
     private val projects: ProjectsStore? get() = sessions[key.session]?.store()
 
+    /** The pictures and videos' stills the answer names, fetched as they show. */
+    val pictures = ConversationMediaPictures(
+        sessions[key.session]?.stores?.filterIsInstance<MacFileBytes>()?.firstOrNull(),
+        viewModelScope,
+        key.project
+    )
+
+    private val media = MutableStateFlow<Matched?>(null)
+    private var asking: Job? = null
+
     val uiState: StateFlow<ReplyUiState> = sessions.session(key.session)
         .flatMapLatest { s ->
             s?.let(::screenState) ?: flowOf(ReplyUiState(loaded = true, deviceNoun = device.noun))
@@ -72,16 +96,36 @@ class ReplyViewModel @AssistedInject constructor(
         return combine(
             s.store<AgentRepliesStore>().reply(key.project, key.terminal),
             store.state.map { it.keepFinishedAgents }.distinctUntilChanged(),
-            s.link.views.map { it.noun }.distinctUntilChanged()
-        ) { reply, _, noun ->
+            s.link.views.map { it.noun }.distinctUntilChanged(),
+            media,
+            s.state.map { it.isReady }.distinctUntilChanged()
+        ) { reply, _, noun, media, ready ->
             ReplyUiState(
                 reply = reply,
                 loaded = true,
+                ready = ready,
                 archives = store.canArchiveAgents,
                 marksSeen = store.marksAgentsSeen,
                 macNoun = noun,
-                deviceNoun = device.noun
+                deviceNoun = device.noun,
+                media = media?.takeIf { it.text == reply?.text }?.placed ?: NO_MEDIA
             )
+        }
+    }
+
+    /**
+     * The answer's words show: ask its tab for the pictures and videos they name, which
+     * the phone doesn't keep. The newest answer is this reply's while its words match.
+     */
+    fun loadMedia(text: String) {
+        if (media.value?.text == text) return
+        asking?.cancel()
+        asking = viewModelScope.launch {
+            val answer = sessions[key.session]?.store<AgentTabsStore>()
+                ?.newestAnswer(key.terminal, key.project)
+            if (answer != null && LastAnswers.kept(answer.text) == text) {
+                media.value = Matched(text, ConversationMedia.placed(answer.media))
+            }
         }
     }
 
@@ -97,4 +141,6 @@ class ReplyViewModel @AssistedInject constructor(
     interface Factory {
         fun create(key: ReplyKey): ReplyViewModel
     }
+
+    private data class Matched(val text: String, val placed: ConversationMedia.Placed)
 }

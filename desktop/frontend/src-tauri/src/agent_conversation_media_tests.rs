@@ -155,3 +155,19 @@ fn a_reply_without_media_says_nothing_of_it() {
     let json = serde_json::to_value(&item).unwrap();
     assert!(json.get("media").is_none());
 }
+
+#[test]
+fn each_answer_gets_what_it_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let video = dir.path().join("demo.mp4");
+    fs::write(&video, b"not really a video").unwrap();
+    let text = format!("Here it is:\n{}", video.display());
+
+    let media = named_in("no-such-project", &[&text, "Nothing to show."]);
+
+    assert_eq!(media.len(), 2);
+    assert_eq!(media[0].len(), 1);
+    assert_eq!(media[0][0].path, video.to_string_lossy());
+    assert_eq!(media[0][0].kind, Kind::Video);
+    assert!(media[1].is_empty());
+}

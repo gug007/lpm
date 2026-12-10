@@ -14,7 +14,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -34,6 +37,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.core.model.relativeAgo
 import cx.lpm.mobile.core.navigation.ReplyKey
+import cx.lpm.mobile.core.ui.media.ConversationMediaActions
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R
@@ -44,7 +48,8 @@ class ReplyActions(
     val back: () -> Unit = {},
     val markRead: () -> Unit = {},
     val markUnread: () -> Unit = {},
-    val openTab: (AgentReply) -> Unit = {}
+    val openTab: (AgentReply) -> Unit = {},
+    val media: ConversationMediaActions = ConversationMediaActions()
 )
 
 @Composable
@@ -52,6 +57,7 @@ fun ReplyRoute(
     key: ReplyKey,
     onBack: () -> Unit,
     onOpenTab: (AgentReply) -> Unit,
+    onOpenFile: (String) -> Unit,
     modifier: Modifier = Modifier,
     slots: ProjectsSlots = ProjectsSlots(),
     viewModel: ReplyViewModel = hiltViewModel<ReplyViewModel, ReplyViewModel.Factory>(
@@ -61,6 +67,21 @@ fun ReplyRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     fun tap() = haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+    state.reply?.text?.let { text ->
+        LaunchedEffect(text, state.ready) { viewModel.loadMedia(text) }
+    }
+    val pictures = viewModel.pictures.pictures.collectAsStateWithLifecycle()
+    val openFile by rememberUpdatedState(onOpenFile)
+    val media = remember(viewModel, haptics) {
+        ConversationMediaActions(
+            picture = { pictures.value[it] },
+            onLoadPicture = viewModel.pictures::load,
+            onOpenPath = { path ->
+                tap()
+                openFile(path)
+            }
+        )
+    }
     val messageReading = slots.messageReading
     ReplyScreen(
         state = state,
@@ -80,7 +101,8 @@ fun ReplyRoute(
                 tap()
                 viewModel.markUnread()
             },
-            openTab = onOpenTab
+            openTab = onOpenTab,
+            media = media
         ),
         speechBar = { slots.speechBar(LpmTheme.colors.systemGroupedBackground) }
     )
@@ -88,7 +110,8 @@ fun ReplyRoute(
 
 /**
  * A reply (iOS `ReplyScreen`): its state, title and whose it is, Listen, the answer as
- * Markdown, Mark as Read or Unread, and its tab to open; "Reply Gone" once its agent is.
+ * Markdown with the pictures and videos it names, Mark as Read or Unread, and its tab to
+ * open; "Reply Gone" once its agent is.
  * [reading] reads the answer aloud, called only where the answer shows.
  */
 @Composable
@@ -160,6 +183,7 @@ private fun ReplyContent(
         val text = reply.text
         if (text != null) {
             ReplyAnswer(reply, text, reading)
+            ReplyMedia(state.media, actions.media)
         } else {
             Text(
                 text = stringResource(R.string.reply_not_here, state.deviceNoun),

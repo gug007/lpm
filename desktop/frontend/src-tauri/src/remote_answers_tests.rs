@@ -76,3 +76,30 @@ fn replies_name_the_terminal_and_echo_the_request() {
         json!({ "t": "answers", "id": "pty-7", "reqId": "r1", "ok": true, "answers": [] })
     );
 }
+
+#[test]
+fn an_answer_carries_media_only_when_it_names_some() {
+    let bare = PhoneAnswer {
+        answer: answer("Done."),
+        media: Vec::new(),
+    };
+    assert_eq!(
+        serde_json::to_value(&bare).unwrap(),
+        json!({ "text": "Done.", "at": null })
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let video = dir.path().join("demo.mp4");
+    std::fs::write(&video, b"not really a video").unwrap();
+    let text = video.to_string_lossy().into_owned();
+    let media = named_in("no-such-project", &[&text]).remove(0);
+    let with = serde_json::to_value(PhoneAnswer {
+        answer: answer(&text),
+        media,
+    })
+    .unwrap();
+    assert_eq!(with["text"], json!(text));
+    assert_eq!(with["media"][0]["path"], json!(text));
+    assert_eq!(with["media"][0]["kind"], json!("video"));
+    assert_eq!(with["media"][0]["made"], json!(true));
+}

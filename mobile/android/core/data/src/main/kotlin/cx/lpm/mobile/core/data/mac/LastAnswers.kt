@@ -42,7 +42,7 @@ class LastAnswers(private val file: File) {
     fun record(mac: String, answers: Map<String, LastAnswer>) {
         val known = load(mac)
         val news = answers
-            .mapValues { (_, answer) -> answer.copy(text = answer.text.trim().take(MAX_CHARS)) }
+            .mapValues { (_, answer) -> answer.copy(text = kept(answer.text)) }
             .filter { (id, answer) ->
                 id.isNotEmpty() && answer.text.isNotEmpty() && answer.replaces(known[id])
             }
@@ -110,8 +110,11 @@ class LastAnswers(private val file: File) {
         }
     }
 
-    private companion object {
-        const val MAX_TABS = 60
-        const val MAX_CHARS = 32_000
+    companion object {
+        private const val MAX_TABS = 60
+        private const val MAX_CHARS = 32_000
+
+        /** An answer's words as they're kept. */
+        fun kept(text: String): String = text.trim().take(MAX_CHARS)
     }
 }

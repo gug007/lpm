@@ -32,6 +32,14 @@ extension AppModel {
         return AnswerSource(terminal: id, project: name)
     }
 
+    /// Where a reply's pictures and videos are asked for: its tab on a Mac that reads
+    /// its transcript, which names them with each answer.
+    func replySource(terminal id: String, project name: String) -> AnswerSource? {
+        guard client?.hostFeatures.contains(LpmClient.agentAnswersFeature) == true,
+              projects.first(where: { $0.name == name })?.isRemote == false else { return nil }
+        return AnswerSource(terminal: id, project: name)
+    }
+
     /// While the agent is producing the next answer, the last one isn't worth
     /// copying, the same rule the desktop's copy pill follows.
     func isAgentWorking(_ source: AnswerSource) -> Bool {

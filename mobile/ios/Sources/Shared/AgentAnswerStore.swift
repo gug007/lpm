@@ -34,8 +34,7 @@ enum AgentAnswerStore {
     @discardableResult
     static func record(mac: String, _ answers: [String: Answer]) -> [String: Answer] {
         let answers = answers.mapValues { answer in
-            Answer(text: String(answer.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxChars)),
-                   at: answer.at, partial: answer.partial)
+            Answer(text: kept(answer.text), at: answer.at, partial: answer.partial)
         }.filter { !$0.key.isEmpty && !$0.value.text.isEmpty }
         guard !mac.isEmpty else { return [:] }
         var kept: [String: Answer] = [:]
@@ -52,6 +51,11 @@ enum AgentAnswerStore {
             return true
         }
         return kept
+    }
+
+    /// An answer's words as they're kept.
+    static func kept(_ text: String) -> String {
+        String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxChars))
     }
 
     /// A finish's push: the answer it ended on.

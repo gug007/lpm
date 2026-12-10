@@ -2,14 +2,17 @@ import Foundation
 
 /// One answer a terminal's agent gave, as the raw markdown it wrote, so a copy
 /// keeps tables and code fences. `at` is unix millis, nil when the transcript
-/// record carried no timestamp.
+/// record carried no timestamp. `media` is the pictures and videos it names, as
+/// its conversation shows them.
 struct RecentAnswer {
     let text: String
     let at: Int?
+    let media: [ConversationMedia]
 
     init(_ o: [String: Any]) {
         text = o["text"] as? String ?? ""
         at = o["at"] as? Int
+        media = (o["media"] as? [[String: Any]] ?? []).compactMap(ConversationMedia.init)
     }
 
     /// The first meaningful line, stripped of markdown furniture, so a row reads

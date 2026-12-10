@@ -192,6 +192,8 @@ struct DemoWorld {
     struct AgentAnswer {
         var text: String
         var at: Int // unix millis
+        /// The pictures and videos it names, as the Mac reads them.
+        var media: [[String: Any]] = []
     }
 
     // Terminal id -> the answers its scripted agent has printed, oldest first, as

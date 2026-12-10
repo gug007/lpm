@@ -3,11 +3,13 @@ package cx.lpm.mobile.core.protocol
 import cx.lpm.mobile.core.model.ConversationAgentRun
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationItem.Kind
+import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationTodo
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.ConversationTurnStats
 import cx.lpm.mobile.core.model.ConversationUsage
+import cx.lpm.mobile.core.model.RecentAnswer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -187,5 +189,45 @@ class ConversationFrameTest {
             """{"t":"conversationImage","reqId":"r-5","ok":true,"data":"not base64!"}"""
         )
         assertEquals("Couldn't load the image.", unreadable.error)
+    }
+
+    @Test
+    fun anAnswerCarriesThePicturesAndVideosItNames() {
+        val reply = decode<AnswersReply>(
+            """{"t":"answers","id":"p-1","ok":true,"reqId":"r-6","answers":[
+                {"text":"Made it.\n\n/m/x/x.mp4","at":20,"media":[
+                  {"path":"/m/x/x.mp4","kind":"video","made":true,"width":1920,"height":1080,
+                   "duration":42.5,"poster":"/m/x/x.jpg"},
+                  {"path":"/p/a.png","kind":"image","width":6,"height":8},
+                  {"path":"/p/a.pdf","kind":"document"}]},
+                {"text":"Older.","at":null}]}"""
+        )
+        assertEquals("r-6", reply.reqId)
+        val video = ConversationMedia(
+            "/m/x/x.mp4",
+            ConversationMedia.Kind.Video,
+            made = true,
+            width = 1920,
+            height = 1080,
+            duration = 42.5,
+            poster = "/m/x/x.jpg"
+        )
+        val shot =
+            ConversationMedia("/p/a.png", ConversationMedia.Kind.Image, width = 6, height = 8)
+        assertEquals(
+            listOf(
+                RecentAnswer("Made it.\n\n/m/x/x.mp4", 20, listOf(video, shot)),
+                RecentAnswer("Older.")
+            ),
+            reply.answers
+        )
+        assertEquals("Made it.\n\n/m/x/x.mp4", reply.newest)
+
+        val refused = decode<AnswersReply>("""{"t":"answers","ok":false,"reqId":"r-7"}""")
+        assertNull(refused.answers)
+        assertNull(refused.newest)
+        val none = decode<AnswersReply>("""{"t":"answers","ok":true,"answers":[],"reqId":"r-8"}""")
+        assertEquals(emptyList<RecentAnswer>(), none.answers)
+        assertNull(none.newest)
     }
 }

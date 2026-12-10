@@ -217,7 +217,7 @@ Modularized by layer and feature; create a module when its milestone starts.
 | `:core:data` | Android | repositories, Mac session, DataStore, Keystore, NSD discovery, connectivity |
 | `:core:navigation` | JVM | `NavKey`s |
 | `:core:designsystem` | Android | theme, iOS palette, shared components (exists) |
-| `:core:ui` | Android | shared UI that needs domain types (agent tones, elapsed time, notification access) |
+| `:core:ui` | Android | shared UI that needs domain types (agent tones, elapsed time, notification access, the pictures and videos answers name: `media/`, shown by the chat and a reply's screen) |
 | `:core:web` | Android | WebView host, `WebViewAssetLoader`, the `window.webkit` shim |
 | `:core:testing` | Android | fakes, test rules, Hilt test runner |
 | `:core:push`, `:core:tailnet` | Android | FCM and the watch's side on the phone (`watch/`), built-in Tailscale |

@@ -221,7 +221,7 @@ extension DemoServer {
     /// with the summary-card picture (mobile/shared/demo).
     static let summaryCardPath = "/Users/demo/dev/storefront/screenshots/summary-card.png"
 
-    private static let summaryCardShot: [String: Any] = ["path": summaryCardPath, "kind": "image",
+    static let summaryCardShot: [String: Any] = ["path": summaryCardPath, "kind": "image",
                                                          "width": 1260, "height": 900]
 
     private static let testsReport = "Checkout is covered by `components/CheckoutForm.test.tsx` (8 tests) and `app/checkout/page.test.tsx` (3 tests). Neither mocks `/api/charge`, so the charge path has no test of its own."

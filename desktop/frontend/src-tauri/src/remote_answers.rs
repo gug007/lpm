@@ -6,7 +6,9 @@
 // transcript exactly as the desktop's copy pill does, so the clipboard gets the
 // original markdown. Transcripts reach tens of megabytes, so the read runs on a
 // worker and answers through the out-queue.
+use crate::agent_conversation_media::{named_in, Media};
 use crate::agent_last_answer::{agent_recent_answers, RecentAnswer};
+use serde::Serialize;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 
@@ -17,6 +19,16 @@ const MAX_ANSWERS: usize = 20;
 /// What one list reply may carry over a phone's link. The newest answer always
 /// goes out whole, whatever its size.
 const REPLY_BUDGET: usize = 1 << 20;
+
+/// An answer as the phone gets it: with the pictures and videos it names, as its
+/// conversation shows them, for the phone's reply screen.
+#[derive(Debug, PartialEq, Serialize)]
+struct PhoneAnswer {
+    #[serde(flatten)]
+    answer: RecentAnswer,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    media: Vec<Media>,
+}
 
 /// The agent conversation a terminal belongs to, as the desktop reported it.
 #[derive(Debug, Clone, PartialEq)]
@@ -67,12 +79,21 @@ fn read(
     project: String,
     session: Option<AgentSession>,
     limit: usize,
-) -> Result<Vec<RecentAnswer>, String> {
+) -> Result<Vec<PhoneAnswer>, String> {
     let Some(session) = session else {
         return Ok(Vec::new());
     };
-    agent_recent_answers(project, session.provider, session.session_id, limit)
-        .map(|answers| within_budget(answers, REPLY_BUDGET))
+    let answers = within_budget(
+        agent_recent_answers(project.clone(), session.provider, session.session_id, limit)?,
+        REPLY_BUDGET,
+    );
+    let texts: Vec<&str> = answers.iter().map(|a| a.text.as_str()).collect();
+    let media = named_in(&project, &texts);
+    Ok(answers
+        .into_iter()
+        .zip(media)
+        .map(|(answer, media)| PhoneAnswer { answer, media })
+        .collect())
 }
 
 fn clamp_limit(limit: Option<u64>) -> usize {

@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.terminal.conversation
+package cx.lpm.mobile.core.ui.media
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,25 +7,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationMedia
-import cx.lpm.mobile.feature.terminal.R
+import cx.lpm.mobile.core.ui.R
 
 /**
  * What lpm made for an answer, under its words: each video, then the image alone at
  * its own shape or several in a grid, as on the Mac. A tap opens the file.
  */
 @Composable
-internal fun ConversationMediaMade(
+fun ConversationMediaMade(
     media: List<ConversationMedia>,
-    actions: ConversationActions,
+    actions: ConversationMediaActions,
     modifier: Modifier = Modifier
 ) {
     val images = media.filter { it.kind == ConversationMedia.Kind.Image }
@@ -41,7 +38,7 @@ internal fun ConversationMediaMade(
 }
 
 @Composable
-private fun Single(image: ConversationMedia, actions: ConversationActions) {
+private fun Single(image: ConversationMedia, actions: ConversationMediaActions) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ConversationMediaPictureView(
             path = image.path,
@@ -57,7 +54,7 @@ private fun Single(image: ConversationMedia, actions: ConversationActions) {
 }
 
 @Composable
-private fun Grid(images: List<ConversationMedia>, actions: ConversationActions) {
+private fun Grid(images: List<ConversationMedia>, actions: ConversationMediaActions) {
     val columns = minOf(images.size, 4)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -79,19 +76,6 @@ private fun Grid(images: List<ConversationMedia>, actions: ConversationActions) 
                 }
             }
         }
-        MediaCaption(
-            pluralStringResource(R.plurals.conversation_media_images, images.size, images.size)
-        )
+        MediaCaption(pluralStringResource(R.plurals.ui_media_images, images.size, images.size))
     }
-}
-
-@Composable
-internal fun MediaCaption(text: String) {
-    Text(
-        text = text,
-        style = LpmTheme.typography.caption1,
-        color = LpmTheme.colors.secondaryLabel,
-        maxLines = 1,
-        overflow = TextOverflow.MiddleEllipsis
-    )
 }

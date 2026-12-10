@@ -41,6 +41,7 @@ struct ReplyScreen: View {
                 if let text = reply.text {
                     ReplyAnswer(id: "reply:" + reply.id, title: reply.row.title, subtitle: reply.project, text: text)
                         .padding(.top, 14)
+                    ReplyMedia(project: reply.project, terminal: reply.terminal, text: text)
                 } else {
                     Text("This reply isn't on your \(ThisDevice.noun) yet. Open the tab to read it.")
                         .foregroundStyle(.secondary)

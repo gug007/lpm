@@ -15,6 +15,8 @@ import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.ConversationReplyMeta
 import cx.lpm.mobile.core.model.ReplyFooterItem
+import cx.lpm.mobile.core.ui.media.ConversationMediaMade
+import cx.lpm.mobile.core.ui.media.ConversationMediaShots
 
 /**
  * What the agent said, its words selectable a range at a time and the files it names
@@ -59,10 +61,10 @@ internal fun ConversationAnswer(
             ask = if (reply) onCompose else null
         )
         if (media.made.isNotEmpty()) {
-            ConversationMediaMade(media.made, actions, Modifier.padding(top = 8.dp))
+            ConversationMediaMade(media.made, actions.media, Modifier.padding(top = 8.dp))
         }
         if (media.named.isNotEmpty()) {
-            ConversationMediaShots(media.named, actions, Modifier.padding(top = 8.dp))
+            ConversationMediaShots(media.named, actions.media, Modifier.padding(top = 8.dp))
         }
         if (reply) {
             val footer = actions.replyFooter()

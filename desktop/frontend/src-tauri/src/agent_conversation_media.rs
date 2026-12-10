@@ -90,6 +90,23 @@ impl Found {
     }
 }
 
+/// What each of `texts` names, a relative path read from `project`'s folder:
+/// the answers the phone reads outside a conversation.
+pub(crate) fn named_in(project: &str, texts: &[&str]) -> Vec<Vec<Media>> {
+    let mut root: Option<Option<PathBuf>> = None;
+    let mut made: Option<HashSet<String>> = None;
+    texts
+        .iter()
+        .map(|text| {
+            find(
+                text,
+                &mut || root.get_or_insert_with(|| project_root(project)).clone(),
+                &mut |path| made.get_or_insert_with(made_images).contains(path),
+            )
+        })
+        .collect()
+}
+
 fn project_root(project: &str) -> Option<PathBuf> {
     let info = crate::config::spawn_info(project).ok()?;
     let root = PathBuf::from(info.root);
