@@ -154,14 +154,15 @@ final class AgentDialogStore {
     }
 
     /// What an agent asks before it starts, such as whether to trust the folder,
-    /// once the Mac has read it for the tab's empty chat.
+    /// once the Mac has read it for the tab's chat.
     func startRead(terminal: String) -> AgentDialogRead? {
         read(terminal: terminal, key: "")
     }
 
-    /// Asks for what the screen asks while the tab's empty chat is on screen, and
-    /// again a moment after each time the terminal draws: the agent asks it before
-    /// the hooks that would report it waiting (the desktop's ConversationStart).
+    /// Asks for what the screen asks while the tab's chat is on screen, empty or
+    /// with nothing reported on the terminal yet, and again a moment after each
+    /// time the terminal draws: the agent asks it before the hooks that would
+    /// report it waiting (the desktop's ConversationStart, and its chat after a tab moves to another account).
     func followStart(project: String, terminal: String) async {
         guard startAvailable else { return }
         starting[terminal] = project
@@ -202,7 +203,7 @@ final class AgentDialogStore {
         defer {
             if let next, read.dialog?.mcpForm != nil { send(next, on: read) }
         }
-        // No report stands for the question an empty chat shows, so only its going says the agent moved on.
+        // No report stands for the question asked before the agent starts, so only its going says the agent moved on.
         let reportEnded = read.key.isEmpty && starting[read.terminalId] == nil
         if let shown = answered[read.terminalId], reportEnded || read.dialog?.id != shown {
             answered[read.terminalId] = nil

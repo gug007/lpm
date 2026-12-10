@@ -8,8 +8,9 @@ import cx.lpm.mobile.core.ui.providerMeta
 
 /**
  * What the agent asks before it starts, such as whether to trust the folder, in a chat
- * with nothing in it yet: it comes before the hooks that would report the agent waiting
- * (iOS `ConversationStartAsk`, the desktop's ConversationStart).
+ * with nothing in it yet, or whether to copy over a session another account started,
+ * under one a tab moved to that account resumes: it comes before the hooks that would
+ * report the agent waiting (iOS `ConversationScreenAsk`, the desktop's ConversationStart).
  */
 @Composable
 internal fun ConversationStartAsk(

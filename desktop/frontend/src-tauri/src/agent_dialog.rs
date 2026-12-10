@@ -102,7 +102,8 @@ fn re(pattern: &str) -> Regex {
 
 static OPTION: LazyLock<Regex> =
     LazyLock::new(|| re(r"^(\s*)([❯›>▶]\s*)?(\d{1,2})\.\s+(\S.*?)\s*$"));
-static SOLID_RULE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[─━═]{20,}\s*$"));
+// A panel's top edge (▔) also starts a dialog: what Claude Code asks on resuming one.
+static SOLID_RULE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[─━═▔]{20,}\s*$"));
 static ANY_RULE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[─━═╌┄┈┅╍-]{8,}\s*$"));
 static TRANSCRIPT_LINE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[•⏺✔✓✗✻✶]\s"));
 static TYPED: LazyLock<Regex> =

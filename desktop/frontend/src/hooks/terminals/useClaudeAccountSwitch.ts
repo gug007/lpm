@@ -17,6 +17,7 @@ import { expectHostSwap, settleHostSwap } from "../../peer/hostSwaps";
 import { isPeerName } from "../../peer/markers";
 import { tabOpRefusal } from "../../peer/tabOpRefusal";
 import { type PaneNode } from "../../paneTree";
+import { useClaudeStarting } from "../../store/claudeStarting";
 import { useClaudeSwitches } from "../../store/claudeSwitches";
 import { whenClaudeBack } from "./claudeBack";
 import { replaceTabTerminal, terminalTabOf } from "./replaceTabTerminal";
@@ -62,7 +63,9 @@ export function useClaudeAccountSwitch({
           throw err;
         });
         const newId = await swapped;
-        if (newId) await whenClaudeBack(projectName, newId, "either");
+        if (!newId) return;
+        useClaudeStarting.getState().begin(newId);
+        await whenClaudeBack(projectName, newId, "either");
       };
 
       // The tab moves to the new terminal before the old one stops, so the old
@@ -96,6 +99,7 @@ export function useClaudeAccountSwitch({
         const carriesOn = moved && cutShort;
         const launch = carriesOn ? foldAgentPrompt(cmd, CONTINUE_PROMPT) : { cmd };
         const back = whenClaudeBack(projectName, newId, carriesOn ? "working" : "settled");
+        useClaudeStarting.getState().begin(newId);
         scheduleCmdInject(newId, launch.cmd, launch.prompt);
         await back;
       };

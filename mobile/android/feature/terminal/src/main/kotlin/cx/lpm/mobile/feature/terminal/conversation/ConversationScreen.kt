@@ -274,6 +274,9 @@ private fun Rows(
                     )
                 }
             }
+            state.start?.takeIf { state.items.isNotEmpty() }?.let { start ->
+                item(key = "start") { ConversationStartAsk(start, actions, Modifier.readable()) }
+            }
             state.agent?.let { agent ->
                 item(key = "status") {
                     val step = remember(state.items) { ConversationAsk.askedStep(state.items) }

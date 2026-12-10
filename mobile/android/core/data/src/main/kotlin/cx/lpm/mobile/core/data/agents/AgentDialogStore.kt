@@ -184,7 +184,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         }
     }
 
-    /** Asks what the tab's empty chat should show while it's on screen ([AgentDialogStart]). */
+    /** Asks what the agent asks before it starts while the tab's chat reads it ([AgentDialogStart]). */
     suspend fun followStart(project: String, terminal: String) {
         if (startAvailable) start.follow(project, terminal)
     }
@@ -201,8 +201,8 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         if (terminal.isEmpty()) return
         val redrawn = redrawing.remove(terminal)
         val next = if (redrawn) queued.remove(terminal) else null
-        // No report stands for the question an empty chat shows, so only its going says
-        // the agent moved on.
+        // No report stands for the question asked before the agent starts, so only its
+        // going says the agent moved on.
         val reportEnded = read.key.isEmpty() && terminal !in start
         mutable.update { s ->
             val shown = s.answered[terminal]

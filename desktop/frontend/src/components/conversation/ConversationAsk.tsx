@@ -50,8 +50,9 @@ const ends = (dialog: AgentDialog, option: AgentDialogOption) =>
 // terminal. A permission prompt's yes and no also go with words for the agent,
 // as Tab amends them there. Of the calls running, `steps`, the one it asks about is
 // shown whole so approving it is approving what it does; saying no moves to the
-// message box, for what to do instead. `late`, once the agent's status moved on:
-// the question as long as it is still on screen, and nothing once it's gone.
+// message box, for what to do instead. `late`, once the agent's status moved on
+// or before it reports at all: the question as long as it is still on screen,
+// and nothing once it's gone.
 // With no dialog on screen, `question`, the one its reply ends on, is asked here.
 export function ConversationAsk({
   terminalId,

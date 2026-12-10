@@ -117,3 +117,32 @@ fn reads_a_dialog_without_numbers_over_a_named_sessions_rule() {
     assert_eq!(labels(&dialog), ["No, exit", "Yes, I trust this folder"]);
     assert!(dialog.unnumbered);
 }
+
+#[test]
+fn reads_the_account_question_from_the_panel_edge_down_each_line_about_it_apart() {
+    let dialog = parse(CLAUDE_OTHER_ACCOUNT, COLS).unwrap();
+    assert_eq!(dialog.question, "This session belongs to another account");
+    assert_eq!(
+        dialog.details,
+        ["Started as another account", "Logged in as dev@example.com"]
+    );
+    assert_eq!(
+        labels(&dialog),
+        ["Exit Claude Code", "Change login", "Copy to dev@example.com and continue"]
+    );
+    assert!(dialog.unnumbered && dialog.options[0].selected);
+    assert_eq!(answer_keys(&dialog, &dialog.options[2]), "\x1b[B\x1b[B\r");
+}
+
+#[test]
+fn reads_the_copy_it_asks_to_confirm_its_reason_joined_from_the_rows_it_wraps() {
+    let dialog = parse(CLAUDE_COPY_SESSION, COLS).unwrap();
+    assert_eq!(dialog.question, "Copy this session to dev@example.com?");
+    assert_eq!(
+        dialog.details,
+        ["Continuing this conversation in a new account shares its history, including the files that Claude read, with that account."]
+    );
+    assert_eq!(labels(&dialog), ["Continue", "Go Back"]);
+    assert!(dialog.options[1].selected);
+    assert_eq!(answer_keys(&dialog, &dialog.options[0]), "\x1b[A\r");
+}

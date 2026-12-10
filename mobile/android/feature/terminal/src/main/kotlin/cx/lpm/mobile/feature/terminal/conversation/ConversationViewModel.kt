@@ -213,9 +213,8 @@ class ConversationViewModel @AssistedInject constructor(
             ?.let { dialogs.screen(target.terminal, it.id) }
             .orEmpty()
         val live = agent?.state == AgentState.Working || agent?.state == AgentState.NeedsYou
-        // What the agent asks before it starts, in a chat with nothing in it yet.
+        // What the agent asks before it starts, kept while the chat reads it.
         val start = dialogs.ask(target.terminal, "")
-            ?.takeIf { list.loaded && list.items.isEmpty() && list.sending.isEmpty() && !live }
             ?.copy(
                 form = this.dialogs?.formAvailable == true,
                 input = this.dialogs?.inputAvailable == true,
@@ -250,7 +249,7 @@ class ConversationViewModel @AssistedInject constructor(
             screen = screen,
             ahead = promptAhead.read(list.items, list.loaded, agent),
             connected = !session.away
-        )
+        ).let { if (it.start == null || it.readsStart) it else it.copy(start = null) }
     }
 
     val agentsShown: StateFlow<ConversationAgentsShown> = conversations?.state
@@ -363,7 +362,7 @@ class ConversationViewModel @AssistedInject constructor(
         settled.value = status
     }
 
-    /** Ask what the agent asks before it starts while its empty chat is on screen. */
+    /** Ask what the agent asks before it starts while its chat reads it ([ConversationUiState.readsStart]). */
     suspend fun followStart() {
         dialogs?.followStart(target.project, target.terminal)
     }

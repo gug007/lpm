@@ -17,6 +17,7 @@ import { useLateAsk } from "../../conversation/useLateAsk";
 import { usePromptAhead } from "../../conversation/usePromptAhead";
 import { useContentZoom } from "../../hooks/useContentZoom";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
+import { useClaudeStartingAsk } from "../../store/claudeStarting";
 import { setConversationAsked } from "../../store/conversationAsked";
 import { focusComposer } from "../../store/composerDrafts";
 import { setConversationUsage, type TerminalUsage } from "../../store/conversationUsage";
@@ -239,6 +240,7 @@ export function ConversationView({
     [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed],
   );
   const lateAsk = useLateAsk(needsYou, busy);
+  const startAsk = useClaudeStartingAsk(terminalId, status !== null) && active && pending.length === 0;
   const workingShown = busy && !lateAsk.asking;
   const tailShown =
     pending.length > 0 || awaiting || Boolean(plan) || busy || needsYou || Boolean(asked) || Boolean(list.error);
@@ -311,6 +313,15 @@ export function ConversationView({
                         late={!needsYou}
                         question={waitingOn}
                         onAsking={lateAsk.onAsking}
+                        onShowTerminal={onShowTerminal}
+                      />
+                    )}
+                    {startAsk && (
+                      <ConversationAsk
+                        terminalId={terminalId}
+                        agent={providerMeta(provider).short}
+                        since={null}
+                        late
                         onShowTerminal={onShowTerminal}
                       />
                     )}

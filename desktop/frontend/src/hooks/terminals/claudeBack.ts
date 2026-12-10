@@ -1,4 +1,5 @@
 import { EventsOn } from "../../../bridge/runtime";
+import { readAgentDialog } from "../../agentDialogScreen";
 import { interactivePaneOutputAt } from "../../components/InteractivePane";
 import { useAppStore } from "../../store/app";
 import { STATUS_RUNNING } from "../../types";
@@ -29,23 +30,31 @@ function settledSince(terminalId: string, since: number, now: number): boolean {
 export type ClaudeBackSign = "settled" | "working" | "either";
 
 // Resolves once Claude shows again in a tab moved to another account: started
-// there (its SessionStart report) and then `sign`. Gives up after BACK_WAIT_MS
-// where nothing reports. Call before the command is typed, so the start can't
-// be missed.
+// there (its SessionStart report) and then `sign`, or asking something first,
+// such as whether to copy over a session the other account started, which holds
+// the start back until it's answered. Gives up after BACK_WAIT_MS where nothing
+// reports. Call before the command is typed, so the start can't be missed.
 export function whenClaudeBack(projectName: string, terminalId: string, sign: ClaudeBackSign): Promise<void> {
   return new Promise((resolve) => {
     const deadline = performance.now() + BACK_WAIT_MS;
     let startedAt: number | null = null;
+    let readAt = 0;
     const off = EventsOn("agent-session", (payload: { paneId?: string } | null) => {
       if (payload?.paneId === terminalId) startedAt ??= performance.now();
     });
+    const asks = () => {
+      const drewAt = interactivePaneOutputAt(terminalId);
+      if (drewAt === readAt) return false;
+      readAt = drewAt;
+      return readAgentDialog(terminalId) !== null;
+    };
     const back = (now: number) =>
       startedAt !== null &&
       ((sign !== "settled" && working(projectName, terminalId)) ||
         (sign !== "working" && settledSince(terminalId, startedAt, now)));
     const tick = () => {
       const now = performance.now();
-      if (back(now) || now >= deadline) {
+      if (back(now) || asks() || now >= deadline) {
         off();
         resolve();
         return;

@@ -10,6 +10,8 @@ use std::sync::LazyLock;
 
 static MARKED: LazyLock<Regex> = LazyLock::new(|| re(r"^(\s*[❯›▶]\s+)\S"));
 static CONFIRM_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\benter to (?:confirm|select)\b"));
+// Between a label and its value set apart in columns: "Started as    another account".
+static GAP: LazyLock<Regex> = LazyLock::new(|| re(r" {2,}"));
 // How far in from the screen's edge a dialog may wrap its rows.
 pub(super) const EDGE_SLACK: usize = 6;
 const UP: &str = "\x1b[A";
@@ -36,11 +38,19 @@ pub(super) fn carries_on(above: usize, text: &str, cols: usize) -> bool {
 }
 
 /// A dialog without numbers says what it is in its top row ("Claude wants to
-/// use Calculator"), and about it in the paragraphs under that.
+/// use Calculator"), and about it in the paragraphs under that, where a label
+/// and its value make a line of their own.
 fn split_titled(body: &[String]) -> (String, Vec<String>) {
     let rows: Vec<String> = body
         .iter()
-        .map(|row| GUTTER.replace(row, "").trim().to_string())
+        .flat_map(|row| {
+            let text = GUTTER.replace(row, "").trim().to_string();
+            if GAP.is_match(&text) {
+                vec![String::new(), GAP.replace_all(&text, " ").into_owned(), String::new()]
+            } else {
+                vec![text]
+            }
+        })
         .collect();
     let Some(top) = rows.iter().position(|row| !row.is_empty()) else {
         return (String::new(), Vec::new());

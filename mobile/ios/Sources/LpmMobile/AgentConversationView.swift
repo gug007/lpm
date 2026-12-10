@@ -107,6 +107,10 @@ struct AgentConversationView: View {
         // question, when there's no dialog on its screen.
         let waitingOn = agent?.state == .needsYou && !ahead && list.sending.isEmpty
             ? closingQuestion(list.items.last) : nil
+        // What the agent asks before it starts, in place of an empty chat or under
+        // one nothing has reported on yet (ConversationScreenAsk).
+        let readsStart = list.loaded && list.error == nil && list.sending.isEmpty
+            && (list.items.isEmpty ? !live : agent == nil || agent?.state == .idle)
         let room = ConversationPinnedPrompt.room(typeSize)
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
                             returnToEnd: list.sending.contains { !$0.failed }, entries: shown.entries, note: note,
@@ -158,6 +162,9 @@ struct AgentConversationView: View {
                                    tokens: WorkingActivity.tokens(list.items),
                                    question: waitingOn, onSend: onSend,
                                    onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer)
+                if readsStart && !list.items.isEmpty {
+                    ConversationScreenAsk(source: source, onShowTerminal: onShowTerminal)
+                }
                 if let asked, !asked.options.isEmpty {
                     ConversationAskedReply(agent: named ?? "The agent", asked: asked, onSend: onSend,
                                            onAnswer: onFocusComposer)
@@ -213,6 +220,10 @@ struct AgentConversationView: View {
             guard ready else { return }
             await model.conversations.follow(source)
         }
+        .task(id: readsStart ? "\(source.terminal)|\(ready)" : nil) {
+            guard readsStart, ready else { return }
+            await model.agentDialogs.followStart(project: source.project, terminal: source.terminal)
+        }
     }
 
     private func closingQuestion(_ last: ConversationItem?) -> ClosingQuestion? {
@@ -239,7 +250,7 @@ struct AgentConversationView: View {
             } else if list.loaded {
                 // An agent at work shows that instead, under where its answer will land.
                 if !live {
-                    ConversationStartAsk(source: source, ready: ready, onShowTerminal: onShowTerminal)
+                    ConversationStartAsk(source: source, onShowTerminal: onShowTerminal)
                 }
             } else if ready {
                 ConversationLoading()

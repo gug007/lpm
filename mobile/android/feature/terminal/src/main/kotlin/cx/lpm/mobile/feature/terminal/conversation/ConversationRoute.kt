@@ -101,7 +101,7 @@ internal fun ConversationRoute(
     if (waiting != null) {
         LaunchedEffect(waiting.id, waiting.since) { viewModel.followDialog(waiting.id) }
     }
-    if (state.startsEmpty && state.connected) {
+    if (state.readsStart && state.connected) {
         LaunchedEffect(viewModel) { viewModel.followStart() }
     }
     // Read when a row asks, so a call's detail or an image arriving redraws the rows

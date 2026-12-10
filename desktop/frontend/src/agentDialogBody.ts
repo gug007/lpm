@@ -4,7 +4,8 @@
 import type { AgentDialog, AgentDialogOption } from "./agentDialog";
 import { FORM_TABS } from "./agentDialogForm";
 
-export const SOLID_RULE = /^\s*[─━═]{20,}\s*$/;
+// A panel's top edge (▔) also starts a dialog: what Claude Code asks on resuming one.
+export const SOLID_RULE = /^\s*[─━═▔]{20,}\s*$/;
 export const ANY_RULE = /^\s*[─━═╌┄┈┅╍-]{8,}\s*$/;
 export const TRANSCRIPT_LINE = /^\s*[•⏺✔✓✗✻✶]\s/;
 const REFUSAL = /^(?:no|deny)\b/i;
@@ -12,6 +13,8 @@ const REFUSAL = /^(?:no|deny)\b/i;
 // between its paragraphs.
 const GUTTER = /^\s*│ ?/;
 const TIP = /^\s*Tip:/i;
+// Between a label and its value set apart in columns: "Started as    another account".
+const GAP = / {2,}/;
 // The hint Claude right-aligns on a sub-agent's dialog's top row.
 const REPORT_HINT = /\s{2,}ctrl\+\S+(?: \S)? to report\b.*$/i;
 export const MAX_BODY_LINES = 24;
@@ -107,9 +110,13 @@ export function splitBody(body: string[], cols: number): Pick<AgentDialog, "ques
 }
 
 /** A dialog without numbers says what it is in its top row ("Claude wants to
- *  use Calculator"), and about it in the paragraphs under that. */
+ *  use Calculator"), and about it in the paragraphs under that, where a label
+ *  and its value make a line of their own. */
 export function splitTitled(body: string[]): Pick<AgentDialog, "question" | "details"> {
-  const rows = body.map((row) => row.replace(GUTTER, "").trim());
+  const rows = body.flatMap((row) => {
+    const parts = row.replace(GUTTER, "").trim().split(GAP);
+    return parts.length > 1 ? ["", parts.join(" "), ""] : parts;
+  });
   const top = rows.findIndex(Boolean);
   if (top < 0) return { question: "", details: [] };
   const details = joinRows(rows.slice(top + 1)).split("\n").filter(Boolean);

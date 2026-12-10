@@ -2372,8 +2372,9 @@ or the next one asked in the same wait, comes with no report of its own.
 ##### Before the agent starts
 
 Only when `features` has `"agentDialogStart"`. An agent can ask something before
-it starts — Claude Code whether to trust the folder it opens in — and that comes
-before the hooks that would report it `Waiting`. With `"start": true`,
+it starts — Claude Code whether to trust the folder it opens in, or, resuming a
+session another account started (a tab moved to another account), whether to copy
+it over — and that comes before the hooks that would report it `Waiting`. With `"start": true`,
 `agentDialog` reads the screen even when nothing waits on the terminal: `key` and
 `ts` are then absent and `dialog` is what the screen shows (never an MCP form),
 or null. A `pick`, `input` or `form` answers it with `"start": true` in place of
@@ -2384,11 +2385,15 @@ also need their own features.
 
 The phone asks with `start` while an agent tab's chat is loaded with nothing in
 it and the agent is neither at work nor waiting (the desktop's
-ConversationStart), once as the chat shows and again a moment after each time
-the terminal draws or comes back in a `seed`, and shows the question there in
-place of "No Conversation Yet". It stops when the last chat showing the tab
-leaves the screen or fills. A pick there stays sent until the dialog on screen
-changes or goes away: the read's missing `key` doesn't mean the agent moved on.
+ConversationStart), or with entries in it, none being sent, while nothing has
+reported on the terminal — no row for it, or an `Idle` one (the desktop's chat
+does so for a tab it moved to another account). It asks once as the chat shows
+and again a moment after each time the terminal draws or comes back in a `seed`,
+and shows the question in place of "No Conversation Yet", or under the
+conversation. It stops when the last chat reading the tab leaves the screen, or a
+report or a prompt sent takes over. A pick there stays sent until the dialog on
+screen changes or goes away: the read's missing `key` doesn't mean the agent
+moved on.
 
 ##### A question form
 
