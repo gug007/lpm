@@ -2,10 +2,11 @@ import SwiftUI
 import UIKit
 
 /// A fenced block of Markdown under its header, always in sight: what it's written
-/// in and the file it shows, then Run in Terminal for a shell block where `run` is
-/// given, Open for a file that `link` can open, and Copy. A long one folds to its
-/// first lines behind a fade that says how many it has. A diagram's code is drawn, with
-/// a button for the code. As the desktop's code blocks have them.
+/// in and the file it shows, then Wrap for code with a long line, Run in Terminal for
+/// a shell block where `run` is given, Open for a file that `link` can open, and Copy.
+/// A long one folds to its first lines behind a fade that says how many it has. A
+/// diagram's code is drawn, with a button for the code. As the desktop's code blocks
+/// have them.
 struct MarkdownCodeBlock: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var colorScheme
@@ -15,6 +16,8 @@ struct MarkdownCodeBlock: View {
     var file: CodeFile?
     /// Code keeps its lines and scrolls sideways; a block of words wraps.
     let wraps: Bool
+    /// Code wraps too once the reader picks Wrap, in every block.
+    @AppStorage("codeBlock.wrap") private var wrapsLines = false
     var run: ((String) -> Void)?
     var link: ((String) -> URL?)?
     /// Being read aloud: a block of plain text is read, and tinted while it is.
@@ -141,6 +144,17 @@ struct MarkdownCodeBlock: View {
                 .padding(.horizontal, 6)
                 .frame(minHeight: 32)
             }
+            if !wraps && !(canDraw && !showsCode) && MarkdownCodeInfo.offersWrap(code) {
+                Button("Wrap") {
+                    Haptics.tap()
+                    wrapsLines.toggle()
+                }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(wrapsLines ? Color.accentColor : Color.secondary)
+                .padding(.horizontal, 6)
+                .frame(minHeight: 32)
+                .accessibilityAddTraits(wrapsLines ? .isSelected : [])
+            }
             if let run, ShellCommand.isShell(language) {
                 let command = ShellCommand.commands(code)
                 if !command.isEmpty {
@@ -174,7 +188,7 @@ struct MarkdownCodeBlock: View {
         let text = Text(code)
             .font(.system(.footnote, design: .monospaced))
             .padding(10)
-        if wraps {
+        if wraps || wrapsLines {
             text
         } else {
             ScrollView(.horizontal, showsIndicators: false) { text }

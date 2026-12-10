@@ -52,8 +52,8 @@ fn read(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Result<Vec<StatusGr
         return Err("Only Claude Code has this status.".into());
     }
     let write = |data: &str| crate::pty::remote_write(app, terminal, data).map_err(|_| gone());
-    let rows = || on_screen(hub, app, terminal);
-    let input = || input_on_screen(hub, app, terminal);
+    let rows = || on_screen(hub, terminal);
+    let input = || input_on_screen(hub, terminal);
     let window = |within: Duration, done: &dyn Fn(&StatusWindow) -> bool| {
         until(within, || screen::window(&rows()).filter(|w| done(w)))
     };

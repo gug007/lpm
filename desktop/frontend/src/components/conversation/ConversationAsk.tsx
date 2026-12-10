@@ -30,6 +30,9 @@ const NO_STEPS: ToolItem[] = [];
 const SETTLE_MS = 150;
 // A form still up this long after it was sent didn't take it: it's to answer again.
 const FORM_STUCK_MS = 2500;
+// Nothing to read this long after an answer, with the agent still waiting (an
+// answered wait moves on within 4 s, agentturn.rs): it asks what the card can't read.
+const UNREAD_MS = 5000;
 
 /** Whether answering `option` of `dialog` ends the question: a ticked box
  *  doesn't, and a form's answers move on to its next question, until Submit's.
@@ -101,8 +104,8 @@ export function ConversationAsk({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromBox]);
   useEffect(() => {
-    if (!sent || !dialog?.mcpForm) return;
-    const timer = setTimeout(() => setSent(false), FORM_STUCK_MS);
+    if (!sent || (dialog && !dialog.mcpForm)) return;
+    const timer = setTimeout(() => setSent(false), dialog ? FORM_STUCK_MS : UNREAD_MS);
     return () => clearTimeout(timer);
   }, [sent, dialog]);
   const shown = !!dialog && !sent;

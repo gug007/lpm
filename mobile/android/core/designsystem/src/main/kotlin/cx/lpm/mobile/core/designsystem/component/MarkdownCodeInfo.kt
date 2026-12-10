@@ -14,6 +14,15 @@ data class CodeFile(val raw: String, val line: Int = 0, val col: Int = 0) {
  */
 data class MarkdownCodeInfo(val language: String, val file: CodeFile?) {
     companion object {
+        /** The longest a line can be and still fit a code block on a phone. */
+        private const val WRAP_FROM = 40
+
+        /**
+         * Code with a line that may run past the block's edge offers Wrap, here and on
+         * the desktop alike (its codeWrap.ts). Counted as the desktop counts, in UTF-16.
+         */
+        fun offersWrap(code: String): Boolean = code.split('\n').any { it.length > WRAP_FROM }
+
         fun of(opening: String): MarkdownCodeInfo {
             val info = opening.dropWhile { it == '`' || it == '~' }.trim()
             val named = info.substringBefore(' ')

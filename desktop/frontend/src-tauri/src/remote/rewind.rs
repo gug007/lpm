@@ -93,8 +93,8 @@ fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
     }
     idle_claude(hub, app, r)?;
     let write = |data: &str| crate::pty::remote_write(app, &r.terminal, data).map_err(|_| gone());
-    let rows = || on_screen(hub, app, &r.terminal);
-    let input = || input_on_screen(hub, app, &r.terminal);
+    let rows = || on_screen(hub, &r.terminal);
+    let input = || input_on_screen(hub, &r.terminal);
     let wait = |within: Duration, done: &dyn Fn(&[String]) -> bool| {
         until(within, || Some(rows()).filter(|now| done(now)))
     };

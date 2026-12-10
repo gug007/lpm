@@ -6,6 +6,7 @@
     <string name="markdown_code_plain">text</string>
     <string name="markdown_code_diagram">Diagram</string>
     <string name="markdown_code_code">Code</string>
+    <string name="markdown_code_wrap">Wrap</string>
     <string name="markdown_code_open">Open</string>
     <string name="markdown_code_open_file">Open %1$s</string>
     <string name="markdown_code_show_all">Show All %1$s Lines</string>

@@ -18,10 +18,10 @@ final class MarkdownCalloutTests: XCTestCase {
                        ["Caution: **Data loss**\nEveryone is signed out."])
     }
 
-    func testAPlainQuoteStaysAsItWas() {
-        let blocks = MarkdownBlock.parse("Before\n> Quoted words.")
-        XCTAssertEqual(blocks.count, 1)
-        XCTAssertEqual(blocks[0].text, "Before\n> Quoted words.")
+    func testAPlainQuoteIsAQuoteNotACallout() {
+        let blocks = MarkdownBlock.parse("Before\n> Quoted words.", labels: true)
+        XCTAssertEqual(blocks.map(\.text), ["Before", "Quoted words."])
+        guard case .quote = blocks[1].kind else { return XCTFail("not a quote: \(blocks[1].kind)") }
     }
 
     func testAnAgentsParagraphOpeningWithAKindsNameIsACalloutOnlyWhereAsked() {

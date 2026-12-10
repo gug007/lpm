@@ -20,6 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -39,12 +42,14 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.MarkdownBlock.Kind
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 
 /**
  * The markdown lpm documents use, drawn natively (iOS `MarkdownText`): headings,
- * bullet and numbered lists, fenced code, rules, and inline code, emphasis and links.
+ * bullet, numbered and task lists, quotes, pipe tables, fenced code, rules, and inline
+ * code, emphasis and links.
  * [speakingBlock] is the block being read aloud, washed in the tint; [spoken] marks the
  * sentence being read aloud in the tint and the word in it deeper. A long press
  * selects text unless [selectable] is off (where the press opens a menu instead).
@@ -166,17 +171,21 @@ private fun MarkdownBlockView(
 
     /** [lead]: what goes before the block's words, which reading aloud leaves out. */
     @Composable
-    fun Words(style: TextStyle, modifier: Modifier = Modifier, lead: AnnotatedString? = null) =
-        MarkdownSpokenText(
-            text = rememberInline(block.text, code, link, named, spoken, lead),
-            style = style,
-            block = block.id,
-            modifier = modifier,
-            sentence = spoken?.sentence?.plus(lead?.length),
-            follow = follow,
-            onSpokenTap = onSpokenTap,
-            lead = lead?.length ?: 0
-        )
+    fun Words(
+        style: TextStyle,
+        modifier: Modifier = Modifier,
+        lead: AnnotatedString? = null,
+        color: Color = Color.Unspecified
+    ) = MarkdownSpokenText(
+        text = rememberInline(block.text, code, link, named, spoken, lead),
+        style = if (color == Color.Unspecified) style else style.copy(color = color),
+        block = block.id,
+        modifier = modifier,
+        sentence = spoken?.sentence?.plus(lead?.length),
+        follow = follow,
+        onSpokenTap = onSpokenTap,
+        lead = lead?.length ?: 0
+    )
     when (val kind = block.kind) {
         is Kind.Heading -> Words(
             headingStyle(kind.level),
@@ -191,12 +200,33 @@ private fun MarkdownBlockView(
             Modifier.padding(start = 16.dp * kind.depth),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text(
-                text = kind.marker,
-                style = type.callout.copy(fontFeatureSettings = "tnum"),
-                color = colors.secondaryLabel,
-                modifier = Modifier.alignByBaseline()
-            )
+            val done = MarkdownBlock.task(kind.marker)
+            if (done == null) {
+                Text(
+                    text = kind.marker,
+                    style = type.callout.copy(fontFeatureSettings = "tnum"),
+                    color = colors.secondaryLabel,
+                    modifier = Modifier.alignByBaseline()
+                )
+            } else {
+                // Centered on the first line of the words.
+                Box(
+                    Modifier.height(with(LocalDensity.current) { type.callout.lineHeight.toDp() }),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val box = if (done) {
+                        R.drawable.ic_check_box_fill
+                    } else {
+                        R.drawable.ic_check_box_outline_blank
+                    }
+                    Icon(
+                        painterResource(box),
+                        contentDescription = if (done) "Done" else "Not done",
+                        tint = if (done) colors.tint else colors.secondaryLabel,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
             Words(
                 type.callout,
                 Modifier
@@ -232,6 +262,26 @@ private fun MarkdownBlockView(
                 Words(type.callout, Modifier.weight(1f), lead)
             }
         }
+
+        Kind.Quote -> {
+            val bar = colors.secondaryLabel.copy(alpha = QUOTE_BAR_ALPHA)
+            Words(
+                type.callout,
+                Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        drawRoundRect(
+                            bar,
+                            size = Size(3.dp.toPx(), size.height),
+                            cornerRadius = CornerRadius(1.5.dp.toPx())
+                        )
+                    }
+                    .padding(start = 13.dp),
+                color = colors.secondaryLabel
+            )
+        }
+
+        is Kind.Table -> MarkdownTableView(kind.table, code, link, named)
 
         is Kind.Code -> MarkdownCodeBlock(
             block.text,
@@ -302,6 +352,7 @@ private operator fun TextRange.plus(by: Int?): TextRange =
 /** How deep the tint washes what's being read aloud: a block, or a reply's sentence. */
 internal const val SPEAKING_ALPHA = 0.14f
 private const val WORD_ALPHA = 0.4f
+private const val QUOTE_BAR_ALPHA = 0.45f
 
 /** The words without their Markdown, a line a block (iOS `MarkdownText.plainText`). */
 fun markdownPlainText(text: String): String =
@@ -316,7 +367,10 @@ fun markdownPlainText(text: String): String =
 
             is Kind.Callout -> kind.kind.label + ": " + markdownInlineText(block.text)
 
-            is Kind.Heading, Kind.Paragraph -> markdownInlineText(block.text)
+            is Kind.Table -> (listOf(kind.table.header) + kind.table.rows)
+                .joinToString("\n") { it.joinToString("\t") }
+
+            is Kind.Heading, Kind.Paragraph, Kind.Quote -> markdownInlineText(block.text)
         }
     }
 

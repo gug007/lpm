@@ -39,23 +39,15 @@ fn waiting(app: &AppHandle, project: &str, terminal: &str) -> Option<StatusEntry
         .find(|e| e.pane_id == terminal && e.value == STATUS_WAITING)
 }
 
-/// The dialog `terminal` shows now: its recent output replayed onto a screen of
-/// its size, the bottom of which holds the dialog.
-fn on_screen(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Option<AgentDialog> {
-    let (cols, rows) = crate::pty::remote_dims(&app.state::<crate::pty::PtyState>(), terminal)?;
-    let (output, _) = hub.ring_seed(terminal);
-    agent_dialog::read_screen(&output, cols, rows)
+/// The dialog `terminal` shows now, at the bottom of its screen.
+fn on_screen(hub: &RemoteHub, terminal: &str) -> Option<AgentDialog> {
+    hub.on_screen(terminal, agent_dialog::read_grid).flatten()
 }
 
 /// How `terminal`'s screen ends, for a wait it shows no choice for.
-fn tail_on_screen(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Vec<String> {
-    let Some((cols, rows)) =
-        crate::pty::remote_dims(&app.state::<crate::pty::PtyState>(), terminal)
-    else {
-        return Vec::new();
-    };
-    let (output, _) = hub.ring_seed(terminal);
-    crate::agent_screen_tail::screen_tail(&agent_dialog::screen_rows(&output, cols, rows))
+fn tail_on_screen(hub: &RemoteHub, terminal: &str) -> Vec<String> {
+    hub.on_screen(terminal, |grid| crate::agent_screen_tail::screen_tail(&grid.drawn_rows()))
+        .unwrap_or_default()
 }
 
 fn dialog_json(dialog: &AgentDialog) -> Value {
@@ -76,20 +68,20 @@ pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
     if let Some(entry) = waiting(app, project, terminal) {
         out["key"] = json!(entry.key);
         out["ts"] = json!(entry.timestamp);
-        if let Some(dialog) = on_screen(hub, app, terminal) {
+        if let Some(dialog) = on_screen(hub, terminal) {
             out["dialog"] = dialog_json(&dialog);
             // A phone that predates MCP forms reads none of it: it shows the screen.
             if dialog.mcp_form.is_some() {
-                out["screen"] = json!(tail_on_screen(hub, app, terminal));
+                out["screen"] = json!(tail_on_screen(hub, terminal));
             }
         } else {
-            let tail = tail_on_screen(hub, app, terminal);
+            let tail = tail_on_screen(hub, terminal);
             if !tail.is_empty() {
                 out["screen"] = json!(tail);
             }
         }
     } else if v.get("start").and_then(Value::as_bool) == Some(true) {
-        if let Some(dialog) = on_screen(hub, app, terminal).filter(|d| d.mcp_form.is_none()) {
+        if let Some(dialog) = on_screen(hub, terminal).filter(|d| d.mcp_form.is_none()) {
             out["dialog"] = dialog_json(&dialog);
         }
     }
@@ -103,12 +95,11 @@ pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
 /// was shown (`shown`, its id) with `option` among its choices.
 pub(super) fn still_shown(
     hub: &RemoteHub,
-    app: &AppHandle,
     terminal: &str,
     shown: &str,
     option: &str,
 ) -> Result<String, String> {
-    let dialog = on_screen(hub, app, terminal)
+    let dialog = on_screen(hub, terminal)
         .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
     check(&dialog, shown, option)
 }
@@ -117,12 +108,11 @@ pub(super) fn still_shown(
 /// shows the dialog a phone was shown (`shown`, its id).
 pub(super) fn form_still_shown(
     hub: &RemoteHub,
-    app: &AppHandle,
     terminal: &str,
     shown: &str,
     action: &FormAction,
 ) -> Result<Vec<String>, String> {
-    let dialog = on_screen(hub, app, terminal)
+    let dialog = on_screen(hub, terminal)
         .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
     check_form(&dialog, shown, action)
 }
@@ -155,12 +145,11 @@ fn check_form(
 /// shows the form a phone was shown (`shown`, its id).
 pub(super) fn mcp_form_still_shown(
     hub: &RemoteHub,
-    app: &AppHandle,
     terminal: &str,
     shown: &str,
     action: &McpFormAction,
 ) -> Result<Vec<String>, String> {
-    let dialog = on_screen(hub, app, terminal)
+    let dialog = on_screen(hub, terminal)
         .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
     check_mcp_form(&dialog, shown, action)
 }
@@ -184,14 +173,13 @@ fn check_mcp_form(
 /// `approve` sends it with a yes, where the box takes one.
 pub(super) fn input_still_shown(
     hub: &RemoteHub,
-    app: &AppHandle,
     terminal: &str,
     shown: &str,
     option: &str,
     text: &str,
     approve: bool,
 ) -> Result<Vec<String>, String> {
-    let dialog = on_screen(hub, app, terminal)
+    let dialog = on_screen(hub, terminal)
         .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
     check_input(&dialog, shown, option, text, approve)
 }
@@ -231,14 +219,13 @@ const ALERT_READ: Duration = Duration::from_millis(1500);
 /// and then a tap can only open the tab.
 pub(super) fn for_alert(
     hub: &RemoteHub,
-    app: &AppHandle,
     terminal: &str,
     choices: bool,
     agent: Option<&str>,
 ) -> Option<Value> {
     let deadline = Instant::now() + ALERT_READ;
     loop {
-        if let Some(dialog) = on_screen(hub, app, terminal) {
+        if let Some(dialog) = on_screen(hub, terminal) {
             return if choices {
                 choices_json(&dialog)
             } else {
@@ -318,12 +305,11 @@ fn choices_json(dialog: &AgentDialog) -> Option<Value> {
 /// dialog it showed (`shown`) with `option` highlighted.
 pub(super) fn allow_still_shown(
     hub: &RemoteHub,
-    app: &AppHandle,
     terminal: &str,
     shown: &str,
     option: &str,
 ) -> Result<(), String> {
-    let dialog = on_screen(hub, app, terminal)
+    let dialog = on_screen(hub, terminal)
         .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
     check_allow(&dialog, shown, option)
 }

@@ -21,13 +21,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import cx.lpm.mobile.core.data.lock.AppLock
 import cx.lpm.mobile.core.data.mac.ThisDevice
+import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.projects.ProjectOpens
 import cx.lpm.mobile.core.data.push.AgentReminders
 import cx.lpm.mobile.core.data.push.NotificationOpenTarget
 import cx.lpm.mobile.core.data.push.NotificationOpens
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.designsystem.component.CodeWrap
 import cx.lpm.mobile.core.designsystem.component.ConfirmRisky
 import cx.lpm.mobile.core.designsystem.component.DiagramDrawer
+import cx.lpm.mobile.core.designsystem.component.LocalCodeWrap
 import cx.lpm.mobile.core.designsystem.component.LocalConfirmRisky
 import cx.lpm.mobile.core.designsystem.component.LocalDiagramDrawer
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -116,9 +119,25 @@ class MainActivity : FragmentActivity() {
                         val noun by remember(session) {
                             session.link.views.map { it.noun }.distinctUntilChanged()
                         }.collectAsStateWithLifecycle(MachineNoun.UNKNOWN)
+                        val prefs = session.preferences
+                        val wraps by remember(prefs) {
+                            prefs.data.map { prefs.bool(PreferenceKeys.CODE_BLOCK_WRAP) == true }
+                                .distinctUntilChanged()
+                        }.collectAsStateWithLifecycle(
+                            prefs.bool(PreferenceKeys.CODE_BLOCK_WRAP) == true
+                        )
+                        val codeWrap = remember(prefs, wraps) {
+                            CodeWrap(wraps) {
+                                prefs.setBool(
+                                    PreferenceKeys.CODE_BLOCK_WRAP,
+                                    if (wraps) null else true
+                                )
+                            }
+                        }
                         CompositionLocalProvider(
                             LocalConfirmRisky provides confirmRisky,
                             LocalDiagramDrawer provides diagrams,
+                            LocalCodeWrap provides codeWrap,
                             LocalMachineNoun provides noun,
                             LocalAgentReminders provides reminders
                         ) {

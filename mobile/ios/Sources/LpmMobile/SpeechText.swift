@@ -44,7 +44,7 @@ enum SpeechText {
                 for (i, s) in parts.enumerated() {
                     emit(s, block: block.id, pause: i == parts.count - 1 ? 0.35 : 0.1)
                 }
-            case .paragraph:
+            case .paragraph, .quote, .table:
                 emitParagraph(text, id: block.id, emit: emit)
             case .callout(let kind):
                 emit(kind.label + ".", block: block.id, pause: 0.2)
@@ -57,8 +57,8 @@ enum SpeechText {
     private static func emitParagraph(_ text: String, id: Int,
                                       emit: (String, Int, TimeInterval) -> Void) {
         let lines = text.components(separatedBy: "\n")
-        // A pipe table arrives here as an ordinary paragraph — the renderer has no
-        // table block — so its rows would otherwise be read pipe by pipe.
+        // A pipe table's rows, as a table block or in a paragraph when it has no
+        // delimiter row, would otherwise be read pipe by pipe.
         if lines.contains(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("|") }) {
             for line in lines {
                 let trimmed = line.trimmingCharacters(in: .whitespaces)

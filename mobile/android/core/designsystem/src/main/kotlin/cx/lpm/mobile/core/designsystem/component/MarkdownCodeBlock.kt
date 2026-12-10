@@ -44,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -56,12 +57,13 @@ import kotlinx.coroutines.launch
 
 /**
  * A fenced block of markdown under its header, always in sight (iOS `MarkdownCodeBlock`):
- * what it's written in and the [file] it shows, then Run in Terminal for a shell block
- * where [run] is given, Open for a file that [link] names a place for (opened through
- * [onLink]), and Copy. A long one folds to its first lines behind a fade that says how
- * many it has. A diagram's code is drawn, with a button for the code. As the desktop's
- * code blocks have them. Code keeps its lines and scrolls sideways; a block of words
- * ([wraps]) wraps, and one of plain text is tinted while [reading] aloud reads it.
+ * what it's written in and the [file] it shows, then Wrap for code with a long line, Run
+ * in Terminal for a shell block where [run] is given, Open for a file that [link] names a
+ * place for (opened through [onLink]), and Copy. A long one folds to its first lines
+ * behind a fade that says how many it has. A diagram's code is drawn, with a button for
+ * the code. As the desktop's code blocks have them. Code keeps its lines and scrolls
+ * sideways unless the reader picked Wrap ([LocalCodeWrap]); a block of words ([wraps])
+ * wraps, and one of plain text is tinted while [reading] aloud reads it.
  */
 @Composable
 fun MarkdownCodeBlock(
@@ -81,6 +83,8 @@ fun MarkdownCodeBlock(
     val drawing = drawer?.let { rememberDrawing(it, code) }
     val draws = drawer != null && (drawing == null || drawing.picture != null)
     var showsCode by rememberSaveable { mutableStateOf(false) }
+    val wrap = LocalCodeWrap.current
+    val offersWrap = remember(code) { MarkdownCodeInfo.offersWrap(code) }
     Column(
         modifier
             .fillMaxWidth()
@@ -107,13 +111,18 @@ fun MarkdownCodeBlock(
                     }
                     HeaderButton(stringResource(other)) { showsCode = !showsCode }
                 }
+                if (wrap != null && !wraps && !(draws && !showsCode) && offersWrap) {
+                    HeaderButton(stringResource(R.string.markdown_code_wrap), selected = wrap.on) {
+                        wrap.toggle()
+                    }
+                }
             }
         }
         Rule()
         if (draws && !showsCode) {
             MarkdownDiagram(drawing, lines)
         } else {
-            CodeLines(code, lines, wraps)
+            CodeLines(code, lines, wraps || wrap?.on == true)
         }
     }
 }
@@ -215,13 +224,19 @@ private fun CodeHeader(
     }
 }
 
+/** A text button in the header; a toggle ([selected] given) is grey while off. */
 @Composable
-private fun HeaderButton(text: String, said: String = text, onClick: () -> Unit) {
+private fun HeaderButton(
+    text: String,
+    said: String = text,
+    selected: Boolean? = null,
+    onClick: () -> Unit
+) {
     val haptics = LocalHapticFeedback.current
     Text(
         text = text,
         style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.Medium),
-        color = LpmTheme.colors.tint,
+        color = if (selected == false) LpmTheme.colors.secondaryLabel else LpmTheme.colors.tint,
         maxLines = 1,
         modifier = Modifier
             .heightIn(min = 32.dp)
@@ -229,7 +244,10 @@ private fun HeaderButton(text: String, said: String = text, onClick: () -> Unit)
                 haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
                 onClick()
             }
-            .semantics { contentDescription = said }
+            .semantics {
+                contentDescription = said
+                if (selected != null) this.selected = selected
+            }
             .padding(horizontal = 6.dp)
             .wrapContentHeight()
     )

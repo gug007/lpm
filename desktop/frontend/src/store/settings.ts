@@ -138,6 +138,9 @@ export interface Settings {
   replyFooter?: ReplyFooterSetting;
   // How tight the conversation view draws. Unset is compact.
   chatDensity?: ChatDensity;
+  // Code blocks wrap their long lines instead of scrolling sideways, in every
+  // block, as the reader last chose with Wrap. Unset scrolls.
+  codeWrap?: boolean;
   autoGenerateCommitMessage?: boolean;
   autoGeneratePRDescription?: boolean;
   claudeLimitsEnabled?: boolean;
@@ -333,6 +336,7 @@ function normalize(s: main.Settings): Settings {
     agentTabView: s.agentTabView === "conversation" || s.agentTabView === "terminal" ? s.agentTabView : undefined,
     replyFooter: normalizeReplyFooter(s.replyFooter),
     chatDensity: s.chatDensity === "compact" || s.chatDensity === "comfortable" ? s.chatDensity : undefined,
+    codeWrap: s.codeWrap === true || undefined,
     autoGenerateCommitMessage: s.autoGenerateCommitMessage,
     autoGeneratePRDescription: s.autoGeneratePRDescription,
     claudeLimitsEnabled: s.claudeLimitsEnabled,

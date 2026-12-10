@@ -14,9 +14,9 @@ static HEADER: LazyLock<Regex> = LazyLock::new(|| {
     re(r#"^\s*MCP server [“"](.+?)[”"] (requests your input|wants to open a URL)\s*$"#)
 });
 static BUTTONS: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(❯\s+)?Accept\s+(❯\s+)?Decline\s*$"));
-static HINT_END: LazyLock<Regex> = LazyLock::new(|| re(r"\bEsc to cancel\b"));
+static HINT_END: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\bEsc to cancel\b"));
 static HINT_MOVE: LazyLock<Regex> = LazyLock::new(|| re(r"↑/↓ to navigate|←/→ to switch"));
-static HINT_TOGGLE: LazyLock<Regex> = LazyLock::new(|| re(r" Space to toggle\b"));
+static HINT_TOGGLE: LazyLock<Regex> = LazyLock::new(|| re(r"(?i) Space to toggle\b"));
 static FIELD: LazyLock<Regex> =
     LazyLock::new(|| re(r"^(\s*)(❯\s+)?(\S.*?)(\*)?:\s{2,}(\S.*?)\s*$"));
 static CHOICE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(❯\s+)?([◯◉☐☒])\s+(.+?)\s*$"));

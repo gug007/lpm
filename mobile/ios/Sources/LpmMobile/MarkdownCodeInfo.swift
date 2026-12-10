@@ -14,6 +14,15 @@ struct CodeFile: Equatable {
 /// (`ts:src/auth.ts:40`), in its place (`src/auth.ts`), or after it
 /// (`ts title="src/auth.ts"`, `ts src/auth.ts`). The desktop's codeBlockInfo.ts.
 enum MarkdownCodeInfo {
+    /// The longest a line can be and still fit a code block on a phone.
+    private static let wrapFrom = 40
+
+    /// Code with a line that may run past the block's edge offers Wrap, here and on
+    /// the desktop alike (its codeWrap.ts). Counted as the desktop counts, in UTF-16.
+    static func offersWrap(_ code: String) -> Bool {
+        code.split(separator: "\n", omittingEmptySubsequences: false).contains { $0.utf16.count > wrapFrom }
+    }
+
     static func of(_ opening: String) -> (language: String, file: CodeFile?) {
         let info = opening.drop { $0 == "`" || $0 == "~" }.trimmingCharacters(in: .whitespaces)
         let named = info.split(separator: " ", maxSplits: 1).first.map(String.init) ?? ""

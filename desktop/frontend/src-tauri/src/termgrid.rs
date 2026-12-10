@@ -56,12 +56,17 @@ impl Row {
     /// The row's populated extent. Continuation cells of a wide glyph are
     /// placeholders for width, not characters, so they never appear.
     fn text(&self) -> String {
+        self.text_with(true)
+    }
+
+    /// `text`, with the cells drawn faint left blank or not.
+    fn text_with(&self, blank_faint: bool) -> String {
         let mut out = String::with_capacity(self.used);
         for (col, ch) in self.cells[..self.used.min(self.cells.len())]
             .iter()
             .enumerate()
         {
-            let faint = self.faint.get(col) == Some(&true);
+            let faint = blank_faint && self.faint.get(col) == Some(&true);
             if *ch != WIDE_CONTINUATION {
                 out.push(if faint { ' ' } else { *ch });
             }
@@ -106,6 +111,8 @@ pub struct Grid {
     pub rows: usize,
     screen: Vec<Row>,
     scrollback: VecDeque<Row>,
+    /// How many rows the scrollback keeps.
+    history: usize,
     pub cursor_row: usize,
     pub cursor_col: usize,
     saved_cursor: (usize, usize),
@@ -157,6 +164,7 @@ impl Grid {
             rows,
             screen: (0..rows).map(|_| Row::blank(cols)).collect(),
             scrollback: VecDeque::new(),
+            history: HISTORY_LIMIT,
             cursor_row: 0,
             cursor_col: 0,
             saved_cursor: (0, 0),
@@ -177,6 +185,12 @@ impl Grid {
             track_faint: false,
             pen_faint: false,
         }
+    }
+
+    /// A grid that keeps no scrollback: only its screen is ever read.
+    pub fn without_history(mut self) -> Self {
+        self.history = 0;
+        self
     }
 
     fn on_alt_screen(&self) -> bool {
@@ -281,7 +295,7 @@ impl Grid {
             let row = self.screen.remove(self.scroll_top);
             if keep_history {
                 self.scrollback.push_back(row);
-                while self.scrollback.len() > HISTORY_LIMIT {
+                while self.scrollback.len() > self.history {
                     self.scrollback.pop_front();
                     self.dropped += 1;
                 }

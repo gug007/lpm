@@ -7,6 +7,7 @@ use super::{
     SOLID_RULE, TRANSCRIPT_LINE,
 };
 use crate::termgrid::Grid;
+#[cfg(test)]
 use crate::termvt::Parser;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -318,17 +319,31 @@ pub(super) fn without_preview<S: AsRef<str>>(lines: &[S]) -> Option<Preview> {
     })
 }
 
-/// The dialog a screen of `cols` × `rows` shows once `output` is drawn on it,
-/// a form's current tab read from the one drawn highlighted.
+/// The dialog a screen of `cols` × `rows` shows once `output` is drawn on it.
+#[cfg(test)]
 pub fn read_screen(output: &str, cols: u16, rows: u16) -> Option<AgentDialog> {
+    let mut grid = dialog_grid(cols, rows);
+    Parser::default().feed(output.as_bytes(), &mut grid);
+    read_grid(&grid)
+}
+
+/// A screen of `cols` × `rows` that keeps what a dialog is read by: which cells
+/// are drawn highlighted, and which faint.
+pub fn dialog_grid(cols: u16, rows: u16) -> Grid {
     let mut grid = Grid::new(cols.into(), rows.into());
     grid.track_highlight();
-    Parser::default().feed(output.as_bytes(), &mut grid);
-    let lines = grid.screen_rows();
+    grid.track_faint();
+    grid
+}
+
+/// The dialog a `dialog_grid` shows, a form's current tab read from the one
+/// drawn highlighted.
+pub fn read_grid(grid: &Grid) -> Option<AgentDialog> {
+    let lines = grid.drawn_rows();
     let typed = std::cell::OnceCell::new();
     let faint = |i: usize| {
-        let typed = typed.get_or_init(|| super::typed_screen_rows(output, cols, rows));
         typed
+            .get_or_init(|| grid.screen_rows())
             .get(i)
             .is_some_and(|row: &String| row.trim().is_empty())
     };
@@ -339,7 +354,7 @@ pub fn read_screen(output: &str, cols: u16, rows: u16) -> Option<AgentDialog> {
             ..Default::default()
         });
     }
-    let mut dialog = parse(&lines, cols.into())?;
+    let mut dialog = parse(&lines, grid.cols)?;
     if let Some(tabs) = dialog
         .tabs
         .as_mut()

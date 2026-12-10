@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CodeFile } from "./codeBlockInfo";
+import { useSettingsStore } from "../store/settings";
 import { CodeOpenContext, CodeRevealContext, CodeRunContext, shellCommand } from "./codeRun";
 import { MessageMarkdown } from "./MessageMarkdown";
 
@@ -11,6 +12,8 @@ vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: vi.fn() }));
 vi.mock("../../bridge/commands", async (actual) => ({
   ...(await actual<typeof import("../../bridge/commands")>()),
   SetClipboardText: writeText,
+  LoadSettings: vi.fn(async () => ({})),
+  SaveSettings: vi.fn(async () => {}),
 }));
 vi.mock("../highlight", () => ({
   ensureLang: vi.fn(async () => false),
@@ -44,6 +47,7 @@ const button = (name: string) =>
 
 beforeEach(() => {
   writeText.mockClear();
+  useSettingsStore.setState({ codeWrap: undefined });
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -106,6 +110,27 @@ describe("CodeBlockHeader", () => {
     expect(host.querySelector("pre")!.className).not.toContain("max-h-");
     await show("```ts\nconst a = 1;\n```");
     expect(button("Show all 1 lines")).toBeUndefined();
+  });
+
+  it("offers Wrap to code with a long line, and wraps every block once picked", async () => {
+    const long = `throw new HttpError(401, "missing signature header for this webhook");`;
+    await show(`\`\`\`ts\nconst a = 1;\n${long}\n\`\`\`\n\n\`\`\`ts\nconst b = 2;\n\`\`\``);
+    const [first, second] = host.querySelectorAll("pre");
+    expect(first.className).toContain("overflow-x-auto");
+    expect(host.querySelectorAll('button[aria-pressed="false"]')).toHaveLength(1);
+    await act(async () => button("Wrap")!.click());
+    expect(useSettingsStore.getState().codeWrap).toBe(true);
+    expect(button("Wrap")!.getAttribute("aria-pressed")).toBe("true");
+    expect(first.className).toContain("whitespace-pre-wrap");
+    expect(second.className).toContain("whitespace-pre-wrap");
+    await act(async () => button("Wrap")!.click());
+    expect(useSettingsStore.getState().codeWrap).toBeUndefined();
+    expect(first.className).toContain("overflow-x-auto");
+  });
+
+  it("offers no Wrap to words, which wrap already", async () => {
+    await show(`\`\`\`markdown\n${"A sentence that runs on well past forty characters. ".repeat(2)}\n\`\`\``);
+    expect(button("Wrap")).toBeUndefined();
   });
 });
 

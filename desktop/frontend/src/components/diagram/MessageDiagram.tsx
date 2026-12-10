@@ -1,7 +1,9 @@
-import { useContext, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import { CodeBlockHeader } from "../CodeBlockHeader";
 import type { CodeFile } from "../codeBlockInfo";
 import { CodeRevealContext } from "../codeRun";
+import { offersWrap } from "../codeWrap";
+import { CodeWrapButton } from "../CodeWrapButton";
 import { MessageCodeFrame } from "../MessageCodeFrame";
 import { MessageCodeLines } from "../MessageCodeLines";
 import { SegmentedControl } from "../ui/SegmentedControl";
@@ -21,14 +23,17 @@ export function MessageDiagram({ code, lang, file }: { code: string; lang: strin
   const [picked, setPicked] = useState<"diagram" | "code">("diagram");
   const view = revealed ? "code" : picked;
   const picture = useDiagram(code, frame, view === "diagram");
+  const lines = picture === null || view === "code";
+  const wraps = useMemo(() => offersWrap(code, lang), [code, lang]);
   return (
     <MessageCodeFrame ref={frame}>
       <CodeBlockHeader code={code} lang={lang} file={file}>
         {picture !== null && (
           <SegmentedControl variant="subtle" ariaLabel="Show as" value={view} options={VIEWS} onChange={setPicked} />
         )}
+        {lines && wraps && <CodeWrapButton />}
       </CodeBlockHeader>
-      {picture === null || view === "code" ? (
+      {lines ? (
         <MessageCodeLines code={code} lang={lang} />
       ) : (
         <DiagramImage code={code} picture={picture} />

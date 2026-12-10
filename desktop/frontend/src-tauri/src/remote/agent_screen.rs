@@ -6,28 +6,15 @@ use tauri::{AppHandle, Manager};
 
 pub(super) const POLL: Duration = Duration::from_millis(60);
 
-pub(super) fn on_screen(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Vec<String> {
-    drawn(hub, app, terminal, crate::agent_dialog::screen_rows)
+pub(super) fn on_screen(hub: &RemoteHub, terminal: &str) -> Vec<String> {
+    hub.on_screen(terminal, crate::termgrid::Grid::drawn_rows).unwrap_or_default()
 }
 
 /// What's typed in Claude's input box, None when it's empty: the suggestion
 /// Claude shows faint in an empty box doesn't count.
-pub(super) fn input_on_screen(hub: &RemoteHub, app: &AppHandle, terminal: &str) -> Option<String> {
-    let rows = drawn(hub, app, terminal, crate::agent_dialog::typed_screen_rows);
+pub(super) fn input_on_screen(hub: &RemoteHub, terminal: &str) -> Option<String> {
+    let rows = hub.on_screen(terminal, crate::termgrid::Grid::screen_rows)?;
     crate::agent_rewind::input(&rows)
-}
-
-fn drawn(
-    hub: &RemoteHub,
-    app: &AppHandle,
-    terminal: &str,
-    rows_of: fn(&str, u16, u16) -> Vec<String>,
-) -> Vec<String> {
-    let Some((cols, rows)) = dims(app, terminal) else {
-        return Vec::new();
-    };
-    let (output, _) = hub.ring_seed(terminal);
-    rows_of(&output, cols, rows)
 }
 
 pub(super) fn cols(app: &AppHandle, terminal: &str) -> usize {

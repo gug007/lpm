@@ -7,7 +7,7 @@
 
 const HEADER = /^\s*MCP server [“"](.+?)[”"] (requests your input|wants to open a URL)\s*$/;
 const BUTTONS = /^\s*(❯\s+)?Accept\s+(❯\s+)?Decline\s*$/;
-const HINT = /^(?=.*\bEsc to cancel\b)(?=.*(↑\/↓ to navigate|←\/→ to switch))/;
+const HINT = /^(?=.*\bEsc to cancel\b)(?=.*(↑\/↓ to navigate|←\/→ to switch))/i;
 const FIELD = /^(\s*)(❯\s+)?(\S.*?)(\*)?:\s{2,}(\S.*?)\s*$/;
 const CHOICE = /^\s*(❯\s+)?([◯◉☐☒])\s+(.+?)\s*$/;
 const MORE = /^\s*([↑↓]) (\d+) more\s*$/;
@@ -89,7 +89,7 @@ export function readMcpForm(lines: string[], faint: (line: string) => boolean = 
   if (pressed[1]) form.button = "accept";
   else if (pressed[2]) form.button = "decline";
   const current = form.fields.find((field) => field.current);
-  if (current) current.kind = current.choices || current.kind === "list" ? "list" : / Space to toggle\b/.test(lines[hint]) ? "toggle" : "text";
+  if (current) current.kind = current.choices || current.kind === "list" ? "list" : / Space to toggle\b/i.test(lines[hint]) ? "toggle" : "text";
   if (current?.choices) current.value = current.choices.filter((choice) => choice.picked).map((choice) => choice.label).join(", ");
   return form;
 }

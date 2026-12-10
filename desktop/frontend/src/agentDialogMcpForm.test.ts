@@ -284,3 +284,65 @@ describe("an MCP server's request in Claude Code 2.1.340", () => {
     expect(mcpFormWrites(link, { kind: "decline" })).toEqual([RIGHT, "\r"]);
   });
 });
+
+// Captured from Claude Code 2.1.341 in a 96-column pane (2026-12-10), which
+// writes its key hints in lower case.
+const LOWER = "  ↑/↓ to navigate · backspace to unset";
+const profile = (fields: string[], hint: string) => [
+  RULE,
+  "  MCP server “qa-forms” requests your input",
+  "  Tell us about your project",
+  "",
+  ...fields,
+  "",
+  "    Accept    Decline",
+  "",
+  hint,
+];
+const PROFILE = profile(
+  [
+    "  ❯ Project name*:      Type something…",
+    "                        What it is called",
+    "    Language*:          not set",
+    "    Public repository:  not set",
+    "    Stars:              not set",
+  ],
+  `${LOWER} · esc to cancel`,
+);
+const ON_LANGUAGE = profile(
+  [
+    "    Project name*:      not set",
+    "  ❯ Language*:          ▸ not set",
+    "    Public repository:  not set",
+    "    Stars:              not set",
+  ],
+  `${LOWER} · → to expand · esc to cancel`,
+);
+const ON_PUBLIC = profile(
+  [
+    "    Project name*:      not set",
+    "    Language*:          not set",
+    "  ❯ Public repository:  not set",
+    "    Stars:              not set",
+  ],
+  `${LOWER} · space to toggle · esc to cancel`,
+);
+
+describe("an MCP server's request in Claude Code 2.1.341", () => {
+  it("is read with its hints in lower case", () => {
+    const name = readMcpForm(PROFILE, (line) => line.trim() === "What it is called")!;
+    expect(name.fields.map((field) => field.label)).toEqual(["Project name", "Language", "Public repository", "Stars"]);
+    expect(name.fields[0]).toMatchObject({ required: true, value: "", current: true, kind: "text", description: "What it is called" });
+    expect(parseAgentDialog(PROFILE, 96)?.mcpForm?.server).toBe("qa-forms");
+    expect(form(ON_LANGUAGE).fields[1]).toMatchObject({ current: true, kind: "list", value: "" });
+    expect(form(ON_PUBLIC).fields[2]).toMatchObject({ current: true, kind: "toggle" });
+    expect(mcpFormWrites(form(ON_PUBLIC), { kind: "toggle", to: "No" })).toEqual([" ", " "]);
+  });
+
+  it("asks a question with no fields, or to open a link", () => {
+    const confirm = [RULE, "  MCP server “qa-forms” requests your input", "  Delete the cache folder?", "", "    Accept  ❯ Decline", "", "  ↑/↓ to navigate · esc to cancel"];
+    expect(form(confirm)).toMatchObject({ message: "Delete the cache folder?", fields: [], button: "decline" });
+    const link = [RULE, "  MCP server “qa-forms” wants to open a URL", "", "  Sign in to the test service", "", "  https://example.com/qa-login", "", "  ❯ Accept    Decline", "", "  ←/→ to switch · esc to cancel"];
+    expect(form(link)).toMatchObject({ url: ["https://example.com/qa-login"], button: "accept" });
+  });
+});

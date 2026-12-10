@@ -48,7 +48,9 @@ object SpeechText {
                     }
                 }
 
-                MarkdownBlock.Kind.Paragraph -> emitParagraph(text, block.id, emit)
+                MarkdownBlock.Kind.Paragraph,
+                MarkdownBlock.Kind.Quote,
+                is MarkdownBlock.Kind.Table -> emitParagraph(text, block.id, emit)
 
                 is MarkdownBlock.Kind.Callout -> {
                     emit(kind.kind.label + ".", block.id, 200)
@@ -61,8 +63,8 @@ object SpeechText {
 
     private fun emitParagraph(text: String, id: Int, emit: (String, Int, Long) -> Unit) {
         val lines = text.split("\n")
-        // A pipe table arrives as an ordinary paragraph — the renderer has no table
-        // block — so its rows would otherwise be read pipe by pipe.
+        // A pipe table's rows, as a table block or in a paragraph when it has no
+        // delimiter row, would otherwise be read pipe by pipe.
         if (lines.any { it.trim().startsWith("|") }) {
             for (line in lines) {
                 val trimmed = line.trim()

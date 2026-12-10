@@ -29,6 +29,7 @@ import { peerSlugOf, prefixRoot, PEER_UPLOAD_MAX_BYTES } from "../peer/markers";
 import { uploadPeerFile } from "../peer/uploadFiles";
 import { useAIPicker } from "../hooks/useAIPicker";
 import { getSettings } from "../store/settings";
+import { RemoteDraftEcho } from "../store/remoteDraftEcho";
 import { useEndedTerminals } from "../store/endedTerminals";
 import { useTerminalCommands } from "../store/terminalCommands";
 import { runsAsShell } from "../composerShell";
@@ -580,12 +581,12 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
 
   // Bidirectional draft sync with a paired phone. The active tab's text is pushed
   // (debounced) to the Mac hub, which fans it out; an inbound phone-typed draft is
-  // written back into the editor. `lastRemoteApplied` suppresses the echo of a
-  // draft we just applied, and `lastLocalEditAt` lets a locally-typing user win
-  // over a racing remote apply.
+  // written back into the editor. `remoteEcho` holds back the echo of a draft we
+  // just applied, and `lastLocalEditAt` lets a locally-typing user win over a
+  // racing remote apply.
   const remoteDraftTimer = useRef<number | null>(null);
   const pendingRemoteDraft = useRef<string | null>(null);
-  const lastRemoteApplied = useRef<string | null>(null);
+  const [remoteEcho] = useState(() => new RemoteDraftEcho());
   const lastLocalEditAt = useRef(0);
   const flushRemoteDraft = useCallback(() => {
     if (remoteDraftTimer.current !== null) {
@@ -600,13 +601,13 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const pushRemoteDraft = useCallback(
     (text: string) => {
       if (isRemotePeer) return;
-      if (text === lastRemoteApplied.current) return;
+      if (!remoteEcho.sends(text)) return;
       lastLocalEditAt.current = Date.now();
       pendingRemoteDraft.current = text;
       if (remoteDraftTimer.current !== null) clearTimeout(remoteDraftTimer.current);
       remoteDraftTimer.current = window.setTimeout(flushRemoteDraft, 250);
     },
-    [isRemotePeer, flushRemoteDraft],
+    [isRemotePeer, flushRemoteDraft, remoteEcho],
   );
 
   // Give each attachment chip its resting look (lazily). An image chip loads its
@@ -813,25 +814,22 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // Apply an inbound remote draft (typed on the phone) to the live editor. Dropped
   // when the user is actively typing here (focused and edited within 1.5s) so the
   // local typist wins; otherwise the text is swapped in and the caret parked at the
-  // end. syncState re-parks the draft; its push is suppressed by lastRemoteApplied.
+  // end. syncState re-parks the draft; its push is held back by remoteEcho.
   useEffect(() => {
     return subscribeRemoteDraft(terminalId, (text: string) => {
       const editor = editorRef.current;
       if (!editor) return;
       const focusedHere = document.activeElement === editor;
       if (focusedHere && Date.now() - lastLocalEditAt.current < 1500) return;
-      if (text === serializeEditor(editor)) {
-        lastRemoteApplied.current = text;
-        return;
-      }
-      lastRemoteApplied.current = text;
+      remoteEcho.applied(text);
+      if (text === serializeEditor(editor)) return;
       setEditorContent(editor, text);
       chipFieldMentions(editor);
       setPreview(null);
       placeCaretAtEnd(editor);
       syncState();
     });
-  }, [terminalId, syncState, chipFieldMentions]);
+  }, [terminalId, syncState, chipFieldMentions, remoteEcho]);
 
   // Take in a prompt moved here from another composer. It never displaces what is
   // in the field: it arrives as its own prepared prompt, and only becomes the one

@@ -2285,7 +2285,10 @@ Enter.
 
 The phone asks for a terminal's dialog when its report turns `Waiting` (and
 again, a few times, while none is drawn yet), drops it when the report moves on,
-and asks again after a pick fails.
+and asks again after a pick fails. While the waiting row or its chat stays on
+screen it asks again a second after the terminal draws, or every 3 s where it
+doesn't stream the terminal (the project list): a question answered on the Mac,
+or the next one asked in the same wait, comes with no report of its own.
 
 ##### Before the agent starts
 

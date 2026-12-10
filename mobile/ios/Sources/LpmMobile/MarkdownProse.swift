@@ -2,7 +2,7 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// A run of Markdown's prose blocks (headings, paragraphs, list items, callouts) as one
+/// A run of Markdown's prose blocks (headings, paragraphs, list items, callouts, a quote) as one
 /// attributed string, set as `MarkdownText` sets them, for a text view whose words
 /// can be selected across the run.
 enum MarkdownProse {
@@ -24,6 +24,7 @@ enum MarkdownProse {
             let style = NSMutableParagraphStyle()
             style.paragraphSpacing = 8
             var font = body
+            var color = UIColor.label
             var marker: NSAttributedString?
             switch block.kind {
             case .heading(let level):
@@ -32,13 +33,23 @@ enum MarkdownProse {
             case .listItem(let symbol, let depth):
                 let markerFont = body.monospacedDigits
                 let indent = CGFloat(depth) * 16
-                let width = (symbol as NSString).size(withAttributes: [.font: markerFont]).width
+                let opening = NSMutableAttributedString()
+                let width: CGFloat
+                if let done = MarkdownBlock.task(symbol) {
+                    let box = taskIcon(done, traits: traits)
+                    width = box.image?.size.width ?? body.pointSize
+                    opening.append(NSAttributedString(attachment: box))
+                } else {
+                    width = (symbol as NSString).size(withAttributes: [.font: markerFont]).width
+                    opening.append(NSAttributedString(string: symbol, attributes: [
+                        .font: markerFont, .foregroundColor: UIColor.secondaryLabel,
+                    ]))
+                }
+                opening.append(NSAttributedString(string: "\t", attributes: [.font: markerFont]))
                 style.firstLineHeadIndent = indent
                 style.headIndent = indent + ceil(width) + 7
                 style.tabStops = [NSTextTab(textAlignment: .left, location: style.headIndent)]
-                marker = NSAttributedString(string: symbol + "\t", attributes: [
-                    .font: markerFont, .foregroundColor: UIColor.secondaryLabel,
-                ])
+                marker = opening
             case .callout(let kind):
                 style.headIndent = calloutIndent
                 style.tabStops = [NSTextTab(textAlignment: .left, location: calloutIndent)]
@@ -48,14 +59,16 @@ enum MarkdownProse {
                     .font: body.adding(bold: true), .foregroundColor: kind.uiColor,
                 ]))
                 marker = opening
-            case .paragraph, .code, .rule:
+            case .quote:
+                color = .secondaryLabel
+            case .paragraph, .code, .rule, .table:
                 break
             }
             let start = out.length
             if n > 0 { out.append(NSAttributedString(string: "\n")) }
             if let marker { out.append(marker) }
             let words = out.length
-            out.append(inline(block.text, font: font, body: body, link: link))
+            out.append(inline(block.text, font: font, body: body, color: color, link: link))
             out.addAttribute(blockKey, value: block.id, range: NSRange(location: words, length: out.length - words))
             out.addAttribute(.paragraphStyle, value: style, range: NSRange(location: start, length: out.length - start))
             if let mark, mark.block == block.id {
@@ -83,6 +96,21 @@ enum MarkdownProse {
         icon.image = UIImage(systemName: kind.symbol, withConfiguration: UIImage.SymbolConfiguration(font: font))?
             .withTintColor(kind.uiColor, renderingMode: .alwaysOriginal)
         calloutIcons[key] = icon
+        return icon
+    }
+
+    /// One box a state and size, so a string built again compares equal to the one shown.
+    private static var taskIcons: [String: NSTextAttachment] = [:]
+
+    private static func taskIcon(_ done: Bool, traits: UITraitCollection) -> NSTextAttachment {
+        let font = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: traits)
+        let key = "\(done):\(font.pointSize)"
+        if let icon = taskIcons[key] { return icon }
+        let icon = NSTextAttachment()
+        icon.image = UIImage(systemName: done ? "checkmark.square.fill" : "square",
+                             withConfiguration: UIImage.SymbolConfiguration(font: font))?
+            .withTintColor(done ? accent : .secondaryLabel, renderingMode: .alwaysOriginal)
+        taskIcons[key] = icon
         return icon
     }
 
@@ -121,14 +149,14 @@ enum MarkdownProse {
         return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
 
-    private static func inline(_ text: String, font: UIFont, body: UIFont,
+    private static func inline(_ text: String, font: UIFont, body: UIFont, color: UIColor,
                                link: ((String) -> URL?)?) -> NSAttributedString {
         let parsed = parse(text)
         let out = NSMutableAttributedString()
         for run in parsed.runs {
             let words = String(parsed[run.range].characters).replacingOccurrences(of: "\n", with: "\u{2028}")
             let intent = run.inlinePresentationIntent ?? []
-            var attributes: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor.label]
+            var attributes: [NSAttributedString.Key: Any] = [.foregroundColor: color]
             if intent.contains(.code) {
                 attributes[.font] = UIFont.monospacedSystemFont(ofSize: body.pointSize, weight: .regular)
                 attributes[.foregroundColor] = accent

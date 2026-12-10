@@ -136,7 +136,7 @@ fn send_all(hub: &RemoteHub, app: &AppHandle) {
     let labels = hub.inner.labels.lock().unwrap().clone();
     let mut snap = snapshot(&entries, &labels, now_millis());
     if let Some(lead) = lead_permission_prompt(&entries, &snap) {
-        if let Some(read) = lead_dialog(hub, app, lead) {
+        if let Some(read) = lead_dialog(hub, lead) {
             snap["agents"][0]["dialog"] = read;
         }
     }
@@ -259,7 +259,7 @@ fn lead_permission_prompt<'a>(
 
 /// The screen is read once per Waiting: the updates other agents set off while
 /// the prompt stays up reuse that read.
-fn lead_dialog(hub: &RemoteHub, app: &AppHandle, lead: &StatusEntry) -> Option<Value> {
+fn lead_dialog(hub: &RemoteHub, lead: &StatusEntry) -> Option<Value> {
     static LAST: Mutex<Option<(String, i64, Option<Value>)>> = Mutex::new(None);
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((pane, since, read)) = last.as_ref() {
@@ -267,7 +267,7 @@ fn lead_dialog(hub: &RemoteHub, app: &AppHandle, lead: &StatusEntry) -> Option<V
             return read.clone();
         }
     }
-    let read = dialog::for_alert(hub, app, &lead.pane_id, false, None);
+    let read = dialog::for_alert(hub, &lead.pane_id, false, None);
     *last = Some((lead.pane_id.clone(), lead.timestamp, read.clone()));
     read
 }

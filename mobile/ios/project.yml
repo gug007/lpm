@@ -293,6 +293,10 @@ targets:
       - Sources/NotificationContent
       - Sources/Shared/AgentAnswerContent.swift
       - Sources/LpmMobile/MarkdownText.swift
+      - Sources/LpmMobile/MarkdownInline.swift
+      - Sources/LpmMobile/MarkdownQuoteBar.swift
+      - Sources/LpmMobile/MarkdownTable.swift
+      - Sources/LpmMobile/MarkdownTableView.swift
       - Sources/LpmMobile/MarkdownCallout.swift
       - Sources/LpmMobile/MarkdownCodeInfo.swift
       - Sources/LpmMobile/MarkdownCodeBlock.swift

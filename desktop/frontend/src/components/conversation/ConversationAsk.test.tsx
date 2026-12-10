@@ -324,4 +324,19 @@ describe("ConversationAsk", () => {
     act(() => buttons()[0].click());
     expect(showTerminal).toHaveBeenCalled();
   });
+
+  it("points to the terminal when what the agent asks after an answer can't be read", async () => {
+    vi.useFakeTimers();
+    try {
+      show(question);
+      await act(async () => buttons()[4].click());
+      show(null);
+      act(() => vi.advanceTimersByTime(4900));
+      expect(container.textContent).toBe("Sent");
+      act(() => vi.advanceTimersByTime(100));
+      expect(container.textContent).toMatch(/^Claude needs you.*Answer in terminal$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

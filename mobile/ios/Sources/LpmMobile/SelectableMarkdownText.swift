@@ -3,7 +3,8 @@ import UIKit
 
 /// Markdown whose words select a range at a time, with handles, as a chat app's
 /// answers do: each run of prose is one text view, so a selection runs across its
-/// paragraphs, headings and lists, and code blocks and rules sit between runs. Links
+/// paragraphs, headings and lists, and code blocks, quotes, tables and rules sit
+/// between runs. Links
 /// go to the environment's `openURL`. `mark` is what's being read aloud; given `follow`,
 /// its sentence is kept in view, and a new value brings it back. `onTapRead` takes a tap
 /// in the words read, by block and how far into its words. `labels`: the words are an
@@ -59,6 +60,12 @@ struct SelectableMarkdownText: View {
                 case .code(let code, let language, let wraps, let file):
                     MarkdownCodeBlock(code: code, language: language, file: file, wraps: wraps, run: run, link: link,
                                       reading: mark?.block == piece.id)
+                case .quote(let block):
+                    MarkdownProseView(blocks: [block], link: link, mark: mark?.block == block.id ? mark : nil,
+                                      follow: follow, onTapRead: onTapRead)
+                        .modifier(MarkdownQuoteBar())
+                case .table(let table):
+                    MarkdownTableView(table: table, link: link)
                 case .rule:
                     Divider().padding(.vertical, 2)
                 }
@@ -73,6 +80,8 @@ struct SelectableMarkdownText: View {
             /// A next step the words end on, with the words it's asked with.
             case followUp(MarkdownBlock, String)
             case code(String, language: String, wraps: Bool, file: CodeFile?)
+            case quote(MarkdownBlock)
+            case table(MarkdownTable)
             case rule
         }
 
@@ -98,6 +107,12 @@ struct SelectableMarkdownText: View {
                     settle()
                     pieces.append(Piece(id: block.id,
                                         kind: .code(block.text, language: language, wraps: wraps, file: file)))
+                case .quote:
+                    settle()
+                    pieces.append(Piece(id: block.id, kind: .quote(block)))
+                case .table(let table):
+                    settle()
+                    pieces.append(Piece(id: block.id, kind: .table(table)))
                 case .rule:
                     settle()
                     pieces.append(Piece(id: block.id, kind: .rule))

@@ -90,6 +90,11 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         client?.requestAgentDialog(project, terminal, start = true)
     }
 
+    private val wait = AgentDialogWait(
+        timers,
+        busy = { terminal -> mutable.value.let { terminal in it.picking || terminal in it.acting } }
+    ) { project, terminal -> client?.requestAgentDialog(project, terminal) }
+
     /**
      * A pick, written answer or form action: its terminal, the dialog it was made in, what
      * it leaves, whether it was written, and who waits on the Mac's word.
@@ -146,7 +151,10 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     override fun wire(client: LpmClient) {
         client.onAgentDialog = ::apply
         client.onAgentDialogAnswer = ::applyAnswer
-        client.onDrew = start::drew
+        client.onDrew = { terminal ->
+            start.drew(terminal)
+            if (terminal !in start) wait.drew(terminal)
+        }
     }
 
     override fun reset() {
@@ -155,20 +163,24 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         redrawing.clear()
         queued.clear()
         start.reset()
+        wait.reset()
         mutable.value = AgentDialogState()
     }
 
     /**
      * Asks for the dialog while the agent waits and its row is on screen. A CLI can
      * draw it a moment after its hook reports the wait, so a read with no dialog is
-     * tried again a few times.
+     * tried again a few times, and while the row stays, again after the terminal draws
+     * ([AgentDialogWait]).
      */
     suspend fun follow(project: String, terminal: String, key: String) {
         if (!available) return
-        for (seconds in FOLLOW_DELAYS_S) {
-            client?.requestAgentDialog(project, terminal)
-            delay(seconds * 1_000)
-            if (state.value.read(terminal, key) != null) return
+        wait.follow(project, terminal) {
+            for (seconds in FOLLOW_DELAYS_S) {
+                client?.requestAgentDialog(project, terminal)
+                delay(seconds * 1_000)
+                if (state.value.read(terminal, key) != null) break
+            }
         }
     }
 

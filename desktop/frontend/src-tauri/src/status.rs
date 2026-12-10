@@ -440,11 +440,12 @@ impl StatusStore {
 
     /// Retire what other sessions of the same agent left on `pane` when `key`
     /// reports there. A terminal runs one agent session in its foreground at a
-    /// time, so an older session still marked working there stopped without
-    /// saying so — and, outranking the live one, it hid what that one reported.
+    /// time, so another one's report there is over: one still marked working
+    /// stopped without saying so and, outranking the live one, hid what that one
+    /// reported; a finish (the session before a /clear, or before the agent was
+    /// started again in the tab) would count as a second agent on the tab.
     /// Keys that name their pane instead (Codex's) mean another one on it was
-    /// carried over from the pane id the tab had before it reconnected, and the
-    /// agent reporting now replaces it.
+    /// carried over from the pane id the tab had before it reconnected.
     pub fn retire_other_sessions(&self, project: &str, key: &str, pane: &str) -> bool {
         if pane.is_empty() {
             return false;
@@ -452,14 +453,9 @@ impl StatusStore {
         let Some(agent) = crate::agentkind::AgentKind::of_key(key) else {
             return false;
         };
-        let other = |e: &StatusEntry| {
+        self.retain_where(project, |e| {
             e.key != key && e.pane_id == pane && e.key.starts_with(agent.key_prefix())
-        };
-        if agent.keyed_by_session() {
-            self.retain_where(project, |e| other(e) && is_live(&e.value))
-        } else {
-            self.retain_where(project, other)
-        }
+        })
     }
 
     /// Every agent report that says something is happening on a terminal right
@@ -1137,10 +1133,10 @@ mod tests {
     }
 
     #[test]
-    fn a_newer_session_on_a_tab_retires_the_older_ones_still_marked_working() {
+    fn a_newer_session_on_a_tab_retires_the_older_ones() {
         let s = StatusStore::new();
         s.set("p", entry("claude_code_old", STATUS_RUNNING, 0, 1, "p-1"));
-        s.set("p", entry("claude_code_done", STATUS_DONE, 0, 1, "p-1"));
+        s.set("p", entry("claude_code_cleared", STATUS_DONE, 0, 1, "p-1"));
         s.set(
             "p",
             entry("claude_code_elsewhere", STATUS_RUNNING, 0, 1, "p-2"),
@@ -1149,9 +1145,10 @@ mod tests {
         assert!(s.retire_other_sessions("p", "claude_code_new", "p-1"));
         let mut keys: Vec<String> = s.list("p").into_iter().map(|e| e.key).collect();
         keys.sort();
-        assert_eq!(
-            keys,
-            ["claude_code_done", "claude_code_elsewhere", "codex_p-1"]
+        assert_eq!(keys, ["claude_code_elsewhere", "codex_p-1"]);
+        assert!(
+            !s.retire_other_sessions("p", "claude_code_new", "p-1"),
+            "nothing left to retire"
         );
     }
 

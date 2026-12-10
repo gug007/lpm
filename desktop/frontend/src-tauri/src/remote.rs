@@ -82,6 +82,7 @@ pub(crate) mod relayed;
 mod reminders;
 mod review;
 mod agent_screen;
+mod screen;
 mod agent_status;
 mod rewind;
 mod signin;
@@ -387,6 +388,7 @@ struct Ring {
     buf: VecDeque<u8>,
     base: u64,
     modes: crate::ptymodes::Modes,
+    screen: screen::Screen,
 }
 
 impl Ring {
@@ -800,13 +802,15 @@ impl RemoteHub {
         (text, r.total())
     }
 
-    /// Append a chunk of a terminal's output, returning the stream offset it ends
-    /// at. The oldest bytes fall off once the ring is full; `base` tracks them so
-    /// offsets stay absolute for the terminal's whole life.
-    fn ring_push(&self, id: &str, text: &str) -> u64 {
+    /// Append a chunk of a terminal's output, drawn on a screen of `size`,
+    /// returning the stream offset it ends at. The oldest bytes fall off once the
+    /// ring is full; `base` tracks them so offsets stay absolute for the
+    /// terminal's whole life.
+    fn ring_push(&self, id: &str, text: &str, size: (u16, u16)) -> u64 {
         let mut rings = self.inner.rings.lock().unwrap();
         let ring = rings.entry(id.to_string()).or_default();
         ring.modes.feed(text.as_bytes());
+        ring.screen.feed(text, size);
         ring.buf.extend(text.as_bytes());
         let over = ring.buf.len().saturating_sub(RING_CAP);
         if over > 0 {
@@ -834,6 +838,12 @@ impl RemoteHub {
             .copied()
             .collect();
         Some((String::from_utf8_lossy(&bytes).into_owned(), r.total()))
+    }
+
+    /// `read` of what `id`'s screen shows now, if its output is kept.
+    fn on_screen<T>(&self, id: &str, read: impl FnOnce(&crate::termgrid::Grid) -> T) -> Option<T> {
+        let rings = self.inner.rings.lock().unwrap();
+        rings.get(id).map(|r| read(r.screen.grid()))
     }
 
     fn drop_ring(&self, id: &str) {
@@ -868,17 +878,18 @@ impl RemoteHub {
 
 // --- output tee (called from pty::flush / exit) ------------------------------
 
-/// Append a PTY output chunk to its ring and fan it out to subscribed phones.
-/// A no-op when the server is disabled. Never blocks the reader: the ring append
-/// is a bounded copy and client sends are non-blocking (drop on a full queue).
-pub fn tee_output(app: &AppHandle, id: &str, _project: &str, text: &str) {
+/// Append a PTY output chunk, drawn on a terminal of `size`, to its ring and fan
+/// it out to subscribed phones. A no-op when the server is disabled. Never blocks
+/// the reader: the ring append is a bounded copy and client sends are
+/// non-blocking (drop on a full queue).
+pub fn tee_output(app: &AppHandle, id: &str, _project: &str, text: &str, size: (u16, u16)) {
     let Some(hub) = app.try_state::<RemoteHub>() else {
         return;
     };
     if !keeps_output(app, &hub) {
         return;
     }
-    let off = hub.ring_push(id, text);
+    let off = hub.ring_push(id, text, size);
     // `off` positions the chunk in the terminal's byte stream: a phone uses it to
     // drop what a seed already covered and to notice a gap (this queue drops on
     // overflow) so it can ask for the missing slice.
@@ -6086,7 +6097,6 @@ fn send_alert_pushes(
     client: &reqwest::blocking::Client,
     relay: &str,
     hub: &RemoteHub,
-    app: &AppHandle,
     server_id: &str,
     project: &str,
     project_label: &str,
@@ -6104,7 +6114,7 @@ fn send_alert_pushes(
             if answer::reads_dialog(&job.actions) {
                 let choices = answer::offers_choices(&job.actions);
                 let agent = crate::agentkind::AgentKind::of_key(&job.key).map(|k| k.name());
-                let read = dialog::for_alert(hub, app, &job.terminal_id, choices, agent);
+                let read = dialog::for_alert(hub, &job.terminal_id, choices, agent);
                 job.actions = answer::with_dialog(job.actions, read.as_ref());
                 if let Some(read) = read {
                     detail["dialog"] = read;
@@ -6186,7 +6196,6 @@ fn spawn_deferred_codex_pushes(
             client,
             &relay,
             &hub,
-            &app,
             &server_id,
             &project,
             &project_label,
@@ -6350,7 +6359,7 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
         return;
     }
 
-    let (hub, app, project) = (hub.clone(), app.clone(), project.to_string());
+    let (hub, project) = (hub.clone(), project.to_string());
     std::thread::spawn(move || {
         let Some(client) = relay_client() else {
             return;
@@ -6360,7 +6369,6 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
             client,
             &relay,
             &hub,
-            &app,
             &server_id,
             &project,
             &project_label,
@@ -8278,9 +8286,9 @@ mod tests {
     #[test]
     fn resume_hands_back_only_the_missed_slice() {
         let hub = RemoteHub::default();
-        assert_eq!(hub.ring_push("t1", "hello "), 6);
-        let away_at = hub.ring_push("t1", "world");
-        hub.ring_push("t1", " again");
+        assert_eq!(hub.ring_push("t1", "hello ", (80, 24)), 6);
+        let away_at = hub.ring_push("t1", "world", (80, 24));
+        hub.ring_push("t1", " again", (80, 24));
 
         let (missed, off) = hub.ring_since("t1", away_at).expect("offset still held");
         assert_eq!(missed, " again");
@@ -8293,8 +8301,8 @@ mod tests {
     fn resume_falls_back_to_a_replay_when_the_offset_is_unusable() {
         let hub = RemoteHub::default();
         let big = "x".repeat(RING_CAP);
-        hub.ring_push("t1", "scrolled away");
-        hub.ring_push("t1", &big);
+        hub.ring_push("t1", "scrolled away", (80, 24));
+        hub.ring_push("t1", &big, (80, 24));
 
         // Older than the ring still holds — only a full replay can resync.
         assert!(hub.ring_since("t1", 0).is_none());
@@ -8307,7 +8315,7 @@ mod tests {
     #[test]
     fn seed_replays_the_recent_tail_from_a_clean_row() {
         let hub = RemoteHub::default();
-        hub.ring_push("t1", "line one\nline two\n");
+        hub.ring_push("t1", "line one\nline two\n", (80, 24));
         assert_eq!(
             hub.ring_seed("t1"),
             ("line one\nline two\n".to_string(), 18),
@@ -8317,8 +8325,8 @@ mod tests {
         // Past the seed cap the replay is trimmed to the tail, dropping the
         // partial first line so it starts on a row boundary.
         let filler = "y".repeat(SEED_CAP);
-        hub.ring_push("t1", &filler);
-        hub.ring_push("t1", "\ntail");
+        hub.ring_push("t1", &filler, (80, 24));
+        hub.ring_push("t1", "\ntail", (80, 24));
         let (data, off) = hub.ring_seed("t1");
         assert_eq!(data, "tail");
         assert_eq!(off, 18 + SEED_CAP as u64 + 5);

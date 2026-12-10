@@ -13,6 +13,16 @@ final class CodeBlockRunTests: XCTestCase {
         XCTAssertTrue(prose)
     }
 
+    /// The desktop's codeWrap.test.ts.
+    func testCodeOffersWrapOnceALineRunsPastFortyCharacters() {
+        let line = { (length: Int) in String(repeating: "x", count: length) }
+        XCTAssertFalse(MarkdownCodeInfo.offersWrap(line(40)))
+        XCTAssertTrue(MarkdownCodeInfo.offersWrap(line(41)))
+        XCTAssertTrue(MarkdownCodeInfo.offersWrap("a\n\(line(41))\nb"))
+        XCTAssertTrue(MarkdownCodeInfo.offersWrap("a\nb\n\(line(41))"))
+        XCTAssertFalse(MarkdownCodeInfo.offersWrap("\(line(40))\n\(line(40))\n"))
+    }
+
     /// The desktop's codeBlockInfo.test.ts.
     func testAFenceNamesTheFileItShowsOnItsLanguageInItsPlaceOrAfterIt() {
         XCTAssertEqual(MarkdownCodeInfo.of("```ts:src/auth.ts:40").language, "ts")

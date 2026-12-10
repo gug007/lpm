@@ -52,6 +52,11 @@ impl Grid {
         self.track_faint = true;
     }
 
+    /// The screen's rows as drawn, faint cells and all, on a grid that tracks them.
+    pub fn drawn_rows(&self) -> Vec<String> {
+        self.screen.iter().map(|row| row.text_with(false)).collect()
+    }
+
     /// The highlighted cells' text on screen row `row`, left to right.
     pub fn lit_text(&self, row: usize) -> String {
         let Some(row) = self.screen.get(row) else {

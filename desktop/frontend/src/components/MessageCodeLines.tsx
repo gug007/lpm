@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { ensureLang, tokenizeLines, tokenStyle, type Token } from "../highlight";
 import { isPlainTextLang, isProseLang } from "./codeBlockInfo";
 import { CodeRevealContext } from "./codeRun";
+import { useCodeWrap } from "./codeWrap";
 import { renderWithLinks } from "./messageLinks";
 
 // Past this many lines a block folds to its first fifteen or so.
@@ -10,10 +11,12 @@ const FOLD_LINES = 25;
 
 // A code block's lines, coloured once their language loads. A long one folds
 // behind a fade that says how many lines it has, and shows them all while Find
-// looks through the words.
+// looks through the words. Long lines scroll sideways unless the reader picked
+// Wrap.
 export function MessageCodeLines({ code, lang }: { code: string; lang: string }) {
   const [lines, setLines] = useState<Token[][] | null>(null);
   const revealed = useContext(CodeRevealContext);
+  const wrapped = useCodeWrap();
   const [whole, setWhole] = useState(false);
 
   useEffect(() => {
@@ -44,7 +47,7 @@ export function MessageCodeLines({ code, lang }: { code: string; lang: string })
   }, [code]);
   const folds = count > FOLD_LINES && !revealed;
   const folded = folds && !whole;
-  const wrap = isProseLang(lang) ? "whitespace-pre-wrap break-words" : "overflow-x-auto";
+  const wrap = isProseLang(lang) || wrapped ? "whitespace-pre-wrap break-words" : "overflow-x-auto";
   return (
     <>
       <div className="relative">

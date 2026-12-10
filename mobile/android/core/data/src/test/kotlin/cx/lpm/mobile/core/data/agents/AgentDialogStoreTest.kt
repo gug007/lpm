@@ -60,18 +60,26 @@ class AgentDialogStoreTest {
         assertEquals(3, socket.sentOf("agentDialog").size)
 
         socket.dialog()
-        settleAlive(socket, 30_000)
-        assertEquals("a dialog on screen ends the asking", 3, socket.sentOf("agentDialog").size)
+        settleAlive(socket, 6_000)
+        assertEquals(
+            "a dialog on screen ends the quick asking",
+            3,
+            socket.sentOf("agentDialog").size
+        )
+        settleAlive(socket, 1_000)
+        assertEquals("then it's looked at every few seconds", 4, socket.sentOf("agentDialog").size)
         assertEquals("d-1", store.state.value.read("t-1", KEY)?.dialog?.id)
         assertNull("another report's dialog isn't this row's", store.state.value.read("t-1", "x"))
     }
 
     @Test
-    fun `follow gives up after five tries`() = runTest {
+    fun `follow tries five times, then looks every few seconds`() = runTest {
         val (socket, store) = ready()
         backgroundScope.launch { store.follow("api", "t-1", KEY) }
-        settleAlive(socket, 60_000)
+        settleAlive(socket, 30_000)
         assertEquals(5, socket.sentOf("agentDialog").size)
+        settleAlive(socket, 3_000)
+        assertEquals(6, socket.sentOf("agentDialog").size)
     }
 
     @Test

@@ -174,20 +174,20 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             // An alert that named the choice Allow approves (a Mac that read the
             // dialog) is answered only while Enter still picks that choice.
             if r.action == ALLOW && !r.dialog.is_empty() {
-                super::dialog::allow_still_shown(hub, app, &r.terminal, &r.dialog, &r.option)?;
+                super::dialog::allow_still_shown(hub, &r.terminal, &r.dialog, &r.option)?;
             }
             let key = if r.action == ALLOW { "\r" } else { "\x1b" };
             crate::pty::remote_write(app, &r.terminal, key).map_err(|_| gone())
         }
         PICK => {
             still_asked(&entries, r)?;
-            let keys = super::dialog::still_shown(hub, app, &r.terminal, &r.dialog, &r.option)?;
+            let keys = super::dialog::still_shown(hub, &r.terminal, &r.dialog, &r.option)?;
             crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())
         }
         FORM => {
             still_asked(&entries, r)?;
             let action = r.form.as_ref().ok_or("This answer isn't one lpm knows.")?;
-            let writes = super::dialog::form_still_shown(hub, app, &r.terminal, &r.dialog, action)?;
+            let writes = super::dialog::form_still_shown(hub, &r.terminal, &r.dialog, action)?;
             write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP)
         }
         MCP_FORM => {
@@ -197,14 +197,13 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
                 .as_ref()
                 .ok_or("This answer isn't one lpm knows.")?;
             let writes =
-                super::dialog::mcp_form_still_shown(hub, app, &r.terminal, &r.dialog, action)?;
+                super::dialog::mcp_form_still_shown(hub, &r.terminal, &r.dialog, action)?;
             write_apart(app, &r.terminal, &writes, MCP_FORM_WRITE_GAP)
         }
         INPUT => {
             still_asked(&entries, r)?;
             let writes = super::dialog::input_still_shown(
                 hub,
-                app,
                 &r.terminal,
                 &r.dialog,
                 &r.option,

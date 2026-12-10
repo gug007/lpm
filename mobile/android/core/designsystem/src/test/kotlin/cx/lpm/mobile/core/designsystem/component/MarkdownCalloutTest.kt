@@ -1,7 +1,9 @@
 package cx.lpm.mobile.core.designsystem.component
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -29,10 +31,10 @@ class MarkdownCalloutTest {
     }
 
     @Test
-    fun aPlainQuoteStaysAsItWas() {
-        val blocks = MarkdownBlock.parse("Before\n> Quoted words.")
-        assertEquals(1, blocks.size)
-        assertEquals("Before\n> Quoted words.", blocks[0].text)
+    fun aPlainQuoteIsAQuoteNotACallout() {
+        val blocks = MarkdownBlock.parse("Before\n> Quoted words.", labels = true)
+        assertEquals(listOf("Before", "Quoted words."), blocks.map { it.text })
+        assertEquals(MarkdownBlock.Kind.Quote, blocks[1].kind)
     }
 
     @Test
@@ -99,6 +101,16 @@ class MarkdownCalloutTest {
         )
         assertNull(MarkdownCodeInfo.of("```shell-session with words").file)
         assertEquals("", MarkdownCodeInfo.of("```").language)
+    }
+
+    @Test
+    fun codeOffersWrapOnceALineRunsPastFortyCharacters() {
+        val line = { length: Int -> "x".repeat(length) }
+        assertFalse(MarkdownCodeInfo.offersWrap(line(40)))
+        assertTrue(MarkdownCodeInfo.offersWrap(line(41)))
+        assertTrue(MarkdownCodeInfo.offersWrap("a\n${line(41)}\nb"))
+        assertTrue(MarkdownCodeInfo.offersWrap("a\nb\n${line(41)}"))
+        assertFalse(MarkdownCodeInfo.offersWrap("${line(40)}\n${line(40)}\n"))
     }
 
     @Test

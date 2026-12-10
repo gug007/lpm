@@ -128,7 +128,7 @@ pub(crate) fn adopt_hosted(
     }
     let parts = crate::termhosted::open(&info.id, None, info.cols, info.rows)?;
     if crate::remote::records_output(app) {
-        seed_viewers(app, &info.id, &meta.project, parts.offset);
+        seed_viewers(app, &info.id, &meta.project, parts.offset, (info.cols, info.rows));
     }
     if let Some(serial) = info.id.rsplit('-').next().and_then(|n| n.parse::<u64>().ok()) {
         state.counter.fetch_max(serial, Ordering::SeqCst);
@@ -149,12 +149,12 @@ pub(crate) fn adopt_hosted(
 /// Phones and peer Macs replay a terminal from their own record of its output,
 /// which a restarted app starts empty: it begins with the host's replay instead,
 /// ahead of anything live, as the reader hasn't started.
-fn seed_viewers(app: &AppHandle, id: &str, project: &str, upto: u64) {
+fn seed_viewers(app: &AppHandle, id: &str, project: &str, upto: u64, size: (u16, u16)) {
     let seed = crate::termhosted::replay(id, upto, REPLAY_CAP).unwrap_or_default();
     if seed.is_empty() {
         return;
     }
-    crate::remote::tee_output(app, id, project, &seed);
+    crate::remote::tee_output(app, id, project, &seed, size);
     crate::peer::tee_output(app, id, project, &seed);
 }
 

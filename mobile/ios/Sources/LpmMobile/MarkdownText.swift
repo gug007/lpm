@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A dependency-free renderer for the markdown subset lpm documents actually use:
-/// ATX headings, bullet and numbered lists, fenced code blocks, thematic breaks,
-/// and inline code / bold / italic. Block structure is parsed here; inline spans
+/// ATX headings, bullet, numbered and task lists, quotes, pipe tables, fenced code
+/// blocks, thematic breaks, and inline code / bold / italic. Block structure is parsed here; inline spans
 /// are handed to Foundation's own markdown parser, so emphasis and escaping match
 /// the rest of the platform.
 struct MarkdownText: View {
@@ -44,7 +44,8 @@ struct MarkdownText: View {
             case .rule: return ""
             case .listItem(let marker, let depth): return String(repeating: "  ", count: depth) + marker + " " + words
             case .callout(let kind): return kind.label + ": " + words
-            case .heading, .paragraph: return words
+            case .table(let table): return ([table.header] + table.rows).map { $0.joined(separator: "\t") }.joined(separator: "\n")
+            case .heading, .paragraph, .quote: return words
             }
         }
         .joined(separator: "\n")
@@ -81,9 +82,16 @@ struct MarkdownText: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .listItem(let marker, let depth):
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text(marker)
-                    .font(.callout.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                if let done = MarkdownBlock.task(marker) {
+                    Image(systemName: done ? "checkmark.square.fill" : "square")
+                        .font(.callout)
+                        .foregroundStyle(done ? Color.accentColor : .secondary)
+                        .accessibilityLabel(done ? "Done" : "Not done")
+                } else {
+                    Text(marker)
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
                 Text(MarkdownInline.render(block.text, link: link))
                     .font(.callout)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -100,6 +108,14 @@ struct MarkdownText: View {
                     .font(.callout)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+        case .quote:
+            Text(MarkdownInline.render(block.text, link: link))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .modifier(MarkdownQuoteBar())
+        case .table(let table):
+            MarkdownTableView(table: table, link: link)
         case .code(let wraps, let language, let file):
             MarkdownCodeBlock(code: block.text, language: language, file: file, wraps: wraps, run: run, link: link,
                               reading: block.id == speakingBlock)
@@ -139,6 +155,10 @@ struct MarkdownBlock: Identifiable {
         case listItem(marker: String, depth: Int)
         /// A note, tip or warning the words call out, its text the words after its kind.
         case callout(CalloutKind)
+        /// A quote that's no alert, its words set off by a bar.
+        case quote
+        /// A pipe table, its text the lines it was written in.
+        case table(MarkdownTable)
         /// A fence, with the language and file it names; `wraps` when it has no
         /// language, or a prose one.
         case code(wraps: Bool, language: String, file: CodeFile?)
@@ -150,6 +170,15 @@ struct MarkdownBlock: Identifiable {
     let text: String
 
     var isCode: Bool { if case .code = kind { return true }; return false }
+
+    /// The markers of a task list's items, `- [x]` and `- [ ]`.
+    static let doneMarker = "☑"
+    static let openMarker = "☐"
+
+    /// Whether a list item's marker is a ticked task, an open one, or no task's.
+    static func task(_ marker: String) -> Bool? {
+        marker == doneMarker ? true : marker == openMarker ? false : nil
+    }
 
     /// A fence of plain words, with no language or a text one, which reading aloud reads.
     var isPlainText: Bool {
@@ -165,12 +194,15 @@ extension MarkdownBlock {
     /// these documents use them as real breaks. A quote that opens with one of
     /// GitHub's alerts, `> [!WARNING]`, is a callout; given `labels`, so is a
     /// paragraph that opens with a kind's name and a colon, as an agent writes one.
+    /// A paragraph's line followed by a delimiter row opens a table, which runs
+    /// while lines have cells.
     static func parse(_ source: String, labels: Bool = false) -> [MarkdownBlock] {
         var blocks: [MarkdownBlock] = []
         var paragraph: [String] = []
         var quote: [String] = []
         var fenced: [String]?
         var fenceOpening = ""
+        var table: (rows: MarkdownTable, lines: [String])?
         var nextId = 0
 
         func emit(_ kind: Kind, _ text: String) {
@@ -189,20 +221,33 @@ extension MarkdownBlock {
         }
         func flushQuote() {
             guard let first = quote.first else { return }
+            flushParagraph()
             if let alert = CalloutKind.alert(first) {
-                flushParagraph()
                 let rest = quote.dropFirst().drop { $0.isEmpty }
                 let title = alert.title.isEmpty ? [] : ["**\(alert.title)**"]
                 emit(.callout(alert.kind), (title + rest).joined(separator: "\n"))
             } else {
-                paragraph += quote.map { "> " + $0 }
+                emit(.quote, quote.joined(separator: "\n").trimmingCharacters(in: .newlines))
             }
             quote = []
+        }
+        func flushTable() {
+            guard let open = table else { return }
+            emit(.table(open.rows), open.lines.joined(separator: "\n"))
+            table = nil
         }
 
         for line in source.components(separatedBy: "\n") {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
 
+            if var open = table {
+                if open.rows.add(trimmed) {
+                    open.lines.append(trimmed)
+                    table = open
+                    continue
+                }
+                flushTable()
+            }
             if fenced == nil, trimmed.hasPrefix(">") {
                 quote.append(trimmed.dropFirst().trimmingCharacters(in: .whitespaces))
                 continue
@@ -227,6 +272,12 @@ extension MarkdownBlock {
                 flushParagraph()
                 continue
             }
+            if let header = paragraph.last, let opened = MarkdownTable.opening(header: header, delimiter: trimmed) {
+                paragraph.removeLast()
+                flushParagraph()
+                table = (opened, [header, trimmed])
+                continue
+            }
             if isRule(trimmed) {
                 flushParagraph()
                 emit(.rule, "")
@@ -246,6 +297,7 @@ extension MarkdownBlock {
         }
 
         if let open = fenced { emit(codeKind(fenceOpening), open.joined(separator: "\n")) }
+        flushTable()
         flushQuote()
         flushParagraph()
         return blocks
@@ -285,7 +337,12 @@ extension MarkdownBlock {
         if let first = body.first, first == "-" || first == "*" || first == "+" {
             let rest = body.dropFirst()
             guard rest.first == " " else { return nil }
-            return ("•", depth, rest.trimmingCharacters(in: .whitespaces))
+            let text = rest.trimmingCharacters(in: .whitespaces)
+            for (box, marker) in [("[ ]", openMarker), ("[x]", doneMarker), ("[X]", doneMarker)]
+                where text == box || text.hasPrefix(box + " ") {
+                return (marker, depth, text.dropFirst(box.count).trimmingCharacters(in: .whitespaces))
+            }
+            return ("•", depth, text)
         }
 
         let digits = body.prefix { $0.isNumber }
@@ -297,36 +354,7 @@ extension MarkdownBlock {
     }
 }
 
-// MARK: - Inline spans
-
-private enum MarkdownInline {
-    /// Emphasis and links are left to SwiftUI's own handling of the parsed
-    /// presentation intents; only inline code needs painting, since a code span
-    /// carries no font of its own.
-    static func render(_ text: String, link: ((String) -> URL?)? = nil) -> AttributedString {
-        let options = AttributedString.MarkdownParsingOptions(
-            allowsExtendedAttributes: true,
-            interpretedSyntax: .inlineOnlyPreservingWhitespace,
-            failurePolicy: .returnPartiallyParsedIfPossible)
-        guard var attributed = try? AttributedString(markdown: text, options: options) else {
-            return AttributedString(text)
-        }
-        let runs = attributed.runs.map { ($0.range, $0.inlinePresentationIntent ?? []) }
-        for (range, intent) in runs {
-            if intent.contains(.code) {
-                attributed[range].font = .system(.callout, design: .monospaced)
-                attributed[range].foregroundColor = SwiftUI.Color.accentColor
-            }
-            // A file a step touched, named in code or bold, opens it.
-            if let link, intent.contains(.code) || intent.contains(.stronglyEmphasized),
-               let url = link(String(attributed[range].characters)) {
-                attributed[range].link = url
-                attributed[range].underlineStyle = .single
-            }
-        }
-        return attributed
-    }
-}
+// MARK: - Reading taps
 
 /// While a message is read aloud, a tap on one of its spoken blocks reads on from there.
 private struct TapRead: ViewModifier {
@@ -335,7 +363,7 @@ private struct TapRead: ViewModifier {
 
     private var spoken: Bool {
         switch block.kind {
-        case .heading, .paragraph, .listItem, .callout: return true
+        case .heading, .paragraph, .listItem, .callout, .quote, .table: return true
         case .code, .rule: return false
         }
     }

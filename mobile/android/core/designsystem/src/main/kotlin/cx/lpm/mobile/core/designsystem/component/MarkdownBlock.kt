@@ -15,6 +15,12 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
         /** A note, tip or warning the words call out, its text the words after its kind. */
         data class Callout(val kind: CalloutKind) : Kind
 
+        /** A quote that's no alert, its words set off by a bar. */
+        data object Quote : Kind
+
+        /** A pipe table, its text the lines it was written in. */
+        data class Table(val table: MarkdownTable) : Kind
+
         /**
          * A fence, with the [language] and [file] it names; [wraps] when it has no
          * language, or a prose one.
@@ -32,13 +38,25 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
         get() = (kind as? Kind.Code)?.language?.lowercase() in plainTextLanguages
 
     companion object {
+        /** The markers of a task list's items, `- [x]` and `- [ ]`. */
+        const val DONE_MARKER = "☑"
+        const val OPEN_MARKER = "☐"
+
+        /** Whether a list item's marker is a ticked task, an open one, or no task's. */
+        fun task(marker: String): Boolean? = when (marker) {
+            DONE_MARKER -> true
+            OPEN_MARKER -> false
+            else -> null
+        }
+
         /**
          * One pass over the lines: a fence swallows everything up to its closing fence,
          * a blank line ends a paragraph, and anything unrecognized is paragraph text.
          * Soft line breaks inside a paragraph are kept: these documents use them as
          * real breaks. A quote that opens with one of GitHub's alerts, `> [!WARNING]`,
          * is a callout; given [labels], so is a paragraph that opens with a kind's name
-         * and a colon, as an agent writes one.
+         * and a colon, as an agent writes one. A paragraph's line followed by a delimiter
+         * row opens a table, which runs while lines have cells.
          */
         fun parse(source: String, labels: Boolean = false): List<MarkdownBlock> {
             val blocks = mutableListOf<MarkdownBlock>()
@@ -46,6 +64,8 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
             val quote = mutableListOf<String>()
             var fenced: MutableList<String>? = null
             var fenceOpening = ""
+            var table: MarkdownTable? = null
+            val tableLines = mutableListOf<String>()
 
             fun emit(kind: Kind, text: String) {
                 blocks += MarkdownBlock(blocks.size, kind, text)
@@ -65,27 +85,49 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
 
             fun flushQuote() {
                 val first = quote.firstOrNull() ?: return
+                flushParagraph()
                 val alert = CalloutKind.alert(first)
                 if (alert != null) {
-                    flushParagraph()
                     val (kind, title) = alert
                     val rest = quote.drop(1).dropWhile { it.isEmpty() }
                     val titled = if (title.isEmpty()) emptyList() else listOf("**$title**")
                     emit(Kind.Callout(kind), (titled + rest).joinToString("\n"))
                 } else {
-                    paragraph += quote.map { "> $it" }
+                    emit(Kind.Quote, quote.joinToString("\n").trim('\n'))
                 }
                 quote.clear()
             }
 
+            fun flushTable() {
+                val rows = table ?: return
+                emit(Kind.Table(rows), tableLines.joinToString("\n"))
+                table = null
+                tableLines.clear()
+            }
+
             for (line in source.split("\n")) {
                 val trimmed = line.trimSpaces()
+                val rows = table
+                if (rows != null) {
+                    val next = rows.adding(trimmed)
+                    if (next != null) {
+                        table = next
+                        tableLines += trimmed
+                        continue
+                    }
+                    flushTable()
+                }
                 val open = fenced
                 if (open == null && trimmed.startsWith(">")) {
                     quote += trimmed.drop(1).trimSpaces()
                     continue
                 }
                 if (open == null) flushQuote()
+                val opened = if (open == null && trimmed.isNotEmpty()) {
+                    paragraph.lastOrNull()?.let { MarkdownTable.opening(it, trimmed) }
+                } else {
+                    null
+                }
                 when {
                     trimmed.startsWith("```") || trimmed.startsWith("~~~") -> if (open != null) {
                         emit(code(fenceOpening), open.joinToString("\n"))
@@ -99,6 +141,13 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
                     open != null -> open += line
 
                     trimmed.isEmpty() -> flushParagraph()
+
+                    opened != null -> {
+                        val header = paragraph.removeAt(paragraph.lastIndex)
+                        flushParagraph()
+                        table = opened
+                        tableLines += listOf(header, trimmed)
+                    }
 
                     isRule(trimmed) -> {
                         flushParagraph()
@@ -125,6 +174,7 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
                 }
             }
             fenced?.let { emit(code(fenceOpening), it.joinToString("\n")) }
+            flushTable()
             flushQuote()
             flushParagraph()
             return blocks
@@ -164,7 +214,13 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
             val first = body.firstOrNull() ?: return null
             if (first == '-' || first == '*' || first == '+') {
                 if (body.getOrNull(1) != ' ') return null
-                return Kind.ListItem("•", depth) to body.substring(1).trimSpaces()
+                val text = body.substring(1).trimSpaces()
+                for ((box, marker) in TASK_BOXES) {
+                    if (text == box || text.startsWith("$box ")) {
+                        return Kind.ListItem(marker, depth) to text.drop(box.length).trimSpaces()
+                    }
+                }
+                return Kind.ListItem("•", depth) to text
             }
             val digits = body.takeWhile { it.isDigit() }
             if (digits.isEmpty()) return null
@@ -174,6 +230,9 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
         }
 
         private fun String.trimSpaces(): String = trim(' ', '\t')
+
+        private val TASK_BOXES =
+            listOf("[ ]" to OPEN_MARKER, "[x]" to DONE_MARKER, "[X]" to DONE_MARKER)
 
         private const val MAX_HEADING = 6
         private const val MAX_DEPTH = 3

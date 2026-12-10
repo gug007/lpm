@@ -11,11 +11,11 @@ out="$here/../src/test/resources/ios-parity"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-cp "$ios/SpeechText.swift" "$ios/MarkdownCodeInfo.swift" "$work/"
+cp "$ios/SpeechText.swift" "$ios/MarkdownCodeInfo.swift" "$ios/MarkdownTable.swift" "$work/"
 # The callout kinds the parser names, without their UIKit colour.
 sed -e '/^import UIKit$/d' -e '/var uiColor: UIColor/d' "$ios/MarkdownCallout.swift" > "$work/MarkdownCallout.swift"
 # Only the block parser: the rest of MarkdownText.swift is SwiftUI for iOS.
-sed -n '/^\/\/ MARK: - Blocks/,/^\/\/ MARK: - Inline spans/p' "$ios/MarkdownText.swift" \
+sed -n '/^\/\/ MARK: - Blocks/,/^\/\/ MARK: - Reading taps/p' "$ios/MarkdownText.swift" \
     | sed '$d' > "$work/MarkdownBlock.swift"
 cp "$here/Harness.swift" "$work/main.swift"
 swiftc -O "$work"/*.swift -o "$work/speech-harness"

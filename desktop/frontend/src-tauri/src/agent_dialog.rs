@@ -5,7 +5,9 @@
 // several questions adds tabs, a preview and a note (agent_dialog_form.rs), and
 // Claude Code's questions and plans a text box to answer in
 // (agent_dialog_input.rs).
+#[cfg(test)]
 use crate::termgrid::Grid;
+#[cfg(test)]
 use crate::termvt::Parser;
 use regex::Regex;
 use serde::Serialize;
@@ -85,7 +87,9 @@ pub struct AgentDialog {
     pub mcp_form: Option<McpForm>,
 }
 
-pub use form::{form_writes, read_screen, AgentDialogTab, FormAction};
+pub use form::{dialog_grid, form_writes, read_grid, AgentDialogTab, FormAction};
+#[cfg(test)]
+pub use form::read_screen;
 pub use mcp::{writes as mcp_form_writes, McpForm, McpFormAction};
 pub use input::{input_writes, off_chat_row, off_own_answer};
 
@@ -428,6 +432,7 @@ pub fn fingerprint(dialog: &AgentDialog) -> String {
 }
 
 /// The rows a screen of `cols` × `rows` shows once `output` is drawn on it.
+#[cfg(test)]
 pub fn screen_rows(output: &str, cols: u16, rows: u16) -> Vec<String> {
     let mut grid = Grid::new(cols.into(), rows.into());
     Parser::default().feed(output.as_bytes(), &mut grid);
@@ -436,6 +441,7 @@ pub fn screen_rows(output: &str, cols: u16, rows: u16) -> Vec<String> {
 
 /// `screen_rows`, with what is drawn faint left blank: an agent's input box as
 /// typed, without the suggestion Claude shows faint in it.
+#[cfg(test)]
 pub fn typed_screen_rows(output: &str, cols: u16, rows: u16) -> Vec<String> {
     let mut grid = Grid::new(cols.into(), rows.into());
     grid.track_faint();
@@ -490,3 +496,7 @@ mod titles_tests;
 #[cfg(test)]
 #[path = "agent_dialog_mcp_tests.rs"]
 mod mcp_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_mcp_lower_tests.rs"]
+mod mcp_lower_tests;
