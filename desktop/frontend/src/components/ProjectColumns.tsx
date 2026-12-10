@@ -3,6 +3,7 @@ import { ProjectDetail } from "./ProjectDetail";
 import { useAppStore } from "../store/app";
 import { useSideBySide, useSideBySideColumns } from "../store/sideBySide";
 import { gridShape } from "../sideBySide";
+import { BOARD_CHAT_PANEL } from "./board/BoardChatFrame";
 import type { ProjectInfo } from "../types";
 
 interface ProjectColumnsProps {
@@ -10,6 +11,8 @@ interface ProjectColumnsProps {
   // terminals survive a switch.
   mounted: ProjectInfo[];
   showing: boolean;
+  // The selected project alone, over the board, as a card's chat.
+  modal?: boolean;
   selected: string | null;
   sidebarCollapsed: boolean;
   onStart: (name: string, profile: string) => Promise<void>;
@@ -24,6 +27,7 @@ interface ProjectColumnsProps {
 export function ProjectColumns({
   mounted,
   showing,
+  modal = false,
   selected,
   sidebarCollapsed,
   onStart,
@@ -54,7 +58,9 @@ export function ProjectColumns({
 
   return (
     <div
-      className={split ? "-mx-6 -mb-6 grid min-h-0 flex-1 gap-px bg-[var(--border)]" : "contents"}
+      className={
+        modal ? BOARD_CHAT_PANEL : split ? "-mx-6 -mb-6 grid min-h-0 flex-1 gap-px bg-[var(--border)]" : "contents"
+      }
       style={
         split
           ? {
@@ -67,7 +73,7 @@ export function ProjectColumns({
       {mounted.map((project) => {
         const index = columns.indexOf(project.name);
         const inGrid = split && index >= 0;
-        const shown = showing && (split ? index >= 0 : selected === project.name);
+        const shown = (showing || modal) && (split ? index >= 0 : selected === project.name);
         const focused = !inGrid || selected === project.name;
         return (
           <div
@@ -89,7 +95,7 @@ export function ProjectColumns({
               project={project}
               visible={shown}
               focused={focused}
-              sidebarCollapsed={sidebarCollapsed && (!inGrid || index === 0)}
+              sidebarCollapsed={!modal && sidebarCollapsed && (!inGrid || index === 0)}
               onCloseColumn={inGrid ? () => leave(project.name) : undefined}
               onStart={onStart}
               onToggleService={onToggleService}

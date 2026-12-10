@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ConfigEditor } from "../ConfigEditor";
 import { AIButton } from "../ui/AIButton";
 import { AlertCircleIcon, SettingsIcon } from "../icons";
+import { COLLAPSED_HEADER_INSET } from "../collapsedInset";
 import { configProblems } from "../../configProblems";
 import { useAIPicker } from "../../hooks/useAIPicker";
 
@@ -39,7 +40,7 @@ export function ConfigErrorView({
 
   return (
     <div className="flex h-full flex-col">
-      <div className={`app-drag flex items-center gap-4 -mx-3 py-1 transition-[padding] duration-200 ${sidebarCollapsed ? "pl-[100px] native-chrome:pl-8" : ""}`}>
+      <div className={`app-drag flex items-center gap-4 -mx-3 py-1 transition-[padding] duration-200 ${sidebarCollapsed ? COLLAPSED_HEADER_INSET : ""}`}>
         {showProjectName && (
           <h1 className="shrink-0 text-xl font-semibold tracking-tight">{projectName}</h1>
         )}

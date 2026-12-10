@@ -3,6 +3,8 @@ import { RunAfterArmDialog } from "./components/RunAfterArmDialog";
 import { startRunAfterRunner } from "./runAfter/runner";
 import { Sidebar } from "./components/Sidebar";
 import { ProjectColumns } from "./components/ProjectColumns";
+import { BoardView } from "./components/board/BoardView";
+import { useBoard } from "./store/board";
 import { GlobalTerminalsView } from "./components/GlobalTerminalsView";
 import { StatsView } from "./components/StatsView";
 import { PortsView } from "./components/ports/PortsView";
@@ -119,6 +121,7 @@ export default function App() {
   const sidebarOrder = useAppStore((s) => s.sidebarOrder);
   const selected = useAppStore((s) => s.selected);
   const view = useAppStore((s) => s.view);
+  const boardChatOpen = useBoard((s) => s.chat !== null) && view === "board";
   const usageOpen = useAppStore((s) => s.usageOpen);
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const visited = useAppStore((s) => s.visited);
@@ -421,11 +424,13 @@ export default function App() {
           {view === "todos" && <TodosView />}
           {isScheduledView && <ScheduledView />}
           {view === "shared" && <SharedTabView />}
+          {view === "board" && <BoardView />}
           {view === "projects" && selectedProject?.archived && <ArchivedProjectBar project={selectedProject} />}
           {view === "projects" && selectedProject && <PeerLinkStrip project={selected} peers={peerState.peers} />}
           <ProjectColumns
             mounted={visitedProjects}
             showing={view === "projects"}
+            modal={boardChatOpen}
             selected={selected}
             sidebarCollapsed={sidebarCollapsed}
             onStart={startProject}

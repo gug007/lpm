@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import { useIsFullscreen } from "../hooks/useIsFullscreen";
 import { useAppStore } from "../store/app";
-import { collapsedTitleInset } from "./MainTopBar";
+import { collapsedTitleInset } from "./collapsedInset";
 import { PageHeader } from "./ui/PageHeader";
 
 // The column an app-wide page keeps its header and content to, as wide as a
@@ -17,8 +17,8 @@ export const GLOBAL_SCROLL =
 // beyond the room the centered column leaves (see collapsedTitleInset).
 function collapsedColumnInset(isFullscreen: boolean): string {
   return isFullscreen
-    ? "pl-[clamp(0px,20px-(100%-848px)/2,20px)]"
-    : "pl-[clamp(0px,88px-(100%-848px)/2,88px)] native-chrome:pl-[clamp(0px,20px-(100%-848px)/2,20px)]";
+    ? "pl-[clamp(0px,44px-(100%-848px)/2,44px)]"
+    : "pl-[clamp(0px,112px-(100%-848px)/2,112px)] native-chrome:pl-[clamp(0px,44px-(100%-848px)/2,44px)]";
 }
 
 // The header of an app-wide page (Stats, Ports, Automations), in the window's

@@ -10,6 +10,9 @@ interface SidebarRowPrProps {
   stateWord: boolean;
   // The sidebar's row opens it on a click; the Row builder's copy stays still.
   opens: boolean;
+  // In place of its state's colour, and a line under its title on hover.
+  color?: string;
+  note?: string;
 }
 
 function prTextColor(pr: PullRequestInfo): string {
@@ -20,17 +23,18 @@ function prTextColor(pr: PullRequestInfo): string {
 }
 
 /** A row's pull request: its number in its state's colour. */
-export function SidebarRowPr({ pr, chip, stateWord, opens }: SidebarRowPrProps) {
+export function SidebarRowPr({ pr, chip, stateWord, opens, color, note }: SidebarRowPrProps) {
   const look = prLook(pr);
   const words = prWords(pr);
   const text = `${words.ref(pr.number)}${stateWord ? ` ${look.label}` : ""}`;
   const className = `shrink-0 font-semibold tabular-nums ${
     chip ? "inline-flex h-4 items-center rounded border border-current px-1 leading-none" : ""
   }`;
-  const style = { color: prTextColor(pr) };
+  const style = { color: color ?? prTextColor(pr) };
+  const title = `${look.label}: ${pr.title}${note ? `\n${note}` : ""}`;
   if (!opens) {
     return (
-      <span className={className} style={style} title={`${look.label}: ${pr.title}`}>
+      <span className={className} style={style} title={title}>
         {text}
       </span>
     );
@@ -45,7 +49,7 @@ export function SidebarRowPr({ pr, chip, stateWord, opens }: SidebarRowPrProps) 
       }}
       onPointerDown={quiet}
       onDoubleClick={quiet}
-      title={`${look.label}: ${pr.title}`}
+      title={title}
       aria-label={`Open ${words.noun} ${words.ref(pr.number)} on ${words.site}`}
       className={`${className} cursor-pointer hover:underline`}
       style={style}

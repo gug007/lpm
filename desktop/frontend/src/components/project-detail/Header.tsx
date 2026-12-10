@@ -2,6 +2,7 @@ import { type MouseEvent, type ReactNode, type RefObject } from "react";
 import { LaptopIcon } from "../connections/LaptopIcon";
 import { SquareTerminal } from "lucide-react";
 import { NAME_BADGE } from "./nameBadge";
+import { COLLAPSED_HEADER_INSET } from "../collapsedInset";
 
 interface HeaderProps {
   projectName: string;
@@ -43,7 +44,7 @@ export function Header({
   alignTop = false,
   onRowContextMenu,
 }: HeaderProps) {
-  const indent = sidebarCollapsed ? "pl-[100px] native-chrome:pl-8" : "";
+  const indent = sidebarCollapsed ? COLLAPSED_HEADER_INSET : "";
   const align = alignTop ? "items-start" : "items-center";
   return (
     <>

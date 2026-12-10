@@ -138,6 +138,7 @@ export type RemoteTerminalOp =
 
 export type View =
   | "projects"
+  | "board"
   | "todos"
   | "terminals"
   | "stats"

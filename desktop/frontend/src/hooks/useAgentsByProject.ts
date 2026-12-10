@@ -1,0 +1,41 @@
+import { useMemo } from "react";
+import { hiddenKeys, useArchivingAgents } from "../agentArchive";
+import { pastTabNamesFor } from "../pastTabNames";
+import type { SidebarAgentRow } from "../sidebarAgents";
+import { pinnedAgentTabsOf } from "../sidebarPinnedAgents";
+import { sidebarAgentRows } from "../sidebarSeenAgents";
+import { useSavedTabTitles } from "../store/savedTabTitles";
+import { DEFAULT_SHOW_PINNED_AGENT_TABS, useSettingsStore } from "../store/settings";
+import { useTerminalTargets } from "../store/terminalTargets";
+import { useTerminalTitles } from "../store/terminalTitles";
+import type { ProjectInfo } from "../types";
+
+/** Every project's agent rows as the sidebar lists them, by project name: the
+ *  sidebar and the board read the same rows. */
+export function useAgentsByProject(projects: readonly ProjectInfo[]): Map<string, SidebarAgentRow[]> {
+  // Only a project this window has open publishes its tab names; the rest fall
+  // back to naming their agent.
+  const terminalTitles = useTerminalTitles((s) => s.byProject);
+  const savedTitles = useSavedTabTitles((s) => s.byProject);
+  const terminalTargets = useTerminalTargets((s) => s.byProject);
+  const keepPinned = useSettingsStore((s) => s.showPinnedAgentTabs ?? DEFAULT_SHOW_PINNED_AGENT_TABS);
+  const archiving = useArchivingAgents((s) => s.hidden);
+  // The clamp inside `projectAgentRows` only reads `now` against timestamps that
+  // change with `projects`, so pinning it to this memo costs nothing.
+  return useMemo(() => {
+    const now = Date.now();
+    return new Map(
+      projects.map((p) => [
+        p.name,
+        sidebarAgentRows(
+          p,
+          now,
+          terminalTitles[p.name] ?? savedTitles[p.name],
+          hiddenKeys(archiving, p.name),
+          terminalTitles[p.name] ? undefined : pastTabNamesFor(p.name, p.statusEntries, p.seenEntries),
+          { ...pinnedAgentTabsOf(p.name, terminalTargets[p.name]), keep: keepPinned },
+        ),
+      ]),
+    );
+  }, [projects, terminalTitles, savedTitles, archiving, terminalTargets, keepPinned]);
+}

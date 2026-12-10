@@ -1,14 +1,7 @@
 import { type CSSProperties } from "react";
 import { chordLabel } from "../keys";
+import { BoardToggleButton } from "./BoardToggleButton";
 import { SidebarIcon } from "./icons";
-
-// Where a page title in the title-bar row starts while the sidebar is folded
-// away: just past the expand button below, which sits after the traffic lights
-// (85px + 20px + a 7px gap), or at the window's edge in fullscreen and with
-// native chrome (12px + 20px + 12px).
-export function collapsedTitleInset(isFullscreen: boolean): string {
-  return isFullscreen ? "pl-11" : "pl-[112px] native-chrome:pl-11";
-}
 
 export function MainTopBar({
   sidebarCollapsed,
@@ -22,7 +15,7 @@ export function MainTopBar({
   return (
     <div className="app-drag flex h-2 shrink-0 items-center">
       <div
-        className={`absolute top-[18px] native-chrome:top-[16px] z-10 ${isFullscreen ? "left-3" : "left-[85px] native-chrome:left-3"} ${sidebarCollapsed ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+        className={`absolute top-[18px] native-chrome:top-[16px] z-10 flex items-center gap-1 ${isFullscreen ? "left-3" : "left-[85px] native-chrome:left-3"} ${sidebarCollapsed ? "opacity-100" : "opacity-0 pointer-events-none"}`}
       >
         <button
           onClick={onExpand}
@@ -32,6 +25,7 @@ export function MainTopBar({
         >
           <SidebarIcon />
         </button>
+        <BoardToggleButton />
       </div>
     </div>
   );

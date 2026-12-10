@@ -17,16 +17,14 @@ import { ProjectStatusLight } from "./ProjectStatusLight";
 import { projectNoteLine } from "./projectNoteLine";
 import { RowMenuButton } from "./RowMenuButton";
 import { DEFAULT_SHOW_PINNED_AGENT_TABS, getSettings, saveSettings, useSettingsStore } from "../store/settings";
-import { useTerminalTargets } from "../store/terminalTargets";
-import { foldAgentRows, pinnedAgentTabsOf } from "../sidebarPinnedAgents";
+import { foldAgentRows } from "../sidebarPinnedAgents";
 import { type RemoteTerminalOp, useAppStore } from "../store/app";
 import { useTabShares } from "../store/tabShares";
 import { pickClaudeAccount } from "../store/claudeAccountPick";
 import { openClaudeAccountSettings } from "../store/claudeAccountPin";
 import { useClaudePoolStore } from "../store/claudePool";
 import { useTerminalTitles } from "../store/terminalTitles";
-import { useSavedTabTitles } from "../store/savedTabTitles";
-import { pastTabNamesFor } from "../pastTabNames";
+import { useAgentsByProject } from "../hooks/useAgentsByProject";
 import { EventsOn } from "../../bridge/runtime";
 import { GetVersion, SetClipboardText } from "../../bridge/commands";
 import {
@@ -38,8 +36,6 @@ import {
 } from "../types";
 import { computeProjectStatus, rowNameClass } from "../agentStatus";
 import { agentOnScreen, sidebarProjectAlert, type SidebarAgentRow } from "../sidebarAgents";
-import { sidebarAgentRows } from "../sidebarSeenAgents";
-import { hiddenKeys, useArchivingAgents } from "../agentArchive";
 import { askClose, busyInRow } from "../closeGuard";
 import { useArchiveAgentShortcut } from "../hooks/useArchiveAgentShortcut";
 import { useCollapsedAgents, useCollapsedDecks } from "../sidebarCollapsed";
@@ -56,6 +52,7 @@ import { SidebarAgentSummary } from "./SidebarAgentSummary";
 import { SidebarAgentEdges } from "./SidebarAgentEdges";
 import { SidebarRollupLine } from "./SidebarRollupLine";
 import { SidebarIcon, PlusIcon, ServerIcon } from "./icons";
+import { BoardToggleButton } from "./BoardToggleButton";
 import { SidebarWindowMark } from "./SidebarWindowMark";
 import { focusDetachedTerminal, focusMainTerminal, projectWindow } from "../windowFocus";
 import { SidebarFooterNav } from "./SidebarFooterNav";
@@ -345,11 +342,6 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   });
   const focusProjectTerminal = useAppStore((s) => s.focusProjectTerminal);
   const focusDetachedProject = useAppStore((s) => s.focusDetachedProject);
-  // Only a project this window has open publishes its tab names; the rest fall
-  // back to naming their agent.
-  const terminalTitles = useTerminalTitles((s) => s.byProject);
-  const savedTitles = useSavedTabTitles((s) => s.byProject);
-  const terminalTargets = useTerminalTargets((s) => s.byProject);
   const keepPinned = useSettingsStore((s) => s.showPinnedAgentTabs ?? DEFAULT_SHOW_PINNED_AGENT_TABS);
   const focusedTerminals = useTerminalTitles((s) => s.focusedByProject);
 
@@ -517,25 +509,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   const unpinnedEdgeAgents = (projects: ProjectInfo[]) =>
     edgeAgentsOf(projects.filter((p) => !pinnedNames.has(p.name)));
 
-  // The clamp inside `projectAgentRows` only reads `now` against timestamps that
-  // change with `projects`, so pinning it to this memo costs nothing.
-  const archiving = useArchivingAgents((s) => s.hidden);
-  const agentsByProject = useMemo(() => {
-    const now = Date.now();
-    return new Map(
-      projects.map((p) => [
-        p.name,
-        sidebarAgentRows(
-          p,
-          now,
-          terminalTitles[p.name] ?? savedTitles[p.name],
-          hiddenKeys(archiving, p.name),
-          terminalTitles[p.name] ? undefined : pastTabNamesFor(p.name, p.statusEntries, p.seenEntries),
-          { ...pinnedAgentTabsOf(p.name, terminalTargets[p.name]), keep: keepPinned },
-        ),
-      ]),
-    );
-  }, [projects, terminalTitles, savedTitles, archiving, terminalTargets, keepPinned]);
+  const agentsByProject = useAgentsByProject(projects);
   useArchiveAgentShortcut(agentsByProject, selected);
   const rowLayout = useSidebarRowLayout();
   const rowDataOf = useRowDataOf(rowLayout);
@@ -1814,7 +1788,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         style={{ minWidth: width }}
       >
         {!isMac && <AppMenuButton onSettings={onSettings} onFeedback={onFeedback} />}
-        <div className={collapsed ? "opacity-0 pointer-events-none" : "opacity-100"}>
+        <div className={`flex items-center gap-1 ${collapsed ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
+          <BoardToggleButton />
           <button
             onClick={() => onCollapsedChange(true)}
             style={{ "--app-draggable": "no-drag" } as React.CSSProperties}

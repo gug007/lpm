@@ -16,6 +16,7 @@ type SettingsPageView =
 // view must land here or in SettingsPageView, or it would draw under Settings.
 const APP_VIEWS: Partial<Record<View, string>> = {
   projects: "Projects",
+  board: "Board",
   terminals: "Terminals",
   stats: "Stats",
   ports: "Ports",
