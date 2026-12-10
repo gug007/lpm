@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { COMPARE_LABELS, FOOTER_GROUPS } from "@/lib/footer-links";
 import {
   REPO_URL,
@@ -82,9 +83,25 @@ export function Footer() {
               Source on GitHub
             </a>
           </div>
-          <p className="text-[13px] text-gray-500 dark:text-gray-400">
-            Free and open source, built for developers.
-          </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <p className="text-[13px] text-gray-500 dark:text-gray-400">
+              Free and open source, built for developers.
+            </p>
+            <a
+              href="https://www.opensourcealternatives.to"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex"
+            >
+              <Image
+                src="/badge-osa.svg"
+                alt="As seen on Open Source Alternatives"
+                width={270}
+                height={20}
+                unoptimized
+              />
+            </a>
+          </div>
         </div>
       </div>
     </footer>
