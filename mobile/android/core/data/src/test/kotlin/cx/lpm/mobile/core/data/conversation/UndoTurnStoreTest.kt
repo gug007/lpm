@@ -1,0 +1,242 @@
+package cx.lpm.mobile.core.data.conversation
+
+import cx.lpm.mobile.core.data.client.LpmClient
+import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.model.ConversationRewind
+import cx.lpm.mobile.core.model.TurnCheckpoint
+import cx.lpm.mobile.core.model.TurnToast
+import cx.lpm.mobile.core.model.UndoPlan
+import cx.lpm.mobile.core.model.UndoTarget
+import cx.lpm.mobile.core.model.bool
+import cx.lpm.mobile.core.model.string
+import cx.lpm.mobile.core.model.strings
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class UndoTurnStoreTest {
+    private fun TestScope.settle(millis: Long = 0) {
+        testScheduler.advanceTimeBy(millis)
+        testScheduler.runCurrent()
+    }
+
+    private val target = UndoTarget("api", "t-1", "cp-1", "Fix the login")
+
+    @Test
+    fun onlyAMacThatUndoesTurnsOffersIt() = runTest {
+        val old = SessionHarness(this)
+        old.connectReady(features = listOf(LpmClient.REWIND_AGENT_FEATURE))
+        assertFalse(old.session.store<UndoTurnStore>().canUndoTurn)
+
+        val h = SessionHarness(this)
+        h.connectReady(features = listOf(LpmClient.UNDO_TURN_FEATURE))
+        assertTrue(h.session.store<UndoTurnStore>().canUndoTurn)
+    }
+
+    @Test
+    fun anUndoAsksThePlanThenTheReaderThenUndoes() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(features = listOf(LpmClient.UNDO_TURN_FEATURE))
+        val store: UndoTurnStore = h.session.store()
+        store.start(target)
+        settle()
+        assertEquals(setOf("t-1"), store.state.value.checking)
+        val asked = live.sentOf("undoTurnPlan").single()
+        assertEquals("cp-1", asked.string("checkpoint"))
+        assertNull(asked["paths"])
+        live.receive(
+            """{"t":"undoTurnPlan","ok":true,"reqId":"${asked.string("reqId")}",""" +
+                """"plan":{"files":2,"applies":false,"later":1,"headMoved":true,""" +
+                """"others":false,"covered":true}}"""
+        )
+        settle()
+        val ask = store.state.value.ask!!
+        assertEquals(emptySet<String>(), store.state.value.checking)
+        assertEquals(UndoPlan(2, applies = false, later = 1, headMoved = true), ask.plan)
+        assertEquals(target, ask.target)
+
+        store.answer(ask, go = true)
+        settle()
+        assertNull(store.state.value.ask)
+        assertEquals(TurnToast.Says.RewindingFiles, store.state.value.toast?.says)
+        val undo = live.sentOf("undoTurn").single()
+        assertEquals("t-1", undo.string("terminalId"))
+        assertEquals("cp-1", undo.string("checkpoint"))
+        assertEquals(true, undo.bool("whole"))
+        live.receive(
+            """{"t":"undoTurn","ok":true,"reqId":"${undo.string("reqId")}","undo":"u-9"}"""
+        )
+        settle()
+        val done = store.state.value.toast!!
+        assertEquals(TurnToast.Says.FilesRewound, done.says)
+        assertEquals("u-9", done.undo)
+        assertEquals("Fix the login", done.tell)
+
+        store.bringBack("t-1", "u-9")
+        settle()
+        assertEquals(TurnToast.Says.BringingBack, store.state.value.toast?.says)
+        val redo = live.sentOf("undoTurnRedo").single()
+        assertEquals("u-9", redo.string("undo"))
+        live.receive("""{"t":"undoTurnRedo","ok":true,"reqId":"${redo.string("reqId")}"}""")
+        settle()
+        assertEquals(TurnToast.Says.FilesBack, store.state.value.toast?.says)
+    }
+
+    @Test
+    fun aQuestionIsAnsweredOnceAndNoKeepsTheFiles() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(features = listOf(LpmClient.UNDO_TURN_FEATURE))
+        val store: UndoTurnStore = h.session.store()
+        store.start(target)
+        settle()
+        val asked = live.sentOf("undoTurnPlan").single()
+        live.receive(
+            """{"t":"undoTurnPlan","ok":true,"reqId":"${asked.string(
+                "reqId"
+            )}","plan":{"files":1,"applies":true}}"""
+        )
+        settle()
+        val ask = store.state.value.ask!!
+        store.answer(ask, go = false)
+        store.answer(ask, go = true)
+        settle()
+        assertNull(store.state.value.ask)
+        assertTrue(live.sentOf("undoTurn").isEmpty())
+    }
+
+    @Test
+    fun aTurnLpmNoLongerKeepsSaysSo() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(features = listOf(LpmClient.UNDO_TURN_FEATURE))
+        val store: UndoTurnStore = h.session.store()
+        store.start(target)
+        settle()
+        val asked = live.sentOf("undoTurnPlan").single()
+        live.receive(
+            """{"t":"undoTurnPlan","ok":false,"reqId":"${asked.string("reqId")}",""" +
+                """"error":"lpm no longer keeps the files from before this turn."}"""
+        )
+        settle()
+        assertNull(store.state.value.ask)
+        val toast = store.state.value.toast!!
+        assertEquals(TurnToast.Says.Failed, toast.says)
+        assertEquals("lpm no longer keeps the files from before this turn.", toast.error)
+    }
+
+    @Test
+    fun aTapWhileTheAgentWorksSaysToWait() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(features = listOf(LpmClient.UNDO_TURN_FEATURE))
+        val store: UndoTurnStore = h.session.store()
+        store.hold("t-1")
+        assertEquals(TurnToast.Says.Wait, store.state.value.toast?.says)
+        assertFalse(store.state.value.toast!!.busy)
+        assertTrue(live.sentOf("undoTurnPlan").isEmpty())
+    }
+
+    @Test
+    fun theTurnsToUndoAreListedNewestFirst() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(features = listOf(LpmClient.UNDO_TURN_FEATURE))
+        val store: UndoTurnStore = h.session.store()
+        val turns = async { store.turns("t-1") }
+        settle()
+        val asked = live.sentOf("undoTurns").single()
+        assertEquals("t-1", asked.string("terminalId"))
+        live.receive(
+            """{"t":"undoTurns","ok":true,"reqId":"${asked.string("reqId")}","turns":""" +
+                """[{"id":"cp-2","at":2000,"files":3},{"id":"cp-1","at":1000}]}"""
+        )
+        settle()
+        assertEquals(
+            UndoableTurns(
+                listOf(TurnCheckpoint("cp-2", 2000, 3), TurnCheckpoint("cp-1", 1000, null)),
+                null
+            ),
+            turns.await()
+        )
+    }
+
+    @Test
+    fun aRewindKeepsItsCheckpointOnlyWhenLpmHoldsEveryFile() = runTest {
+        val plan = ConversationRewind.Plan(
+            "p-1",
+            "Fix the login",
+            0,
+            2,
+            paths = listOf("a.ts", "b.ts"),
+            checkpoint = "cp-1"
+        )
+        for (covered in listOf(true, false)) {
+            val h = SessionHarness(this)
+            val live = h.connectReady(features = listOf(LpmClient.UNDO_TURN_FEATURE))
+            val store: UndoTurnStore = h.session.store()
+            val kept = async { store.withLpmFiles(plan) }
+            settle()
+            val asked = live.sentOf("undoTurnPlan").single()
+            assertEquals(listOf("a.ts", "b.ts"), asked.strings("paths"))
+            live.receive(
+                """{"t":"undoTurnPlan","ok":true,"reqId":"${asked.string("reqId")}",""" +
+                    """"plan":{"files":2,"applies":true,"covered":$covered}}"""
+            )
+            settle()
+            assertEquals(if (covered) "cp-1" else null, kept.await().checkpoint)
+        }
+    }
+
+    @Test
+    fun aRewindWhoseFilesLpmPutBackOffersItsUndo() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(
+            features = listOf(LpmClient.REWIND_AGENT_FEATURE, LpmClient.UNDO_TURN_FEATURE)
+        )
+        val conversations: ConversationStore = h.session.store()
+        val plan = ConversationRewind.Plan(
+            "p-1",
+            "x",
+            0,
+            1,
+            paths = listOf("a.ts"),
+            checkpoint = "cp-1"
+        )
+        val error = async { conversations.rewind("t-1", "api", plan, code = true) }
+        settle()
+        val sent = live.sentOf("rewindAgent").single()
+        assertEquals("both", sent.string("restore"))
+        assertEquals("cp-1", sent.string("checkpoint"))
+        assertEquals(listOf("a.ts"), sent.strings("paths"))
+        live.receive(
+            """{"t":"rewindAgent","ok":true,"reqId":"${sent.string("reqId")}","undo":"u-1"}"""
+        )
+        settle()
+        assertNull(error.await())
+        val toast = h.session.store<UndoTurnStore>().state.value.toast!!
+        assertEquals(TurnToast.Says.Rewound, toast.says)
+        assertEquals("u-1", toast.undo)
+        assertEquals("t-1", toast.terminal)
+    }
+
+    @Test
+    fun aRewindFromAnOlderMacAsksNothing() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(features = listOf(LpmClient.REWIND_AGENT_FEATURE))
+        val store: UndoTurnStore = h.session.store()
+        val plan = ConversationRewind.Plan(
+            "p-1",
+            "x",
+            0,
+            1,
+            paths = listOf("a.ts"),
+            checkpoint = "cp-1"
+        )
+        assertNull(store.withLpmFiles(plan).checkpoint)
+        assertTrue(live.sentOf("undoTurnPlan").isEmpty())
+    }
+}

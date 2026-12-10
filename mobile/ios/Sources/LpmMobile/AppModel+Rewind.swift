@@ -1,5 +1,12 @@
 import Foundation
 
+/// What the Mac said about a rewind: why it didn't go back, or the copy that brings
+/// the files back when lpm put them back.
+struct RewindReply {
+    let error: String?
+    let undo: String?
+}
+
 extension AppModel {
     /// The Mac can have a tab running `cli` rewind: it's Claude Code.
     func canRewind(cli: String) -> Bool {
@@ -14,21 +21,23 @@ extension AppModel {
         rewinding.insert(terminal)
         defer { rewinding.remove(terminal) }
         let reqId = UUID().uuidString
-        let reply: String?? = await withCheckedContinuation { continuation in
+        let reply: RewindReply? = await withCheckedContinuation { continuation in
             rewindWaiters[reqId] = continuation
             client.rewindAgent(project: project, terminalId: terminal, plan: plan, code: code, stop: stop, reqId: reqId)
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.rewindWait(stop: stop)) { [weak self] in
                 self?.rewindWaiters.removeValue(forKey: reqId)?.resume(returning: .none)
             }
         }
-        switch reply {
-        case .none: return "Your \(link.noun) didn't answer. Check the terminal."
-        case .some(let error?): return error
-        case .some(.none):
-            // Gone back, Claude asks nothing, even before its status says so.
-            agentDialogs.forget(terminal)
-            return nil
+        guard let reply else { return "Your \(link.noun) didn't answer. Check the terminal." }
+        if let error = reply.error { return error }
+        // Gone back, Claude asks nothing, even before its status says so.
+        agentDialogs.forget(terminal)
+        if let undo = reply.undo {
+            undoTurns.show(TurnToast(terminal: terminal,
+                                     text: stop ? "Files rewound" : "Rewound. The prompt is back in the composer.",
+                                     undo: undo))
         }
+        return nil
     }
 
     /// A sent prompt's words and pictures back in its tab's composer, to send again.

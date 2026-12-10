@@ -6,13 +6,18 @@ object ConversationRewind {
      * [item]: the prompt's entry, which the conversation stops short of once rewound.
      * [skip]: later prompts that read the same, to pass on the way up Claude's list.
      * [ran]: it ran commands since, and what they changed a rewind leaves.
+     * [paths]: the files the agent edited since.
+     * [checkpoint]: lpm's copy of the files from before the prompt's turn, kept only when
+     * it holds every one of [paths]: lpm puts them back, Claude only the conversation.
      */
     data class Plan(
         val item: String,
         val prompt: String,
         val skip: Int,
         val changed: Int,
-        val ran: Boolean = false
+        val ran: Boolean = false,
+        val paths: List<String> = emptyList(),
+        val checkpoint: String? = null
     )
 
     fun plan(items: List<ConversationItem>, id: String): Plan? {
@@ -21,9 +26,9 @@ object ConversationRewind {
         val later = items.drop(at + 1)
         val line = firstLine(prompt)
         val skip = later.count { item -> item.prompt?.let(::firstLine) == line }
-        val paths = later.mapNotNull(::editedPath)
+        val paths = later.mapNotNull(::editedPath).distinct()
         val ran = later.any { it.tool?.what == "run" }
-        return Plan(id, prompt, skip, paths.toSet().size, ran)
+        return Plan(id, prompt, skip, paths.size, ran, paths, items[at].checkpoint)
     }
 
     /** A prompt Claude's /rewind can go back to before, and the files changed since. */

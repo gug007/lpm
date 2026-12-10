@@ -37,6 +37,8 @@ struct TerminalScreen: View {
     @State private var live = false
     @State private var saved: SavedAgentTab?
     @State private var savedShown = false
+    // The turns of an agent that shows no chat, listed to undo one.
+    @State private var pickingTurn = false
     // Phone-local terminal preferences (Settings → Terminal).
     @AppStorage(TerminalPrefs.fontSizeKey) private var fontSize = TerminalPrefs.defaultFontSize
     @AppStorage(TerminalPrefs.themeKey) private var themeRaw = TerminalPrefs.defaultTheme.rawValue
@@ -189,6 +191,7 @@ struct TerminalScreen: View {
             .animation(.easeOut(duration: 0.2), value: ended)
             .animation(.easeOut(duration: 0.2), value: reopened)
             .animation(.easeOut(duration: 0.2), value: accountMove)
+            .undoTurnHost(term: term, picking: $pickingTurn)
             // A conversation's error card offers the move itself.
             if ended == nil, accountMove == nil, let stop = model.limitStop(for: term),
                !(stop.kind == "limit" && conversation.map(model.limitCardOffersMove) == true) {
@@ -228,6 +231,8 @@ struct TerminalScreen: View {
             .followsGitChanges(term.project)
             .projectMenuToolbar(project: liveProject, terminal: term,
                                 onFind: controlled && ended == nil && conversation == nil ? { find.open() } : nil,
+                                onUndoTurns: model.canUndoTurn && !term.cli.isEmpty && conversation == nil
+                                    ? { pickingTurn = true } : nil,
                                 viewMode: views,
                                 onSpawnedTerminal: openSpawned)
             .navigationDestination(item: $switched) { TerminalScreen(term: $0, project: liveProject).environment(model) }

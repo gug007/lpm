@@ -152,6 +152,8 @@ const FORWARDED_EVENTS: &[&str] = &[
     "lpm-commands-changed",
     // ...or a folder closed, so that Mac shows it closed too.
     crate::lpm_commands_folds::CHANGED_EVENT,
+    // An MCP server changed here, so a Mac showing these servers reads them again.
+    crate::mcp_servers::CHANGED_EVENT,
     "clone-done",
     // How far a clone a Mac started here has got, keyed by the id that Mac chose.
     crate::clonerun::PROGRESS_EVENT,
@@ -2102,6 +2104,19 @@ fn dispatch_invoke(
         let out = out.clone();
         std::thread::spawn(move || {
             let frame = match crate::lpm_commands_cmds::answer(&app, kind, &args) {
+                Ok(value) => result_frame(&req_id, true, value),
+                Err(e) => result_frame(&req_id, false, Value::String(e)),
+            };
+            let _ = out.try_send(frame);
+        });
+        return;
+    }
+    // MCP servers: the agents' own files, so a headless host has them too.
+    if let Some(verb) = crate::remote_mcp_servers::peer_verb(cmd) {
+        let app = app.clone();
+        let out = out.clone();
+        std::thread::spawn(move || {
+            let frame = match crate::remote_mcp_servers::peer_answer(&app, verb, &args) {
                 Ok(value) => result_frame(&req_id, true, value),
                 Err(e) => result_frame(&req_id, false, Value::String(e)),
             };

@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Under a finished turn with no reply to say it: how long the agent worked, and the
-/// files it changed.
+/// Under a finished turn with no reply to say it: how long the agent worked, the files
+/// it changed, and undoing it.
 struct ConversationTurnEndView: View {
     let end: ConversationTurnEnd
     let source: AnswerSource
+    /// The tab's agent is at work.
+    var held = false
     let onOpenPath: (String) -> Void
     let onReview: (String?) -> Void
 
@@ -17,6 +19,9 @@ struct ConversationTurnEndView: View {
             }
             if let changes = end.changes {
                 ConversationChangesCard(changes: changes, source: source, onOpenPath: onOpenPath, onReview: onReview)
+            }
+            if let undo = end.undo {
+                ConversationUndoTurnButton(undo: undo, source: source, held: held)
             }
         }
     }

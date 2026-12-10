@@ -1,10 +1,13 @@
 package cx.lpm.mobile.feature.projects.duplicate
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.linkicons.SiteIcon
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.projects.canEditAbout
+import cx.lpm.mobile.core.data.projects.canSetCopyPorts
+import cx.lpm.mobile.core.data.projects.setCopyPorts
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.AboutLink
 import cx.lpm.mobile.core.model.DuplicateOptions
@@ -15,7 +18,10 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 /** Duplicates a project with the options its sheet collected. */
 @HiltViewModel(assistedFactory = DuplicateViewModel.Factory::class)
@@ -39,6 +45,24 @@ class DuplicateViewModel @AssistedInject constructor(
 
     /** The Mac keeps a project's About: the sheet asks for one per copy. */
     val canEditAbout: Boolean get() = projects?.canEditAbout == true
+
+    /** Every project as the Mac lists it, for what the own-ports switch shows. */
+    val projectList: StateFlow<List<Project>> = projects?.let { store ->
+        store.state
+            .map { it.projects }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                store.state.value.projects
+            )
+    } ?: MutableStateFlow(emptyList())
+
+    /** The Mac gives each copy its own ports when the sheet's switch says so. */
+    val canSetCopyPorts: Boolean get() = projects?.canSetCopyPorts == true
+
+    fun setCopyPorts(project: Project, on: Boolean) {
+        projects?.setCopyPorts(project, on)
+    }
 
     fun duplicate(project: Project, options: DuplicateOptions) {
         projects?.duplicateProject(project, options)

@@ -2,14 +2,17 @@ import { ArrowRight, CircleCheck, Pencil, Square } from "lucide-react";
 import { count } from "../../count";
 import { filesTotal } from "../../conversation/rows";
 import type { StopRecap } from "../../conversation/stopRecap";
+import { turnUndoOf } from "../../undoTurn/undoTurn";
 import { LineCounts } from "../LineCounts";
 import { LINK_BUTTON, PILL_BUTTON, useConversationState } from "./conversationScope";
+import { ConversationUndoTurn } from "./ConversationUndoTurn";
 
 const SHOWN_NAMES = 3;
 
 // A turn the reader stopped, at the stop: how far its to-dos got, the files it
 // had edited, and the to-do it was about to do. Under the last entry, with the
-// agent idle, it offers to go on, or to undo the turn's edits from its prompt.
+// agent idle, it offers to go on, or to undo the turn's edits from its prompt,
+// or from what lpm saved as the turn started where the agent can't rewind.
 export function ConversationStopRecap({
   recap,
   said,
@@ -26,6 +29,7 @@ export function ConversationStopRecap({
   const names = files?.slice(0, SHOWN_NAMES).map((file) => file.name).join(", ");
   const more = files && files.length > SHOWN_NAMES ? ` and ${files.length - SHOWN_NAMES} more` : "";
   const undo = next && rewind && prompt && files ? () => rewind(prompt) : undefined;
+  const turnUndo = undo ? undefined : turnUndoOf(prompt);
   return (
     <div className="flex flex-col gap-1.5 rounded-[10px] bg-[color-mix(in_srgb,var(--text-primary)_4%,transparent)] px-3 py-2.5 text-[12.5px]">
       <p className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
@@ -72,6 +76,7 @@ export function ConversationStopRecap({
               Undo edits…
             </button>
           )}
+          {turnUndo && <ConversationUndoTurn undo={turnUndo} />}
         </div>
       )}
     </div>

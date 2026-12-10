@@ -1,0 +1,264 @@
+//! Which saved copy (agent_checkpoint_git.rs) each agent turn started and
+//! ended at, kept in ~/.lpm beside the session and tab it was for, with no
+//! prompt text. The conversation feed gives each prompt its turn's checkpoint
+//! from here by time, a lookup and never a git call.
+use crate::agent_checkpoint_git::Snap;
+use crate::agent_conversation::{Body, Item, What};
+use crate::remote_answers::AgentSession;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{LazyLock, Mutex};
+
+const KEEP_MS: i64 = 7 * 24 * 3600 * 1000;
+/// Turns kept per session, or per tab for a session lpm never learned.
+const KEEP_TURNS: usize = 50;
+/// Copies kept per worktree from before an undo, for its Undo.
+const KEEP_SAFETY: usize = 20;
+/// The transcript's clock may run a little ahead of the hook's.
+const SKEW_MS: i64 = 5_000;
+/// A turn's start is reported as its prompt goes in, not long before it.
+const EARLY_MS: i64 = 60_000;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Record {
+    pub(crate) id: String,
+    /// "provider/session"; empty until lpm learns the tab's session.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) session: String,
+    pub(crate) key: String,
+    pub(crate) pane: String,
+    pub(crate) project: String,
+    /// Where its git commands run.
+    pub(crate) dir: String,
+    /// The worktree's top, which turns of different tabs share.
+    pub(crate) top: String,
+    /// When the turn started.
+    pub(crate) at: i64,
+    /// When its start was saved: anything the agent did before this is in it.
+    pub(crate) taken: i64,
+    pub(crate) start: Snap,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) end: Option<Snap>,
+    /// Files the turn changed, once it ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) files: Option<u32>,
+    /// A prompt that waited for the turn before it, which started when that ended.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) queued: bool,
+    /// Its changes were taken back, so there's nothing left to undo.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) undone: bool,
+    /// Not a turn: the files as they were before an undo, for its Undo.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) safety: bool,
+    /// On a safety copy: the turns that undo took back.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) undid: Vec<String>,
+}
+
+impl Record {
+    pub(crate) fn offered(&self) -> bool {
+        !self.safety && !self.undone && self.files != Some(0)
+    }
+}
+
+static RECORDS: LazyLock<Mutex<Option<Vec<Record>>>> = LazyLock::new(|| Mutex::new(None));
+static CHANGES: AtomicU64 = AtomicU64::new(0);
+static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+
+fn path() -> PathBuf {
+    crate::config::lpm_dir().join("agent-checkpoints.json")
+}
+
+/// Grows with every change, so a feed knows to fill its prompts again.
+pub(crate) fn changes() -> u64 {
+    CHANGES.load(Ordering::Relaxed)
+}
+
+pub(crate) fn session_key(session: &AgentSession) -> String {
+    format!("{}/{}", session.provider, session.session_id)
+}
+
+pub(crate) fn next_id(now: i64) -> String {
+    let now = u64::try_from(now).unwrap_or(0);
+    let mut last = NEXT_ID.load(Ordering::Relaxed);
+    loop {
+        let id = now.max(last + 1);
+        match NEXT_ID.compare_exchange(last, id, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return id.to_string(),
+            Err(seen) => last = seen,
+        }
+    }
+}
+
+pub(crate) fn read<T>(f: impl FnOnce(&[Record]) -> T) -> T {
+    let mut kept = RECORDS.lock().unwrap();
+    f(kept.get_or_insert_with(load))
+}
+
+/// Changes the list, saves it and tells the feeds.
+pub(crate) fn change<T>(f: impl FnOnce(&mut Vec<Record>) -> T) -> T {
+    let (out, saved) = {
+        let mut kept = RECORDS.lock().unwrap();
+        let records = kept.get_or_insert_with(load);
+        let out = f(records);
+        (out, serde_json::to_vec(records).unwrap_or_default())
+    };
+    CHANGES.fetch_add(1, Ordering::Relaxed);
+    if cfg!(test) {
+        return out;
+    }
+    if let Err(e) = crate::fsatomic::write(&path(), &saved, crate::fsatomic::Mode::Exact(0o600)) {
+        eprintln!("warning: could not save agent checkpoints: {e}");
+    }
+    out
+}
+
+fn load() -> Vec<Record> {
+    if cfg!(test) {
+        return Vec::new();
+    }
+    std::fs::read(path())
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+pub(crate) fn find(id: &str) -> Option<Record> {
+    read(|records| records.iter().find(|r| r.id == id).cloned())
+}
+
+/// Drops what's past keeping, and says, by worktree, the saved copies no
+/// record holds any more.
+pub(crate) fn prune(records: &mut Vec<Record>, now: i64) -> HashMap<String, Vec<String>> {
+    let before: Vec<Record> = records.clone();
+    records.retain(|r| now - r.at < KEEP_MS);
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    let mut kept = vec![true; records.len()];
+    for (i, r) in records.iter().enumerate().rev() {
+        let (group, cap) = if r.safety {
+            (format!("safety:{}", r.top), KEEP_SAFETY)
+        } else if r.session.is_empty() {
+            (format!("pane:{}", r.pane), KEEP_TURNS)
+        } else {
+            (format!("session:{}", r.session), KEEP_TURNS)
+        };
+        let n = seen.entry(group).or_default();
+        *n += 1;
+        kept[i] = *n <= cap;
+    }
+    let mut keep = kept.into_iter();
+    records.retain(|_| keep.next().unwrap_or(true));
+    let held: HashSet<(&str, &str)> = records
+        .iter()
+        .flat_map(|r| snap_ids(r).map(move |id| (r.top.as_str(), id)))
+        .collect();
+    let mut gone: HashMap<String, Vec<String>> = HashMap::new();
+    for r in &before {
+        for id in snap_ids(r) {
+            if held.contains(&(r.top.as_str(), id)) {
+                continue;
+            }
+            let ids = gone.entry(r.dir.clone()).or_default();
+            if !ids.iter().any(|kept| kept == id) {
+                ids.push(id.to_string());
+            }
+        }
+    }
+    gone
+}
+
+fn snap_ids(r: &Record) -> impl Iterator<Item = &str> {
+    std::iter::once(r.start.id.as_str()).chain(r.end.as_ref().map(|e| e.id.as_str()))
+}
+
+/// Every saved copy a record of the worktree `top` holds.
+pub(crate) fn held_in(top: &str) -> HashSet<String> {
+    read(|records| {
+        records
+            .iter()
+            .filter(|r| r.top == top)
+            .flat_map(snap_ids)
+            .map(String::from)
+            .collect()
+    })
+}
+
+/// Gives each prompt in `items` the checkpoint its turn started at, when one
+/// was saved before the agent did anything.
+pub(crate) fn fill(session: Option<&AgentSession>, items: &mut [Item]) {
+    let Some(session) = session else {
+        return;
+    };
+    let key = session_key(session);
+    let mut turns: Vec<Record> = read(|records| {
+        records
+            .iter()
+            .filter(|r| r.session == key && !r.safety)
+            .cloned()
+            .collect()
+    });
+    if turns.is_empty() {
+        return;
+    }
+    turns.sort_by_key(|r| r.at);
+    for (at, id) in matched(&turns, items) {
+        if let Body::Prompt { checkpoint, .. } = &mut items[at].body {
+            *checkpoint = Some(id);
+        }
+    }
+}
+
+/// (prompt index, record id) for each prompt in `items` that a turn in `turns`
+/// (oldest first) started at.
+pub(crate) fn matched(turns: &[Record], items: &[Item]) -> Vec<(usize, String)> {
+    let prompts: Vec<(usize, i64)> = items
+        .iter()
+        .enumerate()
+        .filter_map(|(i, item)| match (&item.body, item.at) {
+            (Body::Prompt { .. }, Some(at)) => Some((i, at)),
+            _ => None,
+        })
+        .collect();
+    let mut out = Vec::new();
+    for (k, &(index, at)) in prompts.iter().enumerate() {
+        let before = k.checked_sub(1).map(|p| prompts[p].1);
+        let next = prompts.get(k + 1);
+        let own = turns
+            .iter()
+            .filter(|r| !r.queued)
+            .filter(|r| r.at >= at - EARLY_MS && r.at <= at + SKEW_MS)
+            .filter(|r| before.is_none_or(|b| r.at > b + SKEW_MS))
+            .min_by_key(|r| (r.at - at).abs());
+        let waited = || {
+            turns
+                .iter()
+                .filter(|r| r.queued && r.at > at)
+                .find(|r| next.is_none_or(|&(_, n)| r.at < n - SKEW_MS))
+        };
+        let Some(turn) = own.or_else(waited) else {
+            continue;
+        };
+        let end = next.map_or(items.len(), |&(i, _)| i);
+        if turn.offered() && !acted_before(&items[index + 1..end], turn.taken) {
+            out.push((index, turn.id.clone()));
+        }
+    }
+    out
+}
+
+/// Whether the agent changed anything in its turn before `taken`, which the
+/// copy would then hold.
+fn acted_before(turn: &[Item], taken: i64) -> bool {
+    turn.iter().any(|item| match (&item.body, item.at) {
+        (Body::Tool(call), Some(at)) => matches!(call.what, What::Edit | What::Run) && at < taken,
+        _ => false,
+    })
+}
+
+#[cfg(test)]
+#[path = "agent_checkpoint_store_tests.rs"]
+mod tests;

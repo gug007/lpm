@@ -39,6 +39,7 @@ pub(crate) fn prompts(content: &Value) -> Option<Vec<Body>> {
         images: 0,
         turn: None,
         origin: said.by_claude.then(by_claude),
+        checkpoint: None,
     });
     Some(prompts.collect())
 }

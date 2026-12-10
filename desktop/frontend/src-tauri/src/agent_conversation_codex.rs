@@ -100,6 +100,7 @@ impl CodexParser {
                         images,
                         turn: None,
                         origin: None,
+                        checkpoint: None,
                     };
                     self.push(id, at, body);
                     self.turn.started(self.items.len() - 1);
@@ -173,6 +174,7 @@ impl CodexParser {
                 images: 0,
                 turn: None,
                 origin: None,
+                checkpoint: None,
             },
             "assistant" if !text.trim().is_empty() => Body::Text {
                 text: capped(text.trim(), TEXT_CHARS),

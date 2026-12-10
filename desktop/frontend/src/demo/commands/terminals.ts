@@ -3,6 +3,7 @@ import { buildCodexResumeCmd } from "../../codexResume";
 import type { AgentStatus } from "../agents/api";
 import { parseLaunch } from "../agents/parse";
 import { startAgent } from "../agents/session";
+import { noteTerminalSession } from "../agents/turnFiles";
 import type { CommandMap } from "../backend";
 import { emitEvent, replayOnListen } from "../ipc";
 import type { AgentKind, SeedSession } from "../seed/types";
@@ -136,6 +137,7 @@ function spawn({ projectName }: Record<string, unknown>): string {
         const resumed = cmd.resumeId ? seeded.get(cmd.resumeId) : undefined;
         if (resumed) movePaneStatus(name, seedPane(name), id);
         const key = statusKey(cmd.kind, sessionId, id);
+        noteTerminalSession(id, sessionId);
         t.agent = cmd.kind;
         let last: AgentStatus["value"] | undefined;
         return startAgent(

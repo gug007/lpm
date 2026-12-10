@@ -1,5 +1,6 @@
 import { folderName } from "../path";
 import { startsTurn } from "./teammates";
+import { turnUndoOf, type TurnUndo } from "../undoTurn/undoTurn";
 import type { ConversationItem, ToolItem } from "./types";
 
 // The files a turn changed, added up from its edits.
@@ -19,6 +20,8 @@ export interface TurnEnd {
   /** Seconds; left out when the turn's work line says it. */
   worked?: number;
   files?: ChangedFile[];
+  /** lpm saved the files before the turn, so it can be undone. */
+  undo?: TurnUndo;
 }
 
 export function workedOf(turn: ConversationItem[]): number | undefined {
@@ -32,8 +35,9 @@ export function turnEnd(turn: ConversationItem[], worked: number | undefined): T
   const prompt = turn[0];
   if (!startsTurn(prompt) || turn.length < 2) return null;
   const files = changedFiles(turn);
-  if (worked === undefined && !files) return null;
-  return { worked, files };
+  const undo = turnUndoOf(prompt);
+  if (worked === undefined && !files && !undo) return null;
+  return undo ? { worked, files, undo } : { worked, files };
 }
 
 const sum = (a?: number, b?: number) => (a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0));

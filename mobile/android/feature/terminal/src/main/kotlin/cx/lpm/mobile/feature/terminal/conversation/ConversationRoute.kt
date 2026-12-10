@@ -29,6 +29,7 @@ import cx.lpm.mobile.core.model.WorkingActivity
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.terminal.R
 import cx.lpm.mobile.feature.terminal.TerminalSlots
+import cx.lpm.mobile.feature.terminal.undo.undoTurnViewModel
 import kotlinx.coroutines.delay
 
 /**
@@ -111,7 +112,10 @@ internal fun ConversationRoute(
     val pictures = viewModel.media.pictures.collectAsStateWithLifecycle()
     val ask by rememberUpdatedState(state.ask ?: state.start)
     val (links, showsImages) = state.links to state.showsImages
-    val rewind = rememberConversationRewind(viewModel, onCompose)
+    val undoModel = undoTurnViewModel(target)
+    val undoChecking = undoModel.checking.collectAsStateWithLifecycle()
+    val canUndo = undoModel.canUndoTurn()
+    val rewind = rememberConversationRewind(viewModel, undoModel::withLpmFiles, onCompose)
     val items by rememberUpdatedState(state.items)
     val rows by rememberUpdatedState(state.rows)
     val quoteWords = remember { ConversationQuoteWords() }
@@ -156,6 +160,7 @@ internal fun ConversationRoute(
         viewModel,
         agent,
         canRewind,
+        canUndo,
         links,
         showsImages,
         onOpenPath,
@@ -196,6 +201,8 @@ internal fun ConversationRoute(
             } else {
                 null
             },
+            onUndoTurn = if (canUndo) undoModel::undo else null,
+            undoChecking = { undoChecking.value },
             onFork = onFork,
             onForkCopy = onForkCopy,
             onRunCommand = onRunCommand,

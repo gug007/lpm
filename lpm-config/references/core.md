@@ -35,6 +35,8 @@ services:
 | `claudeAccount` | Claude account id that this project's terminals, actions, and AI features always run as; see [Claude account](#claude-account). |
 | `claudeAccounts` | Ordered Claude account ids that new sessions take turns on; see [Claude account](#claude-account). |
 | `autoPull` | `true` or `false`: whether the app fast-forwards this project from origin by itself; omit to follow the parent or the Settings mode. See [Auto pull](#auto-pull). |
+| `copyPorts` | On an original: `true` (or a step such as `10`) gives each copy and worktree its own ports, so they run side by side; omit for copies on the original's ports. See [Ports in copies](#ports-in-copies). |
+| `copySlot` | Written by lpm in each copy: which of the original's copies it is, for its ports. Keep it as returned; do not author it. |
 | `work_status` | Status badge written by the app's status menu. Keep it as returned; do not author it. |
 | `terminal` | `shell`: what this project's plain terminals open in on this computer; see [Terminal shell](#terminal-shell). |
 | `extends` | Bare template names whose actions sit under this file's; see `sharing.md`. |
@@ -127,7 +129,7 @@ services:
 | `cmd` | string | Required and non-empty in every service entry, including one that overrides a repo service. |
 | `cmdMacos`, `cmdLinux`, `cmdWindows` | string | Runs in place of `cmd` when lpm runs on that system; a system without one runs `cmd`. `cmd_macos`, `cmd_linux` and `cmd_windows` are also accepted. |
 | `cwd` | string | Relative to `root`, `~`-expanded, or absolute. Must exist for local projects. |
-| `port` | integer | Single listening port from 0 to 65535; nonzero ports must be unique across services. |
+| `port` | integer | Single listening port from 0 to 65535; nonzero ports must be unique across services. lpm checks it and reads it but doesn't pass it to the command, unless the original sets `copyPorts` (see [Ports in copies](#ports-in-copies)). |
 | `portConflict` | string | `ask`, `free`, or `fail`; defaults to `ask`. |
 | `env` | string map | Environment variables. |
 | `dependsOn` | string list | Services that start first. `depends_on` is also accepted, but never both on one service. In a project file the app then fails to load the project; in a repo `.lpm.yml` it silently drops every service and profile from that file. |
@@ -206,9 +208,33 @@ worktreeFiles:
 
 Without `worktreeFiles`, worktrees copy the ignored files that look like local configuration (`.env*` other than templates, `*.local`, keys); `worktreeFiles: {}` brings none. The New worktree dialog's Options write this key, and a worktree of a worktree uses the original project's choice.
 
-The parent must exist and load successfully. Every duplicate inherits the parent’s services, actions, zones, profiles, and Claude account choice (`claudeAccount` or `claudeAccounts`) without per-entry overrides, and follows the parent's `autoPull` unless it sets its own. A duplicate's own file may hold only `name`, `root`, `label`, `parent_name`, `worktree`, `worktree_branch`, `claudeAccount`, `claudeAccounts`, `autoPull`, `terminal`, and `work_status`; the validator rejects `extends`, `ssh`, `services`, `actions`, `terminals`, `profiles`, and `zones` there.
+The parent must exist and load successfully. Every duplicate inherits the parent’s services, actions, zones, profiles, and Claude account choice (`claudeAccount` or `claudeAccounts`) without per-entry overrides, and follows the parent's `autoPull` unless it sets its own. A duplicate's own file may hold only `name`, `root`, `label`, `parent_name`, `worktree`, `worktree_branch`, `claudeAccount`, `claudeAccounts`, `autoPull`, `copySlot`, `terminal`, and `work_status`; the validator rejects `extends`, `ssh`, `services`, `actions`, `terminals`, `profiles`, `zones`, and `copyPorts` there.
 
 `lpm config get` and `lpm config apply` with `--layer project --project <duplicate>` read and write the parent's file, so a change there reaches the parent and every copy.
+
+### Ports in copies
+
+By default every copy runs its services on the original's ports, so only one of them can run at a time. The original's `copyPorts` moves each copy's ports up by its number times a step (100 for `true`): copy 1 runs `web` on 3100 where the original uses 3000, copy 2 on 3200. The Duplicate and New worktree dialogs' **Give each copy its own ports** writes it.
+
+```yaml
+name: myapp
+root: ~/Projects/myapp
+copyPorts: true
+services:
+  web:
+    cmd: npm run dev -- --port $PORT --strictPort
+    port: 3000
+  api:
+    cmd: uvicorn main:app --port $PORT
+    port: 8000
+    env:
+      WEB_URL: http://localhost:3000
+```
+
+- lpm numbers each copy when it is made (`copySlot`, kept on this computer) and reuses the lowest free number, so a copy's ports stay the same while it exists.
+- With `copyPorts` set, each service starts with `PORT` (its own port), `LPM_PORT_<SERVICE>` for every service with a port (`LPM_PORT_API`), and `LPM_PORT_OFFSET`, in the original too. Write `$PORT` in a command that would otherwise name its port: Next.js and Express read `PORT` by themselves; Vite needs `--port $PORT --strictPort`, Django `runserver $PORT`. A command that writes its port (`-p 3000`) starts every copy on that same port.
+- In a copy, an `env` value or `ready` check that names one of the original's local ports (`http://localhost:3000`, `ready: 8000`, a key ending in `PORT`) points at the copy's. `env` values aren't expanded, so use `$LPM_PORT_API` in `cmd`, not in `env`.
+- Docker Compose services need their host ports from the variables, for example `"${LPM_PORT_DB}:5432"`.
 
 ## Project detection
 

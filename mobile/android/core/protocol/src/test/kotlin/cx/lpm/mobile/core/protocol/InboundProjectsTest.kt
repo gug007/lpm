@@ -194,6 +194,21 @@ class InboundProjectsTest {
             Inbound.parse("""{ "t": "setAutoPull", "project": "api" }""")
         )
         assertEquals(
+            Inbound.SetCopyPorts("web", null),
+            Inbound.parse("""{ "t": "setCopyPorts", "project": "web", "ok": true }""")
+        )
+        assertEquals(
+            Inbound.SetCopyPorts("web", "70000 can't be a step between copies' ports"),
+            Inbound.parse(
+                """{ "t": "setCopyPorts", "project": "web", "ok": false,
+                     "error": "70000 can't be a step between copies' ports" }"""
+            )
+        )
+        assertEquals(
+            Inbound.SetCopyPorts("web", "Couldn't change the copies' ports."),
+            Inbound.parse("""{ "t": "setCopyPorts", "project": "web" }""")
+        )
+        assertEquals(
             Inbound.SetClaudeAccount("api", "Couldn't change the Claude account."),
             Inbound.parse("""{ "t": "setClaudeAccount", "project": "api", "ok": false }""")
         )

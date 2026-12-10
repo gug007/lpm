@@ -95,7 +95,7 @@ struct ConversationNoticeView: View {
         let said = "You stopped \(actions.agent)" + (after.map { " after \(formatDuration($0))" } ?? "")
         if let recap {
             ConversationStopRecapCard(recap: recap, said: said, next: next, onContinue: carryOn,
-                                      onRewind: actions.onRewind)
+                                      onRewind: actions.onRewind, source: actions.source)
         } else {
             HStack(spacing: 8) {
                 Text(said)

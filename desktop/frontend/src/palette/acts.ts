@@ -1,0 +1,106 @@
+import type { AgentSessionSummary } from "../agentSessions";
+import { revealSettingsRow } from "../components/settings/revealSettingsRow";
+import { revealTerminal } from "../revealTerminal";
+import { useAppStore, type ProjectDetailTarget, type SettingsTab, type View } from "../store/app";
+import { useCommandsOpen } from "../store/commandsOpen";
+import { seedLaunchpad } from "../store/launchpadSeed";
+import { usePalette } from "../store/palette";
+import { openTodosView } from "../store/todos";
+import { GLOBAL_TERMINALS_KEY } from "../terminals";
+import type { ActionActs } from "./sources/actions";
+import type { ChatActs } from "./sources/chats";
+import type { CommandActs } from "./sources/commands";
+import type { ProjectActs } from "./sources/projects";
+import type { ServiceActs } from "./sources/services";
+import type { SettingActs } from "./sources/settings";
+import type { SkillActs } from "./sources/skills";
+import type { TabActs } from "./sources/tabs";
+import type { TodoActs } from "./sources/todos";
+
+// What each palette row does, through the same store calls the sidebar, its
+// menus and Settings make.
+
+const app = () => useAppStore.getState();
+
+// A project open in its own window comes forward there instead.
+async function openProject(name: string): Promise<void> {
+  const { detached, focusDetachedProject, selectProject } = app();
+  if (detached.has(name) && (await focusDetachedProject(name))) return;
+  selectProject(name);
+}
+
+export const projectActs: ProjectActs = {
+  open: (name) => void openProject(name),
+  toggle: (name) => void app().toggleProjectRunning(name),
+};
+
+export const tabActs: TabActs = {
+  reveal: (project, id) =>
+    project === GLOBAL_TERMINALS_KEY ? app().focusProjectTerminal(project, id) : void revealTerminal(project, id),
+  openProject: (project) => void openProject(project),
+};
+
+function showService(project: string, service: string): void {
+  app().selectProject(project);
+  usePalette.getState().ask({ kind: "service", project, service });
+}
+
+export const serviceActs: ServiceActs = {
+  show: showService,
+  start: (project, service) => {
+    void app()
+      .toggleService(project, service)
+      .then(() => showService(project, service));
+  },
+  restart: (project, service) => void app().restartService(project, service),
+};
+
+export const actionActs: ActionActs = {
+  run: (project, action) => app().triggerRemoteAction(project, action),
+};
+
+export const skillActs: SkillActs = {
+  use: (project, name) => {
+    app().selectProject(project);
+    seedLaunchpad(project, "", `/${name} `);
+  },
+  edit: (project) => {
+    app().selectProject(project);
+    useCommandsOpen.getState().request(project);
+  },
+};
+
+export const todoActs: TodoActs = {
+  open: (id) => openTodosView(id),
+};
+
+export const settingActs: SettingActs = {
+  row: (tab: SettingsTab, id: string) => {
+    app().openSettingsTab(tab);
+    revealSettingsRow(id);
+  },
+  view: (view: View) => app().navigateSettings(view),
+};
+
+export const commandActs: CommandActs = {
+  view: (view) => app().setView(view),
+  settingsTab: (tab) => app().openSettingsTab(tab),
+  todos: () => openTodosView(),
+  usage: () => app().setUsageOpen(true),
+  addProject: () => app().addProject(),
+  connectPhone: () => app().connectPhone(),
+  feedback: () => app().setFeedbackOpen(true),
+  toggleSidebar: () => app().setSidebarCollapsed((v) => !v),
+  projectView: (project: string, target: ProjectDetailTarget) => app().openProjectDetailView(project, target),
+  skillsTab: (project, view) => {
+    app().selectProject(project);
+    useCommandsOpen.getState().request(project, undefined, view);
+  },
+};
+
+export const chatActs: ChatActs = {
+  open: (project: string, session: AgentSessionSummary, query: string) => {
+    app().selectProject(project);
+    usePalette.getState().ask({ kind: "chat", project, session, query });
+  },
+};

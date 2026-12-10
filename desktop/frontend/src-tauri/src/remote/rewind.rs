@@ -6,6 +6,7 @@
 //! for a prompt edited to take the place of one sent before.
 use super::agent_screen::{gone, input_on_screen, is_claude, on_screen, until, POLL};
 use super::RemoteHub;
+use crate::agent_checkpoint_restore as checkpoints;
 use crate::agent_rewind::{self as screen, RESTORE_BOTH, RESTORE_CHAT};
 use crate::status::{is_live, StatusStore, STATUS_WAITING};
 use serde_json::{json, Value};
@@ -46,6 +47,11 @@ struct Request {
     code: bool,
     /// Stop a turn in progress rather than refuse.
     stop: bool,
+    /// lpm's checkpoint of the prompt's turn: with `code`, Claude goes back in
+    /// the conversation only and lpm puts the files back (agent_checkpoint_restore.rs).
+    checkpoint: String,
+    /// The files the agent changed since, which lpm must hold to do that.
+    paths: Vec<String>,
 }
 
 pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>, v: &Value) {
@@ -55,7 +61,7 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
             .unwrap_or_default()
             .to_string()
     };
-    let request = Request {
+    let mut request = Request {
         project: field("project"),
         terminal: field("terminalId"),
         prompt: field("prompt"),
@@ -63,19 +69,32 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
         skip: v.get("skip").and_then(Value::as_u64).unwrap_or(0) as usize,
         code: v.get("restore").and_then(Value::as_str) == Some("both"),
         stop: v.get("stop").and_then(Value::as_bool).unwrap_or(false),
+        checkpoint: field("checkpoint"),
+        paths: v
+            .get("paths")
+            .and_then(Value::as_array)
+            .map(|list| list.iter().filter_map(Value::as_str).map(String::from).collect())
+            .unwrap_or_default(),
     };
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let (hub, app, out) = (hub.clone(), app.clone(), out.clone());
     std::thread::spawn(move || {
+        let files = request.code
+            && !request.checkpoint.is_empty()
+            && checkpoints::covers(&request.checkpoint, &request.paths);
+        request.code &= !files;
         let mut reply = match rewind(&hub, &app, &request) {
             Ok(()) => {
-                let session = hub.inner.agent_sessions.lock().unwrap();
-                if let Some(session) = session.get(&request.terminal) {
+                if let Some(session) = hub.agent_session(&request.terminal) {
                     if !request.item.is_empty() {
-                        crate::agent_conversation_rewound::rewound(session, &request.item);
+                        crate::agent_conversation_rewound::rewound(&session, &request.item);
                     }
                 }
-                json!({ "ok": true })
+                if files {
+                    put_files_back(&app, &request)
+                } else {
+                    json!({ "ok": true })
+                }
             }
             Err(e) => json!({ "ok": false, "error": e }),
         };
@@ -85,6 +104,17 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
         }
         let _ = out.try_send(reply.to_string());
     });
+}
+
+/// Once Claude went back, every file goes back to before the prompt's turn.
+fn put_files_back(app: &AppHandle, r: &Request) -> Value {
+    match checkpoints::restore(app, &r.terminal, &r.checkpoint, true) {
+        Ok(done) => json!({ "ok": true, "undo": done.undo }),
+        Err(e) => json!({
+            "ok": false,
+            "error": format!("Claude went back, but lpm couldn't put the files back. {e}"),
+        }),
+    }
 }
 
 fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {

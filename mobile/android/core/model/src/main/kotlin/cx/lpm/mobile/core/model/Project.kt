@@ -23,6 +23,11 @@ data class Project(
     // The project's own auto pull choice; null follows its parent or the Mac's
     // setting (see autoPullEnabled).
     val autoPull: Boolean?,
+    // How far apart each copy's ports sit, on the original and on every copy of
+    // it; null while the copies share the original's ports.
+    val copyPorts: Int? = null,
+    // On a copy with its own ports: how far its ports moved.
+    val portOffset: Int? = null,
     // The project's own Claude account keys; neither set follows its parent or
     // the main accounts.
     val claude: ClaudeOwnChoice,
@@ -70,6 +75,10 @@ data class Project(
 
     fun withClaude(own: ClaudeOwnChoice): Project = copy(claude = own)
 
+    /** A copy wearing the copies' ports the phone just chose, until the projects push. */
+    fun withCopyPorts(step: Int?): Project =
+        copy(copyPorts = step, portOffset = if (step == null) null else portOffset)
+
     companion object {
         fun parse(o: JsonObject): Project = Project(
             name = o.string("name").orEmpty(),
@@ -82,6 +91,8 @@ data class Project(
             worktreeBranch = o.string("worktreeBranch"),
             workStatus = o.obj("workStatus")?.let(WorkStatus::parse),
             autoPull = o.bool("autoPull"),
+            copyPorts = o.int("copyPorts"),
+            portOffset = o.int("portOffset"),
             claude = ClaudeOwnChoice.parse(o),
             statusEntries = o.list("statusEntries", StatusEntry::parse),
             seenEntries = o.list("seenEntries", StatusEntry::parse),
@@ -97,12 +108,19 @@ data class Project(
     }
 }
 
-/** A started service whose command ended is [exited]; [exitCode] is null when the shell couldn't say. */
+/**
+ * A service, on the [port] this project runs it on. [configPort] is the port as the
+ * config writes it, on a copy whose ports moved; [configCmd] the command as written.
+ * A started service whose command ended is [exited]; [exitCode] is null when the
+ * shell couldn't say.
+ */
 data class Service(
     val name: String,
     val port: Int,
     val exited: Boolean = false,
-    val exitCode: Int? = null
+    val exitCode: Int? = null,
+    val configPort: Int? = null,
+    val configCmd: String = ""
 ) {
     val id: String get() = name
 
@@ -110,6 +128,8 @@ data class Service(
         fun parse(o: JsonObject): Service = Service(
             name = o.string("name").orEmpty(),
             port = o.int("port") ?: 0,
+            configPort = o.int("configPort"),
+            configCmd = o.string("configCmd") ?: o.string("cmd").orEmpty(),
             exited = o.bool("exited") ?: false,
             exitCode = o.int("exitCode")
         )

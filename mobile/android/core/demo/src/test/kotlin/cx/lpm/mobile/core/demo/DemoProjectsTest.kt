@@ -115,6 +115,53 @@ class DemoProjectsTest {
     }
 
     @Test
+    fun copiesRunOnTheirOwnPortsOnceTheOriginalSaysSo() = runTest {
+        val demo = DemoHarness(this)
+        demo.exchange(3.0, "duplicate", "name" to "storefront", "count" to 2)
+        fun project(name: String) = demo.request("projects").single("projects")
+            .dictList("projects").first { it.string("name") == name }
+        assertEquals(null, project("storefront-2").long("copyPorts"))
+
+        val reply = demo.exchange(0.2, "setCopyPorts", "project" to "storefront-3", "step" to 100)
+        assertEquals(listOf("setCopyPorts", "projects-changed"), reply.map { it.t })
+        assertEquals(true, reply.single("setCopyPorts").bool("ok"))
+        assertEquals(100L, project("storefront").long("copyPorts"))
+        assertEquals(null, project("storefront").long("portOffset"))
+        val copy = project("storefront-3")
+        assertEquals(200L, copy.long("portOffset"))
+        assertEquals(
+            listOf(
+                Triple(3200L, 3000L, "web"),
+                Triple(4200L, 4000L, "api"),
+                Triple(0L, null, "worker")
+            ),
+            copy.dictList("allServices").map {
+                Triple(it.long("port"), it.long("configPort"), it.string("name"))
+            }
+        )
+        val running = demo.request("services", "project" to "storefront-3").single("services")
+        assertEquals(listOf(3200L, 4200L, 0L), running.dictList("services").map { it.long("port") })
+
+        // A copy of a copy is the original's, on the lowest slot left.
+        demo.send("remove", "name" to "storefront-2")
+        demo.exchange(3.0, "duplicate", "name" to "storefront-3", "count" to 1)
+        val next = demo.request("projects").single("projects").dictList("projects")
+            .last { it.string("parentName") == "storefront" }
+        assertEquals(100L, next.long("portOffset"))
+
+        val off = demo.exchange(0.2, "setCopyPorts", "project" to "storefront", "step" to null)
+        assertEquals(true, off.single("setCopyPorts").bool("ok"))
+        assertEquals(null, project("storefront-3").long("copyPorts"))
+        assertEquals(3000L, project("storefront-3").dictList("allServices")[0].long("port"))
+
+        val bad = demo.request("setCopyPorts", "project" to "storefront", "step" to 0)
+        assertEquals(
+            "0 can't be a step between copies' ports",
+            bad.single("setCopyPorts").string("error")
+        )
+    }
+
+    @Test
     fun createProjectRejectsADuplicateName() = runTest {
         val demo = DemoHarness(this)
         val reply = demo.request("createProject", "name" to "storefront").single("createProject")

@@ -76,6 +76,7 @@
     <string name="agent_mark_unread">Mark as Unread</string>
     <string name="agent_archive">Archive</string>
     <string name="agent_mark_finished">Mark as finished</string>
+    <string name="menu_undo_last_turn">Undo last turn…</string>
     <plurals name="agents_more_seen">
         <item quantity="one">%1$d more seen</item>
         <item quantity="other">%1$d more seen</item>
@@ -199,6 +200,11 @@
     <string name="duplicate_committed_only">Committed work only</string>
     <string name="duplicate_pull_latest">Pull latest changes</string>
     <string name="duplicate_reinstall">Reinstall dependencies</string>
+    <string name="copy_ports_title">Give each copy its own ports</string>
+    <string name="copy_ports_off">Copies use %1$s\'s ports, so only one can run at a time.</string>
+    <string name="copy_ports_on">Every port moves up %1$s for each copy, so they run side by side. Applies to all of %2$s\'s copies.</string>
+    <string name="copy_ports_fixed">uses %1$s itself</string>
+    <string name="copy_ports_env">Each service gets $PORT, and $LPM_PORT_&lt;SERVICE&gt; for the others.</string>
     <string name="duplicate_run_one">Run on the copy</string>
     <plurals name="duplicate_run_many">
         <item quantity="one">Run on %1$d copy</item>
@@ -399,6 +405,7 @@
     <string name="service_advanced">Advanced</string>
     <string name="service_cwd">Working directory</string>
     <string name="service_port">Port</string>
+    <string name="service_port_moved">The port this service listens on. This copy runs it on %1$s.</string>
     <string name="service_port_busy">When the port is busy</string>
     <string name="service_port_ask">Ask</string>
     <string name="service_port_free">Free it</string>

@@ -62,6 +62,7 @@ import { SidebarFooterNav } from "./SidebarFooterNav";
 import { SidebarArchivedOpen } from "./SidebarArchivedOpen";
 import { SidebarNoProjects } from "./SidebarNoProjects";
 import { SidebarRowLayoutButton } from "./SidebarRowLayoutButton";
+import { SidebarPaletteButton } from "./SidebarPaletteButton";
 import { AppMenuButton } from "./AppMenuButton";
 import { isMac, trashName } from "../platform";
 import { chordLabel } from "../keys";
@@ -1860,6 +1861,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           </button>
         ) : (
           <div className="-mr-[5px] flex items-center gap-1">
+            <SidebarPaletteButton />
             <SidebarRowLayoutButton />
             <button
               onClick={onAddProject}

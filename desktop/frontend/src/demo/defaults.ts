@@ -52,7 +52,7 @@ const NULL: string[] = [
   "remote_set_composer_draft", "remote_set_config", "remote_set_keep_awake", "remote_set_open_from_phone",
   "remote_set_terminal_labels", "remote_start_pairing", "remote_state", "remove_claude_account",
   "remove_port_forward", "rename_branch", "rename_memory_session", "rename_template",
-  "reorder_projects", "rerun_failed_checks", "reset_claude_hooks", "reset_codex_statusline", "resolve_port_conflict",
+  "reorder_projects", "rerun_failed_checks", "reset_claude_hooks", "reset_codex_statusline",
   "restore_detached_windows", "resume_claude_pool", "resume_tts", "reveal_in_finder",
   "rollback_update", "run_job_now", "save_branch_name_instructions", "save_claude_accounts",
   "save_commit_instructions", "save_composer_actions", "save_generators",
@@ -76,8 +76,8 @@ const NULL: string[] = [
 
 const EMPTY_LIST: string[] = [
   "remote_tab_phones",
-  "agent_mention_computers", "agent_recent_answers", "check_action_port_conflict", "check_port_conflicts",
-  "check_port_conflicts_for_services", "duplicate_projects", "follow_list", "get_suggested_ports",
+  "agent_mention_computers", "agent_recent_answers", "check_action_port_conflict",
+  "duplicate_projects", "follow_list", "get_suggested_ports",
   "git_changed_files_staged", "git_discarded", "git_log_branch", "git_recent_commits", "git_merge_conflicts",
   "list_agent_commands", "list_detached_projects", "list_monospace_fonts", "list_terminal_looks", "list_open_in_targets",
   "list_port_forwards", "list_templates", "message_history_folders",

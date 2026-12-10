@@ -95,6 +95,9 @@ internal fun LpmClient.connectDemo() {
                 add(LpmClient.QUEUED_PROMPTS_FEATURE)
                 add(LpmClient.PROJECT_ABOUT_FEATURE)
                 add(LpmClient.LINK_ICON_FEATURE)
+                add(LpmClient.COPY_PORTS_FEATURE)
+                add(LpmClient.UNDO_TURN_FEATURE)
+                add(LpmClient.MCP_SERVERS_FEATURE)
             }
         }
         injectInbound(Wire.json(ready))

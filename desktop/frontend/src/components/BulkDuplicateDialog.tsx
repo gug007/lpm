@@ -16,6 +16,7 @@ import { CopyMacSelect, type CopyTargetOption } from "./CopyMacSelect";
 import { ShellCommandInput } from "./ShellCommandInput";
 import { SwitchRow } from "./SwitchRow";
 import { WorktreeFilesRow } from "./WorktreeFilesRow";
+import { CopyPortsRow } from "./CopyPortsRow";
 import { WorktreeIssueRow } from "./WorktreeIssueRow";
 import { DuplicateSpaceLine } from "./DuplicateSpaceLine";
 import { SideBySideOption } from "./SideBySideOption";
@@ -515,6 +516,7 @@ export function BulkDuplicateDialog({
       !isWorktree && excludeUncommitted && "Committed only",
       !isWorktree && pullLatest && "Pull latest",
       reinstallDeps && (isWorktree ? "Install deps" : "Reinstall"),
+      project?.copyPorts && "Own ports",
     ]
       .filter(Boolean)
       .join(" · ") || "None";
@@ -1106,6 +1108,7 @@ export function BulkDuplicateDialog({
               }
             />
             {isWorktree && !notGitRepo && sourceName && <WorktreeFilesRow projectName={sourceName} />}
+            {project && <CopyPortsRow project={project} count={count} isWorktree={isWorktree} />}
           </div>
         </CollapsibleSection>
       </div>

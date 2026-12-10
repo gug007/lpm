@@ -11,7 +11,9 @@ import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.HistoryCursor
 import cx.lpm.mobile.core.model.MacKeepAwake
+import cx.lpm.mobile.core.model.McpAgent
 import cx.lpm.mobile.core.model.McpFormAction
+import cx.lpm.mobile.core.model.McpServerInput
 import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.core.protocol.Wire
@@ -179,6 +181,9 @@ fun LpmClient.renameProject(project: String, name: String) = send(Wire.renamePro
 fun LpmClient.setProjectAbout(project: String, about: String) =
     send(Wire.setProjectAbout(project, about))
 
+/** Give every copy its own ports, [step] apart, or put them back on the original's (null). */
+fun LpmClient.setCopyPorts(project: String, step: Int?) = send(Wire.setCopyPorts(project, step))
+
 fun LpmClient.requestLinkIcon(url: String) = send(Wire.linkIcon(url))
 
 /** Set a duplicate's work status; a null `status` clears it. */
@@ -310,8 +315,53 @@ fun LpmClient.rewindAgent(
     reqId: String,
     stop: Boolean = false
 ) = send(
-    Wire.rewindAgent(project, terminalId, plan.item, plan.prompt, plan.skip, code, reqId, stop)
+    Wire.rewindAgent(
+        project,
+        terminalId,
+        plan.item,
+        plan.prompt,
+        plan.skip,
+        code,
+        reqId,
+        stop,
+        plan.checkpoint,
+        plan.paths
+    )
 )
+
+fun LpmClient.undoTurns(terminalId: String, reqId: String) = send(Wire.undoTurns(terminalId, reqId))
+
+fun LpmClient.undoTurnPlan(checkpoint: String, paths: List<String>?, reqId: String) =
+    send(Wire.undoTurnPlan(checkpoint, reqId, paths))
+
+fun LpmClient.undoTurn(terminalId: String, checkpoint: String, whole: Boolean, reqId: String) =
+    send(Wire.undoTurn(terminalId, checkpoint, whole, reqId))
+
+fun LpmClient.undoTurnRedo(terminalId: String, undo: String, reqId: String) =
+    send(Wire.undoTurnRedo(terminalId, undo, reqId))
+
+fun LpmClient.mcpServers(project: String, reqId: String) = send(Wire.mcpServers(project, reqId))
+
+fun LpmClient.mcpServer(project: String, key: String, reqId: String) =
+    send(Wire.mcpServer(project, key, reqId))
+
+fun LpmClient.mcpServerSave(project: String, server: McpServerInput, reqId: String) =
+    send(Wire.mcpServerSave(project, server, reqId))
+
+fun LpmClient.mcpServerRemove(
+    project: String,
+    key: String,
+    base: Map<String, String>,
+    reqId: String
+) = send(Wire.mcpServerRemove(project, key, base, reqId))
+
+fun LpmClient.mcpServerEnabled(
+    project: String,
+    key: String,
+    on: Boolean,
+    agent: McpAgent?,
+    reqId: String
+) = send(Wire.mcpServerEnabled(project, key, on, agent, reqId))
 
 fun LpmClient.agentStatus(project: String, terminalId: String, reqId: String) =
     send(Wire.agentStatus(project, terminalId, reqId))

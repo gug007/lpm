@@ -4,6 +4,7 @@
 // serde_norway writes configs.
 use crate::adopt::{self, AdoptedProject};
 use crate::config;
+use crate::copyports_app::with_free_slot;
 use crate::issue_branch::{self, IssueStart};
 use crate::sys::TRASH;
 use serde::Deserialize;
@@ -132,12 +133,19 @@ pub(crate) fn register_synced_project(
     if config::project_exists(name) {
         return Err(format!("project {name:?} already exists"));
     }
-    write_project_yaml(name, |m| {
-        yset(m, "name", name);
-        yset(m, "root", config::collapse_home(root).as_str());
-        if let Some(parent) = twin {
+    let Some(parent) = twin else {
+        return write_project_yaml(name, |m| {
+            yset(m, "name", name);
+            yset(m, "root", config::collapse_home(root).as_str());
+        });
+    };
+    with_free_slot(parent, |slot| {
+        write_project_yaml(name, |m| {
+            yset(m, "name", name);
+            yset(m, "root", config::collapse_home(root).as_str());
             yset(m, "parent_name", parent);
-        }
+            yset(m, "copySlot", slot);
+        })
     })
 }
 
@@ -868,15 +876,18 @@ pub(crate) fn run_duplicate(
         let _ = pull_latest_branch(new_root);
     }
 
-    let write = write_project_yaml(&plan.new_name, |m| {
-        yset(m, "name", plan.new_name.as_str());
-        yset(
-            m,
-            "root",
-            config::collapse_home(&new_root.to_string_lossy()).as_str(),
-        );
-        yset(m, "parent_name", plan.original.as_str());
-        write_marks(m, plan, marks);
+    let write = with_free_slot(&plan.original, |slot| {
+        write_project_yaml(&plan.new_name, |m| {
+            yset(m, "name", plan.new_name.as_str());
+            yset(
+                m,
+                "root",
+                config::collapse_home(&new_root.to_string_lossy()).as_str(),
+            );
+            yset(m, "parent_name", plan.original.as_str());
+            yset(m, "copySlot", slot);
+            write_marks(m, plan, marks);
+        })
     });
     if let Err(e) = write {
         let _ = std::fs::remove_dir_all(new_root);
@@ -917,19 +928,22 @@ fn run_worktree_duplicate(
     };
     create_linked_worktree(source_root, &plan.new_root, &branch)?;
 
-    let write = write_project_yaml(&plan.new_name, |m| {
-        yset(m, "name", plan.new_name.as_str());
-        yset(
-            m,
-            "root",
-            config::collapse_home(&plan.new_root.to_string_lossy()).as_str(),
-        );
-        yset(m, "parent_name", plan.original.as_str());
-        yset(m, "worktree", true);
-        if issue.is_some() {
-            yset(m, "worktree_branch", branch.as_str());
-        }
-        write_marks(m, plan, marks);
+    let write = with_free_slot(&plan.original, |slot| {
+        write_project_yaml(&plan.new_name, |m| {
+            yset(m, "name", plan.new_name.as_str());
+            yset(
+                m,
+                "root",
+                config::collapse_home(&plan.new_root.to_string_lossy()).as_str(),
+            );
+            yset(m, "parent_name", plan.original.as_str());
+            yset(m, "worktree", true);
+            if issue.is_some() {
+                yset(m, "worktree_branch", branch.as_str());
+            }
+            yset(m, "copySlot", slot);
+            write_marks(m, plan, marks);
+        })
     });
     if let Err(error) = write {
         if let Err(cleanup_error) =

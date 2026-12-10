@@ -12,6 +12,7 @@ export type DownloadSource =
   | "hero"
   | "demo-done"
   | "home-cta"
+  | "home-phone-path"
   | "lessons-cta"
   | "lessons-latest"
   | "lesson-cta"
@@ -202,6 +203,7 @@ export type AppStoreSource =
   | "watch-cta"
   | "home-devices"
   | "home-hero"
+  | "home-phone-path"
   | "features"
   | "automations";
 
@@ -283,4 +285,10 @@ export type SendLinkResult = "shared" | "dismissed" | "copied" | "failed";
 export function trackSendLink(target: SendTarget, result: SendLinkResult): void {
   if (typeof window === "undefined" || !window.gtag) return;
   window.gtag("event", "send_link", { link_target: target, result });
+}
+
+// A phone, which gets the home page folded after its summary, opening the rest.
+export function trackSeeEverything(): void {
+  if (typeof window === "undefined" || !window.gtag) return;
+  window.gtag("event", "see_everything");
 }

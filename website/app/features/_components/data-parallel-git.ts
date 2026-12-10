@@ -77,9 +77,9 @@ export const PARALLEL_AREA: FeatureArea = {
       body: "If a paired computer has this project too, you can place each new copy there instead.",
     },
     {
-      title: "Ports stay in your hands",
-      body: "Copies run the same commands as the original, so give each one its own port, for example through a PORT variable. lpm flags a clash before starting.",
-      note: "lpm doesn't isolate ports or containers.",
+      title: "Ports of their own, if you want",
+      body: "Copies use the original's ports, and lpm flags a clash before starting. Turn on Give each copy its own ports and copy 1 runs on 3100 where the original uses 3000, with its port in PORT for the command to read.",
+      note: "Off by default. lpm doesn't isolate containers or databases.",
     },
     {
       title: "Clean up in one step",

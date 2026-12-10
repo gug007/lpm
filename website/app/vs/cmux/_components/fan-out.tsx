@@ -54,9 +54,11 @@ export default function FanOut() {
         </div>
 
         <p className="mt-6 rounded-2xl border border-gray-200 bg-gray-50/60 p-6 text-sm leading-relaxed text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
-          None of this isolates a port or a database. What lpm does is check
-          every declared port as the copy comes up, and name whatever is already
-          sitting on one — a warning at the door, not a partition. See{" "}
+          None of this isolates a database, and ports move only if you ask:
+          Give each copy its own ports is off by default. Without it, lpm checks
+          every declared port as the copy comes up, and names whatever is
+          already sitting on one — a warning at the door, not a partition.
+          See{" "}
           <Link
             href={WORKTREE_AGENTS_PATH}
             className="font-medium text-gray-900 underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:text-gray-100 dark:decoration-gray-700 dark:hover:decoration-gray-100"

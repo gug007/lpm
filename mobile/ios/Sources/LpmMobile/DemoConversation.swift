@@ -132,8 +132,9 @@ extension DemoServer {
         item["at"] = Int(Date().timeIntervalSince1970 * 1000)
         if item["kind"] as? String == "prompt", let turn = demoTurn(id) { item["turn"] = turn }
         world.conversations[id, default: []].append(item)
-        // The turn's prompt again, with the tokens this step added.
-        let prompt = demoCountStep(id)
+        let checkpointed = demoCheckpointTurn(id, item)
+        // The turn's prompt again, with the tokens this step added or its checkpoint.
+        let prompt = demoCountStep(id) ?? checkpointed
         guard world.conversationWatches.contains(id) else { return }
         push(conversationFrame(id, reset: false, items: (prompt.map { [$0] } ?? []) + [item]))
     }
@@ -162,7 +163,7 @@ extension DemoServer {
         return frame
     }
 
-    private func conversationFrame(_ id: String, reset: Bool, items: [[String: Any]]) -> [String: Any] {
+    func conversationFrame(_ id: String, reset: Bool, items: [[String: Any]]) -> [String: Any] {
         var frame: [String: Any] = ["t": "conversation", "id": id, "project": demoTerminal(id)?.project ?? "", "ok": true,
                                     "reset": reset, "items": items]
         if reset { frame["more"] = false }

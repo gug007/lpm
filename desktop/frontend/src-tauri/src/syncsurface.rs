@@ -171,7 +171,7 @@ pub(crate) const PER_MACHINE_KEYS: [&str; 13] = [
 
 /// Project YAML keys stripped before the portable digest and preserved locally on
 /// apply — the machine-specific parts a synced project must not carry between Macs.
-pub(crate) const PROJECT_LOCAL_KEYS: [&str; 7] = [
+pub(crate) const PROJECT_LOCAL_KEYS: [&str; 8] = [
     "root",
     "ssh",
     "claudeAccount",
@@ -179,6 +179,8 @@ pub(crate) const PROJECT_LOCAL_KEYS: [&str; 7] = [
     "parent_name",
     "worktree",
     "worktree_branch",
+    // Which copy this is on this Mac; the other Mac numbers its own copies.
+    "copySlot",
 ];
 
 /// Whole-file global config units mirrored by peer sync (settings.json among them,
@@ -340,7 +342,8 @@ mod tests {
                 "claudeAccounts",
                 "parent_name",
                 "worktree",
-                "worktree_branch"
+                "worktree_branch",
+                "copySlot"
             ]
         );
         // A person's work status travels with the project file: the point of

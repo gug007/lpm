@@ -192,6 +192,9 @@ export interface PortConflictPrompt {
   title: string;
   conflicts: main.PortConflictInfo[];
   projectName: string;
+  // Checks the ports again, for a start that can go another way (a copy moved
+  // onto ports of its own).
+  recheck?: () => Promise<main.PortConflictInfo[]>;
 }
 
 interface AppState {
@@ -299,12 +302,16 @@ interface AppState {
     title: string,
     conflicts: main.PortConflictInfo[],
     projectName: string,
+    recheck?: PortConflictPrompt["recheck"],
   ) => Promise<boolean>;
   resolvePortConflicts: (
     title: string,
     conflicts: main.PortConflictInfo[],
     projectName: string,
+    recheck?: PortConflictPrompt["recheck"],
   ) => Promise<boolean>;
+  // The open prompt's ports, checked again: none left lets the start go on.
+  settlePortConflict: (conflicts: main.PortConflictInfo[]) => void;
   addProject: () => void;
   addProjectForPeer: (slug: string, alias: string, connected?: boolean) => void;
   setUpLinuxHost: () => void;
@@ -1116,6 +1123,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           `Cannot start "${label}"`,
           conflicts,
           name,
+          async () => (await CheckPortConflicts(name, profile)) || [],
         );
         if (!ok) return;
       }
@@ -1182,14 +1190,26 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  triggerPortConflictPrompt: (title, conflicts, projectName) =>
+  triggerPortConflictPrompt: (title, conflicts, projectName, recheck) =>
     new Promise<boolean>((resolve) => {
       resolvePortConflictPromise?.(false);
       resolvePortConflictPromise = resolve;
-      set({ portConflict: { title, conflicts, projectName } });
+      set({ portConflict: { title, conflicts, projectName, recheck } });
     }),
 
-  resolvePortConflicts: async (title, conflicts, projectName) => {
+  settlePortConflict: (conflicts) => {
+    const prompt = get().portConflict;
+    if (!prompt) return;
+    if (conflicts.length > 0) {
+      set({ portConflict: { ...prompt, conflicts }, resolvingPortConflict: false });
+      return;
+    }
+    set({ portConflict: null, resolvingPortConflict: false });
+    resolvePortConflictPromise?.(true);
+    resolvePortConflictPromise = null;
+  },
+
+  resolvePortConflicts: async (title, conflicts, projectName, recheck) => {
     const policyOf = (c: main.PortConflictInfo) => c.portConflict || "ask";
     const noun = (cs: main.PortConflictInfo[]) => (cs.length > 1 ? "ports" : "port");
     const list = (cs: main.PortConflictInfo[]) => cs.map((c) => c.port).join(", ");
@@ -1211,7 +1231,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     const asks = conflicts.filter((c) => policyOf(c) === "ask");
     if (asks.length > 0) {
-      return await get().triggerPortConflictPrompt(title, asks, projectName);
+      return await get().triggerPortConflictPrompt(title, asks, projectName, recheck);
     }
     return true;
   },

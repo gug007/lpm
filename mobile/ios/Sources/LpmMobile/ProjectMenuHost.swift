@@ -12,6 +12,8 @@ struct ProjectMenuHost: ViewModifier {
     let sharedGit: ProjectGitScreens?
     // Find in that terminal, while it's live here.
     let onFind: (() -> Void)?
+    // Undo one of that terminal's agent's turns, where it shows no chat.
+    var onUndoTurns: (() -> Void)? = nil
     // What an agent tab's screen shows; nil when there's only its terminal.
     let viewMode: Binding<TerminalViewMode>?
     // Run a terminal action and switch to the terminal it spawns.
@@ -177,6 +179,7 @@ struct ProjectMenuHost: ViewModifier {
                                       onChecks: { git.checks = true },
                                       onFind: onFind,
                                       onFinishPaused: finishPaused,
+                                      onUndoTurns: onUndoTurns,
                                       viewMode: viewMode,
                                       renamesTab: terminal != nil,
                                       onRename: rename,
@@ -235,10 +238,11 @@ struct ProjectMenuHost: ViewModifier {
 
 extension View {
     func projectMenuToolbar(project: Project, terminal: TerminalInfo? = nil, git: ProjectGitScreens? = nil,
-                            onFind: (() -> Void)? = nil, viewMode: Binding<TerminalViewMode>? = nil,
+                            onFind: (() -> Void)? = nil, onUndoTurns: (() -> Void)? = nil,
+                            viewMode: Binding<TerminalViewMode>? = nil,
                             onSpawnedTerminal: ((TerminalInfo) -> Void)? = nil) -> some View {
         modifier(ProjectMenuHost(project: project, terminal: terminal, sharedGit: git, onFind: onFind,
-                                 viewMode: viewMode, onSpawnedTerminal: onSpawnedTerminal))
+                                 onUndoTurns: onUndoTurns, viewMode: viewMode, onSpawnedTerminal: onSpawnedTerminal))
     }
 }
 

@@ -21,7 +21,12 @@ data class ConversationItem(
      */
     val turn: ConversationTurnStats? = null,
     /** On a prompt lpm typed in: where it came from. */
-    val origin: PromptOrigin? = null
+    val origin: PromptOrigin? = null,
+    /**
+     * On a prompt: lpm's copy of the files from as its turn started, which undoing the
+     * turn names. Null when lpm has none, once the turn is undone, or from older Macs.
+     */
+    val checkpoint: String? = null
 ) {
     sealed interface Kind {
         data class Prompt(val text: String, val images: Int) : Kind
@@ -72,7 +77,8 @@ data class ConversationItem(
             val media = o.objects("media").orEmpty().mapNotNull(ConversationMedia::parse)
             val turn = o.obj("turn")?.let(ConversationTurnStats::parse)
             val origin = PromptOrigin.parse(o.obj("origin"))
-            return ConversationItem(id, kind, o.numberLong("at"), media, turn, origin)
+            val checkpoint = o.string("checkpoint")?.takeIf { it.isNotEmpty() }
+            return ConversationItem(id, kind, o.numberLong("at"), media, turn, origin, checkpoint)
         }
     }
 }

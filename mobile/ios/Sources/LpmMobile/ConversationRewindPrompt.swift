@@ -50,6 +50,9 @@ struct ConversationRewindPrompt: ViewModifier {
             return "Claude forgets everything after the prompt. \(left)"
         }
         let files = plan.changed == 1 ? "1 file" : "\(plan.changed) files"
+        if plan.checkpoint != nil {
+            return "\(files) changed since then. lpm puts every file back as it was before the prompt, what commands changed included, and Claude forgets everything after it."
+        }
         let them = plan.changed == 1 ? "it" : "them"
         let restored = "\(files) changed since then. Claude restores \(them) from its checkpoints, and forgets everything after the prompt."
         return plan.ran ? "\(restored) Anything its commands changed stays as it is." : restored

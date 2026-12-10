@@ -28,6 +28,12 @@ internal fun ConversationRewindPrompt(
     LpmAlert(
         title = stringResource(title),
         message = when {
+            plan.changed > 0 && plan.checkpoint != null -> pluralStringResource(
+                R.plurals.conversation_rewind_lpm_files,
+                plan.changed,
+                plan.changed
+            )
+
             plan.changed > 0 -> pluralStringResource(
                 R.plurals.conversation_rewind_changed,
                 plan.changed,

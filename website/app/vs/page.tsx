@@ -224,10 +224,10 @@ export default function ComparisonsHubPage() {
             </span>
             <span className="mt-3 block">
               Duplicating a project gives each agent its own checkout, so two of
-              them never save over each other&apos;s work; the ports and the
-              database underneath stay shared, and lpm checks the ports a
-              project declares before it starts and names whatever process is
-              holding one. A worktree copy brings across only the files git
+              them never save over each other&apos;s work; the database
+              underneath stays shared, and so do the ports unless you give each
+              copy its own. lpm checks the ports a project declares before it
+              starts and names whatever process is holding one. A worktree copy brings across only the files git
               tracks — no <code>.env</code>, and Node packages only if you ask
               lpm to install them —{" "}
               <Link

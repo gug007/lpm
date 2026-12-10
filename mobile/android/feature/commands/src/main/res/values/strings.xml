@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
@@ -69,4 +69,146 @@
     <string name="command_hint_none">Add %1$s to ask for a value when it runs; %2$s, %3$s and %4$s, the skill\'s folder, fill themselves in.</string>
     <string name="command_hint_asks">"Asks for %1$sfrom the words after %2$s, in order. "</string>
     <string name="command_hint_auto">Fills in %1$sby itself.</string>
+
+    <!-- Skills | MCP servers -->
+    <string name="skills_switch">Show skills or MCP servers</string>
+    <string name="skills_switch_skills">Skills</string>
+    <string name="skills_switch_mcp">MCP servers</string>
+
+    <!-- McpServersScreen -->
+    <string name="mcp_new">New</string>
+    <string name="mcp_header_line">Tools your agents start. Claude Code and Codex read them from their own settings.</string>
+    <string name="mcp_unsupported">Not on this computer</string>
+    <string name="mcp_read_failed">Couldn\'t read the MCP servers: %1$s</string>
+    <string name="mcp_no_servers">No servers yet.</string>
+    <string name="mcp_none_match">None match.</string>
+    <string name="mcp_empty_title">Give your agents more tools</string>
+    <string name="mcp_empty_body">An MCP server adds tools an agent can use: docs, a database, a design file. Press New, or paste a server\'s JSON from its README.</string>
+    <string name="mcp_search">Search servers</string>
+    <string name="mcp_this_project">This project</string>
+    <string name="mcp_global">Global</string>
+    <string name="mcp_new_in_project">New server in This project · %1$s</string>
+    <string name="mcp_new_in_global">New server in Global</string>
+    <string name="mcp_cant_edit">lpm can\'t edit this server.</string>
+    <string name="mcp_on_everywhere_toast">%1$s is on in every project. Restart agents to pick it up.</string>
+    <string name="mcp_off_everywhere_toast">%1$s is off in every project. Restart agents to pick it up.</string>
+    <string name="mcp_on_here_toast">%1$s is on in this project. Restart agents to pick it up.</string>
+    <string name="mcp_off_here_toast">%1$s is off in this project. Restart agents to pick it up.</string>
+    <string name="mcp_copied">Copied JSON</string>
+    <string name="mcp_removed">Removed %1$s.</string>
+
+    <!-- McpServerRowView -->
+    <string name="mcp_switch_fixed">Can\'t be switched off here</string>
+    <string name="mcp_switch_no_project">Open a project to switch it off there</string>
+    <string name="mcp_switch_on_everywhere">On in every project (Codex has no per-project switch)</string>
+    <string name="mcp_switch_off_everywhere">Off in every project (Codex has no per-project switch)</string>
+    <string name="mcp_switch_on_here">On in this project</string>
+    <string name="mcp_switch_off_here">Off in this project</string>
+    <string name="mcp_switch_label">%1$s: %2$s</string>
+    <string name="mcp_all_projects">All projects</string>
+    <string name="mcp_more_for">More for %1$s</string>
+    <string name="mcp_agent_claude">Claude Code</string>
+    <string name="mcp_agent_codex">Codex</string>
+    <string name="mcp_badge_on">%1$s, on</string>
+    <string name="mcp_badge_off">%1$s, off</string>
+    <string name="mcp_problem_unreadable">Can\'t edit</string>
+    <string name="mcp_problem_approval">Not allowed yet</string>
+    <string name="mcp_problem_trust">Folder not trusted</string>
+    <string name="mcp_problem_differs">Set up differently</string>
+    <string name="mcp_problem_accounts">Some accounts</string>
+    <string name="mcp_problem_secret">Secret in file</string>
+    <string name="mcp_problem_shadowed">Replaced here</string>
+    <string name="mcp_problem_twice">Defined twice</string>
+    <string name="mcp_problem_label">%1$s: %2$s</string>
+    <string name="mcp_edit">Edit</string>
+    <string name="mcp_codex_off_everywhere">Turn off in Codex, all projects</string>
+    <string name="mcp_codex_on_everywhere">Turn on in Codex, all projects</string>
+    <string name="mcp_copy_json">Copy JSON</string>
+    <string name="mcp_copy_json_detail">Written values become ${NAME}</string>
+    <string name="mcp_remove">Remove</string>
+
+    <!-- McpConfirm -->
+    <string name="mcp_discard_title">Discard your changes?</string>
+    <string name="mcp_discard_body">The server you\'re editing has changes that aren\'t saved.</string>
+    <string name="mcp_discard">Discard</string>
+    <string name="mcp_remove_title">Remove %1$s?</string>
+    <string name="mcp_remove_body_one">It\'s taken out of its file. Agents already running keep it until they restart.</string>
+    <string name="mcp_remove_body_many" tools:ignore="PluralsCandidate">It\'s taken out of the %1$d files it\'s in. Agents already running keep it until they restart.</string>
+    <string name="mcp_secret_title">Save a secret in the project\'s files?</string>
+    <string name="mcp_secret_body">%1$s will be written as plain text in the project\'s files, which are usually committed and shared. Use From your shell ($) to keep it out, or switch on Just for me.</string>
+    <string name="mcp_save_anyway">Save anyway</string>
+
+    <!-- McpServerFormScreen -->
+    <string name="mcp_form_new_title">New MCP server</string>
+    <string name="mcp_paste_json">Paste JSON</string>
+    <string name="mcp_remove_server">Remove server</string>
+    <string name="mcp_save">Save</string>
+    <string name="mcp_saving">Saving…</string>
+    <string name="mcp_unsaved">Unsaved</string>
+    <string name="mcp_saved_in_one">Saved in %1$s</string>
+    <string name="mcp_saved_in_two">Saved in %1$s and %2$s</string>
+    <string name="mcp_saved_project">Saved %1$s. Restart the agents in this project to use it.</string>
+    <string name="mcp_saved_global">Saved %1$s. Restart your agents to use it.</string>
+
+    <!-- McpServerFormFields -->
+    <string name="mcp_name">Name</string>
+    <string name="mcp_name_placeholder">context7</string>
+    <string name="mcp_transport">How the agent reaches it</string>
+    <string name="mcp_transport_stdio">Command</string>
+    <string name="mcp_transport_http">HTTP URL</string>
+    <string name="mcp_transport_sse">SSE URL</string>
+    <string name="mcp_command">Command</string>
+    <string name="mcp_command_placeholder">npx -y @upstash/context7-mcp</string>
+    <string name="mcp_args">Arguments, one per line</string>
+    <string name="mcp_environment">Environment</string>
+    <string name="mcp_headers">Headers</string>
+    <string name="mcp_url">URL</string>
+    <string name="mcp_url_placeholder">https://mcp.example.com/mcp</string>
+    <string name="mcp_where">Where</string>
+    <string name="mcp_where_switch">Where it\'s kept</string>
+    <string name="mcp_just_for_me">Just for me</string>
+    <string name="mcp_kept_private">Kept in your own Claude Code settings for this folder, never in the project\'s files.</string>
+    <string name="mcp_kept_shared">Kept in the project\'s files, which are usually committed: everyone who clones it gets it.</string>
+    <string name="mcp_open_a_project">Open a project to add a server to it</string>
+    <string name="mcp_works_in">Works in</string>
+    <string name="mcp_block_sse">Codex doesn\'t support SSE servers.</string>
+    <string name="mcp_block_just_for_me">Codex has no servers kept just for you in one project.</string>
+    <string name="mcp_block_renamed">Codex passes a shell variable only under its own name: %1$s must come from $%1$s.</string>
+    <string name="mcp_issue_no_name">Name the server.</string>
+    <string name="mcp_issue_name_chars">Use letters, digits, - and _ in the name.</string>
+    <string name="mcp_issue_taken_project">There\'s already a server named %1$s in this project.</string>
+    <string name="mcp_issue_taken_global">There\'s already a server named %1$s in Global.</string>
+    <string name="mcp_issue_no_command">Type the command that starts the server.</string>
+    <string name="mcp_issue_no_url">Type the server\'s address, starting with https://.</string>
+    <string name="mcp_issue_unnamed">Give every value a name.</string>
+    <string name="mcp_issue_bad_variable">%1$s can\'t be a variable name.</string>
+    <string name="mcp_issue_bad_header">%1$s can\'t be a header name.</string>
+    <string name="mcp_issue_twice">%1$s is there twice.</string>
+    <string name="mcp_issue_no_shell">Name the shell variable %1$s comes from.</string>
+    <string name="mcp_issue_no_value">Type a value for %1$s.</string>
+    <string name="mcp_issue_no_agent">Pick at least one agent.</string>
+
+    <!-- McpEntryRows -->
+    <string name="mcp_variable">variable</string>
+    <string name="mcp_header">header</string>
+    <string name="mcp_add_entry">Add %1$s</string>
+    <string name="mcp_header_placeholder">Authorization</string>
+    <string name="mcp_variable_placeholder">API_KEY</string>
+    <string name="mcp_entry_name">%1$s name</string>
+    <string name="mcp_from_shell">%1$s from your shell</string>
+    <string name="mcp_from_shell_off_hint">Type the value instead</string>
+    <string name="mcp_from_shell_on_hint">From your shell: read it from the agent\'s environment, so it\'s not in the file</string>
+    <string name="mcp_remove_entry">Remove %1$s</string>
+    <string name="mcp_shell_variable_for">Shell variable for %1$s</string>
+    <string name="mcp_shell_placeholder">NAME</string>
+    <string name="mcp_kept_placeholder">•••••••• kept as it is</string>
+    <string name="mcp_value_placeholder">value</string>
+    <string name="mcp_value_of">Value of %1$s</string>
+
+    <!-- McpPasteBox -->
+    <string name="mcp_paste_placeholder" tools:ignore="TypographyDashes">{ \"mcpServers\": { \"context7\": { \"command\": \"npx\", \"args\": [\"-y\", \"@upstash/context7-mcp\"] } } }\n\nor \u0020claude mcp add context7 -- npx -y @upstash/context7-mcp</string>
+    <string name="mcp_paste_label">Server JSON or mcp add command</string>
+    <string name="mcp_fill_in">Fill in</string>
+    <string name="mcp_paste_hint">Paste a server\'s JSON or its mcp add command.</string>
+    <string name="mcp_paste_failed">No server found in that. Paste its JSON or its mcp add command.</string>
 </resources>

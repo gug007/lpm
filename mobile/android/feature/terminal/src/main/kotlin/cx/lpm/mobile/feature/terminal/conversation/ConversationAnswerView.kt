@@ -42,7 +42,9 @@ internal fun ConversationAnswer(
     reading: MessageReading? = null,
     meta: ConversationReplyMeta? = null,
     filesOpen: Boolean = false,
-    onFiles: () -> Unit = {}
+    onFiles: () -> Unit = {},
+    /** The agent is at work, so the turn's undo waits. */
+    undoHeld: Boolean = false
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         MarkdownText(
@@ -83,6 +85,7 @@ internal fun ConversationAnswer(
                     onFork = at?.let { id -> actions.onFork?.let { fork -> { fork(id) } } },
                     onForkCopy = at?.let { id -> actions.onForkCopy?.let { fork -> { fork(id) } } }
                 )
+                meta?.undo?.let { ConversationUndoTurnButton(it, actions, undoHeld, inline = true) }
                 if (meta != null) {
                     ConversationReplyMetaLine(
                         meta = meta,

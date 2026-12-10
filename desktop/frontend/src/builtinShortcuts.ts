@@ -21,7 +21,7 @@ export interface BuiltinShortcutGroup {
 const cmd = (key: string, mods: Omit<Chord, "key"> = {}) => chordLabel({ key, meta: true, ...mods });
 
 // Every fixed shortcut, as the handlers that own them match it (App.tsx,
-// useShortcutsPageKey.ts, TerminalView.tsx, useDetailView.ts,
+// CommandPaletteHost.tsx, useShortcutsPageKey.ts, TerminalView.tsx, useDetailView.ts,
 // useFilesChords.ts, TerminalComposer.tsx, useTTSHotkeys.ts, useChatFolds.ts). Settings ›
 // Shortcuts lists them under the ones you can change; reservedShortcuts()
 // keeps a recorded shortcut off all of them.
@@ -31,6 +31,7 @@ export const BUILTIN_SHORTCUT_GROUPS: BuiltinShortcutGroup[] = [
     title: "Projects",
     shortcuts: [
       { id: "shortcuts", label: "Show the shortcuts", description: "Opens this page. Press again to go back", keys: cmd("/") },
+      { id: "palette", label: "Find anything", description: "Projects, tabs, services, actions, skills, to-dos, settings and chats", keys: cmd("k") },
       { id: "jump-project", label: "Jump to a project", description: "The first nine in the sidebar, in order", keys: `${cmd("1")} – ${cmd("9")}` },
       { id: "sidebar", label: "Show or hide the sidebar", description: "Gives the terminals the whole window", keys: cmd("b") },
       { id: "config", label: "Edit the project's config", description: "Press again to go back to its terminals", keys: cmd("e") },

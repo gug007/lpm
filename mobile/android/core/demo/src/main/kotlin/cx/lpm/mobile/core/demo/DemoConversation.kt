@@ -145,14 +145,15 @@ private fun DemoServer.demoConversationAdd(id: String, fields: Dict, name: Strin
     var item = fields + ("id" to "$id/${name ?: items.size}") + ("at" to nowMillis())
     if (item["kind"] == "prompt") demoTurn(id)?.let { item = item + ("turn" to it) }
     items += item
-    // The turn's prompt again, with the tokens this step added.
-    val prompt = demoCountStep(id)
+    val checkpointed = demoCheckpointTurn(id, item)
+    // The turn's prompt again, with the tokens this step added or its checkpoint.
+    val prompt = demoCountStep(id) ?: checkpointed
     if (id in world.conversationWatches) {
         push(conversationFrame(id, reset = false, items = listOfNotNull(prompt) + item))
     }
 }
 
-private fun DemoServer.conversationFrame(id: String, reset: Boolean, items: List<Dict>): Dict {
+internal fun DemoServer.conversationFrame(id: String, reset: Boolean, items: List<Dict>): Dict {
     val frame = mutableMapOf<String, Any?>(
         "t" to "conversation",
         "id" to id,

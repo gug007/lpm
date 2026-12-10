@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -93,6 +94,8 @@ internal fun TerminalScreen(
     findBar: @Composable () -> Unit = {},
     limitBar: @Composable () -> Unit = {},
     conversation: @Composable () -> Unit = {},
+    /** Undoing the agent's turns over the tab: the question, the list, the toast. */
+    undoTurn: @Composable BoxScope.() -> Unit = {},
     composer: @Composable () -> Unit = {}
 ) {
     val ground = state.look.theme.backgroundColor
@@ -209,6 +212,7 @@ internal fun TerminalScreen(
                 )
                 AccountMoveOverlay(move = state.accountMove, background = ground)
                 Box(Modifier.align(Alignment.TopCenter)) { findBar() }
+                undoTurn()
             }
             val endedHere = state.endedHere
             LpmTheme(darkTheme = !light) {

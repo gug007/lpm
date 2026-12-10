@@ -23,7 +23,8 @@ final class ComposerEditingTests: XCTestCase {
             item(["id": "t2", "kind": "text", "text": "Done."]),
         ]
         let first = ComposerEditing(item: "p1", at: nil).plan(items)
-        XCTAssertEqual(first, ConversationRewind.Plan(item: "p1", prompt: "Fix it", skip: 0, changed: 1))
+        XCTAssertEqual(first, ConversationRewind.Plan(item: "p1", prompt: "Fix it", skip: 0, changed: 1,
+                                                      paths: ["/a.ts"]))
         XCTAssertTrue(ComposerResend(plan: first!, tab: UUID()).asks)
         let second = ComposerEditing(item: "p2", at: nil).plan(items)
         XCTAssertFalse(ComposerResend(plan: second!, tab: UUID()).asks, "Chat only, without asking")

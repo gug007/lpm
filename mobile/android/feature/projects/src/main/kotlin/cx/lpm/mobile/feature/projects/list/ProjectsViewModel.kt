@@ -24,9 +24,11 @@ import cx.lpm.mobile.core.data.projects.canArchiveAgents
 import cx.lpm.mobile.core.data.projects.canEditAbout
 import cx.lpm.mobile.core.data.projects.canFinishPausedAgents
 import cx.lpm.mobile.core.data.projects.canPinProjects
+import cx.lpm.mobile.core.data.projects.canSetCopyPorts
 import cx.lpm.mobile.core.data.projects.finishPausedAgent
 import cx.lpm.mobile.core.data.projects.markAgentSeen
 import cx.lpm.mobile.core.data.projects.markAgentUnread
+import cx.lpm.mobile.core.data.projects.setCopyPorts
 import cx.lpm.mobile.core.data.projects.setPinned
 import cx.lpm.mobile.core.data.projects.setProjectAbout
 import cx.lpm.mobile.core.data.projects.undoAgentArchive
@@ -209,6 +211,8 @@ class ProjectsViewModel @Inject constructor(
             folders = p.groups,
             duplicateDefaults = p.duplicateDefaults,
             canEditAbout = projects.canEditAbout,
+            projects = p.projects,
+            canSetCopyPorts = projects.canSetCopyPorts,
             duplicateProgress = p.duplicateProgress,
             automationsUnread = jobs.unread,
             todosOpen = extras.todosOpen,
@@ -307,6 +311,8 @@ class ProjectsViewModel @Inject constructor(
     fun remove(project: Project) = projects.removeProject(project)
 
     fun setAbout(project: Project, about: String) = projects.setProjectAbout(project, about)
+
+    fun setCopyPorts(project: Project, on: Boolean) = projects.setCopyPorts(project, on)
 
     fun requestLinkIcon(link: AboutLink) = icons.request(link)
 

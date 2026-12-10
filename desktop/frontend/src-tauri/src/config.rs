@@ -209,6 +209,11 @@ pub fn peek_parent(name: &str) -> Option<String> {
     }
 }
 
+/// A copy's `copySlot` (copyports.rs), or None when it has none yet.
+pub fn peek_copy_slot(name: &str) -> Option<i64> {
+    crate::copyports::slot_of(parse_project_yaml(name).ok()?.copy_slot.as_ref())
+}
+
 pub fn peek_worktree(name: &str) -> bool {
     parse_project_yaml(name)
         .map(|y| y.worktree)
@@ -1335,6 +1340,13 @@ struct ProjectYaml {
     /// choice, never the project.
     #[serde(rename = "autoPull", default)]
     auto_pull: Option<serde_norway::Value>,
+    /// On an original: give each copy its own ports (copyports.rs). Untyped
+    /// like `autoPull`, so a hand-edited value only turns it off.
+    #[serde(rename = "copyPorts", default)]
+    copy_ports: Option<serde_norway::Value>,
+    /// On a copy: which of the original's copies it is, for its ports.
+    #[serde(rename = "copySlot", default)]
+    copy_slot: Option<serde_norway::Value>,
     #[serde(default)]
     services: BTreeMap<String, ServiceDef>,
     #[serde(default)]
@@ -2325,17 +2337,15 @@ fn merge_repo_services_profiles(
 /// (the duplicate's own config wins). resolve_actions already inherits actions
 /// from the parent; without the same for services a duplicate has no services
 /// and loses its Start button.
+/// Returns the parent's `copyPorts` step, read from the same parse.
 fn merge_parent_services_profiles(
     file_name: &str,
     services: &mut BTreeMap<String, ServiceFull>,
     profiles: &mut BTreeMap<String, Vec<String>>,
-) {
-    let Some(parent) = peek_parent(file_name) else {
-        return;
-    };
-    let Ok(parent_yaml) = parse_project_yaml(&parent) else {
-        return;
-    };
+) -> Option<i64> {
+    let parent = peek_parent(file_name)?;
+    let parent_yaml = parse_project_yaml(&parent).ok()?;
+    let step = crate::copyports::step_of(parent_yaml.copy_ports.as_ref());
     for (n, d) in parent_yaml.services {
         let full = d.into_full();
         match services.get_mut(&n) {
@@ -2348,6 +2358,7 @@ fn merge_parent_services_profiles(
     for (k, v) in parent_yaml.profiles {
         profiles.entry(k).or_insert(v);
     }
+    step
 }
 
 /// config.Action.ResolvedChild: child inherits parent cwd/mode; env overlaid.
@@ -2672,11 +2683,14 @@ fn to_project_info(
         .into_iter()
         .map(|(n, d)| (n, d.into_full()))
         .collect();
+    let pinned = crate::copyports_app::pinned(&services);
     // Merge the repo <root>/.lpm.yml services + profiles UNDER the user project.
     // Without this, projects whose services live in committed repo config show
     // no services -> no Start button.
-    merge_parent_services_profiles(file_name, &mut services, &mut yaml.profiles);
+    let parent_step = merge_parent_services_profiles(file_name, &mut services, &mut yaml.profiles);
     merge_repo_services_profiles(&root, is_remote, &mut services, &mut yaml.profiles);
+    let shift = project_shift(&yaml.parent_name, &yaml.copy_ports, &yaml.copy_slot, parent_step);
+    let moved = crate::copyports_app::move_services(shift, &mut services, &pinned);
     let all_names: Vec<String> = services.keys().cloned().collect();
     let recovered_state = if running {
         crate::services::run_state_from_session(&session, services.keys())
@@ -2701,6 +2715,9 @@ fn to_project_info(
             let written = os_cmd::config_cmd(&svc.written_cmd, &svc.cmd);
             if !written.is_empty() {
                 map.insert("configCmd".into(), Value::String(written));
+            }
+            if let Some(base) = moved.base_of(name) {
+                map.insert("configPort".into(), json!(base));
             }
             svc.os.write_json(map);
         }
@@ -2808,7 +2825,29 @@ fn to_project_info(
     {
         info["autoPull"] = json!(auto_pull);
     }
+    if let Some(shift) = shift {
+        info["copyPorts"] = json!(shift.step);
+        if shift.offset > 0 {
+            info["portOffset"] = json!(shift.offset);
+        }
+    }
     info
+}
+
+/// What a project's ports move by: an original's own `copyPorts`, or a copy's
+/// original's with its slot. None when its original keeps copies on its ports.
+fn project_shift(
+    parent_name: &str,
+    copy_ports: &Option<serde_norway::Value>,
+    copy_slot: &Option<serde_norway::Value>,
+    parent_step: Option<i64>,
+) -> Option<crate::copyports::Shift> {
+    use crate::copyports::{slot_of, step_of, Shift};
+    if parent_name.is_empty() {
+        Shift::new(step_of(copy_ports.as_ref()), None)
+    } else {
+        Shift::new(parent_step, slot_of(copy_slot.as_ref()))
+    }
 }
 
 fn read_project(
@@ -3156,10 +3195,14 @@ pub fn spawn_info(name: &str) -> Result<SpawnInfo, String> {
         .map(|(n, d)| (n, d.into_full()))
         .collect();
     let mut profiles = y.profiles;
+    let pinned = crate::copyports_app::pinned(&services);
     // Repo .lpm.yml services/profiles must also feed the start path, else a
     // shown Start button would have nothing to launch.
-    merge_parent_services_profiles(name, &mut services, &mut profiles);
+    let parent_step = merge_parent_services_profiles(name, &mut services, &mut profiles);
     merge_repo_services_profiles(&root, is_remote, &mut services, &mut profiles);
+    let shift = project_shift(&y.parent_name, &y.copy_ports, &y.copy_slot, parent_step);
+    let moved = crate::copyports_app::move_services(shift, &mut services, &pinned);
+    crate::copyports_app::launch(shift, &moved, &mut services);
     Ok(SpawnInfo {
         file_name: name.to_string(),
         session,

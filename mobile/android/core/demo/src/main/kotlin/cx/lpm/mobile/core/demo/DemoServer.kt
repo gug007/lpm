@@ -35,6 +35,7 @@ class DemoServer(
 
     init {
         registerProjectsHandlers()
+        registerCopyPortsHandlers()
         registerTerminalsHandlers()
         registerAgentHandlers()
         registerTalkHandlers()
@@ -43,6 +44,8 @@ class DemoServer(
         registerFilesHandlers()
         registerTabMenuHandlers()
         registerConversationHandlers()
+        registerUndoTurnHandlers()
+        registerMcpServerHandlers()
         registerAgentStatusHandlers()
         registerQueuedHandlers()
         registerGitHandlers()

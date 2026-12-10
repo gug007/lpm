@@ -91,6 +91,7 @@ mod tab_menu;
 pub(crate) mod tabs;
 mod talk;
 mod todos;
+mod undo_turn;
 
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
 pub(crate) use generate::push_generate_request;
@@ -211,6 +212,7 @@ const PHONE_FEATURES: &[&str] = &[
     dialog::MCP_FORM_FEATURE,
     dialog::START_FEATURE,
     rewind::FEATURE,
+    undo_turn::FEATURE,
     agent_status::FEATURE,
     GIT_DISCARD_FILES_FEATURE,
     conflicts::FEATURE,
@@ -234,6 +236,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_lpm_commands::NESTED_FOLDERS_FEATURE,
     crate::remote_lpm_commands::COMMAND_USED_FEATURE,
     crate::remote_lpm_commands::SKILL_UPDATES_FEATURE,
+    crate::remote_mcp_servers::FEATURE,
     crate::remote_ci::FEATURE,
     crate::remote_ci::COMMITS_FEATURE,
     crate::remote_ci::MERGE_FEATURE,
@@ -252,6 +255,7 @@ const PHONE_FEATURES: &[&str] = &[
     talk::FEATURE,
     todos::FEATURE,
     crate::aigen_limit::PHONE_FEATURE,
+    crate::copyports_app::PHONE_FEATURE,
 ];
 
 /// `PHONE_FEATURES`, and what depends on this machine as well as this build.
@@ -3484,6 +3488,14 @@ fn handle_msg(
             let r = crate::gitautopull::set_auto_pull(app.clone(), project.clone(), value);
             send(ws, git_result_reply("setAutoPull", &project, r))?;
         }
+        // Every copy of a project on its own ports (`step` apart), or null to put
+        // them back on the original's, as the desktop's Duplicate dialog does.
+        "setCopyPorts" => {
+            let project = str_field("project").unwrap_or_default();
+            let step = v.get("step").and_then(Value::as_i64);
+            let r = crate::copyports_app::set_copy_ports(app.clone(), project.clone(), step);
+            send(ws, git_result_reply("setCopyPorts", &project, r))?;
+        }
         // Run an action / open a new terminal. A terminal is a frontend pane-tree +
         // command-injection concept, not a raw pty op — spawning one from Rust would
         // orphan it (no tab, label, or command typed in). So relay to the owner
@@ -4978,6 +4990,9 @@ fn handle_msg(
         | "lpmSkillUpdates"
         | "lpmSkillUpdate" => crate::remote_lpm_commands::handle(app, out, t, &v),
         "lpmCommandUsed" => crate::remote_lpm_commands::command_used(app, &v),
+        "mcpServers" | "mcpServer" | "mcpServerSave" | "mcpServerRemove" | "mcpServerEnabled" => {
+            crate::remote_mcp_servers::handle(app, out, t, &v)
+        }
         "machines" | "machinePair" => crate::remote_machines::handle(app, out, t, &v),
         "gitHistory" | "gitCommitFiles" | "gitCommitPatch" => {
             crate::remote_history::handle(out, t, &v)
@@ -5065,6 +5080,9 @@ fn handle_msg(
         "answerAgent" => answer::handle(hub, app, out, &v),
         "agentDialog" => send(ws, dialog::reply(hub, app, &v))?,
         "rewindAgent" => rewind::handle(hub, app, out, &v),
+        "undoTurns" | "undoTurnPlan" | "undoTurn" | "undoTurnRedo" => {
+            undo_turn::handle(app, out, t, &v)
+        }
         "agentStatus" => agent_status::handle(hub, app, out, &v),
         "limitReminders" | "setLimitReminder" | "clearLimitReminder" => {
             send(ws, reminders::handle(app, t, &v))?;
@@ -6588,6 +6606,13 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
     app.listen(crate::lpm_commands_cmds::CHANGED_EVENT, move |e| {
         let project = serde_json::from_str::<String>(e.payload()).unwrap_or_default();
         broadcast(&h, json!({ "t": "lpmCommandsChanged", "project": project }));
+    });
+    // An MCP server added, changed or switched on the desktop, a phone or a
+    // paired Mac: the phone reads its MCP servers screen again.
+    let h = hub.clone();
+    app.listen(crate::mcp_servers::CHANGED_EVENT, move |e| {
+        let project = serde_json::from_str::<String>(e.payload()).unwrap_or_default();
+        broadcast(&h, json!({ "t": crate::remote_mcp_servers::CHANGED_PUSH, "project": project }));
     });
     let a = app.clone();
     app.listen("peer-state-changed", move |_| {

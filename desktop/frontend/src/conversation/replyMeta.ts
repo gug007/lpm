@@ -9,6 +9,7 @@ import type { TokenUsage } from "../types";
 import type { ReplyDetail } from "./replyFooter";
 import { startsTurn, turnStats } from "./teammates";
 import { changedFiles, filesTotal, type ChangedFile } from "./turnEnd";
+import { turnUndoOf, type TurnUndo } from "../undoTurn/undoTurn";
 import type { ConversationItem, TextItem, TurnStats } from "./types";
 
 /** What a finished turn's reply ran on and took, said beside its actions. */
@@ -22,6 +23,8 @@ export interface ReplyMeta {
   files?: ChangedFile[];
   /** The turn's work line, over the reply, says how long it worked. */
   workLine?: true;
+  /** lpm saved the files before the turn, so it can be undone. */
+  undo?: TurnUndo;
 }
 
 // `withFiles` false when something else under the reply says the files.
@@ -42,6 +45,8 @@ export function replyMetaOf(
   if (worked !== undefined) meta.worked = worked;
   const files = started && withFiles ? changedFiles(turn, 1) : undefined;
   if (files) meta.files = files;
+  const undo = turnUndoOf(turn[0]);
+  if (undo) meta.undo = undo;
   if (Object.keys(meta).length === 0) return undefined;
   if (workLine) meta.workLine = true;
   return meta;

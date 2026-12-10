@@ -403,6 +403,8 @@ final class AppModel {
     var notes = NotesStore()
     // The user's lpm commands (`model.lpmCommands`), same split.
     var lpmCommands = LpmCommandsStore()
+    // The MCP servers Claude Code and Codex start, as the Skills screen's second view shows them.
+    var mcpServers = McpServersStore()
 
     // The agent plan-usage meters (`model.usage`), same split.
     var usage = UsageStore()
@@ -475,10 +477,11 @@ final class AppModel {
     @ObservationIgnored var answerWaiters: [String: CheckedContinuation<String??, Never>] = [:]
     @ObservationIgnored var jobAnswerWaiters: [String: CheckedContinuation<String??, Never>] = [:]
     // Rewinds sent to the Mac, waiting on its word.
-    @ObservationIgnored var rewindWaiters: [String: CheckedContinuation<String??, Never>] = [:]
+    @ObservationIgnored var rewindWaiters: [String: CheckedContinuation<RewindReply?, Never>] = [:]
     /// The tabs whose agent is going back to before a prompt.
     var rewinding: Set<String> = []
     let chatCommands = ChatCommands()
+    let undoTurns = UndoTurnStore()
     @ObservationIgnored let liveActivities = LiveActivityController()
     // Guards the opportunistic host migration in onState against overlapping
     // re-probes while one is already in flight.
@@ -533,6 +536,7 @@ final class AppModel {
         memory.model = self
         notes.model = self
         lpmCommands.model = self
+        mcpServers.model = self
         usage.model = self
         tokenActivity.model = self
         macUpdate.model = self
@@ -1500,6 +1504,9 @@ final class AppModel {
         lpmCommands.failAll()
         lpmCommands = LpmCommandsStore()
         lpmCommands.model = self
+        mcpServers.failAll()
+        mcpServers = McpServersStore()
+        mcpServers.model = self
         // And for the usage meters — their keys name the tool, not the Mac, so
         // carrying the old map over would show one Mac's numbers under another.
         usage = UsageStore()
@@ -1549,6 +1556,7 @@ final class AppModel {
         fileFetches.cancelAll()
         answerRequests.failAll()
         chatCommands.statusReads.failAll()
+        undoTurns.reset()
         pendingAgentPrompt = [:]
         keepingAnswers = [:]
     }
@@ -2583,6 +2591,7 @@ final class AppModel {
         memory.handleConnectionReset()
         notes.handleConnectionReset()
         lpmCommands.handleConnectionReset()
+        mcpServers.handleConnectionReset()
         usage.handleConnectionReset()
         macUpdate.handleConnectionReset()
         keepAwake.handleConnectionReset()
@@ -2604,6 +2613,7 @@ final class AppModel {
         linkIcons.handleConnectionReset()
         answerRequests.failAll()
         chatCommands.statusReads.failAll()
+        undoTurns.failAll()
         historyPending = []
         historyLoadingMore = false
         if historyActive {
@@ -2831,6 +2841,9 @@ final class AppModel {
         wireTodos(c)
         wireQueued(c)
         wireAbout(c)
+        wireCopyPorts(c)
+        wireUndoTurn(c)
+        wireMcpServers(c)
         wireRevealTab(c)
     }
 
@@ -2949,8 +2962,8 @@ final class AppModel {
         c.onAnswerAgent = { [weak self] reqId, error in
             self?.noteAnswerAgent(reqId: reqId, error: error)
         }
-        c.onRewindAgent = { [weak self] reqId, error in
-            self?.rewindWaiters.removeValue(forKey: reqId)?.resume(returning: .some(error))
+        c.onRewindAgent = { [weak self] reqId, error, undo in
+            self?.rewindWaiters.removeValue(forKey: reqId)?.resume(returning: RewindReply(error: error, undo: undo))
         }
         c.onAgentStatus = { [weak self] reqId, reply in
             self?.chatCommands.answer(reqId, reply)

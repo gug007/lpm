@@ -50,6 +50,10 @@ pub(crate) enum Body {
         /// Typed in by lpm for someone else (prompt_origin.rs).
         #[serde(skip_serializing_if = "Option::is_none")]
         origin: Option<crate::prompt_origin::PromptOrigin>,
+        /// The files as they were when its turn started, to undo it
+        /// (agent_checkpoint_store.rs).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        checkpoint: Option<String>,
     },
     /// What the agent said, as the markdown it wrote, and the pictures and
     /// videos it names (agent_conversation_media.rs).

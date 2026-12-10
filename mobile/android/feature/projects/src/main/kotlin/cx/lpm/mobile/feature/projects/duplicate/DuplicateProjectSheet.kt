@@ -1,8 +1,10 @@
 package cx.lpm.mobile.feature.projects.duplicate
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.PresentationScope
@@ -49,6 +51,7 @@ private fun DuplicateProjectContent(
         creationCallback = { it.create(session) }
     )
 ) {
+    val projects by viewModel.projectList.collectAsStateWithLifecycle()
     ProvideLinkIcons(viewModel.linkIcons, viewModel::requestLinkIcon) {
         DuplicateOptionsSheet(
             project = project,
@@ -61,7 +64,9 @@ private fun DuplicateProjectContent(
             modifier = modifier,
             seedPrompt = seedPrompt,
             seedCount = seedCount,
-            canEditAbout = viewModel.canEditAbout
+            canEditAbout = viewModel.canEditAbout,
+            projects = projects,
+            onCopyPorts = if (viewModel.canSetCopyPorts) viewModel::setCopyPorts else null
         )
     }
 }

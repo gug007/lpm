@@ -72,6 +72,40 @@ sealed interface WireConversation {
         agent?.let { put("agent", it) }
     }
 
+    /**
+     * The turns a tab's agent took that lpm can undo, newest first. Only for a Mac whose
+     * `features` has "undoTurn", as are the three after it.
+     */
+    fun undoTurns(terminalId: String, reqId: String): String = frame("undoTurns") {
+        put("terminalId", terminalId)
+        put("reqId", reqId)
+    }
+
+    /** What undoing the turn from [checkpoint] would do; [paths], whether lpm keeps those files. */
+    fun undoTurnPlan(checkpoint: String, reqId: String, paths: List<String>? = null): String =
+        frame("undoTurnPlan") {
+            put("checkpoint", checkpoint)
+            paths?.let { putStrings("paths", it) }
+            put("reqId", reqId)
+        }
+
+    /** Takes back the turn's changes, or with [whole] puts every file back as it was before it. */
+    fun undoTurn(terminalId: String, checkpoint: String, whole: Boolean, reqId: String): String =
+        frame("undoTurn") {
+            put("terminalId", terminalId)
+            put("checkpoint", checkpoint)
+            put("whole", whole)
+            put("reqId", reqId)
+        }
+
+    /** The files back as they were before an undo, from the copy its reply named. */
+    fun undoTurnRedo(terminalId: String, undo: String, reqId: String): String =
+        frame("undoTurnRedo") {
+            put("terminalId", terminalId)
+            put("undo", undo)
+            put("reqId", reqId)
+        }
+
     /** What Claude Code's /status says in a tab, from a Mac with "agentStatus". */
     fun agentStatus(project: String, terminalId: String, reqId: String): String =
         frame("agentStatus") {

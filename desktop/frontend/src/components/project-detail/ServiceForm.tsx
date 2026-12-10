@@ -240,6 +240,7 @@ export function ServiceForm({
     if (!open) return;
     if (editing) {
       const portConflict = toPickerValue(editing.portConflict);
+      const port = editing.configPort ?? editing.port;
       reset({
         name: editing.name,
         cmd: editing.configCmd ?? editing.cmd,
@@ -247,7 +248,7 @@ export function ServiceForm({
         cmdLinux: editing.cmdLinux ?? "",
         cmdWindows: editing.cmdWindows ?? "",
         cwd: editing.cwd ?? "",
-        port: editing.port > 0 ? String(editing.port) : "",
+        port: port > 0 ? String(port) : "",
         portConflict,
         env: envFromRecord(editing.env),
         dependsOn: editing.dependsOn ?? [],
@@ -257,7 +258,7 @@ export function ServiceForm({
       // user can see existing values without hunting for the disclosure.
       setAdvancedOpen(
         Boolean(editing.cwd) ||
-          editing.port > 0 ||
+          port > 0 ||
           Boolean(portConflict) ||
           Object.keys(editing.env ?? {}).length > 0 ||
           (editing.dependsOn ?? []).length > 0 ||
@@ -497,7 +498,14 @@ export function ServiceForm({
                       />
                     </Field>
 
-                    <Field label="Port" hint="The port this service listens on.">
+                    <Field
+                      label="Port"
+                      hint={
+                        editing?.configPort
+                          ? `The port this service listens on. This copy runs it on ${editing.port}.`
+                          : "The port this service listens on."
+                      }
+                    >
                       <input
                         placeholder="3000"
                         inputMode="numeric"

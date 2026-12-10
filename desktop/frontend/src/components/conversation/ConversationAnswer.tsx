@@ -14,6 +14,7 @@ import { ConversationEntryActions } from "./ConversationEntryActions";
 import { ConversationChangedFiles } from "./ConversationChangedFiles";
 import { ConversationNextSteps } from "./ConversationNextSteps";
 import { ConversationReplyMeta } from "./ConversationReplyMeta";
+import { ConversationUndoTurn } from "./ConversationUndoTurn";
 import { copyAction } from "./copyAction";
 import { MediaMade } from "./media/MediaMade";
 import { MediaShots } from "./media/MediaShots";
@@ -121,6 +122,7 @@ export function ConversationAnswer({
             { label: "More", icon: Ellipsis, onClick: openMore, expanded: fromMore || customizing },
           ]}
         />
+        {reply && meta?.undo && <ConversationUndoTurn undo={meta.undo} inline />}
         {reply && meta && (
           <ConversationReplyMeta
             meta={meta}

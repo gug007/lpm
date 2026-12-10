@@ -1,5 +1,6 @@
 import type { ListeningPort } from "../../components/ports/portsModel";
 import type { CommandMap } from "../backend";
+import { portIn } from "./copyPorts";
 import { projects } from "./state";
 
 const MACHINE_NAME = "MacBook Pro";
@@ -24,10 +25,11 @@ function rows(): ListeningPort[] {
     if (p.remote) continue;
     for (const svc of p.services) {
       pid += 7;
-      if (!p.running.has(svc.name) || !svc.port || taken.has(svc.port)) continue;
-      taken.add(svc.port);
+      const port = portIn(p, svc.port);
+      if (!p.running.has(svc.name) || !port || taken.has(port)) continue;
+      taken.add(port);
       out.push({
-        port: svc.port,
+        port,
         pid,
         process: "node",
         project: p.name,

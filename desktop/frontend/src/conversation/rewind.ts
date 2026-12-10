@@ -38,10 +38,17 @@ export interface RewindPlan {
   changed: number;
   /** It ran commands since: what they changed, a rewind leaves. */
   ran: boolean;
+  /** The files the agent edited since. */
+  paths: string[];
+  /** lpm saved the files before the prompt's turn, so it puts them back rather than Claude. */
+  checkpoint?: string;
 }
 
 /** What the dialog says a rewind to before the prompt undoes, and what it leaves. */
-export function rewindText({ changed, ran }: RewindPlan): string {
+export function rewindText({ changed, ran, checkpoint }: RewindPlan): string {
+  if (changed > 0 && checkpoint) {
+    return `${plural(changed, "file")} changed since then. lpm puts every file back as it was before the prompt, what commands changed included, and Claude forgets everything after it.`;
+  }
   if (changed > 0) {
     const restored = `${plural(changed, "file")} changed since then. Claude restores ${changed === 1 ? "it" : "them"} from its checkpoints, and forgets everything after the prompt.`;
     return ran ? `${restored} Anything its commands changed stays as it is.` : restored;
@@ -61,7 +68,8 @@ export function rewindPlan(items: ConversationItem[], id: string): RewindPlan | 
   const paths = later.flatMap((item) => editedPath(item) || []);
   const ran = later.some((item) => item.kind === "tool" && item.what === "run");
   const prompts = later.flatMap((item) => (item.kind === "prompt" ? [item.text] : []));
-  return { prompt: target.text, later: prompts, changed: new Set(paths).size, ran };
+  const edited = [...new Set(paths)];
+  return { prompt: target.text, later: prompts, changed: edited.length, ran, paths: edited, checkpoint: target.checkpoint };
 }
 
 /** Goes back to before the plan's prompt with Claude Code's own /rewind, driven

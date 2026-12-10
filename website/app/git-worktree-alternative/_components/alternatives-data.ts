@@ -167,7 +167,7 @@ export const ALTERNATIVE_GROUPS: AlternativeGroup[] = [
           edits: DEPENDS,
         },
         tradeOff:
-          "The heaviest setup: Docker, an image and a config to maintain. The only option here that can isolate ports and databases.",
+          "The heaviest setup: Docker, an image and a config to maintain. The only option here that can isolate databases.",
       },
     ],
   },
@@ -191,7 +191,7 @@ export const ALTERNATIVE_GROUPS: AlternativeGroup[] = [
           edits: { verdict: "yes" },
         },
         tradeOff:
-          "Disk use grows as copies change, and ports and databases stay shared with the original.",
+          "Disk use grows as copies change, and databases stay shared with the original; ports too, unless you give each copy its own.",
         link: { href: "#how-it-works", label: "See the Duplicate dialog" },
       },
       {

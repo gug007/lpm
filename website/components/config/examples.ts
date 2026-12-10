@@ -366,7 +366,7 @@ services:
     cwd: ./apps/web # one app in the monorepo
     port: 3000
   docs:
-    cmd: npm run dev -- --port 3001 # lpm doesn't pass the port for you
+    cmd: npm run dev -- --port 3001 # lpm passes no port without copyPorts
     cwd: ./apps/docs # another app, started together
     port: 3001
 `;

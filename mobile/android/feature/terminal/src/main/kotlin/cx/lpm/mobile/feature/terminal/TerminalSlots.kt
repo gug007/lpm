@@ -21,6 +21,7 @@ class TerminalSlots(
      * The project's ⚡ actions and "…" menu at the bar's trailing edge, its Rename naming
      * `terminal`. `view` is what an agent tab shows, null when there's only its
      * terminal. `onFind` finds in the terminal, null while it isn't live here.
+     * `onUndoTurns` lists the agent's turns to undo, null where a chat offers it.
      * `onSpawnedTerminal` opens a terminal an action started, claimed for this phone.
      */
     val projectMenu: @Composable RowScope.(
@@ -29,8 +30,9 @@ class TerminalSlots(
         session: SessionKey,
         view: TerminalViewChoice?,
         onFind: (() -> Unit)?,
+        onUndoTurns: (() -> Unit)?,
         onSpawnedTerminal: (TerminalInfo) -> Unit
-    ) -> Unit = { _, _, _, _, _, _ -> },
+    ) -> Unit = { _, _, _, _, _, _, _ -> },
     /**
      * The Mac's Claude accounts a tab can continue its conversation on, for the limit
      * bar's Other account menu; picking one moves the tab.

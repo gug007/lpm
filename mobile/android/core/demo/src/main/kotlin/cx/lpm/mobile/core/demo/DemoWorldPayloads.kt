@@ -3,17 +3,21 @@ package cx.lpm.mobile.core.demo
 // Wire-frame builders: turn the structured world into the payloads the phone decodes.
 // Shared by every domain handler so the mapping lives in one place.
 
-internal fun serviceDict(s: DemoWorld.Svc): Dict =
-    mapOf("name" to s.name, "cmd" to s.cmd, "port" to s.port)
+/** A service as [p] runs it: on its copy's own port, with the config's beside it when that moved it. */
+internal fun DemoWorld.serviceDict(s: DemoWorld.Svc, p: DemoWorld.Project): Dict {
+    val port = movedPort(s.port, p)
+    val d = mutableMapOf<String, Any?>("name" to s.name, "cmd" to s.cmd, "port" to port)
+    if (port != s.port) d["configPort"] = s.port
+    return d
+}
 
 /** A started service, saying how it ended once its command did. */
-internal fun startedServiceDict(s: DemoWorld.Svc): Dict = if (s.exited) {
-    serviceDict(
-        s
-    ) + mapOf("exited" to true, "exitCode" to s.exitCode)
-} else {
-    serviceDict(s)
-}
+internal fun DemoWorld.startedServiceDict(s: DemoWorld.Svc, p: DemoWorld.Project): Dict =
+    if (s.exited) {
+        serviceDict(s, p) + mapOf("exited" to true, "exitCode" to s.exitCode)
+    } else {
+        serviceDict(s, p)
+    }
 
 internal fun statusDict(s: DemoWorld.Status): Dict {
     val d = mutableMapOf<String, Any?>(
@@ -29,7 +33,7 @@ internal fun statusDict(s: DemoWorld.Status): Dict {
     return d
 }
 
-internal fun projectDict(p: DemoWorld.Project): Dict {
+internal fun DemoWorld.projectDict(p: DemoWorld.Project): Dict {
     val d = mutableMapOf<String, Any?>(
         "name" to p.name,
         "label" to p.label,
@@ -39,8 +43,8 @@ internal fun projectDict(p: DemoWorld.Project): Dict {
         "worktree" to p.worktree,
         "statusEntries" to p.status.map(::statusDict),
         "seenEntries" to p.seen.map(::statusDict),
-        "services" to p.services.filter { it.running }.map(::startedServiceDict),
-        "allServices" to p.services.map(::serviceDict),
+        "services" to p.services.filter { it.running }.map { startedServiceDict(it, p) },
+        "allServices" to p.services.map { serviceDict(it, p) },
         "profiles" to p.profiles.map { mapOf("name" to it.name, "services" to it.services) },
         "activeProfile" to p.activeProfile,
         "actions" to p.actions,
@@ -51,6 +55,10 @@ internal fun projectDict(p: DemoWorld.Project): Dict {
     p.autoPull?.let { d["autoPull"] = it }
     p.claudeAccount?.let { d["claudeAccount"] = it }
     p.claudeAccounts?.let { d["claudeAccounts"] = it }
+    portShift(p)?.let { shift ->
+        d["copyPorts"] = shift.step
+        if (shift.offset > 0) d["portOffset"] = shift.offset
+    }
     return d
 }
 
@@ -59,7 +67,7 @@ internal fun DemoWorld.projectsPayload(): Dict {
     val palette = defaultWorkStatusPalette + CustomWorkStatus(label = "QA", emoji = "🧪")
     return mapOf(
         "t" to "projects",
-        "projects" to projects.map(::projectDict),
+        "projects" to projects.map { projectDict(it) },
         "workStatuses" to palette.map {
             mapOf("label" to it.label, "emoji" to it.emoji, "withNote" to it.withNote)
         },

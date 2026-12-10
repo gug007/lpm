@@ -20,13 +20,13 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
-const SESSION_CAP: usize = 200;
+pub(crate) const SESSION_CAP: usize = 200;
 const BYTE_CAP: u64 = 2048 * 1024 * 1024;
 const MAX_HITS: usize = 40;
 const HITS_PER_SESSION: usize = 3;
 const BEFORE_CHARS: usize = 60;
 const AFTER_CHARS: usize = 120;
-const MIN_QUERY_CHARS: usize = 2;
+pub(crate) const MIN_QUERY_CHARS: usize = 2;
 
 static TICKETS: AtomicU64 = AtomicU64::new(0);
 /// The newest search each asker started, so the desktop's and a phone's don't
@@ -94,7 +94,7 @@ pub(crate) fn run(
 }
 
 /// Starts `asker`'s newest search: true once it starts another.
-fn ticket(asker: &str) -> impl Fn() -> bool {
+pub(crate) fn ticket(asker: &str) -> impl Fn() -> bool {
     let ticket = TICKETS.fetch_add(1, Ordering::SeqCst) + 1;
     let latest = || LATEST.lock().unwrap_or_else(|e| e.into_inner());
     latest()

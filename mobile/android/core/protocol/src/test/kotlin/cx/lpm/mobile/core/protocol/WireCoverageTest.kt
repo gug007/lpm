@@ -16,7 +16,8 @@ class WireCoverageTest {
         "claim", "release", "presence", "input", "resize", "runAction", "runActionBackground",
         "actionBgOutput", "cancelActionBackground", "backgroundRuns", "newTerminal",
         "closeTerminal", "renameTerminal", "pinTerminal", "reorderTerminals", "duplicate",
-        "duplicateDefaults", "remove", "renameProject", "setProjectAbout", "linkIcon",
+        "duplicateDefaults", "remove", "renameProject", "setProjectAbout", "setCopyPorts",
+        "linkIcon",
         "setWorkStatus", "setAutoPull",
         "claudeAccounts", "setClaudeAccount", "sidebarCreateFolder", "sidebarRenameFolder",
         "sidebarDeleteFolder", "sidebarMoveProject", "fileChunk", "start", "stop", "toggleService",
@@ -55,12 +56,14 @@ class WireCoverageTest {
         "conversationWatch", "conversationUnwatch", "conversationPage", "conversationDetail",
         "answers", "talkPlan", "talkRun", "runAfterList", "runAfterOptions", "runAfterArm",
         "runAfterCancel", "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun",
-        "queued", "queuePrompt", "queuedSendNow", "queuedRemove"
+        "queued", "queuePrompt", "queuedSendNow", "queuedRemove",
+        "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
+        "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled"
     )
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(229, iosBuilders.toSet().size)
+        assertEquals(239, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

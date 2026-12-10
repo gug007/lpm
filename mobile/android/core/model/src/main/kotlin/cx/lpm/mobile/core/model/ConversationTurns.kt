@@ -12,7 +12,9 @@ data class ConversationTurnEnd(
     /** The turn's prompt. */
     val turn: String,
     val worked: Double?,
-    val changes: ConversationChanges?
+    val changes: ConversationChanges?,
+    /** lpm saved the files before the turn, so it can be undone. */
+    val undo: TurnUndo? = null
 )
 
 /** The files a turn changed, added up from its edits. */
@@ -361,6 +363,7 @@ private fun workedOf(turn: List<ConversationItem>): Double? {
 private fun turnEnd(turn: List<ConversationItem>, worked: Double?): ConversationTurnEnd? {
     val prompt = turn.firstOrNull()?.takeIf { it.startsTurn && turn.size > 1 } ?: return null
     val changes = ConversationChanges.of(turn)
-    if (worked == null && changes == null) return null
-    return ConversationTurnEnd(prompt.id, worked, changes)
+    val undo = TurnUndo.of(prompt)
+    if (worked == null && changes == null && undo == null) return null
+    return ConversationTurnEnd(prompt.id, worked, changes, undo)
 }

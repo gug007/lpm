@@ -115,6 +115,10 @@
         <item quantity="one">%d file changed since then. Claude restores it from its checkpoints, and forgets everything after the prompt.</item>
         <item quantity="other">%d files changed since then. Claude restores them from its checkpoints, and forgets everything after the prompt.</item>
     </plurals>
+    <plurals name="conversation_rewind_lpm_files">
+        <item quantity="one">%d file changed since then. lpm puts every file back as it was before the prompt, what commands changed included, and Claude forgets everything after it.</item>
+        <item quantity="other">%d files changed since then. lpm puts every file back as it was before the prompt, what commands changed included, and Claude forgets everything after it.</item>
+    </plurals>
     <string name="conversation_rewind_unchanged">Claude forgets everything after the prompt. No files changed since then.</string>
     <string name="conversation_rewind_ran">Claude forgets everything after the prompt. Files stay as they are, including anything its commands changed since then.</string>
     <string name="conversation_rewind_commands_stay">%1$s Anything its commands changed stays as it is.</string>
@@ -551,4 +555,41 @@
     <string name="conversation_details_read_cache">%1$s read from cache</string>
     <string name="conversation_details_api_cost">%1$s at API prices</string>
     <string name="conversation_details_more">and %1$s more</string>
+    <!-- Undoing an agent's turn: the desktop's undoTurn/undoTurn.ts. -->
+    <string name="undo_turn">Undo this turn</string>
+    <string name="undo_turn_wait">Wait for the agent to finish</string>
+    <string name="undo_turn_pick_title">Undo a turn</string>
+    <string name="undo_turn_pick_text">Pick a turn to take back what it changed.</string>
+    <string name="undo_turn_none">lpm has no turns of this agent to undo. It saves the files as each turn starts, in a Git repository.</string>
+    <string name="undo_turn_started">Started %1$s</string>
+    <string name="undo_turn_still_working">Still working</string>
+    <plurals name="undo_turn_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <string name="undo_turn_title">Undo this turn?</string>
+    <string name="undo_turn_rewind_title">Rewind files to before this turn?</string>
+    <string name="undo_turn_confirm">Undo turn</string>
+    <string name="undo_turn_rewind_confirm">Rewind files</string>
+    <string name="undo_turn_before">before “%1$s”</string>
+    <string name="undo_turn_before_this">before this turn</string>
+    <string name="undo_turn_text">Files go back to how they were %1$s. lpm keeps a copy, so you can bring it back.</string>
+    <string name="undo_turn_rewind_text">Files this turn changed were changed again since, so it can\'t be undone alone. Every file goes back to how it was %1$s. lpm keeps a copy, so you can bring it back.</string>
+    <plurals name="undo_turn_later">
+        <item quantity="one">%d later turn changed files too. Its changes go as well.</item>
+        <item quantity="other">%d later turns changed files too. Their changes go as well.</item>
+    </plurals>
+    <string name="undo_turn_others_stay">Another agent has worked in this folder since. Its changes stay.</string>
+    <string name="undo_turn_others_go">Another agent has worked in this folder since. Its changes go too.</string>
+    <string name="undo_turn_head_moved">Commits made since stay on the branch.</string>
+    <string name="undo_turn_undoing">Undoing the turn…</string>
+    <string name="undo_turn_rewinding">Rewinding files…</string>
+    <string name="undo_turn_undone">Turn undone</string>
+    <string name="undo_turn_files_rewound">Files rewound</string>
+    <string name="undo_turn_bringing_back">Bringing the files back…</string>
+    <string name="undo_turn_files_back">Files are back</string>
+    <string name="undo_turn_rewound">Rewound. The prompt is back in the composer.</string>
+    <string name="undo_turn_undo">Undo</string>
+    <string name="undo_turn_tell">Tell the agent</string>
+    <string name="undo_turn_tell_text">I undid the changes from the turn starting “%1$s”.</string>
 </resources>

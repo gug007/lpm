@@ -55,15 +55,16 @@ export default function Checkouts() {
         </div>
 
         <p className="mt-6 rounded-2xl border border-gray-200 bg-gray-50/60 p-6 text-sm leading-relaxed text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
-          Ports are where Conductor is ahead. It sets aside ten for every
-          workspace and gives your scripts the first as{" "}
+          Ports are where Conductor does more by default. It sets aside ten
+          for every workspace and gives your scripts the first as{" "}
           <code className="font-mono text-xs">CONDUCTOR_PORT</code>, so three
           copies of one app can listen at once untouched. lpm reads the port
           each service declares and, as a copy starts, asks, frees it or stops
-          with an error, your pick per service. It never moves a copy to a
-          different port: to run two side by side, change that service&apos;s
-          port and its <code className="font-mono text-xs">PORT</code>{" "}
-          variable in the copy&apos;s own config. More on{" "}
+          with an error, your pick per service. To run copies side by side,
+          turn on Give each copy its own ports: copy 1 runs a service on 3100
+          where the original uses 3000, and each service gets its port as{" "}
+          <code className="font-mono text-xs">PORT</code>, which its command
+          has to read. More on{" "}
           <Link
             href={PORT_IN_USE_PATH}
             className="font-medium text-gray-900 underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:text-gray-100 dark:decoration-gray-700 dark:hover:decoration-gray-100"

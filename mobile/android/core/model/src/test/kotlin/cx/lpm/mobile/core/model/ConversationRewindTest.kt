@@ -25,11 +25,11 @@ class ConversationRewindTest {
             edit("e3", "/b.ts")
         )
         assertEquals(
-            ConversationRewind.Plan("p1", "Fix it\nplease", 1, 2),
+            ConversationRewind.Plan("p1", "Fix it\nplease", 1, 2, paths = listOf("/a.ts", "/b.ts")),
             ConversationRewind.plan(items, "p1")
         )
         assertEquals(
-            ConversationRewind.Plan("p2", "Fix it", 0, 2),
+            ConversationRewind.Plan("p2", "Fix it", 0, 2, paths = listOf("/a.ts", "/b.ts")),
             ConversationRewind.plan(items, "p2")
         )
         assertNull(ConversationRewind.plan(items, "e1"))

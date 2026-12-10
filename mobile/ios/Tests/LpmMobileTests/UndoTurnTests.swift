@@ -1,0 +1,209 @@
+import XCTest
+@testable import LpmMobile
+
+/// Undo this turn: what the phone reads and sends, what the question says, where a turn
+/// offers it, and the demo Mac taking a turn's files back and bringing them back.
+final class UndoTurnTests: XCTestCase {
+    private let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: 12))!
+
+    private func item(_ fields: [String: Any]) -> ConversationItem {
+        ConversationItem(fields)!
+    }
+
+    private func prompt(_ id: String, _ text: String? = nil, checkpoint: String? = nil) -> ConversationItem {
+        var fields: [String: Any] = ["id": id, "kind": "prompt", "text": text ?? id]
+        if let checkpoint { fields["checkpoint"] = checkpoint }
+        return item(fields)
+    }
+
+    private func edit(_ id: String, _ path: String? = nil) -> ConversationItem {
+        item(["id": id, "kind": "tool", "what": "edit", "verb": "Edited", "subject": "", "path": path ?? "\(id).ts",
+              "added": 1, "state": "done"])
+    }
+
+    private func text(_ id: String) -> ConversationItem {
+        item(["id": id, "kind": "text", "text": id, "at": now.timeIntervalSince1970 * 1000])
+    }
+
+    private func rows(_ items: [ConversationItem]) -> [ConversationRow] {
+        ConversationRow.rows(items, live: false, now: now, splitAt: nil)
+    }
+
+    func testAPromptIsQuotedByItsFirstLineCutAtSixty() {
+        XCTAssertEqual(UndoTurnText.firstLine("  Fix the login\nand the signup  "), "Fix the login")
+        XCTAssertEqual(UndoTurnText.firstLine(String(repeating: "a", count: 58) + " bcdef"),
+                       String(repeating: "a", count: 58) + "…")
+        XCTAssertEqual(UndoTurnText.firstLine(String(repeating: "x", count: 80)).count, 60)
+        XCTAssertEqual(UndoTurnText.firstLine(String(repeating: "x", count: 60)), String(repeating: "x", count: 60))
+    }
+
+    func testTheQuestionSaysWhatGoesAsTheDesktopDoes() {
+        let alone = UndoPlan(files: 2, applies: true, later: 3, headMoved: true, others: true)
+        XCTAssertEqual(UndoTurnText.title(alone), "Undo this turn?")
+        XCTAssertEqual(UndoTurnText.confirm(alone), "Undo turn")
+        XCTAssertEqual(UndoTurnText.text(alone, prompt: "Fix it"), [
+            "Files go back to how they were before “Fix it”. lpm keeps a copy, so you can bring it back.",
+            "Another agent has worked in this folder since. Its changes stay.",
+            "Commits made since stay on the branch.",
+        ])
+        let whole = UndoPlan(files: 2, applies: false, later: 1, others: true)
+        XCTAssertEqual(UndoTurnText.title(whole), "Rewind files to before this turn?")
+        XCTAssertEqual(UndoTurnText.confirm(whole), "Rewind files")
+        XCTAssertEqual(UndoTurnText.text(whole, prompt: nil), [
+            "Files this turn changed were changed again since, so it can't be undone alone. Every file goes back "
+                + "to how it was before this turn. lpm keeps a copy, so you can bring it back.",
+            "1 later turn changed files too. Its changes go as well.",
+            "Another agent has worked in this folder since. Its changes go too.",
+        ])
+        XCTAssertEqual(UndoTurnText.text(UndoPlan(applies: false, later: 2), prompt: "x")[1],
+                       "2 later turns changed files too. Their changes go as well.")
+        XCTAssertEqual(UndoTurnText.busy(alone), "Undoing the turn…")
+        XCTAssertEqual(UndoTurnText.busy(whole), "Rewinding files…")
+        XCTAssertEqual(UndoTurnText.done(alone), "Turn undone")
+        XCTAssertEqual(UndoTurnText.done(whole), "Files rewound")
+        XCTAssertEqual(UndoTurnText.tellAgent("Fix it"), "I undid the changes from the turn starting “Fix it”.")
+        XCTAssertEqual(UndoTurnText.turnLabel(TurnCheckpoint(id: "a", at: now, files: nil)), "Still working")
+        XCTAssertEqual(UndoTurnText.turnLabel(TurnCheckpoint(id: "a", at: now, files: 1)), "1 file")
+        XCTAssertEqual(UndoTurnText.turnLabel(TurnCheckpoint(id: "a", at: now, files: 4)), "4 files")
+    }
+
+    func testAPromptCarriesLpmsCheckpointOnlyWhenItHasOne() {
+        XCTAssertEqual(prompt("a", checkpoint: "cp-a").checkpoint, "cp-a")
+        XCTAssertNil(prompt("a", checkpoint: "").checkpoint)
+        XCTAssertNil(prompt("a").checkpoint)
+        XCTAssertEqual(TurnUndo(prompt("p", "Fix it\nnow", checkpoint: "cp-p")),
+                       TurnUndo(prompt("q", "Fix it", checkpoint: "cp-p")))
+        XCTAssertEqual(TurnUndo(prompt("p", "Fix it\nnow", checkpoint: "cp-p"))?.prompt, "Fix it")
+        XCTAssertNil(TurnUndo(prompt("p")))
+        XCTAssertNil(TurnUndo(text("t")))
+    }
+
+    func testTheRequestsAndRepliesReadAsTheMacSendsThem() throws {
+        func frame(_ text: String) throws -> [String: Any] {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        }
+        let plan = try frame(Wire.undoTurnPlan(checkpoint: "cp-1", paths: ["a.ts"], reqId: "r"))
+        XCTAssertEqual(plan["paths"] as? [String], ["a.ts"])
+        XCTAssertNil(try frame(Wire.undoTurnPlan(checkpoint: "cp-1", reqId: "r"))["paths"])
+        let undo = try frame(Wire.undoTurn(terminalId: "t-1", checkpoint: "cp-1", whole: true, reqId: "r"))
+        XCTAssertEqual(undo["whole"] as? Bool, true)
+        XCTAssertEqual(try frame(Wire.undoTurnRedo(terminalId: "t-1", undo: "u-1", reqId: "r"))["undo"] as? String,
+                       "u-1")
+        let both = try frame(Wire.rewindAgent(project: "api", terminalId: "t-1", item: "e", prompt: "x", skip: 0,
+                                              code: true, checkpoint: "cp-1", paths: ["a.ts"], reqId: "r"))
+        XCTAssertEqual(both["checkpoint"] as? String, "cp-1")
+        XCTAssertEqual(both["paths"] as? [String], ["a.ts"])
+        let chat = try frame(Wire.rewindAgent(project: "api", terminalId: "t-1", item: "e", prompt: "x", skip: 0,
+                                              code: false, checkpoint: "cp-1", paths: ["a.ts"], reqId: "r"))
+        XCTAssertNil(chat["checkpoint"])
+
+        guard case let .undoTurns(_, turns, _) = Wire.Inbound.parse(
+            #"{"t":"undoTurns","ok":true,"reqId":"r","turns":[{"id":"cp-2","at":2000,"files":3},{"id":"cp-1","at":1000}]}"#
+        ) else { return XCTFail("not read as turns") }
+        XCTAssertEqual(turns?.map(\.id), ["cp-2", "cp-1"])
+        XCTAssertEqual(turns?.map(\.files), [3, nil])
+        guard case let .undoTurnPlan(_, read, _) = Wire.Inbound.parse(
+            #"{"t":"undoTurnPlan","ok":true,"reqId":"r","plan":{"files":2,"applies":false,"covered":true}}"#
+        ) else { return XCTFail("not read as a plan") }
+        XCTAssertEqual(read, UndoPlan(files: 2, applies: false, covered: true))
+        guard case let .undoTurnPlan(_, none, error) = Wire.Inbound.parse(#"{"t":"undoTurnPlan","reqId":"r"}"#) else {
+            return XCTFail("not read as a plan")
+        }
+        XCTAssertNil(none)
+        XCTAssertEqual(error, "Couldn't tell what undoing would do.")
+        guard case let .undoTurn(_, id, _) = Wire.Inbound.parse(#"{"t":"undoTurn","ok":true,"reqId":"r","undo":"u-1"}"#)
+        else { return XCTFail("not read as an undo") }
+        XCTAssertEqual(id, "u-1")
+        guard case let .undoTurnRedo(_, failed) = Wire.Inbound.parse(#"{"t":"undoTurnRedo","reqId":"r"}"#) else {
+            return XCTFail("not read as a bring-back")
+        }
+        XCTAssertEqual(failed, "The files couldn't be brought back.")
+        guard case let .rewindAgent(_, _, rewound) = Wire.Inbound.parse(
+            #"{"t":"rewindAgent","ok":true,"reqId":"r","undo":"u-2"}"#
+        ) else { return XCTFail("not read as a rewind") }
+        XCTAssertEqual(rewound, "u-2")
+    }
+
+    func testAFinishedTurnOffersItsUndoOnItsReplyOrUnderIt() {
+        guard case let .reply(_, _, meta) = rows([prompt("p", checkpoint: "cp-p"), edit("a"), text("t")]).last else {
+            return XCTFail("the reply")
+        }
+        XCTAssertEqual(meta?.undo?.checkpoint, "cp-p")
+        guard case let .turnEnd(end) = rows([prompt("p", checkpoint: "cp-p"), edit("a")]).last else {
+            return XCTFail("the turn's end")
+        }
+        XCTAssertEqual(end.undo?.checkpoint, "cp-p")
+        XCTAssertNil(end.changes)
+        XCTAssertFalse(rows([prompt("p"), edit("a")]).contains { if case .turnEnd = $0 { true } else { false } })
+    }
+
+    func testARewindNamesTheFilesEditedSinceAndThePromptsCheckpoint() throws {
+        let items = [prompt("p", checkpoint: "cp-p"), edit("a", "src/a.ts"), edit("b", "src/b.ts"),
+                     edit("c", "src/a.ts"), text("t")]
+        let plan = try XCTUnwrap(ConversationRewind.plan(items, id: "p"))
+        XCTAssertEqual(plan.paths, ["src/a.ts", "src/b.ts"])
+        XCTAssertEqual(plan.changed, 2)
+        XCTAssertEqual(plan.checkpoint, "cp-p")
+        XCTAssertNil(ConversationRewind.plan([prompt("p"), edit("a")], id: "p")?.checkpoint)
+    }
+
+    func testAToastThatOffersUndoStaysTenSeconds() {
+        XCTAssertEqual(TurnToast(terminal: "t", text: "Turn undone", undo: "u").visibleFor, .seconds(10))
+        XCTAssertEqual(TurnToast(terminal: "t", text: "Files are back").visibleFor, .seconds(6))
+    }
+
+    @MainActor
+    func testTheDemoMacTakesATurnsFilesBackAndBringsThemBack() async throws {
+        let server = DemoServer()
+        var replies: [[String: Any]] = []
+        server.deliver = { text in
+            if let o = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] { replies.append(o) }
+        }
+        func reply(_ t: String) async -> [String: Any]? {
+            let end = Date().addingTimeInterval(3)
+            while Date() < end {
+                if let o = replies.last(where: { $0["t"] as? String == t }) { return o }
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+            return nil
+        }
+        let tab = "demo-storefront-claude"
+        let before = server.world.git["storefront"]?.files.map(\.path) ?? []
+        server.world.conversations[tab] = [["id": "\(tab)/p", "kind": "prompt", "text": "Split checkout", "at": 1000]]
+        server.world.conversationWatches.insert(tab)
+        let added = server.demoCheckpointTurn(tab, ["kind": "tool", "what": "edit", "path": "lib/payments.ts"])
+        XCTAssertEqual(added?["checkpoint"] as? String, "cp-\(tab)/p")
+        XCTAssertNil(server.demoCheckpointTurn(tab, ["kind": "tool", "what": "edit", "path": "README.md"]))
+        XCTAssertNil(server.demoCheckpointTurn(tab, ["kind": "tool", "what": "run", "path": "x"]))
+
+        server.receive(Wire.undoTurns(terminalId: tab, reqId: "r1"))
+        let lists = await reply("undoTurns")
+        let listed = try XCTUnwrap(lists?["turns"] as? [[String: Any]])
+        XCTAssertEqual(listed.map { $0["id"] as? String }, ["cp-\(tab)/p"])
+        XCTAssertEqual(listed.first?["files"] as? Int, 2)
+
+        server.receive(Wire.undoTurnPlan(checkpoint: "cp-\(tab)/p", reqId: "r2"))
+        let planned = await reply("undoTurnPlan")
+        let plan = try XCTUnwrap(planned?["plan"] as? [String: Any])
+        XCTAssertEqual(plan["applies"] as? Bool, true)
+        XCTAssertEqual(plan["covered"] as? Bool, true)
+
+        server.receive(Wire.undoTurn(terminalId: tab, checkpoint: "cp-\(tab)/p", whole: false, reqId: "r3"))
+        let undone = await reply("undoTurn")
+        XCTAssertEqual(undone?["undo"] as? String, "demo-undo-1")
+        XCTAssertEqual(server.world.git["storefront"]?.files.map(\.path),
+                       before.filter { $0 != "lib/payments.ts" && $0 != "README.md" })
+        XCTAssertNil(server.world.conversations[tab]?.first?["checkpoint"])
+
+        server.receive(Wire.undoTurnRedo(terminalId: tab, undo: "demo-undo-1", reqId: "r4"))
+        let back = await reply("undoTurnRedo")
+        XCTAssertEqual(back?["ok"] as? Bool, true)
+        XCTAssertEqual(Set(server.world.git["storefront"]?.files.map(\.path) ?? []), Set(before))
+        XCTAssertEqual(server.world.conversations[tab]?.first?["checkpoint"] as? String, "cp-\(tab)/p")
+
+        replies.removeAll()
+        server.receive(Wire.undoTurnRedo(terminalId: tab, undo: "demo-undo-1", reqId: "r5"))
+        let again = await reply("undoTurnRedo")
+        XCTAssertEqual(again?["error"] as? String, "lpm no longer keeps the files from before this turn.")
+    }
+}

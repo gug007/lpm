@@ -106,7 +106,8 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         client.onConversationPage = { pages.deliver(it.reqId, it) }
         client.onConversationDetail = { parts.deliver(it.reqId, it) }
         client.onConversationImage = { pictures.deliver(it.reqId, it) }
-        client.onRewindAgent = { reqId, error -> rewinds.deliver(reqId, Rewound(error)) }
+        client.onRewindAgent =
+            { reqId, error, undo -> rewinds.deliver(reqId, Rewound(error, undo)) }
         session.store<TerminalsStore>().onSubmitted = ::noteSent
     }
 
@@ -168,7 +169,14 @@ class ConversationStore(private val session: MacSession) : SessionStore {
                 client.rewindAgent(project, terminal, plan, code, it, stop)
             }
         ) {
-            is MacAnswer.Reply -> answer.value.error
+            is MacAnswer.Reply -> answer.value.error.also {
+                val undo = answer.value.undo
+                if (it == null && undo != null) {
+                    session.stores.filterIsInstance<UndoTurnStore>().singleOrNull()
+                        ?.rewound(terminal, undo, resend = stop)
+                }
+            }
+
             is MacAnswer.None -> answer.why.message
         }
     }
@@ -384,5 +392,5 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     }
 }
 
-/** What the Mac said about a rewind: null when it went back. */
-private data class Rewound(val error: String?)
+/** What the Mac said about a rewind: null when it went back, with the copy that brings the files back when lpm put them back. */
+private data class Rewound(val error: String?, val undo: String? = null)

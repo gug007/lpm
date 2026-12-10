@@ -32,7 +32,9 @@ class ProjectsDialogActions(
     val duplicate: (Project, DuplicateOptions) -> Unit = { _, _ -> },
     val setWorkStatus: (project: String, WorkStatusInput) -> Unit = { _, _ -> },
     /** Null when the Mac can't keep an About: it's shown, not edited. */
-    val setAbout: ((Project, String) -> Unit)? = null
+    val setAbout: ((Project, String) -> Unit)? = null,
+    /** Null when the Mac can't give each copy its own ports. */
+    val setCopyPorts: ((Project, Boolean) -> Unit)? = null
 )
 
 /**
@@ -46,7 +48,8 @@ fun ProjectsDialogHost(
     duplicateDefaults: DuplicateOptions,
     removal: CopyRemovalCheck?,
     actions: ProjectsDialogActions,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    projects: List<Project> = emptyList()
 ) {
     var name by remember(dialog) {
         mutableStateOf((dialog as? ProjectsDialog.RenameFolder)?.folder?.name.orEmpty())
@@ -119,7 +122,9 @@ fun ProjectsDialogHost(
             defaults = duplicateDefaults,
             onConfirm = { actions.duplicate(dialog.project, it) },
             onDismiss = onDismiss,
-            canEditAbout = actions.setAbout != null
+            canEditAbout = actions.setAbout != null,
+            projects = projects,
+            onCopyPorts = actions.setCopyPorts
         )
 
         is ProjectsDialog.About -> ProjectAboutSheet(

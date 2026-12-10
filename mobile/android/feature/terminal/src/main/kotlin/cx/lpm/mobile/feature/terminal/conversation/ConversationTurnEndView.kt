@@ -21,14 +21,15 @@ import cx.lpm.mobile.feature.terminal.R
 import kotlin.math.roundToLong
 
 /**
- * Under a finished turn with no reply to say it: how long the agent worked, and the
- * files it changed.
+ * Under a finished turn with no reply to say it: how long the agent worked, the files it
+ * changed, and undoing it, [held] while the agent works.
  */
 @Composable
 internal fun ConversationTurnEndView(
     end: ConversationTurnEnd,
     actions: ConversationActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    held: Boolean = false
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         end.worked?.let { worked ->
@@ -53,5 +54,6 @@ internal fun ConversationTurnEndView(
             }
         }
         end.changes?.let { ConversationChangesCard(it, actions) }
+        end.undo?.let { ConversationUndoTurnButton(it, actions, held) }
     }
 }

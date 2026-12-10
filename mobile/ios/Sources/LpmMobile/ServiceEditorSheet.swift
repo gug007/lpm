@@ -68,6 +68,15 @@ struct ServiceEditorSheet: View {
         context.isEditing && !seeded && model.serviceBodyError == nil
     }
 
+    /// The port a copy runs this service on, when its own ports moved it off the
+    /// one the config writes (and the field holds).
+    private var runsOn: Int? {
+        guard let key = editingKey,
+              let service = project.allServices.first(where: { $0.name == key }),
+              service.configPort != nil else { return nil }
+        return service.port
+    }
+
     private var portValid: Bool {
         let trimmed = draft.port.trimmed
         if trimmed.isEmpty { return true }
@@ -188,6 +197,10 @@ struct ServiceEditorSheet: View {
             .onTapGesture { focus = .port }
         } header: {
             Text("Advanced")
+        } footer: {
+            if let runsOn {
+                Text("The port this service listens on. This copy runs it on \(String(runsOn)).")
+            }
         }
 
         if !draft.port.trimmed.isEmpty {

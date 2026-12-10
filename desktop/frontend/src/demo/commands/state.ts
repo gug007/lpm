@@ -32,6 +32,10 @@ export interface Project {
   parentName?: string;
   worktree: boolean;
   worktreeBranch?: string;
+  // On an original: each copy runs on its own ports, this far apart.
+  copyPorts?: number;
+  // On a copy: which one it is, for its ports.
+  copySlot?: number;
   services: SeedService[];
   actions: SeedAction[];
   profiles: SeedProfile[];

@@ -90,6 +90,15 @@ export function NotePromptOrigin(projectName, terminalId, text, via, name) {
 export function AgentConversationRewound(projectName, provider, sessionId, item) {
   return invoke("agent_conversation_rewound", { projectName, provider, sessionId, item });
 }
+export function AgentCheckpoints(projectName, terminalId) {
+  return invoke("agent_checkpoints", { projectName, terminalId });
+}
+export function AgentCheckpointPlan(projectName, terminalId, checkpoint, paths) {
+  return invoke("agent_checkpoint_plan", { projectName, terminalId, checkpoint, paths });
+}
+export function AgentCheckpointRestore(projectName, terminalId, checkpoint, whole) {
+  return invoke("agent_checkpoint_restore", { projectName, terminalId, checkpoint, whole });
+}
 export function AgentConversationPage(projectName, provider, sessionId, before, agent) {
   return invoke("agent_conversation_page", { projectName, provider, sessionId, before, agent });
 }
@@ -101,6 +110,12 @@ export function AgentConversationImage(projectName, provider, sessionId, item, i
 }
 export function AgentConversationSearch(projectName, query, exclude) {
   return invoke("agent_conversation_search", { projectName, query, exclude });
+}
+export function SetCopyPorts(name, step) {
+  return invoke("set_copy_ports", { name, step });
+}
+export function PaletteChatSearch(projects, query) {
+  return invoke("palette_chat_search", { projects, query });
 }
 export function ListAgentSessions(projectName, limit, search) {
   return invoke("list_agent_sessions", { projectName, limit, search });
@@ -245,6 +260,21 @@ export function ExpandLpmCommand(project, name, args, cli) {
 }
 export function RecordSlashCommand(project, name) {
   return invoke("record_slash_command", { project, name });
+}
+export function ListMcpServers(project) {
+  return invoke("list_mcp_servers", { project });
+}
+export function GetMcpServer(project, key) {
+  return invoke("get_mcp_server", { project, key });
+}
+export function SaveMcpServer(project, server) {
+  return invoke("save_mcp_server", { project, server });
+}
+export function RemoveMcpServer(project, key, base) {
+  return invoke("remove_mcp_server", { project, key, base });
+}
+export function SetMcpServerEnabled(project, key, on, agent = null) {
+  return invoke("set_mcp_server_enabled", { project, key, on, agent });
 }
 export function CheckClaudeHooks() {
   return invoke("check_claude_hooks");

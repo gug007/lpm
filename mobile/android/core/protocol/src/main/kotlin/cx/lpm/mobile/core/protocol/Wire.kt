@@ -31,7 +31,8 @@ object Wire :
     WireTalk,
     WireRunAfter,
     WireTodos,
-    WireQueued {
+    WireQueued,
+    WireMcp {
     fun json(obj: JsonObject): String = obj.toString()
 
     /**

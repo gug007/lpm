@@ -5,8 +5,8 @@ import { STATUS_AGENT_NAMES } from "@/lib/app-facts";
 const LIMITS = [
   {
     icon: Network,
-    title: "Ports, databases and Docker are shared",
-    body: "A copy is a separate folder, not a separate machine. Two copies running the same dev server both want the same port, so run one at a time or give each its own port. At start, lpm names whatever holds a declared port and, by default, asks before stopping it. Migrations in one copy hit the same local database as the rest.",
+    title: "Databases and Docker are shared, ports by default",
+    body: "A copy is a separate folder, not a separate machine. By default two copies running the same dev server both want the same port, so run one at a time; at start, lpm names whatever holds a declared port and, by default, asks before stopping it. Turn on Give each copy its own ports and copy 1 runs on 3100 where the original uses 3000, as long as its command reads $PORT. Migrations in one copy still hit the same local database as the rest.",
   },
   {
     icon: Bot,

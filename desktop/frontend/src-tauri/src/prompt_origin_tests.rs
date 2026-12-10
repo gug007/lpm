@@ -10,6 +10,7 @@ fn prompt(id: &str, text: &str, at: i64) -> Item {
             images: 0,
             turn: None,
             origin: None,
+            checkpoint: None,
         },
     }
 }

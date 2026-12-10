@@ -32,6 +32,8 @@ struct ProjectRunControl: View {
     let onFind: (() -> Void)?
     /// Mark that terminal's paused agent finished; nil leaves the row out.
     let onFinishPaused: (() -> Void)?
+    /// Undo one of that terminal's agent's turns, where it shows no chat; nil leaves the row out.
+    var onUndoTurns: (() -> Void)? = nil
     /// What an agent tab's screen shows; nil when there's only its terminal.
     let viewMode: Binding<TerminalViewMode>?
     // On a terminal's screen Rename names that tab, not the project.
@@ -66,12 +68,15 @@ struct ProjectRunControl: View {
                 TerminalViewMenu(mode: viewMode)
                 Divider()
             }
-            if onFind != nil || onFinishPaused != nil {
+            if onFind != nil || onFinishPaused != nil || onUndoTurns != nil {
                 if let onFind {
                     Button(action: onFind) { Label("Find in Terminal", systemImage: "magnifyingglass") }
                 }
                 if let onFinishPaused {
                     Button(action: onFinishPaused) { Label("Mark as finished", systemImage: "checkmark.circle") }
+                }
+                if let onUndoTurns {
+                    Button(action: onUndoTurns) { Label("Undo last turn…", systemImage: "arrow.uturn.backward") }
                 }
                 Divider()
             }

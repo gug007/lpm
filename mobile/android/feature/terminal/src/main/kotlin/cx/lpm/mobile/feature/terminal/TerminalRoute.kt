@@ -45,6 +45,8 @@ import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTheme
 import cx.lpm.mobile.feature.terminal.conversation.conversationLimitOffered
 import cx.lpm.mobile.feature.terminal.conversation.conversationProjectPath
+import cx.lpm.mobile.feature.terminal.undo.UndoTurnHost
+import cx.lpm.mobile.feature.terminal.undo.undoTurnViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -95,6 +97,9 @@ internal fun TerminalRoute(
         val controller = rememberTerminalWebController()
         var findOpen by remember { mutableStateOf(false) }
         var findQuery by remember { mutableStateOf("") }
+        var pickingTurn by remember { mutableStateOf(false) }
+        val undoTarget = ConversationTarget(terminal.id, terminal.project, key.session)
+        val undoModel = undoTurnViewModel(undoTarget)
         val scope = rememberCoroutineScope()
         val haptics = LocalHapticFeedback.current
         val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -190,6 +195,7 @@ internal fun TerminalRoute(
                 modifier = modifier.observeTouches(seenOnTouch),
                 trailing = {
                     val onFind = { findOpen = true }
+                    val onUndoTurns = { pickingTurn = true }
                     slots.projectMenu(
                         this,
                         project,
@@ -197,7 +203,20 @@ internal fun TerminalRoute(
                         key.session,
                         views,
                         onFind.takeIf { state.showsComposer && !state.showsConversation },
+                        onUndoTurns.takeIf {
+                            undoModel.canUndoTurn() && terminal.cli.isNotEmpty() &&
+                                !state.showsConversation
+                        },
                         openSpawned
+                    )
+                },
+                undoTurn = {
+                    UndoTurnHost(
+                        target = undoTarget,
+                        picking = pickingTurn,
+                        onClosePicker = { pickingTurn = false },
+                        onTell = viewModel::compose,
+                        viewModel = undoModel
                     )
                 },
                 connectionBanner = { slots.connectionBanner(key.session, state.kept?.lastSeen) },

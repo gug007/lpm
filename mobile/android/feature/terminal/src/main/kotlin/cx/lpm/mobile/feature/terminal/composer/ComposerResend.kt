@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.terminal.composer
 
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.model.ConversationRewind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,8 @@ internal class ComposerResend(
     private val project: String,
     private val conversations: ConversationStore?,
     private val dialogs: AgentDialogStore?,
+    /** Whether lpm puts the files back rather than Claude, when it saved them all. */
+    private val undoTurns: UndoTurnStore?,
     private val scope: CoroutineScope,
     /** Sends the composer tab by its id once Claude has gone back; true when it went out. */
     private val onRewound: (tab: String) -> Boolean
@@ -42,8 +45,11 @@ internal class ComposerResend(
     // The composer tab the Send came from.
     private var tab: String? = null
 
+    // The Mac is asked first whether lpm keeps the files the prompt's turn changed.
+    private var checking = false
+
     /** A Send is being asked about or rewinding, so another waits. */
-    val pending: Boolean get() = mutable.value.asking != null || mutable.value.busy
+    val pending: Boolean get() = checking || mutable.value.asking != null || mutable.value.busy
 
     /**
      * Send for [composer]: rewinds first when its prompt edits one, asking when files changed
@@ -62,7 +68,12 @@ internal class ComposerResend(
         }
         tab = composer.activeTab.id
         if (plan.changed > 0) {
-            mutable.update { it.copy(asking = plan) }
+            checking = true
+            scope.launch {
+                val asked = undoTurns?.withLpmFiles(plan) ?: plan.copy(checkpoint = null)
+                checking = false
+                mutable.update { it.copy(asking = asked) }
+            }
         } else {
             rewind(plan, code = false)
         }

@@ -1,0 +1,63 @@
+//! Undoing an agent's turn from a phone, as the desktop's "Undo this turn"
+//! does (agent_checkpoint_restore.rs): the turns a tab can undo, what undoing
+//! one would do, the undo, and its Undo. Git runs off the read loop.
+use crate::agent_checkpoint_restore as checkpoints;
+use serde_json::{json, Value};
+use std::sync::mpsc::SyncSender;
+use tauri::AppHandle;
+
+/// The phone may send `undoTurns`, `undoTurnPlan`, `undoTurn` and `undoTurnRedo`.
+pub(super) const FEATURE: &str = "undoTurn";
+
+pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {
+    let field = |k: &str| {
+        v.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let terminal = field("terminalId");
+    let checkpoint = field("checkpoint");
+    let undo = field("undo");
+    let whole = v.get("whole").and_then(Value::as_bool).unwrap_or(false);
+    let paths: Vec<String> = v
+        .get("paths")
+        .and_then(Value::as_array)
+        .map(|list| list.iter().filter_map(Value::as_str).map(String::from).collect())
+        .unwrap_or_default();
+    let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
+    let (app, out, t) = (app.clone(), out.clone(), t.to_string());
+    std::thread::spawn(move || {
+        let mut reply = match t.as_str() {
+            "undoTurns" => json!({ "ok": true, "turns": checkpoints::list(&app, &terminal) }),
+            "undoTurnPlan" => answer(checkpoints::plan(&checkpoint, &paths).map(|p| json!({ "plan": p }))),
+            "undoTurn" => answer(
+                checkpoints::restore(&app, &terminal, &checkpoint, whole)
+                    .map(|done| json!({ "undo": done.undo })),
+            ),
+            _ => answer(checkpoints::restore(&app, &terminal, &undo, true).map(|_| json!({}))),
+        };
+        reply["t"] = json!(t);
+        if !req_id.is_null() {
+            reply["reqId"] = req_id;
+        }
+        let _ = out.try_send(reply.to_string());
+    });
+}
+
+fn answer(result: Result<Value, String>) -> Value {
+    match result {
+        Ok(mut done) => {
+            done["ok"] = json!(true);
+            done
+        }
+        Err(e) => {
+            let conflict = e == checkpoints::CHANGED_SINCE;
+            let mut failed = json!({ "ok": false, "error": e });
+            if conflict {
+                failed["conflict"] = json!(true);
+            }
+            failed
+        }
+    }
+}

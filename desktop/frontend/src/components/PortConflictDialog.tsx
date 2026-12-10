@@ -1,6 +1,7 @@
 import { useAppStore } from "../store/app";
 import { openPortsView } from "./ports/portsActions";
 import { Modal } from "./ui/Modal";
+import { PortConflictOwnPorts } from "./PortConflictOwnPorts";
 
 export function PortConflictDialog() {
   const portConflict = useAppStore((s) => s.portConflict);
@@ -55,6 +56,7 @@ export function PortConflictDialog() {
             </div>
           ))}
         </div>
+        <PortConflictOwnPorts prompt={portConflict} />
       </div>
 
       <div className="flex justify-end gap-2 border-t border-[var(--border)] bg-[var(--bg-secondary)] px-5 py-3">

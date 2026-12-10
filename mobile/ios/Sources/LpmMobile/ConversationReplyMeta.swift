@@ -12,6 +12,8 @@ struct ConversationReplyMeta: Equatable {
     var changes: ConversationChanges?
     /// The turn's work line, over the reply, says how long it worked.
     var workLine = false
+    /// lpm saved the files before the turn, so it can be undone.
+    var undo: TurnUndo?
 
     /// Nil when there's nothing to say: a reply with no time, in a turn that names no
     /// stats, took no time and changed nothing. `items` are the turn's entries; without
@@ -24,7 +26,8 @@ struct ConversationReplyMeta: Equatable {
         at = last.at
         self.worked = worked
         changes = started && files ? ConversationChanges(items[...], least: 1) : nil
-        guard turn != nil || at != nil || worked != nil || changes != nil else { return nil }
+        undo = started ? TurnUndo(prompt) : nil
+        guard turn != nil || at != nil || worked != nil || changes != nil || undo != nil else { return nil }
         self.workLine = workLine
     }
 

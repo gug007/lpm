@@ -106,8 +106,8 @@ export default function WaysTable() {
       </div>
 
       <p className="mt-4 text-center text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-        None of the three gives an agent its own ports, database or Docker —
-        more on that under{" "}
+        None of the three gives an agent its own database or Docker, and own
+        ports for copies are off until you turn them on — more on that under{" "}
         <a
           href="#limits"
           className="underline decoration-gray-300 underline-offset-4 hover:text-gray-900 dark:decoration-gray-600 dark:hover:text-white"

@@ -4,6 +4,7 @@ import { unifiedDiff } from "./editDiff";
 import { formatDuration } from "../../jobsFormat";
 import { basename, DIFF, type ToolStep } from "./tools";
 import { contextOf, withStep } from "./turnTokens";
+import { noteTurnEdit } from "./turnFiles";
 
 // What each demo agent session said and did, as the Mac would read it from the
 // CLI's transcript, so a demo tab's Conversation view shows what its terminal
@@ -64,7 +65,28 @@ export function recordStep(sessionId: string, step: AgentStep, at = Date.now()):
     return;
   }
   into.steps.set(entry, step);
-  into.items.push({ id: entry, at, ...toolLine(step) });
+  const line = toolLine(step);
+  into.items.push({ id: entry, at, ...line });
+  if (line.what === "edit" && line.path) checkpointTurn(sessionId, into, line.path);
+}
+
+// A turn that edits files can be undone, from lpm's checkpoint of it.
+function checkpointTurn(sessionId: string, into: Recorded, path: string): void {
+  const prompt = into.items.findLast((item) => item.kind === "prompt");
+  if (prompt?.kind !== "prompt") return;
+  const turn = noteTurnEdit(sessionId, prompt.id, prompt.at ?? 0, path);
+  if (!turn.undone) setCheckpoint(sessionId, prompt.id, turn.id);
+}
+
+/** A prompt's checkpoint set, or taken away as an undo of its turn does. */
+export function setCheckpoint(sessionId: string, promptId: string, checkpoint: string | undefined): void {
+  const into = sessions.get(sessionId);
+  const at = into?.items.findIndex((item) => item.id === promptId) ?? -1;
+  const prompt = into?.items[at];
+  if (!into || prompt?.kind !== "prompt" || prompt.checkpoint === checkpoint) return;
+  const { checkpoint: _, ...rest } = prompt;
+  into.items[at] = checkpoint ? { ...rest, checkpoint } : rest;
+  into.edits.set(promptId, ++edited);
 }
 
 // A question put as a choice of answers, as the Mac reads Claude's

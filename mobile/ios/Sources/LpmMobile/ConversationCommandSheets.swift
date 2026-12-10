@@ -26,7 +26,8 @@ struct ConversationCommandSheets: ViewModifier {
             .sheet(isPresented: $picking, onDismiss: {
                 guard let id = picked else { return }
                 picked = nil
-                rewinding = ConversationRewind.plan(model.conversations.list(source.terminal).items, id: id)
+                guard let plan = ConversationRewind.plan(model.conversations.list(source.terminal).items, id: id) else { return }
+                Task { rewinding = await model.withLpmFiles(plan) }
             }) {
                 ConversationRewindPicker(source: source) { item in
                     picked = item.id

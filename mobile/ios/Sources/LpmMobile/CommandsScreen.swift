@@ -12,6 +12,7 @@ struct CommandsScreen: View {
     @State private var picked: LpmCommandScope = .project
     @State private var draft: LpmCommandDraft?
     @State private var folderDialog: CommandFolderDialog?
+    @State private var shown: SkillsView = .skills
 
     private var store: LpmCommandsStore { model.lpmCommands }
     private var lists: LpmCommandLists? { store.lists[project] }
@@ -26,7 +27,33 @@ struct CommandsScreen: View {
     private var scope: LpmCommandScope { scopes.contains(picked) ? picked : .global }
     private var list: LpmCommandList? { lists?.list(scope) }
 
+    /// The title switches between the skills and the MCP servers, as the desktop's
+    /// Skills tab does, once the Mac keeps MCP servers.
     var body: some View {
+        Group {
+            if model.mcpServersAvailable && shown == .mcp {
+                McpServersScreen(project: project)
+            } else {
+                skills
+            }
+        }
+        .navigationTitle("Skills")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if model.mcpServersAvailable {
+                ToolbarItem(placement: .principal) {
+                    Picker("Show skills or MCP servers", selection: $shown) {
+                        Text("Skills").tag(SkillsView.skills)
+                        Text("MCP servers").tag(SkillsView.mcp)
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+            }
+        }
+    }
+
+    private var skills: some View {
         List {
             Section {
                 if scope == .project, let notice = lists?.projectError {
@@ -123,6 +150,10 @@ struct CommandsScreen: View {
             }
         }
     }
+}
+
+private enum SkillsView {
+    case skills, mcp
 }
 
 private struct SkillVideo: Identifiable {

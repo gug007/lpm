@@ -68,7 +68,7 @@ const GAPS: Gap[] = [
       "The second dev server cannot bind. Two agents run migrations against one database and corrupt each other's fixtures.",
     why: "Every isolation model on this page draws its boundary at the filesystem. Nothing about a separate directory reserves a port, namespaces a Postgres schema, or forks a Docker volume.",
     worktreeFix: "Per-copy config, separate services or containers",
-    fix: "No worktree model solves this, and lpm does not either. What lpm does is catch it: it checks declared ports before a project starts, tells you which process is holding one, and can free it or stop the start. Real runtime isolation still means per-copy configuration, separate services, or containers.",
+    fix: "No worktree model solves this. lpm can give each copy its own ports, an option that's off by default and needs commands that read $PORT. Without it, lpm catches the clash: it checks declared ports before a project starts, tells you which process is holding one, and can free it or stop the start. Databases and Docker volumes still need per-copy configuration, separate services, or containers.",
     fixed: false,
   },
 ];

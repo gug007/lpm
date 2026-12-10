@@ -184,6 +184,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "gallery-changed",
   // A command saved on the host, so a Mac showing its project lists it again.
   "lpm-commands-changed",
+  // An MCP server changed on the host, so a Mac showing its servers reads them again.
+  "mcp-servers-changed",
   // A skill folder closed on the host, so a Mac showing its project closes it too.
   "skill-folds-changed",
   // A coding agent's progress on a generation run on the host.
@@ -325,6 +327,27 @@ const SKILL_LIST_CMDS = new Set([
   "share_other_skill",
 ]);
 
+// Every MCP servers call that answers with the list.
+const MCP_LIST_CMDS = new Set([
+  "list_mcp_servers",
+  "save_mcp_server",
+  "remove_mcp_server",
+  "set_mcp_server_enabled",
+]);
+
+// Each server's files are the host's, which Reveal opens there.
+function markMcpPaths(slug: string, list: unknown): unknown {
+  if (!list || typeof list !== "object") return list;
+  const l = list as { servers?: unknown };
+  if (!Array.isArray(l.servers)) return list;
+  return {
+    ...list,
+    servers: l.servers.map((row) =>
+      row && typeof row === "object" ? { ...row, sources: markPaths(slug, (row as { sources?: unknown }).sources) } : row,
+    ),
+  };
+}
+
 // A skill's SKILL.md is named by its host path, which the viewer reads there and
 // Agent setup finds it by. Skills from an older host have no path to mark.
 function markSkillPaths(slug: string, lists: unknown): unknown {
@@ -431,6 +454,7 @@ export function translateResult(cmd: string, slug: string, result: unknown): unk
     return { ...result, list: markSkillPaths(slug, r.list) };
   }
   if (cmd === "create_agent_skill" && typeof result === "string") return prefixRoot(slug, result);
+  if (MCP_LIST_CMDS.has(cmd)) return markMcpPaths(slug, result);
   // Duplicate commands return freshly created host project name(s); prefix them
   // so the client selects / marks / spawns against the id it can actually see.
   if (
@@ -479,6 +503,7 @@ export function translatePeerEventPayload(
     case "terminals-changed":
     case "memory-changed":
     case "lpm-commands-changed":
+    case "mcp-servers-changed":
       // Payload is the bare project name.
       return typeof payload === "string" ? prefixName(slug, payload) : payload;
     case "git-changed":

@@ -174,6 +174,7 @@ fn an_entry_goes_out_as_one_flat_object() {
             images: 0,
             turn: None,
             origin: None,
+            checkpoint: None,
         },
     };
     assert_eq!(

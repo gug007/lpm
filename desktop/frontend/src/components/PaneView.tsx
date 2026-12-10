@@ -63,6 +63,7 @@ import type { ActionInfo, AICLI } from "../types";
 import { PaneMenuButton } from "./terminal/PaneMenuButton";
 import { PaneToolbar } from "./terminal/PaneToolbar";
 import { usePaneToolbar } from "../hooks/usePaneToolbar";
+import { UndoTurnPicker } from "../undoTurn/UndoTurnPicker";
 import type { PaneActionId } from "../paneActions";
 import type { UtilityTabKind } from "./terminal/utilityTabToggle";
 import { TerminalSearchBar } from "./terminal/TerminalSearchBar";
@@ -433,6 +434,7 @@ function PaneViewImpl(props: PaneViewProps) {
     y: number;
   } | null>(null);
   const [renamingTabIdx, setRenamingTabIdx] = useState<number | null>(null);
+  const [undoTurns, setUndoTurns] = useState<string | null>(null);
   const switchAccount = useHasClaudeAccounts(projectName) ? onSwitchClaudeAccount : undefined;
   const claudeSwitches = useClaudeSwitches((s) => s.switches);
 
@@ -474,10 +476,6 @@ function PaneViewImpl(props: PaneViewProps) {
     activeUtilityTab === "automations" ||
     activeUtilityTab === "todos" ||
     (activeServiceName === null && activeTerm?.kind === "app");
-  const paneActions = usePaneToolbar({
-    resume: !!onResumeSession,
-    automations: !!onAddAutomations,
-  });
   // From the menu an action opens its tab; from a toolbar button it toggles,
   // so the button both shows and dismisses the tab.
   const runPaneAction = useCallback(
@@ -499,9 +497,11 @@ function PaneViewImpl(props: PaneViewProps) {
           return onAddBrowser(pane.id);
         case "resume":
           return onResumeSession?.();
+        case "undoTurn":
+          return activeTerm && setUndoTurns(activeTerm.id);
       }
     },
-    [pane.id, onToggleUtility, onReviewChanges, onAddFiles, onAddToolkit, onAddAutomations, onAddCommands, onAddTodos, onAddBrowser, onResumeSession],
+    [pane.id, activeTerm, onToggleUtility, onReviewChanges, onAddFiles, onAddToolkit, onAddAutomations, onAddCommands, onAddTodos, onAddBrowser, onResumeSession],
   );
   const composerTab =
     activeServiceName === null && activeTerm && isTerminalTab(activeTerm)
@@ -527,6 +527,11 @@ function PaneViewImpl(props: PaneViewProps) {
   const composerSession = conversationSessionOf(composerTab, projectName, agentSessionsReadable);
   const showsConversation = useAgentTabView() === "conversation" && composerSession !== null;
   const chattingWithClaude = showsConversation && composerSession.provider === "claude";
+  const paneActions = usePaneToolbar({
+    resume: !!onResumeSession,
+    automations: !!onAddAutomations,
+    undoTurn: composerAgent !== null && !showsConversation,
+  });
   // Where a prompt for the tab's agent goes. Over the chat every prompt is for
   // the agent; in the terminal, only until the agent is quit, after which the
   // input types into the shell as asked.
@@ -1368,6 +1373,7 @@ function PaneViewImpl(props: PaneViewProps) {
             onRenameTerminal(pane.id, renamingTabIdx, value, emoji);
         }}
       />
+      {undoTurns && <UndoTurnPicker projectName={projectName} terminalId={undoTurns} onClose={() => setUndoTurns(null)} />}
     </div>
   );
 }

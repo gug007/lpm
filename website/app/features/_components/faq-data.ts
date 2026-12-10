@@ -14,7 +14,7 @@ export const FEATURE_FAQS = [
   {
     question: "Do duplicates or worktrees get their own ports?",
     answer:
-      "No. lpm doesn't isolate ports or containers. A duplicate is a full folder copy, including .env files and node_modules, and a worktree shares the repo's Git history. Each copy runs the same commands, so give copies their own ports, for example with a PORT variable in their config. lpm checks for a busy port before starting a project and can stop whatever holds it.",
+      "Only if you turn it on. By default each copy runs the original's commands on the original's ports, so one runs at a time, and lpm checks for a busy port before starting a project and can stop whatever holds it. Turn on Give each copy its own ports under Options in the Duplicate or New worktree window: copy 1 then runs on 3100 where the original uses 3000, copy 2 on 3200, and each service gets its port as PORT for its command to read. lpm still doesn't isolate containers or databases.",
   },
   {
     question: "Do my dev servers and automations keep running when lpm is closed?",

@@ -85,7 +85,7 @@ class ProjectTest {
             ),
             p.seenEntries.single()
         )
-        assertEquals(listOf(Service("web", 3000)), p.services)
+        assertEquals(listOf(Service("web", 3000, configCmd = "npm run dev")), p.services)
         assertEquals(Service("worker", 0), p.allServices[1])
         assertEquals(Profile("default", listOf("web", "api")), p.profiles[0])
         assertEquals("default", p.activeProfile)

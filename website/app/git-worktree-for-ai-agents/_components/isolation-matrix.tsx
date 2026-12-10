@@ -62,7 +62,11 @@ const ROWS: Row[] = [
     cells: [false, "Claude only", "Codex only", true, true],
   },
   {
-    label: "Isolates ports, databases, Docker volumes",
+    label: "Own ports for each copy",
+    cells: [false, false, false, "opt-in", "opt-in"],
+  },
+  {
+    label: "Isolates databases, Docker volumes",
     cells: [false, false, false, false, false],
   },
 ];
@@ -281,13 +285,14 @@ export default function IsolationMatrix() {
         </div>
 
         <p className="mt-6 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
-          The last one is worth reading twice. Nothing above reserves a port,
-          namespaces a database, or forks a Docker volume, including both lpm
-          entries. Filesystem isolation is where all five stop, and shared ports
-          and databases are where parallel agents usually collide. lpm
-          catches the port half of it when a project starts: it tells you which
-          process holds a declared port and can stop it or cancel the start.
-          Giving each copy its own ports is up to your configuration.
+          The last one is worth reading twice. Nothing above namespaces a
+          database or forks a Docker volume, including both lpm entries, and
+          shared ports and databases are where parallel agents usually collide.
+          lpm handles the port half. Its copies can each get their own ports,
+          an option that&apos;s off by default and needs commands that read
+          $PORT; without it, lpm tells you which process holds a
+          declared port when a project starts and can stop it or cancel the
+          start.
         </p>
       </div>
     </section>

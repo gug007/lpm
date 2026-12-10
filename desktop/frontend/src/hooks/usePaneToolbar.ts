@@ -9,8 +9,9 @@ import {
 import { useSettingsStore } from "../store/settings";
 
 // Actions a pane can lack: no Resume without a session history to open, no
-// Automations outside a local project.
-type OptionalPaneActions = Record<"resume" | "automations", boolean>;
+// Automations outside a local project, no Undo last turn without an agent in
+// front, or with its chat open, where each turn has its own.
+type OptionalPaneActions = Record<"resume" | "automations" | "undoTurn", boolean>;
 
 // The split of pane actions between the header's toolbar and its menu, and the
 // moves between them, persisted in settings and shared by every pane.
@@ -31,7 +32,7 @@ export function usePaneToolbar(optional: OptionalPaneActions) {
   const reset = useCallback(() => void update({ paneToolbar: undefined }), [update]);
 
   const available = (id: PaneActionId) =>
-    id === "resume" || id === "automations" ? optional[id] : true;
+    id === "resume" || id === "automations" || id === "undoTurn" ? optional[id] : true;
   return {
     toolbar: onToolbar.filter(available),
     menu: paneMenuActions(onToolbar).filter(available),

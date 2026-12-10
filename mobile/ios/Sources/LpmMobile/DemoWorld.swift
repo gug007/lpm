@@ -48,6 +48,10 @@ struct DemoWorld {
         // The person-set work status, as the raw wire dict the Mac would send.
         var workStatus: [String: Any]? = nil
         var autoPull: Bool? = nil
+        // An original's `copyPorts` (the step between copies' ports), and a
+        // copy's `copySlot`, as their YAML would hold them (DemoCopyPorts).
+        var copyPorts: Int? = nil
+        var copySlot: Int? = nil
         // The project's own Claude account keys, as its YAML would hold them.
         var claudeAccount: String? = nil
         var claudeAccounts: [String]? = nil
@@ -262,6 +266,15 @@ struct DemoWorld {
     var ciFixLoops: [String: DemoFixLoop] = [:] // project -> its Keep fixing until green run
     var ciFixLoopNextId = 1
     var gitDiscardNextId = 1
+    // Each agent turn that edited files, by lpm's checkpoint of it, and what an undo
+    // took back, by the id its Undo names (DemoUndoTurn.swift).
+    var turnFiles: [String: TurnFiles] = [:]
+    var turnUndos: [String: TurnUndone] = [:]
+    var turnUndoNextId = 1
+    var mcpGlobal = DemoWorld.mcpGlobalSeed
+    var mcpProjects: [String: [McpServer]] = [:]
+    // Claude Code servers switched off, by project.
+    var mcpClaudeOff: [String: Set<String>] = [:]
     // Terminals whose sample question was answered: they wait on no dialog since.
     var answeredDialogs: Set<String> = []
     // The form of questions Claude asks on a terminal, while it waits on it.
@@ -742,13 +755,18 @@ extension DemoWorld {
         return parent.isEmpty ? name : parent
     }
 
-    func serviceDict(_ s: Svc) -> [String: Any] {
-        ["name": s.name, "cmd": s.cmd, "port": s.port]
+    /// A service as `p` runs it: on its copy's own port, with the config's
+    /// beside it when that moved it.
+    func serviceDict(_ s: Svc, in p: Project) -> [String: Any] {
+        let port = movedPort(s.port, in: p)
+        var d: [String: Any] = ["name": s.name, "cmd": s.cmd, "port": port]
+        if port != s.port { d["configPort"] = s.port }
+        return d
     }
 
     /// A started service, saying how it ended once its command did.
-    func startedServiceDict(_ s: Svc) -> [String: Any] {
-        var d = serviceDict(s)
+    func startedServiceDict(_ s: Svc, in p: Project) -> [String: Any] {
+        var d = serviceDict(s, in: p)
         if s.exited {
             d["exited"] = true
             d["exitCode"] = s.exitCode ?? NSNull()
@@ -775,8 +793,8 @@ extension DemoWorld {
             "worktree": p.worktree,
             "statusEntries": p.status.map(statusDict),
             "seenEntries": p.seen.map(statusDict),
-            "services": p.services.filter(\.running).map(startedServiceDict),
-            "allServices": p.services.map(serviceDict),
+            "services": p.services.filter(\.running).map { startedServiceDict($0, in: p) },
+            "allServices": p.services.map { serviceDict($0, in: p) },
             "profiles": p.profiles.map { ["name": $0.name, "services": $0.services] },
             "activeProfile": p.activeProfile,
             "actions": p.actions,
@@ -787,6 +805,10 @@ extension DemoWorld {
         if let autoPull = p.autoPull { d["autoPull"] = autoPull }
         if let account = p.claudeAccount { d["claudeAccount"] = account }
         if let accounts = p.claudeAccounts { d["claudeAccounts"] = accounts }
+        if let shift = portShift(p) {
+            d["copyPorts"] = shift.step
+            if shift.offset > 0 { d["portOffset"] = shift.offset }
+        }
         return d
     }
 

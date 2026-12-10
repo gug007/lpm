@@ -73,7 +73,10 @@ struct AgentConversationView: View {
                                              onSend: onSend,
                                              onShowTerminal: onShowTerminal,
                                              onRewind: onRewind != nil && !shown.live
-                                                 ? { rewinding = ConversationRewind.plan(list.items, id: $0.id) } : nil,
+                                                 ? { item in
+                                                     guard let plan = ConversationRewind.plan(list.items, id: item.id) else { return }
+                                                     Task { rewinding = await model.withLpmFiles(plan) }
+                                                 } : nil,
                                              provider: model.conversationProvider(source),
                                              meter: shown.compaction == nil ? nil : model.conversationMeter(source),
                                              compaction: shown.compaction,

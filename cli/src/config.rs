@@ -432,6 +432,12 @@ struct ProjectYaml {
     /// Unused here, but typed as in the app so a file it can't load fails too.
     #[serde(rename = "claudeAccount", default)]
     _claude_account: Option<String>,
+    /// On an original: each copy runs on its own ports (copyports.rs).
+    #[serde(rename = "copyPorts", default)]
+    copy_ports: Option<serde_norway::Value>,
+    /// On a copy: which of the original's copies it is.
+    #[serde(rename = "copySlot", default)]
+    copy_slot: Option<serde_norway::Value>,
     #[serde(default)]
     services: BTreeMap<String, ServiceDef>,
     #[serde(default)]
@@ -901,6 +907,34 @@ fn resolved_child(parent: &ActionFull, child: &ActionFull) -> ActionFull {
 
 // ---- resolved project assembly ---------------------------------------------
 
+/// A copy's services on its own ports, as the app moves them (copyports.rs), so
+/// status probes and `lpm wait` check the port the copy's service runs on.
+fn move_copy_ports(
+    shift: Option<crate::copyports::Shift>,
+    services: &mut BTreeMap<String, ServiceFull>,
+    pinned: &[String],
+) {
+    let Some(shift) = shift.filter(|s| s.offset > 0) else {
+        return;
+    };
+    let mut moved = BTreeMap::new();
+    for (name, svc) in services.iter_mut() {
+        let to = shift.port(svc.port);
+        if !pinned.contains(name) && to != svc.port {
+            moved.insert(svc.port, to);
+            svc.port = to;
+        }
+    }
+    for svc in services.values_mut() {
+        if let Some(ready) = &svc.ready {
+            svc.ready = Some(ready.moved(
+                |port| moved.get(&port).copied(),
+                |url| crate::copyports::move_url(url, &moved),
+            ));
+        }
+    }
+}
+
 pub struct ResolvedService {
     pub name: String,
     pub cmd: String,
@@ -1047,9 +1081,16 @@ fn resolve_project_with_source(
         .map(|(n, d)| (n, d.into_full()))
         .collect();
     let mut profiles = y.profiles;
+    let pinned: Vec<String> = services
+        .iter()
+        .filter(|(_, s)| s.port != 0)
+        .map(|(n, _)| n.clone())
+        .collect();
+    let mut parent_step = None;
 
     if let Some(parent) = peek_parent_with(ctx, file_name, source_override) {
         if let Ok(py) = parse_project_yaml_with(ctx, &parent, source_override) {
+            parent_step = crate::copyports::step_of(py.copy_ports.as_ref());
             let ps: BTreeMap<String, ServiceFull> = py
                 .services
                 .into_iter()
@@ -1070,6 +1111,12 @@ fn resolve_project_with_source(
             merge_services_under(&mut services, &mut profiles, rs, ry.profiles);
         }
     }
+    let shift = if y.parent_name.is_empty() {
+        crate::copyports::Shift::new(crate::copyports::step_of(y.copy_ports.as_ref()), None)
+    } else {
+        crate::copyports::Shift::new(parent_step, crate::copyports::slot_of(y.copy_slot.as_ref()))
+    };
+    move_copy_ports(shift, &mut services, &pinned);
 
     let services: Vec<ResolvedService> = services
         .into_iter()

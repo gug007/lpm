@@ -13,6 +13,11 @@ enum ConversationRewind {
         let changed: Int
         /// It ran commands since: what they changed, a rewind leaves.
         var ran = false
+        /// The files the agent edited since.
+        var paths: [String] = []
+        /// lpm's copy of the files from before the prompt's turn, kept only when it holds
+        /// every one of `paths`: lpm puts them back, Claude only the conversation.
+        var checkpoint: String?
     }
 
     static func plan(_ items: [ConversationItem], id: String) -> Plan? {
@@ -21,9 +26,11 @@ enum ConversationRewind {
         let later = items[(at + 1)...]
         let line = firstLine(prompt)
         let skip = later.filter { $0.prompt.map(firstLine) == line }.count
-        let paths = later.compactMap(editedPath)
+        var edited: [String] = []
+        for path in later.compactMap(editedPath) where !edited.contains(path) { edited.append(path) }
         let ran = later.contains { $0.tool?.what == "run" }
-        return Plan(item: id, prompt: prompt, skip: skip, changed: Set(paths).count, ran: ran)
+        return Plan(item: id, prompt: prompt, skip: skip, changed: edited.count, ran: ran, paths: edited,
+                    checkpoint: items[at].checkpoint)
     }
 
     /// A prompt Claude's /rewind can go back to before, and the files changed since.

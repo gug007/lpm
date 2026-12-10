@@ -49,6 +49,7 @@ import { DictationShortcut } from "./components/dictation/DictationShortcut";
 import { DICTATION_AVAILABLE } from "./hooks/useVoiceDictation";
 import { MainTopBar } from "./components/MainTopBar";
 import { TabSwitcher } from "./components/TabSwitcher";
+import { CommandPaletteHost } from "./components/palette/CommandPaletteHost";
 import { useIsFullscreen } from "./hooks/useIsFullscreen";
 import { useKeyboardShortcut } from "./hooks/useKeyboardShortcut";
 import { PROJECT_JUMP_SHORTCUTS } from "./projectJumpShortcuts";
@@ -473,6 +474,7 @@ export default function App() {
       <MuteProjectHost />
       <TerminalDropOverlayHost />
       <MiniViewHost />
+      <CommandPaletteHost />
       <TabSwitcher
         active={switcher.active}
         list={switcher.list}

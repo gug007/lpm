@@ -204,8 +204,10 @@ fun ProjectsRoute(
                 remove = viewModel::remove,
                 duplicate = viewModel::duplicate,
                 setWorkStatus = viewModel::setWorkStatus,
-                setAbout = if (state.canEditAbout) viewModel::setAbout else null
+                setAbout = if (state.canEditAbout) viewModel::setAbout else null,
+                setCopyPorts = if (state.canSetCopyPorts) viewModel::setCopyPorts else null
             ),
+            projects = state.projects,
             onDismiss = {
                 if (dialog is ProjectsDialog.RemoveDuplicate) viewModel.endRemovalCheck()
                 dialog = null

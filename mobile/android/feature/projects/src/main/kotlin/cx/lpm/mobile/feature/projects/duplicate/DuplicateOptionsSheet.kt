@@ -46,7 +46,8 @@ import cx.lpm.mobile.feature.projects.ui.PlainKeyboard
  * The desktop's "Duplicate project" modal: how many copies, a label for each, a
  * sidebar folder for a batch, a task to run in every copy, and the three git
  * toggles. Confirming hands the options back; the copies stream in through the
- * projects-changed push.
+ * projects-changed push. With [onCopyPorts] (a Mac that takes it) the Options also
+ * give each copy its own ports, read from [projects] and saved when flipped.
  */
 @Composable
 fun DuplicateOptionsSheet(
@@ -57,7 +58,9 @@ fun DuplicateOptionsSheet(
     modifier: Modifier = Modifier,
     seedPrompt: String? = null,
     seedCount: Int? = null,
-    canEditAbout: Boolean = false
+    canEditAbout: Boolean = false,
+    projects: List<Project> = emptyList(),
+    onCopyPorts: ((Project, Boolean) -> Unit)? = null
 ) {
     var options by remember(project.name) {
         mutableStateOf(duplicateSeed(project, defaults, seedPrompt, seedCount))
@@ -127,6 +130,14 @@ fun DuplicateOptionsSheet(
                     checked = options.reinstallDeps,
                     onCheckedChange = { options = options.copy(reinstallDeps = it) }
                 )
+                if (onCopyPorts != null) {
+                    CopyPortsRow(
+                        project = project,
+                        projects = projects,
+                        count = options.count,
+                        onChange = { onCopyPorts(project, it) }
+                    )
+                }
             }
         }
     }

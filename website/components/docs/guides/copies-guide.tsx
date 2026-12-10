@@ -141,8 +141,8 @@ export function CopiesGuide() {
       <DocsHeading id="good-to-know">Good to know</DocsHeading>
       <GuideList
         items={[
-          "Options for copies: keep committed work only, pull the latest changes, reinstall Node dependencies, or group the copies into a sidebar folder.",
-          "Copies run the same commands as the original, so give each one its own port, for example through a PORT variable. lpm flags a clash before starting, but it doesn't isolate ports or containers.",
+          "Options for copies: keep committed work only, pull the latest changes, reinstall Node dependencies, give each copy its own ports, or group the copies into a sidebar folder.",
+          "Copies run the original's services on the original's ports, so only one runs at a time, and lpm flags a clash before starting. To run them side by side, turn on Give each copy its own ports under Options: copy 1 runs on 3100 where the original uses 3000, copy 2 on 3200, and each service gets its port as PORT. Its command has to use it: Next.js and Express read PORT by themselves, Vite needs --port $PORT --strictPort. lpm doesn't isolate containers, databases or browser cookies.",
           "Copies and worktrees share the original's session memory, so an agent in one can pick up where another left off.",
           "Deleting a copy removes its folder. Deleting a worktree also deletes its branch, so push anything you want to keep.",
           <>

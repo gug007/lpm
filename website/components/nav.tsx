@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { PHONE_APP_LABEL } from "@/lib/app-facts";
+import { APP_NAME_QUALIFIER, PHONE_APP_LABEL } from "@/lib/app-facts";
 import {
   AI_AGENTS_PATH,
   CHANGELOG_PATH,
@@ -39,6 +39,9 @@ export function Nav() {
             className="h-5 w-5 rounded bg-gray-700 p-0.5"
           />
           lpm
+          <span className="-ml-1 font-normal text-gray-500 dark:text-gray-400">
+            {APP_NAME_QUALIFIER}
+          </span>
         </Link>
         <div className="-mr-2 flex items-center gap-3 sm:gap-5">
           <span className="hidden sm:inline-flex">

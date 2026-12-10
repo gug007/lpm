@@ -39,9 +39,11 @@ final class ConversationRewindTests: XCTestCase {
             edit("e3", "/b.ts"),
         ]
         XCTAssertEqual(ConversationRewind.plan(items, id: "p1"),
-                       ConversationRewind.Plan(item: "p1", prompt: "Fix it\nplease", skip: 1, changed: 2))
+                       ConversationRewind.Plan(item: "p1", prompt: "Fix it\nplease", skip: 1, changed: 2,
+                                               paths: ["/a.ts", "/b.ts"]))
         XCTAssertEqual(ConversationRewind.plan(items, id: "p2"),
-                       ConversationRewind.Plan(item: "p2", prompt: "Fix it", skip: 0, changed: 2))
+                       ConversationRewind.Plan(item: "p2", prompt: "Fix it", skip: 0, changed: 2,
+                                               paths: ["/a.ts", "/b.ts"]))
         XCTAssertNil(ConversationRewind.plan(items, id: "e1"))
         let ran = item(["id": "r1", "kind": "tool", "what": "run", "verb": "Ran", "subject": "touch tmp.txt",
                         "state": "done"])

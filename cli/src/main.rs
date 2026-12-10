@@ -16,6 +16,9 @@ mod config_cmd;
 mod os_cmd;
 mod control;
 mod cp;
+#[path = "../../desktop/frontend/src-tauri/src/copyports.rs"]
+#[allow(dead_code)]
+mod copyports;
 mod exec;
 mod generate;
 mod duplicate;

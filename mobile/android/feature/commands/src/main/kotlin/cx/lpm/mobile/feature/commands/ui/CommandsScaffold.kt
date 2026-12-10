@@ -31,6 +31,7 @@ import cx.lpm.mobile.feature.commands.R
  * page that only reads), over [content] that pulls to refresh. [beforeNewCommand] shares
  * the "+" button's glass capsule; a page that only reads can have [action] there
  * instead. [inSheet] drops the status bar inset for the room under a sheet's grabber.
+ * [titleContent] takes the title's place, centered, as the Skills | MCP servers switch.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,6 +46,7 @@ internal fun CommandsScaffold(
     newCommandEnabled: Boolean = true,
     beforeNewCommand: (@Composable RowScope.() -> Unit)? = null,
     action: (@Composable RowScope.() -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     Column(
@@ -52,40 +54,54 @@ internal fun CommandsScaffold(
             .fillMaxSize()
             .background(LpmTheme.colors.systemGroupedBackground)
     ) {
-        LpmTopBar(
-            title = title,
-            modifier = if (inSheet) Modifier.padding(top = 16.dp) else Modifier,
-            windowInsets = if (inSheet) WindowInsets(0) else WindowInsets.statusBars,
-            leading = leading,
-            trailing = {
-                if (onNewCommand == null) {
-                    action?.invoke(this)
+        val barModifier = if (inSheet) Modifier.padding(top = 16.dp) else Modifier
+        val insets = if (inSheet) WindowInsets(0) else WindowInsets.statusBars
+        val trailing: @Composable RowScope.() -> Unit = {
+            if (onNewCommand == null) {
+                action?.invoke(this)
+            } else {
+                val icon = painterResource(DesignR.drawable.ic_add)
+                val label = stringResource(R.string.commands_new_command)
+                if (beforeNewCommand == null) {
+                    GlassIconButton(
+                        icon = icon,
+                        contentDescription = label,
+                        onClick = onNewCommand,
+                        enabled = newCommandEnabled,
+                        iconSize = 30.dp
+                    )
                 } else {
-                    val icon = painterResource(DesignR.drawable.ic_add)
-                    val label = stringResource(R.string.commands_new_command)
-                    if (beforeNewCommand == null) {
-                        GlassIconButton(
+                    GlassButtonGroup {
+                        beforeNewCommand()
+                        GlassGroupButton(
                             icon = icon,
                             contentDescription = label,
                             onClick = onNewCommand,
                             enabled = newCommandEnabled,
                             iconSize = 30.dp
                         )
-                    } else {
-                        GlassButtonGroup {
-                            beforeNewCommand()
-                            GlassGroupButton(
-                                icon = icon,
-                                contentDescription = label,
-                                onClick = onNewCommand,
-                                enabled = newCommandEnabled,
-                                iconSize = 30.dp
-                            )
-                        }
                     }
                 }
             }
-        )
+        }
+        if (titleContent == null) {
+            LpmTopBar(
+                title,
+                barModifier,
+                leading = leading,
+                trailing = trailing,
+                windowInsets = insets
+            )
+        } else {
+            LpmTopBar(
+                modifier = barModifier,
+                leading = leading,
+                trailing = trailing,
+                windowInsets = insets,
+                keepTitleCentered = true,
+                title = titleContent
+            )
+        }
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = onRefresh,

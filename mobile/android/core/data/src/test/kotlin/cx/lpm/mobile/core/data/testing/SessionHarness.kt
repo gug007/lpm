@@ -10,9 +10,11 @@ import cx.lpm.mobile.core.data.client.ClientEnvironment
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.LpmClientFactory
 import cx.lpm.mobile.core.data.client.NoTailnet
+import cx.lpm.mobile.core.data.commands.McpServersStore
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.data.files.ProjectFilesStore
 import cx.lpm.mobile.core.data.git.GitAutoStore
 import cx.lpm.mobile.core.data.git.GitChecksStore
@@ -135,6 +137,8 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::AgentDialogStore),
             SessionStore.Factory(::ConversationStore),
             SessionStore.Factory(::ChatCommandsStore),
+            SessionStore.Factory(::UndoTurnStore),
+            SessionStore.Factory(::McpServersStore),
             SessionStore.Factory(::ProjectFilesStore),
             SessionStore.Factory { PushStore(it, registrar, answers) },
             SessionStore.Factory(::WaitingHeadsUp),

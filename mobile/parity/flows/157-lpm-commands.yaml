@@ -33,7 +33,20 @@ tags: [demo, commands, composer]
     visible: "Create"
     timeout: 5000
 - inputText: "Docs"
-- tapOn: "Create"
+# Return creates the folder on iOS, whose alert rises above the keyboard while Maestro
+# can still see Create where it was, so a tap there misses. Android's alert needs the tap.
+# Then wait for the alert to go: the typed name shows in its own field.
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      visible: "Create"
+    commands:
+      - tapOn: "Create"
+- extendedWaitUntil:
+    notVisible: "Create"
+    timeout: 5000
 - extendedWaitUntil:
     visible: "Docs"
     timeout: 5000
@@ -53,7 +66,15 @@ tags: [demo, commands, composer]
 - extendedWaitUntil:
     notVisible: "Save"
     timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn: "Docs"
+# The Skills screen has a New folder of its own: wait until the folder has taken its place.
+- extendedWaitUntil:
+    notVisible: "Other skills"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
 - extendedWaitUntil:
     visible: "New folder"
     timeout: 5000
@@ -62,7 +83,17 @@ tags: [demo, commands, composer]
     visible: "Create"
     timeout: 5000
 - inputText: "Guides"
-- tapOn: "Create"
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      visible: "Create"
+    commands:
+      - tapOn: "Create"
+- extendedWaitUntil:
+    notVisible: "Create"
+    timeout: 5000
 - extendedWaitUntil:
     visible: "Guides"
     timeout: 5000

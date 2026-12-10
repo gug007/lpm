@@ -475,6 +475,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "setProjectAbout", "project": "<name>", "about": "<text>" }` | `{ "t": "setProjectAbout", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…" }` — sets the project's About, as the desktop's About… does (`set_project_about`: trimmed, line endings made `\n`, cut at 4,000 characters, written to the project's own YAML as `about`; empty removes it). Emits `projects-changed`. The phone shows the new About at once and asks for `projects` again on a failure. Only when `features` has `"projectAbout"` |
 | `{ "t": "linkIcon", "url": "<http(s) url>" }` | `{ "t": "linkIcon", "url": "<url>", "icon": "data:image/…;base64,…" \| null }` — the site's icon for an About link: the Mac fetches the site's `/favicon.ico`, else the icon its page names, and keeps it in `~/.lpm/link-icons` (30 days; a site without one is asked again after a day). The phone asks once per site a connection and keys icons by host and port. `null` leaves the link's letter. Only when `features` has `"linkIcon"`. Async (worker) |
 | `{ "t": "setWorkStatus", "project": "<name>", "status": { "state": "in_progress"\|"blocked"\|"done"\|"custom", "label": "…", "emoji": "…", "note": "…" }\|null }` | `{ "t": "setWorkStatus", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…" }` — sets the person-set work status on a project (originals and duplicates alike), reusing the desktop's `set_work_status` (writes the project's own YAML under `~/.lpm/projects/`). A `null` or absent `status` clears it. `label`/`emoji` describe a `custom` status and are dropped for a built-in one; a `custom` with no `label` is rejected. `since` is stamped by the Mac: entering a different status restarts it, editing only the note or emoji keeps it. Emits the desktop's `projects-changed`, so the Mac's own window and every paired phone refresh the list |
+| `{ "t": "setCopyPorts", "project": "<name>", "step": N\|null }` | `{ "t": "setCopyPorts", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…" }` — the Duplicate sheet's **Give each copy its own ports**. `project` may be the original or any copy; the choice is the original's (`copyPorts` in its YAML). A `step` (100 for the switch, 1–65534 allowed) gives every copy and worktree the original's ports moved up by its number times the step (3000 → 3100, 3200…), and each service starts with `PORT`, `LPM_PORT_<SERVICE>` and `LPM_PORT_OFFSET`; copies made before are numbered in the order they were made. `null` puts every copy back on the original's ports. A copy picks up the change at its next start. Emits the desktop's `projects-changed`. Only for a Mac whose `features` has `"copyPorts"` |
 | `{ "t": "setAutoPull", "project": "<name>", "value": true\|false\|null }` | `{ "t": "setAutoPull", "project": "<name>", "ok": true }` / `{ "ok": false, "error": "…" }` — sets the project's own auto pull choice (originals, duplicates and worktrees alike), writing `autoPull` in the project's own YAML under `~/.lpm/projects/`. A `null` or absent `value` removes the key, so the project follows its parent or the Mac's `autoPullMode` again. Emits the desktop's `projects-changed`, so the Mac's own window and every paired phone refresh the list |
 | `{ "t": "claudeAccounts" }` | `{ "t": "claudeAccounts", "ok": true, "accounts": [ClaudeAccount…], "switching": ClaudeSwitching }` — what the desktop's project menu › Claude account submenu reads: every Claude login the Mac knows, the main login (`id: "default"`) first and then each account added in Settings › Accounts & usage › Claude, plus where automatic switching stands (see ClaudeAccount and ClaudeSwitching below). The phone shows its Claude Account menu only once an account beyond the main login exists, and never for an SSH project, whose agents run under the far host's login. Reading it opens every project file and each account's login, so the reply arrives on the out-queue. Usage per account comes from `limits` (keys `claude:<id>`) |
 | `{ "t": "readUsage", "account": "<id>" }` | `{ "t": "readUsage", "ok": true, "account": "<id>" }` / `{ "t": "readUsage", "ok": false, "account": "<id>", "error": "…" }` — a Usage card's **Read it now**: Claude reports an account's plan usage only inside a reply, so the Mac asks the account (`id` from `claudeAccounts`, `"default"` for the main login) for the smallest reply there is and records the windows it reports. The new reading arrives as `limits-changed`; the reply only says whether it worked, and `error` is a sentence for the card ("This account isn't signed in.", "Claude couldn't answer: …"). Takes a few seconds, so it answers on the out-queue. A second read of the same account while one runs fails with "Already reading this account." Only when `features` has `"readUsage"` |
@@ -1248,7 +1249,11 @@ predates it). And one of:
   as the desktop does ("lpm Link", "Automation · nightly", "Sent when done", "Sent after
   the limit reset", "Sent later", "Dictated"). In a subagent's own conversation (asked for
   with `agent`), `"claude"` marks what Claude asked it or sent it while it worked, shown as
-  "From Claude"; what a person sent it carries none.
+  "From Claude"; what a person sent it carries none. `"checkpoint"?: "<id>"` is lpm's copy
+  of the files from as the prompt's turn started, which [undoing the turn](#undoing-an-agents-turn)
+  names: on a prompt of a turn that changed files in a Git repository, saved before the
+  agent first edited or ran anything. Left out when lpm has none, once the turn has been
+  undone, and by a Mac that predates it.
 - `"kind": "text"`, `"text"`, `"media"?: [{ "path", "kind": "image"\|"video", "made"?: true,
   "width"?: N, "height"?: N, "duration"?: N, "poster"? }…]` — what the agent said, as
   markdown, and the pictures and videos it names that are files on the Mac, in the order it
@@ -1681,6 +1686,71 @@ A change from the desktop, another phone or a paired Mac pushes
 `lpmCommandsChanged`; refetch `lpmCommands` (and the `slash` list next time
 the menu opens). So does a run, from anywhere, since it changes the skill's
 `runs`: `""` for a global skill.
+
+### MCP servers
+
+The MCP servers Claude Code and Codex start, read from and written to the agents'
+own files on the Mac, the same as the desktop's Skills tab → MCP servers. Only
+when `features` has `"mcpServers"`; every verb runs on a worker and echoes `reqId`.
+A server is a **row** keyed `"<group>:<name>"`: `group` `"project"` (the project's
+`.mcp.json` and `.codex/config.toml`, or "just for me" in Claude Code's own file
+for that folder) or `"global"` (every project: `~/.claude.json` in every Claude
+Code account, `~/.codex/config.toml`). A row merges the agents that define that
+name there; `sources` says which files. SSH projects aren't supported yet: the
+list comes back with `unsupported` set and no rows.
+
+A value written in a file (an env value or header) **never** leaves the Mac. The
+list carries only the names (`envKeys`, `headerKeys`); the form sends a written one
+as `value: null, hidden: true`, and a save sends it back as `value: null` with
+`was` naming its key in the file, which means "keep it". `fromShell` is a value the
+agent reads from its own environment (`${NAME}` in the file).
+
+Switching: Claude Code switches a server **per project** (in this project only);
+Codex only **everywhere** (its `enabled`). A row's `on`/`switchable`/`everywhere`
+describe its switch: `everywhere: true` means the switch changes every project.
+In a row whose switch is per project and that also runs in Codex everywhere
+(`agents[].everywhere`), Codex is switched from the row's menu with `agent:
+"codex"`. With no project open, Claude Code servers can't be switched.
+
+```
+McpServerList = { hasProject: bool, unsupported: "<sentence>"|null,
+  servers: [McpServerRow], errors: ["<sentence>"…],
+  claudeTrusted: bool, codexTrusted: bool }
+McpServerRow = { key, name, group: "project"|"global",
+  transport: "stdio"|"http"|"sse"|null, detail: "<command line or URL>",
+  envKeys: [..], headerKeys: [..], on, switchable, everywhere,
+  agents: [{ agent: "claude"|"codex", on, everywhere, scope: "user"|"local"|"project" }],
+  sources: [{ id: "<agent>:<scope>:<account>", agent, scope, account, path, on, fingerprint }],
+  problem: { kind, text }|null, editable }
+McpServerForm = { key, name, group, private, transport, command, args: [..], url,
+  env: [McpFormEntry], headers: [McpFormEntry], agents: ["claude"|"codex"…],
+  base: { "<source id>": "<fingerprint>" }, json: "<{ mcpServers: … }, values as ${NAME}>" }
+McpFormEntry = { key, value: "<text>"|null, fromShell: "<VAR>"|null, hidden: bool }
+McpServerInput = { name, previous: "<row key>"|null, group, private, transport,
+  command, args, url, env: [McpEntryInput], headers: [McpEntryInput],
+  agents: [..], base: { … as the form's } }
+McpEntryInput = { key, value: "<text>"|null, fromShell: "<VAR>"|null, was: "<key>"|null }
+```
+
+`problem.kind` is one of `unreadable` (lpm can't edit it; `editable: false`),
+`twice`, `approval` (Claude Code hasn't allowed this project server yet: switching
+it on allows it), `trust` (Codex reads the project's file only once the folder is
+trusted in Codex), `differs`, `accounts`, `shadowed`, `secret`; show `text`.
+`detail` is the command line for `stdio`, else the URL. Codex can't take `sse`, a
+"just for me" server, or a shell variable under another name than its key; the
+Mac refuses those with a sentence.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "mcpServers", "project": "<name>"\|"", "reqId": <any>? }` | `{ "t": "mcpServers", "project", "ok": true, "servers": McpServerList }` / `{ "ok": false, "error": "…" }` — `project: ""` lists the global ones only (`hasProject: false`) |
+| `{ "t": "mcpServer", "project", "key": "<row key>" }` | `{ "t": "mcpServer", "ok": true, "form": McpServerForm }` / `{ "ok": false, "error": "…" }` |
+| `{ "t": "mcpServerSave", "project", "server": McpServerInput }` | `{ "t": "mcpServerSave", "ok": true, "servers": McpServerList }` / `{ "ok": false, "error": "<sentence to show>" }` — creates it (`previous: null`) or replaces the row `previous` names, renaming or moving it; dropping an agent removes it from that agent's file. `error: "modified"` means a file changed since the form was read (`base`): refetch the form and say so. A new Claude Code project server is allowed in Claude Code at once |
+| `{ "t": "mcpServerRemove", "project", "key", "base": { … }? }` | `{ "t": "mcpServerRemove", "ok": true, "servers": McpServerList }` / `{ "ok": false, "error": "…" }` — from every file in `sources`; with `base` (each source's `fingerprint`), `"modified"` as above |
+| `{ "t": "mcpServerEnabled", "project", "key", "on": true\|false, "agent": "codex"\|null? }` | `{ "t": "mcpServerEnabled", "ok": true, "servers": McpServerList }` / `{ "ok": false, "error": "…" }` — the row's switch; `agent` switches only that agent's (Codex: every project) |
+
+A change from the desktop, another phone or a paired Mac pushes
+`{ "t": "mcpServersChanged", "project": "<name>"|"" }`; refetch the list on screen
+whatever the project, since a global server shows in every project.
 
 ### Notes
 
@@ -2479,6 +2549,71 @@ out of the transcript itself.
 the edited prompt is ready, then on `ok` sends the composer's text and pictures as
 its Send does, so the edit takes the prompt's place, as the desktop's does.
 
+When `features` has `"undoTurn"` too, `rewindAgent` with `"restore": "both"` may
+also carry `"checkpoint": "<the prompt's checkpoint>"` and `"paths": ["<file>"…]`,
+the files the conversation's edit entries after the prompt name. When lpm keeps
+every one of them, Claude goes back in the conversation only and lpm puts every
+file back as it was before the prompt's turn (what commands changed included),
+and the reply carries `"undo": "<id>"` for an Undo, as `undoTurnRedo` takes. Else
+Claude restores the files from its own checkpoints, as without them. When Claude
+went back but the files couldn't, `ok` is false and `error` begins "Claude went
+back, but lpm couldn't put the files back." The confirm then says: "N files
+changed since then. lpm puts every file back as it was before the prompt, what
+commands changed included, and Claude forgets everything after it."
+
+#### Undoing an agent's turn
+
+Only when `features` has `"undoTurn"`. lpm saves the files of an agent tab's Git
+folder as each turn starts and ends, for every agent (`agent_checkpoint.rs`), so
+a turn can be undone from the phone as from the desktop. Undoing takes back
+only that turn's changes, so later turns and other agents' edits stay; when its
+files were changed again since, only every file going back to before the turn
+can (`whole`), which takes later turns' changes too. Either way the Mac saves
+the files first, so the undo itself can be undone. Ignored files, and new files
+over 5 MB, are never saved or put back; HEAD, branches and the Git index are
+never touched. Every reply runs off the read loop; `error` is a sentence to show.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "undoTurns", "terminalId": "<id>", "reqId"?: <any> }` | `{ "t": "undoTurns", "ok": true, "turns": [{ "id": "<checkpoint>", "at": <epoch ms>, "files"?: N }…], "reqId": <any> }` — the tab's turns lpm can undo, newest first, at most 20: `at` is when the turn started, `files` how many it changed (left out while it runs). For a tab with no chat to show the undo under each turn |
+| `{ "t": "undoTurnPlan", "checkpoint": "<id>", "paths"?: ["<file>"…], "reqId"?: <any> }` | `{ "t": "undoTurnPlan", "ok": true, "plan": { "files": N, "applies": bool, "later": N, "headMoved": bool, "others": bool, "covered": bool }, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what undoing would do, asked before the confirm: `applies` is false when the turn's changes can't come off alone, `later` the turns since that changed files too, `headMoved` that commits were made since, `others` that another tab's agent worked in the folder since, `covered` that lpm keeps every one of `paths` (true without them) |
+| `{ "t": "undoTurn", "terminalId": "<id>", "checkpoint": "<id>", "whole": bool, "reqId"?: <any> }` | `{ "t": "undoTurn", "ok": true, "undo": "<id>", "reqId": <any> }` / `{ …, "ok": false, "error": "…", "conflict"?: true }` — `whole` false takes back the turn's changes alone, true puts every file back as it was before it. `conflict` means its files were changed again since (send again with `whole`, after asking). Refused while the tab's agent is working ("Wait for the agent to finish."). The prompt loses its `checkpoint` in the next `conversation` frame |
+| `{ "t": "undoTurnRedo", "terminalId": "<id>", "undo": "<id>", "reqId"?: <any> }` | `{ "t": "undoTurnRedo", "ok": true, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the toast's Undo: the files go back as they were before the undo, and the turn's `checkpoint` comes back |
+
+The phone shows "Undo this turn" as an icon (arrow curving back, like SF Symbol
+`arrow.uturn.backward`) on a finished turn's reply line, right after its
+buttons (Copy, Read aloud, Quote, More) and before the turn's details, in their
+muted color, when the turn's prompt has `checkpoint`; under a turn with no reply it's a small text button "Undo this
+turn" under the changed files; on a turn the person stopped, the recap's row has
+it beside "Continue" (a Claude Code tab keeps "Undo edits…" there, which rewinds
+as above). While the tab's agent works it shows dimmed, and
+a tap says "Wait for the agent to finish". A tap sends `undoTurnPlan`, then
+asks:
+
+- `applies`: title "Undo this turn?", text "Files go back to how they were
+  before “<the prompt's first line, cut at 60 characters>”. lpm keeps a copy, so
+  you can bring it back.", buttons "Cancel" and "Undo turn".
+- not `applies`: title "Rewind files to before this turn?", text "Files this turn
+  changed were changed again since, so it can't be undone alone. Every file goes
+  back to how it was before “…”. lpm keeps a copy, so you can bring it back.",
+  then "N later turns changed files too. Their changes go as well." ("1 later
+  turn changed files too. Its changes go as well.") when `later` > 0; buttons
+  "Cancel" and "Rewind files", the latter destructive.
+- Then, when `others`: "Another agent has worked in this folder since. Its
+  changes stay." ("Its changes go too." when not `applies`), and when
+  `headMoved`: "Commits made since stay on the branch."
+
+On yes it sends `undoTurn` with `whole` = not `applies`, then shows a toast
+"Turn undone" ("Files rewound" for `whole`) with "Undo", which sends
+`undoTurnRedo` and on `ok` says "Files are back", and "Tell the agent", which
+puts "I undid the changes from the turn starting
+“<first line>”." in the composer. For a tab whose agent has no chat, the tab's
+menu has "Undo last turn…", which lists `undoTurns` as "Started 5m ago" with
+"3 files" ("Still working" without `files`) beside it, under the title "Undo a
+turn" and "Pick a turn to take back what it changed."; with none: "lpm has no
+turns of this agent to undo. It saves the files as each turn starts, in a Git
+repository." Picking one asks and undoes as above, its toast offering only "Undo".
+
 #### Claude Code's status
 
 Only when `features` has `"agentStatus"`. `/status` sent from a Claude Code
@@ -2588,7 +2723,9 @@ about?: string          // a few lines on what the project is for, with links to
                         // none is set. The phone names each link from its URL alone and shows up to three as site
                         // icons after the name (`linkIcon`), "+N" for the rest
 running: bool
-services: [ { name, cmd, cwd, port, portConflict, env } ]   // running services
+services: [ { name, cmd, cwd, port, configPort?, portConflict, env } ]   // running services. `port` is the one
+                          // this project runs it on; `configPort` is present only in a copy whose ports moved
+                          // (`copyPorts` below) and is the port as the config writes it, the one an edit saves
 allServices: [ … ]
 profiles: [ { name, services } ]
 activeProfile: string
@@ -2601,6 +2738,10 @@ worktreeBranch?: string   // the branch lpm made for a worktree started from an 
                           // other worktree, whose branch is `lpm/<name>` (projects_crud.rs worktree_branch_name)
 autoPull?: bool           // the project's own auto pull choice; present only when its YAML sets one. Absent follows
                           // the parent (for a duplicate or worktree) or the Mac's `autoPullMode` (see `projects`)
+copyPorts?: N             // present when each copy runs on its own ports: how far apart they sit (100 by default).
+                          // On the original and on each of its duplicates and worktrees. Absent: copies share the
+                          // original's ports, so only one runs at a time. Set with `setCopyPorts`
+portOffset?: N            // on a copy with its own ports: how far its ports moved (copy 2 at a step of 100: 200)
 claudeAccount?: string    // the one Claude account new sessions always use; "" is the main login only. Present only
                           // when the project's YAML sets it, and it outranks claudeAccounts
 claudeAccounts?: [string] // the project's own ordered list to take turns on. [] on a duplicate means the main

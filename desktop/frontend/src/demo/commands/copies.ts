@@ -1,6 +1,7 @@
 import { dirname, joinPath } from "../../path";
 import type { IssueStart } from "../../issues";
 import type { CommandMap } from "../backend";
+import { giveSlot } from "./copyPorts";
 import { issueBranch } from "./issues";
 import { addProject, cloneGit, freeName, project, type Project } from "./state";
 
@@ -16,6 +17,7 @@ function copyOf(src: Project, name: string, root: string): Project {
     root,
     label: undefined,
     about: undefined,
+    copyPorts: undefined,
     parentName: src.parentName ?? src.name,
     running: new Set(),
     activeProfile: "",
@@ -38,6 +40,7 @@ function duplicate({ name: source, label, about, excludeUncommitted }: Record<st
   const copy = copyOf(src, name, joinPath(dirname(src.root), name));
   copy.about = aboutOf(about);
   if (excludeUncommitted) atHead(copy);
+  giveSlot(copy);
   addProject(copy);
   return name;
 }
@@ -56,6 +59,7 @@ function worktree({ name: source, label, about, issue }: Record<string, unknown>
   const branch = copy.worktreeBranch ?? `lpm/${name}`;
   copy.git = { ...copy.git, branch, upstream: false, ahead: 0, behind: 0, pr: undefined, issue: from?.number };
   copy.git.branches = [{ name: branch, ageMs: 0 }, ...copy.git.branches];
+  giveSlot(copy);
   addProject(copy);
   return name;
 }

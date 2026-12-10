@@ -127,7 +127,7 @@ private fun DemoServer.registerServiceHandlers() {
                 "name" to s.name,
                 "running" to (live && !s.exited),
                 "cmd" to s.cmd,
-                "port" to s.port
+                "port" to world.movedPort(s.port, p)
             )
             if (live) d["paneIndex"] = pane++
             if (live && s.exited) {

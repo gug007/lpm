@@ -2,6 +2,7 @@ import { joinPath } from "../../path";
 import type { ActionInfo, ProjectInfo } from "../../types";
 import type { CommandMap } from "../backend";
 import type { SeedAction, SeedService } from "../seed/types";
+import { copyPortsInfo, portIn } from "./copyPorts";
 import { stopServices } from "./services";
 import {
   GLOBAL,
@@ -67,11 +68,14 @@ function info(p: Project): ProjectInfo {
     worktree: p.worktree,
     worktreeBranch: p.worktreeBranch,
     isRemote: p.remote,
+    ...copyPortsInfo(p),
   };
 }
 
 function serviceInfo(p: Project, s: SeedService) {
-  return { name: s.name, cmd: s.cmd, cwd: p.root, port: s.port ?? 0, dependsOn: s.dependsOn };
+  const port = portIn(p, s.port);
+  const moved = port !== (s.port ?? 0) ? { configPort: s.port } : {};
+  return { name: s.name, cmd: s.cmd, cwd: p.root, port, ...moved, dependsOn: s.dependsOn };
 }
 
 function globalInfo(): ProjectInfo {

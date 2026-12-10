@@ -66,8 +66,8 @@ import kotlinx.coroutines.launch
  * spinner while a Start/Stop is out), plus everything that menu opens. On a
  * terminal's screen ([terminal]) its Rename names that tab, [view] leads the menu on
  * an agent's, and [onFind] follows it while that tab is live here, then Mark as finished while
- * its agent is paused. [onSpawnedTerminal] is told about a terminal an
- * action run spawns.
+ * its agent is paused, then [onUndoTurns] where its agent shows no chat. [onSpawnedTerminal]
+ * is told about a terminal an action run spawns.
  */
 @Composable
 fun ProjectMenuToolbar(
@@ -78,6 +78,7 @@ fun ProjectMenuToolbar(
     terminal: TerminalInfo? = null,
     view: TerminalViewChoice? = null,
     onFind: (() -> Unit)? = null,
+    onUndoTurns: (() -> Unit)? = null,
     onSpawnedTerminal: (TerminalInfo) -> Unit = {},
     slots: ProjectsSlots = ProjectsSlots(),
     viewModel: ProjectMenuViewModel =
@@ -110,6 +111,7 @@ fun ProjectMenuToolbar(
     val actions = ProjectMenuActions(
         view = view,
         find = onFind,
+        undoTurns = onUndoTurns,
         finishPaused = paused?.let {
             {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)

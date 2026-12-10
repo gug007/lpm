@@ -9,6 +9,7 @@ import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
@@ -166,6 +167,7 @@ class ComposerViewModel @AssistedInject constructor(
         target.project,
         conversations,
         session?.store<AgentDialogStore>(),
+        session?.stores?.filterIsInstance<UndoTurnStore>()?.singleOrNull(),
         viewModelScope,
         onRewound = ::sendInPlace
     )

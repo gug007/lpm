@@ -54,6 +54,10 @@ internal class DemoWorld(val clock: Clock) {
         // The person-set work status, as the raw wire dict the Mac would send.
         var workStatus: Dict? = null,
         var autoPull: Boolean? = null,
+        // An original's `copyPorts` (the step between copies' ports), and a copy's
+        // `copySlot`, as their YAML would hold them (DemoCopyPorts).
+        var copyPorts: Int? = null,
+        var copySlot: Int? = null,
         // The project's own Claude account keys, as its YAML would hold them.
         var claudeAccount: String? = null,
         var claudeAccounts: List<String>? = null,
@@ -271,6 +275,18 @@ internal class DemoWorld(val clock: Clock) {
     // The tab each resumed agent session runs in, by "provider:sessionId".
     val sessionTabs = mutableMapOf("claude:7c1e4f2a-tax" to "demo-storefront-claude")
     var gitDiscardNextId = 1
+
+    // Each agent turn that edited files, by lpm's checkpoint of it, and what an undo
+    // took back, by the id its Undo names (DemoUndoTurn.kt).
+    val turnFiles = mutableMapOf<String, TurnFiles>()
+    val turnUndos = mutableMapOf<String, TurnUndone>()
+    var turnUndoNextId = 1
+
+    // MCP servers (DemoMcpServers.kt): the global ones, each project's own once one is
+    // changed, and the servers Claude Code is switched off for in each project.
+    var mcpGlobal: List<DemoMcpServer> = MCP_GLOBAL_SEED
+    val mcpProjects = mutableMapOf<String, List<DemoMcpServer>>()
+    val mcpClaudeOff = mutableMapOf<String, Set<String>>()
 
     // Terminals whose sample question was answered: they wait on no dialog since.
     var answeredDialogs: Set<String> = emptySet()

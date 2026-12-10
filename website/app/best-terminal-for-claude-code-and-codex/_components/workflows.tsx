@@ -19,8 +19,9 @@ const WORKFLOWS: Workflow[] = [
         with its own services, listed right under the original. Point Codex at
         that. If both copies run a dev server on the same port, lpm catches
         the clash when you press Start and offers to free the port. To run both
-        at once, point the copy&rsquo;s dev server at another port, for example
-        with a PORT variable in its start command.
+        at once, turn on Give each worktree its own ports under Options in the
+        New worktree window: the copy&rsquo;s dev server then gets its own port
+        as PORT, which its start command has to use.
       </>
     ),
   },

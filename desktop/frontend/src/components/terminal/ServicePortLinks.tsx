@@ -9,7 +9,8 @@ interface ServicePortLinksProps {
   service?: string;
   // The pane the links sit in, where that tab opens.
   paneId?: string;
-  // The port the config names, when the service listens elsewhere instead.
+  // The port lpm expects (the config's, or a copy's own), when the service
+  // listens elsewhere instead.
   configuredPort?: number;
   className?: string;
 }
@@ -34,7 +35,7 @@ export function ServicePortLinks({
         <Tooltip
           key={port}
           content={
-            moved ? `Listening on :${port}, not :${configuredPort} as the config says. ${linkHint(port)}` : linkHint(port)
+            moved ? `Listening on :${port}, not :${configuredPort} as lpm expects. ${linkHint(port)}` : linkHint(port)
           }
           side="bottom"
           wide={moved}

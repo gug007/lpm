@@ -57,6 +57,10 @@ data class ProjectsUiState(
     val duplicateDefaults: DuplicateOptions = DuplicateOptions(),
     /** The Mac keeps a project's About: Duplicate asks for one and the menu edits it. */
     val canEditAbout: Boolean = false,
+    /** Every project as the Mac lists it, for what Duplicate's own-ports switch shows. */
+    val projects: List<Project> = emptyList(),
+    /** The Mac gives each copy its own ports when Duplicate's switch says so. */
+    val canSetCopyPorts: Boolean = false,
     val duplicateProgress: DuplicateProgress? = null,
     val automationsUnread: Int = 0,
     /** The Mac's open to-dos, for the More menu's To-dos row; null on a Mac without them. */

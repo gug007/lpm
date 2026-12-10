@@ -25,10 +25,13 @@ final class DemoServer {
 
     init() {
         registerProjectsHandlers()
+        registerCopyPortsHandlers()
         registerTerminalsHandlers()
         registerTabMenuHandlers()
         registerAnswersHandlers()
         registerConversationHandlers()
+        registerUndoTurnHandlers()
+        registerMcpServerHandlers()
         registerAgentStatusHandlers()
         registerQueuedHandlers()
         registerGitHandlers()

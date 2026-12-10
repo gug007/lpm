@@ -55,7 +55,9 @@ internal fun ConversationStopRecapCard(
     next: Boolean,
     onContinue: () -> Unit,
     onRewind: ((ConversationItem) -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Undoing the turn from the files lpm saved before it, beside Continue. */
+    undoTurn: @Composable () -> Unit = {}
 ) {
     val colors = LpmTheme.colors
     val type = LpmTheme.typography
@@ -154,6 +156,7 @@ internal fun ConversationStopRecapCard(
                         textStyle = type.footnote.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
+                undoTurn()
             }
         }
     }

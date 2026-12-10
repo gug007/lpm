@@ -574,6 +574,7 @@ impl Said {
             images: self.images,
             turn: None,
             origin: None,
+            checkpoint: None,
         }
     }
 }

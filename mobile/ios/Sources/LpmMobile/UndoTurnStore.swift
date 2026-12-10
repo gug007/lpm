@@ -1,0 +1,55 @@
+import Foundation
+import Observation
+
+/// What a turn's undo says once it's asked for: working on it, done with an Undo
+/// and a line for the agent, or why not. Shown over its tab.
+struct TurnToast: Equatable, Identifiable {
+    let id = UUID()
+    let terminal: String
+    let text: String
+    /// Still going: no buttons yet, and it stays up.
+    var busy = false
+    /// The copy that puts the files back, for its Undo.
+    var undo: String?
+    /// The turn's prompt, for its "Tell the agent".
+    var tell: String?
+
+    /// One that offers Undo stays long enough to reach it, as the desktop's does.
+    var visibleFor: Duration { undo == nil ? .seconds(6) : .seconds(10) }
+}
+
+/// The undo asked about and the toast it shows, and the Mac's answers waiting on
+/// their requests.
+@Observable @MainActor final class UndoTurnStore {
+    var ask: UndoTurnAsk?
+    var toast: TurnToast?
+    /// Tabs whose undo is asking the Mac what it would do.
+    var checking: Set<String> = []
+    @ObservationIgnored let lists = MacRequests<[TurnCheckpoint]>(timeout: .seconds(20))
+    @ObservationIgnored let plans = MacRequests<UndoPlan>(timeout: .seconds(30))
+    @ObservationIgnored let undos = MacRequests<String>(timeout: .seconds(60))
+    @ObservationIgnored let redos = MacRequests<Bool>(timeout: .seconds(60))
+
+    func reset() {
+        ask = nil
+        toast = nil
+        checking = []
+        failAll()
+    }
+
+    func failAll() {
+        lists.failAll()
+        plans.failAll()
+        undos.failAll()
+        redos.failAll()
+    }
+
+    /// The toast shown over `terminal`'s tab, unless another took its place.
+    func show(_ toast: TurnToast) {
+        self.toast = toast
+    }
+
+    func dismiss(_ id: UUID) {
+        if toast?.id == id { toast = nil }
+    }
+}

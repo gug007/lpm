@@ -28,6 +28,11 @@ data class ServiceEditorUiState(
     val draft: ServiceDraft = ServiceDraft(),
     /** The project's other services: names it can't take, and what it may depend on. */
     val otherServices: List<String> = emptyList(),
+    /**
+     * The port a copy runs this service on, when its own ports moved it off the one
+     * the config writes (and the field holds).
+     */
+    val runsOn: Int? = null,
     val loading: Boolean = false,
     val saving: Boolean = false,
     val mutationError: String? = null,
@@ -64,11 +69,13 @@ class ServiceEditorViewModel @AssistedInject constructor(
         config?.state ?: flowOf(ProjectConfigState()),
         session?.store<ProjectsStore>()?.state ?: flowOf(null)
     ) { d, isSeeded, c, p ->
-        val services = p?.project(project)?.allServices.orEmpty().map { it.name }
+        val all = p?.project(project)?.allServices.orEmpty()
+        val services = all.map { it.name }
         ServiceEditorUiState(
             editing = editingKey != null,
             draft = d,
             otherServices = services.filter { it != editingKey },
+            runsOn = all.firstOrNull { it.name == editingKey && it.configPort != null }?.port,
             loading = !isSeeded && c.serviceBodyError == null,
             saving = c.mutationInFlight,
             mutationError = c.mutationError,

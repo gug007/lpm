@@ -701,6 +701,8 @@ fn validate_value(ctx: &Ctx, path: &Path, kind: ConfigKind, value: &Value) -> Re
             "worktree_branch",
             "worktreeFiles",
             "autoPull",
+            "copyPorts",
+            "copySlot",
             "ssh",
             "claudeAccount",
             "claudeAccounts",
@@ -742,6 +744,7 @@ fn validate_value(ctx: &Ctx, path: &Path, kind: ConfigKind, value: &Value) -> Re
     project_fields::validate_claude_accounts(root, &mut report);
     project_fields::validate_work_status(root, &mut report);
     project_fields::validate_worktree_files(root, &mut report);
+    project_fields::validate_copy_ports(root, &mut report);
     project_fields::validate_terminal(root, &mut report);
 
     let local_root = local_root(path, kind, root);
@@ -830,6 +833,7 @@ fn validate_project_identity(ctx: &Ctx, root: &Mapping, report: &mut Report) {
             "terminals",
             "profiles",
             "zones",
+            "copyPorts",
         ] {
             if root.get(Value::String(key.into())).is_some() {
                 report.error("config", format!("duplicate projects cannot define {key}"));
@@ -2180,6 +2184,31 @@ mod tests {
         ] {
             let report = project_report(&ctx, source);
             assert!(report.errors.is_empty(), "{source}: {:?}", report.errors);
+        }
+    }
+
+    #[test]
+    fn validator_accepts_copy_ports_as_a_switch_or_a_step() {
+        let (_dir, ctx) = context();
+        for source in [
+            "root: /tmp\ncopyPorts: true\n",
+            "root: /tmp\ncopyPorts: false\n",
+            "root: /tmp\ncopyPorts: 10\n",
+        ] {
+            let report = project_report(&ctx, source);
+            assert!(report.errors.is_empty(), "{source}: {:?}", report.errors);
+        }
+        for (source, path) in [
+            ("root: /tmp\ncopyPorts: 0\n", "config.copyPorts:"),
+            ("root: /tmp\ncopyPorts: often\n", "config.copyPorts:"),
+            ("root: /tmp\ncopySlot: 0\n", "config.copySlot:"),
+        ] {
+            let report = project_report(&ctx, source);
+            assert!(
+                report.errors.iter().any(|error| error.starts_with(path)),
+                "{source}: {:?}",
+                report.errors
+            );
         }
     }
 

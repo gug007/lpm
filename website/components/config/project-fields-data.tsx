@@ -117,4 +117,45 @@ export const projectFields: Field[] = [
       </>
     ),
   },
+  {
+    name: "copyPorts",
+    type: "bool | int",
+    required: false,
+    description: (
+      <>
+        Gives each duplicate and worktree of this project its own ports, so
+        they can run side by side. <code className="font-mono">true</code>{" "}
+        moves every service&rsquo;s <code className="font-mono">port</code>{" "}
+        up 100 per copy: copy 1 runs <code className="font-mono">web</code>{" "}
+        on 3100 where the original uses 3000, copy 2 on 3200. A number such as{" "}
+        <code className="font-mono">10</code>{" "}sets the step instead. Each
+        service then starts with <code className="font-mono">PORT</code>{" "}
+        (its own port), <code className="font-mono">LPM_PORT_&lt;SERVICE&gt;</code>{" "}
+        for every service with a port, and{" "}
+        <code className="font-mono">LPM_PORT_OFFSET</code>, in the original
+        too, so write <code className="font-mono">$PORT</code>{" "}in a command
+        that would name its port. In a copy, an{" "}
+        <code className="font-mono">env</code>{" "}value or{" "}
+        <code className="font-mono">ready</code>{" "}check naming one of the
+        original&rsquo;s local ports points at the copy&rsquo;s. Set it on the
+        original only; Give each copy its own ports in the Duplicate and New
+        worktree dialogs writes it. Leave it out and copies use the
+        original&rsquo;s ports. Containers, databases and browser cookies
+        stay shared.
+      </>
+    ),
+  },
+  {
+    name: "copySlot",
+    type: "int",
+    required: false,
+    description: (
+      <>
+        Written by lpm in each copy&rsquo;s file: which of the original&rsquo;s
+        copies it is, for its ports. lpm numbers a copy when it&rsquo;s made
+        and reuses the lowest free number, so a copy&rsquo;s ports don&rsquo;t
+        change while it exists. Don&rsquo;t write or change it yourself.
+      </>
+    ),
+  },
 ];

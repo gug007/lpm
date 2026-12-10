@@ -992,7 +992,8 @@ struct TerminalComposer: View {
                 store.editing = nil
                 return sendTyped()
             }
-            resend = ComposerResend(plan: plan, tab: store.activeTab.id)
+            let tab = store.activeTab.id
+            Task { resend = ComposerResend(plan: await model.withLpmFiles(plan), tab: tab) }
             return
         }
         sendTyped()

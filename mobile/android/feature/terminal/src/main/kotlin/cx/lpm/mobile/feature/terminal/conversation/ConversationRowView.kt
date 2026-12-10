@@ -40,7 +40,12 @@ internal fun ConversationRowView(
 
         is ConversationRow.Gap -> ConversationGapDivider(row.label, modifier)
 
-        is ConversationRow.TurnEnd -> ConversationTurnEndView(row.end, actions, modifier)
+        is ConversationRow.TurnEnd -> ConversationTurnEndView(
+            row.end,
+            actions,
+            modifier,
+            held = live
+        )
 
         is ConversationRow.Stopped -> ConversationNoticeView(
             row.item.kind as Kind.Notice,
@@ -51,7 +56,7 @@ internal fun ConversationRowView(
             recap = row.recap
         )
 
-        is ConversationRow.Reply -> ReplyRow(row, actions, modifier)
+        is ConversationRow.Reply -> ReplyRow(row, live, actions, modifier)
 
         is ConversationRow.Entry -> when (val kind = row.item.kind) {
             is Kind.Prompt -> ConversationPrompt(
@@ -106,6 +111,7 @@ internal fun ConversationRowView(
 @Composable
 private fun ReplyRow(
     row: ConversationRow.Reply,
+    live: Boolean,
     actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
@@ -124,6 +130,7 @@ private fun ReplyRow(
         reading = actions.reading?.invoke(row.id, row.text),
         meta = row.meta,
         filesOpen = filesOpen,
-        onFiles = toggleFiles
+        onFiles = toggleFiles,
+        undoHeld = live
     )
 }

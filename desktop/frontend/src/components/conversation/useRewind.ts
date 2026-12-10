@@ -5,6 +5,8 @@ import { rewindForResend } from "../../conversation/resend";
 import { rewindAgent, rewindPlan, type RewindPlan } from "../../conversation/rewind";
 import type { ConversationItem, PromptItem } from "../../conversation/types";
 import { toast } from "../../notifications/toast";
+import { putFilesBack, withLpmFiles } from "../../undoTurn/rewindFiles";
+import { bringBackAction, UNDO_TOAST_MS } from "../../undoTurn/useUndoTurn";
 
 /** A rewind waiting on whether the files go back too, or on not going at all. */
 export interface RewindAsk {
@@ -62,25 +64,39 @@ export function useRewind(tab: RewindTab): Rewinds {
       return AgentConversationRewound(projectName, session.provider, session.sessionId, id).catch(() => {});
     };
 
-    const rewind = async (item: PromptItem) => {
+    const lpmPlan = async (item: PromptItem) => {
       const plan = rewindPlan(latest.current.items, item.id);
+      return plan && withLpmFiles(latest.current.projectName, terminalId, plan);
+    };
+    const filesBack = (code: boolean, checkpoint?: string) =>
+      code && checkpoint ? putFilesBack(latest.current.projectName, terminalId, checkpoint) : undefined;
+    const undoAction = (undo?: string) => bringBackAction({ projectName: latest.current.projectName, terminalId }, undo);
+
+    const rewind = async (item: PromptItem) => {
+      const plan = await lpmPlan(item);
       if (!plan) return;
       const code = await question(plan, false);
       if (code === null) return;
       const id = toast.loading("Rewinding…");
+      let undo: string | undefined;
       try {
-        await rewindAgent(terminalId, plan, code);
+        await rewindAgent(terminalId, plan, code && !plan.checkpoint);
+        undo = await filesBack(code, plan.checkpoint);
       } catch (error) {
         toast.error((error as Error).message, { id });
         return;
       }
       void rewound(item.id);
       latest.current.edit(plan.prompt);
-      toast.success("Rewound. The prompt is back in the composer.", { id });
+      toast.success("Rewound. The prompt is back in the composer.", {
+        id,
+        actions: undoAction(undo),
+        duration: undo ? UNDO_TOAST_MS : undefined,
+      });
     };
 
     const resend = async (item: PromptItem) => {
-      const plan = rewindPlan(latest.current.items, item.id);
+      const plan = await lpmPlan(item);
       if (!plan) {
         toast.error("That prompt isn't in the conversation anymore.");
         return false;
@@ -88,8 +104,11 @@ export function useRewind(tab: RewindTab): Rewinds {
       const code = plan.changed > 0 ? await question(plan, true) : false;
       if (code === null) return false;
       const id = toast.loading("Rewinding…");
+      let undo: string | undefined;
       try {
-        await rewindForResend(terminalId, item.id, code, () => latest.current.items, () => latest.current.working);
+        const working = () => latest.current.working;
+        await rewindForResend(terminalId, item.id, code && !plan.checkpoint, () => latest.current.items, working);
+        undo = await filesBack(code, plan.checkpoint);
       } catch (error) {
         toast.error((error as Error).message, { id });
         return false;
@@ -97,7 +116,8 @@ export function useRewind(tab: RewindTab): Rewinds {
       // Marked before the copy goes out: the chat leaves out what came after the
       // prompt up to the first prompt written since.
       await rewound(item.id);
-      toast.dismiss(id);
+      if (undo) toast.success("Files rewound", { id, actions: undoAction(undo), duration: UNDO_TOAST_MS });
+      else toast.dismiss(id);
       return true;
     };
 

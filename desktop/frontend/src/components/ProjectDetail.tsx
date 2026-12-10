@@ -98,6 +98,7 @@ import { liveServices } from "../serviceExit";
 import { useBrowserRequests } from "../hooks/useBrowserRequests";
 import { commandName } from "../tabCommand";
 import { useLaunchpadSeed } from "../store/launchpadSeed";
+import { usePaletteRequests } from "./palette/usePaletteRequests";
 
 interface ProjectDetailProps {
   project: ProjectInfo;
@@ -407,6 +408,7 @@ export function ProjectDetail({
   }, [pendingDetailView, selectedProject, project.name, switchDetailView, clearPendingDetailView]);
 
   useRemoteTerminalOps(project.name, terminalRef);
+  usePaletteRequests(project.name, selectedProject === project.name, terminalRef, switchDetailView);
 
   // A cross-project view asked to put one of our terminals on screen. The store
   // selected+mounted us; focus the tab once per nonce.

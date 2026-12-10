@@ -195,7 +195,13 @@ final class LpmClient: NSObject {
     // The desktop acknowledged (or rejected) an apnsToken registration.
     var onApnsToken: ((_ ok: Bool) -> Void)?
     var onAnswerAgent: ((_ reqId: String, _ error: String?) -> Void)?
-    var onRewindAgent: ((_ reqId: String, _ error: String?) -> Void)?
+    var onRewindAgent: ((_ reqId: String, _ error: String?, _ undo: String?) -> Void)?
+    var onUndoTurns: ((_ reqId: String, _ turns: [TurnCheckpoint]?, _ error: String?) -> Void)?
+    var onUndoTurnPlan: ((_ reqId: String, _ plan: UndoPlan?, _ error: String?) -> Void)?
+    var onUndoTurn: ((_ reqId: String, _ undo: String?, _ error: String?) -> Void)?
+    var onUndoTurnRedo: ((_ reqId: String, _ error: String?) -> Void)?
+    var onMcpServersReply: ((_ reply: McpServersReply) -> Void)?
+    var onMcpServersChanged: ((_ project: String) -> Void)?
     var onAgentStatus: ((_ reqId: String, _ reply: AgentStatusReply) -> Void)?
     var onLiveActivity: ((_ ok: Bool) -> Void)?
     // Composer parity replies.
@@ -222,6 +228,8 @@ final class LpmClient: NSObject {
     var onRenameProject: ((_ project: String, _ error: String?) -> Void)?
     // An About write settled (error nil on success).
     var onSetProjectAbout: ((_ project: String, _ error: String?) -> Void)?
+    // The copies' ports choice settled (error nil on success).
+    var onSetCopyPorts: ((_ project: String, _ error: String?) -> Void)?
     // A link's site icon arrived, as a data URL (nil when the site has none).
     var onLinkIcon: ((_ url: String, _ icon: String?) -> Void)?
     // A work-status write settled (error nil on success).
@@ -331,6 +339,8 @@ final class LpmClient: NSObject {
     static let conversationAgentsFeature = "conversationAgents"
     static let restartTerminalFeature = "restartTerminal"
     static let projectAboutFeature = "projectAbout"
+    /// The Mac takes `setCopyPorts` and lists each copy's own ports.
+    static let copyPortsFeature = "copyPorts"
     static let linkIconFeature = "linkIcon"
     static let agentLaunchFeature = "agentLaunch"
     static let agentSessionsFeature = "agentSessions"
@@ -347,6 +357,10 @@ final class LpmClient: NSObject {
     static let tabAccountFeature = "tabAccount"
     static let answerAgentFeature = "answerAgent"
     static let rewindAgentFeature = "rewindAgent"
+    /// The Mac undoes an agent's turn from the files lpm saved as it started.
+    static let undoTurnFeature = "undoTurn"
+    /// The Mac reads and writes the MCP servers Claude Code and Codex start.
+    static let mcpServersFeature = "mcpServers"
     static let agentStatusFeature = "agentStatus"
     static let liveActivityFeature = "liveActivity"
     static let weeklyRecapFeature = "weeklyRecap"
@@ -678,7 +692,8 @@ final class LpmClient: NSObject {
                              Self.gitReviewThreadsFeature, Self.gitIssuesFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature,
                              Self.runAfterFeature, Self.todosFeature, Self.queuedPromptsFeature, Self.projectAboutFeature,
-                             Self.linkIconFeature],
+                             Self.linkIconFeature, Self.copyPortsFeature, Self.undoTurnFeature,
+                             Self.mcpServersFeature],
             ]))
         }
     }
@@ -1259,6 +1274,9 @@ final class LpmClient: NSObject {
     func setProjectAbout(project: String, about: String) {
         send(Wire.setProjectAbout(project: project, about: about))
     }
+    func setCopyPorts(project: String, step: Int?) {
+        send(Wire.setCopyPorts(project: project, step: step))
+    }
     func requestLinkIcon(url: String) { send(Wire.linkIcon(url: url)) }
     /// Set a duplicate's work status; a nil `status` clears it.
     func setWorkStatus(project: String, status: WorkStatusInput?) {
@@ -1529,8 +1547,23 @@ final class LpmClient: NSObject {
     func rewindAgent(project: String, terminalId: String, plan: ConversationRewind.Plan, code: Bool,
                      stop: Bool = false, reqId: String) {
         send(Wire.rewindAgent(project: project, terminalId: terminalId, item: plan.item, prompt: plan.prompt,
-                              skip: plan.skip, code: code, stop: stop, reqId: reqId))
+                              skip: plan.skip, code: code, stop: stop, checkpoint: plan.checkpoint, paths: plan.paths,
+                              reqId: reqId))
     }
+    func undoTurns(terminalId: String, reqId: String) {
+        send(Wire.undoTurns(terminalId: terminalId, reqId: reqId))
+    }
+    func undoTurnPlan(checkpoint: String, paths: [String]?, reqId: String) {
+        send(Wire.undoTurnPlan(checkpoint: checkpoint, paths: paths, reqId: reqId))
+    }
+    func undoTurn(terminalId: String, checkpoint: String, whole: Bool, reqId: String) {
+        send(Wire.undoTurn(terminalId: terminalId, checkpoint: checkpoint, whole: whole, reqId: reqId))
+    }
+    func undoTurnRedo(terminalId: String, undo: String, reqId: String) {
+        send(Wire.undoTurnRedo(terminalId: terminalId, undo: undo, reqId: reqId))
+    }
+    /// Any `mcpServer*` request (built by the `Wire.mcpServer…` helpers).
+    func sendMcpRequest(_ frame: String) { send(frame) }
     func agentStatus(project: String, terminalId: String, reqId: String) {
         send(Wire.agentStatus(project: project, terminalId: terminalId, reqId: reqId))
     }
@@ -1900,6 +1933,7 @@ final class LpmClient: NSObject {
                 if let error { self.onActionError?(error) } else { self.onProjectsChanged?() }
             case .renameProject(let proj, let error): self.onRenameProject?(proj, error)
             case .setProjectAbout(let proj, let error): self.onSetProjectAbout?(proj, error)
+            case .setCopyPorts(let proj, let error): self.onSetCopyPorts?(proj, error)
             case .linkIcon(let url, let icon): self.onLinkIcon?(url, icon)
             case .setWorkStatus(let proj, let error): self.onSetWorkStatus?(proj, error)
             case .setAutoPull(let proj, let error): self.onSetAutoPull?(proj, error)
@@ -2000,7 +2034,13 @@ final class LpmClient: NSObject {
                 self.onGitAutoSwitchBase?(proj, base, error, pullError)
             case .apnsToken(let ok): self.onApnsToken?(ok)
             case .answerAgent(let reqId, let error): self.onAnswerAgent?(reqId, error)
-            case .rewindAgent(let reqId, let error): self.onRewindAgent?(reqId, error)
+            case .rewindAgent(let reqId, let error, let undo): self.onRewindAgent?(reqId, error, undo)
+            case .undoTurns(let reqId, let turns, let error): self.onUndoTurns?(reqId, turns, error)
+            case .undoTurnPlan(let reqId, let plan, let error): self.onUndoTurnPlan?(reqId, plan, error)
+            case .undoTurn(let reqId, let undo, let error): self.onUndoTurn?(reqId, undo, error)
+            case .undoTurnRedo(let reqId, let error): self.onUndoTurnRedo?(reqId, error)
+            case .mcpServersReply(let reply): self.onMcpServersReply?(reply)
+            case .mcpServersChanged(let project): self.onMcpServersChanged?(project)
             case .agentStatus(let reqId, let reply): self.onAgentStatus?(reqId, reply)
             case .liveActivity(let ok): self.onLiveActivity?(ok)
             case .composerActions(let actions): self.onComposerActions?(actions)

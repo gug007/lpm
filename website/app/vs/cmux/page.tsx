@@ -116,7 +116,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Can I run several Claude Code or Codex agents at once?",
     answer:
-      "In cmux each agent gets its own tab, so two agents in the same folder still edit the same files. lpm splits the repo first — up to 50 copies at a time, each one a linked worktree on a branch of its own or a full folder copy that keeps its Git history — and queues the same prompt in every copy, with working, needs you, done or a problem on the agent tab that owns it. What the copies still share is ports and databases.",
+      "In cmux each agent gets its own tab, so two agents in the same folder still edit the same files. lpm splits the repo first — up to 50 copies at a time, each one a linked worktree on a branch of its own or a full folder copy that keeps its Git history — and queues the same prompt in every copy, with working, needs you, done or a problem on the agent tab that owns it. What the copies still share is databases, and ports unless you give each copy its own.",
   },
   {
     question: "Can lpm and cmux run side by side?",

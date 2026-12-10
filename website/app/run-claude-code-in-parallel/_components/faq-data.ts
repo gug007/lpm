@@ -34,7 +34,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "Do parallel copies get their own ports and databases?",
     answer:
-      "No. lpm separates files, not runtime resources: copies and worktrees share your computer's ports, local databases and Docker. If a service's declared port is already taken when you start a project, lpm shows what holds the port and, unless you chose otherwise for that service, asks before stopping it.",
+      "Ports, if you turn that on; databases, no. lpm separates files, not runtime resources: by default copies and worktrees share your computer's ports, local databases and Docker. Turn on Give each copy its own ports in the Duplicate or New worktree window's Options and each copy's ports move up 100 per copy, handed to its services as PORT. If a service's declared port is already taken when you start a project, lpm shows what holds the port and, unless you chose otherwise for that service, asks before stopping it.",
   },
   {
     question: "Does it work with Codex, Gemini CLI, Cursor CLI or OpenCode?",

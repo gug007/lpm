@@ -1,5 +1,8 @@
 package cx.lpm.mobile.feature.projects.services
 
+import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.projects.setCopyPorts
+import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
@@ -11,6 +14,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -19,8 +23,12 @@ class ServiceEditorViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private fun TestScope.editor(t: TestSession, key: String?): ServiceEditorViewModel {
-        val vm = ServiceEditorViewModel("storefront", key, SessionKey.Live, t.sessions)
+    private fun TestScope.editor(
+        t: TestSession,
+        key: String?,
+        project: String = "storefront"
+    ): ServiceEditorViewModel {
+        val vm = ServiceEditorViewModel(project, key, SessionKey.Live, t.sessions)
         backgroundScope.launch { vm.uiState.collect() }
         t.settle()
         return vm
@@ -43,6 +51,21 @@ class ServiceEditorViewModelTest {
         assertTrue(vm.uiState.value.saving)
         t.settle()
         assertTrue(vm.uiState.value.done)
+    }
+
+    @Test
+    fun `a copy on its own ports edits the config's port and says where it runs`() = runTest {
+        val t = demoSession()
+        val projects = t.store<ProjectsStore>()
+        projects.duplicateProject(projects.state.value.project("storefront")!!, DuplicateOptions())
+        t.settle(3_000)
+        assertNull(editor(t, "web", "storefront-2").uiState.value.runsOn)
+
+        projects.setCopyPorts(projects.state.value.project("storefront-2")!!, true)
+        t.settle()
+        val state = editor(t, "web", "storefront-2").uiState.value
+        assertEquals("3000", state.draft.port)
+        assertEquals(3100, state.runsOn)
     }
 
     @Test

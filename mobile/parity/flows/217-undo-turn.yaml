@@ -1,0 +1,82 @@
+# Undo this turn on the demo Claude tab. The sample run's turn edited four files, so
+# once the next prompt ends it, its reply's line offers Undo this turn; Demo Mode's
+# Claude still waits on the tab, and the button says to wait for it to finish. The
+# tab's terminal offers the same from the "…" menu: Undo last turn… lists the turn,
+# asks first, says the turn is undone, and its Undo brings the files back.
+appId: cx.lpm.mobile
+name: 217-undo-turn
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 90000
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    visible: "Noted.*"
+    timeout: 8000
+# The tab's composer holds a draft; sending it ends the sample run's turn.
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Good call.*"
+    timeout: 8000
+- scrollUntilVisible:
+    element: "Undo this turn"
+    direction: UP
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-reply-line
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          text: "Undo this turn"
+          waitToSettleTimeoutMs: 500
+      - extendedWaitUntil:
+          visible: "Wait for the agent to finish"
+          timeout: 5000
+- takeScreenshot: 2-wait
+- tapOn: "Terminal"
+- extendedWaitUntil:
+    notVisible: "Good call.*"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Undo last turn…"
+    timeout: 5000
+- tapOn: "Undo last turn…"
+- extendedWaitUntil:
+    visible: "Pick a turn to take back what it changed."
+    timeout: 8000
+- assertVisible: "Undo a turn"
+- assertVisible: "4 files"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-turns
+- tapOn: "Started .*"
+- extendedWaitUntil:
+    visible: "Undo this turn\\?"
+    timeout: 8000
+- assertVisible: "Files go back to how they were before this turn. lpm keeps a copy, so you can bring it back."
+- takeScreenshot: 4-ask
+- tapOn:
+    text: "Undo turn"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Turn undone"
+    timeout: 8000
+- assertNotVisible: "Tell the agent"
+- takeScreenshot: 5-undone
+- tapOn:
+    text: "Undo"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Files are back"
+    timeout: 8000
+- takeScreenshot: 6-back

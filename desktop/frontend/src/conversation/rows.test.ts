@@ -179,6 +179,17 @@ describe("conversationRows", () => {
     expect(silent.at(-1)?.kind === "turnEnd" && silent.at(-1)).toMatchObject({ end: { files: [{ path: "a.ts" }, { path: "b.ts" }] } });
   });
 
+  it("offers undoing a turn lpm saved the files before, on its reply's line or under it", () => {
+    const saved = { ...prompt("p", 0), checkpoint: "c1" } as ConversationItem;
+    const undo = { checkpoint: "c1", prompt: "p" };
+    const replied = conversationRows([saved, tool("a", "edit", { path: "a.ts" }), text("t", 3)], false, { now });
+    expect(replied.at(-1)).toMatchObject({ kind: "item", meta: { undo } });
+    const silent = conversationRows([saved, tool("a", "edit", { path: "a.ts" })], false, { now });
+    expect(silent.at(-1)).toMatchObject({ kind: "turnEnd", end: { undo } });
+    const unsaved = conversationRows([prompt("p", 0), tool("a", "edit", { path: "a.ts" }), text("t", 3)], false, { now });
+    expect(unsaved.at(-1)).not.toHaveProperty("meta.undo");
+  });
+
   it("doesn't time a turn by the start of a step that ran on into the next", () => {
     const items = [prompt("p1", 0), text("t", 1), tool("a", "run", { at: at(2) }), prompt("p2", 4), text("t2", 5)];
     const rows = conversationRows(items, false, { now });

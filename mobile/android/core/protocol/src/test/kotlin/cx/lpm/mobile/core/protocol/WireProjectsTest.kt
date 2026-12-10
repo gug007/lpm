@@ -159,6 +159,18 @@ class WireProjectsTest {
     }
 
     @Test
+    fun setCopyPortsSendsTheStepOrNullForOff() {
+        assertFrame(
+            """{ "t": "setCopyPorts", "project": "web-2", "step": 100 }""",
+            Wire.setCopyPorts("web-2", 100)
+        )
+        assertFrame(
+            """{ "t": "setCopyPorts", "project": "web", "step": null }""",
+            Wire.setCopyPorts("web", null)
+        )
+    }
+
+    @Test
     fun claudeAccountChoices() {
         assertFrame("""{ "t": "claudeAccounts" }""", Wire.claudeAccounts())
         assertFrame(

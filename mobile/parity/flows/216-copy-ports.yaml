@@ -1,0 +1,65 @@
+# Duplicate's Options: give each copy its own ports. The switch is storefront's and
+# saves as it's flipped; with it on, the sheet shows where each port lands in the
+# copy about to be made, and the copy then runs web on 3100 and api on 4100.
+appId: cx.lpm.mobile
+name: 216-copy-ports
+tags: [demo, projects, services]
+---
+- runFlow: subflows/enter-demo.yaml
+- longPressOn: "storefront"
+- extendedWaitUntil:
+    visible: "Duplicate"
+    timeout: 5000
+- tapOn: "Duplicate"
+- extendedWaitUntil:
+    visible: "Duplicate storefront"
+    timeout: 5000
+- scrollUntilVisible:
+    element: ".*Copies use storefront.s ports, so only one can run at a time.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-switch-off
+# iOS flips it at the switch, not its title (as a Settings switch does); Android's
+# whole row flips it.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - retry:
+          maxRetries: 2
+          commands:
+            - tapOn:
+                containsChild: "Give each copy its own ports.*"
+                point: "92%,50%"
+            - extendedWaitUntil:
+                visible: ".*Every port moves up 100 for each copy.*"
+                timeout: 5000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Give each copy its own ports"
+- extendedWaitUntil:
+    visible: ".*Every port moves up 100 for each copy, so they run side by side. Applies to all of storefront.s copies.*"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Each service gets .PORT, and .LPM_PORT_<SERVICE> for the others."
+- assertVisible: "web  3000 → 3100"
+- assertVisible: "api  4000 → 4100"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-switch-on
+- tapOn: "Create 1 copy"
+- extendedWaitUntil:
+    visible: "storefront-2"
+    timeout: 8000
+- tapOn: "storefront-2"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- scrollUntilVisible:
+    element: ":3100"
+- assertVisible: ":4100"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-copy-ports

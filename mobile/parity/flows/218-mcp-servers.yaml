@@ -1,0 +1,80 @@
+# MCP servers, the Skills screen's second view: this project's postgres and the
+# global servers with their agents and switches; context7 switched off in this
+# project; postgres opened with its written values kept back as dots; and a new
+# server pasted as its `mcp add` line and saved into the project.
+appId: cx.lpm.mobile
+name: 218-mcp-servers
+tags: [demo, commands]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Skills"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Skills"
+      - extendedWaitUntil:
+          visible: "MCP servers"
+          timeout: 5000
+- tapOn: "MCP servers"
+- extendedWaitUntil:
+    visible: "context7"
+    timeout: 5000
+- assertVisible: "Tools your agents start. Claude Code and Codex read them from their own settings."
+- assertVisible: "postgres"
+- assertVisible: "Secret in file"
+- assertVisible: "All projects"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-list
+- tapOn:
+    text: "context7: On in this project"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "context7 is off in this project. Restart agents to pick it up."
+    timeout: 5000
+- assertVisible: "context7: Off in this project"
+- takeScreenshot: 2-switched-off
+- tapOn: "postgres"
+- extendedWaitUntil:
+    visible: "Value of PGPASSWORD"
+    timeout: 5000
+- assertVisible: "Saved in .mcp.json"
+- assertNotVisible: "demo-password-not-real"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-postgres
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Value of PGPASSWORD"
+    timeout: 5000
+- tapOn: "New"
+- extendedWaitUntil:
+    visible: "New MCP server"
+    timeout: 5000
+- tapOn: "Paste JSON"
+- extendedWaitUntil:
+    visible: "Paste a server's JSON or its mcp add command."
+    timeout: 5000
+- inputText: "claude mcp add github -- npx -y @modelcontextprotocol/server-github"
+- tapOn: "Fill in"
+- extendedWaitUntil:
+    visible: "Unsaved"
+    timeout: 3000
+- assertVisible: "github"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-new
+- tapOn:
+    text: "Save"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Saved github. Restart the agents in this project to use it."
+    timeout: 5000
+- takeScreenshot: 5-saved

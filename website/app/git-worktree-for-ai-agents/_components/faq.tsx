@@ -30,7 +30,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "Do Git worktrees isolate ports, databases, or Docker volumes?",
     answer:
-      "No, and lpm does not isolate them either. Every model on this page draws its boundary at the filesystem, so two agents in two worktrees will still fight over port 3000 and still run migrations against the same database. lpm checks declared ports before a project starts and tells you which process is holding one, so the collision surfaces immediately instead of halfway through a run. Isolating runtime state needs per-copy configuration, separate services, or containers.",
+      "No. Git, Claude Code and Codex draw the boundary at the filesystem, so two agents in two worktrees will still fight over port 3000 and still run migrations against the same database. lpm can give each copy its own ports, an option that's off by default: copy 1 then runs on 3100 where the original uses 3000, if its command reads $PORT. Without it, lpm checks declared ports before a project starts and tells you which process is holding one, so the collision surfaces immediately instead of halfway through a run. lpm doesn't isolate databases or Docker volumes; that needs per-copy configuration, separate services, or containers.",
   },
   {
     question: "Can I use Git worktrees with GitHub Copilot, Gemini CLI, or OpenCode?",

@@ -129,12 +129,12 @@ const FAQ_ITEMS: FaqItem[] = [
           a linked worktree starts from the commit, so your .env and node_modules
           do not come with it
         </Link>
-        — and either way both copies answer on the same ports and talk to the
-        same database.
+        — and either way both copies talk to the same database, and answer on
+        the same ports unless you give each copy its own.
       </>
     ),
     answerText:
-      "Three things, and not one of them is about the emulator. It writes the service list for you: add the folder and lpm reads package.json, a Procfile, a Gemfile, a compose file and the rest, then lists the services, with a port wherever the framework or the command names one — and Generate with AI hands a redraft to Claude Code, Codex, Gemini CLI or OpenCode. It starts every service at once and puts the port that service is listening on onto that service's tab. And it copies the project so a second agent works in a checkout of its own instead of overwriting the first one's files — a standalone copy brings your ignored files and installed packages along, while a linked worktree starts from the commit, so your .env and node_modules do not come with it — and either way both copies answer on the same ports and talk to the same database.",
+      "Three things, and not one of them is about the emulator. It writes the service list for you: add the folder and lpm reads package.json, a Procfile, a Gemfile, a compose file and the rest, then lists the services, with a port wherever the framework or the command names one — and Generate with AI hands a redraft to Claude Code, Codex, Gemini CLI or OpenCode. It starts every service at once and puts the port that service is listening on onto that service's tab. And it copies the project so a second agent works in a checkout of its own instead of overwriting the first one's files — a standalone copy brings your ignored files and installed packages along, while a linked worktree starts from the commit, so your .env and node_modules do not come with it — and either way both copies talk to the same database, and answer on the same ports unless you give each copy its own.",
   },
   {
     question: "How does lpm compare to Warp, Ghostty, or Kitty?",

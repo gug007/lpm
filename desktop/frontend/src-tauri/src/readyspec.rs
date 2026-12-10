@@ -89,6 +89,35 @@ impl ReadySpec {
         })
     }
 
+    /// The check in a copy that runs on its own ports (copyports.rs): a port or
+    /// URL written as the original's follows the copy's. `ready: port` needs no
+    /// help, it already reads the copy's port.
+    pub fn moved(
+        &self,
+        port: impl Fn(i64) -> Option<i64>,
+        url: impl Fn(&str) -> Option<String>,
+    ) -> ReadySpec {
+        let mut spec = self.clone();
+        match &mut spec {
+            ReadySpec::Port(p) => *p = port(*p).unwrap_or(*p),
+            ReadySpec::Text(text) => {
+                if let Some(to) = url(text.trim()) {
+                    *text = to;
+                }
+            }
+            ReadySpec::Full(map) => {
+                if let Some(to) = map.get("port").and_then(Yaml::as_i64).and_then(&port) {
+                    map.insert("port".into(), to.into());
+                }
+                if let Some(to) = map.get("url").and_then(Yaml::as_str).and_then(|u| url(u.trim())) {
+                    map.insert("url".into(), to.into());
+                }
+            }
+            ReadySpec::Invalid(_) => {}
+        }
+        spec
+    }
+
     /// The check as the service editor reads it back. `port: 0` means the
     /// service's own port.
     pub fn to_json(&self, service_port: i64) -> Value {

@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.protocol.ConversationPush
 import cx.lpm.mobile.core.protocol.FileWriteReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
+import cx.lpm.mobile.core.protocol.McpServersInbound
 import cx.lpm.mobile.core.protocol.PrDiscussionReply
 import cx.lpm.mobile.core.protocol.QueuedList
 import cx.lpm.mobile.core.protocol.RepoIssueReply
@@ -25,6 +26,10 @@ import cx.lpm.mobile.core.protocol.SecretScanReply
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
 import cx.lpm.mobile.core.protocol.TodoList
+import cx.lpm.mobile.core.protocol.UndoTurnPlanReply
+import cx.lpm.mobile.core.protocol.UndoTurnRedoReply
+import cx.lpm.mobile.core.protocol.UndoTurnReply
+import cx.lpm.mobile.core.protocol.UndoTurnsReply
 
 /**
  * Hands a reply or push to its callback. The frames that drive the connection
@@ -150,6 +155,8 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
         is Inbound.RenameProject -> onRenameProject?.invoke(frame.project, frame.error)
 
         is Inbound.SetProjectAbout -> onSetProjectAbout?.invoke(frame.project, frame.error)
+
+        is Inbound.SetCopyPorts -> onSetCopyPorts?.invoke(frame.project, frame.error)
 
         is Inbound.LinkIcon -> onLinkIcon?.invoke(frame.url, frame.icon)
 
@@ -323,7 +330,15 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
                 onAnswerAgent?.invoke(frame.reqId, frame.error)
             }
 
-        is Inbound.RewindAgent -> onRewindAgent?.invoke(frame.reqId, frame.error)
+        is Inbound.RewindAgent -> onRewindAgent?.invoke(frame.reqId, frame.error, frame.undo)
+
+        is UndoTurnsReply -> onUndoTurns?.invoke(frame)
+
+        is UndoTurnPlanReply -> onUndoTurnPlan?.invoke(frame)
+
+        is UndoTurnReply -> onUndoTurn?.invoke(frame)
+
+        is UndoTurnRedoReply -> onUndoTurnRedo?.invoke(frame)
 
         is Inbound.AgentStatus -> onAgentStatus?.invoke(frame.reqId, frame.reply)
 
@@ -440,6 +455,8 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is Inbound.MemoryChanged -> onMemoryChanged?.invoke(frame.project)
 
         is LpmCommandsInbound -> onLpmCommands?.invoke(frame)
+
+        is McpServersInbound -> onMcpServers?.invoke(frame)
 
         is Inbound.NotesChats -> onNotesChats?.invoke(frame.project, frame.chats, frame.error)
 

@@ -124,9 +124,11 @@ class DemoServerTest {
 
     private val iosVerbs = setOf(
         "projects", "sidebar", "status", "clearStatus", "archiveStatus", "markStatusSeen",
-        "markStatusUnread", "duplicateDefaults", "start", "stop",
+        "markStatusUnread", "duplicateDefaults", "setCopyPorts", "start", "stop",
         "toggleService", "services", "fileChunk", "serviceLogs", "serviceLogsWatch",
         "serviceLogsUnwatch", "conversationWatch", "conversationUnwatch", "conversationPage",
+        "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
+        "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "conversationDetail", "rewindAgent", "agentStatus", "renameProject", "setProjectAbout",
         "linkIcon",
         "setWorkStatus", "remove", "duplicate",

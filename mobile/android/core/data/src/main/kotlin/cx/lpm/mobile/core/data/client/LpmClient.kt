@@ -407,6 +407,12 @@ class LpmClient internal constructor(
         // `answerAgent` from a notification's buttons, and `liveActivity` updates.
         const val ANSWER_AGENT_FEATURE = "answerAgent"
         const val REWIND_AGENT_FEATURE = "rewindAgent"
+
+        // The Mac undoes an agent's turn from the files lpm saved as it started.
+        const val UNDO_TURN_FEATURE = "undoTurn"
+
+        // The Mac lists and edits the MCP servers Claude Code and Codex start.
+        const val MCP_SERVERS_FEATURE = "mcpServers"
         const val AGENT_STATUS_FEATURE = "agentStatus"
         const val LIVE_ACTIVITY_FEATURE = "liveActivity"
 
@@ -570,6 +576,9 @@ class LpmClient internal constructor(
 
         // `linkIcon`: a site's icon for the About links on project rows.
         const val LINK_ICON_FEATURE = "linkIcon"
+
+        // `setCopyPorts`, and each copy's own ports in the project list.
+        const val COPY_PORTS_FEATURE = "copyPorts"
 
         const val OFFLINE_HINT =
             "Can't reach your Mac. On cellular, make sure Tailscale is connected on both devices."

@@ -80,6 +80,12 @@ internal val projectParsers = parsers {
             error = o.failure("Couldn't save the About.")
         )
     }
+    put("setCopyPorts") { o ->
+        Inbound.SetCopyPorts(
+            project = o.str("project"),
+            error = o.failure("Couldn't change the copies' ports.")
+        )
+    }
     put("linkIcon") { o -> Inbound.LinkIcon(url = o.str("url"), icon = o.string("icon")) }
     put("setWorkStatus") { o ->
         Inbound.SetWorkStatus(

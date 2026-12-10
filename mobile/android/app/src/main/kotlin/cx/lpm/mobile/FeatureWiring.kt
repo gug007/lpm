@@ -106,7 +106,7 @@ internal fun projectsSlots(navigator: Navigator) = ProjectsSlots(
 )
 
 internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = TerminalSlots(
-    projectMenu = { project, terminal, session, view, onFind, onSpawned ->
+    projectMenu = { project, terminal, session, view, onFind, onUndoTurns, onSpawned ->
         ProjectMenuToolbar(
             project = project.name,
             session = session,
@@ -114,6 +114,7 @@ internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = Term
             terminal = terminal,
             view = view,
             onFind = onFind,
+            onUndoTurns = onUndoTurns,
             onSpawnedTerminal = onSpawned,
             slots = projects
         )

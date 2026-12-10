@@ -125,7 +125,7 @@ extension DemoServer {
             for s in p.services {
                 let live = p.running && s.running
                 var d: [String: Any] = ["name": s.name, "running": live && !s.exited,
-                                        "cmd": s.cmd, "port": s.port]
+                                        "cmd": s.cmd, "port": self.world.movedPort(s.port, in: p)]
                 if live { d["paneIndex"] = pane; pane += 1 }
                 if live && s.exited {
                     d["exited"] = true
@@ -657,10 +657,14 @@ extension DemoServer {
     func demoAddProject(name: String, copyOf: String?) {
         guard world.projectIndex(name) == nil else { return }
         if let copyOf, var p = world.project(named: copyOf) {
+            // A copy of a copy is another copy of the original, as on the Mac.
+            let original = world.originalName(of: copyOf)
             p.name = name
             p.label = name
             p.about = ""
-            p.parentName = copyOf
+            p.parentName = original
+            p.copyPorts = nil
+            p.copySlot = world.freeCopySlot(of: original)
             p.running = false
             p.activeProfile = ""
             for i in p.services.indices { p.services[i].stop() }

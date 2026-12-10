@@ -61,7 +61,8 @@ fun CommandsScreen(
     leading: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
     inSheet: Boolean = false,
-    actions: CommandsActions = CommandsActions()
+    actions: CommandsActions = CommandsActions(),
+    titleContent: (@Composable () -> Unit)? = null
 ) {
     CommandsScaffold(
         title = stringResource(R.string.commands_title),
@@ -72,7 +73,8 @@ fun CommandsScreen(
         modifier = modifier,
         inSheet = inSheet,
         newCommandEnabled = state.loaded,
-        beforeNewCommand = { SkillVideosButton() }
+        beforeNewCommand = { SkillVideosButton() },
+        titleContent = titleContent
     ) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = CommandsListPadding) {
             // The segments head the folder section, as iOS draws them.

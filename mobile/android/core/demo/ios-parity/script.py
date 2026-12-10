@@ -481,6 +481,18 @@ at(71200, 'setProjectAbout', project='storefront', about=' Checkout\nhttps://git
 at(71200, 'setProjectAbout', project='mobile-app', about='')
 at(71200, 'linkIcon', url='https://acme.slack.com/archives/C05DSGN/p1733140012')
 at(71500, 'projects')
+# Each copy on its own ports: set from a copy, it's storefront's; the copies made
+# before take slots in the order they were made, and a copy of a copy is storefront's
+at(71300, 'setCopyPorts', project='feature-x', step=100)
+at(71300, 'setCopyPorts', project='nope', step=100)
+at(71300, 'setCopyPorts', project='blog', step=0)
+at(71400, 'services', project='feature-x'); at(71400, 'serviceBody', project='feature-x', key='web')
+at(71600, 'duplicate', name='feature-x', count=1, labels=['ports copy'])
+at(73000, 'projects')
+at(73100, 'setCopyPorts', project='storefront', step=None)
+at(73100, 'setCopyPorts', project='storefront', step=None)
+at(73200, 'projects')
+at(73300, 'setCopyPorts', project='storefront', step=100)
 
 # coverage: every fixture text, more runs and git-auto paths
 for chat in ['chat-56', 'chat-65']:
@@ -904,6 +916,57 @@ at(109500, 'todos')
 at(109600, 'newTerminal', project='blog', typed='npm run lint &&\n  npm test')
 at(109600, 'newTerminal', project='blog', agent='claude', typed='ls')
 at(109700, 'terminals', project='blog'); at(109700, 'sub', id='demo-blog-2')
+# Undo this turn: the Claude tab's sample run, just over, listed, asked about, undone and
+# brought back, then turns lpm doesn't keep
+cp = 'cp-demo-storefront-claude/ask'
+at(41600, 'undoTurns', terminalId='demo-storefront-claude', reqId='u1')
+at(41600, 'undoTurns', terminalId='nope', reqId='u2')
+at(41600, 'undoTurnPlan', checkpoint=cp, paths=['lib/payments.ts'], reqId='u3')
+at(41600, 'undoTurnPlan', checkpoint='nope', reqId='u4')
+at(41700, 'undoTurn', terminalId='demo-storefront-claude', checkpoint=cp, whole=False, reqId='u5')
+at(41700, 'git', project='storefront'); at(41700, 'undoTurns', terminalId='demo-storefront-claude', reqId='u6')
+at(41800, 'undoTurnRedo', terminalId='demo-storefront-claude', undo='demo-undo-1', reqId='u7')
+at(41800, 'undoTurnRedo', terminalId='demo-storefront-claude', undo='demo-undo-1', reqId='u8')
+at(41800, 'undoTurn', terminalId='demo-storefront-claude', checkpoint='nope', whole=True, reqId='u9')
+at(41900, 'git', project='storefront')
+# MCP servers: the lists in a project, outside one and for no such project, two forms and
+# a gone one, the switches, saves that keep a value, go stale, add, or are refused, a
+# remove, and a global one with a secret written in it, read from another project
+def mcp_server(name, previous=None, group='project', transport='stdio', command='npx', args=(), url='',
+               env=(), headers=(), agents=('claude', 'codex'), base=None, private=False):
+    return {'name': name, 'previous': previous, 'group': group, 'private': private, 'transport': transport,
+            'command': command, 'args': list(args), 'url': url, 'env': list(env), 'headers': list(headers),
+            'agents': list(agents), 'base': base or {}}
+def mcp_entry(key, value=None, shell=None, was=None):
+    return {'key': key, 'value': value, 'fromShell': shell, 'was': was}
+pg = mcp_server('postgres', 'project:postgres', args=['-y', '@modelcontextprotocol/server-postgres'],
+                env=[mcp_entry('PGUSER', was='PGUSER'), mcp_entry('PGPASSWORD', 'rotated')], agents=['claude'],
+                base={'claude:project:': 'v1'})
+at(107000, 'mcpServers', project='storefront', reqId='m1')
+at(107000, 'mcpServers', project='', reqId='m2')
+at(107000, 'mcpServers', project='nope', reqId='m3')
+at(107000, 'mcpServer', project='storefront', key='project:postgres', reqId='m4')
+at(107000, 'mcpServer', project='storefront', key='global:figma', reqId='m5')
+at(107000, 'mcpServer', project='storefront', key='global:gone', reqId='m6')
+at(107100, 'mcpServerEnabled', project='storefront', key='global:context7', on=False, reqId='m7')
+at(107100, 'mcpServerEnabled', project='storefront', key='global:context7', on=False, agent='codex', reqId='m8')
+at(107100, 'mcpServerEnabled', project='storefront', key='project:postgres', on=False, reqId='m9')
+at(107100, 'mcpServerEnabled', project='storefront', key='global:playwright', on=False, reqId='m10')
+at(107200, 'mcpServerSave', project='storefront', server=pg, reqId='m11')
+at(107200, 'mcpServerSave', project='storefront', server=pg, reqId='m12')
+at(107300, 'mcpServerSave', project='storefront', reqId='m13', server=mcp_server(
+    'github', args=['-y', '@modelcontextprotocol/server-github'], env=[mcp_entry('GITHUB_TOKEN', shell='GITHUB_TOKEN')]))
+at(107300, 'mcpServerSave', project='storefront', reqId='m14',
+   server=mcp_server('stream', transport='sse', command='', url='https://a.dev/sse'))
+at(107300, 'mcpServerSave', project='', reqId='m15', server=mcp_server('here', command='x'))
+at(107300, 'mcpServerSave', project='storefront', reqId='m16', server=mcp_server('context7', group='global', command='x'))
+at(107400, 'mcpServerRemove', project='storefront', key='project:github', base={'claude:project:': 'v1'}, reqId='m17')
+at(107400, 'mcpServerRemove', project='storefront', key='project:gone', base={}, reqId='m18')
+at(107400, 'mcpServerSave', project='storefront', reqId='m19', server=mcp_server(
+    'linear', group='global', transport='http', command='', url='https://mcp.linear.app/mcp',
+    headers=[mcp_entry('Authorization', 'Bearer abc123'), mcp_entry('X-Team', 'core')], agents=['claude']))
+at(107500, 'mcpServers', project='blog', reqId='m20')
+at(107500, 'mcpServer', project='blog', key='global:linear', reqId='m21')
 steps.append({'at': 110000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:

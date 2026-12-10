@@ -197,9 +197,9 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
         detail: "Same ports, same local database",
       },
       {
-        verdict: "no",
-        value: "Shared",
-        detail: "lpm checks declared ports on start: Stop & start or Cancel",
+        verdict: "partial",
+        value: "Own ports optional",
+        detail: "Off by default; databases stay shared, and lpm checks declared ports on start",
       },
     ],
   },

@@ -33,8 +33,8 @@ export const DUPLICATE_LIMITS: {
 }[] = [
   {
     icon: Network,
-    title: "Ports and database servers stay shared",
-    body: "A copy runs on the same machine, so it wants the same ports and the same local database. Docker Compose names containers after the folder by default, but published ports still collide. lpm checks declared ports on start and, by default, offers Stop & start or Cancel.",
+    title: "Database servers stay shared, ports by default",
+    body: "A copy runs on the same machine, so it wants the same local database and, unless you give each copy its own ports under Options, the same ports. Docker Compose names containers after the folder by default, but published ports still collide unless they come from lpm's port variables. lpm checks declared ports on start and, by default, offers Stop & start or Cancel.",
   },
   {
     icon: HardDrive,

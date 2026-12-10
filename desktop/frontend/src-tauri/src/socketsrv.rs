@@ -1370,7 +1370,11 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
         }
     }
     if value == crate::status::STATUS_DONE {
+        let queued = store.get(project, &entry.key).is_some_and(|e| e.queued > 0);
         if let Some(why) = crate::donehold::why(store, project, &entry, background) {
+            if queued {
+                crate::agent_checkpoint::queued_turn(app, project, &entry);
+            }
             crate::donehold::hold(app, project, entry, why);
             return "OK".into();
         }
@@ -1420,6 +1424,7 @@ pub(crate) fn publish(
         store.clear_if_unchanged(project, &held.key, &held);
         return false;
     }
+    crate::agent_checkpoint::reported(app, project, &held);
     if !store.is_closing(pane_id) {
         let _ = app.emit("status-changed", project);
         if crate::notifychannels::NotificationEvent::of_status(&held.value).is_some() {

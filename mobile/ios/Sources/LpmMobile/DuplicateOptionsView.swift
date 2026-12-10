@@ -16,7 +16,9 @@ struct DuplicateProgress {
 /// many copies (1–50), a per-copy display label, an optional sidebar folder to
 /// group them under, the three git toggles, and an optional task to run in each
 /// copy (an action or a command, plus a text prompt for AI agents). Per-copy run
-/// overrides and image attachments are the one desktop feature left out.
+/// overrides and image attachments are the one desktop feature left out. Giving
+/// each copy its own ports isn't kept here: it's the original's, saved when
+/// flipped (CopyPortsRow).
 struct DuplicateOptions {
     var count: Int = 1
     var labels: [String] = [""]
@@ -220,6 +222,7 @@ struct DuplicateOptionsView: View {
             Toggle("Committed work only", isOn: $options.excludeUncommitted)
             Toggle("Pull latest changes", isOn: $options.pullLatest)
             Toggle("Reinstall dependencies", isOn: $options.reinstallDeps)
+            CopyPortsRow(project: project, count: options.count)
         }
     }
 

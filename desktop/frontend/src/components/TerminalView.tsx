@@ -16,6 +16,7 @@ import {
   collectPanes,
   collectTerminals,
   findTerminalLocation,
+  firstPaneId,
   isTabPinned,
   isTerminalTab,
   type TerminalInstance,
@@ -188,6 +189,10 @@ export interface TerminalViewHandle {
   openBrowserAt(url: string, label?: string, paneId?: string): Promise<void>;
   // An action's app, in the tab already on it or a new one in `paneId`.
   openAppTab(seed: AppTabSeed, paneId?: string): Promise<void>;
+  // A running service's output, from the palette, once the tabs are back.
+  showService(name: string): void;
+  // A conversation the palette's chat search found, once the tabs are back.
+  openChatAt(session: AgentSessionSummary, query: string): void;
 }
 
 export function TerminalView({ projectName, projectLabel, projectRoot, services, terminalTheme, onTerminalCountChange, fontSize, onZoomIn, onZoomOut, paneStatus, visible = true, onScreen = visible, keysActive = true, onResumeSession, actions, onRunAction, onEditService, ref }: TerminalViewProps) {
@@ -217,6 +222,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   const [focusRequest, setFocusRequest] = useState<string | null>(null);
   const [copyRequest, setCopyRequest] = useState<string | null>(null);
   const [serviceFocusRequest, setServiceFocusRequest] = useState<{ paneId: string; name: string } | null>(null);
+  const [chatRequest, setChatRequest] = useState<{ session: AgentSessionSummary; query: string } | null>(null);
   // Per pane and per utility tab (⌘⇧M memory, ⌘⇧K toolkit, ⌘⇧J automations):
   // the header entry the toggle was opened from, so the closing press lands
   // back there.
@@ -717,14 +723,16 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     [openMemory],
   );
 
-  // Manage skills in the `/` menu, or Save as skill: bring up this
+  // Manage skills in the `/` menu, Save as skill, or the palette: bring up this
   // project's Commands tab wherever it is, else add one to the focused pane.
+  // A project with no tabs shows its launchpad over this view; the tab added
+  // here takes its place.
   const commandsRequest = useCommandsOpen((s) => (s.open?.project === projectName ? s.open.seq : null));
   useEffect(() => {
-    if (commandsRequest === null || !visible) return;
+    if (commandsRequest === null || !onScreen) return;
     useCommandsOpen.getState().clearOpen();
     void openCommandsTab();
-  }, [commandsRequest, visible, openCommandsTab]);
+  }, [commandsRequest, onScreen, openCommandsTab]);
 
   // Open in Agent setup, from the Skills tab.
   const toolkitRequest = useToolkitOpen((s) => (s.open?.project === projectName ? s.open.seq : null));
@@ -776,6 +784,12 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   );
 
   useEffect(() => {
+    if (!chatRequest || !tree) return;
+    setChatRequest(null);
+    openChat(chatRequest.session, chatRequest.query);
+  }, [chatRequest, tree, openChat]);
+
+  useEffect(() => {
     if (!focusRequest || !tree) return;
     setFocusRequest(null);
     const at = findTerminalLocation(tree, focusRequest);
@@ -796,10 +810,12 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     );
   }, [copyRequest, tree, projectName]);
 
+  // Services show in the first pane's header, where a request without a pane goes.
   useEffect(() => {
     if (!serviceFocusRequest || !tree) return;
     setServiceFocusRequest(null);
-    const { paneId, name } = serviceFocusRequest;
+    const { name } = serviceFocusRequest;
+    const paneId = serviceFocusRequest.paneId || firstPaneId(tree);
     if (getPane(paneId)) focusService(paneId, name);
   }, [serviceFocusRequest, tree, getPane, focusService]);
 
@@ -1327,6 +1343,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       openAutomationsTab,
       openBrowserAt: openBrowserTab,
       openAppTab,
+      showService: (name: string) => setServiceFocusRequest({ paneId: "", name }),
+      openChatAt: (session: AgentSessionSummary, query: string) => setChatRequest({ session, query }),
     }),
     [
       createTerminal,

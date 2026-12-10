@@ -30,7 +30,7 @@ const ROWS: MatrixRow[] = [
   },
   {
     label: "Ports when two copies run the same app",
-    lpm: "checked at start — ask, free or fail per service — never reassigned",
+    lpm: "checked at start — ask, free or fail per service — or, once you turn it on, moved up 100 for each copy",
     competitor: "ten set aside per workspace, starting at CONDUCTOR_PORT",
   },
   {

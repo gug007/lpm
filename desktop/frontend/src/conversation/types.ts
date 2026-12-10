@@ -39,6 +39,8 @@ export interface PromptItem extends Entry {
   images?: number;
   turn?: TurnStats;
   origin?: PromptOrigin;
+  /** The files as lpm saved them when its turn started, to undo the turn (agent_checkpoint_store.rs). */
+  checkpoint?: string;
 }
 
 // A picture or video the reply names that is a file (agent_conversation_media.rs).

@@ -393,6 +393,11 @@ enum Wire {
     static func setProjectAbout(project: String, about: String) -> String {
         json(["t": "setProjectAbout", "project": project, "about": about])
     }
+    /// Give every copy of a project its own ports, `step` apart, or put them all
+    /// back on the original's (nil). `project` may be the original or any copy.
+    static func setCopyPorts(project: String, step: Int?) -> String {
+        json(["t": "setCopyPorts", "project": project, "step": step ?? NSNull()])
+    }
     /// Ask for a link's site icon; the Mac fetches it, or reads its cache.
     static func linkIcon(url: String) -> String {
         json(["t": "linkIcon", "url": url])
@@ -565,12 +570,41 @@ enum Wire {
     /// under way first instead of refusing. Only for a Mac whose `features` has
     /// "rewindAgent".
     static func rewindAgent(project: String, terminalId: String, item: String, prompt: String, skip: Int,
-                            code: Bool, stop: Bool = false, reqId: String) -> String {
+                            code: Bool, stop: Bool = false, checkpoint: String? = nil, paths: [String] = [],
+                            reqId: String) -> String {
         var o: [String: Any] = ["t": "rewindAgent", "project": project, "terminalId": terminalId, "item": item,
                                 "prompt": prompt, "skip": skip, "restore": code ? "both" : "conversation",
                                 "reqId": reqId]
         if stop { o["stop"] = true }
+        // lpm puts every file back from the turn's checkpoint, Claude only the conversation.
+        if code, let checkpoint {
+            o["checkpoint"] = checkpoint
+            o["paths"] = paths
+        }
         return json(o)
+    }
+
+    /// The turns a tab's agent took that lpm can undo, newest first. Only for a Mac
+    /// whose `features` has "undoTurn", as are the three after it.
+    static func undoTurns(terminalId: String, reqId: String) -> String {
+        json(["t": "undoTurns", "terminalId": terminalId, "reqId": reqId])
+    }
+
+    /// What undoing the turn from `checkpoint` would do; `paths`, whether lpm keeps those files.
+    static func undoTurnPlan(checkpoint: String, paths: [String]? = nil, reqId: String) -> String {
+        var o: [String: Any] = ["t": "undoTurnPlan", "checkpoint": checkpoint, "reqId": reqId]
+        if let paths { o["paths"] = paths }
+        return json(o)
+    }
+
+    /// Takes back the turn's changes, or with `whole` puts every file back as it was before it.
+    static func undoTurn(terminalId: String, checkpoint: String, whole: Bool, reqId: String) -> String {
+        json(["t": "undoTurn", "terminalId": terminalId, "checkpoint": checkpoint, "whole": whole, "reqId": reqId])
+    }
+
+    /// The files back as they were before an undo, from the copy its reply named.
+    static func undoTurnRedo(terminalId: String, undo: String, reqId: String) -> String {
+        json(["t": "undoTurnRedo", "terminalId": terminalId, "undo": undo, "reqId": reqId])
     }
 
     /// Read what Claude Code's /status says in a tab. Only for a Mac whose
@@ -1056,6 +1090,8 @@ enum Wire {
         case renameProject(project: String, error: String?)
         // A setProjectAbout reply, settled like a rename.
         case setProjectAbout(project: String, error: String?)
+        // A setCopyPorts reply; the list refreshes off the projects-changed push.
+        case setCopyPorts(project: String, error: String?)
         // A link's site icon as a data URL, nil when the site has none.
         case linkIcon(url: String, icon: String?)
         // A setWorkStatus reply. `error` nil on success; the row itself refreshes
@@ -1166,8 +1202,17 @@ enum Wire {
         case apnsToken(ok: Bool)
         // How an answer sent from a notification went; `error` is a sentence to show.
         case answerAgent(reqId: String, error: String?)
-        // How a rewind to before a prompt went; `error` is a sentence to show.
-        case rewindAgent(reqId: String, error: String?)
+        // How a rewind to before a prompt went; `error` is a sentence to show. `undo`
+        // brings back the files lpm put back, when it did.
+        case rewindAgent(reqId: String, error: String?, undo: String?)
+        // Undoing an agent's turn: the turns a tab can undo, what undoing one would
+        // do, the undo, and its Undo.
+        case undoTurns(reqId: String, turns: [TurnCheckpoint]?, error: String?)
+        case undoTurnPlan(reqId: String, plan: UndoPlan?, error: String?)
+        case undoTurn(reqId: String, undo: String?, error: String?)
+        case undoTurnRedo(reqId: String, error: String?)
+        case mcpServersReply(McpServersReply)
+        case mcpServersChanged(project: String)
         // What Claude Code's /status says, or why it couldn't be read.
         case agentStatus(reqId: String, reply: AgentStatusReply)
         case liveActivity(ok: Bool)
@@ -1507,6 +1552,10 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .setProjectAbout(project: obj["project"] as? String ?? "",
                                         error: ok ? nil : (obj["error"] as? String ?? "Couldn't save the About."))
+            case "setCopyPorts":
+                let ok = obj["ok"] as? Bool ?? false
+                return .setCopyPorts(project: obj["project"] as? String ?? "",
+                                     error: ok ? nil : (obj["error"] as? String ?? "Couldn't change the copies' ports."))
             case "linkIcon":
                 return .linkIcon(url: obj["url"] as? String ?? "", icon: obj["icon"] as? String)
             case "setWorkStatus":
@@ -1767,7 +1816,28 @@ enum Wire {
             case "rewindAgent":
                 let ok = obj["ok"] as? Bool ?? false
                 return .rewindAgent(reqId: Wire.reqIdString(obj["reqId"]),
-                                    error: ok ? nil : (obj["error"] as? String ?? "Claude couldn't rewind."))
+                                    error: ok ? nil : (obj["error"] as? String ?? "Claude couldn't rewind."),
+                                    undo: ok ? obj["undo"] as? String : nil)
+            case "undoTurns":
+                let ok = obj["ok"] as? Bool ?? false
+                return .undoTurns(reqId: Wire.reqIdString(obj["reqId"]),
+                                  turns: ok ? (obj["turns"] as? [[String: Any]] ?? []).compactMap(TurnCheckpoint.init) : nil,
+                                  error: ok ? nil : (obj["error"] as? String ?? "The turns couldn't be read."))
+            case "undoTurnPlan":
+                let plan = (obj["ok"] as? Bool ?? false) ? (obj["plan"] as? [String: Any]).map(UndoPlan.init) : nil
+                return .undoTurnPlan(reqId: Wire.reqIdString(obj["reqId"]), plan: plan,
+                                     error: plan == nil ? (obj["error"] as? String ?? "Couldn't tell what undoing would do.") : nil)
+            case "undoTurn":
+                let ok = obj["ok"] as? Bool ?? false
+                return .undoTurn(reqId: Wire.reqIdString(obj["reqId"]), undo: ok ? obj["undo"] as? String : nil,
+                                 error: ok ? nil : (obj["error"] as? String ?? "The turn couldn't be undone."))
+            case "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled":
+                return .mcpServersReply(McpServersReply(obj))
+            case "mcpServersChanged": return .mcpServersChanged(project: obj["project"] as? String ?? "")
+            case "undoTurnRedo":
+                let ok = obj["ok"] as? Bool ?? false
+                return .undoTurnRedo(reqId: Wire.reqIdString(obj["reqId"]),
+                                     error: ok ? nil : (obj["error"] as? String ?? "The files couldn't be brought back."))
             case "agentStatus":
                 let groups = (obj["groups"] as? [[String: Any]] ?? []).compactMap(AgentStatusGroup.init)
                 let error = obj["error"] as? String ?? "Claude's status couldn't be read."
@@ -2332,6 +2402,11 @@ struct Project: Identifiable {
     // The project's own auto pull choice; nil follows its parent or the Mac's
     // setting (see autoPullEnabled).
     let autoPull: Bool?
+    // How far apart each copy's ports sit, on the original and on every copy of
+    // it; nil while the copies share the original's ports.
+    let copyPorts: Int?
+    // On a copy with its own ports: how far its ports moved.
+    let portOffset: Int?
     // The project's own Claude account keys; neither set follows its parent or
     // the main accounts.
     let claude: ClaudeOwnChoice
@@ -2369,6 +2444,8 @@ struct Project: Identifiable {
         worktreeBranch = o["worktreeBranch"] as? String
         workStatus = (o["workStatus"] as? [String: Any]).flatMap(WorkStatus.init)
         autoPull = o["autoPull"] as? Bool
+        copyPorts = o["copyPorts"] as? Int
+        portOffset = o["portOffset"] as? Int
         claude = ClaudeOwnChoice(o)
         statusEntries = (o["statusEntries"] as? [[String: Any]] ?? []).map(StatusEntry.init)
         seenEntries = (o["seenEntries"] as? [[String: Any]] ?? []).map(StatusEntry.init)
@@ -2384,13 +2461,14 @@ struct Project: Identifiable {
 
     private init(name: String, label: String, about: String, running: Bool, isRemote: Bool, parentName: String,
                  worktree: Bool, worktreeBranch: String?, workStatus: WorkStatus?, autoPull: Bool?,
-                 claude: ClaudeOwnChoice, statusEntries: [StatusEntry], seenEntries: [StatusEntry], services: [Service],
+                 copyPorts: Int?, portOffset: Int?, claude: ClaudeOwnChoice, statusEntries: [StatusEntry], seenEntries: [StatusEntry], services: [Service],
                  allServices: [Service], profiles: [Profile], activeProfile: String, actions: [Action],
                  actionErrors: [String], zones: [Zone], configError: String?) {
         self.name = name; self.label = label; self.about = about; self.running = running; self.isRemote = isRemote
         self.parentName = parentName; self.worktree = worktree; self.worktreeBranch = worktreeBranch
         self.workStatus = workStatus
         self.autoPull = autoPull; self.claude = claude
+        self.copyPorts = copyPorts; self.portOffset = portOffset
         self.statusEntries = statusEntries; self.seenEntries = seenEntries
         self.services = services; self.allServices = allServices
         self.profiles = profiles; self.activeProfile = activeProfile; self.actions = actions
@@ -2402,7 +2480,8 @@ struct Project: Identifiable {
     /// erase the project's services/actions (a partial dict rebuild would).
     func withStatus(_ entries: [StatusEntry], seen: [StatusEntry]) -> Project {
         Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
-                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: autoPull, claude: claude,
+                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: autoPull,
+                copyPorts: copyPorts, portOffset: portOffset, claude: claude,
                 statusEntries: entries, seenEntries: seen, services: services, allServices: allServices,
                 profiles: profiles, activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
                 configError: configError)
@@ -2413,7 +2492,8 @@ struct Project: Identifiable {
     /// round trip. The projects push replaces it with what was written.
     func withWorkStatus(_ status: WorkStatus?) -> Project {
         Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
-                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: status, autoPull: autoPull, claude: claude,
+                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: status, autoPull: autoPull,
+                copyPorts: copyPorts, portOffset: portOffset, claude: claude,
                 statusEntries: statusEntries, seenEntries: seenEntries, services: services,
                 allServices: allServices, profiles: profiles,
                 activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
@@ -2432,7 +2512,8 @@ struct Project: Identifiable {
     /// projects push brings back what the Mac wrote.
     func withAutoPull(_ value: Bool?) -> Project {
         Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
-                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: value, claude: claude,
+                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: value,
+                copyPorts: copyPorts, portOffset: portOffset, claude: claude,
                 statusEntries: statusEntries, seenEntries: seenEntries, services: services,
                 allServices: allServices, profiles: profiles, activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
                 configError: configError)
@@ -2442,7 +2523,19 @@ struct Project: Identifiable {
     /// projects push brings back what the Mac wrote.
     func withClaude(_ own: ClaudeOwnChoice) -> Project {
         Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
-                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: autoPull, claude: own,
+                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: autoPull,
+                copyPorts: copyPorts, portOffset: portOffset, claude: own,
+                statusEntries: statusEntries, seenEntries: seenEntries, services: services,
+                allServices: allServices, profiles: profiles, activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
+                configError: configError)
+    }
+
+    /// A copy wearing the copies' ports the phone just chose, until the projects
+    /// push brings back what the Mac wrote.
+    func withCopyPorts(_ step: Int?) -> Project {
+        Project(name: name, label: label, about: about, running: running, isRemote: isRemote, parentName: parentName,
+                worktree: worktree, worktreeBranch: worktreeBranch, workStatus: workStatus, autoPull: autoPull,
+                copyPorts: step, portOffset: step == nil ? nil : portOffset, claude: claude,
                 statusEntries: statusEntries, seenEntries: seenEntries, services: services,
                 allServices: allServices, profiles: profiles, activeProfile: activeProfile, actions: actions, actionErrors: actionErrors, zones: zones,
                 configError: configError)
@@ -2625,7 +2718,13 @@ struct ProjectFolder: Identifiable {
 
 struct Service: Identifiable {
     let name: String
+    // The port this project runs it on.
     let port: Int
+    // The port as the config writes it, on a copy whose ports moved; nil when
+    // it runs where the config says.
+    let configPort: Int?
+    // The command as the config writes it.
+    let configCmd: String
     // A started service whose command ended; `exitCode` is nil when the shell
     // couldn't say how.
     let exited: Bool
@@ -2634,6 +2733,8 @@ struct Service: Identifiable {
     init(_ o: [String: Any]) {
         name = o["name"] as? String ?? ""
         port = o["port"] as? Int ?? 0
+        configPort = o["configPort"] as? Int
+        configCmd = o["configCmd"] as? String ?? o["cmd"] as? String ?? ""
         exited = o["exited"] as? Bool ?? false
         exitCode = o["exitCode"] as? Int
     }

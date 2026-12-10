@@ -39,7 +39,9 @@ const geistMono = Geist_Mono({
   preload: false,
 });
 
-const HOME_TITLE = `${APP_SEARCH_NAME}: Claude Code, Codex and dev servers in one app`;
+const HOME_TITLE = `${APP_SEARCH_NAME}: run your dev servers and coding agents in one window`;
+const HOME_DESCRIPTION =
+  "A free, open-source desktop app for Mac, Windows and x86-64 Linux. Start every service in one click, give each agent its own copy, and see which one needs you.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -47,8 +49,7 @@ export const metadata: Metadata = {
     default: HOME_TITLE,
     template: "%s — lpm",
   },
-  description:
-    "Start, switch, and duplicate dev projects, and run Claude Code and Codex side by side with live status. Free and open source for Mac, Windows and x86-64 Linux.",
+  description: HOME_DESCRIPTION,
   keywords: [
     "run claude code in parallel",
     "claude code multiple projects",
@@ -65,8 +66,7 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     title: HOME_TITLE,
-    description:
-      "Start, switch, and duplicate dev projects, and run Claude Code and Codex side by side with live status. Free and open source for Mac, Windows and x86-64 Linux.",
+    description: HOME_DESCRIPTION,
     type: "website",
     url: SITE_URL,
     siteName: "lpm",
@@ -74,8 +74,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: HOME_TITLE,
-    description:
-      "Start, switch, and duplicate dev projects, and run Claude Code and Codex side by side with live status. Free and open source for Mac, Windows and x86-64 Linux.",
+    description: HOME_DESCRIPTION,
   },
 };
 

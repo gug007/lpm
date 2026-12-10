@@ -40,7 +40,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "Is there a search box or a command palette for the sidebar?",
     answer:
-      "There is no search box in the sidebar. Use ⌘1–⌘9 to jump to one of the first nine projects, or hold Ctrl and tap Tab to flip between the ones you used last. Folders and the order you drag rows into keep the list itself scannable.",
+      "Yes. Press ⌘K (Ctrl+Shift+K on Linux and Windows), or click the search button at the top of the project list, to find a project, tab, service, action, skill, to-do, setting or past chat by name and open it. ⌘1–⌘9 still jump to one of the first nine projects, and holding Ctrl while you tap Tab flips between the ones you used last.",
   },
   {
     question: "Can I mark a project as blocked or done?",

@@ -2,12 +2,11 @@
 // commit (parents HEAD, an index commit, and the untracked files) under a
 // per-worktree ref, so Undo and Git › History › Discarded can bring them back
 // with `git stash apply` for a week. The user's own stash list is never touched.
-use crate::git::{git_out, git_out_env, name_status_entries_z, path_args};
-use crate::gitworkstate::LPM_IDENTITY;
+use crate::git::{git_out, name_status_entries_z, path_args};
+use crate::gitscratch::{commit_tree, git_dir, now_ms, ScratchIndex};
 use serde::Serialize;
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::Path;
 
 const REF_PREFIX: &str = "refs/worktree/lpm-discarded/";
 const KEEP_MS: u64 = 7 * 24 * 60 * 60 * 1000;
@@ -21,43 +20,6 @@ pub struct Discarded {
     pub files: Vec<String>,
 }
 
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
-}
-
-/// A throwaway index file next to the repo's own, removed when dropped.
-struct ScratchIndex {
-    path: PathBuf,
-}
-
-impl ScratchIndex {
-    fn new(cwd: &str, kind: &str) -> Result<Self, String> {
-        let name = format!(
-            "lpm-discard-{kind}-{}-{}.index",
-            std::process::id(),
-            now_ms()
-        );
-        let rel = git_out(cwd, &["rev-parse", "--git-path", &name])?;
-        let path = Path::new(cwd).join(rel);
-        let _ = std::fs::remove_file(&path);
-        Ok(Self { path })
-    }
-
-    fn git(&self, cwd: &str, args: &[&str]) -> Result<String, String> {
-        let index = self.path.to_string_lossy();
-        git_out_env(cwd, args, &[("GIT_INDEX_FILE", index.as_ref())])
-    }
-}
-
-impl Drop for ScratchIndex {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
-    }
-}
-
 fn lines(out: &str) -> Vec<String> {
     out.split('\0')
         .filter(|l| !l.is_empty())
@@ -69,28 +31,12 @@ fn head(cwd: &str) -> Option<String> {
     git_out(cwd, &["rev-parse", "--verify", "-q", "HEAD^{commit}"]).ok()
 }
 
-/// Copies an index with its mtime, read first so a git writing meanwhile can only
-/// leave it older. Git trusts a file's cached stat only when it predates the index,
-/// so a newer copy would hide a same-size edit from the second it was written in.
-fn copy_index(from: &Path, to: &Path) -> std::io::Result<()> {
-    let written = std::fs::metadata(from)?.modified()?;
-    std::fs::copy(from, to)?;
-    let copy = std::fs::File::options().write(true).open(to)?;
-    copy.set_modified(written)
-}
-
 /// The tree of every tracked change in the repo: the index as it stands, with
 /// each tracked file's working copy (deletions included) folded in.
 fn tracked_tree_all(cwd: &str) -> Result<String, String> {
-    let scratch = ScratchIndex::new(cwd, "tracked")?;
-    let real = Path::new(cwd).join(git_out(cwd, &["rev-parse", "--git-path", "index"])?);
-    if real.exists() {
-        copy_index(&real, &scratch.path).map_err(|e| e.to_string())?;
-    } else {
-        scratch.git(cwd, &["read-tree", "HEAD"])?;
-    }
-    scratch.git(cwd, &["add", "-u", "--", ":/"])?;
-    scratch.git(cwd, &["write-tree"])
+    let scratch = ScratchIndex::copied(cwd, &git_dir(cwd)?, "discard-tracked")?;
+    scratch.git(&["add", "-u", "--", ":/"])?;
+    scratch.git(&["write-tree"])
 }
 
 /// Which of `paths` exist at HEAD.
@@ -126,8 +72,8 @@ fn tracked_tree_of(cwd: &str, paths: &[&str]) -> Result<String, String> {
     if paths.is_empty() {
         return git_out(cwd, &["rev-parse", "HEAD^{tree}"]);
     }
-    let scratch = ScratchIndex::new(cwd, "tracked")?;
-    scratch.git(cwd, &["read-tree", "HEAD"])?;
+    let scratch = ScratchIndex::new(cwd, "discard-tracked")?;
+    scratch.git(&["read-tree", "HEAD"])?;
     let at_head = in_head(cwd, paths)?;
     let present: Vec<&str> = paths
         .iter()
@@ -135,33 +81,24 @@ fn tracked_tree_of(cwd: &str, paths: &[&str]) -> Result<String, String> {
         .filter(|p| Path::new(cwd).join(p).exists() || at_head.contains(*p))
         .collect();
     if !present.is_empty() {
-        scratch.git(cwd, &path_args(&["add", "-A"], &present))?;
+        scratch.git(&path_args(&["add", "-A"], &present))?;
     }
-    scratch.git(cwd, &["write-tree"])
+    scratch.git(&["write-tree"])
 }
 
 fn untracked_tree(cwd: &str, paths: &[&str]) -> Result<Option<String>, String> {
     if paths.is_empty() {
         return Ok(None);
     }
-    let scratch = ScratchIndex::new(cwd, "untracked")?;
-    scratch.git(cwd, &["read-tree", "--empty"])?;
-    scratch.git(cwd, &path_args(&["add", "-f"], paths))?;
-    Ok(Some(scratch.git(cwd, &["write-tree"])?))
+    let scratch = ScratchIndex::new(cwd, "discard-untracked")?;
+    scratch.git(&["read-tree", "--empty"])?;
+    scratch.git(&path_args(&["add", "-f"], paths))?;
+    Ok(Some(scratch.git(&["write-tree"])?))
 }
 
 fn untracked_in(cwd: &str, paths: &[&str]) -> Vec<String> {
     let args = path_args(&["ls-files", "--others", "--exclude-standard", "-z"], paths);
     lines(&git_out(cwd, &args).unwrap_or_default())
-}
-
-fn commit_tree(cwd: &str, tree: &str, parents: &[&str], message: &str) -> Result<String, String> {
-    let mut args = vec!["commit-tree", tree];
-    for p in parents {
-        args.extend(["-p", p]);
-    }
-    args.extend(["-m", message]);
-    git_out_env(cwd, &args, &LPM_IDENTITY)
 }
 
 fn changed_names(cwd: &str, from: &str, to: &str) -> Vec<String> {

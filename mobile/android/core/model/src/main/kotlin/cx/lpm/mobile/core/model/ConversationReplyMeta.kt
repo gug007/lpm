@@ -15,7 +15,9 @@ data class ConversationReplyMeta(
     /** The files the turn changed. */
     val changes: ConversationChanges? = null,
     /** The turn's work line, over the reply, says how long it worked. */
-    val workLine: Boolean = false
+    val workLine: Boolean = false,
+    /** lpm saved the files before the turn, so it can be undone. */
+    val undo: TurnUndo? = null
 ) {
     /**
      * "Worked 2m 14s", "3 files", "Fable 5.2", "High", "18k tokens", "$0.42", "8:05 PM",
@@ -76,8 +78,13 @@ data class ConversationReplyMeta(
             val started = prompt?.startsTurn == true
             val turn = prompt?.takeIf { it.startsTurn }?.turn
             val changes = if (started && files) ConversationChanges.of(items, least = 1) else null
-            if (turn == null && last.at == null && worked == null && changes == null) return null
-            return ConversationReplyMeta(turn, last.at, worked, changes, workLine)
+            val undo = if (started) TurnUndo.of(prompt) else null
+            if (turn == null && last.at == null && worked == null && changes == null &&
+                undo == null
+            ) {
+                return null
+            }
+            return ConversationReplyMeta(turn, last.at, worked, changes, workLine, undo)
         }
 
         /** What a turn's tokens would cost at API prices, as the Stats screen prices them. */

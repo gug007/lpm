@@ -2,6 +2,7 @@ import type { CommandMap } from "../backend";
 import type { ConversationItem } from "../../conversation/types";
 import { demoAgentConversation, demoConversation, demoEdits, demoStepParts, forkConversation } from "../agents/transcript";
 import { demoUsage } from "../agents/turnTokens";
+import { checkpointCommands } from "./checkpoints";
 import { project } from "./state";
 
 // Each open Conversation view: the session list it read, how much of it it
@@ -46,6 +47,7 @@ export const conversationCommands: CommandMap = {
   agent_conversation_page: () => ({ ok: true, items: [], more: false }),
   // The demo keeps no past conversations on disk to search.
   agent_conversation_search: () => ({ hits: [], searched: 0, more: false }),
+  palette_chat_search: () => ({ hits: [], searched: 0, more: false }),
   agent_conversation_detail: (args) => {
     const parts = demoStepParts(str(args.sessionId), str(args.item), project(str(args.projectName))?.git.changes);
     if (!parts) throw new Error("This isn't in the conversation any more.");
@@ -54,4 +56,5 @@ export const conversationCommands: CommandMap = {
   agent_conversation_image: () => {
     throw new Error("The image is no longer on this Mac.");
   },
+  ...checkpointCommands,
 };

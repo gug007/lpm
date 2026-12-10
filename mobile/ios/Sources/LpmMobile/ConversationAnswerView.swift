@@ -28,6 +28,8 @@ struct ConversationAnswer: View, Equatable {
     var reading: ConversationReading?
     /// A turn's reply: what the turn ran on and took, beside its actions.
     var meta: ConversationReplyMeta?
+    /// The tab's agent is at work, so the turn's undo waits.
+    var undoHeld = false
     var provider = "claude"
     /// The files the turn changed show under the reply.
     var filesOpen = false
@@ -41,7 +43,7 @@ struct ConversationAnswer: View, Equatable {
 
     static func == (a: Self, b: Self) -> Bool {
         a.text == b.text && a.links == b.links && a.reply == b.reply && a.reading == b.reading
-            && a.meta == b.meta && a.provider == b.provider && a.filesOpen == b.filesOpen
+            && a.meta == b.meta && a.undoHeld == b.undoHeld && a.provider == b.provider && a.filesOpen == b.filesOpen
             && a.project == b.project && a.source == b.source && a.media.made == b.media.made && a.media.named == b.media.named
             && (a.onFork == nil) == (b.onFork == nil) && (a.onForkCopy == nil) == (b.onForkCopy == nil)
             && (a.onRunCommand == nil) == (b.onRunCommand == nil)
@@ -106,9 +108,14 @@ struct ConversationAnswer: View, Equatable {
     }
 
     private func actions(_ read: Bool, _ samples: [ReplyFooterItem: String]) -> some View {
-        ConversationAnswerActions(text: text, reading: read, onRead: reading.map { reading in
-            { model.speech.toggle(id: reading.id, title: reading.title, subtitle: reading.subtitle, markdown: text) }
-        }, onCompose: onCompose, onFork: onFork, onForkCopy: onForkCopy, samples: samples)
+        HStack(spacing: 0) {
+            ConversationAnswerActions(text: text, reading: read, onRead: reading.map { reading in
+                { model.speech.toggle(id: reading.id, title: reading.title, subtitle: reading.subtitle, markdown: text) }
+            }, onCompose: onCompose, onFork: onFork, onForkCopy: onForkCopy, samples: samples)
+            if let undo = meta?.undo, let source {
+                ConversationUndoTurnButton(undo: undo, source: source, held: undoHeld, inline: true)
+            }
+        }
     }
 
     private var isRead: Bool { reading.map { model.speech.isReading($0.id) } ?? false }

@@ -107,7 +107,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "What would I give up moving from Conductor?",
     answer:
-      "Four things. Ports set aside for every workspace, comments on changed lines that go straight back to the agent, workspaces that run on hosted machines, and teammates prompting inside the same workspace. lpm's nearest answers are a port check at start, the agent's own tab, a Linux server or second computer of yours as the host, and sharing one terminal tab by link.",
+      "Four things. Ports set aside for every workspace, comments on changed lines that go straight back to the agent, workspaces that run on hosted machines, and teammates prompting inside the same workspace. lpm's nearest answers are own ports for each copy (off until you turn them on), the agent's own tab, a Linux server or second computer of yours as the host, and sharing one terminal tab by link.",
   },
   {
     question: "Is lpm free, and is Conductor?",

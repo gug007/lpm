@@ -1,0 +1,192 @@
+use super::*;
+use crate::agent_conversation::ToolCall;
+
+fn snap(id: &str) -> Snap {
+    Snap {
+        id: id.into(),
+        commit: format!("c{id}"),
+        tree: format!("t{id}"),
+        head: String::new(),
+    }
+}
+
+pub(crate) fn turn(id: &str, session: &str, at: i64) -> Record {
+    Record {
+        id: id.into(),
+        session: session.into(),
+        key: "claude_code_s".into(),
+        pane: "pane-1".into(),
+        project: "proj".into(),
+        dir: "/repo".into(),
+        top: "/repo".into(),
+        at,
+        taken: at + 300,
+        start: snap(&format!("{id}s")),
+        end: None,
+        files: Some(2),
+        queued: false,
+        undone: false,
+        safety: false,
+        undid: Vec::new(),
+    }
+}
+
+fn prompt(id: &str, at: i64) -> Item {
+    Item {
+        id: id.into(),
+        at: Some(at),
+        body: Body::Prompt {
+            text: format!("prompt {id}"),
+            images: 0,
+            turn: None,
+            origin: None,
+            checkpoint: None,
+        },
+    }
+}
+
+fn tool(id: &str, what: What, at: i64) -> Item {
+    Item {
+        id: id.into(),
+        at: Some(at),
+        body: Body::Tool(ToolCall::new(what, "Edited", "a.txt")),
+    }
+}
+
+fn checkpoints(items: &[Item]) -> Vec<Option<String>> {
+    items
+        .iter()
+        .filter_map(|item| match &item.body {
+            Body::Prompt { checkpoint, .. } => Some(checkpoint.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn matched_ids(turns: &[Record], items: &[Item]) -> Vec<(usize, &'static str)> {
+    matched(turns, items)
+        .into_iter()
+        .map(|(i, id)| (i, &*id.leak()))
+        .collect()
+}
+
+#[test]
+fn a_prompt_gets_the_turn_that_started_as_it_went_in() {
+    let items = vec![prompt("p1", 10_000), tool("e1", What::Edit, 20_000)];
+    let turns = vec![turn("t1", "claude/s", 9_400)];
+    assert_eq!(matched_ids(&turns, &items), vec![(0, "t1")]);
+}
+
+#[test]
+fn a_prompt_without_a_save_of_its_own_gets_none() {
+    let items = vec![
+        prompt("p1", 10_000),
+        tool("e1", What::Edit, 20_000),
+        prompt("p2", 30_000),
+        tool("e2", What::Edit, 40_000),
+    ];
+    let turns = vec![turn("t1", "claude/s", 10_100)];
+    assert_eq!(matched_ids(&turns, &items), vec![(0, "t1")]);
+}
+
+#[test]
+fn a_save_long_before_the_prompt_is_not_its_turn() {
+    let items = vec![prompt("p1", 500_000)];
+    let turns = vec![turn("t1", "claude/s", 10_000)];
+    assert!(matched_ids(&turns, &items).is_empty());
+}
+
+#[test]
+fn a_queued_prompt_gets_the_turn_that_started_when_the_one_before_ended() {
+    let items = vec![
+        prompt("p1", 10_000),
+        tool("e1", What::Edit, 12_000),
+        prompt("p2", 15_000),
+        tool("e2", What::Edit, 70_000),
+    ];
+    let mut queued = turn("t2", "claude/s", 60_000);
+    queued.queued = true;
+    let turns = vec![turn("t1", "claude/s", 10_000), queued];
+    assert_eq!(matched_ids(&turns, &items), vec![(0, "t1"), (2, "t2")]);
+}
+
+#[test]
+fn a_queued_prompt_taken_into_the_turn_before_is_not_offered() {
+    let items = vec![
+        prompt("p1", 10_000),
+        prompt("p2", 15_000),
+        tool("e2", What::Edit, 20_000),
+    ];
+    let mut queued = turn("t2", "claude/s", 60_000);
+    queued.queued = true;
+    queued.taken = 60_300;
+    let turns = vec![turn("t1", "claude/s", 10_000), queued];
+    assert_eq!(matched_ids(&turns, &items), vec![(0, "t1")]);
+}
+
+#[test]
+fn a_save_finished_after_the_agent_first_acted_is_not_offered() {
+    let items = vec![prompt("p1", 10_000), tool("r1", What::Run, 10_200)];
+    let mut late = turn("t1", "claude/s", 10_000);
+    late.taken = 10_500;
+    assert!(matched_ids(&[late.clone()], &items).is_empty());
+    let read = vec![prompt("p1", 10_000), tool("r1", What::Read, 10_200)];
+    assert_eq!(matched_ids(&[late], &read), vec![(0, "t1")]);
+}
+
+#[test]
+fn a_turn_that_changed_nothing_or_was_undone_is_not_offered() {
+    let items = vec![prompt("p1", 10_000)];
+    let mut nothing = turn("t1", "claude/s", 10_000);
+    nothing.files = Some(0);
+    assert!(matched_ids(&[nothing], &items).is_empty());
+    let mut undone = turn("t1", "claude/s", 10_000);
+    undone.undone = true;
+    assert!(matched_ids(&[undone], &items).is_empty());
+    let mut running = turn("t1", "claude/s", 10_000);
+    running.files = None;
+    assert_eq!(matched_ids(&[running], &items), vec![(0, "t1")]);
+}
+
+#[test]
+fn a_feed_fills_only_its_own_sessions_prompts() {
+    let ours = AgentSession {
+        provider: "codex".into(),
+        session_id: "fill-ours".into(),
+    };
+    let now = crate::status::now_millis();
+    change(|records| {
+        records.push(turn("fill-a", "codex/fill-ours", now - 30_000));
+        records.push(turn("fill-b", "codex/fill-other", now - 10_000));
+    });
+    let mut items = vec![prompt("p1", now - 30_000), prompt("p2", now - 10_000)];
+    fill(Some(&ours), &mut items);
+    assert_eq!(checkpoints(&items), vec![Some("fill-a".to_string()), None]);
+}
+
+#[test]
+fn pruning_keeps_fifty_turns_a_session_and_a_week() {
+    let now = 30 * 24 * 3600 * 1000;
+    let mut records: Vec<Record> = (0..55)
+        .map(|n| turn(&format!("p{n}"), "claude/s", now - 1000 + n))
+        .collect();
+    records.insert(0, turn("old", "claude/other", now - KEEP_MS - 1));
+    let gone = prune(&mut records, now);
+    assert_eq!(records.len(), KEEP_TURNS);
+    assert_eq!(records[0].id, "p5");
+    let mut ids = gone["/repo"].clone();
+    ids.sort();
+    assert_eq!(ids, vec!["olds", "p0s", "p1s", "p2s", "p3s", "p4s"]);
+}
+
+#[test]
+fn a_copy_another_record_still_holds_is_kept() {
+    let now = 30 * 24 * 3600 * 1000;
+    let mut old = turn("old", "claude/s", now - KEEP_MS - 1);
+    old.end = Some(snap("shared"));
+    let mut new = turn("new", "claude/s", now);
+    new.start = snap("shared");
+    let mut records = vec![old, new];
+    let gone = prune(&mut records, now);
+    assert_eq!(gone["/repo"], vec!["olds".to_string()]);
+}

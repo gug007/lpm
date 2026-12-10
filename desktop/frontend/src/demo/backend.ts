@@ -4,6 +4,8 @@ import { cloneCommands } from "./commands/clone";
 import { conversationCommands } from "./commands/conversation";
 import { sendLaterCommands } from "./commands/sendLater";
 import { copyCommands } from "./commands/copies";
+import { copyPortsCommands } from "./commands/copyPorts";
+import { portConflictCommands } from "./commands/portConflicts";
 import { diskSpaceCommands } from "./commands/diskSpace";
 import { fileCommands } from "./commands/files";
 import { fileSearchCommands } from "./commands/fileSearch";
@@ -19,6 +21,7 @@ import { mailCommands } from "./commands/mail";
 import { talkCommands } from "./commands/talk";
 import { keepAwakeCommands } from "./commands/keepAwake";
 import { lpmCommandCommands } from "./commands/lpmCommands";
+import { mcpServerCommands } from "./commands/mcpServers";
 import { skillUpdateCommands } from "./commands/skillUpdates";
 import { notesCommands } from "./commands/notes";
 import { projectCommands } from "./commands/projects";
@@ -59,6 +62,8 @@ export const HANDLERS: CommandMap = {
   ...fileCommands,
   ...fileSearchCommands,
   ...copyCommands,
+  ...copyPortsCommands,
+  ...portConflictCommands,
   ...diskSpaceCommands,
   ...actionCommands,
   ...usageCommands,
@@ -74,6 +79,7 @@ export const HANDLERS: CommandMap = {
   ...mailCommands,
   ...talkCommands,
   ...lpmCommandCommands,
+  ...mcpServerCommands,
   ...skillUpdateCommands,
   ...notesCommands,
   ...todoCommands,

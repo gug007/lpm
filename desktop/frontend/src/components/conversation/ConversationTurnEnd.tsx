@@ -2,9 +2,10 @@ import { Clock } from "lucide-react";
 import { formatDuration } from "../../jobsFormat";
 import type { TurnEnd } from "../../conversation/rows";
 import { ConversationChangedFiles } from "./ConversationChangedFiles";
+import { ConversationUndoTurn } from "./ConversationUndoTurn";
 
 // Under a finished turn with no reply to say it: how long the agent worked,
-// and the files it changed.
+// the files it changed, and undoing it.
 export function ConversationTurnEnd({ id, end }: { id: string; end: TurnEnd }) {
   return (
     <div className="flex flex-col gap-2">
@@ -15,6 +16,7 @@ export function ConversationTurnEnd({ id, end }: { id: string; end: TurnEnd }) {
         </p>
       )}
       {end.files && end.files.length > 0 && <ConversationChangedFiles id={id} files={end.files} />}
+      {end.undo && <ConversationUndoTurn undo={end.undo} />}
     </div>
   );
 }

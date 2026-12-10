@@ -47,7 +47,15 @@ export const serviceFields: Field[] = [
         service actually opened, and checks that nothing else holds it when
         you press Start. lpm doesn&rsquo;t pass it to your command — put the
         port in <code className="font-mono">cmd</code>{" "}or{" "}
-        <code className="font-mono">env</code>{" "}yourself.{" "}
+        <code className="font-mono">env</code>{" "}yourself — unless the
+        original project sets{" "}
+        <DocLink href={docsPath("project")}>
+          <code className="font-mono">copyPorts</code>
+        </DocLink>
+        . Then the service starts with it as{" "}
+        <code className="font-mono">$PORT</code>, moved up in each copy, so
+        write <code className="font-mono">$PORT</code>{" "}where{" "}
+        <code className="font-mono">cmd</code>{" "}would name the port.{" "}
         <Strong>Give each service its own port</Strong>{" "}—{" "}
         <code className="font-mono">lpm config validate</code>{" "}flags two
         services that share one.

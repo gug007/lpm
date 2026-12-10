@@ -35,6 +35,8 @@ import kotlinx.coroutines.launch
 internal class ConversationRewindState(
     private val scope: CoroutineScope,
     private val run: suspend (ConversationRewind.Plan, Boolean) -> String?,
+    /** The plan with its checkpoint kept only when lpm can put back every file it names. */
+    private val lpmFiles: suspend (ConversationRewind.Plan) -> ConversationRewind.Plan,
     private val onRewound: (String) -> Unit
 ) {
     var asking by mutableStateOf<ConversationRewind.Plan?>(null)
@@ -42,7 +44,8 @@ internal class ConversationRewindState(
     var failure by mutableStateOf<String?>(null)
 
     fun ask(items: List<ConversationItem>, item: ConversationItem) {
-        asking = ConversationRewind.plan(items, item.id)
+        val plan = ConversationRewind.plan(items, item.id) ?: return
+        scope.launch { asking = lpmFiles(plan) }
     }
 
     private fun go(plan: ConversationRewind.Plan, code: Boolean) {
@@ -87,11 +90,12 @@ internal fun ConversationRewinding(modifier: Modifier = Modifier) {
 @Composable
 internal fun rememberConversationRewind(
     viewModel: ConversationViewModel,
+    lpmFiles: suspend (ConversationRewind.Plan) -> ConversationRewind.Plan,
     onCompose: (String) -> Unit
 ): ConversationRewindState {
     val scope = rememberCoroutineScope()
     val compose by rememberUpdatedState(onCompose)
     return remember(viewModel) {
-        ConversationRewindState(scope, viewModel::rewind) { compose(it) }
+        ConversationRewindState(scope, viewModel::rewind, lpmFiles) { compose(it) }
     }
 }

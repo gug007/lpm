@@ -71,7 +71,7 @@ vi.mock("./agentScreen", async () => {
 const { rewindAgent } = await import("./rewind");
 
 const rewind = (prompt: string, later: string[]) =>
-  rewindAgent("term", { prompt, later, changed: 0, ran: false }, false);
+  rewindAgent("term", { prompt, later, changed: 0, ran: false, paths: [] }, false);
 
 const say = (word: string) => `Reply with one word and nothing else, please: ${word}`;
 

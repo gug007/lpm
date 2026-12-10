@@ -30,7 +30,7 @@ const PARTS: { conductor: string; lpm: ReactNode }[] = [
   },
   {
     conductor: "CONDUCTOR_PORT",
-    lpm: "The port your app uses, written into its command.",
+    lpm: "PORT for each service, once Give each worktree its own ports is on. Until then, the port your app uses, written into its command.",
   },
   {
     conductor: "Archive script",
@@ -197,11 +197,17 @@ export function ConductorGuide() {
       </DocsHeading>
       <p className={P}>
         lpm sets no <code className={CODE}>CONDUCTOR_</code>{" "}variables and
-        doesn&rsquo;t give each worktree a range of ports. Write the port your
-        app uses into its command, as above. When two worktrees run at once,
-        give each its own port, for example through a{" "}
-        <code className={CODE}>PORT</code>{" "}variable in its .env file. A
-        service&rsquo;s <code className={CODE}>port</code>{" "}is a label and a
+        doesn&rsquo;t give each worktree a range of ports. Out of the box,
+        write the port your app uses into its command, as above, and run one
+        worktree at a time. To run several at once, turn on Give each worktree
+        its own ports under Options in the New worktree dialog: worktree 1 runs{" "}
+        <code className={CODE}>web</code>{" "}on 3100 where the original uses
+        3000, worktree 2 on 3200, and each service starts with its port as{" "}
+        <code className={CODE}>PORT</code>. Write{" "}
+        <code className={CODE}>--port $PORT</code>{" "}where you had{" "}
+        <code className={CODE}>--port $CONDUCTOR_PORT</code>; a command that
+        keeps <code className={CODE}>3000</code>{" "}starts every worktree on
+        3000. A service&rsquo;s <code className={CODE}>port</code>{" "}is also a
         check: lpm flags a clash before it starts anything.
       </p>
 

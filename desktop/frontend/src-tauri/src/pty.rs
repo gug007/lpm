@@ -366,6 +366,20 @@ pub fn terminal_foreground_command(state: State<'_, PtyState>, id: String) -> St
         .unwrap_or_default()
 }
 
+/// The process group holding a local terminal's tty: the agent, while one runs.
+#[cfg(unix)]
+pub(crate) fn foreground_leader(sess: &PtySession) -> Option<i32> {
+    if sess.remote {
+        return None;
+    }
+    sess.master
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|m| m.process_group_leader())
+        .filter(|p| *p > 0)
+}
+
 fn lookup(state: &State<'_, PtyState>, id: &str) -> Result<Arc<PtySession>, String> {
     state
         .sessions

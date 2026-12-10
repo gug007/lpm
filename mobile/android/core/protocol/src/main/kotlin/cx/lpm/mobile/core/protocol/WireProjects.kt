@@ -112,6 +112,15 @@ sealed interface WireProjects {
         put("about", about)
     }
 
+    /**
+     * Give every copy of a project its own ports, [step] apart, or put them all back
+     * on the original's (null). [project] may be the original or any copy.
+     */
+    fun setCopyPorts(project: String, step: Int?): String = frame("setCopyPorts") {
+        put("project", project)
+        put("step", step)
+    }
+
     /** Ask for a link's site icon; the Mac fetches it, or reads its cache. */
     fun linkIcon(url: String): String = frame("linkIcon") { put("url", url) }
 

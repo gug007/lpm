@@ -238,7 +238,9 @@ sealed interface WireSession {
         skip: Int,
         code: Boolean,
         reqId: String,
-        stop: Boolean = false
+        stop: Boolean = false,
+        checkpoint: String? = null,
+        paths: List<String> = emptyList()
     ): String = frame("rewindAgent") {
         put("project", project)
         put("terminalId", terminalId)
@@ -248,6 +250,11 @@ sealed interface WireSession {
         put("restore", if (code) "both" else "conversation")
         if (stop) put("stop", true)
         put("reqId", reqId)
+        // lpm puts every file back from the turn's checkpoint, Claude only the conversation.
+        if (code && checkpoint != null) {
+            put("checkpoint", checkpoint)
+            putStrings("paths", paths)
+        }
     }
 
     /**

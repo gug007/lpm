@@ -41,6 +41,7 @@ import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationLimit
 import cx.lpm.mobile.core.model.ConversationNoticeKind
 import cx.lpm.mobile.core.model.ConversationStopRecap
+import cx.lpm.mobile.core.model.TurnUndo
 import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.feature.terminal.R
 
@@ -98,7 +99,11 @@ internal fun ConversationNoticeView(
                 stringResource(R.string.conversation_stopped, who)
             }
             if (recap != null) {
-                ConversationStopRecapCard(recap, said, next, carryOn, actions.onRewind, modifier)
+                ConversationStopRecapCard(recap, said, next, carryOn, actions.onRewind, modifier) {
+                    TurnUndo.of(recap.prompt)?.let {
+                        ConversationUndoTurnButton(it, actions, held = false)
+                    }
+                }
             } else {
                 Stopped(said, next, carryOn, modifier)
             }

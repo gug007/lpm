@@ -2,6 +2,7 @@ import type { CommandMap } from "../backend";
 import { lineText } from "../ansi";
 import type { SeedLine, SeedService } from "../seed/types";
 import { emitEvent } from "../ipc";
+import { portIn } from "./copyPorts";
 import { changed, project, record, type Project } from "./state";
 
 const MAX_LINES = 400;
@@ -61,7 +62,8 @@ function play(p: Project, svc: SeedService): void {
   };
   const echoed = svc.log[0]?.text.startsWith("$ ");
   const log = echoed ? svc.log : [{ text: `$ ${svc.cmd}`, color: "green" as const, at: 0 }, ...svc.log];
-  for (const line of log) out.boot.push(setTimeout(() => push(lineText(line)), line.at));
+  const onPort = movePortText(p, svc);
+  for (const line of log) out.boot.push(setTimeout(() => push(lineText({ ...line, text: onPort(line.text) })), line.at));
   const loop = svc.loop;
   if (!loop) return;
   const tick = () => {
@@ -69,6 +71,14 @@ function play(p: Project, svc: SeedService): void {
     out.loop = setTimeout(tick, loop.everyMs);
   };
   out.loop = setTimeout(tick, Math.max(0, ...log.map((l) => l.at)) + loop.everyMs);
+}
+
+// A copy on its own ports says so in its output: "localhost:3000" reads :3100.
+function movePortText(p: Project, svc: SeedService): (text: string) => string {
+  const port = portIn(p, svc.port);
+  if (!svc.port || port === svc.port) return (text) => text;
+  const written = new RegExp(`(?<![0-9])${svc.port}(?![0-9])`, "g");
+  return (text) => text.replace(written, String(port));
 }
 
 function halt(p: Project, service: string): void {
@@ -149,7 +159,9 @@ export const serviceCommands: CommandMap = {
   detect_service_ports: ({ name }) => {
     const p = project(String(name));
     return p
-      ? runningServices(p).filter((s) => s.port).map((s) => ({ service: s.name, ports: [s.port] }))
+      ? runningServices(p)
+          .filter((s) => s.port)
+          .map((s) => ({ service: s.name, ports: [portIn(p, s.port)] }))
       : [];
   },
   start_log_streaming: ({ projectName }) =>

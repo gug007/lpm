@@ -76,6 +76,7 @@ import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
+import cx.lpm.mobile.core.protocol.McpServersInbound
 import cx.lpm.mobile.core.protocol.QueuedList
 import cx.lpm.mobile.core.protocol.RunAfterArmReply
 import cx.lpm.mobile.core.protocol.RunAfterList
@@ -83,6 +84,10 @@ import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
 import cx.lpm.mobile.core.protocol.TodoList
+import cx.lpm.mobile.core.protocol.UndoTurnPlanReply
+import cx.lpm.mobile.core.protocol.UndoTurnRedoReply
+import cx.lpm.mobile.core.protocol.UndoTurnReply
+import cx.lpm.mobile.core.protocol.UndoTurnsReply
 import java.time.Instant
 import kotlinx.serialization.json.JsonObject
 
@@ -367,7 +372,11 @@ abstract class LpmClientCallbacks {
     var onApnsToken: ((ok: Boolean) -> Unit)? = null
     var onPushToken: ((ok: Boolean) -> Unit)? = null
     var onAnswerAgent: ((reqId: String, error: String?) -> Unit)? = null
-    var onRewindAgent: ((reqId: String, error: String?) -> Unit)? = null
+    var onRewindAgent: ((reqId: String, error: String?, undo: String?) -> Unit)? = null
+    var onUndoTurns: ((reply: UndoTurnsReply) -> Unit)? = null
+    var onUndoTurnPlan: ((reply: UndoTurnPlanReply) -> Unit)? = null
+    var onUndoTurn: ((reply: UndoTurnReply) -> Unit)? = null
+    var onUndoTurnRedo: ((reply: UndoTurnRedoReply) -> Unit)? = null
     var onAgentStatus: ((reqId: String, reply: AgentStatusReply) -> Unit)? = null
 
     // The dialogs agents wait on, and the replies to picks from them: an `answerAgent`
@@ -413,6 +422,7 @@ abstract class LpmClientCallbacks {
     var onHistoryCreateFolder: ((folder: HistoryFolder?, error: String?) -> Unit)? = null
     var onRenameProject: ((project: String, error: String?) -> Unit)? = null
     var onSetProjectAbout: ((project: String, error: String?) -> Unit)? = null
+    var onSetCopyPorts: ((project: String, error: String?) -> Unit)? = null
     var onLinkIcon: ((url: String, icon: String?) -> Unit)? = null
     var onSetWorkStatus: ((project: String, error: String?) -> Unit)? = null
     var onSetAutoPull: ((project: String, error: String?) -> Unit)? = null
@@ -489,6 +499,7 @@ abstract class LpmClientCallbacks {
 
     // lpm commands: every reply and the `lpmCommandsChanged` push.
     var onLpmCommands: ((frame: LpmCommandsInbound) -> Unit)? = null
+    var onMcpServers: ((frame: McpServersInbound) -> Unit)? = null
 
     // Notes replies, each carrying the keys its request was addressed by (out of order).
     var onNotesChats: ((project: String, chats: List<NoteChat>, error: String?) -> Unit)? = null

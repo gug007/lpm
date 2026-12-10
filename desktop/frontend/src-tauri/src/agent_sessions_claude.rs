@@ -27,6 +27,14 @@ impl Candidate {
     pub(crate) fn path(&self) -> &Path {
         &self.path
     }
+
+    pub(crate) fn session_id(&self) -> &str {
+        &self.session_id
+    }
+
+    pub(crate) fn updated_at(&self) -> i64 {
+        self.updated_at
+    }
 }
 
 /// Candidates from every account's transcript dir, newest first. A session id

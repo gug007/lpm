@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.data.client.OkHttpTransport
 import cx.lpm.mobile.core.data.client.SocketTransport
 import cx.lpm.mobile.core.data.client.TailnetRouter
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
+import cx.lpm.mobile.core.data.commands.McpServersStore
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.dictation.DictationLink
 import cx.lpm.mobile.core.data.files.ProjectFilesStore
@@ -289,6 +290,10 @@ object DataModule {
     @Provides
     @IntoSet
     fun lpmCommandsStoreFactory(): SessionStore.Factory = SessionStore.Factory(::LpmCommandsStore)
+
+    @Provides
+    @IntoSet
+    fun mcpServersStoreFactory(): SessionStore.Factory = SessionStore.Factory(::McpServersStore)
 
     @Provides
     @IntoSet

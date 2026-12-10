@@ -82,6 +82,13 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
                 this.client?.requestProjects()
             }
         }
+        // Same for a refused choice of the copies' ports.
+        c.onSetCopyPorts = { _, error ->
+            if (error != null) {
+                session.alerts.showError(error)
+                this.client?.requestProjects()
+            }
+        }
         c.onWorkStatusPalette = { statuses, order ->
             mutable.update { it.copy(workStatuses = statuses, workStatusOrder = order) }
         }

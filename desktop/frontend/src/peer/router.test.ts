@@ -442,6 +442,23 @@ describe("a host project's files", () => {
     });
   });
 
+  // Reveal file opens an MCP server's file on the host.
+  it("marks the host paths of each MCP server's files", () => {
+    const file = "/Users/them/web/.mcp.json";
+    const list = {
+      hasProject: true,
+      servers: [{ key: "project:pg", sources: [{ id: "claude:project:", path: file }] }],
+      errors: [],
+    };
+    const marked = {
+      ...list,
+      servers: [{ key: "project:pg", sources: [{ id: "claude:project:", path: prefixRoot(SLUG, file) }] }],
+    };
+    for (const cmd of ["list_mcp_servers", "save_mcp_server", "remove_mcp_server", "set_mcp_server_enabled"]) {
+      expect(translateResult(cmd, SLUG, list)).toEqual(marked);
+    }
+  });
+
   it("forwards the host's memory saves under the project's name here", () => {
     expect(GLOBAL_PEER_EVENTS.has("memory-changed")).toBe(true);
     expect(translatePeerEventPayload("memory-changed", SLUG, "web")).toBe(prefixName(SLUG, "web"));

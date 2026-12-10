@@ -7,11 +7,8 @@
 // The file is large, rewritten often by every running Claude, and its key order
 // is the user's, so only the copy's entry is spliced in: every other value is
 // written back exactly as it was read.
-use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
-use serde_json::value::RawValue;
+use crate::jsonsplice::{write_if_unchanged, Ordered};
 use serde_json::Value;
-use std::borrow::Cow;
-use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -132,94 +129,6 @@ fn trusted(raw: &str) -> bool {
         .ok()
         .and_then(|v| v.get(TRUSTED).and_then(Value::as_bool))
         .unwrap_or(false)
-}
-
-/// Replaces the file the way Claude Code does (a temp file renamed over it),
-/// unless it changed since it was read; false means read it again. Not
-/// `fsatomic`: its fsync would sit between the check and the rename, and
-/// Claude Code's own write in that gap would be lost.
-fn write_if_unchanged(file: &Path, meta: &std::fs::Metadata, text: &str) -> Result<bool, String> {
-    let stamp = (meta.modified().ok(), meta.len());
-    let tmp = file.with_file_name(format!(
-        "{}.lpm.{}.tmp",
-        file.file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or(".claude.json"),
-        std::process::id()
-    ));
-    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    let _ = crate::fsperm::set_mode(&tmp, crate::fsperm::mode(meta));
-    let now = std::fs::metadata(file)
-        .ok()
-        .map(|m| (m.modified().ok(), m.len()));
-    if now != Some(stamp) {
-        let _ = std::fs::remove_file(&tmp);
-        return Ok(false);
-    }
-    std::fs::rename(&tmp, file).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        e.to_string()
-    })?;
-    Ok(true)
-}
-
-/// A JSON object's members in file order, each value as its original text,
-/// borrowed from the file until it is replaced.
-struct Ordered<'a>(Vec<(String, Cow<'a, str>)>);
-
-impl<'a> Ordered<'a> {
-    fn parse(text: &'a str) -> Result<Self, String> {
-        serde_json::from_str(text).map_err(|e| e.to_string())
-    }
-
-    /// A member's original text; None once it has been replaced.
-    fn raw(&self, key: &str) -> Option<&'a str> {
-        match self.0.iter().find(|(k, _)| k == key)?.1 {
-            Cow::Borrowed(text) => Some(text),
-            Cow::Owned(_) => None,
-        }
-    }
-
-    fn set(&mut self, key: &str, value: String) {
-        match self.0.iter_mut().find(|(k, _)| k == key) {
-            Some((_, v)) => *v = Cow::Owned(value),
-            None => self.0.push((key.to_string(), Cow::Owned(value))),
-        }
-    }
-
-    /// The object as `JSON.stringify(_, null, 2)` writes it at nesting `depth`.
-    fn text(&self, depth: usize) -> String {
-        if self.0.is_empty() {
-            return "{}".into();
-        }
-        let inner = "  ".repeat(depth + 1);
-        let members: Vec<String> = self
-            .0
-            .iter()
-            .map(|(k, v)| format!("{inner}{}: {v}", Value::String(k.clone())))
-            .collect();
-        format!("{{\n{}\n{}}}", members.join(",\n"), "  ".repeat(depth))
-    }
-}
-
-impl<'de> Deserialize<'de> for Ordered<'de> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct Members;
-        impl<'de> Visitor<'de> for Members {
-            type Value = Ordered<'de>;
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("a JSON object")
-            }
-            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Ordered<'de>, A::Error> {
-                let mut members = Vec::new();
-                while let Some((k, v)) = map.next_entry::<String, &'de RawValue>()? {
-                    members.push((k, Cow::Borrowed(v.get())));
-                }
-                Ok(Ordered(members))
-            }
-        }
-        d.deserialize_map(Members)
-    }
 }
 
 #[cfg(test)]

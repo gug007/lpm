@@ -13,6 +13,8 @@ struct ConversationStopRecapCard: View {
     let onContinue: () -> Void
     /// Asks to go back to before a prompt; nil where the agent can't.
     let onRewind: ((ConversationItem) -> Void)?
+    /// The tab, for undoing the turn from the files lpm saved before it.
+    let source: AnswerSource
 
     private static let shownNames = 3
 
@@ -60,6 +62,9 @@ struct ConversationStopRecapCard: View {
                     if let rewind = onRewind, let prompt = recap.prompt, recap.changes != nil {
                         Button("Undo Edits…") { rewind(prompt) }
                             .font(.footnote.weight(.semibold))
+                    }
+                    if let undo = TurnUndo(recap.prompt) {
+                        ConversationUndoTurnButton(undo: undo, source: source, held: false)
                     }
                 }
                 .padding(.top, 4)

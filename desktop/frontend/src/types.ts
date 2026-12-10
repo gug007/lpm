@@ -13,7 +13,10 @@ export interface ServiceInfo {
   cmdLinux?: string;
   cmdWindows?: string;
   cwd: string;
+  // The port this project runs it on: in a copy with its own ports, moved.
   port: number;
+  // `port` as written, when a copy runs it on its own port instead.
+  configPort?: number;
   portConflict?: ActionPortConflict;
   env?: Record<string, string>;
   dependsOn?: string[];
@@ -325,6 +328,11 @@ export interface ProjectInfo {
   claudeAccounts?: string[];
   // The project's own auto pull choice; absent follows its parent, then Settings.
   autoPull?: boolean;
+  // How far apart each copy's ports sit, when its original gives copies their
+  // own (on the original and every copy). Absent: copies share the original's.
+  copyPorts?: number;
+  // How far this copy's ports moved.
+  portOffset?: number;
 }
 
 // What a project's new Claude sessions use, as written by the project menu.

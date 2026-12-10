@@ -24,6 +24,9 @@ struct ConversationItem: Identifiable, Equatable {
     let turn: ConversationTurnStats?
     /// On a prompt lpm typed in: where it came from.
     let origin: PromptOrigin?
+    /// On a prompt: lpm's copy of the files from as its turn started, which undoing
+    /// the turn names. Nil when lpm has none, once the turn is undone, or from older Macs.
+    let checkpoint: String?
 
     var tool: ConversationTool? {
         if case .tool(let tool) = kind { return tool }
@@ -66,6 +69,7 @@ struct ConversationItem: Identifiable, Equatable {
         media = (o["media"] as? [[String: Any]] ?? []).compactMap(ConversationMedia.init)
         turn = (o["turn"] as? [String: Any]).map(ConversationTurnStats.init)
         origin = PromptOrigin(o["origin"] as? [String: Any])
+        checkpoint = (o["checkpoint"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let text = o["text"] as? String ?? ""
         switch o["kind"] as? String {
         case "prompt": kind = .prompt(text: text, images: o["images"] as? Int ?? 0)

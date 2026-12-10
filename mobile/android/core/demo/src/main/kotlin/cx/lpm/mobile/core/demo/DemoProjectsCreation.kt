@@ -206,11 +206,15 @@ internal fun DemoServer.demoAddProject(name: String, copyOf: String?) {
     if (world.projectIndex(name) != null) return
     val original = copyOf?.let { world.project(it) }
     if (copyOf != null && original != null) {
+        // A copy of a copy is another copy of the original, as on the Mac.
+        val root = world.originalName(copyOf)
         val p = original.deepCopy()
         p.name = name
         p.label = name
         p.about = ""
-        p.parentName = copyOf
+        p.parentName = root
+        p.copyPorts = null
+        p.copySlot = world.freeCopySlot(root)
         p.running = false
         p.activeProfile = ""
         for (s in p.services) s.stop()

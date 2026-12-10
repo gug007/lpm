@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.model.ConversationLimitMove
 import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.ReplyFooter
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.TurnUndo
 
 /** What a conversation's rows do beyond showing themselves. */
 @Stable
@@ -44,6 +45,13 @@ internal class ConversationActions(
     val agent: String? = null,
     /** Asks to go back to before a prompt; null unless Claude Code is between turns. */
     val onRewind: ((ConversationItem) -> Unit)? = null,
+    /**
+     * Undoes a finished turn from the files lpm saved before it, or while `held`, the agent
+     * at work, says to wait; null where the Mac can't.
+     */
+    val onUndoTurn: ((undo: TurnUndo, held: Boolean) -> Unit)? = null,
+    /** The tab's undo is asking the Mac what it would do. */
+    val undoChecking: () -> Boolean = { false },
     /**
      * Continue the session up to the end of an entry's turn, by its id, in a new tab or
      * a copy of the project; null where it can't fork there.

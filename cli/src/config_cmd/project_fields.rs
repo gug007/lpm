@@ -159,3 +159,22 @@ pub(super) fn validate_worktree_files(root: &Mapping, report: &mut Report) {
         }
     }
 }
+
+// copyports.rs: `copyPorts` is true or the step between copies' ports, and
+// `copySlot` is the number lpm gives each copy.
+pub(super) fn validate_copy_ports(root: &Mapping, report: &mut Report) {
+    if let Some(value) = root.get(Value::String("copyPorts".into())) {
+        let off = value.as_bool() == Some(false);
+        if !off && crate::copyports::step_of(Some(value)).is_none() {
+            report.error(
+                "config.copyPorts",
+                "expected true, false, or a step from 1 to 65534",
+            );
+        }
+    }
+    if let Some(value) = root.get(Value::String("copySlot".into())) {
+        if crate::copyports::slot_of(Some(value)).is_none() {
+            report.error("config.copySlot", "expected a whole number from 1");
+        }
+    }
+}

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -16,6 +17,10 @@ import cx.lpm.mobile.core.navigation.CommandFolderKey
 import cx.lpm.mobile.core.navigation.CommandsKey
 import cx.lpm.mobile.core.navigation.OtherSkillsKey
 import cx.lpm.mobile.feature.commands.editor.CommandEditorSheet
+import cx.lpm.mobile.feature.commands.mcp.McpServersHost
+import cx.lpm.mobile.feature.commands.mcp.McpServersViewModel
+import cx.lpm.mobile.feature.commands.mcp.SkillsView
+import cx.lpm.mobile.feature.commands.mcp.SkillsViewSwitch
 import cx.lpm.mobile.feature.commands.ui.BackButton
 import cx.lpm.mobile.feature.commands.ui.rememberCommandsPage
 
@@ -58,6 +63,22 @@ internal fun CommandsHost(
         creationCallback = { it.create(project, session) }
     )
 ) {
+    val mcp = hiltViewModel<McpServersViewModel, McpServersViewModel.Factory>(
+        key = "mcp:$project",
+        creationCallback = { it.create(project, session) }
+    )
+    var shown by rememberSaveable { mutableStateOf(SkillsView.Skills) }
+    // The title switches between the skills and the MCP servers, as the desktop's Skills
+    // tab does, once the Mac keeps MCP servers.
+    val title: (@Composable () -> Unit)? = if (mcp.available) {
+        { SkillsViewSwitch(shown) { shown = it } }
+    } else {
+        null
+    }
+    if (title != null && shown == SkillsView.Mcp) {
+        McpServersHost(project, session, title, leading, modifier, inSheet, mcp)
+        return
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val page = rememberCommandsPage(viewModel.watch)
     var dialog by remember { mutableStateOf<FolderDialog?>(null) }
@@ -80,7 +101,8 @@ internal fun CommandsHost(
             deleteFolder = { dialog = FolderDialog.Delete(it) },
             pickScope = viewModel::pick,
             retry = viewModel::retry
-        )
+        ),
+        titleContent = title
     )
 
     FolderDialogs(

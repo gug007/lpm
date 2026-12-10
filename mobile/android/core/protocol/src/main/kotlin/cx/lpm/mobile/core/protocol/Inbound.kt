@@ -259,6 +259,9 @@ sealed interface Inbound {
     // A setProjectAbout reply, settled like a rename.
     data class SetProjectAbout(val project: String, val error: String?) : Inbound
 
+    // A setCopyPorts reply; the list refreshes off the projects-changed push.
+    data class SetCopyPorts(val project: String, val error: String?) : Inbound
+
     // A link's site icon as a data URL; null when the site has none.
     data class LinkIcon(val url: String, val icon: String?) : Inbound
     data class SetWorkStatus(val project: String, val error: String?) : Inbound
@@ -444,8 +447,10 @@ sealed interface Inbound {
     data class PushToken(val ok: Boolean) : Inbound
     data class AnswerAgent(val reqId: String, val error: String?) : Inbound
 
-    // How a rewind to before a prompt went; `error` is a sentence to show.
-    data class RewindAgent(val reqId: String, val error: String?) : Inbound
+    // How a rewind to before a prompt went; `error` is a sentence to show. `undo` brings
+    // back the files lpm put back, when it did.
+    data class RewindAgent(val reqId: String, val error: String?, val undo: String? = null) :
+        Inbound
 
     // What Claude Code's /status says, or why it couldn't be read.
     data class AgentStatus(val reqId: String, val reply: AgentStatusReply) : Inbound

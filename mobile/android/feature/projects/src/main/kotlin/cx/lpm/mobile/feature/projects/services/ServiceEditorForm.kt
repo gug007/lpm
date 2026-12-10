@@ -72,7 +72,10 @@ fun ServiceForm(
     }
     ListSection(
         header = stringResource(ProjectsR.string.service_advanced),
-        headerStyle = ListHeaderStyle.Title
+        headerStyle = ListHeaderStyle.Title,
+        footer = state.runsOn?.let {
+            stringResource(ProjectsR.string.service_port_moved, it.toString())
+        }
     ) {
         LabeledField(
             title = stringResource(ProjectsR.string.service_cwd),

@@ -13,6 +13,8 @@ import { HowItWorks } from "@/components/home/how-it-works";
 import { PairedDevices } from "@/components/home/paired-devices";
 import { Personas } from "@/components/home/personas";
 import { NEEDS_YOU_CLIP } from "@/components/home/phone-clip";
+import { PhonePath } from "@/components/home/phone-path";
+import { PhoneWrapUp } from "@/components/home/phone-wrap-up";
 import { getReleaseSummary } from "@/lib/release-verification";
 import { jsonLdString, youtubeLessonJsonLd } from "@/lib/structured-data";
 
@@ -42,17 +44,19 @@ export default async function HomePage() {
       <Hero />
       <DemoSection firstScreen clip={NEEDS_YOU_CLIP} />
       <Personas />
-      <BeforeAfter />
-      <ChatView />
-      <CtaBand />
-      <HowItWorks />
-      <PairedDevices />
-      <Features />
-      <HomeFaq />
-      <Contributors />
-      <Downloads release={release}>
-        <DownloadSafety />
-      </Downloads>
+      <PhonePath summary={<PhoneWrapUp />}>
+        <BeforeAfter />
+        <ChatView />
+        <CtaBand />
+        <HowItWorks />
+        <PairedDevices />
+        <Features />
+        <HomeFaq />
+        <Contributors />
+        <Downloads release={release}>
+          <DownloadSafety />
+        </Downloads>
+      </PhonePath>
     </>
   );
 }

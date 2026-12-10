@@ -1,12 +1,14 @@
 import Foundation
 
-/// What a finished turn came to, under its last entry: how long the agent worked and
-/// the files it changed.
+/// What a finished turn came to, under its last entry: how long the agent worked, the
+/// files it changed, and undoing it.
 struct ConversationTurnEnd: Equatable {
     /// The turn's prompt.
     let turn: String
     let worked: TimeInterval?
     let changes: ConversationChanges?
+    /// lpm saved the files before the turn, so it can be undone.
+    var undo: TurnUndo? = nil
 }
 
 /// The files a turn changed, added up from its edits.
@@ -165,8 +167,9 @@ extension ConversationRow {
     private static func turnEnd(_ turn: ArraySlice<ConversationItem>, worked: TimeInterval?) -> ConversationTurnEnd? {
         guard let prompt = turn.first, prompt.startsTurn, turn.count > 1 else { return nil }
         let changes = ConversationChanges(turn)
-        guard worked != nil || changes != nil else { return nil }
-        return ConversationTurnEnd(turn: prompt.id, worked: worked, changes: changes)
+        let undo = TurnUndo(prompt)
+        guard worked != nil || changes != nil || undo != nil else { return nil }
+        return ConversationTurnEnd(turn: prompt.id, worked: worked, changes: changes, undo: undo)
     }
 }
 

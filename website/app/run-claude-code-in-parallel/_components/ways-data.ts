@@ -89,7 +89,11 @@ export const WAY_ROWS: WayRow[] = [
     ],
   },
   {
-    label: "Ports, databases, Docker",
+    label: "Own ports",
+    cells: ["No", "Optional, off by default", "Optional, off by default"],
+  },
+  {
+    label: "Databases, Docker",
     cells: ["Shared", "Shared", "Shared"],
   },
   {
