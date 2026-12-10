@@ -1,0 +1,60 @@
+# Messages lists what each agent tab said, read or not, and opens each to read.
+# Marking one unread brings it to the Replies strip above the projects; Mark as
+# Read on the reply clears it there, as opening its tab would.
+appId: cx.lpm.mobile
+name: 219-messages
+tags: [demo, projects]
+---
+- runFlow: subflows/enter-demo.yaml
+- extendedWaitUntil:
+    visible: "Remove unused deps.*"
+    timeout: 5000
+- assertNotVisible: "Replies"
+- runFlow: subflows/open-more-menu.yaml
+- tapOn: "Messages"
+# The answers arrive once the transcripts settle, a couple of seconds after the list.
+- extendedWaitUntil:
+    visible: ".*safe to merge.*"
+    timeout: 10000
+- assertVisible: "Read"
+- assertVisible: "Dark mode for settings"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-messages
+- tapOn: "Dark mode for settings"
+- extendedWaitUntil:
+    visible: "Mark as Unread"
+    timeout: 5000
+- assertVisible: ".*Appearance.*"
+- assertVisible: "Open Tab in mobile-app"
+- takeScreenshot: 2-reply-read
+- tapOn: "Mark as Unread"
+- extendedWaitUntil:
+    visible: "Mark as Read"
+    timeout: 5000
+- takeScreenshot: 3-reply-unread
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Unread · 1"
+    timeout: 5000
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Replies"
+    timeout: 5000
+- assertVisible: "See All"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-replies-strip
+- tapOn: ".*Want me to add the same override.*"
+- extendedWaitUntil:
+    visible: "Mark as Read"
+    timeout: 5000
+- tapOn: "Mark as Read"
+- extendedWaitUntil:
+    visible: "Mark as Unread"
+    timeout: 5000
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Remove unused deps.*"
+    timeout: 5000
+- assertNotVisible: "Replies"

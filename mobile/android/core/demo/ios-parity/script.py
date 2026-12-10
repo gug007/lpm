@@ -967,6 +967,11 @@ at(107400, 'mcpServerSave', project='storefront', reqId='m19', server=mcp_server
     headers=[mcp_entry('Authorization', 'Bearer abc123'), mcp_entry('X-Team', 'core')], agents=['claude']))
 at(107500, 'mcpServers', project='blog', reqId='m20')
 at(107500, 'mcpServer', project='blog', key='global:linear', reqId='m21')
+# kept answers: the seeded ones, and what the scripted session printed
+at(700, 'answers', id='demo-mobile-app-claude', project='mobile-app', limit=1, reqId='a1')
+at(700, 'answers', id='demo-mobile-app-codex', project='mobile-app', limit=0)
+at(700, 'answers', id='nope', project='mobile-app', reqId=4)
+at(107000, 'answers', id='demo-storefront-claude', project='storefront', limit=50, reqId='a2')
 steps.append({'at': 110000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:

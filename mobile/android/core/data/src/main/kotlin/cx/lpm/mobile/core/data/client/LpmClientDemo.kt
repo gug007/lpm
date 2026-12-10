@@ -36,6 +36,7 @@ internal fun LpmClient.connectDemo() {
             putJsonArray("features") {
                 add(LpmClient.FILE_UPLOAD_FEATURE)
                 add(LpmClient.SERVICE_LOGS_WATCH_FEATURE)
+                add(LpmClient.AGENT_ANSWERS_FEATURE)
                 add(LpmClient.ANSWER_AGENT_FEATURE)
                 add(LpmClient.AGENT_CONVERSATION_FEATURE)
                 add(LpmClient.CONVERSATION_AGENTS_FEATURE)

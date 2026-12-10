@@ -1,0 +1,202 @@
+package cx.lpm.mobile.feature.projects.replies
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.EmptyState
+import cx.lpm.mobile.core.designsystem.component.GlassIconButton
+import cx.lpm.mobile.core.designsystem.component.LpmTopBar
+import cx.lpm.mobile.core.designsystem.component.MarkdownText
+import cx.lpm.mobile.core.designsystem.component.MessageReading
+import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentReply
+import cx.lpm.mobile.core.navigation.ReplyKey
+import cx.lpm.mobile.core.ui.tickingNow
+import cx.lpm.mobile.feature.projects.ProjectsSlots
+import cx.lpm.mobile.feature.projects.R
+
+/** What a reply's screen does besides reading it aloud. */
+@Immutable
+class ReplyActions(
+    val back: () -> Unit = {},
+    val markRead: () -> Unit = {},
+    val markUnread: () -> Unit = {},
+    val openTab: (AgentReply) -> Unit = {}
+)
+
+@Composable
+fun ReplyRoute(
+    key: ReplyKey,
+    onBack: () -> Unit,
+    onOpenTab: (AgentReply) -> Unit,
+    modifier: Modifier = Modifier,
+    slots: ProjectsSlots = ProjectsSlots(),
+    viewModel: ReplyViewModel = hiltViewModel<ReplyViewModel, ReplyViewModel.Factory>(
+        creationCallback = { it.create(key) }
+    )
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val haptics = LocalHapticFeedback.current
+    fun tap() = haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+    val reply = state.reply
+    val text = reply?.text
+    val reading = if (reply != null && text != null) {
+        slots.messageReading?.invoke(
+            "reply:" + reply.id,
+            reply.row.title,
+            reply.project,
+            text,
+            key.session
+        )
+    } else {
+        null
+    }
+    ReplyScreen(
+        state = state,
+        reading = reading,
+        modifier = modifier,
+        actions = ReplyActions(
+            back = onBack,
+            markRead = {
+                tap()
+                viewModel.markRead()
+            },
+            markUnread = {
+                tap()
+                viewModel.markUnread()
+            },
+            openTab = onOpenTab
+        ),
+        speechBar = { slots.speechBar(LpmTheme.colors.systemGroupedBackground) }
+    )
+}
+
+/**
+ * A reply (iOS `ReplyScreen`): its state, title and whose it is, Listen, the answer as
+ * Markdown, Mark as Read or Unread, and its tab to open; "Reply Gone" once its agent is.
+ */
+@Composable
+fun ReplyScreen(
+    state: ReplyUiState,
+    reading: MessageReading?,
+    modifier: Modifier = Modifier,
+    actions: ReplyActions = ReplyActions(),
+    speechBar: @Composable () -> Unit = {}
+) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(LpmTheme.colors.systemGroupedBackground)
+    ) {
+        LpmTopBar(
+            title = stringResource(R.string.reply_title),
+            leading = {
+                GlassIconButton(
+                    icon = painterResource(DesignR.drawable.ic_arrow_back_ios_new),
+                    contentDescription = stringResource(R.string.messages_back),
+                    onClick = actions.back
+                )
+            }
+        )
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            val reply = state.reply
+            when {
+                reply != null -> ReplyContent(reply, state, reading, actions)
+
+                state.loaded -> EmptyState(
+                    title = stringResource(R.string.reply_gone),
+                    icon = painterResource(DesignR.drawable.ic_inbox),
+                    description = stringResource(R.string.reply_gone_hint),
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+        }
+        Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { speechBar() }
+    }
+}
+
+@Composable
+private fun ReplyContent(
+    reply: AgentReply,
+    state: ReplyUiState,
+    reading: MessageReading?,
+    actions: ReplyActions
+) {
+    val now = tickingNow()
+    val colors = LpmTheme.colors
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+    ) {
+        ReplyStateChip(reply, now)
+        Text(
+            text = reply.row.title,
+            style = LpmTheme.typography.title2.copy(fontWeight = FontWeight.Bold),
+            color = colors.label,
+            modifier = Modifier.padding(top = 10.dp)
+        )
+        Text(
+            text = stringResource(
+                R.string.reply_meta,
+                reply.project,
+                reply.row.provider,
+                AgentReply.ago(now - reply.at)
+            ),
+            style = LpmTheme.typography.subheadline,
+            color = colors.secondaryLabel,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        val text = reply.text
+        if (text != null) {
+            reading?.let { ReplyListenButton(it, Modifier.padding(top = 14.dp)) }
+            MarkdownText(text = text, labels = true, modifier = Modifier.padding(top = 16.dp))
+        } else {
+            Text(
+                text = stringResource(R.string.reply_not_here, state.deviceNoun),
+                style = LpmTheme.typography.body,
+                color = colors.secondaryLabel,
+                modifier = Modifier.padding(top = 16.dp)
+            )
+        }
+        ReplyReadControl(
+            state = state,
+            onMarkRead = actions.markRead,
+            onMarkUnread = actions.markUnread,
+            modifier = Modifier.padding(top = 24.dp)
+        )
+        ReplyOpenTabRow(
+            reply = reply,
+            onClick = { actions.openTab(reply) },
+            modifier = Modifier.padding(top = 10.dp)
+        )
+    }
+}

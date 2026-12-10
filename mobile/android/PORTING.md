@@ -55,7 +55,9 @@ side by side (see `mobile/parity/README.md`).
   them." under it; that notification's text can't wear the widget's state colors and
   marks, so its accent color carries the state and a tab with a problem reads
   "problem" before its time; a finished agent under a project archives on a full swipe
-  (`SwipeToDismissBox`), where iOS can also stop halfway on an Archive button; Android has
+  (`SwipeToDismissBox`), where iOS can also stop halfway on an Archive button; a reply in
+  Messages swipes open onto its Mark as Read or Mark as Unread button (`SwipeActionsBox`),
+  where a full swipe on iOS also marks it; Android has
   no Focus filters, so the Quiet hours footer ends after its first sentence, and quiet
   notifications go to a "Quiet hours" channel without sound or heads-up where iOS delivers
   them passively; the app lock checks with the phone's screen lock (fingerprint, face or

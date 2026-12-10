@@ -19,6 +19,7 @@ import cx.lpm.mobile.core.data.machines.MachineSection
 import cx.lpm.mobile.core.data.machines.PairedMachineFeeds
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.projects.agentReplies
 import cx.lpm.mobile.core.data.projects.archiveAgent
 import cx.lpm.mobile.core.data.projects.canArchiveAgents
 import cx.lpm.mobile.core.data.projects.canEditAbout
@@ -43,6 +44,7 @@ import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.model.AboutLink
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
@@ -87,6 +89,12 @@ class ProjectsViewModel @Inject constructor(
     val alerts: StateFlow<SessionAlerts.Alerts> = session.alerts.alerts
 
     val linkIcons: StateFlow<Map<String, SiteIcon>> = icons.icons
+
+    /** The replies not read yet, for the strip over the list and the More menu's count. */
+    val unreadReplies: StateFlow<List<AgentReply>> = session.agentReplies(clock)
+        .map { replies -> replies.filter { it.unread } }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val link: Flow<Pair<LinkState, LinkView>> =
         combine(session.link.state, session.link.views, ::Pair)

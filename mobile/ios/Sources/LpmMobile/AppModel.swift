@@ -385,6 +385,9 @@ final class AppModel {
     @ObservationIgnored var pendingAgentPrompt: [String: String] = [:]
     // The finish each tab's answer was last asked for, by when it ended.
     @ObservationIgnored var keepingAnswers: [String: Int] = [:]
+    // This Mac's kept answers by terminal id, for Replies and Messages.
+    var replyAnswers: [String: AgentAnswerStore.Answer] = [:]
+    @ObservationIgnored var replyAnswersMac: String?
 
     // MARK: git review state
 
@@ -963,7 +966,10 @@ final class AppModel {
         client?.inForeground = active
         visitSession?.setInForeground(active)
         syncMachineFeeds()
-        if active { machineFeeds.retryNow() }
+        if active {
+            machineFeeds.retryNow()
+            loadReplyAnswers()
+        }
     }
 
     func reconnectIfNeeded() {
@@ -1559,6 +1565,8 @@ final class AppModel {
         undoTurns.reset()
         pendingAgentPrompt = [:]
         keepingAnswers = [:]
+        replyAnswers = [:]
+        replyAnswersMac = nil
     }
 
     // MARK: push notifications

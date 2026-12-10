@@ -80,7 +80,8 @@ internal fun weeklyLimitStop(nowS: Long): Dict = mapOf(
 
 /**
  * Agents opened earlier and kept, muted, under their projects: two finished turns in
- * mobile-app and a weekly limit in design-system, each in a tab of its own.
+ * mobile-app, with the answers they ended on for Messages, and a weekly limit in
+ * design-system, each in a tab of its own.
  */
 internal fun DemoWorld.seedSeenAgents(nowMs: Long) {
     val minute = 60_000L
@@ -161,6 +162,26 @@ internal fun DemoWorld.seedSeenAgents(nowMs: Long) {
             "notice" to "error",
             "text" to "You've hit your weekly limit",
             "at" to stoppedAt
+        )
+    )
+    agentAnswers["demo-mobile-app-claude"] = mutableListOf(
+        DemoWorld.AgentAnswer(
+            text = "Settings now follows the system appearance, with its own override.\n\n" +
+                "- An **Appearance** row with System, Light and Dark\n" +
+                "- Colors come from the theme tokens, so nothing is hard-coded\n" +
+                "- Snapshot tests cover both themes\n\n" +
+                "Want me to add the same override to onboarding?",
+            at = nowMs - 9 * minute
+        )
+    )
+    agentAnswers["demo-mobile-app-codex"] = mutableListOf(
+        DemoWorld.AgentAnswer(
+            text = "Removed 4 unused packages from package.json.\n\n" +
+                "- `moment`, `classnames`, `uuid` and `lodash.debounce`\n" +
+                "- The lockfile is 1,200 lines shorter\n" +
+                "- Build and tests pass\n\n" +
+                "Nothing imports them any more, so this is safe to merge.",
+            at = nowMs - 41 * minute
         )
     )
     project("mobile-app")?.seen = listOf(

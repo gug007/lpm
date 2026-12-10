@@ -116,6 +116,9 @@
 {"at": 700, "frame": {"t": "gitGenPr", "project": "storefront"}}
 {"at": 700, "frame": {"t": "gitGenPr", "project": "blog"}}
 {"at": 700, "frame": {"t": "gitReviewThreads", "project": "storefront", "number": 42}}
+{"at": 700, "frame": {"t": "answers", "id": "demo-mobile-app-claude", "project": "mobile-app", "limit": 1, "reqId": "a1"}}
+{"at": 700, "frame": {"t": "answers", "id": "demo-mobile-app-codex", "project": "mobile-app", "limit": 0}}
+{"at": 700, "frame": {"t": "answers", "id": "nope", "project": "mobile-app", "reqId": 4}}
 {"at": 800, "frame": {"t": "jobs"}}
 {"at": 800, "frame": {"t": "jobHistory", "project": "storefront", "jobId": "nightly-tests"}}
 {"at": 800, "frame": {"t": "jobConfig", "project": "blog", "jobId": "weekly-deps"}}
@@ -953,6 +956,7 @@
 {"at": 107000, "frame": {"t": "mcpServer", "project": "storefront", "key": "project:postgres", "reqId": "m4"}}
 {"at": 107000, "frame": {"t": "mcpServer", "project": "storefront", "key": "global:figma", "reqId": "m5"}}
 {"at": 107000, "frame": {"t": "mcpServer", "project": "storefront", "key": "global:gone", "reqId": "m6"}}
+{"at": 107000, "frame": {"t": "answers", "id": "demo-storefront-claude", "project": "storefront", "limit": 50, "reqId": "a2"}}
 {"at": 107100, "frame": {"t": "mcpServerEnabled", "project": "storefront", "key": "global:context7", "on": false, "reqId": "m7"}}
 {"at": 107100, "frame": {"t": "mcpServerEnabled", "project": "storefront", "key": "global:context7", "on": false, "agent": "codex", "reqId": "m8"}}
 {"at": 107100, "frame": {"t": "mcpServerEnabled", "project": "storefront", "key": "project:postgres", "on": false, "reqId": "m9"}}

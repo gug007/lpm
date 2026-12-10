@@ -46,6 +46,7 @@ class DemoServer(
         registerConversationHandlers()
         registerUndoTurnHandlers()
         registerMcpServerHandlers()
+        registerAnswersHandlers()
         registerAgentStatusHandlers()
         registerQueuedHandlers()
         registerGitHandlers()

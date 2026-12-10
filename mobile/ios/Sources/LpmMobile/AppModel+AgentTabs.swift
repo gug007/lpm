@@ -56,17 +56,36 @@ extension AppModel {
     /// The Mac's live list: what's kept of projects it no longer has goes, and the
     /// answers of turns that finished meanwhile are asked for.
     func keepAgentTabs(of list: [Project]) {
+        if demoMode {
+            keepFinishedAnswers(list)
+            return
+        }
         guard keepsAgentTabs, let id = activeMacId else { return }
         link.agentTabs.keep(Set(list.map(\.name)), for: id)
+        if replyAnswersMac != answersMac { loadReplyAnswers() }
         keepFinishedAnswers(list)
+    }
+
+    /// Whose answers `replyAnswers` holds: the Mac's, or the demo's, which stay in memory.
+    private var answersMac: String? { demoMode ? "demo" : activeRecord.map(agentWidgetId) }
+
+    /// Read the answers kept for this Mac, which the notification extension adds to
+    /// while the app is away, into `replyAnswers`.
+    func loadReplyAnswers() {
+        guard keepsAgentTabs, let mac = answersMac else { return }
+        replyAnswersMac = mac
+        Task { @MainActor in
+            let answers = await keptAnswers(mac)
+            guard mac == answersMac, replyAnswers != answers else { return }
+            replyAnswers = answers
+        }
     }
 
     /// Ask for the answer of each turn that finished since the phone last had one, a
     /// few at a time: the newest are the ones worth reading later.
     func keepFinishedAnswers(_ list: [Project]) {
-        guard keepsAgentTabs, let record = activeRecord,
+        guard keepsAgentTabs || demoMode, let mac = answersMac,
               client?.hostFeatures.contains(LpmClient.agentAnswersFeature) == true else { return }
-        let mac = agentWidgetId(record)
         let finished = list.filter { !$0.isRemote }.flatMap { project in
             (project.statusEntries + project.seenEntries)
                 .filter { $0.value == "Done" && !$0.paneID.isEmpty && $0.hasTranscript }
@@ -77,19 +96,24 @@ extension AppModel {
         guard !newest.isEmpty else { return }
         for item in newest { keepingAnswers[item.source.terminal] = item.at }
         Task { @MainActor in
-            let known = await keptAnswers(mac)
+            let known = demoMode ? replyAnswers : await keptAnswers(mac)
             let due = newest.filter { known[$0.source.terminal]?.lacks($0.at) ?? true }
             guard !due.isEmpty else { return }
             // The transcript settles a moment after the finish is reported.
             try? await Task.sleep(for: .seconds(2))
             var answers: [String: AgentAnswerStore.Answer] = [:]
             for item in due {
-                guard mac == activeRecord.map(agentWidgetId), connection == .ready else { break }
+                guard mac == answersMac, connection == .ready else { break }
                 guard let answer = try? await recentAnswers(item.source, limit: 1).first else { continue }
                 answers[item.source.terminal] = AgentAnswerStore.Answer(text: answer.text, at: item.at)
             }
-            guard mac == activeRecord.map(agentWidgetId) else { return }
+            guard mac == answersMac, !answers.isEmpty else { return }
+            if demoMode {
+                replyAnswers.merge(answers) { $1 }
+                return
+            }
             await Task.detached { [answers] in AgentAnswerStore.record(mac: mac, answers) }.value
+            loadReplyAnswers()
         }
     }
 }

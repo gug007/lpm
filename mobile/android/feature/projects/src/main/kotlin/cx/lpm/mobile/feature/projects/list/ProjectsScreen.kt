@@ -41,11 +41,14 @@ import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R as ProjectsR
+import cx.lpm.mobile.feature.projects.replies.RepliesStrip
+import cx.lpm.mobile.feature.projects.replies.RepliesStripActions
 import cx.lpm.mobile.feature.projects.ui.TipCard
 import cx.lpm.mobile.feature.projects.ui.UndoBar
 import java.time.Instant
@@ -80,14 +83,16 @@ fun ProjectsScreen(
     onUndoArchive: () -> Unit = {},
     onCloseTip: (AppTip) -> Unit = {},
     talkButton: (@Composable () -> Unit)? = null,
-    slots: ProjectsSlots = ProjectsSlots()
+    slots: ProjectsSlots = ProjectsSlots(),
+    unreadReplies: List<AgentReply> = emptyList(),
+    repliesActions: RepliesStripActions = RepliesStripActions()
 ) {
     Column(
         modifier
             .fillMaxSize()
             .background(LpmTheme.colors.systemGroupedBackground)
     ) {
-        ProjectsHeader(state, menuActions, macActions, onExitDemo, talkButton)
+        ProjectsHeader(state, unreadReplies.size, menuActions, macActions, onExitDemo, talkButton)
         if (!state.listIsEmpty) slots.connectionStatusBar(SessionKey.Live)
         Box(
             Modifier
@@ -98,8 +103,15 @@ fun ProjectsScreen(
                 state = state,
                 refreshing = refreshing,
                 onRefresh = onRefresh,
-                actions = ListActions(rowActions, folderActions, machineActions, onCloseTip),
-                slots = slots
+                actions = ListActions(
+                    rowActions,
+                    folderActions,
+                    machineActions,
+                    onCloseTip,
+                    repliesActions
+                ),
+                slots = slots,
+                unreadReplies = unreadReplies
             )
             if (state.listIsEmpty) {
                 val issue = state.issue
@@ -149,6 +161,7 @@ private fun archivedMessage(pending: PendingAgentArchive): String {
 @Composable
 private fun ProjectsHeader(
     state: ProjectsUiState,
+    repliesUnread: Int,
     menuActions: ProjectsMenuActions,
     macActions: MacSwitcherActions,
     onExitDemo: () -> Unit,
@@ -161,6 +174,7 @@ private fun ProjectsHeader(
             trailing = {
                 ProjectsMoreButton(
                     automationsUnread = state.automationsUnread,
+                    repliesUnread = repliesUnread,
                     todosOpen = state.todosOpen,
                     actions = menuActions
                 )
@@ -190,7 +204,8 @@ private class ListActions(
     val rows: ProjectRowActions,
     val folders: FolderActions,
     val machines: MachineActions,
-    val closeTip: (AppTip) -> Unit
+    val closeTip: (AppTip) -> Unit,
+    val replies: RepliesStripActions
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -201,6 +216,7 @@ private fun ProjectsList(
     onRefresh: () -> Unit,
     actions: ListActions,
     slots: ProjectsSlots,
+    unreadReplies: List<AgentReply>,
     modifier: Modifier = Modifier
 ) {
     val scroll = rememberScrollState()
@@ -222,6 +238,7 @@ private fun ProjectsList(
                 state.tip?.let { tip ->
                     ListSection { TipCard(tip, onClose = { actions.closeTip(tip) }) }
                 }
+                if (unreadReplies.isNotEmpty()) RepliesStrip(unreadReplies, actions.replies)
                 if (state.pinned.isNotEmpty()) {
                     ListSection(
                         header = stringResource(ProjectsR.string.projects_pinned),

@@ -149,8 +149,10 @@ internal fun DemoServer.claudeRespond(
     val stops = term.stops
     pushAfter(1.1) {
         if (demoTerminal(id)?.stops != stops) return@pushAfter null
-        val text = drawnAck(ack) + "\r\n\r\n$BOLD>$RESET "
+        val drawn = drawnAck(ack)
+        val text = drawn + "\r\n\r\n$BOLD>$RESET "
         appendBuffer(id, text)
+        demoRecordAnswer(id, drawn)
         demoConversationText(id, ack)
         updateTerminal(id) { it.responding = false }
         world.askForms = asking?.let { world.askForms + (id to it) } ?: (world.askForms - id)
@@ -174,6 +176,7 @@ internal fun DemoServer.startClaudeScript(id: String) {
         pushAfter(at) {
             if (demoTerminal(id)?.stops != stops) return@pushAfter null
             appendBuffer(id, text)
+            if (text.startsWith(TEXT_DOT)) demoRecordAnswer(id, text)
             demoConversationStep(id, i)
             if (!last) return@pushAfter mapOf("t" to "o", "id" to id, "d" to text)
             updateTerminal(id) { it.scriptFinished = true }

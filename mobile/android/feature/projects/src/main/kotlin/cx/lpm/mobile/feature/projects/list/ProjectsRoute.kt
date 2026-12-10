@@ -16,7 +16,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.navigation.AddProjectKey
 import cx.lpm.mobile.core.navigation.AutomationsKey
+import cx.lpm.mobile.core.navigation.MessagesKey
 import cx.lpm.mobile.core.navigation.ProjectKey
+import cx.lpm.mobile.core.navigation.ReplyKey
 import cx.lpm.mobile.core.navigation.SettingsKey
 import cx.lpm.mobile.core.navigation.StatsKey
 import cx.lpm.mobile.core.navigation.TerminalKey
@@ -25,6 +27,7 @@ import cx.lpm.mobile.core.navigation.UsageKey
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.about.ProvideLinkIcons
+import cx.lpm.mobile.feature.projects.replies.RepliesStripActions
 import cx.lpm.mobile.feature.projects.talk.TalkButton
 import cx.lpm.mobile.feature.projects.talk.TalkSheetHost
 import cx.lpm.mobile.feature.projects.talk.TalkViewModel
@@ -47,6 +50,7 @@ fun ProjectsRoute(
     val talkOffered by remember(talk) { derivedStateOf { talk.value.offered } }
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
     val removal by viewModel.removal.collectAsStateWithLifecycle()
+    val unreadReplies by viewModel.unreadReplies.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<ProjectsDialog?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -80,6 +84,7 @@ fun ProjectsRoute(
             modifier = modifier,
             menuActions = ProjectsMenuActions(
                 automations = { onNavigate(AutomationsKey()) },
+                messages = { onNavigate(MessagesKey()) },
                 todos = { onNavigate(TodosKey()) },
                 stats = { onNavigate(StatsKey()) },
                 usage = { onNavigate(UsageKey()) },
@@ -188,7 +193,12 @@ fun ProjectsRoute(
             } else {
                 null
             },
-            slots = slots
+            slots = slots,
+            unreadReplies = unreadReplies,
+            repliesActions = RepliesStripActions(
+                open = { onNavigate(ReplyKey(it.project, it.terminal)) },
+                seeAll = { onNavigate(MessagesKey()) }
+            )
         )
         TalkSheetHost()
 

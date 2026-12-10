@@ -15,6 +15,8 @@
     <string name="projects_more_automations">More — automations have new messages</string>
     <string name="menu_automations">Automations</string>
     <string name="menu_automations_count">Automations (%1$d)</string>
+    <string name="menu_messages">Messages</string>
+    <string name="menu_messages_count">Messages (%1$d)</string>
     <string name="menu_todos">To-dos</string>
     <string name="menu_todos_count">To-dos (%1$d)</string>
     <string name="menu_stats">Stats</string>

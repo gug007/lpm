@@ -50,6 +50,10 @@ struct ProjectRoutes: ViewModifier {
                     StatsScreen()
                 case .todos:
                     TodosScreen()
+                case .messages:
+                    MessagesScreen()
+                case .reply(let project, let terminal):
+                    ReplyScreen(project: project, terminal: terminal)
                 }
             }
     }

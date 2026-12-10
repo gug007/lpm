@@ -20,6 +20,8 @@ enum NotificationRoute: Hashable {
     case usage
     case stats
     case todos
+    case messages
+    case reply(project: String, terminal: String)
 }
 
 // Root view: show pairing until at least one Mac is saved, then the projects list.
@@ -453,8 +455,13 @@ struct ProjectsView: View {
 
     var body: some View {
         let pinned = model.pinnedProjects
+        let now = Int(Date().timeIntervalSince1970 * 1000)
+        let unreadReplies = model.agentReplies(now: now).filter(\.unread)
         projectList {
             TipSection(tip: model.projects.isEmpty ? nil : TipsStore.shared.first([.projectMenu]))
+            if !unreadReplies.isEmpty {
+                RepliesStrip(replies: unreadReplies, now: now)
+            }
             if !pinned.isEmpty {
                 Section("Pinned") {
                     ForEach(pinned) { pinnedLink($0) }
@@ -546,6 +553,8 @@ struct ProjectsView: View {
                     menuLink(model.automationsUnread > 0
                              ? "Automations (\(model.automationsUnread))" : "Automations",
                              systemImage: "clock.arrow.circlepath", .automations)
+                    menuLink(unreadReplies.isEmpty ? "Messages" : "Messages (\(unreadReplies.count))",
+                             systemImage: "bubble.left.and.text.bubble.right", .messages)
                     if model.todos.available {
                         menuLink(model.todos.openCount > 0 ? "To-dos (\(model.todos.openCount))" : "To-dos",
                                  systemImage: "checklist", .todos)

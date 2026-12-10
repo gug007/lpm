@@ -1503,6 +1503,15 @@ marked seen without opening it (`markStatusSeen`) and a seen one marked unread
 (`markStatusUnread`). The phone holds an archive back for 5 seconds behind an Undo,
 hiding the row meanwhile, and sends `archiveStatus` only once that passes.
 
+The phone's **Replies** (a strip above the projects, while any is unread) and
+**Messages** (More → Messages) read each finished agent's answer without opening its
+tab: the answer comes from `answers` (`limit: 1`, the same ask that keeps a tab's last
+answer for while the Mac is away) or a finish's push. Unread there is *new* here and
+read is *seen*: reading an answer changes nothing, its Mark as Read is
+`markStatusSeen` and its Mark as Unread `markStatusUnread`, with the row's keys, so
+the Mac and the project show the same. A `Waiting` agent isn't listed: its question
+shows, and is answered, under its project.
+
 ### Session memory
 
 Per-project work-session logs (`~/.lpm/memory/<owner>/<session>.md`), co-written

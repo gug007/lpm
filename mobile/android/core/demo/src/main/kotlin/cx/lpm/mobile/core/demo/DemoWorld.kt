@@ -200,6 +200,12 @@ internal class DemoWorld(val clock: Clock) {
 
     val terminals = mutableMapOf<String, MutableList<Terminal>>() // project -> terminals
 
+    data class AgentAnswer(val text: String, val at: Long) // unix millis
+
+    // Terminal id -> the answers its scripted agent has printed, oldest first, as
+    // the markdown a real transcript would hold.
+    val agentAnswers = mutableMapOf<String, MutableList<AgentAnswer>>()
+
     data class ComposerDraft(val text: String, val rev: Int)
 
     // Mirrored composer drafts keyed by terminal id. `composerDraftRev` is globally

@@ -102,7 +102,11 @@ internal fun projectsSlots(navigator: Navigator) = ProjectsSlots(
     signInStopMenu = { SignInStopMenuRoute() },
     signInStopConfirm = { SignInStopConfirmRoute() },
     terminalSettingsSheet = { onDismiss -> TerminalSettingsSheet(onDismiss) },
-    bottomBar = { MacUpdateBarRoute() }
+    bottomBar = { MacUpdateBarRoute() },
+    messageReading = { sourceId, title, subtitle, markdown, session ->
+        rememberMessageReading(sourceId, title, subtitle, markdown, session)
+    },
+    speechBar = { background -> SpeechBarRoute(background = background) }
 )
 
 internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = TerminalSlots(

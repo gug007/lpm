@@ -3,7 +3,9 @@ package cx.lpm.mobile.feature.projects
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 import cx.lpm.mobile.core.data.link.ConnectionIssue
+import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -87,5 +89,20 @@ class ProjectsSlots(
     /** "Terminal Settings": the phone's terminal font and theme (`:feature:terminal`). */
     val terminalSettingsSheet: @Composable (onDismiss: () -> Unit) -> Unit = {},
     /** The bar along the bottom of the projects list (the lpm update bar, `:feature:mac`). */
-    val bottomBar: @Composable () -> Unit = {}
+    val bottomBar: @Composable () -> Unit = {},
+    /**
+     * Reads a reply aloud from its Listen button, `sourceId` telling the reader which;
+     * `title` and `subtitle` are what the lock screen shows (`:feature:speech`).
+     */
+    val messageReading: (
+        @Composable (
+            sourceId: String,
+            title: String,
+            subtitle: String,
+            markdown: String,
+            session: SessionKey
+        ) -> MessageReading
+    )? = null,
+    /** The reader's mini player at a reply's foot while it speaks, its band on `background`. */
+    val speechBar: @Composable (background: Color) -> Unit = {}
 )

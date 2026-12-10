@@ -113,6 +113,20 @@ extension DemoWorld {
             ["id": "\(stopped.id)/2", "kind": "notice", "notice": "error",
              "text": "You've hit your weekly limit", "at": stoppedAt],
         ]
+        agentAnswers["demo-mobile-app-claude"] = [AgentAnswer(
+            text: "Settings now follows the system appearance, with its own override.\n\n"
+                + "- An **Appearance** row with System, Light and Dark\n"
+                + "- Colors come from the theme tokens, so nothing is hard-coded\n"
+                + "- Snapshot tests cover both themes\n\n"
+                + "Want me to add the same override to onboarding?",
+            at: nowMs - 9 * minute)]
+        agentAnswers["demo-mobile-app-codex"] = [AgentAnswer(
+            text: "Removed 4 unused packages from package.json.\n\n"
+                + "- `moment`, `classnames`, `uuid` and `lodash.debounce`\n"
+                + "- The lockfile is 1,200 lines shorter\n"
+                + "- Build and tests pass\n\n"
+                + "Nothing imports them any more, so this is safe to merge.",
+            at: nowMs - 41 * minute)]
         if let idx = projectIndex("mobile-app") {
             projects[idx].seen = [
                 seen("claude_code_demo-mobile-app-claude", "Done", pane: "demo-mobile-app-claude",
