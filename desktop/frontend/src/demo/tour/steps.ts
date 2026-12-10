@@ -16,6 +16,8 @@ type Step<K extends TourAction["id"]> = (step: Extract<TourAction, { id: K }>, c
 type Steps = { [K in TourAction["id"]]: Step<K> };
 
 const FALLBACK_PROMPT = "Run the tests";
+// The agent reads the page first, then asks lpm to sign it in.
+const SIGN_IN_WAIT_MS = 20_000;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // An action button reads as its emoji, if any, then its label. The emoji can't
 // be a word, or "Archive Codex" on another project's sidebar row would match.
@@ -124,7 +126,7 @@ export const STEPS: Steps = {
   },
   start: inProject(async (_step, ctx) => ctx.click(await button("Start"))),
   agent: inProject((_step, ctx) => openAgent(ctx, "claude")),
-  prompt: inProject((_step, ctx) => prompt(ctx, "claude")),
+  prompt: inProject((step, ctx) => (step.text ? send(ctx, step.text) : prompt(ctx, "claude"))),
   codex: inProject((_step, ctx) => openAgent(ctx, "codex")),
   codexPrompt: inProject((_step, ctx) => prompt(ctx, "codex")),
   chat: inProject(async (_step, ctx) => {
@@ -180,6 +182,16 @@ export const STEPS: Steps = {
     const card = await waitFor(() => find('[data-action-run-card]:not([data-run-state="running"])'), 8000);
     await ctx.click(await waitFor(() => find("button", "Close", card)));
   }),
+  // The card an agent's `lpm signin` floats over the window, allowed.
+  signin: async (_step, ctx) => {
+    const card = await waitFor(() => find('[aria-labelledby="signin-request-title"]'), SIGN_IN_WAIT_MS);
+    await ctx.click(await waitFor(() => byLabel(/^Allow/, card)));
+  },
+  sites: async (_step, ctx) => {
+    await ctx.click(await waitFor(() => byLabel(ctx.project, sidebar())), 2);
+    await ctx.click(await menuItem(/^More/));
+    await ctx.click(await menuItem(/^Browser & Sign-ins/));
+  },
   copy: async (step, ctx) => {
     await ctx.click(await waitFor(() => byLabel(step.project, sidebar())), 2);
     await ctx.click(await menuItem(step.mode === "worktree" ? /^New worktree/ : /^Duplicate/));

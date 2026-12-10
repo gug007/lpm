@@ -186,10 +186,12 @@ export function agentAction(p: Project | undefined, kind: AgentKind): SeedAction
 // tell a step the visitor took themselves.
 const happened = new Set<string>();
 
-type Happening = "command" | "action" | "restart" | "review";
+type Happening = "command" | "action" | "restart" | "review" | "signin" | "sites";
 
 export function record(kind: Happening, projectName: string, what: string): void {
-  happened.add(`${kind}:${projectName}:${what}`);
+  const key = `${kind}:${projectName}:${what}`;
+  if (happened.has(key)) return;
+  happened.add(key);
   emitEvent("demo-activity");
 }
 

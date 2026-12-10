@@ -24,6 +24,7 @@ import {
 } from "./script";
 import { imagePaste, pasteLabel, slashCommand } from "./prompts";
 import { createRewind } from "./rewind";
+import { holdForSignIn, isSignInStep, type SignInStep } from "./signin";
 import { createStatus } from "./status";
 import { palette } from "./theme";
 import { demoTurn } from "./turnTokens";
@@ -67,6 +68,8 @@ interface Turn {
   // A question the turn puts once its steps are out, and then the one on screen.
   ask?: AgentAsk;
   asking?: Asking;
+  // Withdraws the `lpm signin` the turn is holding on.
+  release?: () => void;
 }
 
 // Rough enough to read like the live counter Claude Code shows mid-turn: all it
@@ -154,9 +157,10 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     screen.paint(lines, frame());
   }
 
-  function stopTimers() {
+  function stopPending() {
     clearTimeout(stepTimer);
     clearInterval(frameTimer);
+    turn?.release?.();
   }
 
   function run(text: string, shown = text) {
@@ -246,6 +250,8 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     if (!t) return;
     clearTimeout(stepTimer);
     if (t.revealed < t.steps.length) {
+      const next = t.steps[t.revealed];
+      if (isSignInStep(next)) return holdOnSignIn(t, next);
       stepTimer = setTimeout(() => {
         revealNext(t);
         paint();
@@ -269,8 +275,17 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     }, KEEP_ALIVE_MS);
   }
 
+  function holdOnSignIn(t: Turn, step: SignInStep) {
+    t.release = holdForSignIn(step, launch.project, launch.kind, knows, (steps) => {
+      t.release = undefined;
+      t.steps.splice(t.revealed, 1, ...steps);
+      t.closingFrom = closingStart(t.steps);
+      advance();
+    });
+  }
+
   function land(t: Turn, interrupted: boolean): number {
-    stopTimers();
+    stopPending();
     const landedAt = Date.now();
     commit.push(...t.lines.end({ ms: landedAt - t.startedAt, interrupted, seed: t.id }));
     turn = null;
@@ -478,7 +493,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     resize: paint,
     dispose() {
       closed = true;
-      stopTimers();
+      stopPending();
       clearTimeout(exitTimer);
       clearTimeout(clearTimer);
     },

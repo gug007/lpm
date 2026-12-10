@@ -20,6 +20,7 @@ import {
   STATUSLINE_PATH,
   TOKEN_USAGE_PATH,
   WATCH_PATH,
+  WEBSITE_LOGIN_PATH,
   WORKTREE_AGENTS_PATH,
 } from "@/lib/links";
 import type { YouTubeLessonId } from "@/lib/youtube-lessons";
@@ -58,7 +59,7 @@ const READING: Record<YouTubeLessonId, string[]> = {
   "claude-code-codex-video-answers": [docsPath("agents"), AI_AGENTS_PATH],
   "claude-code-video-answer-chat": [docsPath("agents"), AI_AGENTS_PATH],
   "claude-code-cost-per-answer": [TOKEN_USAGE_PATH, CHAT_VIEW_PATH, docsPath("accounts-and-usage")],
-  "claude-code-website-login": [docsPath("agents"), AI_AGENTS_PATH, CHAT_VIEW_PATH],
+  "claude-code-website-login": [WEBSITE_LOGIN_PATH, docsPath("agents"), AI_AGENTS_PATH],
   "claude-code-codex-nano-banana-images": [docsPath("agents"), AI_AGENTS_PATH],
   "talk-start-agent": [docsPath("copies-and-worktrees"), docsPath("agents"), MOBILE_PATH],
   todos: [docsPath("agents"), docsPath("copies-and-worktrees"), PARALLEL_PATH],

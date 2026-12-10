@@ -12,7 +12,8 @@ export type AgentStep =
   // `words`, for what the Conversation view shows of it ("Thought for 12s"):
   // without them it's a pause too short to show.
   | { kind: "thinking"; words?: string; secs?: number }
-  | { kind: "tool"; label: string; arg: string; result: string; todos?: Todo[]; agent?: AgentRun }
+  // `signin`: an `lpm signin` the turn holds on until the person answers it.
+  | { kind: "tool"; label: string; arg: string; result: string; todos?: Todo[]; agent?: AgentRun; signin?: { url: string; reason: string } }
   | { kind: "text"; text: string; style?: "default" | "muted" };
 
 // A proposal an agent left on the table; answering yes carries it out.

@@ -12,7 +12,7 @@ export type TourAction =
   | { id: "addSshHost"; host: string }
   | { id: "start" }
   | { id: "agent" }
-  | { id: "prompt" }
+  | { id: "prompt"; text?: string }
   | { id: "codex" }
   | { id: "codexPrompt" }
   | { id: "chat" }
@@ -29,7 +29,9 @@ export type TourAction =
   | { id: "commit" }
   | { id: "checkout"; branch: string }
   | { id: "runAction"; action: string }
-  | { id: "copy"; project: string; mode: CopyMode };
+  | { id: "copy"; project: string; mode: CopyMode }
+  | { id: "signin"; site: string }
+  | { id: "sites" };
 
 // A step as it crosses the frame: the action, and when the mimed tour does it
 // (ms from the moment the tour starts playing).

@@ -1,5 +1,7 @@
 import type { AgentKind, AgentStep, ReplyContext, ReplyIntent } from "../seed/types";
 import type { AgentAsk } from "./ask";
+import { warm } from "./brand";
+import { SIGN_IN_ASK, signInReply } from "./signin";
 
 export interface Reply {
   steps: AgentStep[];
@@ -8,9 +10,6 @@ export interface Reply {
   // A question the reply ends on, put as a choice of answers.
   ask?: AgentAsk;
 }
-
-// Claude and Gemini answer in full sentences, Codex and OpenCode tersely.
-const warm = (agent: AgentKind) => agent === "claude" || agent === "gemini";
 
 // Extra work trickled into a still-running session so a project you leave open
 // keeps visibly advancing instead of freezing on one spinner. It only inspects,
@@ -141,6 +140,7 @@ export function buildReply(
   if (!q) return { steps: [] };
 
   if (pending && AFFIRMATIVE.test(q)) return { steps: executeReply(pending, agent, ctx) };
+  if (SIGN_IN_ASK.test(q)) return signInReply(agent);
 
   if (/^(hi|hello|hey|yo)\b/.test(q)) {
     return {

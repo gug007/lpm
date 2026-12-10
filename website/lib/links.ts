@@ -42,6 +42,7 @@ export const COPY_TEXT_PATH = "/copy-text-from-claude-code-and-codex";
 export const SKILLS_PATH = "/claude-code-codex-skills";
 export const MOBILE_PATH = "/mobile";
 export const WATCH_PATH = "/agents-on-apple-watch";
+export const WEBSITE_LOGIN_PATH = "/claude-code-and-codex-website-login";
 export const FEATURES_PATH = "/features";
 export const AUTOMATIONS_PATH = "/schedule-claude-code-tasks";
 export const PARALLEL_PATH = "/run-claude-code-in-parallel";

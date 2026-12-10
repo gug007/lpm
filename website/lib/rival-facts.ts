@@ -66,6 +66,34 @@ export const CONDUCTOR_FACTS = {
   latestRelease: "0.104.0 on December 4, 2026",
 } satisfies RivalFacts;
 
+export const ONEPASSWORD_CLAUDE_FACTS = {
+  checked: "2026-12-10",
+  sources: [
+    {
+      href: "https://support.1password.com/1password-claude/",
+      label: "1Password's setup guide for Claude",
+    },
+    {
+      href: "https://support.1password.com/1password-claude-security/",
+      label: "its security page",
+    },
+  ],
+  worksWith: "the Claude desktop app and Claude in Chrome",
+  platforms: "a Mac",
+  needs: "a paid Claude plan and the 1Password app and browser extension",
+} satisfies RivalFacts;
+
+export const CLAUDE_IN_CHROME_FACTS = {
+  checked: "2026-12-10",
+  sources: [
+    {
+      href: "https://code.claude.com/docs/en/chrome",
+      label: "Claude Code's Chrome guide",
+    },
+  ],
+  atLogin: "pauses at a login page or CAPTCHA and asks you to handle it yourself",
+} satisfies RivalFacts;
+
 const dateFmt = new Intl.DateTimeFormat("en-US", {
   month: "long",
   day: "numeric",

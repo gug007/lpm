@@ -29,6 +29,7 @@ import { runAfterCommands } from "./commands/runAfter";
 import { serviceCommands } from "./commands/services";
 import { settingsCommands } from "./commands/settings";
 import { statusCommands } from "./commands/status";
+import { signinCommands } from "./commands/signin";
 import { sitesCommands } from "./commands/sites";
 import { terminalCommands } from "./commands/terminals";
 import { toolCommands } from "./commands/tools";
@@ -66,6 +67,7 @@ export const HANDLERS: CommandMap = {
   ...toolCommands,
   ...keepAwakeCommands,
   ...sitesCommands,
+  ...signinCommands,
   ...generateCommands,
   ...mailCommands,
   ...talkCommands,

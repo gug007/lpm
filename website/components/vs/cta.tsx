@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
 import { GithubLink } from "@/components/github-link";
 import { HeroDownload } from "@/components/home/hero-download";
-import type { DownloadSource } from "@/lib/analytics";
+import type { DownloadSource, GithubLinkSource } from "@/lib/analytics";
 import type { DesktopOs } from "@/lib/downloads";
 
 type Props = {
   title: ReactNode;
   description: ReactNode;
   downloadSource?: DownloadSource;
+  githubSource?: GithubLinkSource;
   focus?: DesktopOs;
 };
 
-export function Cta({ title, description, downloadSource, focus }: Props) {
+export function Cta({ title, description, downloadSource, githubSource = "vs-cta", focus }: Props) {
   return (
     <section id="download" className="scroll-mt-20 py-20 sm:py-24 text-center">
       <div className="max-w-3xl mx-auto px-6">
@@ -28,7 +29,7 @@ export function Cta({ title, description, downloadSource, focus }: Props) {
 
         <div className="mt-6">
           <GithubLink
-            source="vs-cta"
+            source={githubSource}
             className="inline-flex min-h-11 items-center justify-center gap-1.5 px-3 py-2 text-[13px] text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors duration-200"
           />
         </div>

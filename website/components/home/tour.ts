@@ -14,6 +14,7 @@ type BareStepId = Extract<
   | "chat"
   | "review"
   | "commit"
+  | "sites"
 >;
 
 // What the pill in the frame's corner says: one line for a narrow stage, one
@@ -171,6 +172,16 @@ export const TOUR_STEP_CATALOG: Record<TourStepId, TourStepCopy> = {
     title: "Duplicate the project",
     body: "A copy lands under the original, with an agent already working in it.",
     leadMs: 3400,
+  },
+  signin: {
+    title: "Allow the sign-in",
+    body: "The agent found the site signed out and ran lpm signin. A card says which agent, which site and why. Allow, and lpm types the saved login in itself.",
+    leadMs: 9000,
+  },
+  sites: {
+    title: "See who signed in",
+    body: "Browser & sign-ins lists the sites the project's agents can sign in to, and Activity says who signed in and how. Passwords and codes are never written there.",
+    leadMs: 4200,
   },
 };
 

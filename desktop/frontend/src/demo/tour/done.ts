@@ -79,6 +79,10 @@ export function doneCheck(steps: readonly TourAction[], index: number): (() => b
       return () => p()?.git.branch === step.branch;
     case "copy":
       return () => !!latestCopy(step.project, step.mode);
+    case "signin":
+      return () => didHappen("signin", name, step.site);
+    case "sites":
+      return () => didHappen("sites", name, "open");
     default:
       return null;
   }

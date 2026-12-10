@@ -16,6 +16,9 @@ export const BRAND: Record<AgentKind, Brand> = {
   opencode: { name: "opencode", short: "OpenCode", version: "v1.4.12", model: "anthropic/fable-5" },
 };
 
+// Claude and Gemini answer in full sentences, Codex and OpenCode tersely.
+export const warm = (agent: AgentKind) => agent === "claude" || agent === "gemini";
+
 // How Claude Code names each model it takes by family alias.
 const CLAUDE_MODELS: Record<string, string> = {
   fable: "Fable 5",

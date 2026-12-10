@@ -1,7 +1,9 @@
 import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
 import { wait } from "../wait";
-import { projects } from "./state";
+import { projects, record } from "./state";
+import type { SignInLogin, SignInRequest } from "../../signin";
+import type { SignInOutcome } from "./signin";
 import {
   SITES_EVENT,
   importKey,
@@ -105,8 +107,53 @@ function input(args: Record<string, unknown>): LoginInput {
   return args.login as LoginInput;
 }
 
-function host(site: string): string {
+export function host(site: string): string {
   return site.trim().replace(/^https?:\/\//, "").split("/")[0].toLowerCase();
+}
+
+const SENSITIVE = /google|stripe|mail|bank/;
+
+/** The saved login an agent's `lpm signin` would use, as its card shows it. */
+export function siteLogin(project: string, site: string): SignInLogin | null {
+  const found = family(project).sites.find((s) => s.site === site && s.loginId);
+  if (!found?.rule) return null;
+  return {
+    username: found.username,
+    rule: found.rule,
+    code: found.code ?? "none",
+    shared: found.belongs === "shared",
+    canFill: found.rule !== "self",
+    sensitive: SENSITIVE.test(site),
+    keptOn: "",
+    via: "",
+  };
+}
+
+function markIn(found: SiteRow, agent: string) {
+  Object.assign(found, { status: "in", outSince: 0, checked: now(), lastAgent: agent, lastUsed: now() });
+}
+
+export function siteSignedIn(project: string, site: string): boolean {
+  return family(project).sites.some((s) => s.site === site && s.status === "in");
+}
+
+/** How an agent's sign-in ended, on the Sites list and in Activity. */
+export function recordSignIn(
+  { project, site, agent }: SignInRequest,
+  result: SignInOutcome,
+  how: string,
+  always: boolean,
+) {
+  const f = family(project);
+  const found = f.sites.find((s) => s.site === site);
+  if (found && result === "signed_in") {
+    markIn(found, agent);
+    if (always && found.mine) found.rule = "always";
+  }
+  const login = result === "signed_in" && how !== "self" && found?.loginId ? found.belongs : "";
+  f.activity.unshift({ ts: now(), project: owner(project), site, agent, result, how, login });
+  if (result === "signed_in") record("signin", project, site);
+  changed(project);
 }
 
 export const sitesCommands: CommandMap = {
@@ -114,6 +161,7 @@ export const sitesCommands: CommandMap = {
     const name = String(project);
     const f = family(name);
     const all = [...projects.values()];
+    record("sites", name, "open");
     return {
       sites: structuredClone(f.sites),
       activity: structuredClone(f.activity),
@@ -134,7 +182,7 @@ export const sitesCommands: CommandMap = {
     const found = f.sites.find((s) => s.site === site);
     if (!found || !found.loginId || found.rule === "self") return { how: "opened", note: "" };
     await wait(1200);
-    Object.assign(found, { status: "in", outSince: 0, checked: now(), lastAgent: "", lastUsed: now() });
+    markIn(found, "");
     f.activity.unshift({ ts: now(), project: owner(String(project)), site: found.site, agent: "", result: "signed_in", how: "you", login: found.belongs });
     changed(String(project));
     return { how: "done", note: "" };
@@ -205,7 +253,7 @@ export const sitesCommands: CommandMap = {
       username,
       saved: f.sites.some((s) => s.site === site && s.username === username && s.mine),
       used: f.sites.some((s) => s.site === site && s.belongs === "none"),
-      sensitive: /google|stripe|mail|bank/.test(site),
+      sensitive: SENSITIVE.test(site),
     }));
     rows.sort((a, b) => Number(b.used) - Number(a.used) || a.site.localeCompare(b.site));
     return { token: "demo", name: "Chrome Passwords.csv", rows };
@@ -220,7 +268,7 @@ export const sitesCommands: CommandMap = {
       if (found) continue;
       const visited = f.sites.find((s) => s.site === pick.site && s.belongs === "none");
       f.sites = f.sites.filter((s) => s !== visited);
-      const sensitive = /google|stripe|mail|bank/.test(pick.site);
+      const sensitive = SENSITIVE.test(pick.site);
       f.sites.push(
         row(name, pick.site, {
           status: "",
