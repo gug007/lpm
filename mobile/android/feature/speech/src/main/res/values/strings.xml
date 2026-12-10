@@ -28,7 +28,7 @@
     <string name="speech_engine">Engine</string>
     <string name="speech_engine_device">This %1$s</string>
     <string name="speech_engine_mac">Mac</string>
-    <string name="speech_engine_mac_footer">Your Mac synthesizes the speech with OpenAI and sends the audio over. Better voice, and you can scrub through it — but it needs your Mac, and the text is sent to OpenAI.</string>
+    <string name="speech_engine_mac_footer">Your Mac speaks it with the cloud voice picked in its Settings › Text to Speech (OpenAI or Google) and sends the audio over. Better voice, and you can scrub through it — but it needs your Mac, and the text is sent to that service.</string>
     <string name="speech_engine_device_footer">Speech is generated on this %1$s. Works offline and nothing leaves the device.</string>
     <string name="speech_hear_sample">Hear a sample</string>
     <string name="speech_speed_footer">Voice and speed for reading automation replies out loud.</string>

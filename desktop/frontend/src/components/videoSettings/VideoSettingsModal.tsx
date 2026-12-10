@@ -3,9 +3,9 @@ import { VideoIcon } from "../icons";
 import { Modal } from "../ui/Modal";
 import { VideoSettingsBody } from "./VideoSettingsBody";
 
-// Who narrates video answers, the key the cloud voice bills, and whether this
-// Mac is ready for videos. Mounted once per window, beside the setup window,
-// which opens on top of it from the footer.
+// Who narrates video answers (this Mac, OpenAI or Google), the key the cloud
+// voice bills, and whether this Mac is ready for videos. Mounted once per
+// window, beside the setup window, which opens on top of it from the footer.
 export function VideoSettingsModal() {
   const open = useVideoSettings((s) => s.open);
   return (
@@ -14,7 +14,7 @@ export function VideoSettingsModal() {
       onClose={closeVideoSettings}
       zIndexClassName="z-[90]"
       backdropClassName="bg-black/50 backdrop-blur-sm"
-      contentClassName="field-reveal w-[520px] max-w-[calc(100vw-32px)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-2xl shadow-black/40"
+      contentClassName="field-reveal w-[600px] max-w-[calc(100vw-32px)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-2xl shadow-black/40"
     >
       <div className="flex items-start gap-3 px-5 pt-5">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-violet)]/15 text-[var(--accent-violet)] [&>svg]:h-[17px] [&>svg]:w-[17px]">

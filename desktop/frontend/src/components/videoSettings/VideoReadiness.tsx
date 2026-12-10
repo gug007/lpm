@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { Folder } from "lucide-react";
 import { OpenPathInDefaultApp } from "../../../bridge/commands";
 import { toast } from "../../notifications/toast";
-import type { VideoNarrator } from "../../store/settings";
 import { openVideoSetup, refreshVideoSetup, useVideoSetup } from "../../store/videoSetup";
 import { shortPath } from "../../toolkit";
 import { isVideoSetUp, videoSetupRows } from "../../videoSetup";
@@ -20,13 +19,12 @@ const LINK =
 
 // The window's footer line: whether the next video will work, with the setup
 // window one click away when it won't, and the videos folder beside it.
+// `narratorIssue` is what the picked narrator still needs, like a key.
 export function VideoReadiness({
-  narrator,
-  keySaved,
+  narratorIssue,
   videosDir,
 }: {
-  narrator: VideoNarrator;
-  keySaved: boolean | null;
+  narratorIssue: string | null;
   videosDir: string | null;
 }) {
   const parts = useVideoSetup((s) => s.parts);
@@ -45,8 +43,8 @@ export function VideoReadiness({
       ? ["wait", "Checking…", null]
       : missing > 0
         ? ["warn", `${missing} ${missing === 1 ? "part" : "parts"} to install`, "Set up…"]
-        : narrator === "openai" && keySaved === false
-          ? ["warn", "Add a key to use the cloud voice", null]
+        : narratorIssue
+          ? ["warn", narratorIssue, null]
           : ["ok", "Ready to record", null];
 
   const openFolder = () => {

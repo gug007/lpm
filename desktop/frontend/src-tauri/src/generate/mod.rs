@@ -25,6 +25,7 @@ pub(crate) struct Prefs {
     pub approval: String,
     pub limit_cents: Option<f64>,
     pub image_model: String,
+    pub speech_model: String,
     pub voice: String,
     pub keep_out_of_git: bool,
 }
@@ -43,6 +44,7 @@ pub(crate) fn prefs(settings: &Value) -> Prefs {
         approval: approval.into(),
         limit_cents: (dollars > 0.0).then_some(dollars * 100.0),
         image_model: text("generateImageModel"),
+        speech_model: text("generateSpeechModel"),
         voice: text("generateVoice"),
         keep_out_of_git: settings["generateKeepOutOfGit"].as_bool() != Some(false),
     }
@@ -96,7 +98,7 @@ fn run(
             model: plan.model.label.into(),
             provider: provider.name(),
             details: details(&plan),
-            cost: models::cost_words(plan.cents),
+            cost: models::cost_words(plan.kind, plan.cents),
             out: shown(&plan.out, &plan.root),
             needs_key: missing_key.then_some(provider.key_id()),
             key_label: provider.key_label(),
@@ -170,7 +172,7 @@ fn run(
         "width": record.width,
         "height": record.height,
         "voice": record.voice,
-        "cost": models::cost_words(plan.cents),
+        "cost": models::cost_words(plan.kind, plan.cents),
         "seconds": (started.elapsed().as_secs_f64() * 10.0).round() / 10.0,
     }))
 }
@@ -200,8 +202,8 @@ fn unattended_error(missing_key: bool, provider: Provider) -> String {
 }
 
 fn make(plan: &Plan, key: &str) -> Result<(String, Vec<u8>), String> {
-    match plan.kind {
-        Kind::Image => providers::image(
+    match plan.model.voice {
+        None => providers::image(
             plan.model,
             key,
             &providers::ImageAsk {
@@ -211,9 +213,16 @@ fn make(plan: &Plan, key: &str) -> Result<(String, Vec<u8>), String> {
                 edit: plan.edit.clone(),
             },
         ),
-        Kind::Speech => {
-            let bytes = providers::speech(key, &plan.prompt, &plan.voice, plan.format)?;
-            Ok((format!("audio/{}", plan.format), bytes))
+        Some(model) => {
+            let ask = crate::speech::Ask {
+                model,
+                voice: &plan.voice,
+                text: &plan.prompt,
+                speed: 1.0,
+            };
+            let clip =
+                crate::speech::speak_with(key, &ask, crate::speech::Want::Exact(plan.format))?;
+            Ok((clip.mime().to_string(), clip.bytes))
         }
     }
 }
@@ -269,31 +278,41 @@ fn money(cents: f64) -> String {
 }
 
 /// `generate_models`: what each model makes, whose key it needs and whether one
-/// is saved, and the voices.
+/// is saved, and the default speech model's voices.
 pub(crate) fn cmd_generate_models() -> String {
     let prefs = prefs(&crate::config::load_settings());
     let image_default =
         models::find(&prefs.image_model, Kind::Image).map_or(models::DEFAULT_IMAGE, |m| m.id);
-    let list: Vec<Value> = models::MODELS
-        .iter()
+    let speech = models::default_speech(&prefs.speech_model);
+    let saved: Vec<Provider> = [Provider::Google, Provider::OpenAI, Provider::GoogleCloud]
+        .into_iter()
+        .filter(|p| crate::secrets::has(p.secret()))
+        .collect();
+    let list: Vec<Value> = models::models_of(Kind::Image)
+        .chain(models::models_of(Kind::Speech))
         .map(|m| {
             json!({
                 "id": m.id,
                 "label": m.label,
                 "provider": m.provider.name(),
                 "makes": m.kind.word(),
-                "key": crate::secrets::has(m.provider.secret()),
-                "default": m.id == image_default || m.id == models::DEFAULT_SPEECH,
+                "key": saved.contains(&m.provider),
+                "keyId": m.provider.key_id(),
+                "default": m.id == image_default || m.id == speech.id,
+                "voices": m.voice.map(|v| v.voices.iter().map(|x| x.id).collect::<Vec<_>>()),
+                "retires": m.voice.and_then(|v| v.retires),
             })
         })
         .collect();
-    let voice = if prefs.voice.is_empty() {
-        models::DEFAULT_VOICE.to_string()
-    } else {
-        prefs.voice
-    };
-    json!({ "models": list, "voices": crate::openaitts::VOICES, "voice": voice, "approval": prefs.approval })
-        .to_string()
+    let voices: Vec<&str> = speech.voices.iter().map(|v| v.id).collect();
+    json!({
+        "models": list,
+        "voices": voices,
+        "voice": speech.voice_or_default(&prefs.voice),
+        "speechModel": speech.id,
+        "approval": prefs.approval,
+    })
+    .to_string()
 }
 
 #[cfg(test)]

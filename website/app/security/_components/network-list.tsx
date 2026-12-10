@@ -23,6 +23,10 @@ const CONNECTIONS: Connection[] = [
     body: "Commit messages, Generate with AI and prompt rewrites run through the agent CLI you installed, under your own account. lpm hosts no model.",
   },
   {
+    what: "Cloud voices and images",
+    body: "Only with an API key you saved in lpm. Text to Speech's OpenAI and Google voices, lpm generate and cloud-narrated videos send the text or prompt from your computer straight to OpenAI or Google (Gemini or Cloud Text-to-Speech), billed to your key. Kokoro and the video voice on your Mac stay offline.",
+  },
+  {
     what: "Your other devices",
     body: "Paired computers, servers and phones connect directly. When both sides run a current lpm, the link is encrypted and pinned to each machine's identity.",
   },

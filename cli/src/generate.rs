@@ -6,9 +6,9 @@ use crate::config::Ctx;
 use crate::control;
 use crate::error::RunError;
 use crate::util::print_json;
+use crate::util::read_stdin;
 use clap::Subcommand;
 use serde_json::{json, Value};
-use crate::util::read_stdin;
 use std::path::Path;
 
 #[derive(Subcommand)]
@@ -44,9 +44,10 @@ name from the prompt, kept out of Git."
     },
     /// Speak text into an audio file.
     #[command(
-        long_about = "Speak text into an audio file with the OpenAI key saved in lpm. lpm may ask \
-you to allow it first. Pass - to read the text from stdin. Without --out the file goes into \
-generated/ at the top of the project, kept out of Git."
+        long_about = "Speak text into an audio file with an OpenAI or Google voice, using the key \
+saved in lpm (Settings › Images & speech). lpm may ask you to allow it first. Pass - to read the \
+text from stdin. Without --out the file goes into generated/ at the top of the project, kept out \
+of Git. `lpm generate models` lists the speech models and their voices."
     )]
     Speech {
         /// The text to speak, or - to read it from stdin.
@@ -54,10 +55,15 @@ generated/ at the top of the project, kept out of Git."
         /// Where to save it: a file, or a folder ending in /.
         #[arg(short, long, value_name = "FILE")]
         out: Option<String>,
-        /// The voice, such as marin, cedar or alloy (default: the one picked in Settings).
+        /// gpt-realtime-2.1-mini, gpt-4o-mini-tts, gemini-3.8-flash-tts, google-chirp3-hd and
+        /// the rest from `lpm generate models` (default: the one picked in Settings).
+        #[arg(long)]
+        model: Option<String>,
+        /// The voice, such as marin or cedar (OpenAI), Kore or Puck (Gemini), or
+        /// en-US-Chirp3-HD-Kore (Google Cloud) (default: the one picked in Settings).
         #[arg(long)]
         voice: Option<String>,
-        /// mp3 (default), wav, aac, opus or flac.
+        /// mp3, wav, aac, opus or flac; which ones depends on the model (default: its first).
         #[arg(long)]
         format: Option<String>,
         /// Print one JSON object with the path and details.
@@ -93,6 +99,7 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<(), RunError> {
         Command::Speech {
             text,
             out,
+            model,
             voice,
             format,
             json,
@@ -102,7 +109,8 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<(), RunError> {
                 ctx,
                 json!({
                     "kind": "speech", "prompt": text, "out": out.unwrap_or_default(),
-                    "voice": voice.unwrap_or_default(), "format": format.unwrap_or_default(),
+                    "model": model.unwrap_or_default(), "voice": voice.unwrap_or_default(),
+                    "format": format.unwrap_or_default(),
                 }),
                 json,
             )
@@ -176,26 +184,34 @@ fn models(ctx: &Ctx, as_json: bool) -> Result<(), RunError> {
 fn models_table(value: &Value) -> String {
     let rows = value["models"].as_array().cloned().unwrap_or_default();
     let mut lines = vec![format!(
-        "{:<17} {:<8} {:<7} {}",
+        "{:<29} {:<7} {:<7} {}",
         "MODEL", "BY", "MAKES", "KEY"
     )];
+    let mut asks_google = false;
     for m in rows {
-        let key = if m["key"].as_bool() == Some(true) {
-            "saved"
+        let mut tags = vec![if m["key"].as_bool() == Some(true) {
+            "saved  ".to_string()
         } else {
-            "missing"
-        };
-        let default = if m["default"].as_bool() == Some(true) {
-            "   default"
-        } else {
-            ""
-        };
-        lines.push(format!(
-            "{:<17} {:<8} {:<7} {key}{default}",
-            m["id"].as_str().unwrap_or_default(),
-            m["provider"].as_str().unwrap_or_default(),
-            m["makes"].as_str().unwrap_or_default(),
-        ));
+            "missing".to_string()
+        }];
+        if m["default"].as_bool() == Some(true) {
+            tags.push("default".into());
+        }
+        if let Some(date) = m["retires"].as_str() {
+            tags.push(format!("stops working {date}"));
+        }
+        asks_google |= m["makes"] == "speech" && m["voices"].as_array().is_some_and(Vec::is_empty);
+        lines.push(
+            format!(
+                "{:<29} {:<7} {:<7} {}",
+                m["id"].as_str().unwrap_or_default(),
+                m["provider"].as_str().unwrap_or_default(),
+                m["makes"].as_str().unwrap_or_default(),
+                tags.join("   "),
+            )
+            .trim_end()
+            .to_string(),
+        );
     }
     let voices: Vec<&str> = value["voices"]
         .as_array()
@@ -203,10 +219,19 @@ fn models_table(value: &Value) -> String {
         .unwrap_or_default();
     lines.push(String::new());
     lines.push(format!(
-        "Voices: {} (default {})",
+        "Voices of {}: {} (default {})",
+        value["speechModel"]
+            .as_str()
+            .unwrap_or("the default speech model"),
         voices.join(", "),
         value["voice"].as_str().unwrap_or("marin")
     ));
+    if asks_google {
+        lines.push(
+            "Google Cloud voices start with their language, like en-US-Chirp3-HD-Kore or de-DE-Neural2-B."
+                .into(),
+        );
+    }
     lines.join("\n")
 }
 
@@ -226,10 +251,10 @@ mod tests {
         );
         assert!(saved_line(&reply, Path::new("/elsewhere"))
             .starts_with("Saved /p/app/generated/fox.png"));
-        let speech = json!({ "path": "/p/a.mp3", "model": "OpenAI speech", "voice": "marin", "cost": "under 1¢" });
+        let speech = json!({ "path": "/p/a.mp3", "model": "OpenAI speech", "voice": "marin", "cost": "about $0.006" });
         assert_eq!(
             saved_line(&speech, Path::new("/p")),
-            "Saved a.mp3 (OpenAI speech, marin voice, under 1¢)"
+            "Saved a.mp3 (OpenAI speech, marin voice, about $0.006)"
         );
     }
 
@@ -240,19 +265,47 @@ mod tests {
                 { "id": "nano-banana", "provider": "Google", "makes": "image", "key": false, "default": true },
                 { "id": "gpt-image", "provider": "OpenAI", "makes": "image", "key": true, "default": false },
             ],
-            "voices": ["marin", "cedar"], "voice": "cedar",
+            "voices": ["marin", "cedar"], "voice": "cedar", "speechModel": "gpt-4o-mini-tts",
         });
         let table = models_table(&value);
         assert!(
-            table.contains("nano-banana       Google   image   missing   default"),
+            table.contains("nano-banana                   Google  image   missing   default\n"),
             "{table}"
         );
         assert!(
-            table.contains("gpt-image         OpenAI   image   saved\n"),
+            table.contains("gpt-image                     OpenAI  image   saved\n"),
             "{table}"
         );
         assert!(
-            table.ends_with("Voices: marin, cedar (default cedar)"),
+            table.ends_with("Voices of gpt-4o-mini-tts: marin, cedar (default cedar)"),
+            "{table}"
+        );
+    }
+
+    #[test]
+    fn the_models_table_shows_when_a_model_stops_and_how_cloud_voices_are_named() {
+        let value = json!({
+            "models": [
+                { "id": "gpt-4o-mini-tts", "provider": "OpenAI", "makes": "speech", "key": true,
+                  "default": true, "voices": ["marin"], "retires": "2027-01-06" },
+                { "id": "google-chirp3-hd", "provider": "Google", "makes": "speech", "key": false,
+                  "default": false, "voices": [], "retires": null },
+            ],
+            "voices": ["marin"], "voice": "marin", "speechModel": "gpt-4o-mini-tts",
+        });
+        let table = models_table(&value);
+        assert!(
+            table.contains(
+                "gpt-4o-mini-tts               OpenAI  speech  saved     default   stops working 2027-01-06\n"
+            ),
+            "{table}"
+        );
+        assert!(
+            table.contains("google-chirp3-hd              Google  speech  missing\n"),
+            "{table}"
+        );
+        assert!(
+            table.ends_with("like en-US-Chirp3-HD-Kore or de-DE-Neural2-B."),
             "{table}"
         );
     }

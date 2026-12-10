@@ -60,7 +60,7 @@ pub(crate) fn plan(ask: &Ask, prefs: &Prefs) -> Result<Plan, String> {
     let wanted = match (ask.model.trim(), kind) {
         ("", Kind::Image) if !prefs.image_model.is_empty() => prefs.image_model.as_str(),
         ("", Kind::Image) => models::DEFAULT_IMAGE,
-        ("", Kind::Speech) => models::DEFAULT_SPEECH,
+        ("", Kind::Speech) => models::default_speech(&prefs.speech_model).id,
         (named, _) => named,
     };
     let model = models::find(wanted, kind).ok_or_else(|| {
@@ -78,8 +78,8 @@ pub(crate) fn plan(ask: &Ask, prefs: &Prefs) -> Result<Plan, String> {
     let name = models::slug(&prompt, fallback);
     let exists = |p: &Path| p.exists();
 
-    match kind {
-        Kind::Image => {
+    match model.voice {
+        None => {
             let aspect = optional(&ask.aspect, |a| {
                 models::ASPECTS.iter().copied().find(|x| *x == a)
             })
@@ -113,32 +113,25 @@ pub(crate) fn plan(ask: &Ask, prefs: &Prefs) -> Result<Plan, String> {
                 edit,
             })
         }
-        Kind::Speech => {
+        Some(voices) => {
+            let formats = crate::speech::formats(voices);
             let format = optional(&ask.format, |f| {
-                models::SPEECH_FORMATS.iter().copied().find(|x| *x == f)
+                let f = f.to_lowercase();
+                formats.iter().copied().find(|x| *x == f)
             })
             .map_err(|f| {
                 format!(
-                    "{f} isn't a format; use {}",
-                    models::SPEECH_FORMATS.join(", ")
+                    "{} can't save {f} files; use {}",
+                    voices.label,
+                    formats.join(", ")
                 )
             })?
-            .unwrap_or("mp3");
-            let voice = match (ask.voice.trim(), prefs.voice.as_str()) {
-                ("", "") => models::DEFAULT_VOICE.to_string(),
-                ("", saved) => saved.to_string(),
-                (named, _) => named.to_lowercase(),
-            };
-            if !crate::openaitts::VOICES.contains(&voice.as_str()) {
-                return Err(format!(
-                    "no voice called {voice}; try {}",
-                    crate::openaitts::VOICES.join(", ")
-                ));
-            }
+            .unwrap_or(formats[0]);
+            let voice = speech_voice(voices, ask.voice.trim(), &prefs.voice)?;
             Ok(Plan {
                 kind,
                 model,
-                cents: models::speech_cents(prompt.chars().count()),
+                cents: models::speech_cents(voices, prompt.chars().count()),
                 prompt,
                 aspect: None,
                 size: None,
@@ -151,6 +144,41 @@ pub(crate) fn plan(ask: &Ask, prefs: &Prefs) -> Result<Plan, String> {
             })
         }
     }
+}
+
+/// The voice to speak with: the one named (in any case), else the one saved
+/// in Settings when `model` has it, else the model's own.
+fn speech_voice(
+    model: &crate::speech::catalog::Model,
+    named: &str,
+    saved: &str,
+) -> Result<String, String> {
+    if named.is_empty() {
+        return Ok(model.voice_or_default(saved));
+    }
+    if model.has_voice(named) {
+        return Ok(named.to_string());
+    }
+    if let Some(v) = model
+        .voices
+        .iter()
+        .find(|v| v.id.eq_ignore_ascii_case(named))
+    {
+        return Ok(v.id.to_string());
+    }
+    let hint = if model.voices.is_empty() {
+        format!(
+            "its voices are named with their language first, like {}",
+            model.default_voice
+        )
+    } else {
+        let names: Vec<&str> = model.voices.iter().map(|v| v.id).collect();
+        format!("try {}", names.join(", "))
+    };
+    Err(format!(
+        "{} has no voice called {named}; {hint}",
+        model.label
+    ))
 }
 
 /// `value` checked by `pick`, None when blank; the bad value as the error.
@@ -191,8 +219,10 @@ pub(crate) fn details(plan: &Plan) -> Vec<String> {
         .collect(),
         Kind::Speech => {
             let mut voice = plan.voice.clone();
-            if let Some(first) = voice.get_mut(0..1) {
-                first.make_ascii_uppercase();
+            if !voice.contains('-') {
+                if let Some(first) = voice.get_mut(0..1) {
+                    first.make_ascii_uppercase();
+                }
             }
             vec![format!("{voice} voice"), plan.format.to_string()]
         }

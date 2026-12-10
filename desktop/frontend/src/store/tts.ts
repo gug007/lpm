@@ -8,7 +8,8 @@ import { createTTSPlayer, type TTSPlayer } from "../tts/audioPlayer";
 import type { SpokenToken } from "../tts/timedWords";
 import { clipSound } from "../tts/clipSound";
 import { createTimeline, type SpeechTimeline } from "../tts/speechTimeline";
-import { readWithOpenAI } from "../tts/openaiReading";
+import { readWithCloudVoice } from "../tts/cloudReading";
+import { isCloudEngine } from "../speech";
 import { base64ToBytes } from "../download";
 
 export type TTSStatus = "idle" | "loading" | "playing" | "paused";
@@ -162,19 +163,20 @@ async function speakFrom(offset: number) {
   const line = createTimeline(segment);
   segChar = offset + rest.length - rest.trimStart().length;
   timeline = line;
-  kokoro = getSettings().ttsEngine !== "openai";
+  kokoro = !isCloudEngine(getSettings().ttsEngine);
   restartOnResume = false;
   getPlayer().start();
   if (!frame) frame = requestAnimationFrame(tick);
   useTTSStore.setState({ status: "loading", text: fullText, progress: (segChar / fullText.length) * 100 });
 
-  // Kokoro streams clips back through "tts-audio" events; OpenAI is asked a
-  // few sentences at a time. Both end up in the same player and timeline, so
-  // seeking, progress and the word being heard work the same either way. A
-  // failed OpenAI request ends the reading once what came before it is heard.
+  // Kokoro streams clips back through "tts-audio" events; a cloud voice is
+  // asked a few sentences at a time. Both end up in the same player and
+  // timeline, so seeking, progress and the word being heard work the same
+  // either way. A failed request ends the reading once what came before it is
+  // heard.
   if (!kokoro) {
     try {
-      await readWithOpenAI(segment, () => mine === generation, (audio, from, to) => {
+      await readWithCloudVoice(segment, () => mine === generation, (audio, from, to) => {
         line.addRange(from, to);
         getPlayer().enqueue(audio);
         heard();

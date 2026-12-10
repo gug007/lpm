@@ -25,6 +25,7 @@ export function VideoNarratorCard({
   title,
   price,
   per,
+  caption,
   facts,
 }: {
   narrator: VideoNarrator;
@@ -34,6 +35,8 @@ export function VideoNarratorCard({
   title: string;
   price: string;
   per?: string;
+  // What speaks: the model, or Kokoro.
+  caption?: string;
   facts: NarratorFact[];
 }) {
   return (
@@ -44,7 +47,7 @@ export function VideoNarratorCard({
       tabIndex={on ? 0 : -1}
       data-narrator={narrator}
       onClick={() => onPick(narrator)}
-      className={`flex min-w-0 flex-col gap-2.5 rounded-[10px] border px-3.5 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-violet)]/40 ${
+      className={`flex min-w-0 flex-col gap-2.5 rounded-[10px] border px-3 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-violet)]/40 ${
         on
           ? "border-[var(--accent-violet)] bg-[color-mix(in_srgb,var(--accent-violet)_7%,var(--bg-secondary))] shadow-[inset_0_0_0_1px_var(--accent-violet)]"
           : "border-[var(--border)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)]"
@@ -62,14 +65,17 @@ export function VideoNarratorCard({
           }`}
         />
       </span>
-      <span className="text-xl leading-none font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
-        {price}
-        {per && <span className="text-xs font-normal tracking-normal text-[var(--text-muted)]"> {per}</span>}
+      <span className="flex flex-col gap-1">
+        <span className="text-xl leading-none font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+          {price}
+          {per && <span className="text-xs font-normal tracking-normal text-[var(--text-muted)]"> {per}</span>}
+        </span>
+        <span className="truncate text-[11px] text-[var(--text-muted)]">{caption ?? "\u00a0"}</span>
       </span>
       <span className="flex flex-col gap-1.5">
         {facts.map(({ Icon: FactIcon, text, tone = "muted" }) => (
-          <span key={text} className="flex items-center gap-[7px] text-[11.5px] text-[var(--text-secondary)]">
-            <FactIcon aria-hidden size={13} className={`shrink-0 ${TONE[tone]}`} />
+          <span key={text} className="flex items-start gap-[7px] text-[11.5px] leading-[15px] text-[var(--text-secondary)]">
+            <FactIcon aria-hidden size={13} className={`mt-px shrink-0 ${TONE[tone]}`} />
             {text}
           </span>
         ))}

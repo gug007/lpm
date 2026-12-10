@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { useAnchoredPanel } from "../../hooks/useAnchoredPanel";
@@ -16,6 +16,13 @@ interface AnchoredSelectProps<V> {
   onHighlightChange?: (value: V | null) => void;
   panelWidth?: number;
   triggerClassName?: string;
+  // A heading over each run of options that share one.
+  group?: (value: V) => string;
+  // Over the list, outside it: a control that changes how the options read.
+  header?: ReactNode;
+  // Show every option at once, up to the window's edge, so a list read for
+  // comparison needn't scroll.
+  fit?: boolean;
 }
 
 // Custom listbox replacement for a native <select>: theme-token styling, per-
@@ -32,6 +39,9 @@ export function AnchoredSelect<V>({
   onHighlightChange,
   panelWidth = 264,
   triggerClassName = "w-48",
+  group,
+  header,
+  fit = false,
 }: AnchoredSelectProps<V>) {
   const [open, setOpen] = useState(false);
   const selectedIndex = Math.max(0, options.indexOf(value));
@@ -113,6 +123,7 @@ export function AnchoredSelect<V>({
     }
   };
 
+  // Above every dialog the select can sit in (the highest is z-[120]).
   const menu =
     open &&
     style &&
@@ -120,35 +131,61 @@ export function AnchoredSelect<V>({
       <div
         ref={panelRef}
         style={style}
-        role="listbox"
-        aria-label={ariaLabel}
-        className="z-[70] max-h-72 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] p-1 shadow-2xl"
+        className="z-[130] flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] shadow-2xl"
       >
-        {options.map((option, i) => (
-          <button
-            key={label(option)}
-            type="button"
-            role="option"
-            aria-selected={i === selectedIndex}
-            data-index={i}
-            onClick={() => pick(i)}
-            onMouseEnter={() => highlight(i)}
-            className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors ${
-              i === highlighted
-                ? "bg-[var(--bg-hover)] text-[var(--text-primary)]"
-                : "text-[var(--text-secondary)]"
-            }`}
-          >
-            {renderOption ? (
-              renderOption(option)
-            ) : (
-              <span className="min-w-0 flex-1 truncate">{label(option)}</span>
-            )}
-            <span className="flex w-3.5 shrink-0 justify-end text-[var(--accent-green)]">
-              {i === selectedIndex && <Check size={13} />}
-            </span>
-          </button>
-        ))}
+        {header && (
+          // Clicking the header mustn't take focus from the trigger, which owns
+          // the arrow keys while the list is open.
+          <div onMouseDown={(e) => e.preventDefault()} className="shrink-0 border-b border-[var(--border)] px-1 py-0.5">
+            {header}
+          </div>
+        )}
+        <div
+          role="listbox"
+          aria-label={ariaLabel}
+          className={`min-h-0 overflow-y-auto p-1 ${fit ? "" : "max-h-72"}`}
+        >
+        {options.map((option, i) => {
+          const heading = group?.(option);
+          const opensGroup = heading !== undefined && (i === 0 || group?.(options[i - 1]) !== heading);
+          return (
+            <Fragment key={label(option)}>
+              {opensGroup && (
+                <div
+                  role="presentation"
+                  className={`px-2.5 pb-1 text-[10.5px] font-semibold tracking-[0.04em] text-[var(--text-muted)] uppercase ${
+                    i === 0 ? "pt-1" : "mt-1 border-t border-[var(--border)] pt-2"
+                  }`}
+                >
+                  {heading}
+                </div>
+              )}
+              <button
+                type="button"
+                role="option"
+                aria-selected={i === selectedIndex}
+                data-index={i}
+                onClick={() => pick(i)}
+                onMouseEnter={() => highlight(i)}
+                className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors ${
+                  i === highlighted
+                    ? "bg-[var(--bg-hover)] text-[var(--text-primary)]"
+                    : "text-[var(--text-secondary)]"
+                }`}
+              >
+                {renderOption ? (
+                  renderOption(option)
+                ) : (
+                  <span className="min-w-0 flex-1 truncate">{label(option)}</span>
+                )}
+                <span className="flex w-3.5 shrink-0 justify-end text-[var(--accent-green)]">
+                  {i === selectedIndex && <Check size={13} />}
+                </span>
+              </button>
+            </Fragment>
+          );
+        })}
+        </div>
       </div>,
       document.body,
     );

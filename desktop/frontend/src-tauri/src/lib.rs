@@ -306,7 +306,6 @@ mod notes_cmds;
 mod notes_plain;
 mod notes_store;
 mod notifychannels;
-mod openaitts;
 mod openin;
 mod openlink;
 mod originwatch;
@@ -507,6 +506,7 @@ mod trash;
 #[cfg(any(windows, test))]
 mod treecopy;
 mod ttl_cache;
+mod speech;
 mod tts;
 mod uninstall;
 mod untrusted;
@@ -778,6 +778,7 @@ use termkeep::{adopt_terminal, show_terminal, terminals_survive_quit, unclaimed_
 use termlook::list_terminal_looks;
 use todos::*;
 use transfer::*;
+use speech::commands::{speech_models, speech_sample, speech_speak, speech_voices};
 use tts::*;
 use uninstall::*;
 use updateidle::{cancel_scheduled_update, schedule_update, scheduled_update};

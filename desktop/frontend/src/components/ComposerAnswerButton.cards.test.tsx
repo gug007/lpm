@@ -11,7 +11,30 @@ import { ComposerAnswerButton } from "./ComposerAnswerButton";
 const lesson = vi.hoisted(() => ({ url: "https://www.youtube.com/watch?v=lesson", open: vi.fn() }));
 vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: lesson.open }));
 vi.mock("../videoLesson", () => ({ VIDEO_LESSON_URL: lesson.url, VIDEO_LESSON_LENGTH: "2:27" }));
-const gen = vi.hoisted(() => ({ keys: { gemini: true, openai: false } }));
+const gen = vi.hoisted(() => ({ keys: { gemini: true, openai: false, "google-cloud": false } }));
+vi.mock("./videoSettings/videoSpeech", () => ({
+  VIDEO_SPEECH: {
+    models: async () => [
+      {
+        id: "gpt-4o-mini-tts",
+        label: "GPT-4o mini TTS",
+        provider: "openai",
+        family: "Speech",
+        blurb: "",
+        centsPerMinute: 1.5,
+        retires: null,
+        replacedBy: null,
+        key: "openai",
+        keyLabel: "OpenAI",
+        voices: [],
+        defaultVoice: "marin",
+        isDefault: true,
+      },
+    ],
+    voices: async () => [],
+    sample: async () => "",
+  },
+}));
 vi.mock("./settings/generateCommands", () => ({
   LOCAL_GENERATE: {
     options: async () => ({
@@ -19,9 +42,7 @@ vi.mock("./settings/generateCommands", () => ({
         { id: "nano-banana", label: "Nano Banana 2.1", provider: "Google", cost: "about 3¢" },
         { id: "gpt-image", label: "GPT Image 2", provider: "OpenAI", cost: "about 5¢" },
       ],
-      voices: ["marin"],
       defaultImageModel: "nano-banana",
-      defaultVoice: "marin",
       defaultLimit: 2,
     }),
     keys: async () => gen.keys,
@@ -84,10 +105,12 @@ describe("ComposerAnswerButton video card", () => {
     expect(hover()).toContain("Heart · this Mac · free");
   });
 
-  it("names the cloud voice and its price once it is picked", () => {
+  it("names the cloud voice and its price once it is picked", async () => {
     useSettingsStore.setState({ videoNarrator: "openai", videoCloudVoice: "cedar" });
     render();
-    expect(hover()).toContain("Cedar · OpenAI · $0.02/min");
+    hover();
+    await act(async () => {});
+    expect(card()?.textContent).toContain("Cedar · OpenAI · ≈\u00a0$0.021/min");
   });
 
   it("opens Video settings from the card", () => {

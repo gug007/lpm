@@ -374,13 +374,13 @@ pub fn stop_on_exit(app: &AppHandle) {
     stop_internal(app, &state.inner);
 }
 
-// ---- OpenAI engine ---------------------------------------------------------
+// ---- Cloud voices ----------------------------------------------------------
 //
 // The Kokoro path above streams chunked WAV to the desktop's Web Audio player.
-// OpenAI returns one encoded buffer instead, so it needs no session state: the
-// command synthesizes and hands the whole clip back, and the caller plays it.
-// That difference is why the phone gets real scrubbing on this engine and not
-// on Kokoro.
+// A cloud voice (speech/) returns one clip per piece instead, so it needs no
+// session state: the command speaks and hands the clip back, and the caller
+// plays it. That difference is why the phone gets real scrubbing on a cloud
+// voice and not on Kokoro.
 
 #[tauri::command(async)]
 pub fn set_openai_key(key: String) -> Result<(), String> {
@@ -397,45 +397,17 @@ pub fn clear_openai_key() -> Result<(), String> {
     crate::secrets::delete(crate::secrets::OPENAI_API_KEY)
 }
 
+/// The voices of Read aloud's OpenAI model, for a desktop that predates the
+/// choice of model.
 #[tauri::command(async)]
 pub fn openai_voices() -> Vec<String> {
-    crate::openaitts::VOICES
+    let settings = config::load_settings();
+    crate::speech::choice::read_aloud_for(&settings, crate::speech::catalog::Provider::OpenAI)
+        .model
+        .voices
         .iter()
-        .map(|v| (*v).to_string())
+        .map(|v| v.id.to_string())
         .collect()
-}
-
-/// Synthesize `text` with the saved key and return base64 AAC. Used by the
-/// desktop player and, via remote.rs, by the phone.
-#[tauri::command(async)]
-pub fn openai_tts_speak(text: String) -> Result<String, String> {
-    let audio = crate::openaitts::synthesize_off_worker(text, openai_voice(), openai_speed())?;
-    use base64::Engine as _;
-    Ok(base64::engine::general_purpose::STANDARD.encode(audio))
-}
-
-pub fn openai_voice() -> String {
-    let s = config::load_settings();
-    let v = s
-        .get("ttsOpenAiVoice")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    if v.is_empty() {
-        crate::openaitts::DEFAULT_VOICE.to_string()
-    } else {
-        v
-    }
-}
-
-pub fn openai_speed() -> f64 {
-    let s = config::load_settings();
-    let speed = s.get("ttsSpeed").and_then(|v| v.as_f64()).unwrap_or(0.0);
-    if speed <= 0.0 {
-        1.0
-    } else {
-        speed
-    }
 }
 
 #[cfg(test)]

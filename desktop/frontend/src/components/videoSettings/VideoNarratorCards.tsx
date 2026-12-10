@@ -1,24 +1,40 @@
 import type { KeyboardEvent } from "react";
-import { ArrowUpRight, Check, Cloud, Download, Globe, KeyRound, Languages, Laptop, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Check, Cloud, Download, Globe, KeyRound, Languages, Laptop, ShieldCheck, Timer } from "lucide-react";
+import type { GenerateKeys } from "../../generate";
+import { useSpeechPriceUnit } from "../../hooks/useSpeechPricing";
+import { PRICE_PER, speechPrice, type SpeechModel } from "../../speech";
 import type { VideoNarrator } from "../../store/settings";
-import { CLOUD_PER_MINUTE } from "../../videoVoice";
+import { videoCents, videoTiming } from "../../videoVoice";
 import { VideoNarratorCard, type NarratorFact } from "./VideoNarratorCard";
 
-const NARRATORS: VideoNarrator[] = ["local", "openai"];
+const NARRATORS: VideoNarrator[] = ["local", "openai", "google"];
 
-// The two narrators side by side, each with what it costs and what it means,
-// so the trade-off reads at a glance. A card is the radio button.
+const STEP: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+
+function keyFact(saved: boolean | null | undefined, picked: boolean): NarratorFact {
+  return saved
+    ? { Icon: Check, text: "Your key is saved", tone: "ok" }
+    : { Icon: KeyRound, text: "Needs your own API key", tone: picked && saved === false ? "warn" : "muted" };
+}
+
+// The three narrators side by side, each with what a minute (or an hour) costs with its
+// picked model and what picking it means, so the trade-off reads at a glance.
+// A card is the radio button.
 export function VideoNarratorCards({
   value,
   onChange,
-  keySaved,
+  keys,
   localVoiceReady,
+  openaiModel,
+  googleModel,
 }: {
   value: VideoNarrator;
   onChange: (narrator: VideoNarrator) => void;
   // Null while still unknown.
-  keySaved: boolean | null;
+  keys: GenerateKeys | null;
   localVoiceReady: boolean | null;
+  openaiModel: SpeechModel | null;
+  googleModel: SpeechModel | null;
 }) {
   const localFacts: NarratorFact[] = [
     { Icon: ShieldCheck, text: "Nothing leaves this Mac" },
@@ -27,27 +43,40 @@ export function VideoNarratorCards({
   if (localVoiceReady === true) localFacts.push({ Icon: Check, text: "Installed · about 1 GB", tone: "ok" });
   if (localVoiceReady === false) localFacts.push({ Icon: Download, text: "About 1 GB to download, once" });
 
-  const cloudFacts: NarratorFact[] = [
+  const openaiFacts: NarratorFact[] = [
     { Icon: Globe, text: "Speaks most languages" },
-    { Icon: ArrowUpRight, text: "Script text goes to OpenAI" },
-    keySaved
-      ? { Icon: Check, text: "Your key is saved", tone: "ok" }
-      : { Icon: KeyRound, text: "Needs your own API key", tone: value === "openai" && keySaved === false ? "warn" : "muted" },
+    { Icon: ArrowUpRight, text: "Script goes to OpenAI" },
+    keyFact(keys?.openai, value === "openai"),
   ];
+
+  const timing = videoTiming(keys, localVoiceReady);
+  const timedOnMac = timing === "mac";
+  const googleFacts: NarratorFact[] = [
+    { Icon: Globe, text: "Speaks most languages" },
+    { Icon: ArrowUpRight, text: "Script goes to Google" },
+    keyFact(googleModel && keys ? keys[googleModel.key] : null, value === "google"),
+  ];
+  if (timedOnMac) googleFacts.push({ Icon: Timer, text: "Words timed on this Mac" });
+  if (timing === "missing") {
+    googleFacts.push({ Icon: Timer, text: "Timing needs an OpenAI key", tone: value === "google" ? "warn" : "muted" });
+  }
 
   const pick = (narrator: VideoNarrator) => {
     if (narrator !== value) onChange(narrator);
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+    const step = STEP[e.key];
+    if (!step) return;
     e.preventDefault();
-    const next = NARRATORS[(NARRATORS.indexOf(value) + 1) % NARRATORS.length];
+    const next = NARRATORS[(NARRATORS.indexOf(value) + step + NARRATORS.length) % NARRATORS.length];
     pick(next);
     (e.currentTarget.querySelector(`[data-narrator="${next}"]`) as HTMLElement | null)?.focus();
   };
+  const unit = useSpeechPriceUnit();
+  const price = (model: SpeechModel | null, onMac = false) => (model ? speechPrice(videoCents(model, onMac), unit) : "…");
 
   return (
-    <div role="radiogroup" aria-label="Narrator" onKeyDown={onKeyDown} className="grid grid-cols-2 gap-2.5">
+    <div role="radiogroup" aria-label="Narrator" onKeyDown={onKeyDown} className="grid grid-cols-3 gap-2.5">
       <VideoNarratorCard
         narrator="local"
         on={value === "local"}
@@ -55,6 +84,7 @@ export function VideoNarratorCards({
         Icon={Laptop}
         title="On this Mac"
         price="Free"
+        caption="Kokoro"
         facts={localFacts}
       />
       <VideoNarratorCard
@@ -62,10 +92,22 @@ export function VideoNarratorCards({
         on={value === "openai"}
         onPick={pick}
         Icon={Cloud}
-        title="OpenAI cloud"
-        price={`≈ ${CLOUD_PER_MINUTE}`}
-        per="a minute"
-        facts={cloudFacts}
+        title="OpenAI"
+        price={price(openaiModel)}
+        per={PRICE_PER[unit].words}
+        caption={openaiModel?.label}
+        facts={openaiFacts}
+      />
+      <VideoNarratorCard
+        narrator="google"
+        on={value === "google"}
+        onPick={pick}
+        Icon={Cloud}
+        title="Google"
+        price={price(googleModel, timedOnMac)}
+        per={PRICE_PER[unit].words}
+        caption={googleModel?.label}
+        facts={googleFacts}
       />
     </div>
   );

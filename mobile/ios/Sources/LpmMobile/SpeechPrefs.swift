@@ -10,7 +10,7 @@ enum SpeechPrefs {
     static let rateKey = "speech.rate"
 
     /// "device" synthesizes on the phone; "mac" asks the paired Mac for
-    /// rendered audio (its configured OpenAI voice).
+    /// rendered audio (its Text to Speech cloud voice, OpenAI's or Google's).
     static var engine: String {
         get { UserDefaults.standard.string(forKey: engineKey) ?? "device" }
         set { UserDefaults.standard.set(newValue, forKey: engineKey) }

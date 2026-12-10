@@ -1,38 +1,30 @@
-import type { VideoNarrator } from "../../store/settings";
-import { useOpenAiVoices } from "../../hooks/useOpenAiVoices";
 import { useVoiceSample } from "../../hooks/useVoiceSample";
-import { KOKORO_VOICES } from "../../kokoroVoices";
-import { videoVoiceName, videoVoiceShortName } from "../../videoVoice";
+import { KOKORO_VOICES, kokoroVoiceName, kokoroVoiceShortName } from "../../kokoroVoices";
+import { videoSample } from "../../videoVoice";
 import { SettingsRow } from "../SettingsRow";
 import { SettingsSelect } from "../SettingsSelect";
-import { LOCAL_COMMANDS } from "../settings/machineCommands";
-import { VideoVoiceSampleButton } from "./VideoVoiceSampleButton";
+import { VoiceSampleButton } from "../speech/VoiceSampleButton";
 
-// The narrator's voice, listed by name and accent, with a sample to hear it:
-// one of Kokoro's on this Mac, or one of OpenAI's.
+// The local narrator's voice, listed by name and accent, with a sample to hear
+// it: one of Kokoro's, on this Mac.
 export function VideoVoiceRow({
-  narrator,
   value,
   onChange,
   sampleUnavailable,
 }: {
-  narrator: VideoNarrator;
   value: string;
   onChange: (voice: string) => void;
   sampleUnavailable: string | null;
 }) {
-  const cloudVoices = useOpenAiVoices(LOCAL_COMMANDS, narrator === "openai");
-  const { sample, play, stop } = useVoiceSample();
-  const voices = narrator === "openai" ? cloudVoices : KOKORO_VOICES;
-  const options = voices.includes(value) ? voices : [value, ...voices];
-  const name = videoVoiceShortName(narrator, value);
+  const { sample, play, stop } = useVoiceSample(videoSample);
+  const options = KOKORO_VOICES.includes(value) ? KOKORO_VOICES : [value, ...KOKORO_VOICES];
 
   return (
-    <SettingsRow label="Voice" description={narrator === "openai" ? "gpt-4o-mini-tts" : "Kokoro, on this Mac"}>
+    <SettingsRow label="Voice" description="Kokoro, on this Mac · English">
       <div className="flex items-center gap-1.5">
-        <VideoVoiceSampleButton
-          voice={`${narrator}/${value}`}
-          name={name}
+        <VoiceSampleButton
+          voice={`local/${value}`}
+          name={kokoroVoiceShortName(value)}
           sample={sample}
           unavailable={sampleUnavailable}
           onPlay={play}
@@ -48,7 +40,7 @@ export function VideoVoiceRow({
         >
           {options.map((voice) => (
             <option key={voice} value={voice}>
-              {videoVoiceName(narrator, voice)}
+              {kokoroVoiceName(voice)}
             </option>
           ))}
         </SettingsSelect>

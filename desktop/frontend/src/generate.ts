@@ -1,9 +1,12 @@
 // `lpm generate` as the desktop sees it (src-tauri/src/generate): the requests
 // waiting for a yes, the models and voices Settings offers, and the record of
 // how a file was made.
+import type { SpeechKeyId } from "./speech";
+
 export const GENERATE_REQUEST_EVENT = "generate-request";
 
-export type GenerateProvider = "gemini" | "openai";
+// A key's id: the cloud voices' (speech.ts) and the image models' alike.
+export type GenerateProvider = SpeechKeyId;
 export type GenerateApprovalMode = "each" | "project" | "always";
 export type GenerateDecision = "deny" | "once" | "project";
 
@@ -35,9 +38,7 @@ export interface GenerateChoice {
 
 export interface GenerateOptions {
   imageModels: GenerateChoice[];
-  voices: string[];
   defaultImageModel: string;
-  defaultVoice: string;
   defaultLimit: number;
 }
 
@@ -66,10 +67,10 @@ export interface GeneratedRecord {
 
 export type GenerateKeys = Record<GenerateProvider, boolean>;
 
-export const GET_KEY_URL: Record<GenerateProvider, string> = {
-  gemini: "https://aistudio.google.com/apikey",
-  openai: "https://platform.openai.com/api-keys",
-};
+export function generateKeysOf(value: unknown): GenerateKeys {
+  const v = (value ?? {}) as Partial<GenerateKeys>;
+  return { gemini: v.gemini === true, openai: v.openai === true, "google-cloud": v["google-cloud"] === true };
+}
 
 export const DAILY_LIMITS = [1, 2, 5, 10, 0];
 
@@ -87,9 +88,7 @@ export function limitLabel(dollars: number): string {
   return dollars > 0 ? `$${dollars} a day` : "No limit";
 }
 
-export function capitalized(word: string): string {
-  return word ? word[0].toUpperCase() + word.slice(1) : word;
-}
+export { capitalized } from "./speech";
 
 export function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;

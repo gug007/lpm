@@ -14,6 +14,7 @@ import { historyCommands } from "./commands/history";
 import { portCommands } from "./commands/ports";
 import { jobCommands } from "./commands/jobs";
 import { generateCommands } from "./commands/generate";
+import { speechCommands } from "./commands/speech";
 import { mailCommands } from "./commands/mail";
 import { talkCommands } from "./commands/talk";
 import { keepAwakeCommands } from "./commands/keepAwake";
@@ -69,6 +70,7 @@ export const HANDLERS: CommandMap = {
   ...sitesCommands,
   ...signinCommands,
   ...generateCommands,
+  ...speechCommands,
   ...mailCommands,
   ...talkCommands,
   ...lpmCommandCommands,

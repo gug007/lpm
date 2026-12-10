@@ -1,14 +1,11 @@
 import {
   CheckClaudeHooks,
   CheckKokoroInstalled,
-  ClearOpenAIKey,
   CrashReportConfig,
   DailyPingAvailable,
-  HasOpenAIKey,
   InstallKokoro,
   ListSystemSounds,
   ListTerminalLooks,
-  OpenAIVoices,
   PeerInvoke,
   ReadBranchNameInstructions,
   ReadCommitInstructions,
@@ -19,12 +16,12 @@ import {
   SaveCommitInstructions,
   SavePRDescriptionInstructions,
   SavePRTitleInstructions,
-  SetOpenAIKey,
   UninstallKokoro,
 } from "../../../bridge/commands";
 import { listMonospaceFonts, mergeFontLists } from "../terminal/fontDetect";
 import { listShells, parseShellList, type ShellChoice } from "../../shells";
 import { LOCAL_GENERATE, peerGenerate, type GenerateCommands } from "./generateCommands";
+import { LOCAL_SPEECH, peerSpeech, type SpeechCommands } from "./speechCommands";
 import {
   LOCAL_MOBILE,
   LOCAL_TAILNET,
@@ -71,13 +68,10 @@ export interface MachineCommands {
   mail: MailCommands;
   mobile: MobileCommands;
   tailnet: TailnetCommands;
+  // The keys `lpm generate` and the cloud voices share, saved there and never
+  // read back (generate/commands.rs).
   generate: GenerateCommands;
-  // The OpenAI speech key, kept in the machine's Keychain (secrets.rs) and never
-  // read back, and the voices it offers.
-  hasOpenAiKey: () => Promise<boolean>;
-  setOpenAiKey: (key: string) => Promise<void>;
-  clearOpenAiKey: () => Promise<void>;
-  openAiVoices: () => Promise<string[]>;
+  speech: SpeechCommands;
   // The local Kokoro voice engine (tts.rs).
   kokoroInstalled: () => Promise<boolean>;
   installKokoro: () => Promise<void>;
@@ -155,10 +149,7 @@ export const LOCAL_COMMANDS: MachineCommands = {
   mobile: LOCAL_MOBILE,
   tailnet: LOCAL_TAILNET,
   generate: LOCAL_GENERATE,
-  hasOpenAiKey: () => HasOpenAIKey().then(Boolean),
-  setOpenAiKey: (key) => SetOpenAIKey(key),
-  clearOpenAiKey: () => ClearOpenAIKey(),
-  openAiVoices: () => OpenAIVoices().then(strings),
+  speech: LOCAL_SPEECH,
   kokoroInstalled: () => CheckKokoroInstalled().then(Boolean),
   installKokoro: () => InstallKokoro(),
   uninstallKokoro: () => UninstallKokoro(),
@@ -199,10 +190,7 @@ export function peerCommands(slug: string): MachineCommands {
     mobile: peerMobile(slug, run),
     tailnet: peerTailnet(run),
     generate: peerGenerate(run),
-    hasOpenAiKey: () => run("has_openai_key").then(Boolean),
-    setOpenAiKey: (key) => run("set_openai_key", { key }),
-    clearOpenAiKey: () => run("clear_openai_key"),
-    openAiVoices: () => run("openai_voices").then(strings),
+    speech: peerSpeech(run),
     kokoroInstalled: () => run("check_kokoro_installed").then(Boolean),
     installKokoro: () => run("install_kokoro"),
     uninstallKokoro: () => run("uninstall_kokoro"),

@@ -9,8 +9,8 @@ const SAMPLE: &str = "Here's how sign-in works, step by step.";
 #[cfg(any(target_os = "macos", test))]
 const SAMPLE_VERSION: u32 = 1;
 
-// Returns the clip as base64 WAV. `voice` is "local/af_heart" or
-// "openai/marin", as EXPLAINCAST_VOICE spells it.
+// Returns the clip as base64 WAV. `voice` is "local/af_heart", "openai/marin"
+// or "google:gemini-3.8-flash-tts/Kore", as EXPLAINCAST_VOICE spells it.
 #[tauri::command]
 pub async fn video_voice_sample(voice: String) -> Result<String, String> {
     #[cfg(target_os = "macos")]
@@ -29,13 +29,20 @@ pub async fn video_voice_sample(voice: String) -> Result<String, String> {
 // The kept clip's file name, for a voice explaincast has.
 #[cfg(any(target_os = "macos", test))]
 fn sample_file(voice: &str) -> Option<String> {
+    use crate::speech::catalog::find;
     let (engine, name) = voice.split_once('/')?;
-    let known = match engine {
-        "local" => crate::video_settings::is_local_voice(name),
-        "openai" => crate::openaitts::VOICES.contains(&name),
-        _ => false,
+    let known = match engine.split_once(':') {
+        None if engine == "local" => crate::video_settings::is_local_voice(name),
+        None if engine == "openai" => find("gpt-4o-mini-tts").is_some_and(|m| m.has_voice(name)),
+        Some((provider, model)) => find(model).is_some_and(|m| {
+            m.id == model
+                && m.provider.id() == provider
+                && m.has_voice(name)
+                && !name.contains("..")
+        }),
+        None => false,
     };
-    known.then(|| format!("{engine}-{name}-{SAMPLE_VERSION}.wav"))
+    known.then(|| format!("{}-{name}-{SAMPLE_VERSION}.wav", engine.replace(':', "-")))
 }
 
 #[cfg(target_os = "macos")]
@@ -110,5 +117,14 @@ mod tests {
         assert_eq!(sample_file("local/../../x"), None);
         assert_eq!(sample_file("radio/marin"), None);
         assert_eq!(sample_file("af_heart"), None);
+        assert_eq!(
+            sample_file("google:gemini-3.8-flash-tts/Kore").as_deref(),
+            Some("google-gemini-3.8-flash-tts-Kore-1.wav")
+        );
+        assert_eq!(sample_file("openai:gemini-3.8-flash-tts/Kore"), None);
+        assert_eq!(
+            sample_file("google:google-neural2/x/../../y-Neural2-z"),
+            None
+        );
     }
 }

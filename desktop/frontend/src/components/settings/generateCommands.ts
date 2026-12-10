@@ -13,6 +13,7 @@ import type {
   GenerateProvider,
   GenerateUsage as Usage,
 } from "../../generate";
+import { generateKeysOf } from "../../generate";
 import type { MachineRun } from "./machineCommands";
 
 // What Settings › Images & speech runs on a machine (generate/commands.rs). Keys
@@ -27,17 +28,12 @@ export interface GenerateCommands {
   forgetProjects: () => Promise<void>;
 }
 
-function keys(value: unknown): GenerateKeys {
-  const v = (value ?? {}) as Partial<GenerateKeys>;
-  return { gemini: v.gemini === true, openai: v.openai === true };
-}
-
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 }
 
 export const LOCAL_GENERATE: GenerateCommands = {
-  keys: () => GenerateKeyStatus().then(keys),
+  keys: () => GenerateKeyStatus().then(generateKeysOf),
   setKey: (provider, key) => SetGenerateKey(provider, key),
   clearKey: (provider) => ClearGenerateKey(provider),
   options: () => GenerateOptions(),
@@ -48,7 +44,7 @@ export const LOCAL_GENERATE: GenerateCommands = {
 
 export function peerGenerate(run: MachineRun): GenerateCommands {
   return {
-    keys: () => run("generate_key_status").then(keys),
+    keys: () => run("generate_key_status").then(generateKeysOf),
     setKey: (provider, key) => run("set_generate_key", { provider, key }),
     clearKey: (provider) => run("clear_generate_key", { provider }),
     options: () => run("generate_options"),

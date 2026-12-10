@@ -1,14 +1,16 @@
-// The calls that make the files: Gemini and GPT Image for pictures, OpenAI's
-// speech endpoint (openaitts.rs) for audio. Blocking; the socket thread that
-// runs `lpm generate` is a plain thread, never a Tauri worker.
+// The calls that make the pictures: Gemini and GPT Image. Speech is made by the
+// cloud voices (speech/). Blocking; the socket thread that runs `lpm generate`
+// is a plain thread, never a Tauri worker.
 use base64::Engine as _;
 use serde_json::{json, Value};
 use std::time::Duration;
 
 use super::models::{self, Model, Provider};
+use crate::speech::http;
 
 const GEMINI_ENDPOINT: &str = "https://generativelanguage.googleapis.com/v1beta/models";
 const OPENAI_IMAGES: &str = "https://api.openai.com/v1/images/generations";
+const WAIT: Duration = Duration::from_secs(240);
 
 pub(crate) struct ImageAsk<'a> {
     pub prompt: &'a str,
@@ -31,40 +33,12 @@ pub(crate) fn image(model: &Model, key: &str, ask: &ImageAsk) -> Result<(String,
             }
             openai_image(model.api, key, ask)
         }
+        Provider::GoogleCloud => Err("that model makes speech, not images".into()),
     }
-}
-
-fn client() -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(240))
-        .user_agent("lpm")
-        .build()
-        .map_err(|e| e.to_string())
 }
 
 fn post(url: &str, headers: &[(&str, &str)], body: &Value, who: &str) -> Result<Value, String> {
-    let mut req = client()?
-        .post(url)
-        .header("content-type", "application/json")
-        .body(serde_json::to_string(body).map_err(|e| e.to_string())?);
-    for (name, value) in headers {
-        req = req.header(*name, *value);
-    }
-    let resp = req
-        .send()
-        .map_err(|e| format!("{who} request failed: {e}"))?;
-    let status = resp.status();
-    let text = resp
-        .text()
-        .map_err(|e| format!("read {who}'s answer: {e}"))?;
-    if !status.is_success() {
-        return Err(format!(
-            "{who} returned {}: {}",
-            status.as_u16(),
-            crate::openaitts::summarize_error(&text)
-        ));
-    }
-    serde_json::from_str(&text).map_err(|_| format!("{who} sent an answer lpm can't read"))
+    http::json(&http::post_waiting(url, headers, body, who, WAIT)?, who)
 }
 
 fn decode(data: &str) -> Result<Vec<u8>, String> {
@@ -165,18 +139,6 @@ fn openai_image(api: &str, key: &str, ask: &ImageAsk) -> Result<(String, Vec<u8>
         .as_str()
         .ok_or("OpenAI sent no image")?;
     Ok(("image/png".into(), decode(data)?))
-}
-
-/// Speech for `text` in `format`. Long text is spoken in pieces and joined,
-/// which only formats made of self-contained frames survive.
-pub(crate) fn speech(key: &str, text: &str, voice: &str, format: &str) -> Result<Vec<u8>, String> {
-    let pieces = crate::openaitts::chunk(text);
-    if pieces.len() > 1 && !matches!(format, "mp3" | "aac") {
-        return Err(format!(
-            "that text is too long for one {format} file; use mp3 or aac, or split the text"
-        ));
-    }
-    crate::openaitts::speak(key, &pieces, voice, 1.0, format)
 }
 
 #[cfg(test)]

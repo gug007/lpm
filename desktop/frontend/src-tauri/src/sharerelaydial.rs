@@ -1,7 +1,7 @@
 // The share relay's connection, dialed from this machine (sharerelay.rs).
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tauri::Url;
 use tungstenite::client::IntoClientRequest;
@@ -53,15 +53,20 @@ impl Write for RelayStream {
 
 pub(crate) type RelayWs = WebSocket<RelayStream>;
 
+// One config for every dial, so a reconnect can resume its TLS session.
 pub(crate) fn tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
     use rustls_platform_verifier::BuilderVerifierExt;
+    static CONFIG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
+    if let Some(config) = CONFIG.get() {
+        return Ok(config.clone());
+    }
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let config = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .and_then(|b| b.with_platform_verifier())
         .map_err(|e| e.to_string())?
         .with_no_client_auth();
-    Ok(Arc::new(config))
+    Ok(CONFIG.get_or_init(|| Arc::new(config)).clone())
 }
 
 fn connect(relay: &Url) -> Result<TcpStream, String> {

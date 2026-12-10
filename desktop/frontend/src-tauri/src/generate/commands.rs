@@ -11,12 +11,13 @@ fn provider(id: &str) -> Result<Provider, String> {
     Provider::from_key_id(id).ok_or_else(|| format!("no provider called {id}"))
 }
 
-/// Whether each provider's key is saved: `{ gemini, openai }`.
+/// Whether each provider's key is saved: `{ gemini, openai, google-cloud }`.
 #[tauri::command(async)]
 pub fn generate_key_status() -> Value {
     json!({
         "gemini": crate::secrets::has(Provider::Google.secret()),
         "openai": crate::secrets::has(Provider::OpenAI.secret()),
+        "google-cloud": crate::secrets::has(Provider::GoogleCloud.secret()),
     })
 }
 
@@ -48,13 +49,12 @@ pub struct Choice {
 #[serde(rename_all = "camelCase")]
 pub struct Options {
     image_models: Vec<Choice>,
-    voices: Vec<&'static str>,
     default_image_model: &'static str,
-    default_voice: &'static str,
     default_limit: f64,
 }
 
-/// The image models and voices Settings offers, and the defaults it shows.
+/// The image models Settings offers, and the defaults it shows. The speech
+/// models and their voices are the cloud voices' (`speech_models`).
 #[tauri::command]
 pub fn generate_options() -> Options {
     Options {
@@ -63,12 +63,10 @@ pub fn generate_options() -> Options {
                 id: m.id,
                 label: m.label,
                 provider: m.provider.name(),
-                cost: models::cost_words(models::image_cents(m, None)),
+                cost: models::cost_words(Kind::Image, models::image_cents(m, None)),
             })
             .collect(),
-        voices: crate::openaitts::VOICES.to_vec(),
         default_image_model: models::DEFAULT_IMAGE,
-        default_voice: models::DEFAULT_VOICE,
         default_limit: super::DEFAULT_LIMIT_DOLLARS,
     }
 }

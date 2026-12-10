@@ -160,7 +160,7 @@ describe("a connected machine's settings", () => {
     expect(onStudio).not.toContain("backup.export");
     expect(onStudio).toContain("mobile.keepAwake");
     expect(onStudio).not.toContain("connections.keepAwake");
-    expect(onStudio).toContain("tts.openaiKey");
+    expect(onStudio).toContain("tts.key");
     expect(onStudio).toContain("global-config");
     expect(onStudio).not.toContain("usage");
 
@@ -171,7 +171,7 @@ describe("a connected machine's settings", () => {
     expect(onServer).not.toContain("general.theme");
     expect(onServer).not.toContain("terminal.fontSize");
     expect(onServer).not.toContain("shortcut.renameProject");
-    expect(onServer).not.toContain("tts.openaiKey");
+    expect(onServer).not.toContain("tts.key");
     expect(onServer).toContain("generate.geminiKey");
   });
 });

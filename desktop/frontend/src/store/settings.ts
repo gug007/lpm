@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { LoadSettings, SaveSettings } from "../../bridge/commands";
 import type { main } from "../../bridge/models";
 import type { GenerateApprovalMode } from "../generate";
+import { MAX_LISTEN_HOURS, type SpeechPriceUnit } from "../speech";
 import type { Theme } from "../theme";
 import type { RunMode } from "../types";
 import {
@@ -52,7 +53,8 @@ function isGenerateApproval(v: unknown): v is GenerateApprovalMode {
   return v === "each" || v === "project" || v === "always";
 }
 
-export type VideoNarrator = "local" | "openai";
+export type VideoNarrator = "local" | "openai" | "google";
+const VIDEO_NARRATORS: readonly VideoNarrator[] = ["local", "openai", "google"];
 
 export const DEFAULT_KEEP_FINISHED_AGENTS = true;
 export const DEFAULT_SEEN_SHOWN = 5;
@@ -191,16 +193,27 @@ export interface Settings {
   showPinnedAgentTabs?: boolean;
   experimentalTTS?: boolean;
   ttsEnabled?: boolean;
+  // "kokoro", or a cloud voice's provider: "openai" or "google" (speech/).
   ttsEngine?: string;
+  ttsOpenAiModel?: string;
   ttsOpenAiVoice?: string;
+  ttsGoogleModel?: string;
+  ttsGoogleVoice?: string;
   ttsVoice?: string;
   ttsSpeed?: number;
+  // How speech prices read on this computer: per minute (unset) or per hour,
+  // and whether Settings adds what speechListenHours hours a month cost (unset
+  // is 5).
+  speechPriceUnit?: SpeechPriceUnit;
+  speechMonthEstimate?: boolean;
+  speechListenHours?: number;
   // Settings › Images & speech, read by `lpm generate` (generate/mod.rs). Unset
   // means ask once per project, a $2 daily limit (0 is none), Nano Banana 2.1,
-  // the Marin voice, and generated/ kept out of Git.
+  // OpenAI's speech model and its default voice, and generated/ kept out of Git.
   generateApproval?: GenerateApprovalMode;
   generateDailyLimit?: number;
   generateImageModel?: string;
+  generateSpeechModel?: string;
   generateVoice?: string;
   generateKeepOutOfGit?: boolean;
   // Who narrates video answers, written to explaincast's settings file
@@ -208,7 +221,11 @@ export interface Settings {
   // default, the voice on this Mac.
   videoNarrator?: VideoNarrator;
   videoLocalVoice?: string;
+  // OpenAI's voice; Google's model and voice have their own.
   videoCloudVoice?: string;
+  videoOpenAiModel?: string;
+  videoGoogleModel?: string;
+  videoGoogleVoice?: string;
   preferredEditor?: string;
   detachedWindows?: Record<string, DetachedWindowState>;
   searchFilterMode?: boolean;
@@ -361,18 +378,31 @@ function normalize(s: main.Settings): Settings {
     experimentalTTS: s.experimentalTTS,
     ttsEnabled: s.ttsEnabled,
     ttsEngine: s.ttsEngine || undefined,
+    ttsOpenAiModel: s.ttsOpenAiModel || undefined,
     ttsOpenAiVoice: s.ttsOpenAiVoice || undefined,
+    ttsGoogleModel: s.ttsGoogleModel || undefined,
+    ttsGoogleVoice: s.ttsGoogleVoice || undefined,
     ttsVoice: s.ttsVoice || undefined,
     ttsSpeed: s.ttsSpeed,
+    speechPriceUnit: s.speechPriceUnit === "hour" ? "hour" : undefined,
+    speechMonthEstimate: s.speechMonthEstimate === true || undefined,
+    speechListenHours:
+      typeof s.speechListenHours === "number" && s.speechListenHours >= 1 && s.speechListenHours <= MAX_LISTEN_HOURS
+        ? Math.round(s.speechListenHours)
+        : undefined,
     generateApproval: isGenerateApproval(s.generateApproval) ? s.generateApproval : undefined,
     generateDailyLimit:
       typeof s.generateDailyLimit === "number" && s.generateDailyLimit >= 0 ? s.generateDailyLimit : undefined,
     generateImageModel: s.generateImageModel || undefined,
+    generateSpeechModel: s.generateSpeechModel || undefined,
     generateVoice: s.generateVoice || undefined,
     generateKeepOutOfGit: s.generateKeepOutOfGit === false ? false : undefined,
-    videoNarrator: s.videoNarrator === "local" || s.videoNarrator === "openai" ? s.videoNarrator : undefined,
+    videoNarrator: s.videoNarrator && VIDEO_NARRATORS.includes(s.videoNarrator) ? s.videoNarrator : undefined,
     videoLocalVoice: s.videoLocalVoice || undefined,
     videoCloudVoice: s.videoCloudVoice || undefined,
+    videoOpenAiModel: s.videoOpenAiModel || undefined,
+    videoGoogleModel: s.videoGoogleModel || undefined,
+    videoGoogleVoice: s.videoGoogleVoice || undefined,
     preferredEditor: s.preferredEditor || undefined,
     searchFilterMode: s.searchFilterMode,
     duplicateExcludeUncommitted: s.duplicateExcludeUncommitted,

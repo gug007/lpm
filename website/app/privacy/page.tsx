@@ -99,6 +99,14 @@ export default function PrivacyPage() {
             you send it. lpm hosts no model of its own.
           </li>
           <li>
+            <strong>Cloud voices and images</strong>: only with an API key you
+            saved in lpm. Text to Speech&rsquo;s OpenAI and Google voices, lpm
+            generate and cloud-narrated videos send the text
+            or prompt from your computer straight to OpenAI or Google (Gemini
+            or Cloud Text-to-Speech), billed to your key, and that provider
+            receives it. Kokoro and the video voice on your Mac stay offline.
+          </li>
+          <li>
             <strong>Crash reports</strong> are on until you turn off Send
             crash reports in Settings, under General, and each computer has
             its own switch. While it is on, an error lpm didn&rsquo;t expect is

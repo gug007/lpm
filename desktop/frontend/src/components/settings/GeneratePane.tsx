@@ -1,11 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import {
-  capitalized,
-  DAILY_LIMITS,
-  limitLabel,
-  type GenerateKeys,
-  type GenerateOptions,
-} from "../../generate";
+import { useEffect, useState } from "react";
+import { DAILY_LIMITS, limitLabel, type GenerateOptions } from "../../generate";
+import { useSpeechKeys } from "../../hooks/useSpeechKeys";
 import { rowProps } from "../../settings-registry";
 import { SettingsRow } from "../SettingsRow";
 import { SettingsSection } from "../SettingsSection";
@@ -13,6 +8,7 @@ import { SettingsSelect } from "../SettingsSelect";
 import { Toggle } from "../ui/Toggle";
 import { GenerateApprovalRow } from "./GenerateApprovalRow";
 import { GenerateKeyRow } from "./GenerateKeyRow";
+import { GenerateSpeechRows } from "./GenerateSpeechRows";
 import { GenerateUsageRow } from "./GenerateUsageRow";
 import { useSettingsTarget } from "./settingsTarget";
 
@@ -20,28 +16,19 @@ import { useSettingsTarget } from "./settingsTarget";
 // and what it makes by default.
 export function GeneratePane() {
   const { settings, update, commands } = useSettingsTarget();
-  const [keys, setKeys] = useState<GenerateKeys | null>(null);
+  const { keys, reload: loadKeys } = useSpeechKeys(commands.generate);
   const [options, setOptions] = useState<GenerateOptions | null>(null);
 
-  const loadKeys = useCallback(() => {
-    commands.generate
-      .keys()
-      .then(setKeys)
-      .catch(() => setKeys({ gemini: false, openai: false }));
-  }, [commands]);
-
   useEffect(() => {
-    loadKeys();
     commands.generate
       .options()
       .then(setOptions)
       .catch(() => setOptions(null));
-  }, [commands, loadKeys]);
+  }, [commands]);
 
   const limit = settings.generateDailyLimit ?? options?.defaultLimit ?? 2;
   const limits = DAILY_LIMITS.includes(limit) ? DAILY_LIMITS : [...DAILY_LIMITS, limit];
   const imageModel = settings.generateImageModel ?? options?.defaultImageModel ?? "nano-banana";
-  const voice = settings.generateVoice ?? options?.defaultVoice ?? "marin";
 
   return (
     <>
@@ -61,6 +48,13 @@ export function GeneratePane() {
           provider="openai"
           placeholder="sk-…"
           saved={keys ? keys.openai : null}
+          onChange={loadKeys}
+        />
+        <GenerateKeyRow
+          id="generate.googleCloudKey"
+          provider="google-cloud"
+          placeholder="Paste key"
+          saved={keys ? keys["google-cloud"] : null}
           onChange={loadKeys}
         />
       </SettingsSection>
@@ -96,19 +90,7 @@ export function GeneratePane() {
             ))}
           </SettingsSelect>
         </SettingsRow>
-        <SettingsRow {...rowProps("generate.voice")}>
-          <SettingsSelect
-            value={voice}
-            onChange={(e) => void update({ generateVoice: e.target.value })}
-            aria-label="Voice"
-          >
-            {(options?.voices ?? [voice]).map((v) => (
-              <option key={v} value={v}>
-                {capitalized(v)}
-              </option>
-            ))}
-          </SettingsSelect>
-        </SettingsRow>
+        <GenerateSpeechRows keys={keys} />
         <SettingsRow {...rowProps("generate.keepOutOfGit")}>
           <Toggle
             enabled={settings.generateKeepOutOfGit !== false}

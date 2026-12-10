@@ -69,8 +69,7 @@ const NULL: string[] = [
   "terminal_control_owner", "terminal_tab_op",
   "terminal_unpresent_control", "terminal_unsent_text", "test_job_check", "trash_project", "uninstall_app",
   "uninstall_kokoro", "update_agent_skill", "use_ai_account", "vault_import_key", "voice_to_text_cancel",
-  "video_setup_install", "video_settings_info", "video_set_openai_key",
-  "video_clear_openai_key", "voice_to_text_stop", "voice_to_text_toggle", "watch_origin_refs", "write_agent_capability",
+  "video_setup_install", "voice_to_text_stop", "voice_to_text_toggle", "watch_origin_refs", "write_agent_capability",
   "write_memory_session",
   "restart_services", "schedule_update", "scheduled_update", "take_update_note",
 ];
@@ -101,7 +100,7 @@ const EMPTY_STRING: string[] = [
   "generate_pr_description", "generate_pr_title", "generate_project_config", "get_platform", "github_set_star",
   "get_version", "move_terminal", "wsl_home", "message_history_save_draft", "git_diff", "git_diff_branch", "git_show_prefix", "git_show_commit", "media_http_base",
   "notes_read_attachment", "notes_save_attachment", "notes_save_attachment_data",
-  "openai_tts_speak", "peer_update_mac", "peer_upload_file", "pick_audio_file", "pick_image_file",
+  "peer_update_mac", "peer_upload_file", "pick_audio_file", "pick_image_file",
   "preview_claude_statusline", "read_branch_name_instructions", "read_clipboard_text",
   "read_commit_instructions", "read_file",
   "read_pr_description_instructions", "read_pr_title_instructions", "read_project_instructions",

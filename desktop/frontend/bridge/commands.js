@@ -731,11 +731,14 @@ export function VideoSetupInstall(part) {
 export function VideoSettingsInfo() {
   return invoke("video_settings_info");
 }
-export function VideoSetOpenAIKey(key) {
-  return invoke("video_set_openai_key", { key });
+export function VideoSetKey(provider, key) {
+  return invoke("video_set_key", { provider, key });
 }
-export function VideoClearOpenAIKey() {
-  return invoke("video_clear_openai_key");
+export function VideoClearKey(provider) {
+  return invoke("video_clear_key", { provider });
+}
+export function VideoVoices(model) {
+  return invoke("video_voices", { model });
 }
 export function VideoVoiceSample(voice) {
   return invoke("video_voice_sample", { voice });
@@ -1550,8 +1553,17 @@ export function ClearOpenAIKey() {
 export function OpenAIVoices() {
   return invoke("openai_voices", {});
 }
-export function OpenAITTSSpeak(text) {
-  return invoke("openai_tts_speak", { text });
+export function SpeechModels() {
+  return invoke("speech_models");
+}
+export function SpeechVoices(model) {
+  return invoke("speech_voices", { model });
+}
+export function SpeechSample(model, voice) {
+  return invoke("speech_sample", { model, voice });
+}
+export function SpeechSpeak(text) {
+  return invoke("speech_speak", { text });
 }
 export function AudioOutputLatency() {
   return invoke("audio_output_latency", {});

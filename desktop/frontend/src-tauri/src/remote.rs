@@ -2714,14 +2714,12 @@ fn handle_msg(
             let text = str_field("text").unwrap_or_default();
             let out = out.clone();
             std::thread::spawn(move || {
-                let reply = match crate::openaitts::synthesize(
-                    &text,
-                    &crate::tts::openai_voice(),
-                    crate::tts::openai_speed(),
-                ) {
-                    Ok(audio) => json!({
-                        "t": "ttsSpeak", "reqId": req_id, "ok": true, "format": "aac",
-                        "audio": base64::engine::general_purpose::STANDARD.encode(audio),
+                let choice = crate::speech::choice::phone(&crate::config::load_settings());
+                let said = crate::speech::speak(&choice.ask(&text), crate::speech::Want::Small);
+                let reply = match said {
+                    Ok(clip) => json!({
+                        "t": "ttsSpeak", "reqId": req_id, "ok": true, "format": clip.format,
+                        "audio": base64::engine::general_purpose::STANDARD.encode(clip.bytes),
                     }),
                     Err(e) => json!({ "t": "ttsSpeak", "reqId": req_id, "ok": false, "error": e }),
                 };

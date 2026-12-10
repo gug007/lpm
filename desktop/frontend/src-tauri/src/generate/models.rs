@@ -1,49 +1,58 @@
 // What `lpm generate` can make and what each costs, plus the pure helpers that
 // name and place the files. Prices are estimates from the providers' price
-// pages; the providers bill the real amount.
+// pages; the providers bill the real amount. The speech models are the cloud
+// voices' (speech/catalog.rs).
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+use crate::speech::catalog as speech;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Provider {
     Google,
     OpenAI,
+    /// Google's Cloud Text-to-Speech, which takes a Google Cloud key.
+    GoogleCloud,
 }
 
 impl Provider {
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Provider::Google => "Google",
+            Provider::Google | Provider::GoogleCloud => "Google",
             Provider::OpenAI => "OpenAI",
+        }
+    }
+
+    fn key(self) -> speech::Key {
+        match self {
+            Provider::Google => speech::Key::Gemini,
+            Provider::OpenAI => speech::Key::OpenAI,
+            Provider::GoogleCloud => speech::Key::GoogleCloud,
         }
     }
 
     /// The key's id in Settings, the CLI and the approval card.
     pub(crate) fn key_id(self) -> &'static str {
-        match self {
-            Provider::Google => "gemini",
-            Provider::OpenAI => "openai",
-        }
+        self.key().id()
     }
 
     pub(crate) fn key_label(self) -> &'static str {
-        match self {
-            Provider::Google => "Google Gemini",
-            Provider::OpenAI => "OpenAI",
-        }
+        self.key().label()
     }
 
     pub(crate) fn secret(self) -> &'static str {
-        match self {
-            Provider::Google => crate::secrets::GEMINI_API_KEY,
-            Provider::OpenAI => crate::secrets::OPENAI_API_KEY,
-        }
+        self.key().secret()
     }
 
     pub(crate) fn from_key_id(id: &str) -> Option<Provider> {
-        match id {
-            "gemini" | "google" => Some(Provider::Google),
-            "openai" => Some(Provider::OpenAI),
-            _ => None,
+        speech::Key::from_id(id).map(Provider::of_key)
+    }
+
+    pub(crate) fn of_key(key: speech::Key) -> Provider {
+        match key {
+            speech::Key::OpenAI => Provider::OpenAI,
+            speech::Key::Gemini => Provider::Google,
+            speech::Key::GoogleCloud => Provider::GoogleCloud,
         }
     }
 }
@@ -71,6 +80,8 @@ pub(crate) struct Model {
     pub kind: Kind,
     /// Other names a request may use for it.
     pub aliases: &'static [&'static str],
+    /// The cloud voice a speech model speaks with; None for an image model.
+    pub voice: Option<&'static speech::Model>,
 }
 
 pub(crate) const MODELS: &[Model] = &[
@@ -81,6 +92,7 @@ pub(crate) const MODELS: &[Model] = &[
         api: "gemini-nano-banana-2.1",
         kind: Kind::Image,
         aliases: &["nano-banana-2", "nano-banana-2.1", "nanobanana", "gemini"],
+        voice: None,
     },
     Model {
         id: "nano-banana-pro",
@@ -89,6 +101,7 @@ pub(crate) const MODELS: &[Model] = &[
         api: "gemini-3-pro-image",
         kind: Kind::Image,
         aliases: &["pro", "nanobanana-pro"],
+        voice: None,
     },
     Model {
         id: "gpt-image",
@@ -97,36 +110,66 @@ pub(crate) const MODELS: &[Model] = &[
         api: "gpt-image-2",
         kind: Kind::Image,
         aliases: &["gpt-image-2", "openai"],
-    },
-    Model {
-        id: "openai-speech",
-        label: "OpenAI speech",
-        provider: Provider::OpenAI,
-        api: "gpt-4o-mini-tts",
-        kind: Kind::Speech,
-        aliases: &["gpt-4o-mini-tts", "tts"],
+        voice: None,
     },
 ];
 
 pub(crate) const DEFAULT_IMAGE: &str = "nano-banana";
-pub(crate) const DEFAULT_SPEECH: &str = "openai-speech";
-pub(crate) const DEFAULT_VOICE: &str = "marin";
 
 pub(crate) const ASPECTS: &[&str] = &[
     "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9",
 ];
 pub(crate) const SIZES: &[&str] = &["1K", "2K", "4K"];
-pub(crate) const SPEECH_FORMATS: &[&str] = &["mp3", "wav", "aac", "opus", "flac"];
 
+fn speech_models() -> &'static [Model] {
+    static LIST: OnceLock<Vec<Model>> = OnceLock::new();
+    LIST.get_or_init(|| {
+        speech::MODELS
+            .iter()
+            .map(|m| Model {
+                id: m.id,
+                label: m.label,
+                provider: Provider::of_key(m.key()),
+                api: m.api_name,
+                kind: Kind::Speech,
+                aliases: m.aliases,
+                voice: Some(m),
+            })
+            .collect()
+    })
+}
+
+/// Every model, images first, the speech models that stopped working included.
+pub(crate) fn all() -> impl Iterator<Item = &'static Model> {
+    MODELS.iter().chain(speech_models())
+}
+
+/// The model a request names. A speech model that stopped working is the one
+/// that replaced it.
 pub(crate) fn find(name: &str, kind: Kind) -> Option<&'static Model> {
+    if kind == Kind::Speech {
+        let model = speech::current(speech::find(name)?, speech::today());
+        return speech_models().iter().find(|m| m.id == model.id);
+    }
     let name = name.trim().to_lowercase().replace([' ', '_'], "-");
     MODELS.iter().find(|m| {
         m.kind == kind && (m.id == name || m.api == name || m.aliases.contains(&name.as_str()))
     })
 }
 
+/// The models a request can name today.
 pub(crate) fn models_of(kind: Kind) -> impl Iterator<Item = &'static Model> {
-    MODELS.iter().filter(move |m| m.kind == kind)
+    let today = speech::today();
+    all().filter(move |m| m.kind == kind && m.voice.is_none_or(|s| !s.is_retired(today)))
+}
+
+/// The speech model used when none is named: the one picked in Settings, else
+/// OpenAI's.
+pub(crate) fn default_speech(saved: &str) -> &'static speech::Model {
+    let today = speech::today();
+    speech::find(saved)
+        .map(|m| speech::current(m, today))
+        .unwrap_or_else(|| speech::default_for(speech::Provider::OpenAI, today))
 }
 
 /// `size` in uppercase K, as Gemini wants it, if it is one it takes.
@@ -147,15 +190,18 @@ pub(crate) fn image_cents(model: &Model, size: Option<&str>) -> f64 {
     }
 }
 
-/// About what speaking `chars` characters costs, in US cents: roughly 900
-/// characters a minute at 1.5¢ a minute.
-pub(crate) fn speech_cents(chars: usize) -> f64 {
-    (chars as f64 / 900.0 * 1.5).max(0.1)
+/// About what `model` speaking `chars` characters costs, in US cents: roughly
+/// 900 characters a minute.
+pub(crate) fn speech_cents(model: &speech::Model, chars: usize) -> f64 {
+    (chars as f64 / 900.0 * model.cents_per_minute).max(0.1)
 }
 
-/// "about 3¢", "under 1¢", "about $1.34".
-pub(crate) fn cost_words(cents: f64) -> String {
-    if cents < 1.0 {
+/// "about 3¢", "under 1¢", "about $1.34"; speech, which costs fractions of a
+/// cent, in dollars to a tenth of a cent: "about $0.006".
+pub(crate) fn cost_words(kind: Kind, cents: f64) -> String {
+    if kind == Kind::Speech && cents < 100.0 {
+        format!("about ${:.3}", cents / 100.0)
+    } else if cents < 1.0 {
         "under 1¢".into()
     } else if cents < 100.0 {
         format!("about {}¢", cents.round() as i64)
@@ -296,13 +342,24 @@ mod tests {
         assert_eq!(find("gpt-image-2", Kind::Image).unwrap().id, "gpt-image");
         assert!(find("gpt-image", Kind::Speech).is_none());
         assert!(find("dall-e-3", Kind::Image).is_none());
+        assert_eq!(
+            find("openai-speech", Kind::Speech).unwrap().id,
+            speech::current(speech::find("gpt-4o-mini-tts").unwrap(), speech::today()).id
+        );
+        let chirp = find("chirp3-hd", Kind::Speech).unwrap();
+        assert_eq!(chirp.provider, Provider::GoogleCloud);
+        assert_eq!(chirp.provider.key_id(), "google-cloud");
+        assert!(find("nano-banana", Kind::Speech).is_none());
     }
 
     #[test]
     fn costs_read_as_words() {
-        assert_eq!(cost_words(3.4), "about 3¢");
-        assert_eq!(cost_words(0.4), "under 1¢");
-        assert_eq!(cost_words(134.0), "about $1.34");
+        assert_eq!(cost_words(Kind::Image, 3.4), "about 3¢");
+        assert_eq!(cost_words(Kind::Image, 0.4), "under 1¢");
+        assert_eq!(cost_words(Kind::Image, 134.0), "about $1.34");
+        assert_eq!(cost_words(Kind::Speech, 0.56), "about $0.006");
+        assert_eq!(cost_words(Kind::Speech, 0.1), "about $0.001");
+        assert_eq!(cost_words(Kind::Speech, 134.0), "about $1.34");
         let banana = find("nano-banana", Kind::Image).unwrap();
         assert_eq!(image_cents(banana, Some("4K")), 11.3);
         assert_eq!(image_cents(banana, None), 3.4);

@@ -21,21 +21,40 @@ impl<K: Eq + Hash, V: Clone> TtlCache<K, V> {
     /// The answer kept for `key` while it's fresh, else `make`'s, kept from
     /// now. `make` runs unlocked, so a slow one holds up no other key.
     pub(crate) fn get_or(&self, key: K, make: impl FnOnce() -> V) -> V {
-        {
-            let kept = self.kept.lock().unwrap();
-            if let Some((value, at)) = kept.as_ref().and_then(|map| map.get(&key)) {
-                if at.elapsed() < self.fresh {
-                    return value.clone();
-                }
-            }
+        if let Some(value) = self.fresh(&key) {
+            return value;
         }
         let value = make();
+        self.keep(key, value.clone());
+        value
+    }
+
+    /// `get_or` for an answer that can fail, keeping only a success.
+    pub(crate) fn try_get_or<E>(
+        &self,
+        key: K,
+        make: impl FnOnce() -> Result<V, E>,
+    ) -> Result<V, E> {
+        if let Some(value) = self.fresh(&key) {
+            return Ok(value);
+        }
+        let value = make()?;
+        self.keep(key, value.clone());
+        Ok(value)
+    }
+
+    fn fresh(&self, key: &K) -> Option<V> {
+        let kept = self.kept.lock().unwrap();
+        let (value, at) = kept.as_ref()?.get(key)?;
+        (at.elapsed() < self.fresh).then(|| value.clone())
+    }
+
+    fn keep(&self, key: K, value: V) {
         self.kept
             .lock()
             .unwrap()
             .get_or_insert_with(HashMap::new)
-            .insert(key, (value.clone(), Instant::now()));
-        value
+            .insert(key, (value, Instant::now()));
     }
 
     /// Work `key` out afresh next time.
@@ -62,5 +81,14 @@ mod tests {
         let stale: TtlCache<(), u32> = TtlCache::new(Duration::ZERO);
         assert_eq!(stale.get_or((), || 1), 1);
         assert_eq!(stale.get_or((), || 2), 2);
+    }
+
+    #[test]
+    fn keeps_only_answers_that_worked() {
+        let cache: TtlCache<&str, u32> = TtlCache::new(Duration::from_secs(60));
+        assert_eq!(cache.try_get_or("a", || Err("down")), Err("down"));
+        assert_eq!(cache.try_get_or("a", || Ok::<_, &str>(1)), Ok(1));
+        assert_eq!(cache.try_get_or("a", || Err("down")), Ok(1));
+        assert_eq!(cache.try_get_or("b", || Ok::<_, &str>(2)), Ok(2));
     }
 }

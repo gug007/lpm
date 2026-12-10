@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AudioLines, ImageIcon, KeyRound } from "lucide-react";
 import { BrowserOpenURL } from "../../bridge/runtime";
-import { GET_KEY_URL, type GenerateDecision, type GenerateRequest } from "../generate";
+import type { GenerateDecision, GenerateRequest } from "../generate";
+import { SPEECH_KEY_URL } from "../speech";
 import { isMac } from "../platform";
 import { BTN_PRIMARY, BTN_QUIET, BTN_SECONDARY } from "./ui/buttons";
 import { FLOATING_CARD, FLOATING_CARD_TILE } from "./ui/floatingCard";
@@ -95,7 +96,7 @@ export function GenerateRequestCard({
           />
           <button
             type="button"
-            onClick={() => request.needsKey && BrowserOpenURL(GET_KEY_URL[request.needsKey])}
+            onClick={() => request.needsKey && BrowserOpenURL(SPEECH_KEY_URL[request.needsKey])}
             className="text-[11px] text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]"
           >
             Get a key

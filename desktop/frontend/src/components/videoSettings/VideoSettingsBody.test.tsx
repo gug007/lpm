@@ -11,17 +11,54 @@ vi.mock("../../platform", async (original) => ({
   ...(await original<typeof import("../../platform")>()),
   isMac: true,
 }));
-const info = { keySaved: false, videosDir: "/Users/me/Movies/explaincast" };
+const info = { keys: { openai: false, gemini: false, "google-cloud": false }, videosDir: "/Users/me/Movies/explaincast" };
+const voice = (id: string, note = "") => ({ id, name: id, note, language: null });
+const MODELS = [
+  {
+    id: "gpt-4o-mini-tts",
+    label: "GPT-4o mini TTS",
+    provider: "openai",
+    family: "Speech",
+    blurb: "Steerable",
+    centsPerMinute: 1.5,
+    retires: "2027-01-06",
+    replacedBy: "gpt-realtime-2.1-mini",
+    key: "openai",
+    keyLabel: "OpenAI",
+    voices: [voice("alloy"), voice("cedar", "recommended"), voice("marin", "recommended")],
+    defaultVoice: "marin",
+    isDefault: true,
+  },
+  {
+    id: "gemini-3.8-flash-tts",
+    label: "Gemini 3.8 Flash TTS",
+    provider: "google",
+    family: "Gemini",
+    blurb: "Natural",
+    centsPerMinute: 2.7,
+    retires: null,
+    replacedBy: null,
+    key: "gemini",
+    keyLabel: "Google Gemini",
+    voices: [voice("Kore", "Firm"), voice("Puck", "Upbeat")],
+    defaultVoice: "Kore",
+    isDefault: true,
+  },
+];
 // What the window's own setup check finds: the parts each test starts with.
 const found = (): VideoSetupPart[] | null => useVideoSetup.getState().parts;
+vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: () => {} }));
 vi.mock("../../../bridge/commands", () => ({
   VideoSettingsInfo: () => Promise.resolve(info),
   VideoSetupCheck: () => Promise.resolve(found()),
   VideoVoiceSample: () => Promise.resolve(""),
-  VideoSetOpenAIKey: () => Promise.resolve(),
-  VideoClearOpenAIKey: () => Promise.resolve(),
+  VideoSetKey: () => Promise.resolve(),
+  VideoClearKey: () => Promise.resolve(),
+  VideoVoices: () => Promise.resolve([]),
   OpenPathInDefaultApp: () => Promise.resolve(),
-  OpenAIVoices: () => Promise.resolve(["alloy", "cedar", "marin"]),
+  SpeechModels: () => Promise.resolve(MODELS),
+  SpeechVoices: () => Promise.resolve([]),
+  SpeechSample: () => Promise.resolve(""),
 }));
 
 const ready = (id: VideoSetupPart["id"]): VideoSetupPart => ({ id, ready: true, needsHomebrew: false });
@@ -42,15 +79,21 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   document.body.innerHTML = "";
-  useSettingsStore.setState({ videoNarrator: undefined, videoCloudVoice: undefined, videoLocalVoice: undefined });
+  useSettingsStore.setState({
+    videoNarrator: undefined,
+    videoCloudVoice: undefined,
+    videoLocalVoice: undefined,
+    videoGoogleModel: undefined,
+    videoGoogleVoice: undefined,
+  });
 });
 
 async function render() {
   await act(async () => root.render(<VideoSettingsBody onDone={() => {}} />));
 }
 
-const card = (name: string) =>
-  [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent?.includes(name))!;
+const NARRATOR: Record<string, string> = { "On this Mac": "local", OpenAI: "openai", Google: "google" };
+const card = (name: string) => host.querySelector<HTMLButtonElement>(`[role="radio"][data-narrator="${NARRATOR[name]}"]`)!;
 const text = () => host.textContent ?? "";
 
 describe("Video settings", () => {
@@ -64,15 +107,38 @@ describe("Video settings", () => {
     expect(text()).toContain("Videos folder");
   });
 
-  it("asks for the key once the cloud voice is picked, priced in dollars", async () => {
+  it("asks for the key once the cloud voice is picked, priced with its model", async () => {
     await render();
-    expect(card("OpenAI cloud").textContent).toContain("≈ $0.02 a minute");
-    await act(async () => card("OpenAI cloud").click());
+    expect(card("OpenAI").textContent).toContain("≈\u00a0$0.021 a minute");
+    expect(card("OpenAI").textContent).toContain("GPT-4o mini TTS");
+    await act(async () => card("OpenAI").click());
     expect(useSettingsStore.getState().videoNarrator).toBe("openai");
     expect(host.querySelector('input[type="password"]')).not.toBeNull();
     expect(text()).toContain("Needed");
-    expect(text()).toContain("Add a key to use the cloud voice");
+    expect(text()).toContain("Stops working Jan 6, 2027");
+    expect(text()).toContain("Add your OpenAI key to use this voice");
     expect(host.querySelector('[aria-label="Save your key to hear it"]')).not.toBeNull();
+  });
+
+  it("offers Google's voices with their key, and says who times the words", async () => {
+    await render();
+    expect(card("Google").textContent).toContain("Gemini 3.8 Flash TTS");
+    expect(card("Google").textContent).toContain("Words timed on this Mac");
+    await act(async () => card("Google").click());
+    expect(useSettingsStore.getState().videoNarrator).toBe("google");
+    expect(text()).toContain("Google Gemini API key");
+    expect(text()).toContain("Word timing");
+    expect(text()).toContain("Timed on this Mac, English only");
+    expect(text()).toContain("Add your Google Gemini key to use this voice");
+  });
+
+  it("moves between the three narrators with the arrow keys", async () => {
+    await render();
+    const group = host.querySelector('[role="radiogroup"]')!;
+    await act(async () => group.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
+    expect(useSettingsStore.getState().videoNarrator).toBe("google");
+    await act(async () => group.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    expect(useSettingsStore.getState().videoNarrator).toBe("local");
   });
 
   it("sends the window to setup when parts are missing", async () => {

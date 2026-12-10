@@ -1,51 +1,104 @@
 import { useShallow } from "zustand/react/shallow";
-import { DEFAULT_KOKORO_VOICE, kokoroVoiceName, kokoroVoiceShortName } from "./kokoroVoices";
+import { VideoVoiceSample } from "../bridge/commands";
+import type { GenerateKeys } from "./generate";
+import { DEFAULT_KOKORO_VOICE, kokoroVoiceShortName } from "./kokoroVoices";
+import {
+  modelFor,
+  pricePer,
+  PROVIDER_NAME,
+  voiceLabel,
+  WHISPER_CENTS_PER_MINUTE,
+  type SpeechModel,
+  type SpeechPriceUnit,
+  type SpeechProvider,
+} from "./speech";
 import { useSettingsStore, type Settings, type VideoNarrator } from "./store/settings";
 
 // Who narrates a video answer, as the Video settings window and the Video
 // button's hover card show it. explaincast voices on this Mac unless told
 // otherwise.
-const DEFAULT_CLOUD_VOICE = "marin";
-
-// gpt-4o-mini-tts ($0.015/min) plus whisper-1 timing the words ($0.006/min).
-export const CLOUD_PER_MINUTE = "$0.02";
-
-// OpenAI's own pick for the best-sounding voices.
-const RECOMMENDED_CLOUD_VOICES = ["marin", "cedar"];
-
 export interface VideoVoice {
   narrator: VideoNarrator;
-  voice: string;
+  // Kokoro's voice on this Mac, or the cloud voice; unset for the model's own.
+  voice: string | undefined;
+  // The cloud model picked; unset for its provider's default.
+  model: string | undefined;
 }
 
-function videoVoiceOf(settings: Pick<Settings, "videoNarrator" | "videoLocalVoice" | "videoCloudVoice">): VideoVoice {
-  return settings.videoNarrator === "openai"
-    ? { narrator: "openai", voice: settings.videoCloudVoice ?? DEFAULT_CLOUD_VOICE }
-    : { narrator: "local", voice: settings.videoLocalVoice ?? DEFAULT_KOKORO_VOICE };
+// The voice videos had before there was a choice of model.
+const DEFAULT_OPENAI_VOICE = "marin";
+
+type VideoVoiceSettings = Pick<
+  Settings,
+  "videoNarrator" | "videoLocalVoice" | "videoCloudVoice" | "videoOpenAiModel" | "videoGoogleModel" | "videoGoogleVoice"
+>;
+
+function videoVoiceOf(settings: VideoVoiceSettings): VideoVoice {
+  switch (settings.videoNarrator) {
+    case "openai":
+      return { narrator: "openai", model: settings.videoOpenAiModel, voice: settings.videoCloudVoice ?? DEFAULT_OPENAI_VOICE };
+    case "google":
+      return { narrator: "google", model: settings.videoGoogleModel, voice: settings.videoGoogleVoice };
+    default:
+      return { narrator: "local", model: undefined, voice: settings.videoLocalVoice ?? DEFAULT_KOKORO_VOICE };
+  }
 }
 
 export function useVideoVoice(): VideoVoice {
   return useSettingsStore(useShallow(videoVoiceOf));
 }
 
+// How a Google voice's words get timed: by Whisper with videos' OpenAI key,
+// else by the local voice's transcriber on this Mac, else not yet. Null while
+// still unknown.
+export function videoTiming(
+  keys: GenerateKeys | null,
+  localVoiceReady: boolean | null,
+): "whisper" | "mac" | "missing" | null {
+  if (!keys) return null;
+  if (keys.openai) return "whisper";
+  if (localVoiceReady === null) return null;
+  return localVoiceReady ? "mac" : "missing";
+}
+
+// What timing a minute of video's words costs: Whisper's, unless this Mac
+// times them.
+export function timingCents(timedOnMac: boolean): number {
+  return timedOnMac ? 0 : WHISPER_CENTS_PER_MINUTE;
+}
+
+// What a minute of video costs with `model`: the voice and its timing.
+export function videoCents(model: SpeechModel, timedOnMac = false): number {
+  return model.centsPerMinute + timingCents(timedOnMac);
+}
+
 // One line, the same three parts either way: the voice, where it runs, and
-// what that costs.
-export function videoVoiceSummary({ narrator, voice }: VideoVoice): { name: string; where: string; cost: string } {
-  const name = videoVoiceShortName(narrator, voice);
-  return narrator === "openai"
-    ? { name, where: "OpenAI", cost: `${CLOUD_PER_MINUTE}/min` }
-    : { name, where: "this Mac", cost: "free" };
+// what that costs (unknown until the models are).
+export function videoVoiceSummary(
+  { narrator, voice, model }: VideoVoice,
+  models: SpeechModel[] | null,
+  unit?: SpeechPriceUnit,
+): { name: string; where: string; cost: string | null } {
+  if (narrator === "local") {
+    return { name: kokoroVoiceShortName(voice ?? DEFAULT_KOKORO_VOICE), where: "this Mac", cost: "free" };
+  }
+  const picked = models ? modelFor(models, narrator, model) : null;
+  const id = voice ?? picked?.defaultVoice;
+  return {
+    name: id ? voiceLabel(id) : PROVIDER_NAME[narrator],
+    where: PROVIDER_NAME[narrator],
+    cost: picked ? pricePer(videoCents(picked), unit) : null,
+  };
 }
 
-// The name alone: "Heart", "Marin".
-export function videoVoiceShortName(narrator: VideoNarrator, voice: string): string {
-  return narrator === "local" ? kokoroVoiceShortName(voice) : voice.charAt(0).toUpperCase() + voice.slice(1);
+// A cloud voice as explaincast spells it (video_settings.rs): "openai/marin"
+// for the model it always had, else "google:gemini-3.8-flash-tts/Kore".
+export function explaincastVoice(provider: SpeechProvider, model: string, voice: string): string {
+  return model === "gpt-4o-mini-tts" ? `openai/${voice}` : `${provider}:${model}/${voice}`;
 }
 
-// A voice as the settings window lists it: "Heart · American female" rather
-// than af_heart.
-export function videoVoiceName(narrator: VideoNarrator, voice: string): string {
-  if (narrator === "local") return kokoroVoiceName(voice);
-  const name = videoVoiceShortName(narrator, voice);
-  return RECOMMENDED_CLOUD_VOICES.includes(voice) ? `${name} · recommended` : name;
+// A few seconds of an explaincast voice, spoken by explaincast so it sounds
+// the way a video will: a URL to play, or "" where there's none (the demo).
+export function videoSample(voice: string): Promise<string> {
+  return VideoVoiceSample(voice).then((clip: string) => (clip ? `data:audio/wav;base64,${clip}` : ""));
 }

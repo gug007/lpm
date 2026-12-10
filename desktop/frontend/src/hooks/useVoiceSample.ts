@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { VideoVoiceSample } from "../../bridge/commands";
 import { toast } from "../notifications/toast";
 
 export interface VoiceSampleState {
-  // As EXPLAINCAST_VOICE spells it: "local/af_heart", "openai/marin".
+  // Which voice is sounding, as the caller names it.
   voice: string;
   phase: "loading" | "playing";
 }
 
-// Plays explaincast's few-second sample of a narrator's voice. One at a time:
-// a new one, or leaving the window, stops the last.
-export function useVoiceSample(): {
+// Plays a few seconds of a voice, which `load` turns into a URL to play ("" when
+// there's nothing to hear, as in the demo). One at a time: a new one, or
+// leaving the page, stops the last.
+export function useVoiceSample(load: (voice: string) => Promise<string>): {
   sample: VoiceSampleState | null;
   play: (voice: string) => void;
   stop: () => void;
@@ -18,6 +18,8 @@ export function useVoiceSample(): {
   const [sample, setSample] = useState<VoiceSampleState | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const turn = useRef(0);
+  const loader = useRef(load);
+  loader.current = load;
 
   const stop = useCallback(() => {
     turn.current++;
@@ -33,12 +35,12 @@ export function useVoiceSample(): {
       stop();
       const mine = turn.current;
       setSample({ voice, phase: "loading" });
-      VideoVoiceSample(voice)
-        .then((clip: string) => {
+      loader
+        .current(voice)
+        .then((url: string) => {
           if (turn.current !== mine) return;
-          // The demo has no voices to play.
-          if (!clip) return stop();
-          const el = new Audio(`data:audio/wav;base64,${clip}`);
+          if (!url) return stop();
+          const el = new Audio(url);
           audio.current = el;
           el.onended = () => {
             if (audio.current === el) stop();

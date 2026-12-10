@@ -1,7 +1,7 @@
 package cx.lpm.mobile.feature.speech.engine
 
 /**
- * Playback for pre-rendered audio (the Mac's OpenAI engine, iOS `SpeechClip`), as
+ * Playback for pre-rendered audio (the Mac's cloud voice, iOS `SpeechClip`), as
  * opposed to the on-device voice. A real file with a known duration supports what a
  * synthesizer can't: seeking to any time. Times are in seconds.
  */

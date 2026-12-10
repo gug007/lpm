@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// Playback for pre-rendered audio (the Mac's OpenAI engine), as opposed to the
+/// Playback for pre-rendered audio (the Mac's cloud voice), as opposed to the
 /// on-device synthesizer. Because this is a real file with a known duration, it
 /// supports what a speech synthesizer cannot: seeking to an arbitrary time.
 @MainActor
