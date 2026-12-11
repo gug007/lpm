@@ -183,7 +183,11 @@ export function Modal({
         onKeyDown={
           !dimmed && closeOnEscape
             ? (e) => {
-                if (e.key === "Escape" && !coveredByLayer(contentRef.current)) onClose();
+                if (e.key !== "Escape" || coveredByLayer(contentRef.current)) return;
+                // Marked handled so a window listener behind it, like the
+                // board's, doesn't take the same Esc once the modal is gone.
+                e.preventDefault();
+                onClose();
               }
             : undefined
         }

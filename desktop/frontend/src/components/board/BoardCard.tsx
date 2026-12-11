@@ -2,8 +2,10 @@ import { memo } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { PAUSED_TONE } from "../../agentPause";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../../agentStatus";
+import type { CardView } from "../../boardCardLayout";
 import { openBoardChat } from "../../boardChat";
 import { previewShown, type BoardCard as Card } from "../../boardModel";
+import { PINNED_QUIET } from "../../sidebarAgents";
 import { useBoard } from "../../store/board";
 import { useTerminalTargets } from "../../store/terminalTargets";
 import { AgentShellChip } from "../AgentShellChip";
@@ -11,9 +13,10 @@ import { AgentStateIcon } from "../AgentStateIcon";
 import { SidebarAgentElapsed } from "../SidebarAgentElapsed";
 import { BoardCardChat } from "./BoardCardChat";
 import { BoardCardFailure } from "./BoardCardFailure";
-import { BoardCardMeta } from "./BoardCardMeta";
+import { BoardCardLines } from "./BoardCardLines";
 import { BoardCardPreview, PREVIEW_NOTE, previewHeight } from "./BoardCardPreview";
 import { BoardCardReply } from "./BoardCardReply";
+import { BoardCardTitleText } from "./BoardCardTitleText";
 
 const BORDER: Partial<Record<Card["group"], string>> = {
   "needs-you": "border-[var(--accent-amber)]/60",
@@ -31,11 +34,21 @@ const TITLE_TONE: typeof AGENT_STATE_TONE = {
 const EYE_BUTTON =
   "flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--text-muted)] opacity-0 outline-none transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-[var(--text-muted)] group-hover/card:opacity-100";
 
-/** One agent on the board: its task named in the colour of its state, as the
- *  sidebar names it, where it runs, its chat or its terminal's last lines and a
- *  way to answer it. A click opens its chat over the board. */
-export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card: Card; projectLabel: string }) {
+interface BoardCardProps {
+  card: Card;
+  projectLabel: string;
+  // What it's named by and what shows under the name.
+  view: CardView;
+}
+
+/** One agent on the board: named by its project or its task, the task in the
+ *  colour of its state as the sidebar shows it, the lines the Board cards
+ *  layout gives it, its chat or its terminal's last lines and a way to answer
+ *  it. A click opens its chat over the board. */
+export const BoardCard = memo(function BoardCard({ card, projectLabel, view }: BoardCardProps) {
   const { agent, group } = card;
+  const byProject = view.title === "project";
+  const title = byProject ? projectLabel : agent.title;
   const shown = useBoard((s) => previewShown(card, s.hidden, s.overrides));
   const setPreview = useBoard((s) => s.setPreview);
   // Absent for a tab this window never opened.
@@ -48,24 +61,27 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card:
   const failed = agent.state === "error" ? target : undefined;
   const chatShown = shown && asChat && chat !== null;
   const seen = group === "seen";
-  const tone = seen ? "text-[var(--text-primary)]" : agent.pause ? PAUSED_TONE : TITLE_TONE[agent.state];
-  const state = `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
+  const idle = group === "idle";
+  const stateTone = seen || idle ? undefined : agent.pause ? PAUSED_TONE : TITLE_TONE[agent.state];
+  const plain = idle ? "text-[var(--text-secondary)]" : "text-[var(--text-primary)]";
+  const tone = (!byProject && stateTone) || plain;
+  const state = agent.quiet ? PINNED_QUIET[agent.quiet].state : `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
   return (
     <div
       data-board-project={card.project.name}
       data-board-agent={agent.key}
       onClick={() => void openBoardChat(card)}
-      className={`group/card flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--bg-secondary)] transition-colors hover:border-[var(--text-muted)] data-[linked]:border-[var(--text-muted)] ${
+      className={`group/card flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--bg-secondary)] transition hover:border-[var(--text-muted)] data-[linked]:border-[var(--text-muted)] ${
         BORDER[group] ?? "border-[var(--border)]"
-      }`}
+      } ${idle ? "opacity-60 focus-within:opacity-100 hover:opacity-100 data-[linked]:opacity-100" : ""}`}
     >
       <div className="flex min-w-0 items-center gap-1.5 px-3 pb-0.5 pt-2.5">
         <button
           type="button"
-          title={`${state} — ${agent.title}`}
+          title={`${state} — ${title}`}
           className={`min-w-0 flex-1 truncate rounded text-left text-[12.5px] font-medium outline-none focus-visible:ring-1 focus-visible:ring-[var(--text-muted)] ${tone}`}
         >
-          {agent.title}
+          <BoardCardTitleText text={title} keepEnd={byProject} />
         </button>
         <button
           type="button"
@@ -75,7 +91,7 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card:
           }}
           className={EYE_BUTTON}
           aria-pressed={shown}
-          aria-label={shown ? `Hide the preview of ${agent.title}` : `Show the preview of ${agent.title}`}
+          aria-label={shown ? `Hide the preview of ${title}` : `Show the preview of ${title}`}
           title={shown ? "Hide this preview" : "Show this preview"}
         >
           {shown ? <Eye size={13} /> : <EyeOff size={13} />}
@@ -87,17 +103,22 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel }: { card:
           <AgentShellChip pause={agent.pause} />
         ) : (
           <span className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--text-muted)]">
-            <AgentStateIcon state={agent.state} muted={seen} />
+            <AgentStateIcon state={idle ? "idle" : agent.state} muted={seen} />
             <SidebarAgentElapsed agent={agent} />
           </span>
         )}
       </div>
-      <BoardCardMeta project={card.project} projectLabel={projectLabel} />
+      <BoardCardLines
+        project={card.project}
+        names={{ task: agent.title, project: projectLabel, agent: agent.provider, taskTone: stateTone }}
+        view={view}
+      />
       {chat && (failed || chatShown) ? (
         <BoardCardChat
           project={card.project}
           session={chat}
           live={agent.state === "working" || agent.state === "needs-you"}
+          still={idle}
           failed={failed}
           preview={chatShown}
         />

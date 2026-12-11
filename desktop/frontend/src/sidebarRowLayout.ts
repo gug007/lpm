@@ -2,6 +2,7 @@
 // each with a left side (after the name on line 1) and a right side. Line 1
 // always holds the dot and the name; a lower line shows only for a project it
 // has something to say about.
+import { copyLines, placedDetails, readLines, type LayoutLine } from "./layoutLines";
 
 export const ROW_DETAILS = [
   "status",
@@ -24,10 +25,7 @@ export const ROW_DETAILS = [
 export type RowDetail = (typeof ROW_DETAILS)[number];
 export type RowSide = "left" | "right";
 
-export interface RowLine {
-  left: RowDetail[];
-  right: RowDetail[];
-}
+export type RowLine = LayoutLine<RowDetail>;
 
 export type ChangesSince = "commit" | "branch";
 
@@ -46,7 +44,6 @@ export interface SidebarRowLayout {
 // Raised when a new detail joins layouts saved before it: 2 added Review.
 const ROW_LAYOUT_VERSION = 2;
 
-export const MAX_ROW_LINES = 4;
 
 export type RowPresetId = "today" | "two" | "three" | "all";
 
@@ -77,9 +74,6 @@ export const ROW_PRESET_LABELS: Record<RowPresetId, string> = {
   three: "Three lines",
   all: "Everything",
 };
-
-const copyLines = (lines: readonly RowLine[]): RowLine[] =>
-  lines.map((l) => ({ left: [...l.left], right: [...l.right] }));
 
 // A layout saved as one of the presets before they held links (so before it
 // had `linkNames`) reads as that preset now, so picking a preset kept meaning
@@ -119,25 +113,7 @@ const isDetail = (v: unknown): v is RowDetail => typeof v === "string" && (ROW_D
 export function normalizeRowLayout(raw: unknown): SidebarRowLayout {
   if (!raw || typeof raw !== "object") return { ...DEFAULT_ROW_LAYOUT, lines: copyLines(DEFAULT_ROW_LAYOUT.lines) };
   const r = raw as Partial<Record<keyof SidebarRowLayout, unknown>>;
-  const seen = new Set<RowDetail>();
-  const side = (v: unknown): RowDetail[] => {
-    if (!Array.isArray(v)) return [];
-    const out: RowDetail[] = [];
-    for (const d of v) {
-      if (!isDetail(d) || seen.has(d)) continue;
-      seen.add(d);
-      out.push(d);
-    }
-    return out;
-  };
-  const rawLines = Array.isArray(r.lines) ? r.lines.slice(0, MAX_ROW_LINES) : null;
-  const lines = rawLines
-    ? rawLines.map((l) => {
-        const line = (l && typeof l === "object" ? l : {}) as Partial<Record<RowSide, unknown>>;
-        return { left: side(line.left), right: side(line.right) };
-      })
-    : copyLines(DEFAULT_ROW_LAYOUT.lines);
-  if (lines.length === 0) lines.push({ left: [], right: [] });
+  const lines = readLines(r.lines, isDetail) ?? copyLines(DEFAULT_ROW_LAYOUT.lines);
   const known = typeof r.version === "number" ? r.version : 1;
   const placed = known < 2 ? withReview(lines) : lines;
   return {
@@ -160,10 +136,6 @@ export function presetLines(id: RowPresetId): RowLine[] {
   return copyLines(ROW_PRESETS[id]);
 }
 
-export function placedDetails(lines: readonly RowLine[]): Set<RowDetail> {
-  return new Set(lines.flatMap((l) => [...l.left, ...l.right]));
-}
-
 export function layoutShows(layout: SidebarRowLayout, ...details: RowDetail[]): boolean {
   const placed = placedDetails(layout.lines);
   return details.some((d) => placed.has(d));
@@ -178,26 +150,37 @@ export function rowStatsWanted(layout: SidebarRowLayout): boolean {
   return layoutShows(layout, "branch", "changes", "files", "commit", "version", ...CI_DETAILS);
 }
 
-export function addLine(lines: readonly RowLine[]): RowLine[] {
-  if (lines.length >= MAX_ROW_LINES) return copyLines(lines);
-  return [...copyLines(lines), { left: [], right: [] }];
+/** Which stores a layout's details read. */
+export interface RowDataWants {
+  stats: boolean;
+  ci: boolean;
+  ports: boolean;
+  origin: boolean;
+  todos: boolean;
+  links: boolean;
 }
+
+export function rowDataWants(layout: SidebarRowLayout): RowDataWants {
+  return {
+    stats: rowStatsWanted(layout),
+    ci: layoutShows(layout, ...CI_DETAILS),
+    ports: layoutShows(layout, "ports"),
+    origin: layoutShows(layout, "origin", "ahead", "branch", ...CI_DETAILS),
+    todos: layoutShows(layout, "todos"),
+    links: layoutShows(layout, "links"),
+  };
+}
+
+/** The layout with every detail on it, for a builder whose tray shows what
+ *  each one would say before it's placed. */
+export const everyDetail = (layout: SidebarRowLayout): SidebarRowLayout => ({
+  ...layout,
+  lines: [{ left: [...ROW_DETAILS], right: [] }],
+});
 
 // Line 1 holds the name, so it stays; a removed line's details go back to the
 // hidden ones.
 export function removeLine(lines: readonly RowLine[], index: number): RowLine[] {
   if (index <= 0) return copyLines(lines);
   return copyLines(lines).filter((_, i) => i !== index);
-}
-
-// What one project's row draws: line 1 always, a lower line only while one of
-// its details has something to say, and each side only the details that do.
-export function visibleLines(lines: readonly RowLine[], has: (detail: RowDetail) => boolean): RowLine[] {
-  const out: RowLine[] = [];
-  lines.forEach((line, i) => {
-    const left = line.left.filter(has);
-    const right = line.right.filter(has);
-    if (i === 0 || left.length > 0 || right.length > 0) out.push({ left, right });
-  });
-  return out;
 }

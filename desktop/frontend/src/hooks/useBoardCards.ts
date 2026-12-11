@@ -9,7 +9,6 @@ import { useAgentsByProject } from "./useAgentsByProject";
 
 interface BoardCards {
   cards: BoardCard[];
-  idle: ProjectInfo[];
   /** Nothing is at work in the family, so the cards are the other projects'. */
   elsewhere: boolean;
   /** The original whose duplicates the board can be scoped to: that of the
@@ -41,7 +40,7 @@ export function useBoardCards(): BoardCards {
   const scope = family ? chosen : "all";
   const inScope = useMemo(() => boardProjects(listed, family?.name ?? null, scope), [listed, family, scope]);
   const agentsByProject = useAgentsByProject(inScope);
-  const { cards, idle } = useMemo(
+  const cards = useMemo(
     () => boardCards(inScope, (name) => agentsByProject.get(name) ?? [], sort),
     [inScope, agentsByProject, sort],
   );
@@ -52,9 +51,9 @@ export function useBoardCards(): BoardCards {
   }, [cards, scope, inScope, listed]);
   const agentsOfOthers = useAgentsByProject(others);
   return useMemo(() => {
-    const elsewhere = boardCards(others, (name) => agentsOfOthers.get(name) ?? [], sort).cards;
+    const elsewhere = boardCards(others, (name) => agentsOfOthers.get(name) ?? [], sort);
     return elsewhere.length > 0
-      ? { cards: elsewhere, idle, elsewhere: true, family, scope }
-      : { cards, idle, elsewhere: false, family, scope };
-  }, [cards, idle, others, agentsOfOthers, sort, family, scope]);
+      ? { cards: elsewhere, elsewhere: true, family, scope }
+      : { cards, elsewhere: false, family, scope };
+  }, [cards, others, agentsOfOthers, sort, family, scope]);
 }

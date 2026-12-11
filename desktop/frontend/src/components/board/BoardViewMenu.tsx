@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { LayoutList, SlidersHorizontal } from "lucide-react";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../../agentStatus";
 import { BOARD_GROUPS, type BoardGroup, type BoardPreviewKind, type BoardSort } from "../../boardModel";
 import { useBoard } from "../../store/board";
@@ -22,16 +22,19 @@ const SORT_OPTIONS: { value: BoardSort; label: string; tooltip?: string }[] = [
 const groupLook = (group: BoardGroup) =>
   group === "seen"
     ? { label: "Seen", tone: "text-[var(--text-muted)]" }
-    : { label: AGENT_STATE_LABEL[group], tone: AGENT_STATE_TONE[group] };
+    : group === "idle"
+      ? { label: AGENT_STATE_LABEL.idle, tone: "text-[var(--text-secondary)]" }
+      : { label: AGENT_STATE_LABEL[group], tone: AGENT_STATE_TONE[group] };
 
 const SECTION = "px-3 pb-1 pt-2 text-[11px] font-medium text-[var(--text-muted)]";
 const CONTROL = "px-3 pb-1.5";
 const LINK =
   "rounded px-1 text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
 
-/** How the board draws its cards: which states show a preview, whether it shows
- *  the chat or the terminal and how tall it stands, and the cards' order. */
-export function BoardViewMenu() {
+/** How the board draws its cards: the way into the Board cards builder, which
+ *  states show a preview, whether it shows the chat or the terminal and how
+ *  tall it stands, and the cards' order. */
+export function BoardViewMenu({ onCustomize }: { onCustomize: () => void }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const hidden = useBoard((s) => s.hidden);
@@ -65,6 +68,19 @@ export function BoardViewMenu() {
           minWidth={260}
           onClose={() => setOpen(false)}
         >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onCustomize();
+            }}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+          >
+            <LayoutList size={13} className="text-[var(--text-muted)]" aria-hidden="true" />
+            Customize cards…
+          </button>
+          <div className="my-1 border-t border-[var(--border)]" />
           <div className="flex items-center justify-between pr-2">
             <div className={SECTION}>Show a preview on</div>
             <div className="flex items-center gap-0.5 pt-1">

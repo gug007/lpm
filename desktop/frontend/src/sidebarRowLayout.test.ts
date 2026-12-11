@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { MAX_LINES, addLine, visibleLines } from "./layoutLines";
 import {
   DEFAULT_ROW_LAYOUT,
-  MAX_ROW_LINES,
-  addLine,
   normalizeRowLayout,
   presetLines,
   presetOf,
   removeLine,
-  visibleLines,
 } from "./sidebarRowLayout";
 
 describe("normalizeRowLayout", () => {
@@ -30,7 +28,7 @@ describe("normalizeRowLayout", () => {
       changesSince: "branch",
       prStateWord: "yes",
     });
-    expect(layout.lines).toHaveLength(MAX_ROW_LINES);
+    expect(layout.lines).toHaveLength(MAX_LINES);
     expect(layout.lines[0]).toEqual({ left: ["alert", "pr"], right: ["origin"] });
     expect(layout.lines[1]).toEqual({ left: ["branch"], right: [] });
     expect(layout.changesSince).toBe("branch");
@@ -83,11 +81,11 @@ describe("lines", () => {
 
   it("shows line 1 always and a lower line only with something to say", () => {
     const lines = presetLines("three");
-    const shown = visibleLines(lines, (d) => d === "pr" || d === "files");
+    const shown = visibleLines(lines, (d) => d === "pr" || d === "files", true);
     expect(shown).toEqual([
       { left: [], right: ["pr"] },
       { left: ["files"], right: [] },
     ]);
-    expect(visibleLines(lines, () => false)).toEqual([{ left: [], right: [] }]);
+    expect(visibleLines(lines, () => false, true)).toEqual([{ left: [], right: [] }]);
   });
 });

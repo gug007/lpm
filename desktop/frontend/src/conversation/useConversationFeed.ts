@@ -28,6 +28,8 @@ interface FeedPace {
   active: boolean;
   /** The agent is at work or waiting on a question. */
   live: boolean;
+  /** Nothing will change it until this does: read it once, then stop asking. */
+  once?: boolean;
 }
 
 // One tab's conversation, read while the view shows it.
@@ -38,6 +40,8 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
   const paceRef = useRef(pace);
   paceRef.current = pace;
   const wake = useRef(() => {});
+  // Read since `once` last turned on.
+  const readOnce = useRef(false);
   const { provider, sessionId, forkedFrom, agent } = session;
 
   useEffect(() => {
@@ -46,16 +50,18 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
     let asking = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     setList(EMPTY_LIST);
+    readOnce.current = false;
     const tick = async () => {
       if (stopped || asking) return;
       clearTimeout(timer);
       asking = true;
-      const live = paceRef.current.live;
+      const { live, once } = paceRef.current;
       let wait = live ? POLL_MS : IDLE_MS;
-      if (paceRef.current.active && document.visibilityState === "visible") {
+      if (paceRef.current.active && !(once && readOnce.current) && document.visibilityState === "visible") {
         try {
           const frame = await AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom, agent);
           if (frame && !stopped) setList((current) => applyFrame(current, frame));
+          if (once) readOnce.current = true;
         } catch (err) {
           if (!stopped) setList((current) => applyFrame(current, { ok: false, error: String(err) }));
           wait = RETRY_MS;
@@ -78,8 +84,9 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
 
   // Shown again, or the agent just took a prompt: ask now, not at the next tick.
   useEffect(() => {
+    readOnce.current = false;
     if (pace.active) wake.current();
-  }, [pace.active, pace.live]);
+  }, [pace.active, pace.live, pace.once]);
 
   const loadEarlier = () => {
     const first = list.items[0]?.id;

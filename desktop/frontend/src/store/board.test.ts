@@ -37,3 +37,19 @@ describe("the saved preview height", () => {
     expect((await load(saved)).getState().rows).toBe(rows);
   });
 });
+
+describe("the cards' order", () => {
+  it("is the sidebar's to begin with", async () => {
+    expect((await load({})).getState().sort).toBe("manual");
+  });
+
+  it("moves a save from before to the sidebar's, as its By status was only the old default", async () => {
+    expect((await load({ scope: "all", sort: "status", hidden: [], rows: 8, kind: "chat" })).getState().sort).toBe("manual");
+  });
+
+  it("keeps By status once it's picked", async () => {
+    const board = await load({});
+    board.getState().setSort("status");
+    expect((await load(JSON.parse(localStorage.getItem(KEY)!))).getState().sort).toBe("status");
+  });
+});

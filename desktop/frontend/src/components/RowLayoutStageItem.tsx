@@ -1,14 +1,13 @@
 import { useDndContext, useDraggable } from "@dnd-kit/core";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
-import { ROW_DETAIL_INFO } from "../sidebarRowDetails";
-import type { RowDetail } from "../sidebarRowLayout";
+import { detailInfo, type LayoutDetail } from "../layoutDetail";
 import { RowDetailFace } from "./RowDetailFace";
 import { ROW_DETAIL_LOOK } from "./rowDetailLook";
 import { Tooltip } from "./ui/Tooltip";
 
 interface RowLayoutStageItemProps {
-  detail: RowDetail;
+  detail: LayoutDetail;
   // What the sidebar draws for it, or null when the sample project has none.
   content: ReactNode | null;
   // The same as text for the tooltip: empty for nothing, left out for a detail
@@ -26,7 +25,7 @@ interface RowLayoutStageItemProps {
 export function RowLayoutStageItem({ detail, content, value, whole, picked, onPick, onHide }: RowLayoutStageItemProps) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: detail });
   const dragging = useDndContext().active !== null;
-  const { label } = ROW_DETAIL_INFO[detail];
+  const { label } = detailInfo(detail);
   const { Icon } = ROW_DETAIL_LOOK[detail];
 
   return (

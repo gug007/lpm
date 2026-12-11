@@ -46,7 +46,11 @@ interface BoardStore extends BoardPrefs {
 }
 
 const KEY = "lpm-board";
-const DEFAULTS: BoardPrefs = { scope: "project", sort: "status", hidden: [], rows: 8, kind: "chat" };
+// Saves carry it from when the sidebar's order became the default; one
+// without it is from before.
+const VERSION = 2;
+const savedVersion = (v: unknown) => (typeof v === "number" ? v : 1);
+const DEFAULTS: BoardPrefs = { scope: "project", sort: "manual", hidden: [], rows: 8, kind: "chat" };
 
 // How the height was kept through 0.7.85, by name.
 const NAMED_ROWS: Record<string, number> = { small: 5, medium: 8, large: 15 };
@@ -60,11 +64,12 @@ function readPrefs(): BoardPrefs {
   return readLocalJson(
     KEY,
     (value) => {
-      const v = value as (Partial<BoardPrefs> & { size?: unknown }) | null;
+      const v = value as (Partial<BoardPrefs> & { size?: unknown; version?: unknown }) | null;
       if (!v || typeof v !== "object") return undefined;
       return {
         scope: v.scope === "all" ? "all" : "project",
-        sort: v.sort === "manual" ? "manual" : "status",
+        // An older save carries By status, the old default, picked or not.
+        sort: savedVersion(v.version) >= 2 && v.sort === "status" ? "status" : "manual",
         hidden: Array.isArray(v.hidden) ? BOARD_GROUPS.filter((g) => v.hidden?.includes(g)) : [],
         rows: readRows(v.rows, v.size),
         kind: v.kind === "terminal" ? "terminal" : "chat",
@@ -78,7 +83,7 @@ export const useBoard = create<BoardStore>((set, get) => {
   const keep = (prefs: Partial<BoardPrefs>, also: Partial<BoardStore> = {}) => {
     set({ ...prefs, ...also });
     const { scope, sort, hidden, rows, kind } = get();
-    writeLocalJson(KEY, { scope, sort, hidden, rows, kind });
+    writeLocalJson(KEY, { version: VERSION, scope, sort, hidden, rows, kind });
   };
   return {
     ...readPrefs(),

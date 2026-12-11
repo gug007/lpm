@@ -17,8 +17,8 @@ const session = { provider: "claude" as const, sessionId: "s" };
 let feed: ConversationFeed;
 let root: Root;
 
-function Probe({ live }: { live: boolean }) {
-  feed = useConversationFeed("app", session, { active: true, live });
+function Probe({ live, once }: { live: boolean; once?: boolean }) {
+  feed = useConversationFeed("app", session, { active: true, live, once });
   return null;
 }
 
@@ -64,6 +64,23 @@ describe("useConversationFeed", () => {
       expect(polls.answer).toHaveLength(1);
       await answer(null);
       expect(feed.live).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reads a still chat once, and again once it stirs", async () => {
+    act(() => root.unmount());
+    polls.answer = [];
+    vi.useFakeTimers();
+    try {
+      root = createRoot(document.createElement("div"));
+      await act(async () => root.render(<Probe live={false} once />));
+      await answer({ ok: true, reset: true, items: [{ id: "p", kind: "prompt", text: "Fix it" }] });
+      await act(async () => vi.advanceTimersByTime(10_000));
+      expect(polls.answer).toHaveLength(0);
+      await act(async () => root.render(<Probe live={false} once={false} />));
+      expect(polls.answer).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }

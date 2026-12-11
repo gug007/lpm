@@ -1,24 +1,28 @@
 import { useDroppable } from "@dnd-kit/core";
-import { ROW_DETAIL_GROUPS } from "../sidebarRowDetails";
-import type { RowDetail } from "../sidebarRowLayout";
+import type { LayoutDetail } from "../layoutDetail";
 import { TRAY_ZONE } from "../rowLayoutDnd";
 import { RowLayoutChip } from "./RowLayoutChip";
 
-interface RowLayoutTrayProps {
-  details: RowDetail[];
-  valueOf: (detail: RowDetail) => string | undefined;
+interface RowLayoutTrayProps<D extends LayoutDetail> {
+  details: D[];
+  groups: { label: string; details: D[] }[];
+  // What the details sit on: "row" or "card".
+  noun: string;
+  valueOf: (detail: D) => string | undefined;
   dragging: boolean;
   over: boolean;
-  picked: RowDetail | null;
+  picked: D | null;
   // The picked detail sits on a line, so the tray can take it back.
   canHidePicked: boolean;
-  onPick: (detail: RowDetail) => void;
+  onPick: (detail: D) => void;
   onHidePicked: () => void;
 }
 
-/** The details not on the row, by group: drag one onto a line to show it. */
-export function RowLayoutTray({
+/** The details not placed yet, by group: drag one onto a line to show it. */
+export function RowLayoutTray<D extends LayoutDetail>({
   details,
+  groups: allGroups,
+  noun,
   valueOf,
   dragging,
   over,
@@ -26,9 +30,9 @@ export function RowLayoutTray({
   canHidePicked,
   onPick,
   onHidePicked,
-}: RowLayoutTrayProps) {
+}: RowLayoutTrayProps<D>) {
   const { setNodeRef } = useDroppable({ id: TRAY_ZONE });
-  const groups = ROW_DETAIL_GROUPS.map((g) => ({ ...g, details: g.details.filter((d) => details.includes(d)) })).filter(
+  const groups = allGroups.map((g) => ({ ...g, details: g.details.filter((d) => details.includes(d)) })).filter(
     (g) => g.details.length > 0,
   );
 
@@ -66,7 +70,7 @@ export function RowLayoutTray({
       ))}
       {groups.length === 0 && (
         <p className="flex min-h-[42px] items-center text-[12px] text-[var(--text-muted)]">
-          Every detail is on the row. Drag one back here to hide it.
+          Every detail is on the {noun}. Drag one back here to hide it.
         </p>
       )}
       {canHidePicked && (

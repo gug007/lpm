@@ -49,9 +49,13 @@ export function showBoard(): void {
   app.setView("board");
 }
 
+/** Shows the board, or goes back from it. With a chat open over the board it
+ *  closes the chat alone, as Esc can't while the terminal has it and ⌘W
+ *  closes the tab inside it. */
 export function toggleBoard(): void {
   const app = useAppStore.getState();
   if (app.view !== "board") return showBoard();
-  useBoard.getState().closeChat();
+  const board = useBoard.getState();
+  if (board.chat) return board.closeChat();
   app.setView("projects");
 }

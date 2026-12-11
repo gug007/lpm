@@ -9,8 +9,10 @@ import {
   type DragMoveEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDragBodyAttribute } from "../hooks/useDragBodyAttribute";
+import { detailInfo, type LayoutDetail } from "../layoutDetail";
+import type { LayoutLine } from "../layoutLines";
 import {
   TRAY_ZONE,
   dropIndex,
@@ -18,29 +20,24 @@ import {
   linesFromItems,
   placeAt,
   sameItems,
+  type LayoutStageProps,
+  type RowDrop,
   type ZoneItems,
 } from "../rowLayoutDnd";
-import { ROW_DETAIL_INFO } from "../sidebarRowDetails";
-import {
-  addLine,
-  placedDetails,
-  removeLine,
-  type RowDetail,
-  type RowLine,
-  type SidebarRowLayout,
-} from "../sidebarRowLayout";
-import type { RowSample } from "./rowSample";
 import { RowLayoutChipGhost } from "./RowLayoutChipGhost";
-import { RowLayoutStage, type RowDrop } from "./RowLayoutStage";
 import { RowLayoutTray } from "./RowLayoutTray";
 
-interface RowLayoutEditorProps {
-  lines: RowLine[];
-  onChange: (lines: RowLine[]) => void;
-  sample: RowSample;
-  layout: SidebarRowLayout;
-  rowWidth: number;
-  valueOf: (detail: RowDetail) => string | undefined;
+interface RowLayoutEditorProps<D extends LayoutDetail> {
+  lines: LayoutLine<D>[];
+  onChange: (lines: LayoutLine<D>[]) => void;
+  // Every detail it can place, in the tray's order, and the tray's groups.
+  all: readonly D[];
+  groups: { label: string; details: D[] }[];
+  // What the lines belong to: "row" or "card".
+  noun: string;
+  valueOf: (detail: D) => string | undefined;
+  // The drawn copy of the row or card, with every side of every line a place to drop.
+  renderStage: (stage: LayoutStageProps<D>) => ReactNode;
 }
 
 const SECTION_LABEL = "text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]";
@@ -50,16 +47,24 @@ function pointerX(e: DragMoveEvent): number {
   return (e.activatorEvent as PointerEvent).clientX + e.delta.x;
 }
 
-/** The Row builder's layout and tray, with drag and drop between them. */
-export function RowLayoutEditor({ lines, onChange, sample, layout, rowWidth, valueOf }: RowLayoutEditorProps) {
-  const committed = useMemo(() => itemsFromLines(lines), [lines]);
+/** A builder's layout and tray, with drag and drop between them. */
+export function RowLayoutEditor<D extends LayoutDetail>({
+  lines,
+  onChange,
+  all,
+  groups,
+  noun,
+  valueOf,
+  renderStage,
+}: RowLayoutEditorProps<D>) {
+  const committed = useMemo(() => itemsFromLines(lines, all), [lines, all]);
   // A drop stays drawn until the saved layout comes back, so nothing jumps
   // back for the moment the save takes.
-  const [held, setHeld] = useState<ZoneItems | null>(null);
-  const [active, setActive] = useState<RowDetail | null>(null);
+  const [held, setHeld] = useState<ZoneItems<D> | null>(null);
+  const [active, setActive] = useState<D | null>(null);
   const [drop, setDrop] = useState<RowDrop | null>(null);
   const dropRef = useRef<RowDrop | null>(null);
-  const [picked, setPicked] = useState<RowDetail | null>(null);
+  const [picked, setPicked] = useState<D | null>(null);
   const justDropped = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const items = held ?? committed;
@@ -68,7 +73,7 @@ export function RowLayoutEditor({ lines, onChange, sample, layout, rowWidth, val
 
   useEffect(() => setHeld(null), [committed]);
 
-  const commit = (next: ZoneItems) => {
+  const commit = (next: ZoneItems<D>) => {
     if (sameItems(next, items)) return;
     setHeld(next);
     onChange(linesFromItems(next, lines.length));
@@ -88,7 +93,7 @@ export function RowLayoutEditor({ lines, onChange, sample, layout, rowWidth, val
 
   const onDragStart = ({ active: a }: DragStartEvent) => {
     setPicked(null);
-    setActive(String(a.id) as RowDetail);
+    setActive(String(a.id) as D);
   };
 
   // Where the detail would land: a side's details don't move aside while one
@@ -114,18 +119,18 @@ export function RowLayoutEditor({ lines, onChange, sample, layout, rowWidth, val
       justDropped.current = false;
     }, 0);
     endDrag();
-    if (at) commit(placeAt(items, String(a.id) as RowDetail, at.zone, at.index));
+    if (at) commit(placeAt(items, String(a.id) as D, at.zone, at.index, all));
   };
 
-  const pick = (detail: RowDetail) => {
+  const pick = (detail: D) => {
     if (!justDropped.current) setPicked((p) => (p === detail ? null : detail));
   };
-  const hide = (detail: RowDetail) => {
-    commit(placeAt(items, detail, TRAY_ZONE, 0));
+  const hide = (detail: D) => {
+    commit(placeAt(items, detail, TRAY_ZONE, 0, all));
     if (picked === detail) setPicked(null);
   };
   const putHere = (zone: string, index: number) => {
-    if (picked) commit(placeAt(items, picked, zone, index));
+    if (picked) commit(placeAt(items, picked, zone, index, all));
     setPicked(null);
   };
 
@@ -145,38 +150,34 @@ export function RowLayoutEditor({ lines, onChange, sample, layout, rowWidth, val
             <h3 className={SECTION_LABEL}>Layout</h3>
             <span className={HINT}>
               {picked
-                ? `Press + where ${ROW_DETAIL_INFO[picked].label} should go`
+                ? `Press + where ${detailInfo(picked).label} should go`
                 : "Hover a detail to move it or hide it"}
             </span>
           </div>
-          <RowLayoutStage
-            items={items}
-            lineCount={lines.length}
-            sample={sample}
-            layout={layout}
-            rowWidth={rowWidth}
-            active={active}
-            drop={drop?.zone === TRAY_ZONE ? null : drop}
-            picked={picked}
-            onPick={pick}
-            onHide={hide}
-            onPutHere={putHere}
-            onRemoveLine={(line) => onChange(removeLine(lines, line))}
-            onAddLine={() => onChange(addLine(lines))}
-          />
+          {renderStage({
+            items,
+            active,
+            drop: drop?.zone === TRAY_ZONE ? null : drop,
+            picked,
+            onPick: pick,
+            onHide: hide,
+            onPutHere: putHere,
+          })}
         </section>
         <section className="flex flex-col gap-2">
           <div className="flex items-baseline gap-2.5">
             <h3 className={SECTION_LABEL}>Details</h3>
-            <span className={HINT}>Not on the row yet. Drag one onto it.</span>
+            <span className={HINT}>Not on the {noun} yet. Drag one onto it.</span>
           </div>
           <RowLayoutTray
             details={items[TRAY_ZONE] ?? []}
+            groups={groups}
+            noun={noun}
             valueOf={valueOf}
             dragging={active !== null}
             over={drop?.zone === TRAY_ZONE}
             picked={picked}
-            canHidePicked={picked !== null && placedDetails(lines).has(picked)}
+            canHidePicked={picked !== null && lines.some((l) => l.left.includes(picked) || l.right.includes(picked))}
             onPick={pick}
             onHidePicked={() => picked && hide(picked)}
           />

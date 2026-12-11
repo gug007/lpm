@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight, SquareArrowOutUpRight, X } from "lucide-react";
 import { useEventListener } from "../../hooks/useEventListener";
+import { chordLabel } from "../../keys";
 import { keysBelongElsewhere } from "./boardKeys";
+import { BOARD_CHORD } from "./useBoardKeys";
 
 // Where the chat's project view stands over the board: ProjectColumns moves its
 // wrapper here, so the project's live terminals never remount.
@@ -61,7 +63,7 @@ export function BoardChatFrame({ position, count, title, onStep, onClose, onOpen
           onClick={onClose}
           className={`${ROUND} h-7 w-7`}
           aria-label="Close the chat"
-          title="Close (Esc)"
+          title={`Close (Esc or ${chordLabel(BOARD_CHORD)})`}
         >
           <X size={14} />
         </button>

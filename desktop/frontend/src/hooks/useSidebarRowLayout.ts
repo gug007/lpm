@@ -1,11 +1,12 @@
 import { useMemo } from "react";
-import { normalizeRowLayout, ROW_DETAILS, type SidebarRowLayout } from "../sidebarRowLayout";
+import { everyDetail, normalizeRowLayout, type SidebarRowLayout } from "../sidebarRowLayout";
 import { useRowLayoutDialog } from "../store/rowLayoutDialog";
 import { useSettingsStore } from "../store/settings";
 
+// Kept by its contents, since every settings save reads the file afresh.
 export function useSidebarRowLayout(): SidebarRowLayout {
-  const raw = useSettingsStore((s) => s.sidebarRowLayout);
-  return useMemo(() => normalizeRowLayout(raw), [raw]);
+  const saved = useSettingsStore((s) => JSON.stringify(s.sidebarRowLayout ?? null));
+  return useMemo(() => normalizeRowLayout(JSON.parse(saved)), [saved]);
 }
 
 // The details to look up. While the Row builder is open that's all of them,
@@ -13,5 +14,5 @@ export function useSidebarRowLayout(): SidebarRowLayout {
 export function useRowFetchLayout(): SidebarRowLayout {
   const layout = useSidebarRowLayout();
   const building = useRowLayoutDialog((s) => s.open);
-  return useMemo(() => (building ? { ...layout, lines: [{ left: [...ROW_DETAILS], right: [] }] } : layout), [layout, building]);
+  return useMemo(() => (building ? everyDetail(layout) : layout), [layout, building]);
 }

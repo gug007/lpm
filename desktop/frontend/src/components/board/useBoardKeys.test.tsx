@@ -67,6 +67,20 @@ describe("the board keys", () => {
     expect(view()).toBe("projects");
   });
 
+  it("closes a chat open over the board with ⌘⇧B and stays on the board", () => {
+    act(() => useAppStore.setState({ view: "board" }));
+    useBoard.setState({ chat: { key: "web:t1", project: "web", terminalId: "t1" } });
+    render();
+    const xterm = document.createElement("div");
+    xterm.className = "xterm";
+    document.body.append(xterm);
+    expect(press("b", { metaKey: true, shiftKey: true }, xterm).defaultPrevented).toBe(true);
+    expect(useBoard.getState().chat).toBeNull();
+    expect(view()).toBe("board");
+    press("b", { metaKey: true, shiftKey: true });
+    expect(view()).toBe("projects");
+  });
+
   it("leaves ⌘B and ⌃⇧B alone", () => {
     render();
     press("b", { metaKey: true });

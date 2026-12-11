@@ -6,7 +6,8 @@ import { prLook } from "./prLook";
 import { reviewLabel, shownReview } from "./prReview";
 import { plural } from "./projectArchive";
 import { relativeTime } from "./relativeTime";
-import { visibleLines, type RowDetail, type RowLine, type SidebarRowLayout } from "./sidebarRowLayout";
+import { visibleLines } from "./layoutLines";
+import type { RowDetail, RowLine, SidebarRowLayout } from "./sidebarRowLayout";
 import type { BranchPrEntry } from "./store/branchPr";
 import type { OriginEntry } from "./store/originStatus";
 import type { Todo } from "./todos";
@@ -166,7 +167,7 @@ export function detailShows(
 // The lines a project's row draws, each side with only the details that have
 // something to say.
 export function rowLines(layout: SidebarRowLayout, data: RowData, builtIns: RowBuiltIns): RowLine[] {
-  return visibleLines(layout.lines, (d) => detailShows(d, data, builtIns, layout));
+  return visibleLines(layout.lines, (d) => detailShows(d, data, builtIns, layout), true);
 }
 
 // A detail as plain text for one project, for the Row builder's tray; empty

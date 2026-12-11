@@ -57,3 +57,42 @@ describe("Modal over an editor", () => {
     expect(caret.startOffset).toBe("Thanks. Is it tested?".length);
   });
 });
+
+describe("a modal without a backdrop", () => {
+  it("closes on Esc and leaves it handled for what listens behind it", async () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    let open = true;
+    const render = () =>
+      root.render(
+        <Modal
+          open={open}
+          backdrop={false}
+          onClose={() => {
+            open = false;
+            render();
+          }}
+        >
+          <p>Board cards</p>
+        </Modal>,
+      );
+    await act(async () => render());
+    const heard: boolean[] = [];
+    const listen = (e: KeyboardEvent) => heard.push(e.defaultPrevented);
+    window.addEventListener("keydown", listen);
+    done.push(() => {
+      window.removeEventListener("keydown", listen);
+      act(() => root.unmount());
+      el.remove();
+    });
+
+    const dialog = document.querySelector('[role="dialog"]')!;
+    act(() => {
+      dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    expect(open).toBe(false);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(heard).toEqual([true]);
+  });
+});

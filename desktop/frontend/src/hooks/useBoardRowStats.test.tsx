@@ -17,6 +17,7 @@ vi.mock("./useSidebarRowLayout", () => ({ useRowFetchLayout: () => layout.value 
 
 import type { AgentState } from "../agentStatus";
 import type { BoardCard } from "../boardModel";
+import { cardView, normalizeCardLayout } from "../boardCardLayout";
 import { normalizeRowLayout, presetLines } from "../sidebarRowLayout";
 import { useBoardRowStats } from "./useBoardRowStats";
 
@@ -25,13 +26,16 @@ const card = (root: string, key: string, state: AgentState, isRemote = false) =>
 
 let root: Root;
 
-function Probe({ cards }: { cards: BoardCard[] }) {
-  useBoardRowStats(cards);
+const compact = cardView(normalizeCardLayout(null), normalizeRowLayout(null)).row;
+const namesOnly = cardView(normalizeCardLayout({ lines: [{ left: ["task"], right: [] }] }), normalizeRowLayout(null)).row;
+
+function Probe({ cards, row }: { cards: BoardCard[]; row: typeof compact }) {
+  useBoardRowStats(cards, row);
   return null;
 }
 
-async function show(cards: BoardCard[]) {
-  await act(async () => root.render(<Probe cards={cards} />));
+async function show(cards: BoardCard[], row = compact) {
+  await act(async () => root.render(<Probe cards={cards} row={row} />));
   await act(() => vi.advanceTimersByTimeAsync(1));
 }
 
@@ -105,5 +109,12 @@ describe("the board's line counts", () => {
     expect(taken()).toEqual([]);
     await show([card("/a", "1", "done")]);
     expect(taken()).toEqual(["/a since branch"]);
+  });
+
+  it("aren't read while the cards show no git details", async () => {
+    await show([card("/a", "1", "working")], namesOnly);
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    await show([card("/a", "1", "done")], namesOnly);
+    expect(taken()).toEqual([]);
   });
 });

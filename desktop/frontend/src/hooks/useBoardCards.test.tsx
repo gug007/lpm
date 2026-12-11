@@ -35,7 +35,7 @@ function Harness() {
 
 const shown = () => {
   act(() => root.render(<Harness />));
-  return { keys: seen.cards.map((c) => c.agent.key), elsewhere: seen.elsewhere, idle: seen.idle.map((p) => p.name) };
+  return { keys: seen.cards.map((c) => c.agent.key), elsewhere: seen.elsewhere };
 };
 
 beforeEach(() => {
@@ -55,12 +55,12 @@ afterEach(() => act(() => root.unmount()));
 
 describe("useBoardCards", () => {
   it("shows the other projects' agents while the project has none, the waiting one first", () => {
-    expect(shown()).toEqual({ keys: ["d1", "w1"], elsewhere: true, idle: ["api", "api-2"] });
+    expect(shown()).toEqual({ keys: ["d1", "w1"], elsewhere: true });
   });
 
   it("keeps to the project once one of its own is at work", () => {
     agents.byProject = { ...agents.byProject, api: [row("a1", "working")] };
-    expect(shown()).toEqual({ keys: ["a1"], elsewhere: false, idle: ["api-2"] });
+    expect(shown()).toEqual({ keys: ["a1"], elsewhere: false });
   });
 
   it("is empty with no agent anywhere, and never says elsewhere for all projects", () => {

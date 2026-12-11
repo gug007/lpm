@@ -18,6 +18,7 @@ import { normalizeQuickTerminal, type QuickTerminalSetting } from "../quickTermi
 import { USAGE_TOOLS, type UsageWindowChoice } from "../sidebarUsage";
 import { normalizeSidebarNav, type NavItemId } from "../sidebarNav";
 import { normalizeRowLayout, type SidebarRowLayout } from "../sidebarRowLayout";
+import { normalizeCardLayout, type BoardCardLayout } from "../boardCardLayout";
 import { normalizePaneToolbar, type PaneActionId } from "../paneActions";
 import { normalizeComposerToolbar, type ComposerToolId } from "../composerTools";
 import { normalizeReplyFooter, type ReplyFooterSetting } from "../conversation/replyFooter";
@@ -116,6 +117,8 @@ export interface Settings {
   sidebarNavInSidebar?: NavItemId[];
   // Which details each project row shows and where. Unset is the classic row.
   sidebarRowLayout?: SidebarRowLayout;
+  // Which details each board card shows under its title. Unset is the compact card.
+  boardCardLayout?: BoardCardLayout;
   // Which pane actions have a button in the pane header; the rest are in its
   // menu. Unset means the default layout.
   paneToolbar?: PaneActionId[];
@@ -328,6 +331,7 @@ function normalize(s: main.Settings): Settings {
     sidebarWidth: s.sidebarWidth,
     sidebarNavInSidebar: normalizeSidebarNav(s.sidebarNavInSidebar),
     sidebarRowLayout: s.sidebarRowLayout ? normalizeRowLayout(s.sidebarRowLayout) : undefined,
+    boardCardLayout: s.boardCardLayout ? normalizeCardLayout(s.boardCardLayout) : undefined,
     paneToolbar: normalizePaneToolbar(s.paneToolbar),
     composerToolbar: normalizeComposerToolbar(s.composerToolbar),
     composerToolbarKnown: normalizeComposerToolbar(s.composerToolbarKnown),

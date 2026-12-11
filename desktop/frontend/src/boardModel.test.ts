@@ -27,9 +27,9 @@ describe("boardGroupOf", () => {
     expect(boardGroupOf(row("a", { state: "error", seenAt: 5 }))).toBe("seen");
   });
 
-  it("leaves idle agents and quiet pinned tabs to the idle fold", () => {
-    expect(boardGroupOf(row("a", { state: "idle" }))).toBeNull();
-    expect(boardGroupOf(row("a", { quiet: "ended", state: "done" }))).toBeNull();
+  it("calls idle agents and quiet pinned tabs idle", () => {
+    expect(boardGroupOf(row("a", { state: "idle" }))).toBe("idle");
+    expect(boardGroupOf(row("a", { quiet: "ended", state: "done" }))).toBe("idle");
   });
 });
 
@@ -54,22 +54,24 @@ describe("boardCards", () => {
   };
   const agentsOf = (name: string) => agents[name] ?? [];
 
-  it("puts what needs the user first, then problems, finishes, work and what was seen", () => {
-    const { cards } = boardCards(projects, agentsOf, "status");
-    expect(cards.map((c) => c.agent.key)).toEqual(["b1", "w2", "w1", "a2", "a1"]);
+  it("puts what needs the user first, then problems, finishes, work, and what was seen or is idle together", () => {
+    const cards = boardCards(projects, agentsOf, "status");
+    expect(cards.map((c) => c.agent.key)).toEqual(["b1", "w2", "w1", "a2", "a1", "b2", "c1"]);
   });
 
-  it("keeps the sidebar's order when sorted by hand", () => {
-    const { cards } = boardCards(projects, agentsOf, "manual");
-    expect(cards.map((c) => c.agent.key)).toEqual(["a1", "a2", "b1", "w1", "w2"]);
+  it("keeps the sidebar's order when sorted by hand, idle agents in their places", () => {
+    const cards = boardCards(projects, agentsOf, "manual");
+    expect(cards.map((c) => c.agent.key)).toEqual(["a1", "a2", "b1", "b2", "c1", "w1", "w2"]);
   });
 
-  it("folds away projects with nothing at work", () => {
-    expect(boardCards(projects, agentsOf, "status").idle.map((p) => p.name)).toEqual(["api-3"]);
+  it("doesn't move a seen card that goes idle", () => {
+    const before = boardCards([project("x")], () => [row("1", { state: "done", seenAt: 1 }), row("2", { state: "idle" })], "status");
+    const after = boardCards([project("x")], () => [row("1", { state: "idle" }), row("2", { state: "idle" })], "status");
+    expect(after.map((c) => c.agent.key)).toEqual(before.map((c) => c.agent.key));
   });
 
   it("keys a card by its project as well as its agent", () => {
-    const { cards } = boardCards([project("x"), project("y")], () => [row("same")], "manual");
+    const cards = boardCards([project("x"), project("y")], () => [row("same")], "manual");
     expect(new Set(cards.map((c) => c.key)).size).toBe(2);
   });
 });
@@ -86,7 +88,7 @@ describe("previewShown", () => {
 });
 
 describe("stepCard", () => {
-  const { cards } = boardCards([project("x")], () => [row("1"), row("2"), row("3")], "manual");
+  const cards = boardCards([project("x")], () => [row("1"), row("2"), row("3")], "manual");
 
   it("wraps at either end", () => {
     expect(stepCard(cards, cards[2].key, 1)?.agent.key).toBe("1");

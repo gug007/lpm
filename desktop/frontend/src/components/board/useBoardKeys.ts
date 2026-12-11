@@ -17,9 +17,9 @@ export const BOARD_CHORD: KeyboardShortcut = {
   preventDefault: false,
 };
 
-// ⌘⇧B (Ctrl+Alt+Shift+B elsewhere) shows the board and goes back, and so does
-// Esc on the board while no chat is open over it. An action or a hotkey
-// already on ⌘⇧B keeps it.
+// ⌘⇧B (Ctrl+Alt+Shift+B elsewhere) shows the board and goes back, or closes a
+// chat open over it, and Esc on the board does too while no chat is open. An
+// action or a hotkey already on ⌘⇧B keeps it.
 export function useBoardKeys(): void {
   const onBoard = useAppStore((s) => s.view === "board");
   const chatOpen = useBoard((s) => s.chat !== null);

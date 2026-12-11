@@ -13,6 +13,8 @@ interface BoardCardChatProps {
   session: AgentSessionRef;
   /** The agent is at work or waiting on a question, so its chat is read often. */
   live: boolean;
+  /** The agent sits idle, so its chat is read once until it wakes. */
+  still: boolean;
   /** The agent's tab once its turn has failed: what went wrong then leads. */
   failed?: TerminalTargetInfo;
   /** The card's preview is on and shows the chat. */
@@ -21,13 +23,14 @@ interface BoardCardChatProps {
 
 /** A card's agent's chat as its tab's Chat view reads it, newest at the
  *  bottom: what it was asked, each step it took and what it said. */
-export function BoardCardChat({ project, session, live, failed, preview }: BoardCardChatProps) {
+export function BoardCardChat({ project, session, live, still, failed, preview }: BoardCardChatProps) {
   // Under a chat opened over the board, the cards stop reading.
   const uncovered = useBoard((s) => s.chat === null);
   const [explained, setExplained] = useState(false);
   const { list } = useConversationFeed(project.name, session, {
     active: uncovered && (preview || !explained),
     live,
+    once: still,
   });
   const failure = failed ? failureOf(list.items) : null;
 

@@ -1,6 +1,8 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { openBoardCardFull, openBoardChat } from "../../boardChat";
 import { stepCard, type BoardCard as Card, type BoardScope } from "../../boardModel";
+import { useBoardCardView } from "../../hooks/useBoardCardLayout";
+import { useBoardCardPollers } from "../../hooks/useBoardCardPollers";
 import { useBoardCards } from "../../hooks/useBoardCards";
 import { useBoardHoverLink } from "../../hooks/useBoardHoverLink";
 import { useBoardRowStats } from "../../hooks/useBoardRowStats";
@@ -11,29 +13,32 @@ import { GlobalPageHeader } from "../GlobalPageHeader";
 import { displayNameForProjectName } from "../ProjectNameDisplay";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { BoardCard } from "./BoardCard";
+import { BoardCardLayoutDialog } from "./BoardCardLayoutDialog";
 import { BoardChatFrame } from "./BoardChatFrame";
-import { BoardIdleFold } from "./BoardIdleFold";
 import { BoardViewMenu } from "./BoardViewMenu";
 
 // Under an open chat the cards are out of sight, and caught up once it closes.
 const NO_CARDS: Card[] = [];
 const NO_DRAG = { "--app-draggable": "no-drag" } as CSSProperties;
 
-/** Every agent at work in this project's copies, or in all projects, as cards:
- *  each named in the colour of its state, with its last output and a way to
- *  answer it, and its chat a click away. */
+/** Every agent in this project's copies, or in all projects, as cards: each
+ *  named in the colour of its state, an idle one dimmed in its place, with its
+ *  last output and a way to answer it, and its chat a click away. */
 export function BoardView() {
-  const { cards, idle, elsewhere, family, scope } = useBoardCards();
+  const { cards, elsewhere, family, scope } = useBoardCards();
   const projects = useAppStore((s) => s.projects);
   const selectProject = useAppStore((s) => s.selectProject);
   const chat = useBoard((s) => s.chat);
   const setScope = useBoard((s) => s.setScope);
   const closeChat = useBoard((s) => s.closeChat);
+  const view = useBoardCardView();
+  const [customizing, setCustomizing] = useState(false);
   useBoardHoverLink(chat === null);
-  useBoardRowStats(chat ? NO_CARDS : cards);
+  useBoardRowStats(chat ? NO_CARDS : cards, view.row);
+  useBoardCardPollers(chat ? NO_CARDS : cards, view.row);
 
   const labelOf = (p: ProjectInfo) => displayNameForProjectName(p.name, projects);
-  const nobody = `No agents at work ${family && scope === "project" ? `in ${labelOf(family)} or its copies` : "right now"}`;
+  const nobody = `No agents ${family && scope === "project" ? `in ${labelOf(family)} or its copies` : "right now"}`;
   const scopeOptions = [
     { value: "project" as BoardScope, label: family ? labelOf(family) : "This project", disabled: !family },
     { value: "all" as BoardScope, label: "All projects" },
@@ -64,7 +69,7 @@ export function BoardView() {
           actions={
             <div className="flex items-center gap-2" style={NO_DRAG}>
               <SegmentedControl compact value={scope} options={scopeOptions} onChange={setScope} ariaLabel="Which projects" />
-              <BoardViewMenu />
+              <BoardViewMenu onCustomize={() => setCustomizing(true)} />
             </div>
           }
         />
@@ -81,13 +86,19 @@ export function BoardView() {
             )}
             <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-3">
               {cards.map((card) => (
-                <BoardCard key={card.key} card={card} projectLabel={labelOf(card.project)} />
+                <BoardCard key={card.key} card={card} projectLabel={labelOf(card.project)} view={view} />
               ))}
             </div>
           </>
         )}
-        <BoardIdleFold projects={idle} labelOf={labelOf} onOpen={selectProject} />
       </div>
+      {customizing && !chat && (
+        <BoardCardLayoutDialog
+          sample={cards[0]}
+          projectLabel={cards[0] ? labelOf(cards[0].project) : ""}
+          onClose={() => setCustomizing(false)}
+        />
+      )}
       {chat && (
         <BoardChatFrame
           position={chatCard ? cards.indexOf(chatCard) : -1}

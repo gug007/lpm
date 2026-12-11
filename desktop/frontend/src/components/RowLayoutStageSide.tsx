@@ -1,27 +1,22 @@
 import { useDroppable } from "@dnd-kit/core";
 import { Plus } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
-import { ROW_DETAIL_INFO, detailShows, detailText } from "../sidebarRowDetails";
-import type { RowDetail, RowSide, SidebarRowLayout } from "../sidebarRowLayout";
-import type { RowSample } from "./rowSample";
+import { detailInfo, type LayoutDetail } from "../layoutDetail";
+import { zoneId, type LayoutStageProps } from "../rowLayoutDnd";
+import type { RowSide } from "../sidebarRowLayout";
 import { RowLayoutStageItem } from "./RowLayoutStageItem";
 import { ROLLUP_SEPARATOR_CLASS } from "./sidebarRollup";
-import { SidebarRowDetail } from "./SidebarRowDetail";
 
-interface RowLayoutStageSideProps {
-  id: string;
+interface RowLayoutStageSideProps<D extends LayoutDetail> {
+  stage: LayoutStageProps<D>;
   line: number;
   side: RowSide;
-  details: RowDetail[];
-  // Where a drop would land on this side, or null when the drag is elsewhere.
-  caretAt: number | null;
-  dragging: boolean;
-  picked: RowDetail | null;
-  sample: RowSample;
-  layout: SidebarRowLayout;
-  onPick: (detail: RowDetail) => void;
-  onHide: (detail: RowDetail) => void;
-  onPutHere: () => void;
+  // Line 1 of a project row, after the name; every other line runs as text.
+  nameLine: boolean;
+  // What the sample draws for a detail, or null when it has none.
+  contentOf: (detail: D, right: boolean) => ReactNode | null;
+  // The same as text: empty for nothing, left out for a detail drawn from elsewhere.
+  valueOf: (detail: D) => string | undefined;
 }
 
 // The gaps the sidebar leaves between details: line 1's left side, any right
@@ -31,25 +26,25 @@ const GAP = { firstLeft: "gap-2", right: "gap-1.5", lowerLeft: "" } as const;
 // it never moves a detail, nor the line under the pointer.
 const CARET_MARGIN = { firstLeft: "-mx-[4.75px]", right: "-mx-[3.75px]", lowerLeft: "-mx-[0.75px]" } as const;
 
-/** One side of one line on the Row builder's copy of the row. The left side
+/** One side of one line on a builder's copy of a row or card. The left side
  *  reaches across to the right one, so a drop anywhere on the line lands. */
-export function RowLayoutStageSide({
-  id,
+export function RowLayoutStageSide<D extends LayoutDetail>({
+  stage,
   line,
   side,
-  details,
-  caretAt,
-  dragging,
-  picked,
-  sample,
-  layout,
-  onPick,
-  onHide,
-  onPutHere,
-}: RowLayoutStageSideProps) {
+  nameLine,
+  contentOf,
+  valueOf,
+}: RowLayoutStageSideProps<D>) {
+  const id = zoneId(line, side);
   const { setNodeRef } = useDroppable({ id });
+  const { picked, onPick, onHide } = stage;
+  const details = stage.items[id] ?? [];
+  // Where a drop would land on this side, or null when the drag is elsewhere.
+  const caretAt = stage.drop?.zone === id ? stage.drop.index : null;
+  const dragging = stage.active !== null;
   const right = side === "right";
-  const lowerLeft = !right && line > 0;
+  const lowerLeft = !right && !nameLine;
   const place = right ? "right" : lowerLeft ? "lowerLeft" : "firstLeft";
   const over = caretAt !== null;
   const canPut = picked !== null && !details.includes(picked);
@@ -58,7 +53,7 @@ export function RowLayoutStageSide({
     <span
       key="caret"
       className={`w-[1.5px] shrink-0 rounded-sm bg-[var(--accent-cyan)] ${CARET_MARGIN[place]} ${
-        line > 0 ? "h-[11px]" : "h-[14px]"
+        nameLine ? "h-[14px]" : "h-[11px]"
       }`}
     />
   );
@@ -67,18 +62,8 @@ export function RowLayoutStageSide({
       {lowerLeft && i > 0 && <span className={ROLLUP_SEPARATOR_CLASS}>·</span>}
       <RowLayoutStageItem
         detail={detail}
-        content={
-          detailShows(detail, sample.data, sample.builtIns.flags, layout) ? (
-            <SidebarRowDetail
-              detail={detail}
-              data={sample.data}
-              layout={layout}
-              builtIns={sample.builtIns.nodes}
-              chip={right}
-            />
-          ) : null
-        }
-        value={detailText(detail, sample.data, sample.builtIns.flags, layout)}
+        content={contentOf(detail, right)}
+        value={valueOf(detail)}
         whole={right}
         picked={picked === detail}
         onPick={() => onPick(detail)}
@@ -92,8 +77,8 @@ export function RowLayoutStageSide({
   const putButton = picked && (
     <button
       type="button"
-      onClick={onPutHere}
-      aria-label={`Put ${ROW_DETAIL_INFO[picked].label} here: line ${line + 1}, ${side} side`}
+      onClick={() => stage.onPutHere(id, right ? details.length : 0)}
+      aria-label={`Put ${detailInfo(picked).label} here: line ${line + 1}, ${side} side`}
       title="Put it here"
       className="flex h-[13px] w-[13px] shrink-0 items-center justify-center rounded-full border border-[var(--accent-cyan)] bg-[var(--accent-cyan)]/15 text-[var(--accent-cyan-text)] outline-none hover:bg-[var(--accent-cyan)]/30 focus-visible:ring-1 focus-visible:ring-[var(--accent-cyan)]"
     >
