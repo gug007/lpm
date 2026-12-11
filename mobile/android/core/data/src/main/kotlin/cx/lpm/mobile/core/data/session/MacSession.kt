@@ -235,6 +235,16 @@ class MacSession internal constructor(
         visitSession.value?.setInForeground(active)
     }
 
+    /**
+     * A screen of the app started. Whether it was away is the session's to say: Back
+     * closes the screen but not the app, so the next one is new and wouldn't know.
+     */
+    fun cameOnScreen() {
+        if (inForeground) return
+        setInForeground(true)
+        reconnectIfNeeded()
+    }
+
     /** Stop the recovery browse and its status — the app went to the background. */
     fun suspendRecoveryDiscovery() = recovery.suspendDiscovery()
 

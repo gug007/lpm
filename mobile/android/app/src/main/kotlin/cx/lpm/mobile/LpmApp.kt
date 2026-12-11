@@ -5,10 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -82,14 +79,9 @@ fun LpmApp(
     val state by session.state.collectAsStateWithLifecycle()
     LaunchedEffect(session, tailnetState) { tailnetState.collect(session::tailnetChanged) }
     LaunchedEffect(state.macs.isEmpty()) { session.presentPairLink() }
-    var backgrounded by rememberSaveable { mutableStateOf(false) }
     LifecycleStartEffect(session) {
-        if (backgrounded) {
-            session.setInForeground(true)
-            session.reconnectIfNeeded()
-        }
+        session.cameOnScreen()
         onStopOrDispose {
-            backgrounded = true
             session.setInForeground(false)
             session.suspendRecoveryDiscovery()
         }

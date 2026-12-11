@@ -14,6 +14,7 @@ import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.feature.projects.project
 import cx.lpm.mobile.feature.projects.talk.TalkButton
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -129,6 +130,15 @@ class ProjectsScreenTest {
         compose.onNodeWithText("No projects yet").assertExists()
         compose.onNodeWithText("Add Project").performClick()
         assertEquals(listOf("add project"), events)
+    }
+
+    @Test
+    fun theStaleListNamesTheComputerItWaitsFor() {
+        show(state.copy(listAge = Instant.EPOCH))
+        compose.onNodeWithText(
+            "Projects open read-only until your Mac is back. " +
+                "Start and Stop wait for it, for up to 2 minutes."
+        ).assertExists()
     }
 
     @Test

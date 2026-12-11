@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.client.startProject
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.demo.DemoServer
+import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -262,5 +263,46 @@ class MacSessionTest {
 
         assertEquals("ab12", h.prober.identities.first().pin)
         assertEquals("wss://100.101.1.2:8765/", h.transport.last.url)
+    }
+
+    @Test
+    fun `a new screen after time away dials at once and tells the Mac it's back`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        h.session.setInForeground(false)
+        settle()
+        assertEquals(false, socket.sentOf("presence").last().bool("active"))
+        socket.fail()
+        repeat(4) {
+            settle(60_000)
+            h.transport.last.fail()
+        }
+        settle()
+        val away = h.transport.sockets.size
+
+        h.session.cameOnScreen()
+        settle()
+
+        assertEquals(away + 1, h.transport.sockets.size)
+        h.transport.last.open()
+        settle()
+        h.transport.last.receive("""{"t":"ready"}""")
+        settle()
+        assertEquals(LpmClient.State.Ready, h.session.state.value.connection)
+        assertTrue(h.transport.last.sentOf("presence").none { it.bool("active") == false })
+    }
+
+    @Test
+    fun `the first screen of a launch leaves connecting to startup`() = runTest {
+        val h = SessionHarness(this)
+        h.savedMac()
+        h.session.bootstrap()
+        settle()
+        val dialed = h.transport.sockets.size
+
+        h.session.cameOnScreen()
+        settle()
+
+        assertEquals(dialed, h.transport.sockets.size)
     }
 }
