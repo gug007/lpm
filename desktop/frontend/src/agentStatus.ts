@@ -97,16 +97,21 @@ export function computeProjectStatus(
     ? "sidebar-shimmer"
     : isPaused
     ? PAUSED_TONE
+    : isDone
+    ? AGENT_STATE_TONE.done
     : null;
   return { isDone, isWaiting, isError, className };
 }
 
-// The rows listed under an expanded project already pulse while they wait and
-// shimmer while they work, so the name only carries those states while the rows
-// are folded away. A problem stays on the name either way.
-export function rowNameClass(status: ProjectStatus, tasksListed: boolean): string | null {
-  if (!tasksListed) return status.className;
-  return status.isError ? ERROR_NAME_CLASS : null;
+// The rows listed under an expanded project already pulse while they wait,
+// shimmer while they work and turn blue when done, so the name only carries
+// those states while the rows are folded away. A problem stays on the name
+// either way. A muted name (a config error, a merged copy) stays grey for a
+// finished agent; the live states still show through it.
+export function rowNameClass(status: ProjectStatus, tasksListed: boolean, muted = false): string | null {
+  if (tasksListed) return status.isError ? ERROR_NAME_CLASS : null;
+  if (muted && status.className === AGENT_STATE_TONE.done) return null;
+  return status.className;
 }
 
 // The agents whose hooks report status. Status entries carry no provider

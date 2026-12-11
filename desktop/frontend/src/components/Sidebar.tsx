@@ -44,7 +44,7 @@ import { ChevronRightIcon } from "./icons";
 import { SidebarDeckRun } from "./SidebarDeckRun";
 import { SidebarDeckPullRow } from "./SidebarDeckPullRow";
 import { SidebarDuplicateSkeletonRow } from "./SidebarDuplicateSkeletonRow";
-import { DONE_STYLE, ROW_BASE_CLASS, ROW_INDENT_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
+import { ROW_BASE_CLASS, ROW_INDENT_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
 import { peerSectionRows, visiblePeerRowNames, type PeerRowItem } from "./peerSectionRows";
 import { deckKindLabel, deckLabel, deckRunDomId } from "./sidebarDeck";
 import { SidebarAgentRows } from "./SidebarAgentRows";
@@ -1130,7 +1130,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       listed: listedAgents,
       showsAll,
     } = foldAgentRows(selecting ? [] : agents, collapsedAgents.has(project.name), keepPinned);
-    const nameClass = rowNameClass(status, showsAll);
+    const muted = Boolean(project.configError) || merged;
+    const nameClass = rowNameClass(status, showsAll, muted);
     const mark = peerRow?.mark;
     const trailing = rowTrailing(canExpand, Boolean(mark));
     const trailingPad = isContextTarget ? trailing.menu : trailing.rest;
@@ -1199,7 +1200,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         {work && <WorkStatusMark status={work} />}
         <span
           className="truncate"
-          style={project.configError || merged ? MUTED_STYLE : status.isDone ? DONE_STYLE : undefined}
+          style={muted ? MUTED_STYLE : undefined}
           title={
             project.configError ||
             (project.parentName

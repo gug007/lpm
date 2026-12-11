@@ -67,6 +67,24 @@ describe("rowNameClass", () => {
   });
 });
 
+describe("rowNameClass for a finished agent", () => {
+  const done = computeProjectStatus([entry("claude_code_abc123", STATUS_DONE)]);
+
+  it("turns the name blue while the done agent is folded away", () => {
+    expect(rowNameClass(done, false)).toBe("text-[var(--accent-blue)]");
+  });
+
+  it("leaves the name alone once the done agent is listed under it", () => {
+    expect(rowNameClass(done, true)).toBe(null);
+  });
+
+  it("keeps a muted name grey, while live states still show through", () => {
+    const running = computeProjectStatus([entry("claude_code_abc123", STATUS_RUNNING)]);
+    expect(rowNameClass(done, false, true)).toBe(null);
+    expect(rowNameClass(running, false, true)).toBe("sidebar-shimmer");
+  });
+});
+
 describe("computeProjectStatus", () => {
   it("returns all-false with no className for an empty list", () => {
     expect(computeProjectStatus([])).toEqual({
@@ -99,10 +117,10 @@ describe("computeProjectStatus", () => {
     expect(computeProjectStatus([paused, entry("codex_%3", STATUS_WAITING)]).className).toBe("sidebar-waiting");
   });
 
-  it("marks Done without a className", () => {
+  it("marks Done with the blue name", () => {
     const status = computeProjectStatus([entry("codex_%3", STATUS_DONE)]);
     expect(status.isDone).toBe(true);
-    expect(status.className).toBe(null);
+    expect(status.className).toBe("text-[var(--accent-blue)]");
   });
 
   it("lets Waiting outrank Running", () => {

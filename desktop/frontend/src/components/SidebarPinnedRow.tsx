@@ -18,7 +18,7 @@ import { useSidebarRowLayout } from "../hooks/useSidebarRowLayout";
 import { rowLines } from "../sidebarRowDetails";
 import { WorkStatusMark } from "./WorkStatusMark";
 import { SidebarNotifyMark } from "./SidebarNotifyMark";
-import { DONE_STYLE, ROW_BASE_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
+import { ROW_BASE_CLASS, ROW_TWO_LINE_CLASS, rowTrailing } from "./sidebarRowClass";
 
 const MUTED_STYLE = { color: "var(--text-muted)" } as const;
 
@@ -56,7 +56,7 @@ export function SidebarPinnedRow({
   onOpenMenu,
 }: SidebarPinnedRowProps) {
   const status = computeProjectStatus(project.statusEntries);
-  const nameClass = rowNameClass(status, expanded);
+  const nameClass = rowNameClass(status, expanded, Boolean(project.configError));
   const displayName = projectDisplayName(project, parent);
   const name = <ProjectNameDisplay project={project} parent={parent} />;
   const work = project.workStatus;
@@ -94,7 +94,7 @@ export function SidebarPinnedRow({
       <span
         className="truncate"
         title={project.configError || displayName}
-        style={project.configError ? MUTED_STYLE : status.isDone ? DONE_STYLE : undefined}
+        style={project.configError ? MUTED_STYLE : undefined}
       >
         {nameClass ? <span className={nameClass}>{name}</span> : name}
       </span>

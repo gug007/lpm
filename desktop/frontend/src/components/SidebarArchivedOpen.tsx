@@ -2,7 +2,7 @@ import { computeProjectStatus, rowNameClass } from "../agentStatus";
 import { useAppStore } from "../store/app";
 import { findParentProject, ProjectNameDisplay, projectDisplayName } from "./ProjectNameDisplay";
 import { ProjectStatusLight } from "./ProjectStatusLight";
-import { DONE_STYLE, ROW_BASE_CLASS } from "./sidebarRowClass";
+import { ROW_BASE_CLASS } from "./sidebarRowClass";
 
 /** The archived project open for now, under the project list until something
  *  else is shown. It stays archived: this window is the only place that lists it. */
@@ -37,7 +37,6 @@ export function SidebarArchivedOpen({ width }: { width: number }) {
         <span
           className="min-w-0 flex-1 truncate"
           title={projectDisplayName(project, parent)}
-          style={status.isDone ? DONE_STYLE : undefined}
         >
           {nameClass ? <span className={nameClass}>{name}</span> : name}
         </span>

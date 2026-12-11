@@ -3,7 +3,6 @@ import { rowNameClass, type ProjectStatus } from "../agentStatus";
 import type { SidebarAgentRow } from "../sidebarAgents";
 import type { MenuSignal, NavItemId } from "../sidebarNav";
 import { MoreVerticalIcon } from "./icons";
-import { DONE_STYLE } from "./sidebarRowClass";
 import { SidebarAgentChevron } from "./SidebarAgentChevron";
 import { SidebarAgentRows } from "./SidebarAgentRows";
 import { Tooltip } from "./ui/Tooltip";
@@ -103,9 +102,7 @@ export function SidebarNavRow({ entry, menuOpen = false, onOpenMenu, inMenu = fa
         }`}
       >
         <span className="shrink-0">{entry.icon}</span>
-        <span className="truncate" style={status?.isDone ? DONE_STYLE : undefined}>
-          {label}
-        </span>
+        <span className="truncate">{label}</span>
         {entry.trailing && (
           <span className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap pl-2">
             {entry.trailing}
